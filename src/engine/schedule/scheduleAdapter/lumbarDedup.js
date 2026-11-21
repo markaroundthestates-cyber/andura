@@ -80,6 +80,7 @@ export function lumbarDedupPenalties({
   focusPreset = 'balanced',
   splitRebalance = false,
   owedClusters = [],
+  weekTail = null,
 }) {
   if (!flagOn) return null;
   if (!Array.isArray(activeWeek)) return null;
@@ -95,7 +96,7 @@ export function lumbarDedupPenalties({
     let priorBackDays = 0;
     for (let i = 0; i < dayIdx; i++) {
       if (!activeWeek[i]) continue;
-      if (BACK_ACCESSORY_CLUSTERS.has(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters))) {
+      if (BACK_ACCESSORY_CLUSTERS.has(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters, weekTail))) {
         priorBackDays += 1;
       }
     }
@@ -110,7 +111,7 @@ export function lumbarDedupPenalties({
   let priorHingeDays = 0;
   for (let i = 0; i < dayIdx; i++) {
     if (!activeWeek[i]) continue;
-    if (HINGE_CLUSTERS.has(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters))) {
+    if (HINGE_CLUSTERS.has(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters, weekTail))) {
       priorHingeDays += 1;
     }
   }
@@ -135,14 +136,15 @@ export function lumbarDedupPenalties({
  * @param {string} [input.focusPreset='balanced']
  * @param {boolean} [input.splitRebalance=false]
  * @param {string[]} [input.owedClusters=[]] clusters front-loaded (dp_carryover_balance_v1)
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [input.weekTail=null] dp_week_tail_spacing_v1
  * @returns {string[]} clusters of the ACTIVE days, in day order
  */
-export function weekClustersFor({ activeWeek, focusPreset = 'balanced', splitRebalance = false, owedClusters = [] }) {
+export function weekClustersFor({ activeWeek, focusPreset = 'balanced', splitRebalance = false, owedClusters = [], weekTail = null }) {
   if (!Array.isArray(activeWeek)) return [];
   const out = [];
   for (let i = 0; i < activeWeek.length; i++) {
     if (!activeWeek[i]) continue;
-    out.push(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters));
+    out.push(clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters, weekTail));
   }
   return out;
 }

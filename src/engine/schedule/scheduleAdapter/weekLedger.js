@@ -181,6 +181,7 @@ export function computeWeekLedger({
   focusPreset = 'balanced',
   splitRebalance = false,
   owedClusters = [],
+  weekTail = null,
   volumeTargetsEN,
 }) {
   /** @type {WeekLedger} */
@@ -203,7 +204,7 @@ export function computeWeekLedger({
   const activeClusters = [];
   for (let i = 0; i < 7; i++) {
     if (activeWeek[i]) {
-      activeClusters.push({ day: i, cluster: clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters) });
+      activeClusters.push({ day: i, cluster: clusterForDay(activeWeek, i, focusPreset, splitRebalance, owedClusters, weekTail) });
     }
   }
   ledger.totalActiveDays = activeClusters.length;

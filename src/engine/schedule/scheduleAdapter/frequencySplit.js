@@ -684,21 +684,59 @@ function _spacingScore(order, days) {
   return gaps.sort((a, b) => a - b);
 }
 
+// dp_week_tail_spacing_v1 (founder 2026-11-21: "dacă mâine am pull, luni Andura pune push,
+// marți pune pull iar... aici e o problemă de recuperare") — the wrap-around above assumes
+// last week ended like this one will. When it did not (a Sunday pull before a 4-day week,
+// a Sunday push before a Monday push), the week's REAL tail (detectWeekTail: the cluster
+// each of the last 7 days trained, days before Monday) adds a gap per region: its first
+// hit this week + the days since it was last trained. Ties on the per-region minimums then
+// go to the ordering whose every gap is widest (sorted, lexicographic), so a forced 48 h
+// is not taken twice. PURE.
+/**
+ * @param {string[]} order @param {number[]} days
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>} tail
+ * @returns {{mins: number[], all: number[]}}
+ */
+function _tailSpacingScore(order, days, tail) {
+  /** @type {Record<string, number[]>} */
+  const hits = {};
+  order.forEach((c, i) => { for (const r of CLUSTER_REGIONS[c] ?? []) (hits[r] ??= []).push(days[i]); });
+  /** @type {Record<string, number>} */
+  const since = {};
+  for (const t of tail) for (const r of CLUSTER_REGIONS[t.cluster] ?? []) if (!(since[r] <= t.daysBefore)) since[r] = t.daysBefore;
+  const mins = [];
+  const all = [];
+  for (const [r, ds] of Object.entries(hits)) {
+    const gaps = ds.map((d, i) => (i + 1 < ds.length ? ds[i + 1] : ds[0] + 7) - d);
+    if (since[r] !== undefined) gaps.push(ds[0] + since[r]);
+    mins.push(Math.min(...gaps));
+    all.push(...gaps);
+  }
+  return { mins: mins.sort((a, b) => a - b), all: all.sort((a, b) => a - b) };
+}
+
+/** First nonzero difference of two equal-length ascending lists. */
+const _lexCmp = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+
 /** @type {Map<string, string[]>} */
 const _layoutMemo = new Map();
 
 /**
  * The template's clusters re-ordered for the best recovery spacing on these weekdays.
  * PURE + memoized. @param {string[]} split @param {number[]} days ascending active weekdays
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>} [tail] dp_week_tail_spacing_v1 —
+ *   last week's real tail (detectWeekTail); undefined = the wrap-around-only scoring.
  * @returns {string[]}
  */
-export function spacedForLayout(split, days) {
+export function spacedForLayout(split, days, tail) {
   if (split.length < 3 || split.length !== days.length) return split;
-  const key = `${split.join(',')}|${days.join(',')}`;
+  const key = `${split.join(',')}|${days.join(',')}${tail ? '|' + tail.map((t) => t.cluster + t.daysBefore).join(',') : ''}`;
   const hit = _layoutMemo.get(key);
   if (hit) return hit;
+  /** @param {string[]} order */
+  const scoreOf = (order) => (tail ? _tailSpacingScore(order, days, tail) : { mins: _spacingScore(order, days), all: [] });
   let best = split;
-  let bestScore = _spacingScore(split, days);
+  let bestScore = scoreOf(split);
   let bestMoved = 0;
   const seen = new Set();
   const permute = (rest, acc) => {
@@ -706,9 +744,8 @@ export function spacedForLayout(split, days) {
       const k = acc.join(',');
       if (seen.has(k)) return;
       seen.add(k);
-      const score = _spacingScore(acc, days);
-      let cmp = 0;
-      for (let i = 0; i < score.length && cmp === 0; i++) cmp = score[i] - bestScore[i];
+      const score = scoreOf(acc);
+      const cmp = _lexCmp(score.mins, bestScore.mins) || _lexCmp(score.all, bestScore.all);
       const moved = acc.reduce((n, c, i) => n + (c === split[i] ? 0 : 1), 0);
       if (cmp > 0 || (cmp === 0 && moved < bestMoved)) { best = [...acc]; bestScore = score; bestMoved = moved; }
       return;
@@ -736,16 +773,18 @@ export function spacedForLayout(split, days) {
  * @param {string} [focusPreset='balanced'] - focus preset id
  * @param {boolean} [rebalance=false] - W-Split flag (dp_split_rebalance_v1)
  * @param {string[]} [owedClusters=[]] - clusters to front-load (dp_carryover_balance_v1)
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [weekTail=null] - last
+ *   week's real tail (carryoverBalance.detectWeekTail, dp_week_tail_spacing_v1)
  * @returns {string} cluster id
  */
-export function clusterForDay(activeWeek, dayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = []) {
+export function clusterForDay(activeWeek, dayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = [], weekTail = null) {
   const activeIdxs = [];
   for (let i = 0; i < 7; i++) if (activeWeek[i]) activeIdxs.push(i);
   const n = activeIdxs.length;
   const template = frequencyToSplit(n > 0 ? n : 1, focusPreset, rebalance, owedClusters);
   // dp_split_layout_spacing_v1 — order for THIS calendar (carryover placement wins when owed).
   const split = isEnabled('dp_split_layout_spacing_v1') && !(owedClusters && owedClusters.length)
-    ? spacedForLayout(template, activeIdxs)
+    ? spacedForLayout(template, activeIdxs, isEnabled('dp_week_tail_spacing_v1') ? (weekTail ?? []) : undefined)
     : template;
   const pos = activeIdxs.indexOf(dayIdx);
   // dayIdx active → its ordinal position; otherwise slot by active-days-before-it.

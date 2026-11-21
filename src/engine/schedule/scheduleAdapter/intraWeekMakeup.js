@@ -54,10 +54,12 @@ export const MAKEUP_PER_SESSION_CAP_FRACTION = 0.30;
  *   it was trained: a fresh Monday PUSH added chest/shoulders/triceps make-up and the
  *   coach said "Am adaugat putin piept si umeri ca sa prinzi ritmul" with nothing missed
  *   (founder replay 2026-10-01), and each group's last day of the week inflated most.
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [weekTail=null] - last
+ *   week's real tail (dp_week_tail_spacing_v1), so the spread matches the planned days
  * @returns {{ elapsed: Record<string, number>, remaining: Record<string, number> }}
  *   per-RO-group session counts (PAST+TODAY / TODAY+FUTURE)
  */
-export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = [], throughYesterday = false) {
+export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = [], throughYesterday = false, weekTail = null) {
   /** @type {Record<string, number>} */
   const elapsed = {};
   /** @type {Record<string, number>} */
@@ -65,7 +67,7 @@ export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'ba
   const week = Array.isArray(activeWeek) ? activeWeek : [];
   for (let day = 0; day < 7; day++) {
     if (!week[day]) continue; // rest day → trains nothing
-    const cluster = clusterForDay(week, day, focusPreset, rebalance, owedClusters);
+    const cluster = clusterForDay(week, day, focusPreset, rebalance, owedClusters, weekTail);
     // Per-group membership of a SINGLE training day = the cluster's weight-map keys.
     const groupsThisDay = weeklySessionsPerGroup([cluster]);
     for (const roGroup of Object.keys(groupsThisDay)) {

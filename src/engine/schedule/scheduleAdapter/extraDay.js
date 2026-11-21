@@ -34,10 +34,11 @@ const BY_RANK = Object.freeze(['fatigued', 'partial', 'recovered']);
  * @param {string} [input.focusPreset]
  * @param {boolean} [input.splitRebalance]
  * @param {string[]} [input.owedClusters]
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [input.weekTail]
  * @returns {string|null} null when the week has no training day to draw from
  */
-export function pickExtraDayCluster({ activeWeek, dayIdx, recoveryState, focusPreset = 'balanced', splitRebalance = false, owedClusters = [] }) {
-  const clusterOf = (d) => clusterForDay(activeWeek, d, focusPreset, splitRebalance, owedClusters);
+export function pickExtraDayCluster({ activeWeek, dayIdx, recoveryState, focusPreset = 'balanced', splitRebalance = false, owedClusters = [], weekTail = null }) {
+  const clusterOf = (d) => clusterForDay(activeWeek, d, focusPreset, splitRebalance, owedClusters, weekTail);
   const weekClusters = [];
   for (let d = 0; d < 7; d++) if (activeWeek[d] && !weekClusters.includes(clusterOf(d))) weekClusters.push(clusterOf(d));
   if (!weekClusters.length) return null;

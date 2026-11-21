@@ -792,6 +792,11 @@ export const FLAGS = Object.freeze({
   //   every set after the opener: Lat 52 → 59 → 66, CS Row 70 → 80 → 70. Straight-set
   //   lifts unchanged. Pinned OFF in fp + sims.
   dp_set_shape_v1: { rollout: 1, default: true },
+  // dp_week_tail_spacing_v1 (2026-11-21, founder: "daca maine am pull, luni Andura pune push,
+  //   marti pune pull iar") — the week's day order reads last week's REAL final days
+  //   (carryoverBalance.detectWeekTail) instead of assuming the week wraps onto itself; a
+  //   forced short gap is taken once, not twice. Pinned OFF in fp + sims.
+  dp_week_tail_spacing_v1: { rollout: 1, default: true },
   // dp_pace_duration_v1 (2026-11-16, founder: Andura said 49 min for his Monday, he took 72)
   //   — the estimated duration is shown in the user's own pace (median real/estimated over
   //   his last 8 sessions, clamped 0.8-1.8). Display only; the time trim is unchanged.

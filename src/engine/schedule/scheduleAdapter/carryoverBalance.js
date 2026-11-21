@@ -164,6 +164,58 @@ export function detectOwedClusters({
   return owed;
 }
 
+// dp_week_tail_spacing_v1 (founder 2026-11-21) — the clusters last week's final days REALLY
+// trained, for the week layout (frequencySplit.spacedForLayout). Each day of the 7 before
+// this Monday reads as the cluster whose groups it covers best, net of the groups that
+// cluster expects but the day skipped: a pull day with the rear-delt isolation (spate +
+// biceps + umeri) is pull (2 - 0) over upper (3 - 2). PURE (the planning clock is injected).
+const TAIL_CLUSTERS = Object.freeze(['push', 'pull', 'lower', 'upper', 'full']);
+// A week already under way when the tail shipped keeps the order it was planned with: its
+// own days were laid out without it (his 11-16 week, re-laid mid-week, turned Sunday's
+// pull into a second push 48 h after Friday's). The tail counts from the week of 11-23.
+const TAIL_FROM_MS = new Date(2026, 10, 23).getTime();
+
+/**
+ * @param {Object} input
+ * @param {Array<{ex?: string, ts?: number}>} input.recoveryLogs
+ * @param {number} input.nowMs - the injected planning clock
+ * @returns {Array<{cluster: string, daysBefore: number}>} newest first (Sunday = 1)
+ */
+export function detectWeekTail({ recoveryLogs, nowMs } = {}) {
+  if (!Array.isArray(recoveryLogs)) return [];
+  const start = resolveWeekStartMs(undefined, nowMs);
+  if (start === null || start < TAIL_FROM_MS) return [];
+  const ws = new Date(start);
+  ws.setDate(ws.getDate() - 7);
+  ws.setHours(0, 0, 0, 0);
+  /** @type {Map<number, Set<string>>} days before Monday → RO groups trained */
+  const byDay = new Map();
+  for (const row of recoveryLogs) {
+    const ts = row && typeof row.ts === 'number' ? row.ts : NaN;
+    if (!Number.isFinite(ts) || ts < ws.getTime() || ts >= start) continue;
+    const g = typeof row.ex === 'string' ? getExerciseMetadata(row.ex).muscle_target_primary : null;
+    if (typeof g !== 'string' || !g || g === 'unknown') continue;
+    const day = new Date(ts);
+    day.setHours(0, 0, 0, 0);
+    const before = Math.round((start - day.getTime()) / 86_400_000);
+    if (!byDay.has(before)) byDay.set(before, new Set());
+    /** @type {Set<string>} */ (byDay.get(before)).add(g);
+  }
+  const tail = [];
+  for (const [daysBefore, groups] of byDay) {
+    let best = null;
+    let bestScore = -Infinity;
+    for (const c of TAIL_CLUSTERS) {
+      const want = clusterTrainedGroups(c);
+      const hit = [...want].filter((g) => groups.has(g)).length;
+      const score = hit - (want.size - hit);
+      if (hit > 0 && score > bestScore) { best = c; bestScore = score; }
+    }
+    if (best) tail.push({ cluster: best, daysBefore });
+  }
+  return tail.sort((a, b) => a.daysBefore - b.daysBefore);
+}
+
 /**
  * WITHIN-WEEK done-early swap (dp_week_done_early_swap_v1, founder 2026-10-09): he
  * trained legs on Friday (scheduled UPPER) off-app, and the fixed weekday template
@@ -183,12 +235,13 @@ export function detectOwedClusters({
  * @param {string} [input.focusPreset='balanced']
  * @param {boolean} [input.splitRebalance=false]
  * @param {string[]} [input.owedClusters=[]]
+ * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [input.weekTail=null]
  * @param {number} input.nowMs - the injected planning clock
  * @returns {{cluster: string, fromDay: number}|null}
  */
 export function detectDoneEarlySwap({
   recoveryLogs, activeWeek, todayIdx, focusPreset = 'balanced', splitRebalance = false,
-  owedClusters = [], nowMs,
+  owedClusters = [], weekTail = null, nowMs,
 } = {}) {
   if (!Array.isArray(activeWeek) || !Array.isArray(recoveryLogs) || !activeWeek[todayIdx]) return null;
   const start = resolveWeekStartMs(undefined, nowMs);
@@ -196,7 +249,7 @@ export function detectDoneEarlySwap({
   const todayStart = new Date(nowMs);
   todayStart.setHours(0, 0, 0, 0);
   /** @param {number} day */
-  const clusterOf = (day) => clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters);
+  const clusterOf = (day) => clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail);
   const today = clusterOf(todayIdx);
   const weekClusters = [];
   for (let d = 0; d < 7; d++) if (activeWeek[d] && !weekClusters.includes(clusterOf(d))) weekClusters.push(clusterOf(d));

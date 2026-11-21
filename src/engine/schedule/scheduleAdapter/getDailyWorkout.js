@@ -63,7 +63,7 @@ import { computeAdherence } from '../../adherence.js';
 import { FOCUS_PRESETS, deEmphasizedGroups, emphasizedGroups, applyFocusBias, effectiveFocusPreset } from './focus.js';
 import { applyFocusVolumeContracts, focusContractDemotions, applyLedgerLowerBackCap } from './focusVolumeContracts.js';
 import { computeWeekLedger } from './weekLedger.js';
-import { detectOwedClusters, detectDoneEarlySwap } from './carryoverBalance.js';
+import { detectOwedClusters, detectDoneEarlySwap, detectWeekTail } from './carryoverBalance.js';
 import { ISRAETEL_BASELINES, PHASE_CLUSTERS_BIG6, BIG11_RO_TO_EN_MAP } from '../../periodization/constants.js';
 import {
   laggingGroupsFromLogs,
@@ -336,6 +336,13 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
       nowMs: date.getTime(),
     })
     : [];
+  // dp_week_tail_spacing_v1 (founder 2026-11-21) — the clusters last week's final days
+  // really trained, so the week's day order starts from them (a Sunday pull before a
+  // 4-day week; a Sunday push before a Monday push). Threaded to every consumer that
+  // re-derives the day→cluster map, like owedClusters, so the whole week agrees.
+  const weekTail = isEnabled('dp_week_tail_spacing_v1')
+    ? detectWeekTail({ recoveryLogs: flattenSessionsToRecoveryLogs(userState?.recentSessions), nowMs: date.getTime() })
+    : null;
   // dp_week_done_early_swap_v1 — a past day of THIS week already trained today's
   // cluster (off-app / rogue) while its own cluster went untrained → today takes the
   // skipped cluster, planned as that day (makeup spread below uses fromDay).
@@ -347,6 +354,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
       focusPreset,
       splitRebalance,
       owedClusters,
+      weekTail,
       nowMs: date.getTime(),
     })
     : null;
@@ -363,11 +371,12 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
       focusPreset,
       splitRebalance,
       owedClusters,
+      weekTail,
     })
     : null;
   const scheduledCluster = doneEarly
     ? doneEarly.cluster
-    : extraCluster ?? clusterForDay(activeWeek, dayIdx, focusPreset, splitRebalance, owedClusters);
+    : extraCluster ?? clusterForDay(activeWeek, dayIdx, focusPreset, splitRebalance, owedClusters, weekTail);
   // "Different group" override — Andura picks the most-recovered ALTERNATIVE
   // cluster (≠ today's scheduled one) from the recovery state already derivable
   // from the user's logged sessions. Recovery flatten + state are pure + cheap;
@@ -807,6 +816,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
         focusPreset,
         splitRebalance,
         owedClusters,
+        weekTail,
         volumeTargetsEN: contractedTargets,
       })
     : null;
@@ -850,7 +860,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
           ? weekContext.volumeDone
           : {},
         split,
-        weekSessionSpreadByGroup(activeWeek, doneEarly ? doneEarly.fromDay : dayIdx, focusPreset, splitRebalance, owedClusters, isEnabled('dp_makeup_through_yesterday_v1')),
+        weekSessionSpreadByGroup(activeWeek, doneEarly ? doneEarly.fromDay : dayIdx, focusPreset, splitRebalance, owedClusters, isEnabled('dp_makeup_through_yesterday_v1'), weekTail),
       )
     : { added: {}, behind: {} };
   const madeUpTargets = applyMakeupToVolumeBudget(balancedTargets, intraWeekMakeup.added);
@@ -1195,7 +1205,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     // exposure, Upper lands at 7 lifts — Daniel's coach-review + the D117 intent).
     // OFF → null → byte-identical (no deferral).
     weekClusters: isEnabled('dp_latiso_dedup_v1')
-      ? weekClustersFor({ activeWeek, focusPreset, splitRebalance, owedClusters })
+      ? weekClustersFor({ activeWeek, focusPreset, splitRebalance, owedClusters, weekTail })
       : null,
     // CROSS-DAY WEEK LEDGER (dp_week_ledger_v1, 2026-06-12) — the projection of what
     // the week's PRIOR days delivered (per-group sets + per-sub-bucket slot days/sets),
@@ -1257,6 +1267,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
         focusPreset,
         splitRebalance,
         owedClusters,
+        weekTail,
       }),
       isEnabled('dp_focus_contracts_v1') ? focusContractDemotions(focusPreset) : null,
     ),
