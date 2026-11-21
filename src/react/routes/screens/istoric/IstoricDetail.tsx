@@ -100,19 +100,23 @@ export function IstoricDetail(): JSX.Element {
   const [editing, setEditing] = useState<{ exerciseId: string; setIdx: number } | null>(null);
   const [editKg, setEditKg] = useState<string>('');
   const [editReps, setEditReps] = useState<string>('');
+  // The rating is fixable too (founder 2026-11-22: "să repar și Just right").
+  const [editRating, setEditRating] = useState<string>('');
 
-  function startEdit(exerciseId: string, setIdx: number, kg: number, reps: number): void {
+  function startEdit(exerciseId: string, setIdx: number, kg: number, reps: number, rating: string): void {
     setEditing({ exerciseId, setIdx });
     setEditKg(String(kg));
     setEditReps(String(reps));
+    setEditRating(rating);
   }
 
   function saveEdit(sessionTs: number): void {
     if (!editing) return;
     const kg = Number(editKg);
     const reps = Number(editReps);
+    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
     if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
-      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps });
+      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps, ...(rating ? { rating } : {}) });
     }
     setEditing(null);
   }
@@ -308,12 +312,24 @@ export function IstoricDetail(): JSX.Element {
                               className="w-14 px-1.5 py-0.5 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
                             />
                           </td>
-                          <td className="py-1 whitespace-nowrap">
+                          <td className="py-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                            <select
+                              value={editRating}
+                              onChange={(e) => setEditRating(e.target.value)}
+                              aria-label={t('istoric.detail.edit.ratingAria')}
+                              data-testid="detail-set-edit-rating"
+                              className="px-1 py-0.5 rounded-md border border-line bg-paper text-ink text-xs"
+                            >
+                              {(['usor', 'potrivit', 'greu'] as const).map((r) => (
+                                <option key={r} value={r}>{ratingLabel(r)}</option>
+                              ))}
+                            </select>
                             <button
                               type="button"
                               onClick={() => saveEdit(session.ts)}
                               data-testid="detail-set-edit-save"
-                              className="px-2 py-0.5 mr-1.5 rounded-md bg-brick text-paper text-xs font-semibold"
+                              className="px-2 py-0.5 rounded-md bg-brick text-paper text-xs font-semibold"
                             >
                               {t('istoric.detail.edit.save')}
                             </button>
@@ -325,6 +341,7 @@ export function IstoricDetail(): JSX.Element {
                             >
                               {t('istoric.detail.edit.cancel')}
                             </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -353,7 +370,7 @@ export function IstoricDetail(): JSX.Element {
                         {!s.durationSec && (
                           <button
                             type="button"
-                            onClick={() => startEdit(ex.exerciseId, idx, s.kg, s.reps)}
+                            onClick={() => startEdit(ex.exerciseId, idx, s.kg, s.reps, s.rating)}
                             aria-label={t('istoric.detail.edit.editAria', { n: idx + 1 })}
                             data-testid={`detail-set-editbtn-${ex.exerciseId}-${idx}`}
                             className="ml-2 text-ink3 hover:text-ink text-xs underline decoration-dotted"

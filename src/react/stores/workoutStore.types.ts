@@ -550,7 +550,7 @@ export interface WorkoutActions {
     sessionTs: number,
     exerciseId: string,
     setIdx: number,
-    edit: { kg: number; reps: number },
+    edit: { kg: number; reps: number; rating?: 'usor' | 'potrivit' | 'greu' },
   ) => void;
   /**
    * Delete a logged session from `sessionsHistory` by its `ts` (mislogged

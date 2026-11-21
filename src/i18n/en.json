@@ -1030,7 +1030,8 @@
       "reached": "You're already at your goal weight.",
       "strengthHeading": "Strength — trajectory",
       "strengthLine": "{lift}: ~{kg} kg working weight in ~{weeks} wks.",
-      "strengthLineCut": "{lift}: realistic in a cut, hold ~{kg} kg working weight."
+      "strengthLineCut": "{lift}: realistic in a cut, hold ~{kg} kg working weight.",
+      "cutDecline": "{lift}: -{pct}% in {weeks} wks, normal on a cut."
     },
     "nutritionInline": {
       "sectionHeading": "Nutrition · today",
@@ -1208,6 +1209,7 @@
         "editAria": "Fix set {n}",
         "kgAria": "Corrected weight (kg)",
         "repsAria": "Corrected reps",
+        "ratingAria": "Corrected rating",
         "save": "Save",
         "cancel": "Cancel"
       }
@@ -1779,11 +1781,9 @@
         "checkUpdateDesc": "Get the latest version now",
         "debugLog": "Debug log",
         "debugLogDesc": "Record taps for bug reports (applies on next launch)",
-        "debugLogCopy": "Copy debug log",
-        "debugLogCopyDesc": "Copy the LAST workout as JSON (no navigation taps)",
+        "debugLogDownloadLast": "Download last workout",
         "debugLogCopyLast3": "Download last 3 workouts",
         "debugLogCopyAll": "Download full raw history",
-        "debugLogCopied": "Debug log copied",
         "debugLogEmpty": "Debug log is empty",
         "collect": "Improve my training (on-device)",
         "collectDesc": "Keep your training interactions on this device to improve your coaching. Never leaves your device.",

@@ -515,12 +515,15 @@ export function resolveStreakActiveWeek(): ReadonlyArray<boolean> | null {
 
 /** One-set edit payload. Reps sets only (a durationSec metric set is not editable
  *  here — its load axis is seconds, a different flow). */
-export interface SetEdit { kg: number; reps: number }
+// rating (founder 2026-11-22: "la History când dau fix aș vrea să meargă să repar și Just
+// right, nu doar kg și reps") — optional; absent keeps the logged rating.
+export interface SetEdit { kg: number; reps: number; rating?: 'usor' | 'potrivit' | 'greu' }
 
 function validSetEdit(edit: SetEdit): boolean {
   return (
     Number.isFinite(edit.kg) && edit.kg >= 0 &&
-    Number.isFinite(edit.reps) && Number.isInteger(edit.reps) && edit.reps > 0
+    Number.isFinite(edit.reps) && Number.isInteger(edit.reps) && edit.reps > 0 &&
+    (edit.rating === undefined || edit.rating in RATING_TO_RPE)
   );
 }
 
@@ -540,13 +543,16 @@ export function applySetEditToSummary(
   const ex = exercises[exPos]!;
   const target = ex.sets[setIdx];
   if (!target || target.durationSec) return null; // metric sets: not this flow
-  const changed = target.kg !== edit.kg || target.reps !== edit.reps;
-  if (!changed) return summary;
+  const loadChanged = target.kg !== edit.kg || target.reps !== edit.reps;
+  const ratingChanged = edit.rating !== undefined && edit.rating !== target.rating;
+  if (!loadChanged && !ratingChanged) return summary;
   const newSets = ex.sets.map((s, i) => {
     if (i !== setIdx) return s;
+    const rated = ratingChanged ? { rating: edit.rating as NonNullable<SetEdit['rating']> } : {};
+    if (!loadChanged) return { ...s, ...rated };
     // Drop the PR celebration flags — the record claim is no longer provable.
     const { isPR: _pr, prType: _pt, ...rest } = s as typeof s & { isPR?: boolean; prType?: string };
-    return { ...rest, kg: edit.kg, reps: edit.reps };
+    return { ...rest, kg: edit.kg, reps: edit.reps, ...rated };
   });
   let totalVolume = 0;
   let peakOneRM = 0;
@@ -574,8 +580,10 @@ export function applySetEditToLogs(
   const out = logs.map((row) => {
     if (row.ts !== setTimestamp) return row;
     touched = true;
+    const rpe = edit.rating ? { rpe: RATING_TO_RPE[edit.rating] } : {};
+    if (row.w === edit.kg && String(row.reps) === String(edit.reps)) return { ...row, ...rpe } as LogEntry;
     const { isPR: _pr, ...rest } = row as LogEntry & { isPR?: boolean };
-    return { ...rest, w: edit.kg, kg: edit.kg, reps: String(edit.reps) } as LogEntry;
+    return { ...rest, w: edit.kg, kg: edit.kg, reps: String(edit.reps), ...rpe } as LogEntry;
   });
   return touched ? out : null;
 }

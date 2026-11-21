@@ -8,7 +8,7 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, ClipboardCopy } from 'lucide-react';
+import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, Download } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settingsStore';
 import { gotoPath } from '../../../lib/navigation';
 import { checkForUpdatesAndApply } from '../../../lib/swUpdate';
@@ -84,22 +84,13 @@ export function SettingsPrefs(): JSX.Element {
       return;
     }
     const json = await debugLog.exportJson(scope);
-    // Founder 2026-11-07: the last-3 / full-history exports download as a file (too
-    // big for the phone clipboard); the default last-workout button still copies.
-    if (scope !== 'last') {
-      try {
-        downloadTextFile(`andura-debug-${scope === 'all' ? 'full' : 'last3'}-${fileStamp()}.json`, json);
-        toast.show({ message: t('settings.prefs.advanced.debugLogDownloaded'), variant: 'success' });
-      } catch {
-        toast.show({ message: t('settings.prefs.advanced.debugLogDownloadFailed'), variant: 'error' });
-      }
-      return;
-    }
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      void navigator.clipboard
-        .writeText(json)
-        .then(() => toast.show({ message: t('settings.prefs.advanced.debugLogCopied'), variant: 'success' }))
-        .catch(() => { /* clipboard denied — silent, never throw */ });
+    // Founder 2026-11-22: all three exports download as a file (last workout, last 3,
+    // full raw) — the clipboard copy is gone.
+    try {
+      downloadTextFile(`andura-debug-${scope === 'all' ? 'full' : scope}-${fileStamp()}.json`, json);
+      toast.show({ message: t('settings.prefs.advanced.debugLogDownloaded'), variant: 'success' });
+    } catch {
+      toast.show({ message: t('settings.prefs.advanced.debugLogDownloadFailed'), variant: 'error' });
     }
   }
 
@@ -304,36 +295,33 @@ export function SettingsPrefs(): JSX.Element {
               />
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => void handleCopyDebugLog()}
-            data-testid="advanced-debug-copy"
-            className="w-full flex items-center gap-3 px-4 py-3.5 text-left text-ink"
-          >
-            <ClipboardCopy className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="text-sm font-medium">{t('settings.prefs.advanced.debugLogCopy')}</p>
-              <p className="text-xs text-ink2">{t('settings.prefs.advanced.debugLogCopyDesc')}</p>
-            </div>
-            <ChevronRight className="w-5 h-5 flex-shrink-0 text-ink2" strokeWidth={1.6} aria-hidden="true" />
-          </button>
-          {/* Scope variants (on-demand): the default button above copies the LAST
-              workout; these download the last 3 / the full raw history as a file. */}
-          <div className="flex gap-2 px-4 pb-3.5">
+          {/* Founder 2026-11-22: three downloads — last workout, last 3, full raw. */}
+          <div className="flex flex-col gap-2 px-4 py-3.5">
+            <button
+              type="button"
+              onClick={() => void handleCopyDebugLog('last')}
+              data-testid="advanced-debug-copy"
+              className="flex items-center justify-center gap-2 text-xs text-ink2 border border-line rounded-lg py-2"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              {t('settings.prefs.advanced.debugLogDownloadLast')}
+            </button>
             <button
               type="button"
               onClick={() => void handleCopyDebugLog('last3')}
               data-testid="advanced-debug-copy-last3"
-              className="flex-1 text-xs text-ink2 border border-line rounded-lg py-2"
+              className="flex items-center justify-center gap-2 text-xs text-ink2 border border-line rounded-lg py-2"
             >
+              <Download className="w-4 h-4" aria-hidden="true" />
               {t('settings.prefs.advanced.debugLogCopyLast3')}
             </button>
             <button
               type="button"
               onClick={() => void handleCopyDebugLog('all')}
               data-testid="advanced-debug-copy-all"
-              className="flex-1 text-xs text-ink2 border border-line rounded-lg py-2"
+              className="flex items-center justify-center gap-2 text-xs text-ink2 border border-line rounded-lg py-2"
             >
+              <Download className="w-4 h-4" aria-hidden="true" />
               {t('settings.prefs.advanced.debugLogCopyAll')}
             </button>
           </div>

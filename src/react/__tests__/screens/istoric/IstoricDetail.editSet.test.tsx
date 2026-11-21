@@ -78,6 +78,24 @@ describe('IstoricDetail — edit a logged set', () => {
     expect(screen.getByTestId('detail-set-msp-0').textContent).toContain('50');
   });
 
+  // Founder 2026-11-22: "la History cand dau fix as vrea sa mearga sa repar si Just right".
+  it('fix → change only the rating → summary rating + logs rpe follow, the PR stays', () => {
+    const s = sessionFixture();
+    (s.exercises![0]!.sets[0] as { isPR?: boolean }).isPR = true;
+    useWorkoutStore.setState({ sessionsHistory: [s] });
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
+    expect((screen.getByTestId('detail-set-edit-rating') as HTMLSelectElement).value).toBe('potrivit');
+    fireEvent.change(screen.getByTestId('detail-set-edit-rating'), { target: { value: 'greu' } });
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+
+    const set0 = useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0] as { kg: number; reps: number; rating: string; isPR?: boolean };
+    expect(set0).toMatchObject({ kg: 60, reps: 10, rating: 'greu', isPR: true });
+    const logs = DB.get('logs') as Array<{ w: number; reps: string; rpe?: number }>;
+    expect(logs[0]).toMatchObject({ w: 60, reps: '10', rpe: 8.5 });
+    expect(screen.getByTestId('detail-set-msp-0').textContent).toContain('Hard');
+  });
+
   it('cancel leaves everything untouched', () => {
     renderDetail();
     fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));

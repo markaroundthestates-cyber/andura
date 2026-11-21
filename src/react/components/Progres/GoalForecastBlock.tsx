@@ -16,6 +16,7 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import { CalendarClock, Dumbbell } from 'lucide-react';
 import { readGoalForecast } from '../../lib/goalForecast';
+import { getCutStrengthDecline } from '../../lib/engineWrappers';
 import type { GoalForecastResult } from '../../lib/goalForecast';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
@@ -44,6 +45,9 @@ function fmtEtaDate(ms: number): string {
 export function GoalForecastBlock(): JSX.Element | null {
   const [forecast, setForecast] = useState<GoalForecastResult | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // progres_cut_strength_v1 (founder 2026-11-22) — a lift really going down on the cut
+  // reads here, one short line under the trajectory, instead of a Home banner.
+  const [decline, setDecline] = useState<ReturnType<typeof getCutStrengthDecline>>(null);
   // Recompute on the signals the forecasts depend on: intake (ETA pace), logged
   // sessions (strength history), and the goal/target weight (ETA target). The
   // goal comes from the canonical progresStore.targetObiectiv (what readGoalForecast
@@ -55,6 +59,7 @@ export function GoalForecastBlock(): JSX.Element | null {
 
   useEffect(() => {
     let cancelled = false;
+    setDecline(getCutStrengthDecline());
     readGoalForecast(Date.now())
       .then((f) => {
         if (!cancelled) {
@@ -77,7 +82,7 @@ export function GoalForecastBlock(): JSX.Element | null {
 
   const { weightEta, strength } = forecast;
   const hasEta = weightEta !== null;
-  const hasStrength = strength.length > 0;
+  const hasStrength = strength.length > 0 || decline !== null;
   // Nothing honest to show → render nothing (graceful, no empty card).
   if (!hasEta && !hasStrength) return null;
 
@@ -151,6 +156,11 @@ export function GoalForecastBlock(): JSX.Element | null {
                 </li>
               ))}
             </ul>
+            {decline && (
+              <p className="text-xs text-ink2 mt-1" data-testid="goal-forecast-strength-decline">
+                {t('bodyComp.goalForecast.cutDecline', decline)}
+              </p>
+            )}
           </div>
         </div>
       )}

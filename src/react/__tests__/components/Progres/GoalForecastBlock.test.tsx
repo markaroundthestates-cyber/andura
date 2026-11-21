@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { GoalForecastBlock } from '../../../components/Progres/GoalForecastBlock';
 import * as goalForecast from '../../../lib/goalForecast';
+import * as engineWrappers from '../../../lib/engineWrappers';
 import type { GoalForecastResult } from '../../../lib/goalForecast';
 
 const ETA_MS = Date.UTC(2026, 7, 14); // 2026-08-14
@@ -118,6 +119,27 @@ describe('GoalForecastBlock — strength trajectory', () => {
     expect(line.getAttribute('data-framing')).toBe('cut-hold');
     // Never the "in ~N wks" growth phrasing for a cut.
     expect(line.textContent).not.toMatch(/wks/);
+  });
+});
+
+// progres_cut_strength_v1 (founder 2026-11-22) — the cut decline moved here from Home,
+// one short line under the strength trajectory.
+describe('GoalForecastBlock — cut decline', () => {
+  it('shows the decline line under the trajectory', async () => {
+    mockForecast({ weightEta: null, strength: [{ name: 'Lat Pulldown', currentOneRm: 80, projectedOneRm: 80, workKg: 59, weeks: 4, framing: 'cut-hold' }] } as GoalForecastResult);
+    vi.spyOn(engineWrappers, 'getCutStrengthDecline').mockReturnValue({ lift: 'Cable Triceps Pushdown Rope', pct: 33, weeks: 2 });
+    render(<GoalForecastBlock />);
+    const line = await screen.findByTestId('goal-forecast-strength-decline');
+    expect(line.textContent).toContain('Cable Triceps Pushdown Rope');
+    expect(line.textContent).toContain('33%');
+    expect(line.textContent).not.toMatch(/follow what you actually lift/);
+  });
+
+  it('a decline alone still renders the strength section', async () => {
+    mockForecast({ weightEta: null, strength: [] });
+    vi.spyOn(engineWrappers, 'getCutStrengthDecline').mockReturnValue({ lift: 'Cable Row', pct: 9, weeks: 3 });
+    render(<GoalForecastBlock />);
+    expect(await screen.findByTestId('goal-forecast-strength-decline')).toBeInTheDocument();
   });
 });
 

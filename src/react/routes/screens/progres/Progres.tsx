@@ -162,17 +162,6 @@ export function Progres(): JSX.Element {
       <h1 className="font-display text-3xl font-bold text-ink mb-0.5">{t('tabs.progres.title')}</h1>
       <p className="font-serif italic text-sm text-ink2 mb-2">{t('tabs.progres.subtitle')}</p>
 
-      {/* ── ZONE 1: AZI — the ONE merged "Target Today" hero. ───────────────
-          TDEEStrip now owns: editable kcal + protein for the day (= logging
-          consumed intake, feeds the Bayesian engine), honest "sharpens as you
-          log" microcopy, Fatigue today on the right, base calories (BMR) folded
-          in small, and the recovery-protective fatigue→kcal ease (labeled). The
-          old separate NutritionInline / FatigueStrip / BMRStrip panels are gone. */}
-      <div data-testid="progres-zone-azi" className="animate-card-rise delay-0">
-        <ZoneHeading testId="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
-        <TDEEStrip />
-      </div>
-
       {/* ── ZONE 2: RECUPERARE — anatomical muscle recovery body map. ────────
           Daniel 2026-05-30 arrow UP: the body-model recovery section is moved
           HIGH, right under Target Today, so it reads prominently before the
@@ -181,7 +170,7 @@ export function Progres(): JSX.Element {
           data; the map self-hides when the engine returns nothing (T0 fresh
           user), so the heading is gated the same way. */}
       {showRecoveryZone && (
-        <div data-testid="progres-zone-recovery" className="animate-card-rise delay-75">
+        <div data-testid="progres-zone-recovery" className="animate-card-rise delay-0">
           <ZoneHeading testId="progres-zone-recovery-heading">{t('progres.zone.recuperare')}</ZoneHeading>
           <MuscleBodyMap />
         </div>
@@ -190,20 +179,21 @@ export function Progres(): JSX.Element {
       {/* ── ZONE 3: OBIECTIV — Target Weight, fast-visible near the top. ─────
           The goal selector (5 phase pills) + the target-weight + ETA card. Both
           are "your objective", co-located. */}
-      <div data-testid="progres-zone-obiectiv" className="animate-card-rise delay-150">
+      <div data-testid="progres-zone-obiectiv" className="animate-card-rise delay-75">
         <ZoneHeading testId="progres-zone-obiectiv-heading">{t('progres.zone.obiectiv')}</ZoneHeading>
         {/* #15 dp_auto_pivot_v1 — near-ceiling goal-pivot suggestion (flag OFF →
             renders null → byte-identical). Sits atop the goal hub since accepting
             it sets the goal the cards below display. */}
         <GoalPivotBanner />
-        <ObiectivCard />
+        {/* Goal type (phase pills) first, then the target weight (founder 2026-11-22). */}
         <ObiectivGoalCard />
+        <ObiectivCard />
       </div>
 
       {/* ── ZONE 4: COMPOZITIE — body-composition group. ────────────────────
           Body fat + forward projection + 7-day weight snapshot grouped together:
           "what's my composition + where is the current pace taking it". */}
-      <div data-testid="progres-zone-compozitie" className="animate-card-rise delay-225">
+      <div data-testid="progres-zone-compozitie" className="animate-card-rise delay-150">
         <ZoneHeading testId="progres-zone-compozitie-heading">{t('progres.zone.compozitie')}</ZoneHeading>
         {/* BUG #12b — bf% estimat surfat pe Progres. Two-tier US-Navy/Deurenberg. */}
         <BodyFatStrip />
@@ -215,6 +205,19 @@ export function Progres(): JSX.Element {
             (StimulusBlock) — redundant with the History calendar; and the
             "Weight (7 days)" snapshot (HeatMapWeekly) — redundant with the
             TENDINTA trend chart below + the Weight Timeline screen. */}
+      </div>
+
+      {/* Order (founder 2026-11-22: "imaginea, goal type, Goal, body composition, Kcal,
+          trends, actions"): Kcal moved below the composition group. */}
+      {/* ── ZONE 1: AZI — the ONE merged "Target Today" hero. ───────────────
+          TDEEStrip now owns: editable kcal + protein for the day (= logging
+          consumed intake, feeds the Bayesian engine), honest "sharpens as you
+          log" microcopy, Fatigue today on the right, base calories (BMR) folded
+          in small, and the recovery-protective fatigue→kcal ease (labeled). The
+          old separate NutritionInline / FatigueStrip / BMRStrip panels are gone. */}
+      <div data-testid="progres-zone-azi" className="animate-card-rise delay-225">
+        <ZoneHeading testId="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
+        <TDEEStrip />
       </div>
 
       {/* ── ZONE 5: TENDINTA — "Weight & BF trend" chart. ───────────────────

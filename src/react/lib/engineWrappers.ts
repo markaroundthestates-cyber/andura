@@ -641,6 +641,57 @@ export function isLowWeeklyWorkoutAdherence(
  *
  * Defensive: engine throws → empty array fallback graceful.
  */
+/** A stagnating lift's real loss on a cut. */
+export type CutStrengthDecline = { lift: string; pct: number; weeks: number };
+
+// patterns_cut_honest_decline_v1 (founder 2026-10-01: "strength keeps up even in
+// deficit... nu cred ca e real") — "stagnation" counts every week under +1%, so a lift
+// that is going DOWN also got "Strength held". His Cable Row / Lat Pulldown dropped
+// ~10% in September while the banner said held. The stagnating lift that lost the most
+// over its stagnant window; >= 5% down → that lift (with the number), otherwise null.
+function cutStrengthDecline(
+  stag: { byExercise: Record<string, number> },
+  logs: ReturnType<typeof flattenSessionsToEngineLogs>,
+): CutStrengthDecline | null {
+  if (!isEnabled('patterns_cut_honest_decline_v1')) return null;
+  let down: CutStrengthDecline | null = null;
+  for (const [ex, weeks] of Object.entries(stag.byExercise)) {
+    if (weeks < STAGNATION_WEEKS_THRESHOLD) continue;
+    const prog = detectStagnation(ex, logs).progression;
+    const last = prog[prog.length - 1];
+    const start = prog[prog.length - 1 - weeks];
+    if (!last || !start || !(start.avg1RM > 0)) continue;
+    const pct = (start.avg1RM - last.avg1RM) / start.avg1RM;
+    if (pct >= 0.05 && (!down || pct * 100 > down.pct)) {
+      down = { lift: toExerciseDisplay(ex).name, pct: Math.round(pct * 100), weeks };
+    }
+  }
+  return down;
+}
+
+/**
+ * progres_cut_strength_v1 — the cut decline for the Progres strength trajectory (the
+ * same reading the Home banner used): on an active cut, the stagnating lift down >= 5%
+ * over its stagnant window, or null (not on a cut / nothing stagnating / held).
+ */
+export function getCutStrengthDecline(): CutStrengthDecline | null {
+  try {
+    if (!isEnabled('patterns_cut_aware_stagnation_v1')) return null;
+    const mag = resolveEnergyMagnitude();
+    if (mag === null || mag.phase !== 'CUT') return null;
+    const logs = flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory);
+    const stag = detectGlobalStagnation(logs);
+    if (!stag || stag.maxStagnationWeeks < STAGNATION_WEEKS_THRESHOLD) return null;
+    return cutStrengthDecline(stag, logs);
+  } catch (e) {
+    logger.warn('[engineWrappers] getCutStrengthDecline failed:', e);
+    captureException(e, {
+      tags: { source: 'engine-adapter-fallback', adapter: 'getCutStrengthDecline' },
+    });
+    return null;
+  }
+}
+
 export function getPatternsBanner(): PatternBanner[] {
   const banners: PatternBanner[] = [];
 
@@ -661,37 +712,24 @@ export function getPatternsBanner(): PatternBanner[] {
         ? resolveEnergyMagnitude()
         : null;
       const onCut = mag !== null && mag.phase === 'CUT';
-      // patterns_cut_honest_decline_v1 (founder 2026-10-01: "strength keeps up even
-      // in deficit... nu cred ca e real") — "stagnation" counts every week under +1%,
-      // so a lift that is going DOWN also got "Strength held". His Cable Row / Lat
-      // Pulldown dropped ~10% in September while the banner said held. Find the
-      // stagnating lift that lost the most over its stagnant window; >= 5% down →
-      // say so (with the number), otherwise the held copy stays true.
-      let down: { lift: string; pct: number; weeks: number } | null = null;
-      if (onCut && isEnabled('patterns_cut_honest_decline_v1')) {
-        for (const [ex, weeks] of Object.entries(stag.byExercise)) {
-          if (weeks < STAGNATION_WEEKS_THRESHOLD) continue;
-          const prog = detectStagnation(ex, logs).progression;
-          const last = prog[prog.length - 1];
-          const start = prog[prog.length - 1 - weeks];
-          if (!last || !start || !(start.avg1RM > 0)) continue;
-          const pct = (start.avg1RM - last.avg1RM) / start.avg1RM;
-          if (pct >= 0.05 && (!down || pct * 100 > down.pct)) {
-            down = { lift: toExerciseDisplay(ex).name, pct: Math.round(pct * 100), weeks };
-          }
-        }
+      // progres_cut_strength_v1 (founder 2026-11-22: "textul de pe prima pagina... mă
+      // stresează de mor. L-aș muta la progress și l-aș combina mai scurt cu Strength —
+      // trajectory") — on a cut the strength story lives on Progres (GoalForecastBlock:
+      // the hold line + getCutStrengthDecline), not on Home.
+      if (!(onCut && isEnabled('progres_cut_strength_v1'))) {
+        const down = onCut ? cutStrengthDecline(stag, logs) : null;
+        banners.push({
+          id: 'STAGNATION',
+          severity: onCut ? 'info' : 'warn',
+          // i18n render boundary: resolve to localized copy via t() (engine-side
+          // stagnationDetector stays locale-agnostic — it returns a week count).
+          text: down
+            ? __t('patterns.stagnationCutDown', down)
+            : onCut
+              ? __t('patterns.stagnationCutHold', { weeks: stag.maxStagnationWeeks })
+              : __t('patterns.stagnationWeeks', { weeks: stag.maxStagnationWeeks }),
+        });
       }
-      banners.push({
-        id: 'STAGNATION',
-        severity: onCut ? 'info' : 'warn',
-        // i18n render boundary: resolve to localized copy via t() (engine-side
-        // stagnationDetector stays locale-agnostic — it returns a week count).
-        text: down
-          ? __t('patterns.stagnationCutDown', down)
-          : onCut
-            ? __t('patterns.stagnationCutHold', { weeks: stag.maxStagnationWeeks })
-            : __t('patterns.stagnationWeeks', { weeks: stag.maxStagnationWeeks }),
-      });
     }
   } catch (e) {
     logger.warn('[engineWrappers] getPatternsBanner STAGNATION failed:', e);

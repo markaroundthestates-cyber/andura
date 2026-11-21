@@ -32,6 +32,7 @@ import { resolveEnergyMagnitude } from '../../lib/engineWrappers.nutrition';
 
 import {
   getPatternsBanner,
+  getCutStrengthDecline,
   isLowWeeklyWorkoutAdherence,
   STAGNATION_WEEKS_THRESHOLD,
 } from '../../lib/engineWrappers';
@@ -69,7 +70,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  try { localStorage.removeItem('sf.locale'); } catch { /* noop */ }
+  try { localStorage.removeItem('sf.locale'); localStorage.removeItem('_devFlags'); } catch { /* noop */ }
   _resetI18nCache();
   vi.restoreAllMocks();
 });
@@ -113,7 +114,9 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
     expect(banners[0]!.text).toMatch(/3 saptamani/);
   });
 
+  // progres_cut_strength_v1 off — the cut copy as it read on Home before 2026-11-22.
   it('STAGNATION pe CUT activ → reframe info "asta e progres" (cut-aware, founder 2026-08-28)', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ progres_cut_strength_v1: false }));
     vi.mocked(resolveEnergyMagnitude).mockReturnValue({ phase: 'CUT', severity: 0.3 });
     vi.mocked(detectGlobalStagnation).mockReturnValue({
       maxStagnationWeeks: 3,
@@ -130,6 +133,7 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
   // deficit... nu cred ca e real") — his Cable Row weekly e1RM in September (real
   // avg Brzycki ~86 → ~78) counted as 'stagnation' (< +1%/week) and read 'held'.
   it('STAGNATION pe CUT cu scadere reala >= 5% → spune scaderea, nu "stabila"', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ progres_cut_strength_v1: false }));
     vi.mocked(resolveEnergyMagnitude).mockReturnValue({ phase: 'CUT', severity: 0.51 });
     vi.mocked(detectGlobalStagnation).mockReturnValue({ maxStagnationWeeks: 3, byExercise: { 'Cable Row': 3 } });
     vi.mocked(detectStagnation).mockReturnValue({
@@ -147,6 +151,7 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
   });
 
   it('STAGNATION pe CUT cu forta chiar mentinuta (< 5%) → ramane "stabila"', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ progres_cut_strength_v1: false }));
     vi.mocked(resolveEnergyMagnitude).mockReturnValue({ phase: 'CUT', severity: 0.51 });
     vi.mocked(detectGlobalStagnation).mockReturnValue({ maxStagnationWeeks: 3, byExercise: { 'Machine Shoulder Press': 3 } });
     vi.mocked(detectStagnation).mockReturnValue({
@@ -157,6 +162,39 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
       ],
     });
     expect(getPatternsBanner()[0]!.text).toMatch(/Forta stabila de 3 saptamani/);
+  });
+
+  // progres_cut_strength_v1 (founder 2026-11-22: "textul de pe prima pagina... ma
+  // streseaza de mor. L-as muta la progress") — his real line: Cable Triceps Pushdown
+  // Rope down ~33% over 2 weeks.
+  it('pe CUT → niciun banner pe Home; scaderea ajunge la Progres (getCutStrengthDecline)', () => {
+    vi.mocked(resolveEnergyMagnitude).mockReturnValue({ phase: 'CUT', severity: 0.51 });
+    vi.mocked(detectGlobalStagnation).mockReturnValue({ maxStagnationWeeks: 2, byExercise: { 'Cable Triceps Pushdown Rope': 2 } });
+    vi.mocked(detectStagnation).mockReturnValue({
+      stagnationWeeks: 2,
+      progression: [
+        { week: '2026-W45', avg1RM: 36.0 }, { week: '2026-W46', avg1RM: 30.0 }, { week: '2026-W47', avg1RM: 24.0 },
+      ],
+    });
+    expect(getPatternsBanner()).toEqual([]);
+    expect(getCutStrengthDecline()).toEqual({ lift: expect.any(String), pct: 33, weeks: 2 });
+  });
+
+  it('pe CUT cu forta mentinuta → nimic de spus (Progres arata doar traiectoria)', () => {
+    vi.mocked(resolveEnergyMagnitude).mockReturnValue({ phase: 'CUT', severity: 0.51 });
+    vi.mocked(detectGlobalStagnation).mockReturnValue({ maxStagnationWeeks: 3, byExercise: { 'Machine Shoulder Press': 3 } });
+    vi.mocked(detectStagnation).mockReturnValue({
+      stagnationWeeks: 3,
+      progression: [{ week: '2026-W36', avg1RM: 80 }, { week: '2026-W37', avg1RM: 79.6 }, { week: '2026-W38', avg1RM: 79.1 }, { week: '2026-W39', avg1RM: 78.8 }],
+    });
+    expect(getPatternsBanner()).toEqual([]);
+    expect(getCutStrengthDecline()).toBeNull();
+  });
+
+  it('fara CUT → getCutStrengthDecline null, bannerul de stagnare ramane pe Home', () => {
+    vi.mocked(detectGlobalStagnation).mockReturnValue({ maxStagnationWeeks: 3, byExercise: { 'Cable Row': 3 } });
+    expect(getCutStrengthDecline()).toBeNull();
+    expect(getPatternsBanner()).toHaveLength(1);
   });
 
   it('STAGNATION banner NU triggered cand maxStagnationWeeks < 2', () => {

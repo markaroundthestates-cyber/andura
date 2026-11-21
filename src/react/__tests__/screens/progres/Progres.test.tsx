@@ -161,18 +161,25 @@ describe('Progres — redesign layout (2026-05-30 locked)', () => {
     expect(screen.queryByTestId('fatigue-bmr-grid')).not.toBeInTheDocument();
   });
 
-  it('places Target Weight (objective) near the top, after Target Today', () => {
+  // Founder 2026-11-22: "imaginea, goal type, Goal, body composition, Kcal, trends,
+  // actions" — the objective sits above the composition, Kcal (AZI) below it.
+  it('places the objective (goal type, then target weight) above composition and Kcal', () => {
     renderProgres();
     const azi = screen.getByTestId('progres-zone-azi');
     const obiectiv = screen.getByTestId('progres-zone-obiectiv');
-    expect(azi.compareDocumentPosition(obiectiv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // ObiectivCard (target weight + ETA) is present in that zone.
-    expect(obiectiv.querySelector('[data-testid="obiectiv-card"]')).toBeTruthy();
+    const compozitie = screen.getByTestId('progres-zone-compozitie');
+    expect(obiectiv.compareDocumentPosition(compozitie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(compozitie.compareDocumentPosition(azi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // ObiectivCard (target weight + ETA) is present in that zone, after the goal type.
+    const card = obiectiv.querySelector('[data-testid="obiectiv-card"]');
+    expect(card).toBeTruthy();
+    const pills = obiectiv.querySelector('[data-testid^="obiectiv-row-"]');
+    if (pills) expect(pills.compareDocumentPosition(card as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Daniel 2026-05-30 arrow UP: the muscle-recovery body-model zone is moved HIGH
   // — right under Target Today and ABOVE the objective + composition zones.
-  it('moves the Muscle Recovery (body-model) zone UP — above Objective and Composition', () => {
+  it('opens with the Muscle Recovery (body-model) image — above Objective, Composition and Kcal', () => {
     vi.mocked(useMuscleRecoveryGroups).mockReturnValue([
       { group: 'piept', label: 'Piept', state: 'recovered' },
     ] as RecoveryGroups);
@@ -181,8 +188,8 @@ describe('Progres — redesign layout (2026-05-30 locked)', () => {
     const recovery = screen.getByTestId('progres-zone-recovery');
     const obiectiv = screen.getByTestId('progres-zone-obiectiv');
     const compozitie = screen.getByTestId('progres-zone-compozitie');
-    // Recovery sits right after AZI...
-    expect(azi.compareDocumentPosition(recovery) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Recovery opens the screen — before Kcal (AZI)...
+    expect(recovery.compareDocumentPosition(azi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // ...and BEFORE both Objective and Composition.
     expect(recovery.compareDocumentPosition(obiectiv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(recovery.compareDocumentPosition(compozitie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

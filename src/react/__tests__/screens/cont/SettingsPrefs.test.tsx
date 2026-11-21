@@ -165,8 +165,8 @@ describe('SettingsPrefs — render + interactions', () => {
   });
 });
 
-// Founder 2026-11-07 — "last 3" and "full raw history" download a .json file
-// instead of the clipboard; the default last-workout button still copies.
+// Founder 2026-11-07 — "last 3" and "full raw history" download a .json file; 2026-11-22
+// the last workout downloads too (three download buttons, no clipboard).
 describe('SettingsPrefs — debug log export', () => {
   it('last 3 / full history download a file named by scope + date', async () => {
     const { debugLog } = await import('../../../lib/debugLog');
@@ -191,7 +191,10 @@ describe('SettingsPrefs — debug log export', () => {
     expect(exp).toHaveBeenCalledWith('all');
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('advanced-debug-copy'));
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith('{"events":[]}'));
+    await vi.waitFor(() => expect(created).toHaveLength(3));
+    expect(created[2]).toMatch(/^andura-debug-last-\d{4}-/);
+    expect(exp).toHaveBeenCalledWith('last');
+    expect(writeText).not.toHaveBeenCalled();
     click.mockRestore(); snap.mockRestore(); exp.mockRestore();
     URL.createObjectURL = origCreate; URL.revokeObjectURL = origRevoke;
   });
