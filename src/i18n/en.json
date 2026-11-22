@@ -2909,6 +2909,7 @@
     "rest": "rest {time}",
     "done": "finished",
     "follow": "Go too",
+    "busyFollowed": "{who} marked {name} busy — moved it later for you too.",
     "hostEnded": "The host finished the session.",
     "invite": {
       "title": "{name} is starting {what}. Training with them?",

@@ -30,7 +30,16 @@ export interface Beat {
   joinedAt: number;
   ts: number;
   done?: boolean;
+  /** Machines I marked busy ("Ocupat") in the last BUSY_SYNC_MS (founder 2026-11-22). */
+  busy?: Array<{ engineName: string; at: number }>;
 }
+
+// Founder 2026-11-22: "când dau busy la un aparat, iar Dan e cu mine în sesiune... și are
+// același aparat... nu ar fi normal să i se sincronizeze și lui busy-ul meu?" — a busy
+// mark travels in the beat; a friend whose CURRENT exercise is that machine, not started
+// yet, gets the same move (useLiveTraining → Workout deferCurrentForPartner). Older marks
+// are stale: the machine has likely freed up.
+export const BUSY_SYNC_MS = 5 * 60_000;
 
 export interface LiveState {
   hostName: string;

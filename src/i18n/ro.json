@@ -2909,6 +2909,7 @@
     "rest": "pauza {time}",
     "done": "a terminat",
     "follow": "Treci si tu",
+    "busyFollowed": "{who} a marcat {name} ca ocupat — l-am mutat si la tine mai tarziu.",
     "hostEnded": "Gazda a terminat sesiunea.",
     "invite": {
       "title": "{name} incepe {what}. Te antrenezi cu el?",

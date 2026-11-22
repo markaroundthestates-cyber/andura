@@ -77,6 +77,8 @@ export interface UseWorkoutSwapArgs {
   bumpActivity: () => void;
   advanceOrFinish: () => void;
   navigate: NavigateFunction;
+  /** "Ocupat" deferred this machine (live session: the friends follow it). */
+  onBusyDeferred?: (engineName: string) => void;
 }
 
 export interface SwapPickSheetState {
@@ -100,6 +102,9 @@ export interface UseWorkoutSwap {
    *  anti-misclick confirm step is showing for the current exercise. */
   missingConfirmOpen: boolean;
   handleOcupat: () => void;
+  /** Live session: a friend marked the current machine busy → defer it here too
+   *  (only when not started and something follows; no pick-list). */
+  deferCurrentForPartner: (who: string) => boolean;
   handleNuVreau: () => void;
   handlePickRow: (row: SwapPickRow) => void;
   handleDropExercise: () => void;
@@ -166,6 +171,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     bumpActivity,
     advanceOrFinish,
     navigate,
+    onBusyDeferred,
   } = args;
 
   // Founder Busy/Missing redesign 2026-06-12 — "Aparat lipsa" anti-misclick confirm.
@@ -258,8 +264,9 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   //   - the user is MID-EXERCISE (>=1 set already logged this slot): v1 keeps the
   //     established mid-set swap path rather than moving a half-done exercise's
   //     remaining sets around (an honest scope choice — DOCUMENTED in the report).
-  const handleOcupat = useCallback((): void => {
-    bumpActivity();
+  // Defers the current, not-started exercise behind the best later slot; false when
+  // there is nothing to defer (no list / mid-exercise / last slot) — the caller decides.
+  const deferCurrent = useCallback((message: string): boolean => {
     const list = exercises;
     // No engineName fixture / no list → legacy pick-list (never strand the user).
     if (
@@ -267,13 +274,11 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       typeof currentExercise.engineName !== 'string' ||
       currentExercise.engineName.length === 0
     ) {
-      openPickList('equipment-swap');
-      return;
+      return false;
     }
     // Mid-exercise busy → existing swap behaviour (v1 scope).
     if (currentSetIdx >= 1) {
-      openPickList('equipment-swap');
-      return;
+      return false;
     }
     const busyType = getExerciseMetadata(currentExercise.engineName)?.equipment_type;
     // The busy lift's prime movers + synergists (engine set) — what a predecessor
@@ -287,8 +292,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     }
     // Nothing to defer behind → swap pick-list (deferring is meaningless).
     if (following.length === 0) {
-      openPickList('equipment-swap');
-      return;
+      return false;
     }
     // For a candidate landing slot `i`, the busy lift lands immediately AFTER the
     // exercise currently at `i` (the forward rotation shifts it to i-1). So both
@@ -343,12 +347,9 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       undefined,
       currentExercise.engineName ?? undefined,
     );
-    toast.show({
-      message: t('workout.swap.deferred', { name: currentExercise.name }),
-      variant: 'info',
-    });
+    toast.show({ message, variant: 'info' });
+    return true;
   }, [
-    bumpActivity,
     exercises,
     currentExercise.engineName,
     currentExercise.name,
@@ -356,8 +357,22 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     safeExIdx,
     setExercises,
     deferExercise,
-    openPickList,
   ]);
+
+  const handleOcupat = useCallback((): void => {
+    bumpActivity();
+    if (!deferCurrent(t('workout.swap.deferred', { name: currentExercise.name }))) {
+      openPickList('equipment-swap');
+      return;
+    }
+    if (currentExercise.engineName) onBusyDeferred?.(currentExercise.engineName);
+  }, [bumpActivity, deferCurrent, currentExercise.name, currentExercise.engineName, openPickList, onBusyDeferred]);
+
+  // Live session (founder 2026-11-22): a friend marked this machine busy → the same move.
+  const deferCurrentForPartner = useCallback(
+    (who: string): boolean => deferCurrent(t('live.busyFollowed', { who, name: currentExercise.name })),
+    [deferCurrent, currentExercise.name],
+  );
 
   const handleNuVreau = useCallback((): void => {
     openPickList('ceva-nu-merge');
@@ -628,6 +643,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     pickSheet,
     missingConfirmOpen,
     handleOcupat,
+    deferCurrentForPartner,
     handleNuVreau,
     handlePickRow,
     handleDropExercise,

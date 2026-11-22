@@ -85,7 +85,7 @@ import { useInactivityWatch } from './workout/useInactivityWatch';
 import { useWorkoutSwap } from './workout/useWorkoutSwap';
 import { useLiveTraining } from './workout/useLiveTraining';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
-import { endLive } from '../../../lib/liveSession';
+import { BUSY_SYNC_MS, endLive } from '../../../lib/liveSession';
 import { toast } from '../../../lib/toast';
 import { debugLog } from '../../../lib/debugLog';
 
@@ -143,6 +143,12 @@ export function Workout(): JSX.Element {
   // Founder 2026-11-02 — bring a deferred (busy) exercise back now that it freed up.
   const deferredExercises = useWorkoutStore((s) => s.deferredExercises);
   const bringExerciseForward = useWorkoutStore((s) => s.bringExerciseForward);
+  // Live session (founder 2026-11-22) — my "Ocupat" marks, published in my beat so a
+  // friend on the same machine gets the same move.
+  const [busyMarks, setBusyMarks] = useState<Array<{ engineName: string; at: number }>>([]);
+  const handleBusyDeferred = useCallback((engineName: string): void => {
+    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
+  }, []);
   // Daniel smoke 2026-05-28 (#2 + #6) — per-exIdx refusal-tried set + mutation.
   const refusalTriedByEx = useWorkoutStore((s) => s.refusalTriedByEx);
   const markRefusalTried = useWorkoutStore((s) => s.markRefusalTried);
@@ -1453,6 +1459,7 @@ export function Workout(): JSX.Element {
     missingConfirmOpen,
     pickSheet,
     handleOcupat,
+    deferCurrentForPartner,
     handleNuVreau: handleRefusalSwap,
     handlePickRow,
     handleDropExercise,
@@ -1479,6 +1486,7 @@ export function Workout(): JSX.Element {
     bumpActivity,
     advanceOrFinish,
     navigate,
+    onBusyDeferred: handleBusyDeferred,
   });
 
   // P0 (Daniel 2026-06-04) — "Nu vreau" decision split. The refusal SWAP (a
@@ -1572,6 +1580,7 @@ export function Workout(): JSX.Element {
   // comes forward through the same move as "Fa-l acum".
   const liveTraining = useLiveTraining(
     hasWorkout ? { exName: currentExercise.name, engineName: currentExercise.engineName ?? currentExercise.name, setIdx: currentSetIdx, sets: currentExercise.sets } : null,
+    { busy: busyMarks, onPartnerBusy: (who) => deferCurrentForPartner(who) },
   );
   const liveSlotFor = useCallback(
     (engineName: string): number =>
