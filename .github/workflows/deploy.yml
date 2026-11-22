@@ -92,7 +92,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       # §33-H2 audit fix — checkout configurable ref. Push trigger uses default
       # (current branch HEAD); workflow_dispatch can pass explicit ref to deploy
@@ -156,6 +156,15 @@ jobs:
         with:
           path: ./dist
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # The artifact listing can lag the upload: twice in Nov 2026 the upload succeeded
+      # and deploy-pages found 0 artifacts ("No artifacts named github-pages... re-run
+      # later"). One retry after 30 s; a second failure fails the job.
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
 
   # §33-H4 audit fix — post-deploy smoke health check against live andura.app.
