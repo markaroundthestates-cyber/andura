@@ -1690,16 +1690,18 @@ export function Workout(): JSX.Element {
     // pin a durable pain memory keyed by the exercise the ⋯ pain action opened from
     // (the pin store is engine-name-keyed, #41). Reuses the existing location.state
     // channel (no new store thread).
-    (): void => navigate(gotoPath('pain-button'), {
-      state: {
-        from: 'workout',
-        activeExercise: currentExercise.engineName ?? currentExercise.name,
-      },
-    }),
+    (): void => {
+      navigate(gotoPath('pain-button'), {
+        state: {
+          from: 'workout',
+          activeExercise: currentExercise.engineName ?? currentExercise.name,
+        },
+      });
+    },
     [navigate, currentExercise.engineName, currentExercise.name],
   );
   const handleGoFinishEarly = useCallback(
-    (): void => navigate(gotoPath('finish-early-confirm')),
+    (): void => { navigate(gotoPath('finish-early-confirm')); },
     [navigate]
   );
   const handleCancelSession = useCallback((): void => handleExit('discard'), [handleExit]);

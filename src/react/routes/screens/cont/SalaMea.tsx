@@ -48,7 +48,7 @@ export function SalaMea(): JSX.Element {
   const activeId = gymsState.activeId;
   const active = activeId ? gymsState.gyms[activeId] : null;
 
-  const handleBack = (): void => navigate(gotoPath('cont'));
+  const handleBack = (): void => { navigate(gotoPath('cont')); };
 
   const handleAdd = (): void => {
     const name = newName.trim();

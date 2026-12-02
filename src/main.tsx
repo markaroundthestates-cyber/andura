@@ -83,12 +83,10 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    {/* Opt-in to React Router v7 future flag — wraps state updates in
-        React.startTransition for smoother concurrent rendering. Silences
-        the deprecation warning logged on every nav in v6.28+. */}
+    {/* React Router v7: state updates already run in React.startTransition (the old v7_startTransition flag is the default). */}
     <ThemeSync />
     <PaletteSync />
-    <RouterProvider router={router} future={{ v7_startTransition: true }} />
+    <RouterProvider router={router} />
   </StrictMode>
 );
 
