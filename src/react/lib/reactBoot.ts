@@ -61,7 +61,7 @@ import { anonMigrationPending } from '../../storage/anonMigrationGuard.js';
 import { readDeletionMarker } from './accountDeletion';
 import { runIdMigrationOnce } from '../../engine/idMigration.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { rescueAbandonedSession } from './abandonedSession';
+import { useWorkoutStore } from '../stores/workoutStore';
 
 // Module-level idempotency guards. React 18 StrictMode double-invokes effects
 // in dev, and main.tsx + a returning-user path could both reach boot — these
@@ -139,10 +139,14 @@ export async function runReactBoot(): Promise<void> {
 
   // 3b'. A session left open past the 6h resume window keeps its logged sets:
   //    save them on their own day (after the push subs, so they reach the cloud).
-  try {
-    rescueAbandonedSession();
-  } catch (err) {
-    logger.error('[Boot] abandoned session rescue failed:', err);
+  //    Lazy — the rare case should not weigh on every cold start's main chunk.
+  if (useWorkoutStore.getState().abandonedSession) {
+    try {
+      const { rescueAbandonedSession } = await import('./abandonedSession');
+      rescueAbandonedSession();
+    } catch (err) {
+      logger.error('[Boot] abandoned session rescue failed:', err);
+    }
   }
 
   // 3c. Live-sync PULL lifecycle (live_sync_poll_v1, 2026-07-03). The push subs
