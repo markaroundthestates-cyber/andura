@@ -1788,7 +1788,13 @@
         "collect": "Imbunatateste antrenamentul (pe dispozitiv)",
         "collectDesc": "Pastreaza interactiunile tale de antrenament pe acest dispozitiv ca sa-ti imbunatateasca coaching-ul. Nu paraseste niciodata dispozitivul.",
         "debugLogDownloaded": "Jurnalul debug salvat ca fisier",
-        "debugLogDownloadFailed": "Nu am putut salva fisierul"
+        "debugLogDownloadFailed": "Nu am putut salva fisierul",
+        "desktopFeed": "Feed desktop (Crimson)",
+        "desktopFeedDesc": "Publica planul de azi, ultimul antrenament si tintele la un link privat pentru widget-ul de desktop. Fara greutate, fara email.",
+        "desktopFeedCopy": "Copiaza linkul",
+        "desktopFeedCopied": "Link copiat",
+        "desktopFeedCopyFailed": "Nu am putut copia linkul",
+        "desktopFeedEnableFailed": "Nu am putut porni feed-ul. Conecteaza-te si incearca din nou."
       }
     },
     "profile": {

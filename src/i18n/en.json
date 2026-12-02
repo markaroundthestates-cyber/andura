@@ -1788,7 +1788,13 @@
         "collect": "Improve my training (on-device)",
         "collectDesc": "Keep your training interactions on this device to improve your coaching. Never leaves your device.",
         "debugLogDownloaded": "Debug log saved as a file",
-        "debugLogDownloadFailed": "Could not save the file"
+        "debugLogDownloadFailed": "Could not save the file",
+        "desktopFeed": "Desktop feed (Crimson)",
+        "desktopFeedDesc": "Publishes today's plan, last workout and targets to a private link for your desktop widget. No weight, no email.",
+        "desktopFeedCopy": "Copy link",
+        "desktopFeedCopied": "Link copied",
+        "desktopFeedCopyFailed": "Could not copy the link",
+        "desktopFeedEnableFailed": "Could not turn on the feed. Sign in and try again."
       }
     },
     "profile": {

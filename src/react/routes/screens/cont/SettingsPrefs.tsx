@@ -8,13 +8,14 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, Download } from 'lucide-react';
+import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, Download, Monitor, Copy } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settingsStore';
 import { gotoPath } from '../../../lib/navigation';
 import { checkForUpdatesAndApply } from '../../../lib/swUpdate';
 import { debugLog, isDebugEnabled, setDebugEnabled, isCollectEnabled, setCollectEnabled } from '../../../lib/debugLog';
 import { toast } from '../../../lib/toast';
 import { downloadTextFile, fileStamp } from '../../../lib/download';
+import { getDesktopFeedUrl, enableDesktopFeed, disableDesktopFeed } from '../../../lib/desktopFeed';
 import { SubHeader } from '../../../components/SubHeader';
 import { getCurrentLocale, setLocale, t } from '../../../../i18n/index.js';
 
@@ -70,6 +71,33 @@ export function SettingsPrefs(): JSX.Element {
     if (next === collectOn) return;
     setCollectEnabled(next);
     setCollectOn(next);
+  }
+
+  // Desktop feed (Crimson) — the URL is non-null exactly when the feed is ON.
+  const [feedUrl, setFeedUrl] = useState<string | null>(() => getDesktopFeedUrl());
+  const [feedBusy, setFeedBusy] = useState(false);
+
+  async function handleToggleFeed(): Promise<void> {
+    setFeedBusy(true);
+    if (feedUrl !== null) {
+      await disableDesktopFeed();
+      setFeedUrl(null);
+    } else {
+      const url = await enableDesktopFeed();
+      setFeedUrl(url);
+      if (url === null) toast.show({ message: t('settings.prefs.advanced.desktopFeedEnableFailed'), variant: 'error' });
+    }
+    setFeedBusy(false);
+  }
+
+  async function handleCopyFeedUrl(): Promise<void> {
+    if (feedUrl === null) return;
+    try {
+      await navigator.clipboard.writeText(feedUrl);
+      toast.show({ message: t('settings.prefs.advanced.desktopFeedCopied'), variant: 'success' });
+    } catch {
+      toast.show({ message: t('settings.prefs.advanced.desktopFeedCopyFailed'), variant: 'error' });
+    }
   }
 
   // Gym-log arc 2026-06-11 (Daniel: "sa nu citesc 100 antrenamente pana la bug"):
@@ -295,6 +323,47 @@ export function SettingsPrefs(): JSX.Element {
               />
             </span>
           </button>
+          {/* Desktop feed (Crimson) — opt-in, default OFF. ON → shows the public
+              feed URL the desktop widget polls + a copy button. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={feedUrl !== null}
+            disabled={feedBusy}
+            onClick={() => void handleToggleFeed()}
+            data-testid="advanced-desktop-feed-toggle"
+            className="w-full flex items-center gap-3 px-4 py-3.5 text-left text-ink border-b border-line"
+          >
+            <Monitor className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+            <div className="flex-1">
+              <p className="text-sm font-medium">{t('settings.prefs.advanced.desktopFeed')}</p>
+              <p className="text-xs text-ink2">{t('settings.prefs.advanced.desktopFeedDesc')}</p>
+            </div>
+            <span
+              className="relative inline-flex w-10 h-6 rounded-full flex-shrink-0 transition-colors"
+              style={{ background: feedUrl !== null ? 'var(--grad-pulse)' : 'var(--surface-2)' }}
+              aria-hidden="true"
+            >
+              <span
+                className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-paper transition-transform"
+                style={{ transform: feedUrl !== null ? 'translateX(16px)' : 'translateX(0)' }}
+              />
+            </span>
+          </button>
+          {feedUrl !== null && (
+            <div className="flex flex-col gap-2 px-4 py-3.5 border-b border-line">
+              <p className="text-xs text-ink2 break-all font-mono" data-testid="advanced-desktop-feed-url">{feedUrl}</p>
+              <button
+                type="button"
+                onClick={() => void handleCopyFeedUrl()}
+                data-testid="advanced-desktop-feed-copy"
+                className="flex items-center justify-center gap-2 text-xs text-ink2 border border-line rounded-lg py-2"
+              >
+                <Copy className="w-4 h-4" aria-hidden="true" />
+                {t('settings.prefs.advanced.desktopFeedCopy')}
+              </button>
+            </div>
+          )}
           {/* Founder 2026-11-22: three downloads — last workout, last 3, full raw. */}
           <div className="flex flex-col gap-2 px-4 py-3.5">
             <button

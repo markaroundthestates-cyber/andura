@@ -41,6 +41,7 @@ import {
   enrichExercisesWithPR,
   refreshPRRecordsFromLogs,
 } from '../../../lib/prRecordsWriteback';
+import { publishDesktopFeed } from '../../../lib/desktopFeed';
 import { DB, todTs } from '../../../../db.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { toast } from '../../../lib/toast';
@@ -309,6 +310,8 @@ export function PostRpe(): JSX.Element {
     // null pre-shim. Returning users 6+mo now receive baseline weight cap
     // protection in React production path.
     refreshPRRecordsFromLogs();
+    // Desktop feed (opt-in) — end-of-session publish, after the PR writeback.
+    void publishDesktopFeed();
 
     navigate(gotoPath('post-summary'));
   }

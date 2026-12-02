@@ -322,6 +322,10 @@ export async function runPostAuthSync(): Promise<void> {
       } catch (err) {
         logger.warn('[IdMigration] apply threw (non-fatal):', err);
       }
+      // Desktop feed (opt-in) — launch publish, max once per hour, after the
+      // hydrate so the snapshot reads restored data. Lazy so the main chunk
+      // never carries it; fire-and-forget, never throws.
+      void import('./desktopFeed').then((m) => m.publishDesktopFeedOnLaunch()).catch(() => {});
       _postAuthDoneForUid = uid;
     } catch (err) {
       logger.warn('[Sync] post-auth Firebase sync failed:', err);

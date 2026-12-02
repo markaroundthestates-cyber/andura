@@ -54,6 +54,7 @@ import { useOnboardingStore } from '../../stores/onboardingStore';
 import { mesocycleWeekNow } from '../../lib/scheduleAdapterAggregate.builder';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useAerobicStore, aerobicKcalForDate } from '../../stores/aerobicStore';
+import { scheduleDesktopFeedPublish } from '../../lib/desktopFeed';
 import { t } from '../../../i18n/index.js';
 
 function todayIso(): string {
@@ -239,12 +240,12 @@ export function TDEEStrip(): JSX.Element {
   }
   function saveKcal(): void {
     const n = Number(kcalDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 9999) setDailyKcal(dateISO, n);
+    if (Number.isFinite(n) && n >= 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
     setKcalEdit(false);
   }
   function saveProtein(): void {
     const n = Number(proteinDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 500) setDailyProtein(dateISO, n);
+    if (Number.isFinite(n) && n >= 0 && n <= 500) { setDailyProtein(dateISO, n); scheduleDesktopFeedPublish(); }
     setProteinEdit(false);
   }
   function saveBoth(): void {
