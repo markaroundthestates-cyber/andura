@@ -40,6 +40,12 @@
         }
       }
     },
+    "feeds": {
+      "$token": {
+        ".read": true,
+        ".write": "auth != null && root.child('users').child(auth.uid).child('feedToken').val() === $token"
+      }
+    },
     "partnerInbox": {
       "$uid": {
         ".read": "auth !== null && auth.uid === $uid",
