@@ -19,6 +19,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { resetInMemoryStores } from '../../../lib/resetStores';
 import { signOut as authSignOut, getAuthState } from '../../../../auth.js';
 import { clearDeletionMarker, hardDeleteCloudUser } from '../../../lib/accountDeletion';
+import { disableDesktopFeed } from '../../../lib/desktopFeed';
 import { hydrateStoresFromCloud } from '../../../lib/storeSync';
 import { initFirebaseSync } from '../../../../firebase.js';
 import { t } from '../../../../i18n/index.js';
@@ -103,6 +104,7 @@ export function RestoreAccount(): JSX.Element {
     if (authState?.uid) {
       await Promise.race([
         (async () => {
+          await disableDesktopFeed();   // before the user node goes: the feed rule checks users/<uid>/feedToken
           await hardDeleteCloudUser();
           await wipeLocalDeviceDB(authState.uid);
         })(),

@@ -26,6 +26,7 @@ import {
   POST_AUTH_RETURN_KEY,
   POST_AUTH_RETURN_DELETE,
 } from '../../../lib/accountDeletion';
+import { disableDesktopFeed } from '../../../lib/desktopFeed';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 
@@ -146,6 +147,8 @@ export function DeleteAccountConfirm(): JSX.Element {
         return;
       }
       // marked === true (wrote) OR MARK_TIMED_OUT (still in flight) → proceed.
+      // The desktop feed is public-by-token: take it down now (still authed), not after 30 days.
+      await Promise.race([disableDesktopFeed(), new Promise<void>((resolve) => setTimeout(resolve, REMOTE_MARK_TIMEOUT_MS))]);
       await wipeLocalDeviceDB(authState.uid);
     }
     window._suppressFirebaseSync = true;

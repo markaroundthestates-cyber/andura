@@ -348,6 +348,21 @@ describe('enable / disable', () => {
     ]);
     expect(getDesktopFeedUrl()).toBeNull();
   });
+
+  it('disable on a device that never enabled it asks the server for the token (account deletion)', async () => {
+    seedSignedIn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) =>
+      okJson((init as RequestInit).method === 'GET' ? TOKEN : null),
+    );
+    await disableDesktopFeed();
+    const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
+    expect(calls).toEqual([
+      `GET ${DB_URL}/users/${UID}/feedToken.json`,
+      `DELETE ${DB_URL}/feeds/${TOKEN}.json`,
+      `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
+    ]);
+    expect(getDesktopFeedUrl()).toBeNull();
+  });
 });
 
 describe('triggers', () => {
