@@ -315,7 +315,8 @@ describe('training together — live session', () => {
     const { composeLivePlan } = await import('../../lib/livePlan');
     switchTo('friend');
     useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: ['squat'] } }));
-    const day = (d: number) => Date.UTC(2026, 10, 7 - d, 16);
+    // Relative to now: fixed calendar dates aged out of the engine's recency window.
+    const day = (d: number) => Date.now() - d * 86_400_000;
     DB.set('logs', [3, 6, 10].flatMap((d) => [0, 1, 2].map((k) => ({
       date: new Date(day(d)).toISOString().slice(0, 10), ex: 'Leg Press', w: 70, kg: 70, set: k + 1, sets: 1, reps: '10', ts: day(d) + k, session: day(d), rpe: 7.5,
     }))));
