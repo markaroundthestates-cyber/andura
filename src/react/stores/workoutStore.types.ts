@@ -349,6 +349,10 @@ export interface WorkoutState {
   // hydrate. The tombstone is the positive record of the deletion — synced + re-
   // applied on merge so it stays gone on every device (never-delete-without-record).
   deletedSessionTs: number[];
+  // A session left open (never finished) whose rehydrate found it stale (>6h):
+  // the logged sets wait here until boot saves them (lib/abandonedSession.ts).
+  // Founder 2026-12-02: the friend's Monday push (13 sets, no Finish) vanished.
+  abandonedSession: { sessionStart: number; history: Record<number, ExerciseHistoryEntry[]> } | null;
   // Daniel smoke 2026-05-28 (#2 + #6) — "Nu vreau" exhaustive cycle. Per-exIdx
   // set of English canonical engine names the user has refused this session
   // (the original + every prior swap). resolveRefusalSwap consults this so each

@@ -144,6 +144,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       droppedExercises: {},
       deferredExercises: {},
       deletedSessionTs: [],
+      abandonedSession: null,
 
       startSession: (sessionStart) =>
         set({
@@ -685,6 +686,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         // Tombstones for deleted sessions — must persist so a deleted workout
         // stays gone across reload + cloud hydrate (storeSync re-applies them).
         deletedSessionTs: state.deletedSessionTs,
+        abandonedSession: state.abandonedSession,
         // In-progress live session — resume on reload (no silent set loss).
         sessionStart: state.sessionStart,
         exIdx: state.exIdx,
@@ -733,6 +735,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           merged.sessionStart !== null
           && Date.now() - merged.sessionStart > MAX_LIVE_SESSION_MS
         ) {
+          // The sets already logged are real training — keep them for boot to
+          // save on their own day instead of dropping them with the ghost.
+          if (Object.values(merged.history ?? {}).some((sets) => sets.length > 0)) {
+            merged.abandonedSession = { sessionStart: merged.sessionStart, history: merged.history };
+          }
           merged.sessionStart = null;
           merged.exIdx = 0;
           merged.setIdx = 0;

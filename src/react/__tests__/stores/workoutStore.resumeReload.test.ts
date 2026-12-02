@@ -125,6 +125,18 @@ describe('workoutStore stale-session discard on rehydrate (APP-LIFECYCLE-01)', (
     expect(s.streak).toBe(5);
     expect(s.lastStreakDate).toBe('2026-06-10');
     expect(s.lastSession).toEqual({ title: 'Old', meta: '', ts: 111 });
+    // The logged sets are parked for boot to save, not dropped (2026-12-02).
+    expect(s.abandonedSession).toEqual({
+      sessionStart: stale,
+      history: { 0: [{ kg: 80, reps: 8, rating: 'potrivit' }] },
+    });
+  });
+
+  it('a stale session with no logged set leaves nothing to save', async () => {
+    const stale = Date.now() - 7 * 60 * 60 * 1000;
+    const s = await rehydrateWith({ sessionStart: stale, phase: 'logging', history: {} });
+    expect(s.sessionStart).toBeNull();
+    expect(s.abandonedSession).toBeNull();
   });
 
   it('KEEPS a fresh in-progress session (younger than 6h resumes normally)', async () => {
