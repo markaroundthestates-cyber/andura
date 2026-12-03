@@ -797,6 +797,12 @@ export const FLAGS = Object.freeze({
   //   (carryoverBalance.detectWeekTail) instead of assuming the week wraps onto itself; a
   //   forced short gap is taken once, not twice. Pinned OFF in fp + sims.
   dp_week_tail_spacing_v1: { rollout: 1, default: true },
+  // dp_drift_cut_rating_only_v1 (2026-12-03, founder: "saptamana trecuta parca am avut
+  //   deload... de ce imi baga iar saptamana asta deload?") — on a real cut (>= 10% under
+  //   maintenance) a lower e1RM at the same load is the deficit, not under-recovery, so the
+  //   sub-recovery drift reads ratings only. Calf raise e1RM + more "greu" on hammer curls
+  //   had armed a full −12.5% REACTIVE_AA deload 11-19→11-29 and again 12-03. Pinned OFF in fp + sims.
+  dp_drift_cut_rating_only_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

@@ -341,7 +341,12 @@ function buildDeloadTriggerTelemetry(
 
   // e1RM fn only when dp_e1rm_v1 is ON (the drift detector degrades to rating-
   // drift-only otherwise — same graceful-degrade the module documents).
-  const e1rmFn = isEnabled('dp_e1rm_v1')
+  // dp_drift_cut_rating_only_v1: on a real cut (the same >= 10% deficit band as
+  // kcalShortfall below) a lower e1RM at the same load is the deficit, not
+  // under-recovery — ratings only (founder 2026-12-03, reactive deload re-armed).
+  const mag = isEnabled('dp_drift_cut_rating_only_v1') ? resolveEnergyMagnitude() : null;
+  const onRealCut = mag !== null && mag.phase === 'CUT' && mag.severity >= 0.1;
+  const e1rmFn = isEnabled('dp_e1rm_v1') && !onRealCut
     ? (w: number, reps: number | string, rpe?: number, ex?: string): number | null =>
         (DP as unknown as { e1RMForSet: (w: number, reps: number | string, rpe?: number, ex?: string) => number | null })
           .e1RMForSet(w, reps, rpe, ex)
