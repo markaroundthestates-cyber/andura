@@ -803,6 +803,16 @@ export const FLAGS = Object.freeze({
   //   sub-recovery drift reads ratings only. Calf raise e1RM + more "greu" on hammer curls
   //   had armed a full −12.5% REACTIVE_AA deload 11-19→11-29 and again 12-03. Pinned OFF in fp + sims.
   dp_drift_cut_rating_only_v1: { rollout: 1, default: true },
+  // dp_station_ladder_v1 (2026-12-11, founder: "verifica pragurile de greutati la toate
+  //   exercitiile mele... si la Dan... undeva sirul e rupt la el") — the snap and the
+  //   in-session steps read ONE ladder per lift (dp/stationLadder.js), built from the gym
+  //   stack or his own recent loads; an unmapped cable lift uses the pulley pins and only a
+  //   pin machine / cable may borrow a pin stack. Pinned OFF in fp + sims.
+  dp_station_ladder_v1: { rollout: 1, default: true },
+  // dp_disproved_set_v1 (2026-12-11) — one lone set >= 1.3x everything else on a lift he has
+  //   trained again since is not capacity (Dan: 27 kg x 13 logged under hammer curls kept the
+  //   rec at 28 kg over two sessions of 20x4 / 20x5). Pinned OFF in fp + sims.
+  dp_disproved_set_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

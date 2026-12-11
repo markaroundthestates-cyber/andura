@@ -159,6 +159,49 @@ export function usedLoads(ex) {
   return /** @type {number[]} */ (_usedCache.get(ex));
 }
 
+// ── dp_station_ladder_v1 (2026-12-11) — the loads a lift's ladder is built from. ──────
+// The window narrows to RECENT_DAYS once it holds RECENT_MIN_SETS sets: a load from a
+// machine (or a data import) he left behind stops being a rung within weeks, while a
+// lift he rarely does still reads the full window.
+export const RECENT_DAYS = 45;
+export const RECENT_MIN_SETS = 6;
+
+/**
+ * Distinct recent loads on `ex` (`own`) and the ones set at least USED_MIN_SETS times
+ * (`used`), ascending. PURE given the rows.
+ * @param {Array<{ex?: string, w?: number, ts?: number}>} rows @param {string} ex
+ * @returns {{own: number[], used: number[]}}
+ */
+export function recentLoadsFromRows(rows, ex) {
+  if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return { own: [], used: [] };
+  let newest = 0;
+  for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
+  const matches = loggedRowMatcher(ex);
+  const within = (/** @type {number} */ days) => rows.filter((l) => l && Number(l.ts) >= newest - days * 86400000
+    && Number(l.w) > 0 && matches(l));
+  const recent = within(RECENT_DAYS);
+  const counts = new Map();
+  for (const l of recent.length >= RECENT_MIN_SETS ? recent : within(USED_WINDOW_DAYS)) {
+    const w = round05(Number(l.w));
+    counts.set(w, (counts.get(w) || 0) + 1);
+  }
+  const own = [...counts.keys()].sort((a, b) => a - b);
+  return { own, used: own.filter((w) => counts.get(w) >= USED_MIN_SETS) };
+}
+
+/** @type {Map<string, {own: number[], used: number[]}>} */
+let _recentCache = new Map();
+let _recentRaw = /** @type {string|null|undefined} */ (undefined);
+
+/** Memoized recentLoadsFromRows over the live logs. @param {string} ex */
+export function recentLoads(ex) {
+  const rows = _rows();
+  if (_recentRaw !== _rawCache) { _recentRaw = _rawCache; _recentCache = new Map(); }
+  let r = _recentCache.get(ex);
+  if (!r) { r = recentLoadsFromRows(rows, ex); _recentCache.set(ex, r); }
+  return r;
+}
+
 /** The fat-finger guard's view of his own loads (dp_anomaly_own_history_v1), else null. @param {string} ex @returns {number[]|null} */
 export function ownLoadsForGuard(ex) {
   return isEnabled('dp_anomaly_own_history_v1') && typeof ex === 'string' ? usedLoads(ex) : null;
@@ -204,6 +247,11 @@ export function refusedRungsFromRows(rows, ex, easeStep) {
     const b = round05(Number(prev.w));
     const w = round05(Number(r.w));
     if (logged.has(o)) continue;
+    // dp_station_ladder_v1 — only a step down / up the ladder can be refused, and only by
+    // landing on the pin just past it. A back-off (100 hard → 90 offered, 60 set) is a
+    // drop, not a missing pin: it had taken 90 off his press, leaving 80 → 100.
+    if (isEnabled('dp_station_ladder_v1')
+      && (Math.abs(o - b) > 0.15 * b || Math.abs(w - o) > 1.5 * Math.abs(o - b))) continue;
     if ((o < b && w < o) || (o > b && w > o)) refused.add(o);
   }
   return [...refused].sort((a, b) => a - b);

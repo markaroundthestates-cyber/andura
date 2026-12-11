@@ -85,7 +85,7 @@ describe('active-gym curated stack wins the weight snap (dp_active_gym_ladder_v1
   });
 
   it('flag OFF → falls through even with a gym present (byte-identical)', () => {
-    localStorage.setItem(DEV, JSON.stringify({ dp_active_gym_ladder_v1: false }));
+    localStorage.setItem(DEV, JSON.stringify({ dp_active_gym_ladder_v1: false, dp_station_ladder_v1: false }));
     upsertGym({ id: 'mygym', name: 'MyGym Domnesti', stacks: { dumbbell: ZIVA } });
     expect(roundToEquipmentWeight(18.7, 'Seated DB Press')).toBe(17.5);
   });

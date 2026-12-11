@@ -5,7 +5,8 @@ import { isEnabled } from '../util/featureFlags.js';
 import { learnedStep, snapToLadder, learnedUserLadder } from '../engine/dp/equipmentLadder.js';
 import { resolveRealStack } from '../engine/dp/realMachineStacks.js';
 import { activeGymStepsForType, activeGym } from '../engine/dp/gymProfile.js';
-import { loggedRungs, usedLoads, rungStep, refusedRungs } from '../engine/dp/loggedRungs.js';
+import { loggedRungs, usedLoads, rungStep, refusedRungs, recentLoads, withoutRefused } from '../engine/dp/loggedRungs.js';
+import { buildStationLadder, ladderNext, ladderPrev, ladderSnap } from '../engine/dp/stationLadder.js';
 import { getExerciseMetadata } from '../engine/exerciseLibrary.js';
 
 /** Snap a weight onto a discrete ladder: nearest rung, a tie rounding DOWN (the
@@ -428,6 +429,8 @@ export function getNextWeight(current, exerciseName) {
 
 /** @param {number} current @param {string} exerciseName */
 function _nextWeight(current, exerciseName) {
+  const l = _stationLadder(exerciseName);
+  if (l) return ladderNext(l, current);
   const own = _loggedStep(current, exerciseName, 1);
   if (own !== null) return own;
   return _towardLogged(current, exerciseName, 1, _genericNext(current, exerciseName));
@@ -462,6 +465,8 @@ export function getPrevWeight(current, exerciseName) {
 
 /** @param {number} current @param {string} exerciseName */
 function _prevWeight(current, exerciseName) {
+  const l = _stationLadder(exerciseName);
+  if (l) return ladderPrev(l, current);
   return _towardLogged(current, exerciseName, -1, _genericPrev(current, exerciseName));
 }
 
@@ -497,6 +502,12 @@ function _inferredGymStack(ex) {
   if (!isEnabled('dp_station_from_loads_v1') || typeof ex !== 'string') return null;
   const g = activeGym();
   if (!g || !g.stacks || typeof g.stacks !== 'object') return null;
+  // Only a pin machine or a cable can share a pin stack: his Incline Barbell Bench
+  // (45 / 50) read as the cable tower and climbed 50 → 54.
+  if (isEnabled('dp_station_ladder_v1')) {
+    const eq = getExerciseMetadata(ex)?.equipment_type;
+    if ((eq !== 'machine' && eq !== 'cable') || /smith|plate-loaded/i.test(ex)) return null;
+  }
   const used = usedLoads(ex);
   // dp_station_two_loads_v1 (2026-11-14): two loads that sit on exactly ONE stack name
   // the station too — his Reverse Pec Deck kept only 41 / 50 in the window and the next
@@ -599,6 +610,27 @@ function _pastRefused(r, ex, step, dir) {
   return r;
 }
 
+/**
+ * dp_station_ladder_v1 (founder 2026-12-11) — the one ladder the snap AND the steps read
+ * (dp/stationLadder.js), without the rungs he refused. Null → the older chain decides.
+ * @param {string} ex
+ */
+function _stationLadder(ex) {
+  if (!isEnabled('dp_station_ladder_v1') || typeof ex !== 'string' || !ex) return null;
+  if (getEquipmentType(ex) === 'bodyweight_added') return null;
+  const exMap = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP);
+  const stack = _gymStationSteps(ex);
+  const l = buildStationLadder({
+    ...recentLoads(ex),
+    stack,
+    stackIsGuess: !(exMap[ex] && activeGymStepsForType(exMap[ex])),
+    // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.
+    grid: getEquipmentType(ex) === 'pec_deck' ? EQUIPMENT_WEIGHTS.matrix_cable : _typeGrid(ex),
+    plates: getExerciseMetadata(ex)?.equipment_type === 'barbell' || /smith|plate-loaded|leg press/i.test(ex),
+  });
+  return l && { ...l, rungs: withoutRefused(l.rungs, _refused(ex)) };
+}
+
 /** The hard-coded grid of the lift's station type (no learned refinement — that may be
  *  an old gym's). @param {string} ex @returns {number[]} */
 function _typeGrid(ex) {
@@ -633,6 +665,8 @@ export function getNextWeightGym(current, exerciseName) {
 
 /** @param {number} current @param {string} exerciseName */
 function _nextWeightGym(current, exerciseName) {
+  const l = _stationLadder(exerciseName);
+  if (l) return ladderNext(l, current);
   const gym = _activeGymLadder(exerciseName);
   if (!gym) return _nextWeight(current, exerciseName);
   const idx = gym.findIndex((w) => w > current);
@@ -648,6 +682,8 @@ export function getPrevWeightGym(current, exerciseName) {
 
 /** @param {number} current @param {string} exerciseName */
 function _prevWeightGym(current, exerciseName) {
+  const l = _stationLadder(exerciseName);
+  if (l) return ladderPrev(l, current);
   const gym = _activeGymLadder(exerciseName);
   if (!gym) return _prevWeight(current, exerciseName);
   let prev = gym[0];
@@ -682,6 +718,8 @@ export function roundToEquipmentWeight(weight, exerciseName, ctx) {
 
 /** @param {number} weight @param {string} exerciseName @param {{ladderAware?:boolean, curatedSteps?:ReadonlyArray<number>}} [ctx] */
 function _roundToEquipmentWeight(weight, exerciseName, ctx) {
+  const ladder = Number.isFinite(weight) ? _stationLadder(exerciseName) : null;
+  if (ladder) return ladderSnap(ladder, weight);
   // dp_logged_loads_sacred_v1 — a load he set >= 2x on this exercise in 90 days is a
   // real rung of the machine he uses: never snapped away, by any ladder (dp/loggedRungs).
   const used = isEnabled('dp_logged_loads_sacred_v1') && Number.isFinite(weight) && typeof exerciseName === 'string'
@@ -784,6 +822,9 @@ export function getEquipmentType(exerciseName) {
     const eq = getExerciseMetadata(exerciseName)?.equipment_type;
     if (eq === 'dumbbell') return 'dumbbell';
     if (eq === 'barbell') return 'barbell_plates';
+    // A cable lift that is not a pulldown / row hangs on the pulley tower, not on the
+    // lat stack (Cable Triceps Kickback Rope: 27 eased to 18 past the 23 pin).
+    if (eq === 'cable' && isEnabled('dp_station_ladder_v1') && !/pulldown|row/i.test(exerciseName)) return 'matrix_cable';
   }
   return 'bailib_stack';
 }

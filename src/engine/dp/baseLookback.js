@@ -181,5 +181,29 @@ export function recentSessionRows(rows) {
     }
   }
   const keep = new Set(window);
-  return rows.filter((_, i) => keep.has(keys[i]));
+  const kept = rows.filter((_, i) => keep.has(keys[i]));
+  return isEnabled('dp_disproved_set_v1') ? withoutDisproved(kept, rows) : kept;
+}
+
+// dp_disproved_set_v1 (founder 2026-12-11) — Dan logged one 27 kg x 13 under DB Hammer
+// Curl (12-02, a cable pin); it floored every later rec at 28 kg while he did 20x4 and
+// 20x5. One lone set this far above everything else he has done, on a lift he has
+// trained again since, is not capacity.
+export const DISPROVED_RATIO = 1.3;
+export const DISPROVED_MIN_OTHERS = 4;
+
+/**
+ * `kept` without a lone set whose estimated max is at least DISPROVED_RATIO x every
+ * other one in `rows`, once a later session exists. PURE.
+ * @template T @param {T[]} kept @param {T[]} rows newest-first @returns {T[]}
+ */
+export function withoutDisproved(kept, rows) {
+  const est = (/** @type {any} */ l) => Number(l?.w) * (1 + (parseInt(String(l?.reps), 10) || 0) / 30);
+  const valid = rows.filter((l) => est(l) > 0);
+  if (valid.length < DISPROVED_MIN_OTHERS + 1) return kept;
+  const top = valid.reduce((a, b) => (est(b) > est(a) ? b : a));
+  const second = Math.max(...valid.filter((l) => l !== top).map(est));
+  const day = (/** @type {any} */ l) => Math.floor(Number(l?.ts) / 86400000);
+  const trainedSince = valid.some((l) => day(l) > day(top));
+  return trainedSince && est(top) >= DISPROVED_RATIO * second ? kept.filter((l) => l !== top) : kept;
 }

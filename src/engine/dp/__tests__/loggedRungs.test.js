@@ -45,7 +45,7 @@ describe('roundToEquipmentWeight — logged rungs beat stale priors', () => {
   });
 
   it('OFF (the bug): a 54 rec clamps to the stale 42', () => {
-    flags({ dp_logged_rungs_snap_v1: false, dp_logged_loads_sacred_v1: false, dp_steps_follow_logged_v1: false });
+    flags({ dp_logged_rungs_snap_v1: false, dp_logged_loads_sacred_v1: false, dp_steps_follow_logged_v1: false, dp_station_ladder_v1: false });
     expect(roundToEquipmentWeight(54, 'Reverse Pec Deck')).toBe(42);
   });
 
@@ -83,7 +83,7 @@ describe('the ladder follows the loads he sets (2026-10-09 audit)', () => {
     gym({ dumbbell: DUMBBELLS });
     localStorage.setItem('logs', JSON.stringify(rows('Preacher Curl', [25, 25, 25])));
     expect(roundToEquipmentWeight(25, 'Preacher Curl')).toBe(25);
-    flags({ dp_logged_loads_sacred_v1: false });
+    flags({ dp_logged_loads_sacred_v1: false, dp_station_ladder_v1: false });
     expect(roundToEquipmentWeight(25, 'Preacher Curl')).not.toBe(25);
   });
 
@@ -107,7 +107,7 @@ describe('the ladder follows the loads he sets (2026-10-09 audit)', () => {
     localStorage.setItem('logs', JSON.stringify(rows('Reverse Pec Deck', [50, 50, 41, 41, 32, 32, 54, 59])));
     expect(roundToEquipmentWeight(64, 'Reverse Pec Deck')).toBe(64);
     expect(getNextWeightGym(59, 'Reverse Pec Deck')).toBe(64);
-    flags({ dp_station_from_loads_v1: false });
+    flags({ dp_station_from_loads_v1: false, dp_station_ladder_v1: false });
     expect(getNextWeightGym(59, 'Reverse Pec Deck')).not.toBe(64);
   });
 
@@ -161,7 +161,7 @@ describe('the learned step starts on his own pins (2026-11-14)', () => {
     localStorage.setItem('logs', JSON.stringify(rows('Leg Extension', [93, 93, 84, 84, 75, 75])));
     expect(getPrevWeight(93, 'Leg Extension')).toBe(84);
     expect(roundToEquipmentWeight(81.4, 'Leg Extension')).toBe(84);
-    flags({ dp_learned_ladder_phase_v1: false });
+    flags({ dp_learned_ladder_phase_v1: false, dp_station_ladder_v1: false });
     expect(getPrevWeight(93, 'Leg Extension')).toBe(91);
   });
 

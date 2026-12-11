@@ -77,7 +77,7 @@ describe('his ladder after the refusal (active gym Matrix stack)', () => {
   });
 
   it('OFF (the bug): the ease after a hard 50 is 45', () => {
-    flags({ dp_refused_rungs_v1: false });
+    flags({ dp_refused_rungs_v1: false, dp_station_ladder_v1: false });
     expect(getPrevWeightGym(50, RPD)).toBe(45);
   });
 

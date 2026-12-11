@@ -33,7 +33,7 @@ function seedGym(flagOn) {
   const eqType = getEquipmentType('Cable Row');
   store['dp-gyms'] = { activeId: 'g1', gyms: { g1: { id: 'g1', name: 'MyGym', stacks: { [eqType]: ROW } } } };
   store['logs'] = [{ ex: 'Cable Row', w: 66, reps: '10', rpe: 7.5, ts: NOW - 86400000, session: NOW - 86400000 }];
-  localStorage.setItem('_devFlags', JSON.stringify({ dp_gym_ladder_steps_v1: flagOn }));
+  localStorage.setItem('_devFlags', JSON.stringify({ dp_gym_ladder_steps_v1: flagOn, dp_station_ladder_v1: flagOn }));
 }
 
 beforeEach(() => { localStorage.clear(); store = {}; });
