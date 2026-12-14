@@ -2600,6 +2600,29 @@ describe('Workout — his usual set shape (setTargets)', () => {
     expect(screen.getByTestId('insession-adjust-notice')).toHaveTextContent('70');
   });
 
+  // dp_insession_override_follow_v1 (founder 2026-12-14): Dan's hammer curl, 16x10 on an
+  // 18x6 top set → the back-off keeps the reps he did, not the planned 16x7.
+  it('backing off onto the load he already chose keeps the reps he did there', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(withShape([{ kg: 65, reps: 6 }, { kg: 60, reps: 8 }, { kg: 60, reps: 8 }], 65, 6));
+    await renderWorkoutAndWait();
+    await waitFor(() => expect(tinta()).toHaveTextContent('65 kg'));
+    logSetWithEdit('Potrivit', { kg: '60', reps: '11' });
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(tinta()).toHaveTextContent('60 kg');
+    expect(screen.getByTestId('setlog-tinta-reps')).toHaveTextContent('11');
+  });
+
+  // Daniel's Chest-Supported Row: a skipped opener is read against the working set.
+  it('a heavier first set than the opener is measured against the working set', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(withShape([{ kg: 60, reps: 9 }, { kg: 65, reps: 6 }, { kg: 65, reps: 6 }], 65, 6));
+    await renderWorkoutAndWait();
+    await waitFor(() => expect(tinta()).toHaveTextContent('60 kg'));
+    logSetWithEdit('Potrivit', { kg: '75', reps: '7' });
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(tinta()).toHaveTextContent('75 kg');
+    expect(screen.getByTestId('insession-adjust-notice')).not.toHaveTextContent(/prea greu|too heavy|got heavy/i);
+  });
+
   // Push the previous set into the past so the fast_sets guard (<30 s) stays quiet.
   function backdate(): void {
     const st = useWorkoutStore.getState();

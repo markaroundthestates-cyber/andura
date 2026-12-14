@@ -1097,6 +1097,13 @@ export function Workout(): JSX.Element {
     // The rep-axis autoregulation has no meaning for a seconds/carry set — mirror
     // the bodyweight exclusion (same family as the metric anomaly/AA skips above).
     if (!isLastSetOfExercise && !currentExercise.isBodyweight && !isMetricExercise) {
+      const curSlot = slotAt(currentSetIdx);
+      const nextSlot = slotAt(currentSetIdx + 1);
+      // dp_insession_override_follow_v1 (founder 2026-12-14) — an opener he skipped is
+      // measured against the working set it leads to, not the lighter opener: 80x8 on a
+      // 60x10 opener read as an ego jump "too heavy" and capped him at 70x10.
+      const vsWorking = isEnabled('dp_insession_override_follow_v1') && setShape !== null
+        && currentSetIdx === 0 && nextSlot.kg > curSlot.kg && wasManualOverride;
       const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
@@ -1110,8 +1117,8 @@ export function Workout(): JSX.Element {
         // bump is the baseline for the next bump (the up-ramp never computes
         // from a stale value). recKg/recReps start at the target on exercise
         // change, so set 1 still uses the target.
-        recKg,
-        recReps,
+        recKg: vsWorking ? nextSlot.kg : recKg,
+        recReps: vsWorking ? nextSlot.reps : recReps,
         loggedKg: effKg, // the load the user ACTUALLY logged this set
         // F1 — did the user MANUALLY set a load that DIFFERS from the prescription?
         // (6) deterministic (>= half-step or reps diff), not the touched-field
@@ -1165,8 +1172,6 @@ export function Workout(): JSX.Element {
       // dp_opener_set_v1 / dp_set_shape_v1 — the next set follows his shape. Climbing: the
       // planned load (or the engine's higher climb); a hard set keeps the engine's ease.
       // Backing off: the planned back-off, or the engine's ease when that is lower.
-      const curSlot = slotAt(currentSetIdx);
-      const nextSlot = slotAt(currentSetIdx + 1);
       if (setShape && nextSlot.kg !== curSlot.kg) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
@@ -1174,16 +1179,21 @@ export function Workout(): JSX.Element {
           const work = climbing
             ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
             : Math.min(nextSlot.kg, engineKg ?? Infinity);
+          // dp_insession_override_follow_v1 — backing off onto the load he already chose, the
+          // reps follow what he did there (16x10 → 16x10, not the planned 16x7 back-off).
+          const followed = isEnabled('dp_insession_override_follow_v1') && !climbing
+            && engineKg !== null && work === engineKg && typeof adjust.newReps === 'number';
+          const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
           setRecKg(work);
-          setRecReps(nextSlot.reps);
+          setRecReps(reps);
           if (!inputDirty) {
             setKgInput(work);
-            setRepsInput(nextSlot.reps);
+            setRepsInput(reps);
           }
           const key = climbing
             ? (currentSetIdx === 0 ? 'workout.adjust.openerToWorking' : 'workout.adjust.shapeUp')
             : 'workout.adjust.shapeDown';
-          setAdjustNotice(t(key, { kg: work, reps: nextSlot.reps }));
+          setAdjustNotice(followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps }));
         }
       }
 

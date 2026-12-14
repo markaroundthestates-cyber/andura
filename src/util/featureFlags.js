@@ -813,6 +813,12 @@ export const FLAGS = Object.freeze({
   //   trained again since is not capacity (Dan: 27 kg x 13 logged under hammer curls kept the
   //   rec at 28 kg over two sessions of 20x4 / 20x5). Pinned OFF in fp + sims.
   dp_disproved_set_v1: { rollout: 1, default: true },
+  // dp_insession_override_follow_v1 (2026-12-14, founder "vreau doar sa ne asiguram ca e
+  //   ok andura") — when he sets a different load than the one shown, the next set follows
+  //   him: a skipped opener is measured against the working set, the reps follow what he did
+  //   at the load he chose, an easy heavier load climbs one rung, "potrivit" is not called easy.
+  //   Pinned OFF in fp + sims.
+  dp_insession_override_follow_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

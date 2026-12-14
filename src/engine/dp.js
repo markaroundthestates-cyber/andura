@@ -31,7 +31,7 @@ import { populationPriorE1RM } from './dp/populationPrior.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
-import { manualOverrideTarget } from './dp/inSessionOverride.js';
+import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows } from './dp/baseLookback.js';
 import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
@@ -2425,7 +2425,7 @@ export const DP = {
     const recKg = Number(ctx.recKg);
     const recReps = Number(ctx.recReps);
     const haveRec = Number.isFinite(recKg) && recKg > 0 && Number.isFinite(recReps) && recReps > 0;
-    if (haveRec && loggedReps != null && loggedReps > 0) {
+    if (haveRec && loggedReps != null && loggedReps > 0 && !(isEnabled('dp_insession_override_follow_v1') && overrideReadsLoad({ ...ctx, loggedKg, recKg, isStrength }))) {
       const recVol = recKg * recReps;
       const loggedVol = loggedKg * loggedReps;
       const volRatio = loggedVol / recVol;
@@ -2491,7 +2491,7 @@ export const DP = {
     // legacy. Reasons off the JUST-LOGGED load (not dpState.lastW, empty all
     // session on a cold-start lift) so an override is honored on the first session.
     const override = manualOverrideTarget(
-      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1') },
+      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1'), followReps: isEnabled('dp_insession_override_follow_v1') },
       { getPrevWeight: getPrevWeightGym, getNextWeight: getNextWeightGym, roundToStep: (kg, e) => this.roundToStep(kg, e), e1RMForSet: (w, reps, rpe, e) => this.e1RMForSet(w, reps, rpe, e), t },
     );
     if (override) return override;

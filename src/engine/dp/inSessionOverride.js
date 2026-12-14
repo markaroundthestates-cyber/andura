@@ -74,7 +74,7 @@ const E1RM_UP_MARGIN = 1.10;
  * @returns {({adjust:boolean, dir?:string, newKg?:number, msg?:string})|null}
  */
 export function manualOverrideDownTarget(
-  { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep = false, loggedReps, recReps },
+  { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep = false, loggedReps, recReps, followReps = false },
   { getPrevWeight, roundToStep, t },
 ) {
   if (wasManualOverride !== true || !haveRec) return null;
@@ -112,7 +112,24 @@ export function manualOverrideDownTarget(
   }
   // POTRIVIT at a lower load → anchor the next set's target to what they did.
   const snapped = roundToStep(logged, ex);
-  return snapped < rec ? down(snapped, 'potrivitWeight') : HOLD;
+  if (!(snapped < rec)) return HOLD;
+  // followReps (dp_insession_override_follow_v1, founder 2026-12-14): the reps follow him
+  // both ways at the load he chose — Dan's hammer curl 16x10 on an 18x6 rec asked 16x7 next.
+  if (followReps && reps > 0 && reps !== recR) {
+    return { adjust: true, dir: 'down', newKg: snapped, newReps: reps, msg: t('workout.adjust.potrivitWeight', { kg: snapped }) };
+  }
+  return down(snapped, 'potrivitWeight');
+}
+
+/**
+ * dp_insession_override_follow_v1 (founder 2026-12-14) — a load he chose himself is read
+ * by manualOverrideTarget, not by checkInSessionAdjust's volume branch, which kept the next
+ * set on the REC's load (27 after Dan's 32x17, 66 after a 59x11). The strength / heavy-
+ * low-reps weight ramp of that branch keeps its smooth step. PURE.
+ * @param {{wasManualOverride?: boolean, loggedKg: number, recKg: number, isStrength: boolean}} a
+ */
+export function overrideReadsLoad({ wasManualOverride, loggedKg, recKg, isStrength }) {
+  return wasManualOverride === true && Math.abs(loggedKg - recKg) > 1e-9 && !isStrength && loggedKg < recKg * 1.3;
 }
 
 /**
@@ -156,7 +173,7 @@ export function manualOverrideDownTarget(
  * @returns {({adjust:boolean, dir?:string, newKg?:number, msg?:string})|null}
  */
 export function manualOverrideTarget(
-  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false },
+  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false, followReps = false },
   { getPrevWeight, getNextWeight, roundToStep, e1RMForSet, t },
 ) {
   if (wasManualOverride !== true || !haveRec) return null;
@@ -166,7 +183,7 @@ export function manualOverrideTarget(
 
   // LOWER override → the existing DOWN anchor (unchanged semantics).
   const down = manualOverrideDownTarget(
-    { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep, loggedReps, recReps },
+    { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep, loggedReps, recReps, followReps },
     { getPrevWeight, roundToStep, t },
   );
   if (down) return down;
@@ -194,8 +211,12 @@ export function manualOverrideTarget(
   // (anti-yo-yo: a single set never moves the target more than one ladder step).
   const ceil = getNextWeight(logged, ex);
   let newKg = roundToStep(logged, ex);
-  if (newKg <= rec) newKg = getNextWeight(rec, ex);
+  // followReps: a heavier load he found EASY climbs one rung past it (Dan 32x17 usor on a
+  // 27x13 rec → 36, he set 36x13); "potrivit" stays on it and is not called easy.
+  const easy = lastRPE <= 6.5;
+  if (newKg <= rec || (followReps && easy)) newKg = getNextWeight(Math.max(newKg, rec), ex);
   if (ceil > 0 && newKg > ceil) newKg = ceil;
   if (!(newKg > rec)) return null;          // nothing to raise → fall through to legacy
-  return { adjust: true, dir: 'up', newKg, msg: t('workout.adjust.usorWeight', { kg: newKg }) };
+  const key = followReps && !easy ? 'overPerformWeight' : 'usorWeight';
+  return { adjust: true, dir: 'up', newKg, msg: t(`workout.adjust.${key}`, { kg: newKg }) };
 }
