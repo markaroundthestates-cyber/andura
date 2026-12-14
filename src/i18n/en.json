@@ -295,9 +295,18 @@
     },
     "decisionTrace": {
       "toggle": "Why today's plan",
+      "energy": {
+        "scaleDeficit": "deficit ~{kcal} kcal/day (from the scale, {weeks} wk)",
+        "scaleSurplus": "surplus ~{kcal} kcal/day (from the scale, {weeks} wk)",
+        "scaleStable": "stable weight (from the scale, {weeks} wk)",
+        "planDeficit": "deficit ~{kcal} kcal/day (from the plan)",
+        "planSurplus": "surplus ~{kcal} kcal/day (from the plan)",
+        "planStable": "close to maintenance (from the plan)"
+      },
       "ariaLabel": "The reasons behind today's plan",
       "factor": {
         "phase": "Phase",
+        "energy": "Energy",
         "readiness": "Readiness",
         "recovery": "Recovery",
         "emphasis": "Emphasis",
@@ -901,6 +910,9 @@
       "saveCta": "Save",
       "proteinLabel": "Protein",
       "loggedNote": "Noted - your target sharpens as you log more about yourself.",
+      "scaleDeficit": "From the scale: ~{kcal} kcal/day deficit over the last {weeks} weeks.",
+      "scaleSurplus": "From the scale: ~{kcal} kcal/day surplus over the last {weeks} weeks.",
+      "scaleStable": "From the scale: stable weight over the last {weeks} weeks.",
       "logCta": "Tap to log what you ate today. If you don't, the coach assumes you hit the target and adjusts from your weight trend.",
       "aerobicInfo": "Today's training: {kcal} kcal burned — you're that much closer to your goal.",
       "safetyFloorNote": "Target limited to the safe minimum — we won't recommend below this. At this rate your goal may not be fully reached by the deadline.",
@@ -1277,6 +1289,7 @@
     "stagnationCutDown": "{lift}: down ~{pct}% over {weeks} weeks in a deficit — expected at this pace. Your targets now follow what you actually lift."
   },
   "proactive": {
+    "bulkLosing": "You're on a bulk, but your weight has been going down for {weeks} weeks. Are you eating enough?",
     "proteinDeficit": "Average protein over the last {days} days: {avg}g. Target: {target}g. Increase your intake.",
     "sleepDebt": "Readiness below {threshold} for {days} days in a row. Prioritize sleep.",
     "prOpportunity": "Readiness at {score} — a good day for a PR. You haven't set a PR in 14 days.",

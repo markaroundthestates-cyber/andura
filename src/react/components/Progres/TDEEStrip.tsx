@@ -47,6 +47,7 @@ import type { NutritionTarget } from '../../lib/bayesianNutritionAggregate';
 import { readBayesianNutritionContext } from '../../lib/nutritionObservations';
 import { guardDisplayTarget } from '../../lib/displayTargetGuard';
 import { resolveActivePhase } from '../../lib/engineWrappers';
+import { resolveEnergyMagnitude } from '../../lib/engineWrappers.nutrition';
 import { readUserMaintenanceTDEE } from '../../lib/userTdee';
 import { useProgresStore } from '../../stores/progresStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
@@ -134,6 +135,15 @@ export function TDEEStrip(): JSX.Element {
   // 2026-05-31). The captured values drive the useEffect dep array.
   const targetObiectiv = useProgresStore((s) => s.targetObiectiv);
   const weightLog = useProgresStore((s) => s.weightLog);
+  const scaleNote = useMemo(() => {
+    const m = resolveEnergyMagnitude();
+    if (m?.source !== 'scale' || typeof m.kcalPerDay !== 'number') return null;
+    const kcal = Math.round(Math.abs(m.kcalPerDay) / 50) * 50;
+    const key = kcal < 100 ? 'scaleStable' : m.kcalPerDay > 0 ? 'scaleDeficit' : 'scaleSurplus';
+    return t(`progres.tdee.${key}`, { kcal: fmtNum(kcal), weeks: m.weeks ?? 0 });
+    // weightLog drives the trend; the phase is read inside.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weightLog]);
   const phaseLabel = getCurrentPhaseLabel();
   // Same week the plan runs (calendar weeks from the first session's Monday), not
   // sessions / 3 — the strip said one week while Antrenor ran the deload in another.
@@ -384,6 +394,14 @@ export function TDEEStrip(): JSX.Element {
       >
         {t('progres.tdee.explainer')}
       </p>
+
+      {/* dp_energy_scale_v1 — what the scale trend says (the number the coach now
+          sizes the cut protection on). Only when it is the source; plan → nothing. */}
+      {scaleNote && (
+        <p className="text-xs text-ink2 mt-2 leading-snug relative" data-testid="tdee-scale-note">
+          {scaleNote}
+        </p>
+      )}
 
       {/* Aerobic-class INFO line — only when a class is logged today. It does NOT
           add to the hero; it reassures the user today's burn moved them closer. */}

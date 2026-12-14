@@ -295,9 +295,18 @@
     },
     "decisionTrace": {
       "toggle": "De ce planul de azi",
+      "energy": {
+        "scaleDeficit": "deficit ~{kcal} kcal/zi (din cantar, {weeks} sapt)",
+        "scaleSurplus": "surplus ~{kcal} kcal/zi (din cantar, {weeks} sapt)",
+        "scaleStable": "greutate stabila (din cantar, {weeks} sapt)",
+        "planDeficit": "deficit ~{kcal} kcal/zi (din plan)",
+        "planSurplus": "surplus ~{kcal} kcal/zi (din plan)",
+        "planStable": "aproape de mentinere (din plan)"
+      },
       "ariaLabel": "Motivele din spatele planului de azi",
       "factor": {
         "phase": "Faza",
+        "energy": "Energie",
         "readiness": "Readiness",
         "recovery": "Recuperare",
         "emphasis": "Accent",
@@ -901,6 +910,9 @@
       "saveCta": "Salveaza",
       "proteinLabel": "Proteine",
       "loggedNote": "Am notat. Tinta se ajusteaza pe masura ce loghezi.",
+      "scaleDeficit": "Din cantar: deficit ~{kcal} kcal/zi in ultimele {weeks} saptamani.",
+      "scaleSurplus": "Din cantar: surplus ~{kcal} kcal/zi in ultimele {weeks} saptamani.",
+      "scaleStable": "Din cantar: greutate stabila in ultimele {weeks} saptamani.",
       "logCta": "Apasa ca sa notezi cat ai mancat azi. Daca nu, coach-ul presupune ca ai atins tinta si se ajusteaza din evolutia greutatii.",
       "aerobicInfo": "Antrenamentul de azi: {kcal} kcal arse — esti cu atat mai aproape de tinta.",
       "safetyFloorNote": "Tinta a fost limitata la minimul sigur — nu recomandam sub acest prag. La acest ritm, obiectivul s-ar putea sa nu fie atins complet pana la termen.",
@@ -1277,6 +1289,7 @@
     "stagnationCutDown": "{lift}: ~{pct}% mai putin in {weeks} saptamani pe deficit — normal la ritmul asta. Tintele urmeaza acum ce ridici efectiv."
   },
   "proactive": {
+    "bulkLosing": "Esti pe masa, dar scazi in greutate de {weeks} saptamani. Mananci suficient?",
     "proteinDeficit": "Proteina medie ultimele {days} zile: {avg}g. Tinta: {target}g. Creste aportul.",
     "sleepDebt": "Readiness sub {threshold} pentru {days} zile consecutive. Prioritizeaza somnul.",
     "prOpportunity": "Readiness la {score} — zi buna pentru un PR. Nu ai mai setat niciun PR in 14 zile.",

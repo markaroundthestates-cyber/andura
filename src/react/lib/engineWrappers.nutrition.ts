@@ -277,7 +277,7 @@ export function resolveEnergyMagnitude(nowMs: number = Date.now()): EnergyMagnit
   const severity = Math.min(1, Math.max(0, Math.abs(tdee - coherent.kcal) / tdee));
   if (!isEnabled('dp_energy_scale_v1')) return { phase, severity };
   const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate: phaseSince });
-  if (scale === null) return { phase, severity, source: 'plan' };
+  if (scale === null) return { phase, severity, source: 'plan', kcalPerDay: Math.round(tdee - coherent.kcal) };
   const shown = phase === 'CUT' ? scale.kcalPerDay : -scale.kcalPerDay;
   return {
     phase,

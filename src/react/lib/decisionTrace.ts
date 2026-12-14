@@ -23,6 +23,7 @@
 // exercises/sets/loads (proven byte-identical by the full-path-sim hash, which reads
 // only sessionType/intensityMod/exerciseCount + per-exercise engineName|sets|reps|kg).
 
+import { t } from '../../i18n/index.js';
 import type {
   PlannedExercise,
   CoachAdaptation,
@@ -40,7 +41,7 @@ export interface DecisionTraceContext {
   /** the resolved active phase token (CUT / BULK / MAINTAIN), or null. */
   phase?: string | null;
   /** energy → volume magnitude {phase,severity}, or null when not modulating. */
-  energyMagnitude?: { phase?: string; severity?: number } | null;
+  energyMagnitude?: { phase?: string; severity?: number; source?: string; kcalPerDay?: number; weeks?: number } | null;
   /** the engine's structured adaptation log for today (tokens, never copy). */
   coachAdaptations?: ReadonlyArray<CoachAdaptation> | null;
   /** deload state — true when an ACTIVE deload modified intensity. */
@@ -129,6 +130,20 @@ export function buildDecisionTrace(ctx: DecisionTraceContext | null | undefined)
     '';
   if (phaseToken && DIRECTIONAL_PHASES.has(phaseToken)) {
     trace.push({ factor: 'phase', value: phaseToken });
+  }
+
+  // ── energy (dp_energy_scale_v1): the deficit/surplus the session ran on + its
+  // source (scale trend vs the plan) — so a volume cut, or an ab slot, is explained.
+  const em = ctx.energyMagnitude;
+  if (
+    phaseToken && DIRECTIONAL_PHASES.has(phaseToken)
+    && (em?.source === 'scale' || em?.source === 'plan')
+    && typeof em.kcalPerDay === 'number' && Number.isFinite(em.kcalPerDay)
+  ) {
+    const kcal = Math.round(Math.abs(em.kcalPerDay) / 50) * 50;
+    const dir = kcal < 100 ? 'Stable' : em.kcalPerDay > 0 ? 'Deficit' : 'Surplus';
+    const src = em.source === 'scale' ? 'scale' : 'plan';
+    trace.push({ factor: 'energy', value: t(`coachToday.decisionTrace.energy.${src}${dir}`, { kcal, weeks: em.weeks ?? 0 }) });
   }
 
   // ── readiness (only when an energy-check was actually logged today) ──

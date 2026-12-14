@@ -4,6 +4,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { resolveEnergyMagnitude } from '../../lib/engineWrappers.nutrition';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useProgresStore } from '../../stores/progresStore';
+import { getProactiveAlerts } from '../../lib/engineWrappers';
+import { buildDecisionTrace } from '../../lib/decisionTrace';
 
 const NOW = Date.parse('2026-12-14T08:00:00Z');
 const DAY = 86400000;
@@ -81,5 +83,47 @@ describe('resolveEnergyMagnitude — scale-read deficit', () => {
     expect(out).not.toBeNull();
     expect(Object.keys(out!).sort()).toEqual(['phase', 'severity']);
     expect(out!.severity).toBeGreaterThan(0);
+  });
+});
+
+describe('the scale reading, surfaced (bulk alert + "de ce" line)', () => {
+  // getProactiveAlerts reads the real clock → weigh-ins relative to Date.now().
+  function seedLive(goal: string, kgPerWeek: number, phase: string): void {
+    const now = Date.now();
+    useOnboardingStore.setState({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: { age: 36, sex: 'm', frequency: '4', experience: 'intermediar', goal, weight: 80, height: 180 } as any,
+      completed: true,
+      completedAt: now,
+    });
+    const weightLog = [5, 4, 3, 2, 1, 0].map((w) => {
+      const ts = now - 2 * DAY - w * 7 * DAY;
+      return { date: new Date(ts).toISOString().slice(0, 10), kg: 80 + w * kgPerWeek, ts };
+    });
+    useProgresStore.setState({ weightLog } as never);
+    localStorage.setItem('energy-phase-seen', JSON.stringify({ phase, since: '2020-01-01' }));
+  }
+
+  it('a bulk losing 0.3 kg/week for 5 weeks gets "Mananci suficient?"', () => {
+    seedLive('masa', 0.3, 'BULK');
+    const alert = getProactiveAlerts({}).find((a) => a.id === 'bulk_losing');
+    expect(alert?.severity).toBe('warn');
+    expect(alert?.text).toContain('5');
+  });
+
+  it('a bulk that gains, or a cut that loses, gets no such alert', () => {
+    seedLive('masa', -0.3, 'BULK');
+    expect(getProactiveAlerts({}).some((a) => a.id === 'bulk_losing')).toBe(false);
+    seedLive('slabire', 0.9, 'CUT');
+    expect(getProactiveAlerts({}).some((a) => a.id === 'bulk_losing')).toBe(false);
+  });
+
+  it('"de ce planul de azi" names the deficit and its source', () => {
+    const scale = buildDecisionTrace({ phase: 'CUT', energyMagnitude: { phase: 'CUT', severity: 0.4, source: 'scale', kcalPerDay: 1010, weeks: 6 } });
+    const plan = buildDecisionTrace({ phase: 'CUT', energyMagnitude: { phase: 'CUT', severity: 0.3, source: 'plan', kcalPerDay: 780 } });
+    const legacy = buildDecisionTrace({ phase: 'CUT', energyMagnitude: { phase: 'CUT', severity: 0.3 } });
+    expect(String(scale.find((e) => e.factor === 'energy')?.value)).toMatch(/1000.*6/);
+    expect(String(plan.find((e) => e.factor === 'energy')?.value)).toContain('800');
+    expect(legacy.some((e) => e.factor === 'energy')).toBe(false);
   });
 });

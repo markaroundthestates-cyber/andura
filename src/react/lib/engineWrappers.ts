@@ -770,11 +770,24 @@ const SEVERITY_MAP: Record<string, ProactiveAlertSeverity> = {
  * Returns mapped UI shape (severity normalize 3-tier). Defensive try/catch
  * graceful empty array fallback per orchestrator §7.
  */
+/** dp_energy_scale_v1 — a BULK whose scale trend (settled, fresh, plausible) has gone
+ * down for 4+ weeks at >= ~0.15 kg/week: the app sees it, so it says it. */
+const BULK_LOSING_MIN_KCAL = 165;
+const BULK_LOSING_MIN_WEEKS = 4;
+function bulkLosingAlert(): ProactiveAlert | null {
+  const mag = resolveEnergyMagnitude();
+  if (mag?.phase !== 'BULK' || mag.source !== 'scale') return null;
+  const weeks = mag.weeks ?? 0;
+  if (weeks < BULK_LOSING_MIN_WEEKS || (mag.kcalPerDay ?? 0) < BULK_LOSING_MIN_KCAL) return null;
+  return { id: 'bulk_losing', severity: 'warn', text: __t('proactive.bulkLosing', { weeks }) };
+}
+
 export function getProactiveAlerts(ctx: Record<string, unknown> = {}): ProactiveAlert[] {
   try {
     const raw = runProactiveChecks(ctx);
     if (!Array.isArray(raw)) return [];
-    return raw.map((alert, idx) => ({
+    const bulk = bulkLosingAlert();
+    const out: ProactiveAlert[] = raw.map((alert, idx) => ({
       id: `${alert?.type ?? 'unknown'}_${idx}`,
       // i18n render boundary: the engine emits a semantic messageKey + params
       // (locale-agnostic). Resolve to localized copy here via t(). Legacy
@@ -785,6 +798,7 @@ export function getProactiveAlerts(ctx: Record<string, unknown> = {}): Proactive
         : (alert?.message ?? ''),
       severity: SEVERITY_MAP[alert?.severity] ?? DEFAULT_PROACTIVE_ALERT_SEVERITY,
     }));
+    return bulk ? [bulk, ...out] : out;
   } catch (e) {
     logger.warn('[engineWrappers] getProactiveAlerts failed:', e);
     captureException(e, {
