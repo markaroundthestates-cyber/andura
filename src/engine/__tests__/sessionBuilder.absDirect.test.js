@@ -33,6 +33,20 @@ describe('sessionBuilder — ABS DIRECT swap', () => {
     expect(withAbs.some((n) => group(n) === group(removed[0]))).toBe(true);
   });
 
+  it('funded by the freed sets: the total never grows, every other exercise keeps its dose (Codex)', () => {
+    const vt = { back: 18, biceps: 14, shoulders: 16, forearms: 0, chest: 14, triceps: 12 };
+    const sum = (xs) => xs.reduce((n, e) => n + e.sets, 0);
+    for (const cluster of ['pull', 'push']) {
+      const base = buildSession(cluster, { ...CTX, volumeTargets: vt }).exercises;
+      const on = buildSession(cluster, { ...CTX, volumeTargets: vt, absDirect: { sets: 3 } }).exercises;
+      expect(on.some((e) => group(e.name) === 'core'), cluster).toBe(true);
+      expect(sum(on), cluster).toBeLessThanOrEqual(sum(base));
+      for (const e of on.filter((x) => group(x.name) !== 'core')) {
+        expect(base.find((b) => b.name === e.name)?.sets, `${cluster} ${e.name}`).toBe(e.sets);
+      }
+    }
+  });
+
   it('every group at its weekly minimum → no victim → no abs today (never an add)', () => {
     const atMev = { back: 10, biceps: 8, shoulders: 8, forearms: 0, chest: 8, triceps: 6 };
     const base = buildSession('pull', { ...CTX, volumeTargets: atMev }).exercises;

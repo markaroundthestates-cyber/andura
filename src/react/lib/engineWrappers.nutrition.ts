@@ -228,8 +228,36 @@ export interface EnergyMagnitude {
  *
  * @returns {EnergyMagnitude | null}
  */
+/**
+ * dp_energy_scale_v1 — the day the EFFECTIVE phase last changed (Codex review 2026-12-14).
+ * phase-change-date only records a manual override; a goal pick or AUTO also moves the
+ * phase, and a cut entered that way must not inherit the flat trend of the maintenance
+ * weeks before it. The resolver remembers the phase it last saw (device-local); a new one
+ * — or no memory yet — starts the settle window today, so the plan carries the first
+ * weeks. Returns the later of that day and phase-change-date.
+ */
+function effectivePhaseSince(phase: string, nowMs: number): string | null {
+  const today = new Date(nowMs).toLocaleDateString('sv');
+  type Seen = { phase?: string; since?: string } | null;
+  let seen: Seen = null;
+  let manual: string | null = null;
+  try {
+    seen = JSON.parse(localStorage.getItem('energy-phase-seen') ?? 'null') as Seen;
+    manual = JSON.parse(localStorage.getItem('phase-change-date') ?? 'null') as string | null;
+  } catch { /* unreadable → treated as a fresh phase below */ }
+  let since = seen?.phase === phase && typeof seen.since === 'string' ? seen.since : null;
+  if (since === null) {
+    since = today;
+    try { localStorage.setItem('energy-phase-seen', JSON.stringify({ phase, since })); } catch { /* quota — next call retries */ }
+  }
+  return typeof manual === 'string' && manual > since ? manual : since;
+}
+
 export function resolveEnergyMagnitude(nowMs: number = Date.now()): EnergyMagnitude | null {
   const phase = resolveActivePhase();
+  // Every resolution (maintenance too) updates the effective-phase memory, so a later
+  // MAINTENANCE → CUT switch is seen as a change.
+  const phaseSince = isEnabled('dp_energy_scale_v1') ? effectivePhaseSince(phase ?? 'NONE', nowMs) : null;
   // No phase, or MAINTENANCE → no deficit/surplus magnitude to modulate against.
   if (phase === null || phase === 'MAINTENANCE') return null;
   const tdee = readUserMaintenanceTDEE();
@@ -248,11 +276,7 @@ export function resolveEnergyMagnitude(nowMs: number = Date.now()): EnergyMagnit
   // magnitude is |delta|/maintenance, clamped [0,1].
   const severity = Math.min(1, Math.max(0, Math.abs(tdee - coherent.kcal) / tdee));
   if (!isEnabled('dp_energy_scale_v1')) return { phase, severity };
-  let phaseChangeDate: string | null = null;
-  try {
-    phaseChangeDate = JSON.parse(localStorage.getItem('phase-change-date') ?? 'null') as string | null;
-  } catch { /* unreadable → no settle window, the 6-week window still applies */ }
-  const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate });
+  const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate: phaseSince });
   if (scale === null) return { phase, severity, source: 'plan' };
   const shown = phase === 'CUT' ? scale.kcalPerDay : -scale.kcalPerDay;
   return {

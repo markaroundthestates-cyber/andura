@@ -24,6 +24,8 @@ export const USER_DATA_KEYS = [
   'wv2-equipment-missing-exercises',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
+  // dp_energy_scale_v1 — the effective phase last seen + since when (scale settle window).
+  'energy-phase-seen',
   // training-friends local cache (friends, unsent outbox, sent marks, own display name,
   // requests I sent);
   // the cloud copy is authoritative — cleared so a shared device doesn't keep the link.

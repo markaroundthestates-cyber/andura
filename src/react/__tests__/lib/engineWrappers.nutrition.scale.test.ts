@@ -22,6 +22,10 @@ function seed(goal: string, kgPerWeek: number): void {
   });
   useProgresStore.setState({ weightLog } as never);
 }
+/** The resolver already saw this cut since September (an established phase). */
+function establishedCut(): void {
+  localStorage.setItem('energy-phase-seen', JSON.stringify({ phase: 'CUT', since: '2026-09-01' }));
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -30,6 +34,7 @@ beforeEach(() => {
 describe('resolveEnergyMagnitude — scale-read deficit', () => {
   it('a cut losing 0.9 kg/week reads ~990 kcal/day off the scale', () => {
     seed('slabire', 0.9);
+    establishedCut();
     const out = resolveEnergyMagnitude(NOW);
     expect(out?.phase).toBe('CUT');
     expect(out?.source).toBe('scale');
@@ -40,13 +45,29 @@ describe('resolveEnergyMagnitude — scale-read deficit', () => {
 
   it('a cut whose scale holds is neutral (severity 0), never an invented cut', () => {
     seed('slabire', 0);
+    establishedCut();
     const out = resolveEnergyMagnitude(NOW);
     expect(out?.source).toBe('scale');
     expect(out!.severity).toBe(0);
   });
 
+  it('a cut entered via the goal after flat maintenance weeks keeps the plan (Codex)', () => {
+    seed('slabire', 0);
+    localStorage.setItem('energy-phase-seen', JSON.stringify({ phase: 'NONE', since: '2026-06-01' }));
+    const out = resolveEnergyMagnitude(NOW);
+    expect(out?.source).toBe('plan');
+    expect(out!.severity).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem('energy-phase-seen')!)).toEqual({ phase: 'CUT', since: new Date(NOW).toLocaleDateString('sv') });
+  });
+
+  it('no memory of the phase yet → the plan carries the first weeks', () => {
+    seed('slabire', 0.9);
+    expect(resolveEnergyMagnitude(NOW)?.source).toBe('plan');
+  });
+
   it('within 14 days of a phase change the plan is used', () => {
     seed('slabire', 0.9);
+    establishedCut();
     localStorage.setItem('phase-change-date', JSON.stringify(new Date(NOW - 7 * DAY).toISOString().slice(0, 10)));
     const out = resolveEnergyMagnitude(NOW);
     expect(out?.source).toBe('plan');
