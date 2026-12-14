@@ -119,6 +119,11 @@ export function ReadinessOrb({
           background: radial-gradient(circle, color-mix(in oklab, var(--aqua) 24%, transparent), transparent 70%);
           animation: glowBreath calc(3.6s / max(var(--motion), .3)) ease-in-out infinite;
         }
+        /* Own compositor layers (founder 2026-12-14: the coach screen's background flickered
+           on a faster phone). Unpromoted, the blurred conics re-rasterized every frame inside
+           the readiness card's backdrop-filter, which then re-read its backdrop mid-frame. */
+        .orb-aura, .orb-aura2 { will-change: transform; }
+        .orb-core { will-change: opacity; }
         @keyframes auraSpin { to { transform: rotate(360deg); } }
         @keyframes auraSpinRev { to { transform: rotate(-360deg); } }
         @keyframes glowBreath { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }

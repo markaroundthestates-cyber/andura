@@ -990,11 +990,15 @@
     background: var(--grad-pulse);
     background-size: 220% 220%;
     animation: pulse-grad-shift calc(6s / max(var(--motion), 0.4)) ease-in-out infinite;
+    /* Own layer: the per-frame gradient repaint stays inside the button instead of
+       invalidating the glass card around it (coach-screen flicker, 2026-12-14). */
+    will-change: transform;
   }
   /* Diagonal shine sweep — apply to a relative+overflow-hidden button; the
      pseudo sweeps a translucent band across it. */
   .pulse-shine { position: relative; overflow: hidden; }
   .pulse-shine::after {
+    will-change: transform;
     content: '';
     position: absolute;
     top: 0;
