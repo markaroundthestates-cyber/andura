@@ -225,6 +225,17 @@ describe('SettingsProfile — interactions', () => {
   });
 });
 
+// dp_abs_direct_v1 (founder 2026-12-14) — direct abs: auto (by deficit) / always / never.
+describe('SettingsProfile — direct abs', () => {
+  it('defaults to auto and persists the pick on save', () => {
+    renderScreen();
+    expect(screen.getByTestId('profile-abs-select')).toHaveValue('auto');
+    fireEvent.change(screen.getByTestId('profile-abs-select'), { target: { value: 'always' } });
+    fireEvent.click(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.absMode).toBe('always');
+  });
+});
+
 // Focus selector (D-focus 2026-06-02) — pick your look (Balanced default).
 describe('SettingsProfile — focus selector', () => {
   it('renders focus select defaulting to Balanced (Echilibrat)', () => {

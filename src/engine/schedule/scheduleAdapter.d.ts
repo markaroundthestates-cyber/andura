@@ -40,6 +40,8 @@ export interface WorkoutPlan {
   intensityModifier: Record<string, unknown> | null;
   volumeTargets: Record<string, unknown> | null;
   restTimeRange: readonly [number, number] | null;
+  /** dp_abs_direct_v1 — today's direct-abs dose, null on a day without abs. */
+  absDirect?: { sets: number } | null;
   // F2 #2 — Goal Adaptation rep + RIR target modifiers ([min,max] bands).
   // Optional so pre-feature plan-shape fixtures stay valid (additive);
   // getDailyWorkout always emits them (null on absent blueprint).

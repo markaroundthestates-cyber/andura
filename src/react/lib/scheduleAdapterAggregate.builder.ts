@@ -30,6 +30,8 @@ import { computeAdherence } from '../../engine/adherence.js';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import { detectStrongPerformance } from '../../engine/dp/performanceSignal.js';
 import { resolveEnergyMagnitude } from './engineWrappers.nutrition';
+import { absGateOpen, absSessionsBefore } from '../../engine/schedule/absDirect.js';
+import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { DP } from '../../engine/dp.js';
 import { resolveBehavioralTier } from '../../coach/orchestrator/utilities/convergenceGuard.js';
 import {
@@ -659,6 +661,25 @@ export function buildUserStateForPipeline(): {
     >,
     weekStartMs,
   };
+  // dp_abs_direct_v1 (founder 2026-12-14) — direct abs ride the deficit. 'auto' (default)
+  // opens the gate under a 5% deficit and closes it above 10%, keeping its last state in
+  // between (DB 'abs-gate-open', so a noisy scale does not flap the abs week to week);
+  // 'always' / 'off' are the user's own call (Setari > Antrenament). The engine
+  // (absDirectToday) picks the day from the ab sessions trained this week BEFORE today.
+  const absMode = onboardingData.absMode ?? 'auto';
+  let absDirect: { count: number; lastTs: number | null } | null = null;
+  if (isEnabled('dp_abs_direct_v1') && absMode !== 'off') {
+    let open = true;
+    if (absMode === 'auto') {
+      open = absGateOpen(resolveEnergyMagnitude(now), DB.get<boolean>('abs-gate-open') === true);
+      DB.set('abs-gate-open', open);
+    }
+    if (open) {
+      const dayStart = new Date(now);
+      dayStart.setHours(0, 0, 0, 0);
+      absDirect = absSessionsBefore(sessionsHistory, weekStartMs, dayStart.getTime(), getExerciseMetadata);
+    }
+  }
   return {
     user: {
       age: onboardingData.age,
@@ -693,6 +714,7 @@ export function buildUserStateForPipeline(): {
       // Degrade safe-absent: only set when the estimate/timeline is real.
       ...(bfPct !== undefined ? { bfPct } : {}),
       trainingWeeks,
+      ...(absDirect ? { absDirect } : {}),
     },
     recentSessions,
     // Aerobic CLASSES → recovery→plan loop (eases fresh groups, never deepens).

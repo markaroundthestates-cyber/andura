@@ -25,6 +25,7 @@ export type Frequency = '2' | '3' | '4' | '5';
  * engine (scheduleAdapter FOCUS_PRESETS) shapes volume + split around it.
  * 'balanced' (DEFAULT) = Andura decides, ZERO change (opt-in, ADR 025).
  */
+export type AbsMode = 'auto' | 'always' | 'off';
 export type FocusPreset =
   | 'balanced'
   | 'v-taper'
@@ -119,6 +120,11 @@ export interface OnboardingData {
    * Absent/empty → no exclusion (byte-identical).
    */
   refusedPatterns?: string[];
+  /**
+   * dp_abs_direct_v1 — direct ab work: 'auto' (absent = auto) follows the deficit (abs
+   * only when not in a real cut), 'always' / 'off' override it. Setari > Antrenament.
+   */
+  absMode?: AbsMode;
   /**
    * #82 explicit AVAILABLE equipment profile — coarse library equipment_type values
    * the user HAS (subset of barbell|dumbbell|machine|cable|bodyweight|band). When

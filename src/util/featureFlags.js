@@ -824,6 +824,11 @@ export const FLAGS = Object.freeze({
   // the scale shows (6-week Theil-Sen trend, 14-day settle after a phase change, stale/
   // implausible → the planned deficit). Engine: src/engine/scaleEnergyBalance.js.
   dp_energy_scale_v1: { rollout: 1, default: true },
+  // dp_abs_direct_v1 (founder 2026-12-14: "abdomen direct de 2-3 ori pe saptamana... prin
+  // inlocuire, nu prin adaugare"; "pe lose fat nu cred ca are rost") — one ab slot by swap on
+  // 2-3 days/week when the deficit gate is open (auto) or the user chose 'always'.
+  // src/engine/schedule/absDirect.js + sessionBuilder ABS DIRECT.
+  dp_abs_direct_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

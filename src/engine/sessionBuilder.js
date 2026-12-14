@@ -380,6 +380,9 @@ const WEEKLY_FREQUENCY = 2;
 // A library tier-1 entry IS the compound anchor of its group (force_demand:high,
 // big movement). Used by the set distribution to weight the anchor higher.
 const COMPOUND_TIER = 1;
+// ABS DIRECT (dp_abs_direct_v1) — with a lumbar signal (spate injury / a refused deadlift)
+// the ab pick stays spine-neutral: anti-extension / anti-rotation, no loaded flexion.
+const SPINE_NEUTRAL_CORE = new Set(['Pallof Press Cable Standing', 'Dead Bug', 'Side Plank', 'Plank']);
 // #72 emphasis specialization (dp_emphasis_specialization_v1) — when a group is
 // EMPHASIZED (the user's look choice) AND its weekly budget has risen toward MAV
 // upstream (applyWeaknessAmplification → MRV-half, with non-focus held at MEV via
@@ -4283,6 +4286,63 @@ export function buildSession(cluster, ctx) {
     }
   }
 
+  // ABS DIRECT (ctx.absDirect, dp_abs_direct_v1, founder 2026-12-14: "abdomen direct de
+  // 2-3 ori pe saptamana... prin inlocuire, nu prin adaugare"). Abs carry MEV 0, so no
+  // cluster trains them; schedule/absDirect.js picks the days (deficit gate + 2-3
+  // sessions/week) and sets ctx.absDirect = { sets } on those days only. ONE ab slot by
+  // a COUNT-NEUTRAL SWAP, never an add: the victim is an ISOLATION of a group that keeps
+  // >= 1 slot today and whose weekly budget sits ABOVE its MEV — the most slack wins, the
+  // last-positioned on a tie. Never a compound, the focus, the calves, or a group at its
+  // minimum; no such victim → no abs today. The ab slot goes LAST (trunk fresh for the
+  // compounds) and carries the decided sets. OFF / not an ab day → byte-identical.
+  let absDirectName = null;
+  if (ctx?.absDirect && Number(ctx.absDirect.sets) > 0 && !chosen.some((e) => groupOf(e.name) === 'core')) {
+    const tokens = excludedMovements?.tokens;
+    const lumbar = tokens?.has?.(LUMBAR_HINGE_SENTINEL) === true || tokens?.has?.('deadlift') === true;
+    const corePool = dropEquipmentMissing(
+      poolForGroup('core', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
+    );
+    const inject = corePool.find((e) => !isTaken(e)
+      && (lumbar ? SPINE_NEUTRAL_CORE.has(e.name) : metaOf(e.name).metric_type !== 'time'));
+    if (inject) {
+      const slots = {};
+      for (const e of chosen) {
+        const g = groupOf(e.name);
+        slots[g] = (slots[g] || 0) + 1;
+      }
+      const slack = (g) => {
+        const en = BIG11_RO_TO_EN_MAP[g] ?? g;
+        const budget = ctx?.volumeTargets?.[en];
+        return typeof budget === 'number' && Number.isFinite(budget)
+          ? budget - (ISRAETEL_BASELINES[en]?.MEV ?? 0)
+          : Infinity;
+      };
+      let victim = -1;
+      let best = 0;
+      for (let i = chosen.length - 1; i >= 0; i--) {
+        const g = groupOf(chosen[i].name);
+        if (!g || g === 'gambe' || g === 'core' || emphSet.has(g)) continue;
+        if ((slots[g] || 0) < 2) continue;
+        if ((metaOf(chosen[i].name).tier ?? 2) <= COMPOUND_TIER) continue;
+        const s = slack(g);
+        if (s > best) { best = s; victim = i; }
+      }
+      if (victim >= 0) {
+        const removed = chosen[victim];
+        const rg = groupOf(removed.name);
+        chosenNames.delete(removed.name);
+        chosenMovements.delete(dedupKey(removed.name, getExerciseMetadata(removed.name)));
+        if (rg && groupCount[rg]) groupCount[rg] -= 1;
+        chosen.splice(victim, 1);
+        chosen.push({ name: inject.name, sets: ctx.absDirect.sets });
+        chosenNames.add(inject.name);
+        chosenMovements.add(dedupKey(inject.name, inject.meta));
+        groupCount.core = (groupCount.core || 0) + 1;
+        absDirectName = inject.name;
+      }
+    }
+  }
+
   // Set-count from the periodization volume signal (sets/week per group),
   // distributed across the exercises hitting each group this session with the
   // PRIMARY COMPOUND weighted higher than isolation (BUG 1 — compound-anchored,
@@ -4407,7 +4467,7 @@ export function buildSession(cluster, ctx) {
   }
   let exercises = chosen.map((e) => ({
     name: e.name,
-    sets: setsByName[e.name] ?? DEFAULT_SETS,
+    sets: e.name === absDirectName ? ctx.absDirect.sets : setsByName[e.name] ?? DEFAULT_SETS,
   }));
 
   // #BACK MAINTENANCE FLOOR — TIME-NEUTRAL set clamp (dp_back_maintenance_floor_v1). The swap

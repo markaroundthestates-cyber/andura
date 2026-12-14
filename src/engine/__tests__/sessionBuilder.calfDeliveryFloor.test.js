@@ -53,7 +53,8 @@ async function composeWeek(data, floorOff) {
     // The 2026-11-16 general rules (a group at its MEV keeps its full budget; the time trim
     // drops no-minimum exercises first; a lone isolation may take 4 sets) also move these
     // calves — held OFF in BOTH arms so the A/B isolates the calf floor this file measures.
-    const held = { dp_makeup_through_yesterday_v1: false, dp_mev_group_full_budget_v1: false, dp_trim_no_minimum_first_v1: false, dp_lone_mev_four_sets_v1: false };
+    // The 2026-12-14 direct-abs slot (held through the time trim) is held OFF for the same reason.
+    const held = { dp_makeup_through_yesterday_v1: false, dp_mev_group_full_budget_v1: false, dp_trim_no_minimum_first_v1: false, dp_lone_mev_four_sets_v1: false, dp_abs_direct_v1: false };
     localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(floorOff ? { ...held, dp_calf_delivery_floor_v1: false } : held));
   } catch { /* jsdom always has localStorage */ }
   world.useOnboardingStore.setState({

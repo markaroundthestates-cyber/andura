@@ -22,6 +22,8 @@ export const USER_DATA_KEYS = [
   // the user's per-exercise exclusions ("Nu pot face asta" / "Aparat lipsa"), synced
   // last-write-wins from 2026-10-23 (sync_exclusions_lww_v1).
   'wv2-equipment-missing-exercises',
+  // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
+  'abs-gate-open',
   // training-friends local cache (friends, unsent outbox, sent marks, own display name,
   // requests I sent);
   // the cloud copy is authoritative — cleared so a shared device doesn't keep the link.

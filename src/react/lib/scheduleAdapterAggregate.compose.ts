@@ -679,13 +679,15 @@ export function dropNoMinimumOverCap(
   warmupMin: number,
   pace: number,
   capMin: number,
+  // dp_abs_direct_v1 — an exercise the plan placed on purpose (today's ab slot) is held.
+  isHeld?: (list: ReadonlyArray<TrimmableExercise>, idx: number) => boolean,
 ): TrimmableExercise[] {
   let out = [...exercises];
   if (!(pace > 1)) return out;
   const realMin = (xs: TrimmableExercise[]): number => (computeEstimatedDurationMin(xs, warmupMin) ?? 0) * pace;
   for (let i = out.length - 1; i >= 0 && realMin(out) > capMin; i--) {
     const e = out[i];
-    if (e && hasNoWeeklyMinimum(e) && out.length > MIN_EXERCISES_FLOOR) out = out.filter((_, j) => j !== i);
+    if (e && hasNoWeeklyMinimum(e) && !isHeld?.(out, i) && out.length > MIN_EXERCISES_FLOOR) out = out.filter((_, j) => j !== i);
   }
   return out;
 }
@@ -1841,6 +1843,19 @@ export async function composePlannedWorkoutToday(
         guardFocusPreset, spateInjured, posteriorFloorFull, lateralDeltGuard, calfDeliveryGuard,
       )
       : null;
+    // dp_abs_direct_v1 — on an ab day the ab slot is part of the plan: the trims that drop
+    // MEV-0 groups first (abs, forearms) must not undo it. Sets can still be shaved.
+    const absHeld = plan.absDirect
+      ? (list: ReadonlyArray<TrimmableExercise>, idx: number): boolean => {
+        const e = list[idx];
+        return !!e && (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)
+          ?.muscle_target_primary === 'core';
+      }
+      : null;
+    const trimGuard = absHeld
+      ? (list: ReadonlyArray<TrimmableExercise>, idx: number): boolean =>
+        absHeld(list, idx) || (dropGuard ? dropGuard(list, idx) : false)
+      : dropGuard;
     // The user's own pace (median real / estimated duration over his last sessions).
     const pace = isEnabled('dp_pace_duration_v1') || isEnabled('dp_pace_trim_v1')
       ? personalPaceFactor(useWorkoutStore.getState().sessionsHistory ?? [], restRange)
@@ -1849,7 +1864,7 @@ export async function composePlannedWorkoutToday(
       energyScaled,
       warmup?.durationMin ?? 0,
       timeCapMin,
-      dropGuard ?? undefined,
+      trimGuard ?? undefined,
       userHardCap,
     );
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim
@@ -1858,7 +1873,7 @@ export async function composePlannedWorkoutToday(
     // minimum (MEV 0: abs, forearms) go first, last one first. A full pace-scaled trim cut
     // his Friday legs to 2 calf sets — groups with a minimum are never touched here.
     const trimmedExercises = isEnabled('dp_pace_trim_v1')
-      ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin)
+      ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin, absHeld ?? undefined)
       : timeTrimmed;
     // ══ PERSONA-AWARE MRV CEILING (dp_mrv_ceiling_v1, 2026-06-15) ══════════════════════
     // No muscle's TRUE DELIVERED weekly hard-set total may exceed its persona MRV. The

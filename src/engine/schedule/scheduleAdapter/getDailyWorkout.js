@@ -77,6 +77,7 @@ import {
   allocateWeeklyVolumeByRecovery,
 } from './volumeAdaptation.js';
 import { deriveCoachAdaptations } from './coachAdaptations.js';
+import { absDirectToday } from '../absDirect.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1717,6 +1718,16 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     // dp_mev_group_full_budget_v1 — a group at/below its weekly MEV keeps its full
     // per-session budget when the pool fills fewer slots (sessionBuilder de-balloon).
     mevGroupsKeepBudget: isEnabled('dp_mev_group_full_budget_v1'),
+    // dp_abs_direct_v1 — today's direct-abs dose (schedule/absDirect.js), or null. The
+    // React builder only sends user.absDirect when the mode + deficit gate allow abs.
+    absDirect: isEnabled('dp_abs_direct_v1') && userState?.user?.absDirect
+      ? absDirectToday({
+        daysPerWeek: activeWeek.filter(Boolean).length || 1,
+        count: Number(userState.user.absDirect.count) || 0,
+        lastTs: typeof userState.user.absDirect.lastTs === 'number' ? userState.user.absDirect.lastTs : null,
+        nowMs: date.getTime(),
+      })
+      : null,
   };
 
   const session = buildSession(cluster, sessionCtx);
@@ -1751,6 +1762,8 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     // computed by the engine but dropped here → planner hardcoded restSec 90.
     // null when the blueprint is absent (empty user) → planner falls back to 90.
     restTimeRange: blueprints.goalAdaptation?.rest_time_modifier ?? null,
+    // dp_abs_direct_v1 — today's ab dose (compose holds an ab slot through the time trims).
+    absDirect: sessionCtx.absDirect ?? null,
     // F2 #3 — Tempo session-level cue (tempo/index.js:244-245). The Tempo engine
     // emits a persona-aware preSetIntro (notation + form cue) + form_cue, computed
     // but dropped. Surfaced as a UNIFORM session cue: per-exercise movementId is a

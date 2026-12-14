@@ -4,7 +4,7 @@
 // All state stays in the parent; passed as props. DOM byte-identical.
 
 import type { JSX } from 'react';
-import type { Frequency, Experience, TrainingType, FocusPreset, OnboardingData } from '../../../../stores/onboardingStore';
+import type { Frequency, Experience, TrainingType, FocusPreset, OnboardingData, AbsMode } from '../../../../stores/onboardingStore';
 import { t } from '../../../../../i18n/index.js';
 import { FOCUS_PRESETS } from '../../../../../engine/schedule/scheduleAdapter.js';
 import { Kicker } from '../../../../components/pulse/Kicker';
@@ -99,6 +99,21 @@ export function TrainingSection({ draft, update }: TrainingSectionProps): JSX.El
             {(Object.keys(EXPERIENCE_LABEL_KEYS) as Experience[]).map((x) => (
               <option key={x} value={x}>{t(EXPERIENCE_LABEL_KEYS[x])}</option>
             ))}
+          </select>
+        </SelectRow>
+        {/* Direct abs (dp_abs_direct_v1, founder 2026-12-14) — auto follows the deficit
+            (abs only outside a real cut), always / never are the user's call. */}
+        <SelectRow label={t('settings.profile.absLabel')} htmlFor="profile-abs-select">
+          <select
+            id="profile-abs-select"
+            value={draft.absMode ?? 'auto'}
+            onChange={(e) => update('absMode', e.target.value as AbsMode)}
+            data-testid="profile-abs-select"
+            className="pulse-field px-2.5 py-1.5 rounded-xl text-sm"
+          >
+            <option value="auto">{t('settings.profile.absAuto')}</option>
+            <option value="always">{t('settings.profile.absAlways')}</option>
+            <option value="off">{t('settings.profile.absOff')}</option>
           </select>
         </SelectRow>
         {/* Focus selector (D-focus 2026-06-02) — the user picks an aesthetic LOOK
