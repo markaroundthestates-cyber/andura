@@ -53,6 +53,8 @@ import {
 // ON, kcal becomes the sustainable-capped coached number + a reason is surfaced.
 import { isEnabled } from '../../util/featureFlags.js';
 import type { NutritionTargetsEngine } from './engineWrappers.types';
+// dp_energy_scale_v1 — the deficit the scale actually shows (founder 2026-12-14).
+import { scaleEnergyBalance } from '../../engine/scaleEnergyBalance.js';
 // resolveActivePhase + AUTO detector + manual-override gating moved to the
 // ./phaseResolution LEAF (severs the nutrition→userTdee→workoutStore→
 // workoutStore.logic→nutrition circular edge, madge hard-gate). Imported back
@@ -193,6 +195,16 @@ export function applyHealthyFloorGuardrail(kcal: number): { kcal: number; clampe
 // nutrition→userTdee→workoutStore→workoutStore.logic→nutrition circular edge).
 // Imported back at the top of this module; resolveActivePhase re-exported there.
 
+export interface EnergyMagnitude {
+  phase: PhaseToken;
+  severity: number;
+  /** dp_energy_scale_v1: where the severity came from (absent when the flag is off). */
+  source?: 'scale' | 'plan';
+  /** Scale reading (source 'scale' only): kcal/day, > 0 = deficit, < 0 = surplus. */
+  kcalPerDay?: number;
+  weeks?: number;
+}
+
 /**
  * #76 — resolve the ACTIVE energy MAGNITUDE (phase + deficit/surplus SEVERITY) for
  * the session-volume modulation. The SEVERITY is the deficit/surplus kcal-shift as
@@ -207,9 +219,16 @@ export function applyHealthyFloorGuardrail(kcal: number): { kcal: number; clampe
  * neutral (no-modulation) path. severity is clamped [0,1]. I/O boundary (reads the
  * same stores resolveActivePhase / getCoherentKcalToday read); pure-ish, no clock.
  *
- * @returns {{ phase: PhaseToken, severity: number } | null}
+ * dp_energy_scale_v1 (founder 2026-12-14) — when the scale has a trustworthy trend
+ * (scaleEnergyBalance: 6 weeks, ≥5 weigh-ins, not in the 14 days after a phase change)
+ * the severity is the deficit the scale SHOWS, not the one planned. A scale that
+ * contradicts the phase (a cut that holds, a bulk that loses) → severity 0 = neutral:
+ * the training never invents a cut. No usable trend → the planned severity (source
+ * 'plan'), byte-identical to before.
+ *
+ * @returns {EnergyMagnitude | null}
  */
-export function resolveEnergyMagnitude(): { phase: PhaseToken; severity: number } | null {
+export function resolveEnergyMagnitude(nowMs: number = Date.now()): EnergyMagnitude | null {
   const phase = resolveActivePhase();
   // No phase, or MAINTENANCE → no deficit/surplus magnitude to modulate against.
   if (phase === null || phase === 'MAINTENANCE') return null;
@@ -228,7 +247,21 @@ export function resolveEnergyMagnitude(): { phase: PhaseToken; severity: number 
   // below maintenance (deficit), a BULK/STRENGTH above (surplus) — either way the
   // magnitude is |delta|/maintenance, clamped [0,1].
   const severity = Math.min(1, Math.max(0, Math.abs(tdee - coherent.kcal) / tdee));
-  return { phase, severity };
+  if (!isEnabled('dp_energy_scale_v1')) return { phase, severity };
+  let phaseChangeDate: string | null = null;
+  try {
+    phaseChangeDate = JSON.parse(localStorage.getItem('phase-change-date') ?? 'null') as string | null;
+  } catch { /* unreadable → no settle window, the 6-week window still applies */ }
+  const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate });
+  if (scale === null) return { phase, severity, source: 'plan' };
+  const shown = phase === 'CUT' ? scale.kcalPerDay : -scale.kcalPerDay;
+  return {
+    phase,
+    severity: Math.min(1, Math.max(0, shown / tdee)),
+    source: 'scale',
+    kcalPerDay: scale.kcalPerDay,
+    weeks: scale.weeks,
+  };
 }
 
 /**

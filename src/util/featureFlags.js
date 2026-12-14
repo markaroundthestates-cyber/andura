@@ -819,6 +819,11 @@ export const FLAGS = Object.freeze({
   //   at the load he chose, an easy heavier load climbs one rung, "potrivit" is not called easy.
   //   Pinned OFF in fp + sims.
   dp_insession_override_follow_v1: { rollout: 1, default: true },
+  // dp_energy_scale_v1 (founder 2026-12-14: "andura nu stie sa isi dea seama in ce deficit
+  // sunt mereu?") — the energy magnitude behind the cut volume/RIR/deload reads the deficit
+  // the scale shows (6-week Theil-Sen trend, 14-day settle after a phase change, stale/
+  // implausible → the planned deficit). Engine: src/engine/scaleEnergyBalance.js.
+  dp_energy_scale_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
