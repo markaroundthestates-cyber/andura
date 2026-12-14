@@ -4929,8 +4929,10 @@ export function buildSession(cluster, ctx) {
   // by a SWAP on the FINAL doses, so it is funded by the sets it frees (Codex review: a
   // pre-distribution swap let the group re-spread its budget and the abs came on top):
   // the victim is an ISOLATION of a group that keeps >= 1 slot today and whose weekly
-  // budget stays at/above its MEV after losing that slot's sets — the most slack wins, the
-  // last-positioned on a tie. The abs take min(decided, freed) sets, so the session total
+  // budget stays at/above its MEV even if EVERY ab day of the week takes that slot's sets
+  // from it (min(ab days, the group's sessions) donations — Codex review: one day's check
+  // let several days spend the same slack) — the most slack wins, the last-positioned on a
+  // tie. The abs take min(decided, freed) sets, so the session total
   // never grows. Never a compound, the focus, the calves; no victim → no abs today. A
   // lumbar signal (spate injury / a refused deadlift) keeps the pick spine-neutral. The
   // ab slot goes last. OFF / not an ab day / abs already there → byte-identical.
@@ -4962,7 +4964,9 @@ export function buildSession(cluster, ctx) {
         if ((slots[g] || 0) < 2) continue;
         if ((metaOf(exercises[i].name).tier ?? 2) <= COMPOUND_TIER) continue;
         const s = slack(g);
-        if (s >= (exercises[i].sets || 0) && s > best) { best = s; victim = i; }
+        const abDays = Math.max(1, Number(ctx.absDirect.days) || 1);
+        const donations = Math.min(abDays, Number(ctx?.weeklySessionsPerGroup?.[g]) || abDays);
+        if (s >= (exercises[i].sets || 0) * donations && s > best) { best = s; victim = i; }
       }
       if (victim >= 0) {
         const sets = Math.min(Number(ctx.absDirect.sets), exercises[victim].sets || 0);

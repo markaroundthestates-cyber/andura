@@ -61,12 +61,12 @@ export function absSessionsBefore(sessions, weekStartMs, dayStartMs, metaOf) {
 
 /**
  * @param {{ daysPerWeek: number, count: number, lastTs: number | null, nowMs: number }} p
- * @returns {{ sets: number } | null}
+ * @returns {{ sets: number, days: number } | null} days = ab sessions planned this week
  */
 export function absDirectToday({ daysPerWeek, count, lastTs, nowMs }) {
   const n = Math.max(1, Math.round(Number(daysPerWeek) || 1));
   const target = n <= 2 ? n : n >= 5 ? 3 : 2;
   if (count >= target) return null;
   if (typeof lastTs === 'number' && nowMs - lastTs < ABS_MIN_GAP_HOURS * 3600000) return null;
-  return { sets: target >= 3 ? 2 : 3 };
+  return { sets: target >= 3 ? 2 : 3, days: target };
 }

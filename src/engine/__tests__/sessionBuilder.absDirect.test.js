@@ -47,6 +47,16 @@ describe('sessionBuilder — ABS DIRECT swap', () => {
     }
   });
 
+  it('the slack must cover every ab day of the week, not just today (Codex)', () => {
+    // biceps 11/wk (MEV 8): one 3-set curl fits the slack once, not on two ab days.
+    const vt = { back: 10, biceps: 11, shoulders: 8, forearms: 0, chest: 8, triceps: 6 };
+    const perGroup = { spate: 2, biceps: 2, umeri: 2, antebrate: 2 };
+    const once = buildSession('pull', { ...CTX, volumeTargets: vt, weeklySessionsPerGroup: perGroup, absDirect: { sets: 3, days: 1 } }).exercises;
+    const twice = buildSession('pull', { ...CTX, volumeTargets: vt, weeklySessionsPerGroup: perGroup, absDirect: { sets: 3, days: 2 } }).exercises;
+    expect(once.some((e) => group(e.name) === 'core')).toBe(true);
+    expect(twice.some((e) => group(e.name) === 'core')).toBe(false);
+  });
+
   it('every group at its weekly minimum → no victim → no abs today (never an add)', () => {
     const atMev = { back: 10, biceps: 8, shoulders: 8, forearms: 0, chest: 8, triceps: 6 };
     const base = buildSession('pull', { ...CTX, volumeTargets: atMev }).exercises;

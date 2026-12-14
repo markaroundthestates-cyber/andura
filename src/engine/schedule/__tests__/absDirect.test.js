@@ -48,12 +48,12 @@ describe('absDirectToday', () => {
   const now = Date.parse('2026-12-17T07:00:00Z');
 
   it('a 4-day week wants 2 ab sessions of 3 sets', () => {
-    expect(absDirectToday({ daysPerWeek: 4, count: 0, lastTs: null, nowMs: now })).toEqual({ sets: 3 });
+    expect(absDirectToday({ daysPerWeek: 4, count: 0, lastTs: null, nowMs: now })).toEqual({ sets: 3, days: 2 });
     expect(absDirectToday({ daysPerWeek: 4, count: 2, lastTs: null, nowMs: now })).toBeNull();
   });
 
   it('a 5-day week wants 3 ab sessions of 2 sets', () => {
-    expect(absDirectToday({ daysPerWeek: 5, count: 2, lastTs: now - 72 * H, nowMs: now })).toEqual({ sets: 2 });
+    expect(absDirectToday({ daysPerWeek: 5, count: 2, lastTs: now - 72 * H, nowMs: now })).toEqual({ sets: 2, days: 3 });
   });
 
   it('never the day after an ab session', () => {
