@@ -299,6 +299,7 @@ export function PostRpe(): JSX.Element {
       exercises,
       ...(energy !== undefined ? { energyEmoji: energy, energy } : {}),
       ...(energyUserReported ? { energyUserReported: true } : {}),
+      ...(isEnabled('dp_session_rating_on_summary_v1') ? { rating } : {}),
     };
     finishSession(summary);
     incrementStreak();

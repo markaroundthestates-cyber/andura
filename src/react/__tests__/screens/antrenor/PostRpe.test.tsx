@@ -394,6 +394,14 @@ describe('PostRpe — submit pipeline', () => {
     expect(logs.filter((l) => l.ex === 'Leg Press')).toHaveLength(2);
   });
 
+  it('the rating rides on the saved session, so it survives a restart (Codex audit 12-15)', async () => {
+    renderPostRpe();
+    submit(/^Hard/i);
+    await waitFor(() => {
+      expect(useWorkoutStore.getState().lastSession?.rating).toBe('grea');
+    });
+  });
+
   it('task_03: finishSession payload populates exercises breakdown', async () => {
     renderPostRpe();
     submit(/Just right/i);

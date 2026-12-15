@@ -197,6 +197,9 @@ export interface LastSessionSummary {
   title: string;
   meta: string; // "5 seturi · 52 min · 12 450 kg" — display string (legacy + UI)
   ts: number; // Date.now() la finish
+  // The post-session rating given on PostRpe (dp_session_rating_on_summary_v1). Absent
+  // when the session was saved without one (abandoned, a friend's Live copy).
+  rating?: 'usoara' | 'normala' | 'grea';
   // Phase 4 task_10: numeric fields preserved separat de display string
   // pentru clean consumption (eliminate PostSummary parseMeta regex stub).
   // Optional pentru backward compat cand persisted pre-migration.

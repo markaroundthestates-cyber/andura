@@ -110,7 +110,13 @@ const HEAVY_LOWER_REST_FLOOR_SEC = 150;
 // 2026-05-31: rating was stored but never wired into the next weight).
 function readLastSessionRating(): 'usoara' | 'normala' | 'grea' | null {
   try {
-    return useWorkoutStore.getState().lastRating ?? null;
+    // dp_session_rating_on_summary_v1 (Codex audit 12-15, session #8) — lastRating lives
+    // only in memory, and the next workout comes after an app restart: the "last
+    // session was hard → hold the weight" gate never fired. The rating now rides on
+    // the saved session; an unrated last session (abandoned) reads as no rating.
+    const w = useWorkoutStore.getState();
+    if (isEnabled('dp_session_rating_on_summary_v1') && w.lastSession) return w.lastSession.rating ?? null;
+    return w.lastRating ?? null;
   } catch {
     return null;
   }

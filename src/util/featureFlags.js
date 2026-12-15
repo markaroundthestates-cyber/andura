@@ -863,6 +863,11 @@ export const FLAGS = Object.freeze({
   //   real sets, then the machine is taken → gone from the session AND the engine). They
   //   are archived and saved. workoutStore.ts retireSlotSets. Pinned OFF in fp + sims.
   dp_keep_swapped_sets_v1: { rollout: 1, default: true },
+  // dp_session_rating_on_summary_v1 (12-15 Codex audit, verified) — the post-session "grea"
+  //   rating lived only in memory; the next workout comes after a restart, so the
+  //   "last session hard → hold the weight" gate never fired. It rides on the saved
+  //   session now. PostRpe + compose readLastSessionRating. Pinned OFF in fp + sims.
+  dp_session_rating_on_summary_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
