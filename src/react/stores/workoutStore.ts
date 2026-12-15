@@ -603,6 +603,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
 
       setLastRating: (rating) => set({ lastRating: rating }),
 
+      setLiveRec: (rec) => set({ liveRec: rec }),
+
       // U-03 (HIGH) — WorkoutPreview.handleStart seteaza context inainte de
       // navigate workout. startSession (mount Workout idle) NU il sterge (e
       // setat fix inainte); cleared la session teardown (finish/discard/reset)
@@ -756,6 +758,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         restEndsAt: state.restEndsAt,
         restInitialSec: state.restInitialSec,
         pendingAdvance: state.pendingAdvance,
+        liveRec: state.liveRec,
         // The plan the in-progress (or paused) session was composed with, and the
         // user's picks that shape it (time budget) or its loads (intensity / pain).
         sessionPlanOptions: state.sessionPlanOptions,

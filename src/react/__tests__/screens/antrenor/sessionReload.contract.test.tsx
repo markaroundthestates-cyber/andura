@@ -130,6 +130,20 @@ describe('session reload contract', () => {
     expect(useWorkoutStore.getState().history[0]).toHaveLength(1);
   });
 
+  it('killed mid-rest after a hard set: the next set keeps the engine\'s ease, not the plan', async () => {
+    await startFromPreview({});
+    logSet();
+    const live = useWorkoutStore.getState().liveRec;
+    expect(live).toMatchObject({ exIdx: 0, setIdx: 1, ex: 'Machine Shoulder Press' });
+    // The engine eased the next set after a hard one (its value rides in liveRec).
+    useWorkoutStore.getState().setLiveRec({ ...live!, kg: 17.5, msg: 'Coboram la 17.5 kg' });
+    await kill();
+    render(<App at="/app/antrenor/workout" />);
+    await waitFor(() => expect(screen.getByTestId('rest-overlay')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('17.5 kg'));
+  });
+
   it('"Alta grupa" legs + time budget, killed on exercise 2: still the trimmed legs plan', async () => {
     useWorkoutStore.getState().setSessionTimeBudgetMin(30);
     await startFromPreview({ overrideKind: 'different-muscle', differentMuscleCluster: 'legs' });

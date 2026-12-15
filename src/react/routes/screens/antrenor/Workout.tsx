@@ -132,6 +132,7 @@ export function Workout(): JSX.Element {
   const pauseSession = useWorkoutStore((s) => s.pauseSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
   const markPRHit = useWorkoutStore((s) => s.markPRHit);
+  const setLiveRec = useWorkoutStore((s) => s.setLiveRec);
   const swapExercise = useWorkoutStore((s) => s.swapExercise);
   // EDIT-LOG (founder 2026-07-15) — mis-log correction for an already-logged set.
   const editSessionSet = useWorkoutStore((s) => s.editSessionSet);
@@ -747,16 +748,25 @@ export function Workout(): JSX.Element {
   // in-session adjust notice — an auto-correction is scoped to the exercise it
   // fired on; carrying it onto the next exercise would mislead.
   useEffect(() => {
-    setKgInput(startSlot.kg);
-    setRepsInput(startSlot.reps);
+    // A reload mid-rest resumes the engine's in-session correction for THIS set
+    // (saved after the last rated set), not the planned slot (Codex audit 12-15).
+    const st = useWorkoutStore.getState();
+    const live = st.liveRec && st.liveRec.sessionStart === st.sessionStart && st.liveRec.exIdx === safeExIdx
+      && st.liveRec.ex === (currentExercise.engineName ?? currentExercise.name) && st.liveRec.setIdx === currentSetIdx
+      && st.liveRec.base === startSlot.kg // the plan for this set unchanged (pain / easier day reseed it)
+      ? st.liveRec
+      : null;
+    const seed = live ? { kg: live.kg, reps: live.reps } : startSlot;
+    setKgInput(seed.kg);
+    setRepsInput(seed.reps);
     // #7 — seed the seconds entry from the prescribed duration on exercise change
     // (time/carry only; reps sets never read durationInput).
     setDurationInput(currentExercise.targetSec ?? 30);
     // Shared current-recommended-load resets to the per-exercise target on
     // exercise change — in-session autoreg bumps it from here within the set run.
-    setRecKg(startSlot.kg);
-    setRecReps(startSlot.reps);
-    setAdjustNotice(null);
+    setRecKg(seed.kg);
+    setRecReps(seed.reps);
+    setAdjustNotice(live?.msg ?? null);
     // startSlot reads the set index at the exercise change only (a resumed mid-exercise
     // session starts on its own slot); the post-log handler moves each next set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1142,6 +1152,8 @@ export function Workout(): JSX.Element {
       // 60x10 opener read as an ego jump "too heavy" and capped him at 70x10.
       const vsWorking = isEnabled('dp_insession_override_follow_v1') && setShape !== null
         && currentSetIdx === 0 && nextSlot.kg > curSlot.kg && wasManualOverride;
+      // What the next set will open on, kept for a reload during the rest.
+      const nextRec: { kg: number; reps: number; msg: string | null } = { kg: recKg, reps: recReps, msg: null };
       const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
@@ -1194,6 +1206,9 @@ export function Workout(): JSX.Element {
         // engine's correction.
         if (typeof adjust.newKg === 'number') setRecKg(adjust.newKg);
         if (typeof adjust.newReps === 'number') setRecReps(adjust.newReps);
+        if (typeof adjust.newKg === 'number') nextRec.kg = adjust.newKg;
+        if (typeof adjust.newReps === 'number') nextRec.reps = adjust.newReps;
+        nextRec.msg = adjust.msg ?? null;
         // Pre-fill the next set's input with the engine's correction + surface
         // the honest message (NU a silent change) — but ONLY when the user has
         // not manually typed their own next-set value (inputDirty). A user edit
@@ -1232,6 +1247,9 @@ export function Workout(): JSX.Element {
             ? (currentSetIdx === 0 ? 'workout.adjust.openerToWorking' : 'workout.adjust.shapeUp')
             : 'workout.adjust.shapeDown';
           setAdjustNotice(followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps }));
+          nextRec.kg = work;
+          nextRec.reps = reps;
+          nextRec.msg = followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps });
         }
       }
 
@@ -1260,6 +1278,9 @@ export function Workout(): JSX.Element {
         sessionStart ?? undefined,
         currentExercise.engineName ?? currentExercise.name,
       );
+      if (sessionStart) {
+        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx: currentSetIdx + 1, base: nextSlot.kg, ...nextRec });
+      }
     }
 
     if (isLastSetOfExercise) {

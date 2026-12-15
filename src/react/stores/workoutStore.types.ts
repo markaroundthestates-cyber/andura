@@ -298,6 +298,10 @@ export interface WorkoutState {
   restEndsAt: number | null;
   restInitialSec: number;
   pendingAdvance: boolean;
+  // The next set's in-session recommendation (Codex audit 12-15, session #7): the
+  // engine's ease after a hard set lived only in screen state, so a reload during the
+  // rest went back to the planned load. Keyed to the session / slot / lift / set.
+  liveRec?: { sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null } | null;
   lastRating: 'usoara' | 'normala' | 'grea' | null;
   pausedSnapshot: PausedSession | null;
   lastSession: LastSessionSummary | null;
@@ -502,6 +506,7 @@ export interface WorkoutActions {
   advanceExercise: (toIdx?: number) => void;
   markPRHit: (data?: PRData) => void;
   setLastRating: (rating: 'usoara' | 'normala' | 'grea') => void;
+  setLiveRec: (rec: Exclude<WorkoutState['liveRec'], undefined>) => void;
   // U-03 (HIGH) — set session intensity/pain context (WorkoutPreview.handleStart).
   setSessionContext: (ctx: SessionContext | null) => void;
   setSessionPlanOptions: (opts: SessionPlanOptions | null) => void;
