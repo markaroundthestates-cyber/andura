@@ -137,6 +137,24 @@ describe('#81 buildSession — HARD exclusion in selection', () => {
     }
   });
 
+  it('"overhead press" refused: every overhead press goes, the chest / triceps / core presses stay (Codex audit 12-15)', () => {
+    const excl = buildExclusionTokens([], ['overhead-press']);
+    const out = (name) => isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1], excl);
+    for (const n of ['DB Shoulder Press', 'Machine Shoulder Press', 'Neutral Grip DB Shoulder Press', 'Machine Shoulder Press Neutral', 'Pike Push-up']) {
+      expect(out(n), n).toBe(true);
+    }
+    for (const n of ['Flat DB Press', 'Flat Chest Press Machine', 'Converging Chest Press', 'Close-Grip Bench Press', 'Triceps Press Machine', 'Pallof Press Cable Standing']) {
+      expect(out(n), n).toBe(false);
+    }
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_ohp_refusal_scoped_v1: false }));
+    try {
+      const old = buildExclusionTokens([], ['overhead-press']);
+      expect(isExcludedMovement('Flat DB Press', movementKey('Flat DB Press', getExerciseMetadata('Flat DB Press')).split('::')[1], old)).toBe(true);
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('last-option guard — exclusion never empties a muscle (no empty leg day)', () => {
     // Even with squat+deadlift+leg-press all refused, quads keep a non-squat option.
     const excl = buildExclusionTokens([], ['squat', 'deadlift']);

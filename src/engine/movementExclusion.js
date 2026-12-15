@@ -31,6 +31,7 @@
 import { DB } from '../db.js';
 import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
 import { isEnabled } from '../util/featureFlags.js';
+import { getExerciseMetadata } from './exerciseLibrary.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
 const MS_DAY = 86400000;
@@ -93,6 +94,13 @@ export const SHOULDER_IMPINGE_SENTINEL = '__shoulder_impinge__';
 // left for a muscle the group goes empty and its slots move elsewhere. Lumbar pain with
 // dumbbells only got DB Romanian Deadlift x3 every day as the "last option".
 export const NEVER_RESTORE_SENTINEL = '__never_restore__';
+// dp_ohp_refusal_scoped_v1 (Codex audit 12-15, program #9) — refusing the overhead press
+// refuses OVERHEAD pressing, not every `press` token: the bare token took the chest press,
+// close-grip bench, triceps press machine and the Pallof press with it. A refusal has no
+// neutral-grip carve-out either (that one is for an injury): a neutral DB shoulder press is
+// still overhead. The landmine press (an angled press) stays.
+export const OHP_REFUSED_SENTINEL = '__ohp_refused__';
+const OHP_REFUSED_EXTRA_RE = /pike\s*push/i;
 // Behind-the-back / behind-neck lateral + behind-neck press by NAME (the impingement
 // aggravators that the `lateral-raise` token / overhead-press name miss). "Behind-the-Back
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
@@ -230,6 +238,11 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
     if (g === 'umeri') hasShoulder = true;
   }
   for (const r of refusedPatterns || []) {
+    if (r === 'overhead-press' && isEnabled('dp_ohp_refusal_scoped_v1')) {
+      tokens.add(OVERHEAD_PRESS_SENTINEL);
+      tokens.add(OHP_REFUSED_SENTINEL);
+      continue;
+    }
     const list = REFUSAL_PATTERN_TOKENS[r];
     if (list) for (const t of list) tokens.add(t);
     // dp_deadlift_refusal_lumbar_v1 (founder 2026-12-15, "A") — refusing the deadlift
@@ -311,6 +324,11 @@ export function isExcludedMovement(name, movementToken, excl) {
   // brand name (keys `name:glute drive machine`), so a hip-thrust refusal / back injury
   // missed it (founder 2026-10-23: his friend refuses hip thrust; the plan gave Glute Drive).
   if (excl.tokens.has('hip-thrust') && /glute drive/.test(lower) && isEnabled('dp_glute_drive_hip_thrust_v1')) {
+    return true;
+  }
+  if (excl.tokens.has(OHP_REFUSED_SENTINEL) && !lower.includes('landmine') && (
+    OVERHEAD_PRESS_NAME_RE.test(lower) || OHP_REFUSED_EXTRA_RE.test(lower)
+    || (movementToken === 'press' && getExerciseMetadata(name)?.muscle_target_primary === 'umeri'))) {
     return true;
   }
   if (!excl.tokens.has(movementToken)) return false;

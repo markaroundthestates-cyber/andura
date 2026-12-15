@@ -899,6 +899,10 @@ export const FLAGS = Object.freeze({
   //   → load → deload in three days (11-07..11-10). Decided once per mesocycle on its first
   //   W3 day (DB meso-deload-pull). builder.ts + periodization/index.js. Pinned OFF in fp + sims.
   dp_deload_pull_latch_v1: { rollout: 1, default: true },
+  // dp_ohp_refusal_scoped_v1 (12-15 Codex audit, verified) — the "overhead press" refusal
+  //   excluded the bare `press` token everywhere (chest press, close-grip bench, Pallof) and
+  //   kept the neutral-grip shoulder press. movementExclusion. Pinned OFF in fp + sims.
+  dp_ohp_refusal_scoped_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
