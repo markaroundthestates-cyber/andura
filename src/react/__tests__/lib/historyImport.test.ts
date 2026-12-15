@@ -147,6 +147,13 @@ describe('parseHistoryImportCSV — weight form + kg/lb detect', () => {
     expect(r.weightEntries[0]!.kg).toBeCloseTo(145.1, 0);
   });
 
+  it('virgula zecimala ("65,5") cu coloana kg: 65.5 kg, nu 655 lb (Codex audit 12-15)', () => {
+    const csv = ['Date,Weight,Units', '2026-05-01,"65,5",kg', '2026-05-08,"86,5",kg', '2026-05-15,"64,8",kg'].join('\n');
+    const r = parseHistoryImportCSV(csv);
+    expect(r.weightEntries.map((w) => w.kg)).toEqual([65.5, 86.5, 64.8]);
+    expect(r.skipped).toEqual([]);
+  });
+
   it('sare greutati in afara intervalului plauzibil post-conversie', () => {
     const csv = ['Date,Weight', '2026-05-01,80', '2026-05-08,9'].join('\n');
     const r = parseHistoryImportCSV(csv);

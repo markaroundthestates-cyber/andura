@@ -128,6 +128,10 @@ function normalizeDate(raw: string): string | null {
 /** Parseaza un numar tolerant la spatii / ghilimele / separator mii. Returns NaN invalid. */
 function parseNum(raw: string | undefined): number {
   if (raw == null) return NaN;
+  // A Romanian / European decimal comma ("65,5", 1-2 digits after it) is a decimal,
+  // not a thousands separator: it read as 655 and then as pounds (Codex audit 12-15).
+  const bare = raw.replace(/["\s]/g, '');
+  if (/^\d+,\d{1,2}$/.test(bare)) return Number(bare.replace(',', '.'));
   const cleaned = raw.replace(/[",\s]/g, '');
   if (cleaned === '') return NaN;
   return Number(cleaned);
@@ -255,9 +259,11 @@ export function parseHistoryImportCSV(text: string): ParseResult {
     const unitSaysLb = rawWeights.some(
       (w) => w.unit.includes('lb') || w.unit.includes('pound'),
     );
+    // An explicit kg column is the file's own word — the median guess never overrides it.
+    const unitSaysKg = rawWeights.some((w) => /\bkg\b|kilo/.test(w.unit));
     const vals = rawWeights.map((w) => w.val).sort((a, b) => a - b);
     const mid = vals[Math.floor(vals.length / 2)] ?? 0;
-    const isLb = unitSaysLb || mid > 300;
+    const isLb = unitSaysLb || (!unitSaysKg && mid > 300);
 
     for (const w of rawWeights) {
       const kg = isLb ? w.val * LB_TO_KG : w.val;
