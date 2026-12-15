@@ -1401,6 +1401,18 @@ describe('workoutStore — deleteSession (delete a mislogged workout)', () => {
     expect(useWorkoutStore.getState().deletedSessionTs).toContain(1000);
   });
 
+  it('tombstones the log rows of a deleted session so a cloud copy cannot revive them (Codex audit 12-15)', () => {
+    DB.set('logs', [
+      { date: '2026-12-01', ex: 'Bench', w: 80, kg: 80, set: 1, sets: 1, reps: '8', ts: 1001, session: 1000 },
+      { date: '2026-12-02', ex: 'Row', w: 60, kg: 60, set: 1, sets: 1, reps: '8', ts: 2001, session: 2000 },
+    ]);
+    useWorkoutStore.setState({ sessionsHistory: [SESSION(1000), SESSION(2000)] });
+    useWorkoutStore.getState().deleteSession(1000);
+    const tomb = JSON.parse(localStorage.getItem('tombstones') ?? '{}') as Record<string, { key: string }>;
+    expect(tomb['1001']).toMatchObject({ key: 'logs' });
+    expect(tomb['2001']).toBeUndefined();
+  });
+
   it('clears lastSession only when it IS the deleted session', () => {
     useWorkoutStore.setState({ sessionsHistory: [SESSION(1000)], lastSession: SESSION(1000) });
     useWorkoutStore.getState().deleteSession(1000);

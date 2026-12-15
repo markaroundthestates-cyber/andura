@@ -15,6 +15,7 @@ import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../en
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
+import { markTombstone } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
@@ -386,7 +387,13 @@ export function purgeDeletedSessionLogs(
     const surviving = logs.filter(
       (l) => !setTimestamps.has(l.ts) && l.session !== ts,
     );
-    if (surviving.length !== logs.length) DB.set('logs', surviving);
+    if (surviving.length !== logs.length) {
+      // Tombstone every removed row (Codex audit 12-15, sync #7): when the session's
+      // cloud push landed but the flat one did not, the summary was gone everywhere and
+      // the cloud's `logs` brought the rows back — the engine learned a deleted workout.
+      for (const l of logs) if (setTimestamps.has(l.ts) || l.session === ts) markTombstone(l.ts, 'logs');
+      DB.set('logs', surviving);
+    }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
     // is genuinely removed (the finish path uses the default merge:true to survive
     // the 5000-log prune; deletion must override that to allow removal).
