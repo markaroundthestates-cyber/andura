@@ -20,6 +20,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
 import { resolvePersonaId, resolveGoalId } from '../../engine/periodization/volumeLandmarks.js';
 import { computeMacrocycleBlock } from '../../engine/periodization/macrocycle.js';
+import { DELOAD_BIAS_PULL_FORWARD } from '../../engine/periodization/index.js';
 import { estimateBfFraction, measuredBfPercent } from './bodyComp';
 import { useProgresStore, latestBodyMeasurements } from '../stores/progresStore';
 import { detectSubRecoveryDrift } from '../../engine/dp/subRecoveryDrift.js';
@@ -643,6 +644,25 @@ export function buildUserStateForPipeline(): {
         return mag ? energyVolumeFactor(mag, readStrongPerformanceSignal(now)).deloadBias : 0;
       })()
     : 0;
+  // dp_deload_pull_latch_v1 (Codex audit 12-15, program #7) — the pull-forward is decided
+  // ONCE per mesocycle, on its first W3 day: his bias sits on the threshold (saturated
+  // deficit, halved by the performance signal), and November ran deload → load → deload in
+  // three days. W4 is "consumed" only when W3 really deloaded; no W3 seen → the calendar.
+  let deloadPulledThisMeso: boolean | undefined;
+  if (isEnabled('dp_energy_volume_v1') && isEnabled('dp_deload_pull_latch_v1')) {
+    const goal = onboardingData.goal;
+    const blk = computeMacrocycleBlock(trainingWeeks, resolveGoalId(typeof goal === 'string' ? { goal } : {}));
+    const meso = `${blk.blockIdx}:${blk.mesocycleIdx}`;
+    const latch = DB.get<{ meso?: string; pulled?: boolean }>('meso-deload-pull');
+    if (latch && latch.meso === meso && typeof latch.pulled === 'boolean') {
+      deloadPulledThisMeso = latch.pulled;
+    } else if (blk.weekInMesocycle === 3) {
+      deloadPulledThisMeso = energyDeloadBias >= DELOAD_BIAS_PULL_FORWARD;
+      DB.set('meso-deload-pull', { meso, pulled: deloadPulledThisMeso });
+    } else if (blk.weekInMesocycle === 4) {
+      deloadPulledThisMeso = false;
+    }
+  }
   // Intra-week deficit recovery (D-intra-week 2026-06-04) — DONE working-set volume
   // per Big-11 EN group for the CURRENT microcycle, computed React-side from the
   // RAW sessionsHistory (each LastSessionSummary carries per-exercise `sets`). The
@@ -770,6 +790,7 @@ export function buildUserStateForPipeline(): {
       // (deficit) bias exists — 0 omitted so periodization reads undefined →
       // byte-identical when the flag is OFF or there's no deficit.
       ...(energyDeloadBias > 0 ? { deloadBias: energyDeloadBias } : {}),
+      ...(deloadPulledThisMeso !== undefined ? { deloadPulledThisMeso } : {}),
       // Audit MED — emoji-ul de energie de AZI (EnergyCheck) → engine Energy
       // Adjustment (resolveEmojiState citeste meta.energyEmoji). Era nesetat →
       // engine inert pe sesiunea curenta (green→UP / yellow→NONE / red→DOWN nu

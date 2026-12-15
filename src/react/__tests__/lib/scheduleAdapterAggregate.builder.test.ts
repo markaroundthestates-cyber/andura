@@ -166,6 +166,21 @@ describe('buildUserStateForPipeline — bfPct fraction reaches push-back risk', 
   });
 });
 
+describe('buildUserStateForPipeline — the deload pull is decided once per mesocycle (Codex audit 12-15)', () => {
+  it('the first W3 day records its decision; later days read it', () => {
+    seedSessions([sessionAt(14, 'potrivit', 'green')]);
+    const first = buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean };
+    expect(DB.get('meso-deload-pull')).toEqual({ meso: expect.any(String), pulled: first.deloadPulledThisMeso });
+    DB.set('meso-deload-pull', { meso: (DB.get('meso-deload-pull') as { meso: string }).meso, pulled: true });
+    expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(true);
+  });
+
+  it('W4 with no W3 seen this mesocycle: the calendar deload', () => {
+    seedSessions([sessionAt(21, 'potrivit', 'green')]);
+    expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(false);
+  });
+});
+
 describe('buildUserStateForPipeline — trainingWeeks reaches newbie detection', () => {
   it('earliest session 4 weeks ago → trainingWeeks 4 → isNewbieEffect true', () => {
     seedSessions([sessionAt(28, 'potrivit', 'green')]);

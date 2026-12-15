@@ -894,6 +894,11 @@ export const FLAGS = Object.freeze({
   //   the gym (g); the measured stack joins only this gym's loads. workoutStore.logic +
   //   loggedRungs + weights. Pinned OFF in fp + sims.
   dp_gym_scoped_rungs_v1: { rollout: 1, default: true },
+  // dp_deload_pull_latch_v1 (12-15 Codex audit, verified) — the W3 deload pull-forward and
+  //   the W4 "consumed" read the day's bias, which flips around 0.75 on his account: deload
+  //   → load → deload in three days (11-07..11-10). Decided once per mesocycle on its first
+  //   W3 day (DB meso-deload-pull). builder.ts + periodization/index.js. Pinned OFF in fp + sims.
+  dp_deload_pull_latch_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

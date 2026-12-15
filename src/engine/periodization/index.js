@@ -47,7 +47,7 @@ export const ENGINE_ID = 'periodization';
 // a deload outside the mesocycle). Threshold ≈ a sustained ≥24% deficit (deloadBias
 // reaches ~0.76 there; energyVolumeFactor t-curve, ceiling.js). DESIGN PROPOSAL knob
 // — sim-swept, not invented (mirrors the ceiling.js cut-band caveat).
-const DELOAD_BIAS_PULL_FORWARD = 0.75;
+export const DELOAD_BIAS_PULL_FORWARD = 0.75;
 
 /**
  * Compute confidence level based on ctx data completeness.
@@ -145,7 +145,12 @@ export async function evaluate(ctx) {
     isEnabled('dp_energy_volume_v1') &&
     Number.isFinite(deloadBias) &&
     deloadBias >= DELOAD_BIAS_PULL_FORWARD;
-  const biasPullsForward = biasHigh && block.weekInMesocycle === 3;
+  // dp_deload_pull_latch_v1 (Codex audit 12-15, program #7) — the builder decides the pull
+  // ONCE per mesocycle (meta.deloadPulledThisMeso, latched on its first W3 day): the day's
+  // bias flipped around the threshold and ran deload → load → deload in three days. When
+  // present it wins over today's bias for both the W3 pull and the W4 "consumed".
+  const pulls = typeof meta.deloadPulledThisMeso === 'boolean' ? meta.deloadPulledThisMeso : biasHigh;
+  const biasPullsForward = pulls && block.weekInMesocycle === 3;
   // dp_deload_pull_consumes_w4_v1 (founder live 2026-08-28) — the W3 pull-forward
   // means the deload lands a week SOONER, not an EXTRA week: with a sustained
   // deficit the bias stays high, so W3 deloaded AND then calendar W4 deloaded
@@ -155,7 +160,7 @@ export async function evaluate(ctx) {
   // bias low → calendar W4 deloads exactly as before (byte-identical; parent
   // dp_energy_volume_v1 is pinned OFF in fp, so fp never reaches this branch).
   const biasConsumedW4 =
-    biasHigh && block.weekInMesocycle === 4 && isEnabled('dp_deload_pull_consumes_w4_v1');
+    pulls && block.weekInMesocycle === 4 && isEnabled('dp_deload_pull_consumes_w4_v1');
   const effectiveWeekInMeso = biasPullsForward ? 4 : biasConsumedW4 ? 1 : block.weekInMesocycle;
   if (biasPullsForward) {
     signals.push('deload_cadence_pull_forward_w3_to_w4_energy_deficit_bias_76');

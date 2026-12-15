@@ -13,6 +13,7 @@ const buildCtx = ({
   consecutiveExtensions = 0,
   recoveryGreen = false,
   deloadBias,
+  deloadPulledThisMeso,
 } = {}) => ({
   user: {
     ...(persona ? { persona } : {}),
@@ -28,6 +29,7 @@ const buildCtx = ({
     earlySafetyTriggered,
     consecutiveExtensions,
     ...(deloadBias !== undefined ? { deloadBias } : {}),
+    ...(deloadPulledThisMeso !== undefined ? { deloadPulledThisMeso } : {}),
   },
   recoveryGreen,
 });
@@ -147,6 +149,15 @@ describe('evaluate — integration end-to-end §9.1 ADR 026', () => {
     expect(result.meta.mesocycle_phase).toBe('LOAD');
     expect(result.meta.deload_window).toBeNull();
     expect(result.signals).toContain('deload_cadence_w4_consumed_by_w3_pull_no_back_to_back');
+  });
+
+  it('the latched decision of the mesocycle wins over the bias of the day (Codex audit 12-15)', async () => {
+    const at = (weeksElapsed, deloadBias, deloadPulledThisMeso) =>
+      evaluate(buildCtx({ persona: 'marius', goal: 'hipertrofie', weeksElapsed, deloadBias, deloadPulledThisMeso }));
+    expect((await at(2, 1, false)).meta.mesocycle_phase).toBe('PEAK'); // W3 decided "no pull"
+    expect((await at(2, 0.5, true)).meta.mesocycle_phase).toBe('DELOAD'); // W3 pulled stays deload
+    expect((await at(3, 0.5, true)).meta.mesocycle_phase).toBe('LOAD'); // W4 consumed by the pull
+    expect((await at(3, 1, false)).meta.mesocycle_phase).toBe('DELOAD'); // no pull → the calendar
   });
 
   it('bias below threshold on real W4 → calendar DELOAD unchanged', async () => {
