@@ -118,6 +118,25 @@ describe('#81 buildSession — HARD exclusion in selection', () => {
     expect(tokensOf(session)).not.toContain('deadlift');
   });
 
+  it('lumbar pain, dumbbells only: the excluded hinge never comes back as a last option (Codex audit 12-15)', () => {
+    const excl = buildExclusionTokens(['spate'], []);
+    const leaks = (s) => s.exercises.filter((e) =>
+      isExcludedMovement(e.name, movementKey(e.name, getExerciseMetadata(e.name)).split('::')[1], excl)).map((e) => e.name);
+    for (const cluster of ['legs', 'full']) {
+      const session = buildSession(cluster, ctx({ excludedMovements: excl, available: ['dumbbell'] }));
+      expect(leaks(session), cluster).toEqual([]);
+      expect(session.exercises.length, cluster).toBeGreaterThan(0);
+    }
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_contra_never_restore_v1: false }));
+    try {
+      const old = buildExclusionTokens(['spate'], []);
+      const s = buildSession('legs', ctx({ excludedMovements: old, available: ['dumbbell'] }));
+      expect(s.exercises.some((e) => isExcludedMovement(e.name, movementKey(e.name, getExerciseMetadata(e.name)).split('::')[1], old))).toBe(true);
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('last-option guard — exclusion never empties a muscle (no empty leg day)', () => {
     // Even with squat+deadlift+leg-press all refused, quads keep a non-squat option.
     const excl = buildExclusionTokens([], ['squat', 'deadlift']);

@@ -88,6 +88,11 @@ const KNEE_DEEP_FLEXION_NAME_RE = /step.?up|wall\s*sit|sissy/i;
 // (scapular-plane lateral / face pull / rear-delt / neutral-grip / landmine press). OFF
 // (flag off) → never added → byte-identical.
 export const SHOULDER_IMPINGE_SENTINEL = '__shoulder_impinge__';
+// dp_contra_never_restore_v1 (Codex audit 12-15, program #1) — a pain report (or the
+// deadlift refusal, D174) never hands back the lifts it excluded: when nothing safe is
+// left for a muscle the group goes empty and its slots move elsewhere. Lumbar pain with
+// dumbbells only got DB Romanian Deadlift x3 every day as the "last option".
+export const NEVER_RESTORE_SENTINEL = '__never_restore__';
 // Behind-the-back / behind-neck lateral + behind-neck press by NAME (the impingement
 // aggravators that the `lateral-raise` token / overhead-press name miss). "Behind-the-Back
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
@@ -216,9 +221,11 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   const tokens = new Set();
   let hasKnee = false;
   let hasShoulder = false;
+  let hadInjury = false;
   for (const g of injuryGroups || []) {
     const list = INJURY_PATTERN_EXCLUSIONS[g];
     if (list) for (const t of list) tokens.add(t);
+    if (list) hadInjury = true;
     if (g === 'picioare-quads' || g === 'picioare-hamstrings') hasKnee = true;
     if (g === 'umeri') hasShoulder = true;
   }
@@ -246,6 +253,9 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   if (opts && opts.shoulderSafe && hasShoulder) {
     tokens.add('dip');
     tokens.add(SHOULDER_IMPINGE_SENTINEL);
+  }
+  if ((hadInjury || tokens.has(LUMBAR_HINGE_SENTINEL)) && isEnabled('dp_contra_never_restore_v1')) {
+    tokens.add(NEVER_RESTORE_SENTINEL);
   }
   return { tokens, pressAllow: SHOULDER_PRESS_ALLOW };
 }

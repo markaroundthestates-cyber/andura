@@ -872,6 +872,11 @@ export const FLAGS = Object.freeze({
   //   (dp_used_variant_v1) brought back a lift marked "Aparat lipsa" the next day.
   //   dp/usedVariant.js. Pinned OFF in fp + sims.
   dp_used_variant_missing_v1: { rollout: 1, default: true },
+  // dp_contra_never_restore_v1 (12-15 Codex audit, verified) — the last-option guard
+  //   handed a pain report its excluded lifts back when nothing safe was left (lumbar +
+  //   dumbbells only → DB RDL x3 daily). movementExclusion + sessionBuilder.poolForGroup.
+  //   Pinned OFF in fp + sims.
+  dp_contra_never_restore_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
