@@ -129,6 +129,19 @@ describe('editHistorySet (finished session)', () => {
     expect(logs[0]).toMatchObject({ w: 50, reps: '12', ts: SET1_TS });
   });
 
+  it('stamps the correction time on the summary and the logs row (Codex audit 12-15)', () => {
+    const summary = summaryFixture();
+    DB.set('logs', [
+      { date: '2026-07-14', ex: 'Machine Shoulder Press', w: 60, kg: 60, set: 1, sets: 1, reps: '10', ts: SET1_TS, session: SESSION_TS },
+    ]);
+    useWorkoutStore.setState({ sessionsHistory: [summary], lastSession: summary });
+    useWorkoutStore.getState().editHistorySet(SESSION_TS, 'machine-shoulder-press', 0, { kg: 50, reps: 12 });
+    const st = useWorkoutStore.getState();
+    expect(st.sessionsHistory[0]!.editedAt).toEqual(expect.any(Number));
+    expect(st.lastSession!.editedAt).toBe(st.sessionsHistory[0]!.editedAt);
+    expect((DB.get('logs') as Array<{ editedAt?: number }>)[0]!.editedAt).toBe(st.sessionsHistory[0]!.editedAt);
+  });
+
   it('unknown session ts → no-op everywhere', () => {
     const summary = summaryFixture();
     useWorkoutStore.setState({ sessionsHistory: [summary] });

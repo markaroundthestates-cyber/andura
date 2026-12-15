@@ -197,6 +197,9 @@ export interface LastSessionSummary {
   title: string;
   meta: string; // "5 seturi · 52 min · 12 450 kg" — display string (legacy + UI)
   ts: number; // Date.now() la finish
+  // When a set of this finished session was last corrected (Istoric edit): the later
+  // correction wins the sync merge over an older copy of the same session.
+  editedAt?: number;
   // The post-session rating given on PostRpe (dp_session_rating_on_summary_v1). Absent
   // when the session was saved without one (abandoned, a friend's Live copy).
   rating?: 'usoara' | 'normala' | 'grea';
@@ -272,6 +275,8 @@ export interface LogEntry {
   durationSec?: number;
   // dp_refused_rungs_v1 — the load recommended for this set (dp/loggedRungs).
   rk?: number;
+  // When this row was last corrected (Istoric edit) — the later correction wins the merge.
+  editedAt?: number;
 }
 
 export interface WorkoutState {

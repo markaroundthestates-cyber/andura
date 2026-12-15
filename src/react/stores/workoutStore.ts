@@ -418,6 +418,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           if (pos === -1) return {};
           const edited = applySetEditToSummary(s.sessionsHistory[pos]!, exerciseId, setIdx, edit);
           if (edited === null || edited === s.sessionsHistory[pos]) return {};
+          // The correction carries its own time, so the other device and the cloud take it
+          // over their older copy of the same session (Codex audit 12-15, sync #8).
+          const editedAt = Date.now();
           // Durable engine row — matched by the edited set's own timestamp.
           const setTs = edited.exercises
             ?.find((e) => e.exerciseId === exerciseId)?.sets[setIdx]?.timestamp;
@@ -425,12 +428,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             try {
               const logs = (DB.get('logs') as LogEntry[] | null) ?? [];
               const newLogs = applySetEditToLogs(logs, setTs as number, edit);
-              if (newLogs) DB.set('logs', newLogs);
+              if (newLogs) DB.set('logs', newLogs.map((r) => (r.ts === setTs ? { ...r, editedAt } : r)));
             } catch { /* logs write must never block the summary fix */ }
           }
           return {
-            sessionsHistory: s.sessionsHistory.map((sess, i) => (i === pos ? edited : sess)),
-            ...(s.lastSession?.ts === sessionTs ? { lastSession: edited } : {}),
+            sessionsHistory: s.sessionsHistory.map((sess, i) => (i === pos ? { ...edited, editedAt } : sess)),
+            ...(s.lastSession?.ts === sessionTs ? { lastSession: { ...edited, editedAt } } : {}),
           };
         }),
 

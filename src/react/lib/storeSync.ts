@@ -146,7 +146,8 @@ const SYNCED: SyncedStore[] = [
       // + UI formatDate degradeaza la em-dash in loc de cheia i18n literala.
       // Union BEFORE the tombstone filter — the reconciliation needs the deleted
       // sessions' set timestamps (they are filtered out of mergedSessions below).
-      const unionSessions = mergeArrayUnion(local.sessionsHistory, d.sessionsHistory, 'ts');
+      // A session corrected on another device (editedAt) replaces the older copy here.
+      const unionSessions = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
       const mergedSessions = unionSessions.filter((s) => !deletedSet.has(s?.ts));
       const sessionsHistory = mergedSessions.map((s) =>
         Number.isFinite(s?.ts) ? s : { ...s, ts: 0 },
@@ -168,8 +169,12 @@ const SYNCED: SyncedStore[] = [
         local.lastSession?.ts,
         d.lastSession?.ts,
       );
-      const lastSession =
+      const lastPick =
         mergedLastSession && deletedSet.has(mergedLastSession.ts) ? null : mergedLastSession;
+      // The same session corrected elsewhere: the summary shows the corrected copy.
+      const lastSession = lastPick
+        ? (sessionsHistory.find((s) => s.ts === lastPick.ts && (s.editedAt ?? 0) > (lastPick.editedAt ?? 0)) ?? lastPick)
+        : null;
       // Cross-channel repair: drop ghost flat-`logs` rows (Channel A, dp.js read
       // path) for any session tombstoned via the wv2 channel (Channel B). Uses
       // unionSessions (pre-tombstone-filter) so the deleted session's set

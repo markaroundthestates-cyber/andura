@@ -128,6 +128,20 @@ describe('hydrateStoresFromCloud — NO CLOBBER (local edits survive)', () => {
     expect(useNutritionStore.getState().dailyLog.find((e) => e.dateISO === '2026-05-25')?.kcal).toBe(2000);
   });
 
+  it('a set corrected on another device reaches this one (Codex audit 12-15)', async () => {
+    seedAuth();
+    const set0 = { kg: 100, reps: 8, rating: 'potrivit', timestamp: 6900 };
+    const sess = { title: 'Push', meta: '', ts: 7000, exercises: [{ exerciseId: 'bench', name: 'Bench', sets: [set0], totalVolume: 800, peakOneRM: 126.7 }] };
+    useWorkoutStore.setState({ sessionsHistory: [sess] as never, lastSession: sess as never });
+    const fixed = { ...sess, editedAt: 9000, exercises: [{ ...sess.exercises[0]!, sets: [{ ...set0, kg: 90 }] }] };
+    stubFetch({ workout: { data: { sessionsHistory: [fixed], lastSession: fixed }, updatedAt: 9000 } });
+
+    await hydrateStoresFromCloud();
+
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]!.kg).toBe(90);
+    expect(useWorkoutStore.getState().lastSession!.exercises![0]!.sets[0]!.kg).toBe(90);
+  });
+
   it('a completed local onboarding profile is NOT reset by an older remote', async () => {
     seedAuth();
     useOnboardingStore.setState({

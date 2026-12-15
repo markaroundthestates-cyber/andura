@@ -660,9 +660,14 @@ export async function syncFromFirebase() {
           // For arrays (logs), merge by timestamp uniqueness
           const localArr = Array.isArray(local) ? local : [];
           const remoteArr = remoteVal;
-          const tsSet = new Set(localArr.map(e => e.ts));
+          const byTs = new Map(localArr.map((e, i) => [e.ts, i]));
           const merged = [...localArr];
-          remoteArr.forEach(e => { if (!tsSet.has(e.ts)) merged.push(e); });
+          remoteArr.forEach(e => {
+            const i = byTs.get(e.ts);
+            if (i === undefined) { merged.push(e); return; }
+            // A set corrected on another device (Codex audit 12-15, sync #8): the later edit wins.
+            if ((Number(e?.editedAt) || 0) > (Number(merged[i]?.editedAt) || 0)) merged[i] = e;
+          });
           merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
           // pr-records is curated as ONE entry per exercise; the ts-uniqueness
           // merge above can keep two entries for the same `ex` (each device pushed

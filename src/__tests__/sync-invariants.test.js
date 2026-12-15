@@ -506,3 +506,29 @@ describe('sync invariant — fbKey reversible-encode round-trip (lossless push/p
     expect(DB.get('sf.userConfig')).toEqual(original);
   });
 });
+
+describe('sync invariant — a corrected set wins over the older copy (Codex audit 12-15)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('a logs row corrected on another device replaces this one; a newer local correction stands', async () => {
+    localStorage.clear();
+    seedAuth();
+    delete window._suppressFirebaseSync;
+    DB.set('logs', [{ ts: 1000, ex: 'Bench', w: 100 }, { ts: 2000, ex: 'Row', w: 70, editedAt: 9000 }]);
+    const remoteDoc = {
+      logs: [{ ts: 1000, ex: 'Bench', w: 90, editedAt: 5000 }, { ts: 2000, ex: 'Row', w: 60, editedAt: 4000 }],
+      _ts: Date.now(),
+    };
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(remoteDoc), { status: 200 }));
+
+    await syncFromFirebase();
+
+    const logs = DB.get('logs');
+    expect(logs).toHaveLength(2);
+    expect(logs.find((e) => e.ts === 1000).w).toBe(90);
+    expect(logs.find((e) => e.ts === 2000).w).toBe(70);
+  });
+});
