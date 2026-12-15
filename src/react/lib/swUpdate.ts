@@ -60,11 +60,26 @@ function isSessionActive(): boolean {
 // force a reload ~1.2s after skipWaiting as a safety net for installed PWAs
 // where controllerchange can fail to fire (a no-op if the page already
 // reloaded — it's gone by then).
+//
+// Loop guard (founder 2026-12-15: "a ramas blocat pe update de vreo 50 ori"). The
+// forced reload can land the page on the OLD worker again (the new one not yet in
+// control), which sees the same waiting worker, applies again and reloads again.
+// So: also message the waiting worker directly (the plugin's handle can fire before
+// it knows the registration, dropping its message), and force at most ONE reload a
+// minute per tab — a repeat inside that window waits for the new worker to take
+// control (the plugin reloads on that) instead of reloading in a loop.
+const FORCED_RELOAD_KEY = 'andura-sw-forced-reload-at';
+const FORCED_RELOAD_GAP_MS = 60_000;
 function applyUpdate(): void {
   void Promise.resolve(updateSWHandle?.(true)).catch(() => { /* graceful — offline */ });
-  if (typeof window !== 'undefined') {
-    setTimeout(() => { window.location.reload(); }, 1200);
-  }
+  try { swRegistration?.waiting?.postMessage({ type: 'SKIP_WAITING' }); } catch { /* graceful */ }
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(FORCED_RELOAD_KEY)) || 0; } catch { /* storage off */ }
+  if (now - last < FORCED_RELOAD_GAP_MS) return;
+  try { sessionStorage.setItem(FORCED_RELOAD_KEY, String(now)); } catch { /* storage off */ }
+  setTimeout(() => { window.location.reload(); }, 1200);
 }
 
 // Show the brief, non-blocking "Updating..." indicator, then apply.
@@ -173,6 +188,7 @@ export function useSwUpdate(): void {
 // reset live bindings within an already-imported module across re-renders in
 // the same file). Not exported for app code.
 export function __resetSwUpdateForTests(): void {
+  try { sessionStorage.removeItem(FORCED_RELOAD_KEY); } catch { /* storage off */ }
   updateSWHandle = null;
   swRegistration = undefined;
   pendingUpdate = false;

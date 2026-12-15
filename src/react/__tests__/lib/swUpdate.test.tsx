@@ -99,6 +99,34 @@ describe('swUpdate — auto-apply when SAFE (no active session)', () => {
   });
 });
 
+describe('swUpdate — no reload loop (founder 12-15: "blocat pe update de vreo 50 ori")', () => {
+  it('a repeat apply inside a minute messages the waiting worker but forces no second reload', async () => {
+    const updateSW = vi.fn(async () => {});
+    const postMessage = vi.fn();
+    let triggerNeedRefresh: (() => void) | undefined;
+    vi.doMock('virtual:pwa-register', () => ({
+      registerSW: (opts: { onNeedRefresh?: () => void; onRegisteredSW?: (u: string, r: unknown) => void }) => {
+        triggerNeedRefresh = opts.onNeedRefresh;
+        opts.onRegisteredSW?.('/sw.js', { update: vi.fn(async () => {}), waiting: { postMessage } });
+        return updateSW;
+      },
+    }));
+    const { useSwUpdate } = await loadFresh();
+    const timeoutSpy = vi.spyOn(window, 'setTimeout');
+    const Host = makeHost(useSwUpdate);
+    render(<Host />);
+    await waitFor(() => expect(triggerNeedRefresh).toBeTypeOf('function'));
+
+    triggerNeedRefresh?.();
+    triggerNeedRefresh?.(); // the reloaded page sees the same waiting worker
+    expect(updateSW).toHaveBeenCalledTimes(2);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(timeoutSpy.mock.calls.filter((c) => c[1] === 1200)).toHaveLength(1);
+
+    for (const r of timeoutSpy.mock.results) clearTimeout(r.value as ReturnType<typeof setTimeout>);
+  });
+});
+
 describe('swUpdate — DEFER when a workout session is ACTIVE', () => {
   it('new SW mid-session → NOT applied (no updateSW, no toast, no reload schedule)', async () => {
     const updateSW = vi.fn(async () => {});
