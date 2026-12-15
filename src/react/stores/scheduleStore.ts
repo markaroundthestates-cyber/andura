@@ -60,6 +60,8 @@ export interface ScheduleState {
   weekStartISO: string;
   days: WeekDays;
   editMode: boolean;
+  /** When the user last toggled a day on THIS device (a pull keeps the edit unless the cloud's is newer). */
+  editedAt?: number;
 }
 
 export interface ScheduleActions {
@@ -97,7 +99,7 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
             idx === 5 ? flip(d5) : d5,
             idx === 6 ? flip(d6) : d6,
           ];
-          return { days: nextDays };
+          return { days: nextDays, editedAt: Date.now() };
         }),
       saveWeekly: () => {
         // Phase 5 task_08: dispatch Engine #2 Goal Adaptation via real
@@ -173,6 +175,7 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
           weekStartISO: newWeekStartISO ?? weekStartIso(),
           days: defaultWeekForFrequency(useOnboardingStore.getState().data.frequency),
           editMode: false,
+          editedAt: 0,
         }),
     }),
     {
@@ -184,6 +187,7 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
       partialize: (state) => ({
         weekStartISO: state.weekStartISO,
         days: state.days,
+        editedAt: state.editedAt,
       }),
     }
   )

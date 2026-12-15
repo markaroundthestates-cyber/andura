@@ -49,11 +49,11 @@ import { logger } from '../../util/logger.js';
 import { runBootMigrations, startTierRotation, exposeForceRotationHelper } from '../../bootstrap.js';
 import { migrateLogsUtcToLocal } from '../../util/logsMigration.js';
 import { initFirebaseSync } from '../../firebase.js';
-import { getAuthState, restoreSession } from '../../auth.js';
+import { getAuthState, restoreSession, AUTH_STORAGE_KEYS } from '../../auth.js';
 import { runAuthPathMigration } from '../../migrations/2026-05-02-auth-path-migration.js';
 import { enforceDataOwner } from '../../util/dataReset.js';
 import { useAppStore } from '../stores/appStore';
-import { hydrateStoresFromCloud, startStoreSyncSubscriptions } from './storeSync';
+import { hydrateStoresFromCloud, startStoreSyncSubscriptions, stopStoreSyncSubscriptions, clearPendingStorePushes } from './storeSync';
 import { startLiveSync } from './liveSync';
 import { debugLog } from './debugLog';
 import { resetInMemoryStores } from './resetStores';
@@ -69,6 +69,7 @@ import { useWorkoutStore } from '../stores/workoutStore';
 let _bootStarted = false;
 /** @type {Promise<void> | null} */
 let _postAuthInFlight: Promise<void> | null = null;
+let _postAuthInFlightUid: string | null = null;
 // RE-S-03 audit fix (REAUDIT-3 MED) — the done-flag is keyed BY UID, not a
 // boolean. A bare boolean was never reset on an in-session logout→login (both
 // LogoutConfirm + DeleteAccountConfirm sign out via pure SPA, no page reload),
@@ -136,6 +137,11 @@ export async function runReactBoot(): Promise<void> {
   //    path, so anonymous edits no-op the network until login. Pre-fix these
   //    stores were localStorage-only → data loss on reinstall / new device.
   startStoreSyncSubscriptions();
+
+  // 3a'. Another tab signed out, or in as someone else: this tab's in-memory
+  //    stores still hold the old account, and its next pull + push would mix them
+  //    into the new account's cloud. Start over as whoever is signed in now.
+  window.addEventListener('storage', onForeignAuthChange);
 
   // 3b'. A session left open past the 6h resume window keeps its logged sets:
   //    save them on their own day (after the push subs, so they reach the cloud).
@@ -210,6 +216,11 @@ export async function runReactBoot(): Promise<void> {
  *   - Wrapped try/catch — sync failure (offline, transient 5xx) never throws to
  *     the caller and never loses local data (restore is additive, see header).
  */
+/** A `firebase-uid` change made by ANOTHER tab (storage events never fire in the writer). */
+export function onForeignAuthChange(e: StorageEvent, reload: () => void = () => window.location.reload()): void {
+  if (e.key === AUTH_STORAGE_KEYS.uid || e.key === null) reload();
+}
+
 export async function runPostAuthSync(): Promise<void> {
   // RE-S-03 — capture the current uid up-front. Dedup only when THIS uid has
   // already synced this page load; a different uid (in-session account switch
@@ -217,8 +228,17 @@ export async function runPostAuthSync(): Promise<void> {
   const uid = getAuthState()?.uid;
   if (!uid) return;
   if (_postAuthDoneForUid === uid) return;
-  if (_postAuthInFlight) return _postAuthInFlight;
+  if (_postAuthInFlight && _postAuthInFlightUid === uid) return _postAuthInFlight;
+  if (_postAuthInFlight) {
+    // Another account's sync is still running — let it finish (its own uid
+    // checks stop it writing anything), then run this account's.
+    await _postAuthInFlight.catch(() => {});
+    return runPostAuthSync();
+  }
+  const stillThisUser = (): boolean => getAuthState()?.uid === uid;
+  let pausedPushes = false;
 
+  _postAuthInFlightUid = uid;
   _postAuthInFlight = (async () => {
     try {
       // §56.5.2 soft-delete grace — BEFORE any cloud restore, check whether this
@@ -268,7 +288,13 @@ export async function runPostAuthSync(): Promise<void> {
       // data leaks into B's UI AND gets pushed up to B's cloud node (permanent
       // contamination). Reset BEFORE the hydrate so the merge lands on an EMPTY
       // local baseline (B's cloud → empty).
+      if (!stillThisUser()) return;
       if (dataSwitch) {
+        // Pause the store pushes first: the reset would otherwise schedule empty
+        // nodes for the NEW account, landing before its restore (wiping its cloud).
+        stopStoreSyncSubscriptions();
+        clearPendingStorePushes();
+        pausedPushes = true;
         resetInMemoryStores();
       }
       // 08.047 — anon → auth IndexedDB Tier-1 handover. When a user trained
@@ -296,9 +322,11 @@ export async function runPostAuthSync(): Promise<void> {
       } catch (err) {
         logger.warn('[Auth] post-auth path migration threw:', err);
       }
+      if (!stillThisUser()) return;
       // Restore from cloud + push merged local back (local-always-wins merge,
       // so this can only ADD missing remote data — never clobbers newer local).
       await initFirebaseSync();
+      if (!stillThisUser()) return;
       // 08.050/051 — hydrate the wv2 Zustand stores from their RTDB nodes with
       // the same no-clobber merge (union arrays / max scalars / LWW profile).
       // Pre-fix these never round-tripped to the cloud at all. Awaited so the
@@ -345,7 +373,9 @@ export async function runPostAuthSync(): Promise<void> {
       // Leave _postAuthDoneForUid unset for this uid so a later trigger (next
       // boot) can retry.
     } finally {
+      if (pausedPushes) startStoreSyncSubscriptions();
       _postAuthInFlight = null;
+      _postAuthInFlightUid = null;
     }
   })();
 
@@ -360,5 +390,6 @@ export async function runPostAuthSync(): Promise<void> {
 export function __resetReactBootGuards(): void {
   _bootStarted = false;
   _postAuthInFlight = null;
+  _postAuthInFlightUid = null;
   _postAuthDoneForUid = null;
 }

@@ -574,6 +574,8 @@ export async function syncFromFirebase() {
       return false;
     }
     const remote = await fbGet(userPath);
+    // Signed out / switched while the GET was in flight → not this account's data.
+    if (getUserPath() !== userPath) return false;
     if (!remote) return false;
 
     // Defensive: a well-formed user-doc is a plain object keyed by SYNC_KEYS +

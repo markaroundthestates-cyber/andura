@@ -2188,7 +2188,10 @@
       "body1": "Antrenamentele logate si recordurile sunt salvate in contul tau, nu pe acest telefon. Ele raman acolo si revin data viitoare cand intri cu acelasi email.",
       "body2": "Pentru siguranta ta pe un dispozitiv folosit in comun, istoricul, graficul de greutate si seria de zile se sterg de pe acest telefon la deconectare, pana cand te conectezi din nou.",
       "acceptCta": "Confirma actiunea",
-      "cancelCta": "Anuleaza"
+      "cancelCta": "Anuleaza",
+      "savingCta": "Salvez in cont...",
+      "unsynced": "Ultimele antrenamente nu au ajuns inca in cont (nu e internet). Daca iesi acum, se pierd. Conecteaza-te la internet si incearca din nou.",
+      "acceptAnywayCta": "Iesi oricum"
     },
     "deleteAccount": {
       "title": "Sterge contul",

@@ -23,7 +23,7 @@
 //   - firebase.js fbGetUserChild / fbPatchUserChild (auth-aware GET/PATCH)
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
-import { fbGetUserChild, fbPatchUserChild } from '../../firebase.js';
+import { fbGetUserChild, fbPatchUserChild, getUserPath } from '../../firebase.js';
 import { DB } from '../../db.js';
 import {
   mergeArrayUnion,
@@ -341,6 +341,9 @@ const SYNCED: SyncedStore[] = [
       // Only adopt remote week-config when it is for the SAME week start (a stale
       // remote week must not overwrite the current local week's plan).
       if (d.weekStartISO && d.weekStartISO === local.weekStartISO) {
+        // A toggle not yet pushed (debounce running, or offline) is newer than the
+        // cloud copy: adopting it would revert the edit, then push the old days back.
+        if ((local.editedAt ?? 0) > (typeof remote?.updatedAt === 'number' ? remote.updatedAt : 0)) return;
         useScheduleStore.setState({ days: d.days });
       } else if (d.weekStartISO && d.weekStartISO > local.weekStartISO) {
         // Remote is a later week → adopt it wholesale (newer planning horizon).
@@ -402,10 +405,14 @@ let _localPrefsUpdatedAt = 0;
  * unauthenticated (fbGetUserChild returns null for a null user path).
  */
 export async function hydrateStoresFromCloud(): Promise<void> {
+  const path = getUserPath();
   await Promise.allSettled(
     SYNCED.map(async (s) => {
       try {
         const remote = await fbGetUserChild(`wv2/${s.node}`);
+        // Signed out (or into another account) while the GET was in flight: the
+        // answer belongs to the old account and must not land in this one.
+        if (getUserPath() !== path) return;
         if (remote == null || typeof remote !== 'object') return;
         s.apply(remote as RemoteEnvelope);
       } catch {
@@ -433,6 +440,11 @@ function _push(s: SyncedStore): Promise<boolean> {
     if (ok) _pendingNodes.delete(s.node);
     return ok;
   });
+}
+
+/** True while a store change has not reached the cloud (debouncing or failed). */
+export function hasPendingStorePushes(): boolean {
+  return _timers.size > 0 || _pendingNodes.size > 0;
 }
 
 /**
@@ -505,6 +517,11 @@ export function stopStoreSyncSubscriptions(): void {
   _unsubscribers = [];
   for (const t of _timers.values()) clearTimeout(t);
   _timers.clear();
+}
+
+/** Account switch: forget pushes owed by the previous account (never re-sent to the new one). */
+export function clearPendingStorePushes(): void {
+  _pendingNodes.clear();
 }
 
 /** Test-only reset of module state. */

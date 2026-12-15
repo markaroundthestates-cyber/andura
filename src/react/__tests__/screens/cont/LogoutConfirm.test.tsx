@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { LogoutConfirm } from '../../../routes/screens/cont/LogoutConfirm';
 import { useAppStore } from '../../../stores/appStore';
@@ -25,6 +25,18 @@ vi.mock('../../../../auth.js', () => ({
   }),
 }));
 
+// Sync owed to the cloud: controlled per test (default: nothing owed).
+const sync = vi.hoisted(() => ({ fbPending: false, storePending: false, online: false }));
+vi.mock('../../../../firebase.js', () => ({
+  hasPendingPush: () => sync.fbPending,
+  flushPendingPush: async () => { if (sync.online) sync.fbPending = false; return sync.online; },
+  getUserPath: () => 'users/u1',
+}));
+vi.mock('../../../lib/storeSync', () => ({
+  hasPendingStorePushes: () => sync.storePending,
+  flushPendingStorePushes: async () => { if (sync.online) sync.storePending = false; return sync.online; },
+}));
+
 function LocationProbe(): JSX.Element {
   const loc = useLocation();
   return <div data-testid="probe" data-pathname={loc.pathname} />;
@@ -43,6 +55,7 @@ function renderScreen() {
 }
 
 beforeEach(() => {
+  sync.fbPending = false; sync.storePending = false; sync.online = false;
   localStorage.clear(); __resetI18n(); __setLocale("ro");
   useAppStore.setState({ isSkipAuth: false, isAuthenticated: false });
 });
@@ -103,6 +116,30 @@ describe('LogoutConfirm — D047 drill-down', () => {
     renderScreen();
     fireEvent.click(screen.getByTestId('logout-confirm-accept'));
     expect(useAppStore.getState().isSkipAuth).toBe(false);
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth');
+  });
+
+  it('a workout not yet in the cloud is sent before the wipe', async () => {
+    sync.storePending = true; sync.online = true;
+    localStorage.setItem('firebase-uid', 'test-uid');
+    renderScreen();
+    fireEvent.click(screen.getByTestId('logout-confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth'));
+    expect(sync.storePending).toBe(false);
+  });
+
+  it('offline with an unsent workout: warns first, signs out only on "Iesi oricum"', async () => {
+    sync.fbPending = true;
+    localStorage.setItem('firebase-uid', 'test-uid');
+    localStorage.setItem('logs', JSON.stringify([{ ts: 1, ex: 'Squat', w: 100 }]));
+    renderScreen();
+    fireEvent.click(screen.getByTestId('logout-confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('logout-unsynced')).toBeInTheDocument());
+    expect(localStorage.getItem('firebase-uid')).toBe('test-uid');
+    expect(localStorage.getItem('logs')).not.toBeNull();
+    expect(screen.getByTestId('logout-confirm-accept')).toHaveTextContent('Iesi oricum');
+    fireEvent.click(screen.getByTestId('logout-confirm-accept'));
+    expect(localStorage.getItem('firebase-uid')).toBeNull();
     expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth');
   });
 

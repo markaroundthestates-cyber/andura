@@ -6,6 +6,7 @@
 // pe success path (anti ProtectedRoute revert).
 
 import type { JSX } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAppStore } from '../../../stores/appStore';
@@ -13,6 +14,8 @@ import { resetInMemoryStores } from '../../../lib/resetStores';
 import { signOut as authSignOut } from '../../../../auth.js';
 import { wipeUserDataOnLogout } from '../../../../util/dataReset.js';
 import { gotoPath } from '../../../lib/navigation';
+import { hasPendingPush, flushPendingPush, getUserPath } from '../../../../firebase.js';
+import { hasPendingStorePushes, flushPendingStorePushes } from '../../../lib/storeSync';
 import { SubHeader } from '../../../components/SubHeader';
 import { t } from '../../../../i18n/index.js';
 
@@ -36,10 +39,33 @@ function wipeLocalUserDataOnLogout(): void {
   }
 }
 
+const FLUSH_TIMEOUT_MS = 5000;
+const owesCloud = (): boolean => hasPendingPush() || hasPendingStorePushes();
+
 export function LogoutConfirm(): JSX.Element {
   const navigate = useNavigate();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  const [saving, setSaving] = useState(false);
+  const [unsynced, setUnsynced] = useState(false);
+
+  // The wipe below is final: a workout finished offline (or in the last 3 s) lives
+  // only on this phone until its push lands. Send it first; if it can't go, say so.
+  async function handleAccept(): Promise<void> {
+    if (!unsynced && owesCloud() && getUserPath()) {
+      setSaving(true);
+      await Promise.race([
+        Promise.all([flushPendingPush(), flushPendingStorePushes(true)]).catch(() => false),
+        new Promise((r) => setTimeout(r, FLUSH_TIMEOUT_MS)),
+      ]);
+      setSaving(false);
+      if (owesCloud()) {
+        setUnsynced(true);
+        return;
+      }
+    }
+    handleConfirm();
+  }
 
   function handleConfirm(): void {
     // §A007 audit fix preserved — clear firebase-* tokens before navigate.
@@ -87,15 +113,21 @@ export function LogoutConfirm(): JSX.Element {
           <p className="text-sm text-ink2 leading-relaxed mb-2">
             {t('confirm.logout.body2')}
           </p>
+          {unsynced && (
+            <p className="text-sm text-danger font-semibold leading-relaxed mb-2" role="alert" data-testid="logout-unsynced">
+              {t('confirm.logout.unsynced')}
+            </p>
+          )}
 
           <div className="w-full mt-8 flex flex-col gap-3">
             <button
               type="button"
-              onClick={handleConfirm}
+              onClick={() => void handleAccept()}
+              disabled={saving}
               data-testid="logout-confirm-accept"
               className="press-feedback w-full py-4 bg-danger text-white rounded-full text-base font-semibold"
             >
-              {t('confirm.logout.acceptCta')}
+              {saving ? t('confirm.logout.savingCta') : unsynced ? t('confirm.logout.acceptAnywayCta') : t('confirm.logout.acceptCta')}
             </button>
             <button
               type="button"

@@ -6,13 +6,14 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AUTH_STORAGE_KEYS } from '../../../auth.js';
-import { hydrateStoresFromCloud, pushStoreNow, __resetStoreSyncForTest, startStoreSyncSubscriptions, flushPendingStorePushes } from '../../lib/storeSync';
+import { hydrateStoresFromCloud, pushStoreNow, __resetStoreSyncForTest, startStoreSyncSubscriptions, flushPendingStorePushes, hasPendingStorePushes } from '../../lib/storeSync';
 import { DB } from '../../../db.js';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { useProgresStore } from '../../stores/progresStore';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useAerobicStore } from '../../stores/aerobicStore';
+import { useScheduleStore } from '../../stores/scheduleStore';
 
 const UID = 'storesync-uid-1';
 
@@ -499,6 +500,22 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(workoutPatches(state)).toBe(2);
   });
 
+  it('nothing owed after the push lands; a failed one stays owed', async () => {
+    seedAuth();
+    const state = { ok: false, patches: [] as string[] };
+    stubPatch(state);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    startStoreSyncSubscriptions();
+    expect(hasPendingStorePushes()).toBe(false);
+    useWorkoutStore.setState({ streak: 13 });
+    expect(hasPendingStorePushes()).toBe(true);
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(hasPendingStorePushes()).toBe(true);
+    state.ok = true;
+    await flushPendingStorePushes();
+    expect(hasPendingStorePushes()).toBe(false);
+  });
+
   it('going to the background sends a push still waiting out its debounce', async () => {
     seedAuth();
     const state = { ok: true, patches: [] as string[] };
@@ -511,5 +528,49 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(workoutPatches(state)).toBe(1);
     await vi.advanceTimersByTimeAsync(3500);
     expect(workoutPatches(state)).toBe(1);
+  });
+});
+
+
+describe('hydrate — a week edit and an old account (Codex audit 12-15)', () => {
+  const OLD_DAYS = ['training', 'rest', 'training', 'rest', 'training', 'rest', 'rest'];
+  it('a toggle not pushed yet survives a pull of the older cloud week', async () => {
+    seedAuth();
+    const s = useScheduleStore.getState();
+    useScheduleStore.setState({ editMode: true, editedAt: 0 });
+    stubFetch({ schedule: { data: { weekStartISO: s.weekStartISO, days: OLD_DAYS }, updatedAt: Date.now() - 60_000 } });
+    useScheduleStore.getState().toggleDay(6);
+    const edited = useScheduleStore.getState().days;
+    await hydrateStoresFromCloud();
+    expect(useScheduleStore.getState().days).toEqual(edited);
+  });
+
+  it('a newer week from the other phone is adopted', async () => {
+    seedAuth();
+    const s = useScheduleStore.getState();
+    useScheduleStore.setState({ editMode: true, editedAt: 0 });
+    useScheduleStore.getState().toggleDay(6);
+    stubFetch({ schedule: { data: { weekStartISO: s.weekStartISO, days: OLD_DAYS }, updatedAt: Date.now() + 60_000 } });
+    await hydrateStoresFromCloud();
+    expect(useScheduleStore.getState().days).toEqual(OLD_DAYS);
+  });
+
+  it('an answer that arrives after sign-out is dropped', async () => {
+    seedAuth();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      await gate;
+      if (url.includes('wv2/workout')) {
+        return { ok: true, json: async () => ({ data: { sessionsHistory: [{ title: 'A', meta: '', ts: 1000 }], streak: 9 }, updatedAt: 5 }) } as Response;
+      }
+      return { ok: true, json: async () => null } as Response;
+    }));
+    const pending = hydrateStoresFromCloud();
+    localStorage.removeItem(AUTH_STORAGE_KEYS.uid);
+    localStorage.removeItem(AUTH_STORAGE_KEYS.idToken);
+    release();
+    await pending;
+    expect(useWorkoutStore.getState().sessionsHistory).toEqual([]);
   });
 });

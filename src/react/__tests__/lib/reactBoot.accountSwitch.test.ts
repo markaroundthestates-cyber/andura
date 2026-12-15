@@ -16,7 +16,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AUTH_STORAGE_KEYS } from '../../../auth.js';
 import { DATA_OWNER_UID_KEY } from '../../../util/dataReset.js';
-import { runPostAuthSync, __resetReactBootGuards } from '../../lib/reactBoot';
+import { runPostAuthSync, __resetReactBootGuards, onForeignAuthChange } from '../../lib/reactBoot';
 import { useWorkoutStore } from '../../stores/workoutStore';
 
 const UID_A = 'switch-uid-AAA';
@@ -98,5 +98,17 @@ describe('reactBoot — account switch resets in-memory stores before hydrate', 
     // free of A's session — no contamination of B's cloud node.
     const pushPayload = useWorkoutStore.getState().sessionsHistory;
     expect(pushPayload.some((s) => s.ts === A_SESSION.ts)).toBe(false);
+  });
+});
+
+
+describe('another tab signs out or in as someone else (Codex audit 12-15)', () => {
+  it('this tab reloads on a firebase-uid change, not on other keys', () => {
+    const reload = vi.fn();
+    onForeignAuthChange(new StorageEvent('storage', { key: 'logs' }), reload);
+    expect(reload).not.toHaveBeenCalled();
+    onForeignAuthChange(new StorageEvent('storage', { key: AUTH_STORAGE_KEYS.uid, oldValue: UID_A, newValue: null }), reload);
+    onForeignAuthChange(new StorageEvent('storage', { key: null }), reload);
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 });
