@@ -34,6 +34,8 @@ export const USER_DATA_KEYS = [
   // (firebase.js LWW_SYNC_KEYS); a stale stamp after a start-over would block the
   // fresh cloud value, so it resets with the data it stamps.
   'sync-lww-ts',
+  // sync-lww-sent — the stamp each mirror last reached the cloud with (push dirty-only).
+  'sync-lww-sent',
   // debug-recent — synced cross-device RECENT debug slice (2026-07-06). Mirrors the
   // per-UID behavior archive's last-3-session slice; synced → must reset locally on a
   // start-over so a prior user's debug events don't bleed on a shared device.

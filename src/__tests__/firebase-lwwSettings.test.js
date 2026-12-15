@@ -135,6 +135,21 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
     expect(LWW_CLOUD_NODES).toContain('_lww_phase-override');
   });
 
+  it('a push never re-sends a mirror this device only pulled (Codex audit 12-15: stale phone over the PC edit)', async () => {
+    remote({ '_lww_phase-override': { ts: T_SERVER, v: 'STRENGTH' } });
+    await syncFromFirebase();
+    expect(DB.get('phase-override')).toBe('STRENGTH');
+    fetchMock.mockResolvedValue(new Response('null', { status: 200 }));
+    DB.set('weights', { '2026-12-15': 86.5 });
+    await syncToFirebase();
+    expect(lastPatch()['_lww_phase-override']).toBeUndefined();
+    DB.set('phase-override', 'CUT');
+    await syncToFirebase();
+    expect(lastPatch()['_lww_phase-override']).toEqual({ ts: expect.any(Number), v: 'CUT' });
+    await syncToFirebase();
+    expect(lastPatch()['_lww_phase-override']).toBeUndefined();
+  });
+
   it('a stamp written while pulling never claims "edited here now"', async () => {
     remote({ 'phase-override': 'CUT' }); // fresh device adopts via the legacy path
     await syncFromFirebase();

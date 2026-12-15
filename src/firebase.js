@@ -268,7 +268,17 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS]);
 export const LWW_CLOUD_NODES = Object.freeze(LWW_SYNC_KEYS.map((k) => `_lww_${fbKey(k)}`));
 const LWW_TS_KEY = 'sync-lww-ts';
+// The stamp each key's mirror last reached the cloud with (Codex audit 12-15, sync #6).
+// A push mirrors only keys written HERE since: a phone that had not pulled re-sent its
+// old {ts, v} over a newer gym / phase edit made on the PC, until the PC booted again.
+const LWW_SENT_KEY = 'sync-lww-sent';
 let _lwwPulling = false;
+
+/** @returns {Record<string, number>} */
+function _lwwSent() {
+  const s = DB.get(LWW_SENT_KEY);
+  return (s && typeof s === 'object' && !Array.isArray(s)) ? { .../** @type {Record<string, number>} */ (s) } : {};
+}
 
 /** @param {string} k */
 function _lwwActive(k) {
@@ -535,11 +545,16 @@ export async function syncToFirebase() {
       // exercise name with a forbidden char (`/` etc.) can't 400 the whole PATCH.
       payload[fbKey(k)] = _toCloud(k, v);
     });
+    /** @type {Record<string, number>} */
+    const mirrored = {};
     if (isEnabled('sync_lww_settings_v1')) {
       const stamps = _lwwStamps();
+      const sent = _lwwSent();
       LWW_SYNC_KEYS.forEach((k, i) => {
         if (typeof stamps[k] !== 'number' || !_lwwActive(k)) return;
+        if (stamps[k] <= (sent[k] ?? -1)) return; // the cloud already holds this write
         payload[LWW_CLOUD_NODES[i]] = { ts: stamps[k], v: _toCloud(k, DB.get(k) ?? null) };
+        mirrored[k] = stamps[k];
       });
     }
     payload['_device'] = getDeviceId();
@@ -553,6 +568,7 @@ export async function syncToFirebase() {
     const carried = _dirtyVersion;
     const ok = await fbPatch(userPath, payload);
     if (ok && carried > _pushedVersion) _pushedVersion = carried;
+    if (ok && Object.keys(mirrored).length > 0) _origSet(LWW_SENT_KEY, { ..._lwwSent(), ...mirrored });
     return ok;
   } catch (e) { logger.warn('Firebase sync failed:', e); return false; }
 }
@@ -661,6 +677,15 @@ export async function syncFromFirebase() {
       });
     }); } finally { _lwwPulling = false; }
     if (lwwOn) _origSet(LWW_TS_KEY, stamps);
+    if (lwwOn) {
+      // A mirror at or past this device's stamp: the cloud holds that write, nothing to re-send.
+      const sent = _lwwSent();
+      LWW_SYNC_KEYS.forEach((k, i) => {
+        const r = remote[LWW_CLOUD_NODES[i]];
+        if (r && typeof r === 'object' && typeof r.ts === 'number' && typeof stamps[k] === 'number' && r.ts >= stamps[k]) sent[k] = stamps[k];
+      });
+      _origSet(LWW_SENT_KEY, sent);
+    }
 
     // Apply tombstone filter (Memory Paradox hotfix — Batch B Task 2).
     // Done AFTER merge so any deleted entries can't reappear from remote.
