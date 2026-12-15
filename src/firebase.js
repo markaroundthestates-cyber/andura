@@ -617,6 +617,10 @@ export async function syncFromFirebase() {
           // This device learned last: keep its copy whole — a stale device's extra
           // entries in the plain node must not be unioned back in.
           if (typeof stamps[k] === 'number' && LWW_LEARNED_KEYS.includes(k) && DB.get(k) != null) return;
+          // The mirror is no newer than this device's own write: its value stands.
+          // Falling through to the legacy merge resurrected a cleared setting from
+          // the plain node the null push never touches (CUT -> AUTO -> CUT in 45 s).
+          if (typeof stamps[k] === 'number' && r && typeof r === 'object' && typeof r.ts === 'number') return;
         }
         if (remote[rk] == null) return;
         // Name-keyed maps were pushed as an array-of-{name,...} (forbidden-char

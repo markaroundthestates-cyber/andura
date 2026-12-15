@@ -111,6 +111,19 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
     expect(DB.get('phase-override')).toBe(null);
   });
 
+  it('switching back to AUTO here sticks: the stale plain CUT is not merged back', async () => {
+    DB.set('phase-override', 'CUT');
+    await syncToFirebase();
+    const cloud = lastPatch(); // what the cloud now holds: plain CUT + the CUT mirror
+    DB.set('phase-override', null); // AUTO
+    await syncToFirebase();
+    const after = lastPatch();
+    expect(after['phase-override']).toBeUndefined(); // a null is never pushed: the plain CUT stays
+    remote({ ...cloud, '_lww_phase-override': after['_lww_phase-override'] });
+    await syncFromFirebase();
+    expect(DB.get('phase-override')).toBe(null);
+  });
+
   it('push mirrors {ts, v} only for keys this device stamped', async () => {
     _legacyLocal('phase-change-date', '2026-06-12'); // unstamped
     DB.set('phase-override', 'CUT');
