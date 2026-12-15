@@ -847,6 +847,11 @@ export const FLAGS = Object.freeze({
   //   (a back-pain report too). His friend (L5-S1) was protected only by his manual list.
   //   movementExclusion.js. Pinned OFF in fp + sims.
   dp_deadlift_refusal_lumbar_v1: { rollout: 1, default: true },
+  // dp_bw_added_axis_v1 (12-15 Codex audit, verified) — a bodyweight lift with history
+  //   prefilled its EFFECTIVE logged load into the ADDED field (+80 kg on a pull-up);
+  //   accepted, the next log doubled. The plan now subtracts the bodyweight share.
+  //   scheduleAdapterAggregate.compose.ts. Pinned OFF in fp + sims.
+  dp_bw_added_axis_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

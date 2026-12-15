@@ -380,9 +380,19 @@ function toPlannedExercise(
     coldStartCap != null && coldStartCap > 0
       ? Math.min(rawColdStartKg, coldStartCap)
       : rawColdStartKg;
+  // dp_bw_added_axis_v1 (Codex audit 12-15, weight #1) — a bodyweight set LOGS its
+  // effective load (bodyweight x fraction + added, see Workout performLogSet), so
+  // the DP rec is on that axis too: the plan prefilled "+80 kg" on a pull-up and,
+  // accepted, the next log doubled. Take the bodyweight share back out (the same
+  // bodyweight the log side adds); unknown bodyweight → nothing was added → 0.
+  const bwShareKg = isBw && Number(getCurrentWeightKg()) > 0
+    ? Number(getCurrentWeightKg()) * bodyweightFraction(engineEx.name)
+    : 0;
   const rawTargetKg = isBw
     ? hasHistory && rec && typeof rec.kg === 'number'
-      ? rec.kg
+      ? isEnabled('dp_bw_added_axis_v1')
+        ? Math.max(0, Math.round((rec.kg - bwShareKg) * 2) / 2)
+        : rec.kg
       : 0
     : hasHistory
       ? rec && typeof rec.kg === 'number'
