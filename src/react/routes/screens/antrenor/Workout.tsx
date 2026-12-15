@@ -198,7 +198,15 @@ export function Workout(): JSX.Element {
     // The plan this session was started on ("Alta grupa" pick rides in the store).
     getTodayWorkout(currentSessionPlanOptions()).then((planned) => {
       if (!cancelled) {
-        setExercises(planned?.exercises ?? []);
+        // Resuming THIS session (re-mount / reload mid-workout) → the list as it was
+        // run (defers, "Fa-l acum", swaps), so the index-keyed sets stay on the
+        // exercise they were logged on. A fresh session → the plan.
+        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
+        setExercises(
+          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
+            ? kept.list
+            : planned?.exercises ?? [],
+        );
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         // No real engine title (sentinel) → derive the localized title from the
         // engine SESSION TYPE (PUSH/PULL/...), so a paused PULL session reads
@@ -219,6 +227,14 @@ export function Workout(): JSX.Element {
   }, []);
 
   const hasWorkout = exercises !== null && exercises.length > 0;
+
+  // Keep the store's copy of the running list in step with every change to it.
+  useEffect(() => {
+    const start = useWorkoutStore.getState().sessionStart;
+    if (exercises !== null && exercises.length > 0 && start !== null) {
+      useWorkoutStore.getState().setSessionExercises(start, exercises);
+    }
+  }, [exercises, sessionStart]);
 
   // Bound exIdx în caz session state contamination (NU index past array).
   // 3-state guard: exercises===null → loading state; [] → empty state branch;

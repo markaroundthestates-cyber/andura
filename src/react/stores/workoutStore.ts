@@ -141,6 +141,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       liveSession: null,
       refusalTriedByEx: {},
       performedExercises: {},
+      sessionExercises: null,
       droppedExercises: {},
       deferredExercises: {},
       deletedSessionTs: [],
@@ -168,6 +169,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // Daniel smoke 2026-05-28 (#2 + #6) — fresh refusal slate per session.
           refusalTriedByEx: {},
           performedExercises: {},
+          sessionExercises: null,
       droppedExercises: {},
       deferredExercises: {},
         }),
@@ -249,6 +251,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           liveSession: null,
           refusalTriedByEx: {},
           performedExercises: {},
+          sessionExercises: null,
       droppedExercises: {},
       deferredExercises: {},
         }),
@@ -296,6 +299,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             liveSession: null,
             refusalTriedByEx: {},
             performedExercises: {},
+            sessionExercises: null,
       droppedExercises: {},
       deferredExercises: {},
           };
@@ -528,6 +532,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           };
         }),
 
+      setSessionExercises: (sessionStart, list) =>
+        set({ sessionExercises: { sessionStart, list: [...list] } }),
+
       // Founder 2026-11-02 ("cumsa sa am optiunea sa ma duc inapoi la exercitiu" —
       // his busy Machine Shoulder Press was deferred to the end, the machine freed
       // up right away, and he did it off the app). The reverse rotation of
@@ -652,6 +659,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           liveSession: null,
           refusalTriedByEx: {},
           performedExercises: {},
+          sessionExercises: null,
           droppedExercises: {},
           deferredExercises: {},
         }),
@@ -705,6 +713,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         droppedExercises: state.droppedExercises,
         deferredExercises: state.deferredExercises,
         performedExercises: state.performedExercises,
+        // The exercise list in the order the screen runs it — the index-keyed maps
+        // above are only meaningful against it (a reload must not re-derive it).
+        sessionExercises: state.sessionExercises,
         // Live rest countdown — persisted so a reload / re-mount mid-rest
         // rehydrates the timer instead of resolving rest instantly (which would
         // skip/reset the exercise advance). restEndsAt is absolute epoch ms so
