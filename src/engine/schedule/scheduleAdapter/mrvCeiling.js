@@ -49,6 +49,7 @@ import {
 import { resolveExperienceId } from '../../periodization/volumeLandmarks.js';
 import { getExerciseMetadata } from '../../exerciseLibrary.js';
 import { COMPOUND_EX } from '../../../constants.js';
+import { isEnabled } from '../../../util/featureFlags.js';
 
 // ── COLLATERAL-FREE BY CONSTRUCTION (2026-06-15 re-design) ──────────────────────
 // The first cut of this layer trimmed the over-MRV muscle's HIGHEST-set exercise first
@@ -180,7 +181,9 @@ export async function recomputeWeeklyDelivered({ activeWeek, composeDay }) {
   const perDay = {};
   /** @type {Record<string, Record<number, number>>} */
   const perDayIso = {};
-  if (!Array.isArray(activeWeek) || typeof composeDay !== 'function') return { total, perDay, perDayIso };
+  /** @type {Record<string, Record<number, number>>} isolation SLOTS per muscle per day */
+  const perDayIsoSlots = {};
+  if (!Array.isArray(activeWeek) || typeof composeDay !== 'function') return { total, perDay, perDayIso, perDayIsoSlots };
   for (let dIdx = 0; dIdx < 7; dIdx++) {
     if (!activeWeek[dIdx]) continue;
     // MACROTASK yield (founder live 2026-08-28: "se face tranzitia greu intre
@@ -207,10 +210,11 @@ export async function recomputeWeeklyDelivered({ activeWeek, composeDay }) {
       (perDay[g] = perDay[g] || {})[dIdx] = (perDay[g][dIdx] || 0) + s;
       if (isIsolationSingleTarget(name, g)) {
         (perDayIso[g] = perDayIso[g] || {})[dIdx] = (perDayIso[g][dIdx] || 0) + s;
+        (perDayIsoSlots[g] = perDayIsoSlots[g] || {})[dIdx] = (perDayIsoSlots[g][dIdx] || 0) + 1;
       }
     }
   }
-  return { total, perDay, perDayIso };
+  return { total, perDay, perDayIso, perDayIsoSlots };
 }
 
 /**
@@ -267,9 +271,40 @@ export function resolveMrvCeilingDirective({ weekDelivered, ceilings }) {
     // exceed isoKeep (else there is no isolation excess to remove → no-op for this muscle).
     if (isoTotal <= isoKeep) continue;
     anyTrim = true;
+    const dayIdxs = Object.keys(isoDays).map(Number);
+    // dp_mrv_day_floor_v1 (Codex audit 12-15, program #8) — a day can never go below its
+    // isolation slots x MEV (no slot is dropped), so the proportional split handed a 1-set
+    // target to a day holding one 2-set slot and the week landed above the cap although
+    // trimming the other day would have reached it (A=[2] B=[4], cap 16 → 17). Each day
+    // starts at its floor; what is left goes to the days with slack.
+    if (isEnabled('dp_mrv_day_floor_v1')) {
+      const slots = (weekDelivered.perDayIsoSlots && weekDelivered.perDayIsoSlots[ro]) || {};
+      /** @type {Record<number, number>} */
+      const t = {};
+      let left = isoKeep;
+      for (const d of dayIdxs) {
+        t[d] = Math.min(Number(isoDays[d]) || 0, (Number(slots[d]) || 1) * MRV_PER_EX_MEV);
+        left -= t[d];
+      }
+      const slack = dayIdxs.map((d) => ({ d, s: (Number(isoDays[d]) || 0) - t[d] })).filter((x) => x.s > 0);
+      const slackTotal = slack.reduce((n, x) => n + x.s, 0);
+      if (left > 0 && slackTotal > 0) {
+        const parts = slack.map((x) => {
+          const want = (left * x.s) / slackTotal;
+          return { d: x.d, cap: x.s, base: Math.floor(want), frac: want - Math.floor(want) };
+        });
+        let rem = left - parts.reduce((n, p) => n + p.base, 0);
+        parts.sort((a, b) => b.frac - a.frac);
+        for (const p of parts) {
+          t[p.d] += Math.min(p.cap, p.base + (rem > 0 ? 1 : 0));
+          if (rem > 0) rem--;
+        }
+      }
+      isoDayTargets[ro] = t;
+      continue;
+    }
     // Split isoKeep into integer per-day ISOLATION targets proportional to each day's
     // isolation share, largest-remainder so they sum EXACTLY to isoKeep.
-    const dayIdxs = Object.keys(isoDays).map(Number);
     const raw = dayIdxs.map((d) => ({ d, want: (isoKeep * (isoDays[d] || 0)) / isoTotal }));
     const floors = raw.map((r) => ({ d: r.d, base: Math.floor(r.want), frac: r.want - Math.floor(r.want) }));
     const assigned = floors.reduce((n, f) => n + f.base, 0);

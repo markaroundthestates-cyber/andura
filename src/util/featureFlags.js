@@ -903,6 +903,10 @@ export const FLAGS = Object.freeze({
   //   excluded the bare `press` token everywhere (chest press, close-grip bench, Pallof) and
   //   kept the neutral-grip shoulder press. movementExclusion. Pinned OFF in fp + sims.
   dp_ohp_refusal_scoped_v1: { rollout: 1, default: true },
+  // dp_mrv_day_floor_v1 (12-15 Codex audit, verified) — the MRV trim split the kept
+  //   isolation sets in proportion, below a day's slots x MEV floor, so a reachable cap was
+  //   missed (A=[2] B=[4], cap 16 → 17). schedule/scheduleAdapter/mrvCeiling.js. Pinned OFF.
+  dp_mrv_day_floor_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

@@ -71,6 +71,29 @@ describe('resolveMrvCeilingDirective — collateral-free: isolation-only or skip
     expect(sum).toBe(14); // isoKeep — total delivered then lands at 26 (12 compound + 14 iso)
   });
 
+  it('a day never gets a target under its slots x MEV: the other day takes the cut (Codex audit 12-15)', () => {
+    // cap 16, 12 compound: isoKeep 4. Day A one 2-set slot, day B one 4-set slot.
+    const weekDelivered = {
+      total: { umeri: 18 },
+      perDay: { umeri: { 0: 8, 3: 10 } },
+      perDayIso: { umeri: { 0: 2, 3: 4 } },
+      perDayIsoSlots: { umeri: { 0: 1, 3: 1 } },
+    };
+    const t = resolveMrvCeilingDirective({ weekDelivered, ceilings: { umeri: 16 } });
+    expect(t.umeri).toEqual({ 0: 2, 3: 2 });
+    const week = [
+      applyMrvCeilingScale([{ engineName: 'DB Lateral Raise', sets: 2 }], t, 0),
+      applyMrvCeilingScale([{ engineName: 'DB Lateral Raise', sets: 4 }], t, 3),
+    ];
+    expect(week.flat().reduce((n, e) => n + e.sets, 0) + 12).toBe(16);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_mrv_day_floor_v1: false }));
+    try {
+      expect(resolveMrvCeilingDirective({ weekDelivered, ceilings: { umeri: 16 } }).umeri).toEqual({ 0: 1, 3: 3 });
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('COMPOUND-driven excess → SKIP the muscle (no-op, byte-identical)', () => {
     // umeri 28 delivered but only 4 isolation; nonIso = 24 < cap 26 BUT trimming all
     // isolation (down to 0, allowed since a compound covers it) keeps 24, still < 26... the
