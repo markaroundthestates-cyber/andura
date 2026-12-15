@@ -75,6 +75,25 @@ describe('a mid-session re-mount keeps the list the session runs', () => {
     expect(useWorkoutStore.getState().sessionExercises!.list.map((e) => e.engineName)).toEqual(FIXTURE.exercises.map((e) => e.engineName));
   });
 
+  it('"Ocupat" moves the kept list in the SAME store write as the logged sets', () => {
+    useWorkoutStore.setState({
+      sessionStart: START, phase: 'logging', exIdx: 0, setIdx: 0,
+      history: { 2: [kickbackSet1] } as never,
+      deferredExercises: {}, droppedExercises: {}, performedExercises: {}, refusalTriedByEx: {}, pausedSnapshot: null,
+      sessionExercises: { sessionStart: START, list: [EX.overhead, EX.lateral, EX.kickback] },
+    });
+    useWorkoutStore.getState().deferExercise(0, 1, { name: EX.overhead.name });
+    // Read straight from the persisted copy, before any React effect could run.
+    const saved = JSON.parse(localStorage.getItem('wv2-workout-store')!).state;
+    expect(saved.sessionExercises.list.map((e: { id: string }) => e.id)).toEqual([EX.lateral.id, EX.overhead.id, EX.kickback.id]);
+    expect(saved.history[2][0].engineName).toBe(EX.kickback.engineName);
+
+    useWorkoutStore.getState().bringExerciseForward(2, 0);
+    const back = JSON.parse(localStorage.getItem('wv2-workout-store')!).state;
+    expect(back.sessionExercises.list.map((e: { id: string }) => e.id)).toEqual([EX.kickback.id, EX.lateral.id, EX.overhead.id]);
+    expect(back.history[0][0].engineName).toBe(EX.kickback.engineName);
+  });
+
   it('a fresh session start drops the kept list', () => {
     midSession({ sessionStart: START, list: [EX.kickback] });
     useWorkoutStore.getState().startSession(START + 1);

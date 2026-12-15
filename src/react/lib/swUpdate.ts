@@ -67,7 +67,8 @@ function isSessionActive(): boolean {
 // So: also message the waiting worker directly (the plugin's handle can fire before
 // it knows the registration, dropping its message), and force at most ONE reload a
 // minute per tab — a repeat inside that window waits for the new worker to take
-// control (the plugin reloads on that) instead of reloading in a loop.
+// control (the plugin reloads on that) instead of reloading in a loop. With no
+// sessionStorage there is no way to bound it, so no forced reload at all.
 const FORCED_RELOAD_KEY = 'andura-sw-forced-reload-at';
 const FORCED_RELOAD_GAP_MS = 60_000;
 function applyUpdate(): void {
@@ -75,10 +76,12 @@ function applyUpdate(): void {
   try { swRegistration?.waiting?.postMessage({ type: 'SKIP_WAITING' }); } catch { /* graceful */ }
   if (typeof window === 'undefined') return;
   const now = Date.now();
-  let last = 0;
-  try { last = Number(sessionStorage.getItem(FORCED_RELOAD_KEY)) || 0; } catch { /* storage off */ }
-  if (now - last < FORCED_RELOAD_GAP_MS) return;
-  try { sessionStorage.setItem(FORCED_RELOAD_KEY, String(now)); } catch { /* storage off */ }
+  try {
+    if (now - (Number(sessionStorage.getItem(FORCED_RELOAD_KEY)) || 0) < FORCED_RELOAD_GAP_MS) return;
+    sessionStorage.setItem(FORCED_RELOAD_KEY, String(now));
+  } catch {
+    return; // storage off — the new worker's takeover still reloads the page
+  }
   setTimeout(() => { window.location.reload(); }, 1200);
 }
 

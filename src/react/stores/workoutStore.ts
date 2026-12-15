@@ -104,6 +104,18 @@ import {
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 
+// The kept session list (Workout re-mount source) with slot `fromIdx` moved to
+// `toIdx` — the same move the screen makes on its local list. Left as-is when
+// it belongs to another session or the indices fall outside it.
+function moveKeptSlot(s: WorkoutState, fromIdx: number, toIdx: number): WorkoutState['sessionExercises'] {
+  const kept = s.sessionExercises;
+  if (!kept || kept.sessionStart !== s.sessionStart || Math.max(fromIdx, toIdx) >= kept.list.length) return kept;
+  const list = kept.list.slice();
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved!);
+  return { sessionStart: kept.sessionStart, list };
+}
+
 // APP-LIFECYCLE-01 — max age of a persisted in-progress live session before it
 // is treated as stale on rehydrate. 08.063 persists the in-progress session
 // (sessionStart + exIdx/setIdx/phase/history/prHit/prData) so an accidental
@@ -529,6 +541,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             deferredExercises: identity
               ? { ...remap(s.deferredExercises), [toIdx]: identity }
               : remap(s.deferredExercises),
+            // The kept list rotates in the SAME write as the maps above — a kill
+            // between two writes must never persist new indices on the old order.
+            sessionExercises: moveKeptSlot(s, fromIdx, toIdx),
           };
         }),
 
@@ -563,6 +578,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             refusalTriedByEx: remap(s.refusalTriedByEx),
             droppedExercises: remap(s.droppedExercises),
             deferredExercises: remap(deferred),
+            sessionExercises: moveKeptSlot(s, fromIdx, toIdx),
           };
         }),
 

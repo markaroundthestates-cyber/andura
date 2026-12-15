@@ -125,6 +125,30 @@ describe('swUpdate — no reload loop (founder 12-15: "blocat pe update de vreo 
 
     for (const r of timeoutSpy.mock.results) clearTimeout(r.value as ReturnType<typeof setTimeout>);
   });
+
+  it.each(['getItem', 'setItem'] as const)('sessionStorage.%s throwing → no forced reload (cannot bound a loop)', async (method) => {
+    const updateSW = vi.fn(async () => {});
+    let triggerNeedRefresh: (() => void) | undefined;
+    vi.doMock('virtual:pwa-register', () => ({
+      registerSW: (opts: { onNeedRefresh?: () => void }) => {
+        triggerNeedRefresh = opts.onNeedRefresh;
+        return updateSW;
+      },
+    }));
+    const { useSwUpdate } = await loadFresh();
+    const Host = makeHost(useSwUpdate);
+    render(<Host />);
+    await waitFor(() => expect(triggerNeedRefresh).toBeTypeOf('function'));
+    const storageSpy = vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw new Error('denied'); });
+    const timeoutSpy = vi.spyOn(window, 'setTimeout');
+
+    triggerNeedRefresh?.();
+    expect(updateSW).toHaveBeenCalledWith(true);
+    expect(timeoutSpy.mock.calls.filter((c) => c[1] === 1200)).toHaveLength(0);
+
+    storageSpy.mockRestore();
+    for (const r of timeoutSpy.mock.results) clearTimeout(r.value as ReturnType<typeof setTimeout>);
+  });
 });
 
 describe('swUpdate — DEFER when a workout session is ACTIVE', () => {
