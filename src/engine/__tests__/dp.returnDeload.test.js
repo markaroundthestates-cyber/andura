@@ -212,3 +212,36 @@ describe('return deload — the movement was not laid off (dp_return_deload_sibl
     expect(DP.getSmartRecommendation('Smith OHP', null, null, NOW).status).toBe('RETURN DELOAD');
   });
 });
+
+describe('dp_return_deload_sessions_v1 — the ramp counts SESSIONS, the newest gap wins (Codex audit 12-15)', () => {
+  /** @param {number} at @param {number} w @param {number} n */
+  const sessionRows = (at, w, n) => Array.from({ length: n }, (_, k) => ({ ex: EX, w, reps: 10, rpe: 7, ts: at + k * 120_000, session: at }));
+  const flagOff = () => {
+    const f = JSON.parse(localStorage.getItem('_devFlags') || '{}');
+    localStorage.setItem('_devFlags', JSON.stringify({ ...f, dp_return_deload_sessions_v1: false }));
+  };
+
+  it('three sets at the first comeback are ONE session of ramp', () => {
+    const back = NOW - 1 * DAY;
+    store['logs'] = [...sessionRows(back, 120, 3), ...sessionRows(back - 13 * WEEK, 200, 3)];
+    const rec = DP.getSmartRecommendation(EX, null, null, NOW + 1 * DAY);
+    expect(rec.status).toBe('RETURN DELOAD');
+    expect(rec.returnDeload.session).toBe(1);
+  });
+
+  it('a fresh 4-week break counts even behind an older, longer one', () => {
+    const back = NOW - 4 * WEEK;
+    store['logs'] = [...sessionRows(back, 140, 4), ...sessionRows(back - 8 * WEEK, 200, 3)];
+    const rec = DP.getSmartRecommendation(EX, null, null, NOW);
+    expect(rec.status).toBe('RETURN DELOAD');
+    expect(rec.returnDeload.session).toBe(0);
+    expect(rec.kg).toBeLessThan(140);
+  });
+
+  it('flag OFF: the legacy count (sets) and the longest gap', () => {
+    flagOff();
+    const back = NOW - 4 * WEEK;
+    store['logs'] = [...sessionRows(back, 140, 4), ...sessionRows(back - 8 * WEEK, 200, 3)];
+    expect(DP.getSmartRecommendation(EX, null, null, NOW).returnDeload).toBeUndefined();
+  });
+});

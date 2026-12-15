@@ -160,7 +160,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // bound + PR-floor (read in-flight result/energyPhase), the explicit-cut energy
 // phase, the forta absolute band, the potrivit short-reps branch and the reps cap
 // before the band. No extractable logic left inline; ratchet-down-only resumes.
-const DP_LINE_CEILING = 3096;
+// 2026-12-15 (3096→3065): ratchet DOWN — the return-after-gap boundary finder moved to
+// dp/returnGap.js (with the Codex audit 12-15 per-session comeback count).
+const DP_LINE_CEILING = 3065;
 
 const dpSrc = readFileSync(resolve(__dirname, '../dp.js'), 'utf8');
 // Under a Stryker mutation dry-run the on-disk source is INSTRUMENTED (stryMutAct_*

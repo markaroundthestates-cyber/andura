@@ -852,6 +852,12 @@ export const FLAGS = Object.freeze({
   //   accepted, the next log doubled. The plan now subtracts the bodyweight share.
   //   scheduleAdapterAggregate.compose.ts. Pinned OFF in fp + sims.
   dp_bw_added_axis_v1: { rollout: 1, default: true },
+  // dp_return_deload_sessions_v1 (12-15 Codex audit, verified) — the comeback ramp counted
+  //   SETS (logs are one row per set: 3 sets = "3 sessions back" → ramp over after one
+  //   visit; Daniel's hip thrust back to 50 after 11 weeks) and the LONGEST gap in a
+  //   12-row window won (a fresh break behind an older, longer one = no deload). dp.js
+  //   _returnDeload. Pinned OFF in fp + sims.
+  dp_return_deload_sessions_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

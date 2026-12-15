@@ -42,6 +42,7 @@ import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
+import { findReturnGap } from './dp/returnGap.js';
 import { getMetricType } from './metricType.js';
 import { getUserConfig } from '../config/user.js';
 import { t } from '../i18n/index.js';
@@ -1320,51 +1321,19 @@ export const DP = {
    */
   _returnDeload(ex, nowMs) {
     const ms = nowMs == null ? clockNow() : nowMs;
+    // dp_return_deload_sessions_v1 (Codex audit 12-15, weight #3/#9) — see dp/returnGap.js.
+    const perSession = isEnabled('dp_return_deload_sessions_v1');
     // Read enough history to see the gap boundary + the few comeback sessions.
-    const logs = this.getLogs(ex, 12); // newest-first, ts DESC
+    const logs = this.getLogs(ex, perSession ? 40 : 12); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
     if (logs.length < 1) return null;
 
-    // Find the gap boundary: the largest span between consecutive (newest-first)
-    // logs that exceeds the trigger. logs[i] is newer than logs[i+1]; the span
-    // logs[i].ts - logs[i+1].ts is the gap the user took BEFORE logging logs[i].
     const gapMinMs = this.RETURN_GAP_MIN_WEEKS * this._WEEK_MS;
-    let boundary = -1; // index of the FIRST post-gap (comeback) log, newest-first
-    let gapMs = 0;
-    for (let i = 0; i < logs.length - 1; i++) {
-      const a = Number(logs[i].ts);
-      const b = Number(logs[i + 1].ts);
-      if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-      const span = a - b;
-      if (span >= gapMinMs && span > gapMs) {
-        gapMs = span;
-        boundary = i;
-      }
-    }
-
-    // Also consider the gap from the LAST log to NOW (the user is back today but
-    // has not logged yet this session) — the most common comeback case.
-    const lastTs = Number(logs[0].ts);
-    const gapFromNow = Number.isFinite(lastTs) ? ms - lastTs : 0;
-    let preGapW;
-    let session;
-    if (gapFromNow >= gapMinMs && gapFromNow >= gapMs) {
-      // First session back, nothing logged post-gap yet. Pre-gap load = last log.
-      gapMs = gapFromNow;
-      preGapW = Number(logs[0].w);
-      session = 0;
-    } else if (boundary >= 0) {
-      // Already logged 1+ comeback sessions — we are mid-ramp. Pre-gap load is the
-      // log just BEFORE the boundary (logs[boundary + 1]); comeback session index
-      // = how many logs landed at/after the boundary (boundary is 0-based newest-
-      // first, so boundary === 0 → 1 comeback log so far → session 1, etc.).
-      preGapW = Number(logs[boundary + 1].w);
-      session = boundary + 1;
-    } else {
-      return null;
-    }
+    const found = findReturnGap(logs, ms, gapMinMs, perSession);
+    if (!found) return null;
+    const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
     if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => this.getLogs(n, 1))) return null;
 
