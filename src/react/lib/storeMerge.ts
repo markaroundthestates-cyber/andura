@@ -88,6 +88,29 @@ export function mergeArrayUnion<T>(
   return out;
 }
 
+/**
+ * mergeArrayUnion, but on a shared id the entry written LATER (`fresh`, default `ts`) wins; local keeps
+ * a tie or an unstamped pair. Codex audit 12-15 (sync #11): the same day's kcal / weight
+ * edited on the phone and the PC kept whichever device pulled, not the last edit.
+ */
+export function mergeArrayNewest<T>(
+  local: readonly T[] | undefined | null,
+  remote: readonly T[] | undefined | null,
+  idKey: IdKey = 'auto',
+  fresh: (e: T) => unknown = (e) => (e as { ts?: unknown }).ts,
+): T[] {
+  const ts = (e: T): number => {
+    const v = e && typeof e === 'object' ? fresh(e) : undefined;
+    return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  };
+  const remoteById = new Map<string, T>();
+  for (const e of Array.isArray(remote) ? remote : []) remoteById.set(entryId(e, idKey), e);
+  return mergeArrayUnion(local, remote, idKey).map((e) => {
+    const r = remoteById.get(entryId(e, idKey));
+    return r !== undefined && ts(r) > ts(e) ? r : e;
+  });
+}
+
 /** Take the larger of two scalar numbers (streak never regresses on restore).
  *  Non-finite operands are ignored in favor of the finite side; both absent → 0. */
 export function mergeMaxScalar(

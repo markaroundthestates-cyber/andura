@@ -112,6 +112,22 @@ describe('hydrateStoresFromCloud — NO CLOBBER (local edits survive)', () => {
     expect(log.find((e) => e.date === '2026-05-20')?.kg).toBe(81); // remote added
   });
 
+  it('the same day edited on two devices: the later edit wins (Codex audit 12-15)', async () => {
+    seedAuth();
+    useProgresStore.getState().addWeightEntry({ kg: 80, date: '2026-05-25' });
+    useNutritionStore.getState().setDailyKcal('2026-05-25', 1500);
+    const later = Date.now() + 60_000;
+    stubFetch({
+      progres: { data: { weightLog: [{ kg: 79.5, date: '2026-05-25', ts: later }], bodyData: [] }, updatedAt: later },
+      nutrition: { data: { dailyLog: [{ dateISO: '2026-05-25', kcal: 2000, protein: null, ts: later }] }, updatedAt: later },
+    });
+
+    await hydrateStoresFromCloud();
+
+    expect(useProgresStore.getState().weightLog.find((e) => e.date === '2026-05-25')?.kg).toBe(79.5);
+    expect(useNutritionStore.getState().dailyLog.find((e) => e.dateISO === '2026-05-25')?.kcal).toBe(2000);
+  });
+
   it('a completed local onboarding profile is NOT reset by an older remote', async () => {
     seedAuth();
     useOnboardingStore.setState({

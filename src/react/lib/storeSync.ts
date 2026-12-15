@@ -27,6 +27,7 @@ import { fbGetUserChild, fbPatchUserChild, getUserPath } from '../../firebase.js
 import { DB } from '../../db.js';
 import {
   mergeArrayUnion,
+  mergeArrayNewest,
   mergeStreakPair,
   mergeLastWriteWins,
   mergeObjectUnion,
@@ -200,7 +201,7 @@ const SYNCED: SyncedStore[] = [
       // weightLog dedupes by date (one canonical entry per calendar day — the
       // store's own addWeightEntry upserts by date). bodyData appends multiple
       // distinct measurements so keys on ts.
-      const weightLog = mergeArrayUnion(local.weightLog, d.weightLog, 'date');
+      const weightLog = mergeArrayNewest(local.weightLog, d.weightLog, 'date');
       const bodyData = mergeArrayUnion(local.bodyData, d.bodyData, 'ts');
       // Goals = last-write-wins by a REAL per-write timestamp (cyc23-rest-01).
       // The pre-fix synthetic `Date.now() - 1` for the local side meant local
@@ -270,7 +271,7 @@ const SYNCED: SyncedStore[] = [
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useNutritionStore.getState>>;
       if (d == null || typeof d !== 'object') return;
       const local = useNutritionStore.getState();
-      const dailyLog = mergeArrayUnion(local.dailyLog, d.dailyLog, 'dateISO');
+      const dailyLog = mergeArrayNewest(local.dailyLog, d.dailyLog, 'dateISO');
       useNutritionStore.setState({ dailyLog });
     },
   },
