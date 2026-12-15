@@ -841,6 +841,12 @@ export const FLAGS = Object.freeze({
   //   the intra-week layer, recovery and day order were blind. They read engineName.
   //   Pinned OFF in fp + sims.
   dp_session_engine_key_v1: { rollout: 1, default: true },
+  // dp_deadlift_refusal_lumbar_v1 (founder 2026-12-15: "A") — the "deadlift" refusal carries
+  //   the LUMBAR_HINGE sentinel (hyperextensions, reverse hyper, GHR, Nordic...), and the
+  //   sentinel also names pull-through / Superman / swings / rack pulls / cleans
+  //   (a back-pain report too). His friend (L5-S1) was protected only by his manual list.
+  //   movementExclusion.js. Pinned OFF in fp + sims.
+  dp_deadlift_refusal_lumbar_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

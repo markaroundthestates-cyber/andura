@@ -183,6 +183,34 @@ describe('#R6b LUMBAR_HINGE sentinel — name-based erector-extension exclusion'
     expect(isExcludedMovement('Standing Leg Curl', 'leg-curl', excl)).toBe(false);
   });
 
+  // Founder 2026-12-15 ("A"): his friend (L5-S1) refuses the deadlift — any hinge puts him in bed.
+  const tok = (n) => movementKey(n, getExerciseMetadata(n)).split('::')[1];
+  const LUMBAR_FAMILY = ['Reverse Hyper', '45° Hyperextension', 'Hyperextension Bodyweight', 'Glute-Ham Raise',
+    'Cable Pull-Through', 'Superman', 'Kettlebell Swing', 'Rack Pull', 'Power Clean', 'Romanian Deadlift', 'Snatch-Grip RDL'];
+  const SPINE_NEUTRAL = ['Leg Curl', 'Seated Leg Curl', 'Lying Leg Curl', 'Hip Abduction Machine', 'Leg Press', 'Lat Pulldown'];
+
+  it('a deadlift refusal refuses the whole lumbar family, spine-neutral lifts kept', () => {
+    const excl = buildExclusionTokens([], ['deadlift']);
+    for (const n of LUMBAR_FAMILY) expect(isExcludedMovement(n, tok(n), excl), n).toBe(true);
+    for (const n of SPINE_NEUTRAL) expect(isExcludedMovement(n, tok(n), excl), n).toBe(false);
+  });
+
+  it('a back-pain report also names pull-through / Superman / swings', () => {
+    const excl = buildExclusionTokens(['spate'], []);
+    for (const n of ['Cable Pull-Through', 'Superman', 'Kettlebell Swing', 'Rack Pull']) expect(isExcludedMovement(n, tok(n), excl), n).toBe(true);
+  });
+
+  it('flag OFF: a deadlift refusal is the bar only (legacy)', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_deadlift_refusal_lumbar_v1: false }));
+    try {
+      const excl = buildExclusionTokens([], ['deadlift']);
+      expect(isExcludedMovement('Reverse Hyper', tok('Reverse Hyper'), excl)).toBe(false);
+      expect(isExcludedMovement('Romanian Deadlift', tok('Romanian Deadlift'), excl)).toBe(true);
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('sentinel is spate-only — a non-spate user (no sentinel) keeps GHR allowed', () => {
     const kneeExcl = buildExclusionTokens(['picioare-quads', 'picioare-hamstrings'], []);
     expect(kneeExcl.tokens.has(LUMBAR_HINGE_SENTINEL)).toBe(false);

@@ -55,6 +55,9 @@ const OVERHEAD_PRESS_NAME_RE = /\bohp\b|overhead\s*press|shoulder\s*press|milita
 export const LUMBAR_HINGE_SENTINEL = '__lumbar_hinge__';
 // Erector-extension / GHR / Nordic family by NAME (direct lumbar-erector load).
 const LUMBAR_HINGE_NAME_RE = /glute.?ham|nordic|hyperext|back\s*extension|roman\s*chair|\bghd\b|reverse\s*hyper/i;
+// dp_deadlift_refusal_lumbar_v1 — the rest of the lumbar family that escapes a token
+// match: Cable Pull-Through keys as `pull`, Superman / swings / rack pulls / cleans as `name:<...>`. All load the lumbar spine in a hinge or in extension.
+const LUMBAR_FAMILY_EXTRA_RE = /pull.?through|superman|\bswing\b|rack\s*pull|\bclean\b/i;
 // Sentinel token (dp_knee_safe_quads_v1) marking the KNEE-SAFE-QUADS exclusion:
 // the loaded Leg Press family (token `leg-press`) PLUS the open-chain / single-leg
 // deep-knee-flexion quad patterns that escape the squat/lunge/leg-extension tokens
@@ -222,6 +225,11 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   for (const r of refusedPatterns || []) {
     const list = REFUSAL_PATTERN_TOKENS[r];
     if (list) for (const t of list) tokens.add(t);
+    // dp_deadlift_refusal_lumbar_v1 (founder 2026-12-15, "A") — refusing the deadlift
+    // refuses the whole lumbar family (hyperextensions, reverse hyper, GHR, pull-through,
+    // Superman...), not just the bar: his friend's L5-S1 had only the manual "Nu pot face
+    // asta" list between him and a Reverse Hyper.
+    if ((r === 'deadlift' || r === 'hinge') && isEnabled('dp_deadlift_refusal_lumbar_v1')) tokens.add(LUMBAR_HINGE_SENTINEL);
   }
   // dp_knee_safe_quads_v1 — escalate the knee exclusion to a HIP-DOMINANT leg day:
   // drop the loaded Leg Press family + the open-chain deep-flexion patterns and signal
@@ -269,6 +277,9 @@ export function isExcludedMovement(name, movementToken, excl) {
   // `raise` / `curl` / `name:<...>` (token-excluding those would over-reach onto safe
   // movements). Disc-contraindicated; the leg-curl guarantee seats a safe substitute.
   if (excl.tokens.has(LUMBAR_HINGE_SENTINEL) && LUMBAR_HINGE_NAME_RE.test(lower)) {
+    return true;
+  }
+  if (excl.tokens.has(LUMBAR_HINGE_SENTINEL) && LUMBAR_FAMILY_EXTRA_RE.test(lower) && isEnabled('dp_deadlift_refusal_lumbar_v1')) {
     return true;
   }
   // NAME-BASED knee deep-flexion (Step-Up / Wall Sit / Sissy) — caught even though
