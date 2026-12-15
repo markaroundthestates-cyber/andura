@@ -279,7 +279,7 @@ export interface SwapPickList {
 }
 
 /** The user's refusals + pain contraindications, as the planner builds them; null when none. */
-function swapExclusions(): ReturnType<typeof buildExclusionTokens> | null {
+export function swapExclusions(): ReturnType<typeof buildExclusionTokens> | null {
   const refused = useOnboardingStore.getState().data?.refusedPatterns;
   const refusedPatterns = Array.isArray(refused) ? refused : [];
   const injuryGroups = contraindicatedGroupsFromPainCdl(Date.now());

@@ -8,26 +8,20 @@
 // Loaded lazily by getTodayWorkout only when the session carries a livePlan.
 
 import { buildSwappedExercise, computeEstimatedDurationMin, computePlannedVolumeKg } from './scheduleAdapterAggregate';
-import { resolveSwapPickList } from './substitution';
+import { resolveSwapPickList, swapExclusions } from './substitution';
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey } from '../../engine/sessionBuilder.js';
-import { buildExclusionTokens, isExcludedMovement } from '../../engine/movementExclusion.js';
+import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
-import { isEnabled } from '../../util/featureFlags.js';
-import { useOnboardingStore } from '../stores/onboardingStore';
 import { t } from '../../i18n/index.js';
 import type { LivePlan } from '../stores/workoutStore';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
 
-/** True when this user can do the lift (not refused, not on his "Nu pot face asta" list). */
+/** True when this user can do the lift (not refused, not pain-contraindicated, not on his "Nu pot face asta" list). */
 export function canDoExercise(name: string): boolean {
   if (isEquipmentMissingExercise(name)) return false;
-  const refused = useOnboardingStore.getState().data?.refusedPatterns;
-  if (!Array.isArray(refused) || refused.length === 0) return true;
-  const excl = buildExclusionTokens([], refused, {
-    kneeSafeQuads: isEnabled('dp_knee_safe_quads_v1'),
-    shoulderSafe: isEnabled('dp_shoulder_safe_v1'),
-  });
+  const excl = swapExclusions();
+  if (!excl) return true;
   const token = movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '';
   return !isExcludedMovement(name, token, excl);
 }
@@ -42,7 +36,9 @@ export function composeLivePlan(live: LivePlan): PlannedWorkoutOutput {
       return;
     }
     const taken = [...hostNames, ...exercises.map((x) => x.engineName ?? x.name)];
-    const alt = resolveSwapPickList(e.engineName, i, taken, [], e.sets).rows[0];
+    // The pick-list keeps "Nu pot face asta" rows as a last option when nothing
+    // else is left (a manual swap) — never here: no doable alternative = the slot drops.
+    const alt = resolveSwapPickList(e.engineName, i, taken, [], e.sets).rows.find((r) => canDoExercise(r.engineName));
     if (alt) exercises.push({ ...alt.exercise, swapReason: t('live.altReason') });
   });
   return {

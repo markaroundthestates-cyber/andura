@@ -346,6 +346,42 @@ describe('training together — live session', () => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [] } }));
   });
 
+  // Dan (12-15 audit): L5-S1, refuses squat/deadlift/hip-thrust and lists every
+  // hinge under "Nu pot face asta". Daniel's legs day (RDL + Leg Curl) handed him
+  // Reverse Hyper: the pick-list's last-option fallback re-admits listed rows.
+  const HINGES = ['Romanian Deadlift', 'DB Romanian Deadlift', 'DB Single-Leg RDL', 'Trap Bar Deadlift',
+    'Glute-Ham Raise', 'Reverse Hyper', 'Hyperextension Bodyweight', 'Cable Pull-Through'];
+  const LEGS_DAY = ['Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'Hip Thrust', 'Leg Press', 'Leg Curl'];
+
+  it('a friend never gets a lift from his "Nu pot face asta" list, not even as the last alternative', async () => {
+    const { composeLivePlan } = await import('../../lib/livePlan');
+    switchTo('friend');
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: ['squat', 'deadlift', 'hip-thrust'] } }));
+    setMissingEquipmentExercises(HINGES);
+    const plan = composeLivePlan({
+      host: 'daniel', hostName: 'Daniel', title: 'Workout', sessionType: 'LEGS', startedAt: Date.now(),
+      exercises: LEGS_DAY.map((engineName) => ({ engineName, sets: 3 })),
+    });
+    const names = plan.exercises.map((e) => e.engineName);
+    for (const h of [...HINGES, 'Romanian Deadlift', 'Hip Thrust', 'Barbell Back Squat (High Bar)']) expect(names).not.toContain(h);
+    expect(names).toContain('Leg Curl');
+    setMissingEquipmentExercises([]);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [] } }));
+  });
+
+  it('a friend with a back pain report gets no loaded hinge from the host', async () => {
+    const { composeLivePlan } = await import('../../lib/livePlan');
+    switchTo('friend');
+    DB.set('pain-cdl', [{ type: 'pain', region: 'lombar', ts: Date.now() - 86_400_000 }]);
+    const plan = composeLivePlan({
+      host: 'daniel', hostName: 'Daniel', title: 'Workout', sessionType: 'LEGS', startedAt: Date.now(),
+      exercises: LEGS_DAY.map((engineName) => ({ engineName, sets: 3 })),
+    });
+    const names = plan.exercises.map((e) => e.engineName);
+    for (const h of ['Romanian Deadlift', 'Barbell Back Squat (High Bar)', 'Hip Thrust']) expect(names).not.toContain(h);
+    DB.set('pain-cdl', []);
+  });
+
   it('rotation: two people alternate; with three, only the one right before you cues you', async () => {
     const { predecessor } = await import('../../lib/liveSession');
     const b = (joinedAt: number) => ({ name: '', exName: '', engineName: '', setIdx: 0, sets: 3, restEndsAt: null, joinedAt, ts: 0 });
