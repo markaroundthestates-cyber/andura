@@ -31,14 +31,11 @@ import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 
 // §56.5.2 — upper bound on the awaited cloud marker WRITE so a hung network
-// never traps the user on the delete screen. The local wipe + sign-out +
-// navigation still proceed after this window even if the PATCH has NOT resolved
-// (the grace function is a backstop, so the soft-delete still lands on reconnect).
-// A marker write that RESOLVES false (genuine offline/5xx/expired-token failure)
-// within this window is a different case: we surface a retry error and do NOT wipe,
-// because nothing landed in the cloud — proceeding would let the cloud data
-// resurrect on the next sign-in while the user believes they deleted (the silent
-// no-op bug this fix repairs).
+// never traps the user on the delete screen. A marker write that has NOT landed
+// within this window (still in flight, or resolved false: offline/5xx/expired
+// token) surfaces a retry error and does NOT wipe — the grace purge only deletes
+// accounts that carry the marker, so proceeding would leave the cloud account
+// fully alive while the user believes they deleted it.
 const REMOTE_MARK_TIMEOUT_MS = 8000;
 
 // Sentinel for "the marker write did not resolve before REMOTE_MARK_TIMEOUT_MS"
@@ -127,16 +124,15 @@ export function DeleteAccountConfirm(): JSX.Element {
     const authState = getAuthState();
     if (authState?.uid) {
       // Race the marker WRITE against the timeout so a hung network can't trap the
-      // user. Capture the marker result: a RESOLVED false (genuine failure) must
-      // block the local wipe, but a TIMEOUT (write still in flight) proceeds (the
-      // grace function backstops it).
+      // user. Only a write that has LANDED (true) lets the wipe proceed — a
+      // failure or a timeout (still in flight, may yet fail) blocks it.
       const marked: boolean | typeof MARK_TIMED_OUT = await Promise.race([
         markAccountForDeletion(),
         new Promise<typeof MARK_TIMED_OUT>((resolve) =>
           setTimeout(() => resolve(MARK_TIMED_OUT), REMOTE_MARK_TIMEOUT_MS),
         ),
       ]);
-      if (marked === false) {
+      if (marked !== true) {
         // The cloud erasure marker WRITE genuinely failed (offline / 5xx / expired
         // token). Nothing landed in the cloud, so wiping local + presenting a
         // "deleted" outcome would silently NO-OP the deletion (the cloud data
@@ -146,7 +142,7 @@ export function DeleteAccountConfirm(): JSX.Element {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
-      // marked === true (wrote) OR MARK_TIMED_OUT (still in flight) → proceed.
+      // marked === true (wrote) → proceed.
       // The desktop feed is public-by-token: take it down now (still authed), not after 30 days.
       await Promise.race([disableDesktopFeed(), new Promise<void>((resolve) => setTimeout(resolve, REMOTE_MARK_TIMEOUT_MS))]);
       await wipeLocalDeviceDB(authState.uid);

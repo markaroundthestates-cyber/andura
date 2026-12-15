@@ -1807,7 +1807,8 @@
         "desktopFeedCopy": "Copy link",
         "desktopFeedCopied": "Link copied",
         "desktopFeedCopyFailed": "Could not copy the link",
-        "desktopFeedEnableFailed": "Could not turn on the feed. Sign in and try again."
+        "desktopFeedEnableFailed": "Could not turn on the feed. Sign in and try again.",
+        "desktopFeedDisableFailed": "Could not turn off the feed. Check your connection and try again."
       }
     },
     "profile": {
@@ -2499,7 +2500,10 @@
     "verifyingTitle": "Signing you in...",
     "verifyingBody": "Just a second.",
     "errorTitle": "Verification error",
-    "errorBody": "Redirecting you to login."
+    "errorBody": "Redirecting you to login.",
+    "askEmailTitle": "Confirm your email",
+    "askEmailBody": "You opened the link on another device or browser. Enter the email it was sent to.",
+    "askEmailCta": "Sign in"
   },
   "onboarding": {
     "progress": "{current} of {total}",

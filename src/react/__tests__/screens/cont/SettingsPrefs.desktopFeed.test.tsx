@@ -10,7 +10,7 @@ const FEED_URL = 'https://fittracker-c34e8-default-rtdb.example.app/feeds/3f9a1c
 const h = vi.hoisted(() => ({
   url: vi.fn<() => string | null>(),
   enable: vi.fn<() => Promise<string | null>>(),
-  disable: vi.fn<() => Promise<void>>(),
+  disable: vi.fn<() => Promise<boolean>>(),
 }));
 
 vi.mock('../../../lib/desktopFeed', () => ({
@@ -36,7 +36,7 @@ beforeEach(() => {
   setLocale('ro');
   h.url.mockReset().mockReturnValue(null);
   h.enable.mockReset().mockResolvedValue(FEED_URL);
-  h.disable.mockReset().mockResolvedValue(undefined);
+  h.disable.mockReset().mockResolvedValue(true);
 });
 
 describe('SettingsPrefs — desktop feed toggle', () => {
@@ -68,6 +68,17 @@ describe('SettingsPrefs — desktop feed toggle', () => {
     await waitFor(() => expect(screen.queryByTestId('advanced-desktop-feed-url')).toBeNull());
     expect(h.disable).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('advanced-desktop-feed-toggle')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('a failed disable (offline) stays ON with the URL', async () => {
+    h.url.mockReturnValue(FEED_URL);
+    h.disable.mockResolvedValue(false);
+    renderScreen();
+    fireEvent.click(screen.getByTestId('advanced-desktop-feed-toggle'));
+    await waitFor(() => expect(h.disable).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('advanced-desktop-feed-toggle')).not.toBeDisabled());
+    expect(screen.getByTestId('advanced-desktop-feed-toggle')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('advanced-desktop-feed-url')).toHaveTextContent(FEED_URL);
   });
 
   it('a failed enable (anonymous) stays off', async () => {

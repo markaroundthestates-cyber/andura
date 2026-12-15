@@ -262,7 +262,7 @@ describe('DeleteAccountConfirm — soft-delete marker write', () => {
     expect(localStorage.getItem(AUTH_KEYS.idToken)).toBeNull();
   });
 
-  it('does not trap the user if the marker write hangs (timeout fallback navigates)', async () => {
+  it('a hanging marker write does not trap the user — retry error, NO wipe (it may never land)', async () => {
     seedAuth();
     vi.useFakeTimers();
     vi.mocked(markAccountForDeletion).mockImplementation(
@@ -277,9 +277,13 @@ describe('DeleteAccountConfirm — soft-delete marker write', () => {
     vi.useRealTimers();
 
     await waitFor(() => {
-      expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth');
+      expect(screen.getByTestId('delete-confirm-error')).toBeInTheDocument();
     });
-    expect(localStorage.getItem(AUTH_KEYS.idToken)).toBeNull();
+    // The grace purge only deletes marked accounts, so an unconfirmed marker
+    // must leave the user authed with their data (they can retry).
+    expect(screen.queryByTestId('probe')).toBeNull();
+    expect(localStorage.getItem(AUTH_KEYS.idToken)).toBe('valid-id-token');
+    expect(wipeUserDB).not.toHaveBeenCalled();
   });
 });
 

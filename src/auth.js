@@ -228,6 +228,26 @@ export function parseMagicLinkUrl(search) {
  * @param {string} [continueUrl] - default: `${window.location.origin}/auth-callback`
  * @returns {string} URL to redirect to
  */
+// The nonce sent to Google is kept here and must come back inside the id_token:
+// only a sign-in THIS browser started is accepted. Without it a crafted
+// /auth-callback#id_token=<someone else's token> link signs the victim into the
+// sender's account (login CSRF). localStorage, not sessionStorage: an installed
+// PWA can finish the redirect in a different tab of the same profile.
+const GOOGLE_NONCE_KEY = 'andura-google-oauth-nonce';
+const GOOGLE_NONCE_TTL_MS = 10 * 60 * 1000;
+
+/** @param {string} jwt @returns {string|null} the `nonce` claim, unverified (Firebase verifies the signature) */
+function _idTokenNonce(jwt) {
+  try {
+    const part = String(jwt).split('.')[1] || '';
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+    const claims = JSON.parse(atob(b64));
+    return typeof claims?.nonce === 'string' ? claims.nonce : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildGoogleSignInUrl(googleClientId, continueUrl) {
   if (!googleClientId) throw new Error('googleClientId required');
   const redirect = continueUrl || `${_origin()}/auth-callback`;
@@ -235,6 +255,7 @@ export function buildGoogleSignInUrl(googleClientId, continueUrl) {
   // Node 20+ + browser + jsdom = crypto global. Replaces Math.random ~4 byte entropy.
   const nonceBytes = crypto.getRandomValues(new Uint8Array(16));
   const nonce = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  _setItem(GOOGLE_NONCE_KEY, JSON.stringify({ nonce, exp: Date.now() + GOOGLE_NONCE_TTL_MS }));
   const params = new URLSearchParams({
     client_id: googleClientId,
     redirect_uri: redirect,
@@ -254,6 +275,12 @@ export function buildGoogleSignInUrl(googleClientId, continueUrl) {
  */
 export async function signInWithGoogleIdToken(googleIdToken) {
   if (!googleIdToken) return { ok: false, error: 'missing_id_token' };
+  let pending = null;
+  try { pending = JSON.parse(_getItem(GOOGLE_NONCE_KEY) || 'null'); } catch {}
+  _removeItem(GOOGLE_NONCE_KEY); // one use, pass or fail
+  if (!pending || !(pending.exp > Date.now()) || _idTokenNonce(googleIdToken) !== pending.nonce) {
+    return { ok: false, error: 'google_nonce_mismatch' };
+  }
   const url = `${AUTH_BASE}/accounts:signInWithIdp?key=${FIREBASE_API_KEY}`;
   try {
     const r = await _authFetch(url, {
@@ -354,13 +381,19 @@ async function _doRefresh(refreshToken) {
     if (!r.ok || !data.id_token) {
       return { ok: false, error: data?.error?.message || `http_${r.status}` };
     }
-    // Token endpoint returns snake_case fields.
+    // Signed out (or switched account) while the POST was in flight: persisting
+    // now would silently sign the old account back in.
+    if (_getItem(AUTH_STORAGE_KEYS.refreshToken) !== refreshToken) {
+      return { ok: false, error: 'signed_out' };
+    }
+    // Token endpoint returns snake_case fields. A silent refresh is not a fresh
+    // sign-in: it must not open the destructive-action gate (isAuthFresh).
     _persistAuth({
       idToken: data.id_token,
       refreshToken: data.refresh_token,
       localId: data.user_id || _getItem(AUTH_STORAGE_KEYS.uid),
       expiresIn: data.expires_in,
-    });
+    }, { fresh: false });
     return { ok: true, idToken: data.id_token };
   } catch (err) {
     return { ok: false, error: (err instanceof Error ? err.message : null) || 'network_error' };
@@ -531,8 +564,8 @@ export function parseRetryAfter(headerVal) {
   return null;
 }
 
-/** @param {Record<string, any>} data */
-function _persistAuth(data) {
+/** @param {Record<string, any>} data @param {{ fresh?: boolean }} [opts] */
+function _persistAuth(data, { fresh = true } = {}) {
   // Firebase identitytoolkit returns: { idToken, refreshToken, localId, expiresIn }
   // expiresIn is seconds (string in REST response).
   if (data.idToken) _setItem(AUTH_STORAGE_KEYS.idToken, data.idToken);
@@ -543,7 +576,7 @@ function _persistAuth(data) {
     _setItem(AUTH_STORAGE_KEYS.expiry, String(Date.now() + expiresInSec * 1000));
   }
   // §A016 audit fix — track last fresh auth event for destructive action gate.
-  _setItem(AUTH_STORAGE_KEYS.lastAuthAt, String(Date.now()));
+  if (fresh) _setItem(AUTH_STORAGE_KEYS.lastAuthAt, String(Date.now()));
 }
 
 /**

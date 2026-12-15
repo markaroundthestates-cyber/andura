@@ -102,7 +102,13 @@ describe('auth — Google OAuth (signInWithIdp)', () => {
     expect(() => buildGoogleSignInUrl('')).toThrow();
   });
 
+  // A Google id_token whose payload carries `nonce` (signature irrelevant here — Firebase verifies it).
+  const idTokenWith = (nonce) =>
+    `h.${btoa(JSON.stringify({ nonce })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`;
+  const startedNonce = (url) => new URL(url).searchParams.get('nonce');
+
   it('exchanges Google id_token for Firebase tokens', async () => {
+    const nonce = startedNonce(buildGoogleSignInUrl('CLIENT.apps.googleusercontent.com'));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -112,9 +118,30 @@ describe('auth — Google OAuth (signInWithIdp)', () => {
         expiresIn: '3600',
       }),
     });
-    const res = await signInWithGoogleIdToken('GOOGLE_ID');
+    const res = await signInWithGoogleIdToken(idTokenWith(nonce));
     expect(res.ok).toBe(true);
     expect(localStorage.getItem(AUTH_STORAGE_KEYS.uid)).toBe('uid-google');
+  });
+
+  it('rejects an id_token this browser did not ask for (login CSRF) — no Firebase call', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    // No sign-in started here: someone else's token arrives via a crafted link.
+    expect((await signInWithGoogleIdToken(idTokenWith('attacker-nonce'))).error).toBe('google_nonce_mismatch');
+    // Started here, but the token carries another flow's nonce.
+    buildGoogleSignInUrl('CLIENT.apps.googleusercontent.com');
+    expect((await signInWithGoogleIdToken(idTokenWith('attacker-nonce'))).error).toBe('google_nonce_mismatch');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(localStorage.getItem(AUTH_STORAGE_KEYS.uid)).toBeNull();
+  });
+
+  it('the nonce is single-use — a replayed callback is refused', async () => {
+    const nonce = startedNonce(buildGoogleSignInUrl('CLIENT.apps.googleusercontent.com'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ idToken: 'IDT', refreshToken: 'RT', localId: 'uid-google', expiresIn: '3600' }),
+    });
+    expect((await signInWithGoogleIdToken(idTokenWith(nonce))).ok).toBe(true);
+    expect((await signInWithGoogleIdToken(idTokenWith(nonce))).error).toBe('google_nonce_mismatch');
   });
 
   it('errors on missing id_token', async () => {
@@ -207,6 +234,33 @@ describe('auth — token state + refresh', () => {
     // Sequential (non-overlapping) refreshes each fetch — cache only dedups
     // while pending, never permanently.
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('a refresh that lands after signOut does not sign the old account back in', async () => {
+    localStorage.setItem(AUTH_STORAGE_KEYS.uid, 'uid-1');
+    localStorage.setItem(AUTH_STORAGE_KEYS.idToken, 'OLD');
+    localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, 'RT');
+    let resolveFetch;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise((resolve) => { resolveFetch = resolve; }));
+    const p = refreshIdToken();
+    signOut();
+    resolveFetch({ ok: true, json: async () => ({ id_token: 'NEW', refresh_token: 'RT2', user_id: 'uid-1', expires_in: '3600' }) });
+    expect((await p).ok).toBe(false);
+    expect(isAuthenticated()).toBe(false);
+    expect(localStorage.getItem(AUTH_STORAGE_KEYS.uid)).toBeNull();
+    expect(localStorage.getItem(AUTH_STORAGE_KEYS.refreshToken)).toBeNull();
+  });
+
+  it('a silent refresh does not count as a fresh sign-in (delete-account gate)', async () => {
+    localStorage.setItem(AUTH_STORAGE_KEYS.uid, 'uid-1');
+    localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, 'RT');
+    localStorage.setItem(AUTH_STORAGE_KEYS.lastAuthAt, String(Date.now() - 3 * 24 * 3600e3));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ id_token: 'NEW', refresh_token: 'RT2', user_id: 'uid-1', expires_in: '3600' }),
+    });
+    expect((await refreshIdToken()).ok).toBe(true);
+    expect(isAuthFresh()).toBe(false);
   });
 
   it('signOut clears all auth state', () => {

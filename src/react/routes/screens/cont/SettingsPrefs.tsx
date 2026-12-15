@@ -80,8 +80,8 @@ export function SettingsPrefs(): JSX.Element {
   async function handleToggleFeed(): Promise<void> {
     setFeedBusy(true);
     if (feedUrl !== null) {
-      await disableDesktopFeed();
-      setFeedUrl(null);
+      if (await disableDesktopFeed()) setFeedUrl(null);
+      else toast.show({ message: t('settings.prefs.advanced.desktopFeedDisableFailed'), variant: 'error' });
     } else {
       const url = await enableDesktopFeed();
       setFeedUrl(url);

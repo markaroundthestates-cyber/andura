@@ -363,6 +363,24 @@ describe('enable / disable', () => {
     ]);
     expect(getDesktopFeedUrl()).toBeNull();
   });
+
+  it('disable offline returns false and keeps the token — the feed must still read ON', async () => {
+    seedSignedIn();
+    enableLocally();
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await disableDesktopFeed()).toBe(false);
+    expect(getDesktopFeedUrl()).not.toBeNull();
+  });
+
+  it('a failed feed DELETE keeps the server token (else the feed is orphaned, public for good)', async () => {
+    seedSignedIn();
+    enableLocally();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 503, json: async () => null } as Response);
+    expect(await disableDesktopFeed()).toBe(false);
+    const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
+    expect(calls).toEqual([`DELETE ${DB_URL}/feeds/${TOKEN}.json`]);
+    expect(getDesktopFeedUrl()).not.toBeNull();
+  });
 });
 
 describe('triggers', () => {

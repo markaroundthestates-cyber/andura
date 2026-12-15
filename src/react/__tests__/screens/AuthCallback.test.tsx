@@ -13,7 +13,7 @@
 
 import type { JSX } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthCallback } from '../../routes/screens/AuthCallback';
 import { useAppStore } from '../../stores/appStore';
@@ -35,7 +35,8 @@ vi.mock('../../../auth.js', async () => {
       const params = new URLSearchParams(q);
       return { oobCode: params.get('oobCode'), email: params.get('email') };
     }),
-    getPendingEmail: vi.fn(() => null),
+    // Default: this browser requested the link (the email is never read from the URL).
+    getPendingEmail: vi.fn(() => 'gigel@example.com'),
     signInWithGoogleIdToken: vi.fn(async () => ({ ok: true })),
   };
 });
@@ -231,6 +232,30 @@ describe('AuthCallback — returns to the delete flow after a re-auth-for-delete
 });
 
 describe('AuthCallback — Magic Link error paths', () => {
+  it('the email in the URL is ignored — only this browser\'s own request counts (anti login-CSRF)', async () => {
+    const authModule = await import('../../../auth.js');
+    stubLocation('?oobCode=attacker-code&email=attacker%40example.com');
+    renderCallback();
+    await waitFor(() => expect(authModule.verifyMagicLink).toHaveBeenCalled());
+    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('gigel@example.com', 'attacker-code');
+  });
+
+  it('opened where it was not requested -> asks for the email, then signs in with it', async () => {
+    const authModule = await import('../../../auth.js');
+    vi.mocked(authModule.getPendingEmail).mockReturnValueOnce(null);
+    vi.mocked(authModule.verifyMagicLink).mockClear();
+    stubLocation('?oobCode=valid-code&email=attacker%40example.com');
+    renderCallback();
+    const input = await screen.findByTestId('auth-callback-email-input');
+    expect(authModule.verifyMagicLink).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: ' maria65@example.com ' } });
+    fireEvent.click(screen.getByTestId('auth-callback-email-submit'));
+    await waitFor(() => {
+      expect(screen.getByTestId('location-sentinel')).toHaveAttribute('data-pathname', '/app/antrenor');
+    });
+    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('maria65@example.com', 'valid-code');
+  });
+
   it('missing oobCode + missing pendingEmail -> navigate /auth?error=missing_params', async () => {
     stubLocation('');
     renderCallback();

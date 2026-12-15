@@ -1807,7 +1807,8 @@
         "desktopFeedCopy": "Copiaza linkul",
         "desktopFeedCopied": "Link copiat",
         "desktopFeedCopyFailed": "Nu am putut copia linkul",
-        "desktopFeedEnableFailed": "Nu am putut porni feed-ul. Conecteaza-te si incearca din nou."
+        "desktopFeedEnableFailed": "Nu am putut porni feed-ul. Conecteaza-te si incearca din nou.",
+        "desktopFeedDisableFailed": "Nu am putut opri feed-ul. Verifica conexiunea si incearca din nou."
       }
     },
     "profile": {
@@ -2499,7 +2500,10 @@
     "verifyingTitle": "Te conectam...",
     "verifyingBody": "Asteapta o secunda.",
     "errorTitle": "Eroare la verificare",
-    "errorBody": "Te redirectionam catre login."
+    "errorBody": "Te redirectionam catre login.",
+    "askEmailTitle": "Confirma emailul",
+    "askEmailBody": "Ai deschis linkul pe alt dispozitiv sau in alt browser. Scrie emailul la care l-ai primit.",
+    "askEmailCta": "Intra in cont"
   },
   "onboarding": {
     "progress": "{current} din {total}",

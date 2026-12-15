@@ -237,6 +237,18 @@ describe('training friends — a session travels', () => {
     useWorkoutStore.setState({});
     expect(await sendSessionToFriend(LEGS, 'friend')).toBe(false);
   });
+
+  it('a malformed session (an exercise without sets) is dropped, not left to crash the inbox', async () => {
+    await befriend();
+    switchTo('daniel');
+    const bad = { ...LEGS, exercises: [{ exerciseId: 'leg-press', exerciseName: 'Leg Press', engineName: 'Leg Press' }] };
+    await fakeFetch('https://rtdb.test/partnerInbox/friend/m1.json', {
+      method: 'PUT', body: JSON.stringify({ type: 'session', from: 'daniel', name: 'Daniel', ts: DAY, session: bad }),
+    });
+    switchTo('friend');
+    expect((await checkPartnerInbox()).sessions).toEqual([]);
+    expect(at(['partnerInbox', 'friend', 'm1'])).toBeUndefined();
+  });
 });
 
 describe('training friends — the sheet', () => {

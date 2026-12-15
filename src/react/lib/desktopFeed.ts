@@ -183,17 +183,22 @@ export async function enableDesktopFeed(): Promise<string | null> {
  * Turn the feed off: DELETE the feed (while the token still authorizes it), then the token.
  * Also called on account deletion: the feed is public-by-token, so it must not outlive the account.
  * A device that never enabled the feed has no cached token: ask the server for it.
+ * Returns false when a DELETE did not land (offline / server error): the local
+ * token is kept so the feed still reads ON — clearing it first left the feed
+ * public and let the next launch re-publish it.
  */
-export async function disableDesktopFeed(): Promise<void> {
+export async function disableDesktopFeed(): Promise<boolean> {
   try {
     const userPath = getUserPath();
     const token = readCachedToken() ?? (userPath ? await refreshTokenFromServer() : null);
+    if (userPath) {
+      if (token && !(await rtdb(`feeds/${token}`, 'DELETE'))?.ok) return false;
+      if (!(await rtdb(`${userPath}/feedToken`, 'DELETE'))?.ok) return false;
+    }
     writeCachedToken(null);
-    if (!userPath) return;
-    if (token) await rtdb(`feeds/${token}`, 'DELETE');
-    await rtdb(`${userPath}/feedToken`, 'DELETE');
+    return true;
   } catch {
-    // best-effort
+    return false;
   }
 }
 

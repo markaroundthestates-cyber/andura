@@ -315,7 +315,10 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
     }
     const session = m.session as SharedSession | undefined;
     const friend = friends.find((f) => f.uid === from);
-    if (m.type === 'session' && friend && session && Array.isArray(session.exercises)) {
+    // Every exercise must carry a name and a sets array — a malformed one would
+    // throw while the inbox renders it, on every launch (the message stays put).
+    if (m.type === 'session' && friend && session && Array.isArray(session.exercises)
+      && session.exercises.every((e) => typeof (e?.engineName ?? e?.exerciseName) === 'string' && Array.isArray(e?.sets))) {
       sessions.push({ id, from, name: String(m.name ?? '') || friend.name, ts: Number(m.ts), session });
       continue;
     }
