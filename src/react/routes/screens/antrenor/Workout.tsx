@@ -1812,6 +1812,23 @@ export function Workout(): JSX.Element {
   // the preview equals what the user will actually see when they arrive there. Snap
   // to the real equipment grid (roundToEquipmentWeight) exactly like targetKg above;
   // bodyweight passes the added weight straight through (no ±% on a 0-added target).
+  // Codex audit 12-15 (session #12): the next lift opens on its SET SHAPE — the lighter
+  // opener — not on targetKg; the rest promised 60 and the first set then showed 40.
+  // Slot 0 by the same rule as setShape / slotAt above (normal days only).
+  const nextOpener = ((): { kg: number; reps: number } | null => {
+    if (!nextExercise || nextExercise.isBodyweight || intensityMod === 'minus' || intensityMod === 'plus') return null;
+    const shape: ReadonlyArray<{ kg: number; reps: number }> | null =
+      Array.isArray(nextExercise.setTargets) && nextExercise.setTargets.length >= 2
+        ? nextExercise.setTargets
+        : typeof nextExercise.openKg === 'number' && nextExercise.openKg > 0 && nextExercise.openKg < nextExercise.targetKg
+          ? [
+            { kg: nextExercise.openKg, reps: nextExercise.openReps ?? nextExercise.targetReps },
+            { kg: nextExercise.targetKg, reps: nextExercise.targetReps },
+          ]
+          : null;
+    if (!shape) return null;
+    return (nextExercise.sets <= 1 ? shape[shape.length - 1] : shape[0]) ?? null;
+  })();
   const nextExerciseOpenKg = nextExercise
     ? nextExercise.isBodyweight
       ? nextExercise.targetKg
@@ -1819,7 +1836,7 @@ export function Workout(): JSX.Element {
       ? roundToEquipmentWeight(nextExercise.targetKg * minusFactor, nextExercise.engineName ?? nextExercise.name)
       : intensityMod === 'plus'
       ? roundToEquipmentWeight(nextExercise.targetKg * plusFactor, nextExercise.engineName ?? nextExercise.name)
-      : nextExercise.targetKg
+      : nextOpener?.kg ?? nextExercise.targetKg
     : undefined;
   const nextExercisePerHand =
     !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
@@ -2497,7 +2514,7 @@ export function Workout(): JSX.Element {
           // exercise's next set = the live recommended load (recKg/recReps, which the
           // in-session adjustment already moved for the upcoming set).
           nextSetKg={pendingAdvanceRef.current ? nextExerciseOpenKg : recKg}
-          nextSetReps={pendingAdvanceRef.current ? nextExercise?.targetReps : recReps}
+          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? nextExercise?.targetReps : recReps}
           nextSetIsBodyweight={
             pendingAdvanceRef.current ? nextExercise?.isBodyweight : currentExercise.isBodyweight
           }

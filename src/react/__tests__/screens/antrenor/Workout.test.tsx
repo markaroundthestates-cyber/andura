@@ -632,6 +632,27 @@ describe('Workout — state machine transition + advance exercise', async () => 
     expect(useWorkoutStore.getState().phase).toBe('logging');
   });
 
+  it('the rest before the next lift previews its opener, the load its first set shows', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValue({
+      ...PHASE_5_FIXTURE,
+      exercises: PHASE_5_FIXTURE.exercises.map((e, i) => (i === 1 ? { ...e, openKg: 12.5, openReps: 10 } : e)),
+    });
+    try {
+      await renderWorkoutAndWait();
+      for (let i = 0; i < 4; i++) {
+        logSet('Usor');
+        if (i < 3) {
+          fireEvent.click(screen.getByTestId('rest-skip'));
+          advanceBeyondFastSetsWindow();
+        }
+      }
+      expect(screen.getByTestId('rest-up-next')).toHaveTextContent('12.5 kg');
+      expect(screen.getByTestId('rest-up-next')).not.toHaveTextContent('17.5');
+    } finally {
+      vi.mocked(getTodayWorkout).mockImplementation(async () => PHASE_5_FIXTURE);
+    }
+  });
+
   it('a reload inside the transition splash still advances (was stuck for good)', async () => {
     const full = (n: number) =>
       Array.from({ length: n }, () => ({ kg: 20, reps: 10, rating: 'potrivit' as const }));
