@@ -13,6 +13,18 @@ const CTX = {
 const group = (name) => getExerciseMetadata(name)?.muscle_target_primary;
 const SPINE_NEUTRAL = ['Pallof Press Cable Standing', 'Dead Bug', 'Side Plank', 'Plank'];
 
+describe('sessionBuilder — abs off (Codex audit 12-15)', () => {
+  it('noDirectCore: no leg / lower / full day seats an ab lift, whatever the seed', () => {
+    for (const cluster of ['legs', 'lower', 'full']) {
+      for (let i = 0; i < 40; i++) {
+        const ex = buildSession(cluster, { ...CTX, seed: `abs-off-${i}`, noDirectCore: true }).exercises;
+        expect(ex.filter((e) => group(e.name) === 'core').map((e) => e.name), `${cluster} #${i}`).toEqual([]);
+        expect(ex.length).toBeGreaterThan(3);
+      }
+    }
+  });
+});
+
 describe('sessionBuilder — ABS DIRECT swap', () => {
   it('seats one ab exercise LAST with the decided sets, the session keeps its length', () => {
     const base = buildSession('pull', CTX).exercises;

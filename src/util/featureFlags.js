@@ -877,6 +877,10 @@ export const FLAGS = Object.freeze({
   //   dumbbells only → DB RDL x3 daily). movementExclusion + sessionBuilder.poolForGroup.
   //   Pinned OFF in fp + sims.
   dp_contra_never_restore_v1: { rollout: 1, default: true },
+  // dp_abs_off_no_core_v1 (12-15 Codex audit, verified) — "Abdomen direct: Niciodata" (or
+  //   the auto deficit gate closed) still let the regular 5% core share seat an ab lift on
+  //   leg / lower days. builder.ts → getDailyWorkout → sessionBuilder. Pinned OFF in fp + sims.
+  dp_abs_off_no_core_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

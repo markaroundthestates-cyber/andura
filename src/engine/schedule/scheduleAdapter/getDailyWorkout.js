@@ -1728,6 +1728,8 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
         nowMs: date.getTime(),
       })
       : null,
+    // dp_abs_off_no_core_v1 — abs off / gate closed: no core slot at all today.
+    noDirectCore: userState?.user?.noDirectCore === true,
   };
 
   const session = buildSession(cluster, sessionCtx);

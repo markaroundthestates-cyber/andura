@@ -680,6 +680,10 @@ export function buildUserStateForPipeline(): {
       absDirect = absSessionsBefore(sessionsHistory, weekStartMs, dayStart.getTime(), getExerciseMetadata);
     }
   }
+  // dp_abs_off_no_core_v1 (Codex audit 12-15, program #5) — "Niciodata", or the auto gate
+  // closed in a deficit (§D171), also keeps the regular core slot of a leg / full day out:
+  // the 5% core share still seated a Decline Sit-up on some leg days.
+  const noDirectCore = isEnabled('dp_abs_direct_v1') && isEnabled('dp_abs_off_no_core_v1') && absDirect === null;
   return {
     user: {
       age: onboardingData.age,
@@ -715,6 +719,7 @@ export function buildUserStateForPipeline(): {
       ...(bfPct !== undefined ? { bfPct } : {}),
       trainingWeeks,
       ...(absDirect ? { absDirect } : {}),
+      ...(noDirectCore ? { noDirectCore: true } : {}),
     },
     recentSessions,
     // Aerobic CLASSES → recovery→plan loop (eases fresh groups, never deepens).

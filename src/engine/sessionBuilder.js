@@ -1714,7 +1714,8 @@ export function movementKey(name, meta, deepFamily = false) {
  * across days. Both default OFF (absent → byte-identical to today).
  */
 export function buildSession(cluster, ctx) {
-  const targets = clusterGroupsOrdered(cluster);
+  // ctx.noDirectCore (dp_abs_off_no_core_v1): the user's abs are off today — no core group.
+  const targets = clusterGroupsOrdered(cluster).filter((g) => !(ctx?.noDirectCore === true && g === 'core'));
   // Tier-aware substance floor: a trained lifter (T1/T2+) never lands below 5
   // exercises; T0 keeps the base floor of 4. Threaded into both the count clamp
   // and the post-drop floor guard so the fatigued exercise-drop can't breach it.
