@@ -43,6 +43,24 @@ export function getGymsState() {
 let _activeRaw = /** @type {string|null|undefined} */ (undefined);
 let _activeMemo = /** @type {Gym|null} */ (null);
 
+let _scopeRaw = /** @type {string|null|undefined} */ (undefined);
+let _scopeMemo = /** @type {string|null} */ (null);
+
+/**
+ * dp_gym_scoped_rungs_v1 (Codex audit 12-15, weight #5) — the active gym's id when he has
+ * 2+ gyms (a load logged at the other one is that machine's rung), else null: with one
+ * gym every row is this gym's. Memoized on the stored value. @returns {string|null}
+ */
+export function scopedGymId() {
+  let raw = null;
+  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem(GYMS_KEY) : null; } catch { raw = null; }
+  if (raw === _scopeRaw) return _scopeMemo;
+  _scopeRaw = raw;
+  const { activeId, gyms } = getGymsState();
+  _scopeMemo = activeId && Object.keys(gyms).length >= 2 ? activeId : null;
+  return _scopeMemo;
+}
+
 /** The active gym, or null. @returns {Gym|null} */
 export function activeGym() {
   if (isEnabled('dp_read_memo_v1')) {

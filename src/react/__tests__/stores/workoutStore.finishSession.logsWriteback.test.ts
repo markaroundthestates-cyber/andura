@@ -80,6 +80,17 @@ describe('workoutStore — buildLogEntriesFromSummary', () => {
     expect(buildLogEntriesFromSummary(summary, T0)).toEqual([]);
   });
 
+  it('every row carries the active gym it was done at (Codex audit 12-15)', () => {
+    localStorage.setItem('dp-gyms', JSON.stringify({ activeId: 'gym_b', gyms: { gym_b: { id: 'gym_b', name: 'B', stacks: {} } } }));
+    try {
+      const entries = buildLogEntriesFromSummary(makeSummary(), T0);
+      expect(entries.every((e) => e.g === 'gym_b')).toBe(true);
+    } finally {
+      localStorage.removeItem('dp-gyms');
+    }
+    expect(buildLogEntriesFromSummary(makeSummary(), T0).some((e) => 'g' in e)).toBe(false);
+  });
+
   it('flattens exercises into per-set log entries', () => {
     const summary = makeSummary();
     const entries = buildLogEntriesFromSummary(summary, T0);

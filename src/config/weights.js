@@ -4,7 +4,7 @@
 import { isEnabled } from '../util/featureFlags.js';
 import { learnedStep, snapToLadder, learnedUserLadder } from '../engine/dp/equipmentLadder.js';
 import { resolveRealStack } from '../engine/dp/realMachineStacks.js';
-import { activeGymStepsForType, activeGym } from '../engine/dp/gymProfile.js';
+import { activeGymStepsForType, activeGym, scopedGymId } from '../engine/dp/gymProfile.js';
 import { loggedRungs, usedLoads, rungStep, refusedRungs, recentLoads, withoutRefused } from '../engine/dp/loggedRungs.js';
 import { buildStationLadder, ladderNext, ladderPrev, ladderSnap } from '../engine/dp/stationLadder.js';
 import { getExerciseMetadata } from '../engine/exerciseLibrary.js';
@@ -620,8 +620,11 @@ function _stationLadder(ex) {
   if (getEquipmentType(ex) === 'bodyweight_added') return null;
   const exMap = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP);
   const stack = _gymStationSteps(ex);
+  // dp_gym_scoped_rungs_v1 — the measured stack joins only the loads logged at THIS gym.
+  const gid = stack && isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
   const l = buildStationLadder({
     ...recentLoads(ex),
+    ...(gid ? { used: recentLoads(ex, gid).used } : {}),
     stack,
     stackIsGuess: !(exMap[ex] && activeGymStepsForType(exMap[ex])),
     // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.
@@ -740,8 +743,10 @@ function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   if (isEnabled('dp_active_gym_ladder_v1') && Number.isFinite(weight)) {
     const gymSteps = _gymStationSteps(exerciseName);
     if (gymSteps) {
-      return _nearestRung(weight, used && used.length
-        ? [...new Set([...gymSteps, ...used])].sort((a, b) => a - b) : gymSteps);
+      const gid = used && isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
+      const usedHere = gid ? usedLoads(exerciseName, gid) : used;
+      return _nearestRung(weight, usedHere && usedHere.length
+        ? [...new Set([...gymSteps, ...usedHere])].sort((a, b) => a - b) : gymSteps);
     }
   }
   // LOGGED RUNGS (dp_logged_rungs_snap_v1, dp/loggedRungs.js) — no measured stack for

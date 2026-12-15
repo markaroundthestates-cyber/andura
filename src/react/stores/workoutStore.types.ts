@@ -277,6 +277,8 @@ export interface LogEntry {
   rk?: number;
   // When this row was last corrected (Istoric edit) — the later correction wins the merge.
   editedAt?: number;
+  // dp_gym_scoped_rungs_v1 — the active gym (dp-gyms id) the set was done at.
+  g?: string;
 }
 
 export interface WorkoutState {

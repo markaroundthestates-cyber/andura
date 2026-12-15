@@ -889,6 +889,11 @@ export const FLAGS = Object.freeze({
   //   the LAST set of the session anchored DP.getState's lastW/lastReps on it. dp.js
   //   getState. Pinned OFF in fp + sims.
   dp_lone_last_anchor_v1: { rollout: 1, default: true },
+  // dp_gym_scoped_rungs_v1 (12-15 Codex audit, verified) — with 2+ gyms the loads logged at
+  //   the old one became rungs of the new one (45 at A between B's 40 and 50). Log rows carry
+  //   the gym (g); the measured stack joins only this gym's loads. workoutStore.logic +
+  //   loggedRungs + weights. Pinned OFF in fp + sims.
+  dp_gym_scoped_rungs_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

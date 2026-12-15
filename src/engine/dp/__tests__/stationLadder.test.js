@@ -32,6 +32,32 @@ const shown = (ex, lo, hi) => {
 
 beforeEach(() => { localStorage.clear(); gym(); });
 
+describe('rungs of another gym stay there (dp_gym_scoped_rungs_v1, Codex audit 12-15)', () => {
+  const twoGyms = () => localStorage.setItem('dp-gyms', JSON.stringify({
+    activeId: 'b',
+    gyms: {
+      a: { id: 'a', name: 'A', stacks: { bailib_stack: [35, 45, 55, 65] } },
+      b: { id: 'b', name: 'B', stacks: { bailib_stack: [30, 40, 50, 60, 70] } },
+    },
+  }));
+
+  it('45 done again and again at gym A is not a rung at gym B', () => {
+    twoGyms();
+    logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]).map((r) => ({ ...r, g: 'a' })));
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(50);
+    expect(getPrevWeightGym(50, 'Lat Pulldown')).toBe(40);
+    expect(roundToEquipmentWeight(44, 'Lat Pulldown')).toBe(40);
+    flags({ dp_gym_scoped_rungs_v1: false });
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(45);
+  });
+
+  it('the loads logged at gym B stay its rungs', () => {
+    twoGyms();
+    logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]).map((r) => ({ ...r, g: 'b' })));
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(45);
+  });
+});
+
 describe('one ladder per lift (dp_station_ladder_v1)', () => {
   it('Flat Chest Press on two machines (47/54/61 pins, 60/70/80 plates): no 1 kg line', () => {
     ladder({ 'Flat Chest Press Machine': { step: 1, n: 6 } });

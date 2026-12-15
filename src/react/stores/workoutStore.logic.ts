@@ -26,6 +26,7 @@ import {
   activeWeekForFrequency,
 } from '../../engine/schedule/scheduleAdapter/frequencySplit.js';
 import { getCalendarOverride } from '../../engine/schedule/scheduleAdapter/calendarOverrideStorage.js';
+import { activeGym } from '../../engine/dp/gymProfile.js';
 import type {
   SessionIntensityMod,
   EnergyLight,
@@ -132,6 +133,9 @@ export function buildLogEntriesFromSummary(
 ): LogEntry[] {
   const entries: LogEntry[] = [];
   const exercises = summary.exercises ?? [];
+  // dp_gym_scoped_rungs_v1 (Codex audit 12-15, weight #5) — which gym the sets were done at,
+  // so one gym's loads never become another gym's rungs.
+  const gymId = isEnabled('dp_gym_scoped_rungs_v1') ? activeGym()?.id ?? null : null;
   for (const ex of exercises) {
     let setIdx = 0;
     // Daniel P0 (2026-06-05): the engine (DP.getLogs / getState / PR records)
@@ -178,6 +182,7 @@ export function buildLogEntriesFromSummary(
         // Per-set RPE from this set's OWN coarse rating (spread-conditional keeps
         // the entry clean when rating absent on a legacy breakdown).
         ...(s.rating ? { rpe: RATING_TO_RPE[s.rating] } : {}),
+        ...(gymId ? { g: gymId } : {}),
       });
     }
   }

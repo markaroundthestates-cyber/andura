@@ -151,12 +151,14 @@ export function usedLoadsFromRows(rows, ex) {
   return [...counts].filter(([, c]) => c >= USED_MIN_SETS).map(([w]) => w).sort((a, b) => a - b);
 }
 
-/** Memoized usedLoadsFromRows over the live logs. @param {string} ex @returns {number[]} */
-export function usedLoads(ex) {
+/** Memoized usedLoadsFromRows over the live logs; `gid` → only rows logged at that gym
+ *  (dp_gym_scoped_rungs_v1). @param {string} ex @param {string|null} [gid] @returns {number[]} */
+export function usedLoads(ex, gid) {
   const rows = _rows();
   if (_usedRaw !== _rawCache) { _usedRaw = _rawCache; _usedCache = new Map(); }
-  if (!_usedCache.has(ex)) _usedCache.set(ex, usedLoadsFromRows(rows, ex));
-  return /** @type {number[]} */ (_usedCache.get(ex));
+  const key = gid ? `${gid}|${ex}` : ex;
+  if (!_usedCache.has(key)) _usedCache.set(key, usedLoadsFromRows(gid ? rows.filter((l) => l && l.g === gid) : rows, ex));
+  return /** @type {number[]} */ (_usedCache.get(key));
 }
 
 // ── dp_station_ladder_v1 (2026-12-11) — the loads a lift's ladder is built from. ──────
@@ -193,12 +195,14 @@ export function recentLoadsFromRows(rows, ex) {
 let _recentCache = new Map();
 let _recentRaw = /** @type {string|null|undefined} */ (undefined);
 
-/** Memoized recentLoadsFromRows over the live logs. @param {string} ex */
-export function recentLoads(ex) {
+/** Memoized recentLoadsFromRows over the live logs; `gid` → only rows logged at that gym
+ *  (dp_gym_scoped_rungs_v1). @param {string} ex @param {string|null} [gid] */
+export function recentLoads(ex, gid) {
   const rows = _rows();
   if (_recentRaw !== _rawCache) { _recentRaw = _rawCache; _recentCache = new Map(); }
-  let r = _recentCache.get(ex);
-  if (!r) { r = recentLoadsFromRows(rows, ex); _recentCache.set(ex, r); }
+  const key = gid ? `${gid}|${ex}` : ex;
+  let r = _recentCache.get(key);
+  if (!r) { r = recentLoadsFromRows(gid ? rows.filter((l) => l && l.g === gid) : rows, ex); _recentCache.set(key, r); }
   return r;
 }
 
