@@ -104,6 +104,18 @@ describe('live session — busy follows the friend', () => {
     expect(screen.getByTestId('wv2-exname').textContent).toContain('inclinat cu bara');
   });
 
+  it('a mark arriving between Logheaza and the rating moves nothing: the pending set stays on its lift (Codex audit 12-15)', async () => {
+    readLive.mockResolvedValue(friendBeat());
+    await renderAndWait();
+    await waitFor(() => expect(readLive).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('setlog-tinta-log-btn')); // the set waits for its rating
+    const polls = readLive.mock.calls.length;
+    readLive.mockResolvedValue(friendBeat([{ engineName: 'Incline Barbell Bench', at: Date.now() }]));
+    await waitFor(() => expect(readLive.mock.calls.length).toBeGreaterThan(polls), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId('wv2-exname').textContent).toContain('inclinat cu bara');
+  });
+
   it('my own "Ocupat" goes out in my beat', async () => {
     readLive.mockResolvedValue(friendBeat());
     await renderAndWait();

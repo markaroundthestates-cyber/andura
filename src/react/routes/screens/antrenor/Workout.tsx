@@ -426,6 +426,22 @@ export function Workout(): JSX.Element {
   useEffect(() => {
     nextActiveIdxRef.current = nextActiveIdx;
   }, [nextActiveIdx]);
+  // Codex audit 12-15 (session #9/#10): restore + "Ocupat" left the cursor on a lift
+  // already done ("Set 4/3"), and Back from the rating screen reopened the last one
+  // finished — both let an extra set be logged. Move to work left, or to the rating.
+  const cursorOnFinished =
+    hasWorkout && exercises !== null && phase === 'logging' && !!exercises[safeExIdx] &&
+    (!!droppedExercises[safeExIdx] || (history[safeExIdx]?.length ?? 0) >= (exercises[safeExIdx]?.sets ?? 0));
+  useEffect(() => {
+    if (!cursorOnFinished || exercises === null) return;
+    const open = (i: number): boolean =>
+      !droppedExercises[i] && (history[i]?.length ?? 0) < (exercises[i]?.sets ?? 0);
+    const order = [...exercises.keys()].filter((i) => i > safeExIdx).concat([...exercises.keys()].filter((i) => i < safeExIdx));
+    const to = order.find(open);
+    if (to !== undefined) advanceExercise(to);
+    else navigate(gotoPath('post-rpe'), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorOnFinished]);
 
   const [kgInput, setKgInput] = useState<number>(targetKg);
   const [repsInput, setRepsInput] = useState<number>(currentExercise.targetReps);
@@ -718,9 +734,17 @@ export function Workout(): JSX.Element {
         setRestCountdown(remaining);
       }
     }
-    const interval = setInterval(() => {
+    // Each tick reads the absolute end (Codex audit 12-15, session #11): a suspended
+    // page (iOS freezes a backgrounded PWA) came back with a stale countdown.
+    // Ticks already queued when the rest ends must not resolve it again.
+    let resolved = false;
+    const tick = (): void => {
       setRestCountdown((prev) => {
-        if (prev <= 1) {
+        if (resolved) return 0;
+        const ends = useWorkoutStore.getState().restEndsAt;
+        const left = ends != null ? Math.max(0, Math.ceil((ends - Date.now()) / 1000)) : prev - 1;
+        if (left <= 0) {
+          resolved = true;
           clearInterval(interval);
           if (pendingAdvanceRef.current) {
             runTransitionToNext();
@@ -732,10 +756,18 @@ export function Workout(): JSX.Element {
           }
           return 0;
         }
-        return prev - 1;
+        return left;
       });
-    }, 1000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(tick, 1000);
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [phase, setPhase, runTransitionToNext, clearRestState]);
 
   // Wake lock acquire on mount + release on unmount (+ visibilitychange
@@ -781,7 +813,9 @@ export function Workout(): JSX.Element {
     // New set starts at its untouched recommended default — autoreg may pre-fill
     // it; the user-touched guard clears so the next manual edit re-arms it.
     setInputDirty(false);
-  }, [safeExIdx, currentSetIdx]);
+    // The lift identity too: a defer keeps the slot index but brings another lift
+    // in — a pending rating must not land on it (Codex audit 12-15, session #3).
+  }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
   // D107 phase 1 — permanent interaction-log: record the engine recommendation
   // SHOWN for the current set (the recKg/recReps the user sees in SetLogInput).
@@ -1649,7 +1683,8 @@ export function Workout(): JSX.Element {
   // comes forward through the same move as "Fa-l acum".
   const liveTraining = useLiveTraining(
     hasWorkout ? { exName: currentExercise.name, engineName: currentExercise.engineName ?? currentExercise.name, setIdx: currentSetIdx, sets: currentExercise.sets } : null,
-    { busy: busyMarks, onPartnerBusy: (who) => deferCurrentForPartner(who) },
+    // A set waiting for its rating stays on its lift — no automatic move under it.
+    { busy: busyMarks, onPartnerBusy: (who) => (setLogged || editing ? false : deferCurrentForPartner(who)) },
   );
   const liveSlotFor = useCallback(
     (engineName: string): number =>

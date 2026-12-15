@@ -559,6 +559,17 @@ describe('Workout — state machine transition + advance exercise', async () => 
     expect(screen.getByTestId('transition-next-name')).toHaveTextContent('Overhead Press');
   });
 
+  it('a page suspended through the rest comes back on time, not where the countdown froze (Codex audit 12-15)', async () => {
+    await renderWorkoutAndWait();
+    logSet('Usor');
+    expect(useWorkoutStore.getState().phase).toBe('rest');
+    act(() => {
+      vi.setSystemTime(Date.now() + 10 * 60_000); // a frozen tab: the clock moved, no tick ran
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(useWorkoutStore.getState().phase).toBe('logging');
+  });
+
   it('inter-exercise rest end (countdown 0) → transition → advances exIdx after 1.5s', async () => {
     await renderWorkoutAndWait();
     for (let i = 0; i < 4; i++) {
@@ -651,6 +662,25 @@ describe('Workout — state machine transition + advance exercise', async () => 
     } finally {
       vi.mocked(getTodayWorkout).mockImplementation(async () => PHASE_5_FIXTURE);
     }
+  });
+
+  it('the cursor never stays on a finished lift: it moves to work left', async () => {
+    const full = (n: number) =>
+      Array.from({ length: n }, () => ({ kg: 20, reps: 10, rating: 'potrivit' as const }));
+    useWorkoutStore.setState({ exIdx: 1, phase: 'logging', history: { 0: full(4), 1: full(4) }, sessionStart: Date.now() - 1000 });
+    renderWorkout();
+    await waitFor(() => expect(useWorkoutStore.getState().exIdx).toBe(2));
+  });
+
+  it('every lift done (Back from the rating screen): straight back to the rating', async () => {
+    const full = (n: number) =>
+      Array.from({ length: n }, () => ({ kg: 20, reps: 10, rating: 'potrivit' as const }));
+    useWorkoutStore.setState({
+      exIdx: 4, phase: 'logging', sessionStart: Date.now() - 1000,
+      history: { 0: full(4), 1: full(4), 2: full(3), 3: full(3), 4: full(3) },
+    });
+    renderWorkout();
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor/post-rpe'));
   });
 
   it('a reload inside the transition splash still advances (was stuck for good)', async () => {
