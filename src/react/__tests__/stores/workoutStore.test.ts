@@ -1262,6 +1262,31 @@ describe('workoutStore — swapExercise (WP-5 moat substitution safety)', () => 
     expect(s.sessionStart).toBe(1000);
   });
 
+  it('sets already logged before a swap are archived and kept, not deleted (Codex audit 12-15)', () => {
+    const done = [
+      { kg: 60, reps: 8, rating: 'potrivit' as const, engineName: 'Leg Press', exerciseName: 'Presa picioare' },
+      { kg: 60, reps: 8, rating: 'greu' as const, engineName: 'Leg Press', exerciseName: 'Presa picioare' },
+    ];
+    useWorkoutStore.setState({ exIdx: 2, setIdx: 2, sessionStart: 1000, history: { 2: done } });
+    useWorkoutStore.getState().swapExercise(2);
+    useWorkoutStore.getState().dropExercise(2, { id: 'b-2', name: 'Hack' });
+    const s = useWorkoutStore.getState();
+    expect(s.history[2]).toBeUndefined();
+    expect(s.history[1000]).toEqual(done);
+    expect(s.setIdx).toBe(0);
+  });
+
+  it('flag OFF: the legacy delete', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_keep_swapped_sets_v1: false }));
+    try {
+      useWorkoutStore.setState({ exIdx: 0, setIdx: 1, sessionStart: 1000, history: { 0: [{ kg: 50, reps: 10, rating: 'potrivit' }] } });
+      useWorkoutStore.getState().swapExercise(0);
+      expect(useWorkoutStore.getState().history).toEqual({});
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('swapping a NON-current exercise drops its history but does NOT reset phase/setIdx', () => {
     useWorkoutStore.setState({
       exIdx: 0,

@@ -858,6 +858,11 @@ export const FLAGS = Object.freeze({
   //   12-row window won (a fresh break behind an older, longer one = no deload). dp.js
   //   _returnDeload. Pinned OFF in fp + sims.
   dp_return_deload_sessions_v1: { rollout: 1, default: true },
+  // dp_keep_swapped_sets_v1 (12-15 Codex audit, verified) — sets logged on a lift before
+  //   "Ocupat" / "Lipsa" / "Nu vreau" swapped or dropped it were deleted with the slot (2
+  //   real sets, then the machine is taken → gone from the session AND the engine). They
+  //   are archived and saved. workoutStore.ts retireSlotSets. Pinned OFF in fp + sims.
+  dp_keep_swapped_sets_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

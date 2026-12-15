@@ -370,6 +370,30 @@ describe('PostRpe — submit pipeline', () => {
     });
   });
 
+  it('sets archived by a swap reach the saved session and the engine logs (Codex audit 12-15)', async () => {
+    const t0 = Date.now() - 20 * 60000;
+    useWorkoutStore.setState({
+      exIdx: 0, setIdx: 0, phase: 'logging', prHit: false, sessionStart: t0, lastRating: null,
+      pausedSnapshot: null, lastSession: null, streak: 5, sessionsHistory: [], deletedSessionTs: [],
+      history: {
+        0: [{ kg: 40, reps: 10, rating: 'potrivit', timestamp: t0 + 9 * 60000, engineName: 'Hack Squat', exerciseName: 'Hack Squat' }],
+        1000: [
+          { kg: 120, reps: 10, rating: 'potrivit', timestamp: t0, engineName: 'Leg Press', exerciseName: 'Presa picioare' },
+          { kg: 120, reps: 9, rating: 'greu', timestamp: t0 + 3 * 60000, engineName: 'Leg Press', exerciseName: 'Presa picioare' },
+        ],
+      },
+    });
+    localStorage.clear();
+    renderPostRpe();
+    submit(/Just right/i);
+    await waitFor(() => {
+      const ex = useWorkoutStore.getState().lastSession?.exercises ?? [];
+      expect(ex.map((e) => e.engineName)).toEqual(['Hack Squat', 'Leg Press']);
+    });
+    const logs = JSON.parse(localStorage.getItem('logs') ?? '[]') as Array<{ ex: string }>;
+    expect(logs.filter((l) => l.ex === 'Leg Press')).toHaveLength(2);
+  });
+
   it('task_03: finishSession payload populates exercises breakdown', async () => {
     renderPostRpe();
     submit(/Just right/i);

@@ -103,6 +103,25 @@ import {
   applySetEditToLogs,
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
+import { isEnabled } from '../../util/featureFlags.js';
+import type { ExerciseHistoryEntry } from './workoutStore.types';
+
+// dp_keep_swapped_sets_v1 (Codex audit 12-15, session #2) — sets already logged on a
+// slot that is then swapped ("Ocupat" / "Lipsa") or dropped ("Nu vreau") were DELETED
+// with the slot: never in the summary, never in `logs`, the engine never saw them.
+// They move to an archive slot past the plan (no defer / bring-forward remap ever
+// reaches it) and are saved like any other — each set carries its own lift name.
+export const RETIRED_SLOT_BASE = 1000;
+function retireSlotSets(
+  history: Record<number, ExerciseHistoryEntry[]>,
+  exIdx: number,
+): Record<number, ExerciseHistoryEntry[]> {
+  const { [exIdx]: retired, ...rest } = history;
+  if (!retired?.length || !isEnabled('dp_keep_swapped_sets_v1')) return rest;
+  let slot = RETIRED_SLOT_BASE;
+  while (rest[slot]) slot++;
+  return { ...rest, [slot]: retired };
+}
 
 // The kept session list (Workout re-mount source) with slot `fromIdx` moved to
 // `toIdx` — the same move the screen makes on its local list. Left as-is when
@@ -357,10 +376,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // lastSession/sessionsHistory/other-index history (safety contract §8.5).
       swapExercise: (exIdx, performed) =>
         set((s) => {
-          const { [exIdx]: _dropped, ...restHistory } = s.history;
           const isCurrent = s.exIdx === exIdx;
           return {
-            history: restHistory,
+            history: retireSlotSets(s.history, exIdx),
             // Record the substitute actually performed at this slot so the saved
             // session (PostRpe) reflects what was DONE, not the original plan
             // (history-records-recommendation bug 2026-06-03).
@@ -470,9 +488,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       dropExercise: (exIdx, identity) =>
         set((s) => {
           if (s.droppedExercises[exIdx]) return {};
-          const { [exIdx]: _dropped, ...restHistory } = s.history;
           return {
-            history: restHistory,
+            history: retireSlotSets(s.history, exIdx),
             droppedExercises: { ...s.droppedExercises, [exIdx]: identity },
           };
         }),
