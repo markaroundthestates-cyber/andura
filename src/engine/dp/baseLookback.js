@@ -193,17 +193,39 @@ export const DISPROVED_RATIO = 1.3;
 export const DISPROVED_MIN_OTHERS = 4;
 
 /**
- * `kept` without a lone set whose estimated max is at least DISPROVED_RATIO x every
- * other one in `rows`, once a later session exists. PURE.
+ * `kept` without the lone set of `rows` (loneTopSet). PURE.
  * @template T @param {T[]} kept @param {T[]} rows newest-first @returns {T[]}
  */
 export function withoutDisproved(kept, rows) {
-  const est = (/** @type {any} */ l) => Number(l?.w) * (1 + (parseInt(String(l?.reps), 10) || 0) / 30);
+  const top = loneTopSet(rows);
+  return top ? kept.filter((l) => l !== top) : kept;
+}
+
+// dp_lone_set_unconfirmed_v1 (founder 2026-12-15: "andura trebuia sa isi dea seama din
+// istoricul lui dan ca ceva nu e in regula si sa trateze asta ca un typo... pana nu are
+// dovezi clare") — the lone set is held back from the moment it is logged, not only once a
+// later session exists (Dan got 28 kg the very next session). A second set near it is the
+// evidence that makes it count (it is then no longer lone). Reps count up to 12, as in the
+// engine's e1RM — uncapped, a high-rep set reads as a jump (his June 200 x 30 calf raise vs
+// 180 x 12 would have been flagged; capped, only Dan's 27 x 13 is, on both accounts' data).
+/**
+ * The one set whose estimated max is at least DISPROVED_RATIO x every other one in `rows`
+ * (with DISPROVED_MIN_OTHERS others), or null. Flag OFF: only once a later session exists,
+ * reps uncapped.
+ * PURE apart from the flag read.
+ * @template T @param {T[]} rows @returns {T|null}
+ */
+export function loneTopSet(rows) {
+  if (!Array.isArray(rows)) return null;
+  const unconfirmed = isEnabled('dp_lone_set_unconfirmed_v1');
+  const repCap = unconfirmed ? 12 : Infinity;
+  const est = (/** @type {any} */ l) => Number(l?.w) * (1 + Math.min(repCap, parseInt(String(l?.reps), 10) || 0) / 30);
   const valid = rows.filter((l) => est(l) > 0);
-  if (valid.length < DISPROVED_MIN_OTHERS + 1) return kept;
+  if (valid.length < DISPROVED_MIN_OTHERS + 1) return null;
   const top = valid.reduce((a, b) => (est(b) > est(a) ? b : a));
   const second = Math.max(...valid.filter((l) => l !== top).map(est));
+  if (est(top) < DISPROVED_RATIO * second) return null;
+  if (unconfirmed) return top;
   const day = (/** @type {any} */ l) => Math.floor(Number(l?.ts) / 86400000);
-  const trainedSince = valid.some((l) => day(l) > day(top));
-  return trainedSince && est(top) >= DISPROVED_RATIO * second ? kept.filter((l) => l !== top) : kept;
+  return valid.some((l) => day(l) > day(top)) ? top : null;
 }

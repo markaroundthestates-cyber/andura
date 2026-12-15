@@ -167,8 +167,15 @@ describe('a lone set he never came near again is not capacity (dp_disproved_set_
     expect(recentSessionRows(rows).filter((r) => r.w === 27)).toHaveLength(2);
   });
 
-  it('the newest session is never disproved', () => {
-    const rows = [s(8, 27, 13), s(5, 18, 9), s(5, 18, 9, 1), s(2, 18, 8), s(2, 18, 8, 1)];
-    expect(recentSessionRows(rows).map((r) => r.w)).toContain(27);
+  // 12-15 (dp_lone_set_unconfirmed_v1, founder: 'pana nu are dovezi clare') the newest lone
+  // set is held too, until repeated — dp/__tests__/baseLookback.test.js. Without it:
+  it('flag OFF: the newest session is never disproved', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_lone_set_unconfirmed_v1: false }));
+    try {
+      const rows = [s(8, 27, 13), s(5, 18, 9), s(5, 18, 9, 1), s(2, 18, 8), s(2, 18, 8, 1)];
+      expect(recentSessionRows(rows).map((r) => r.w)).toContain(27);
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
   });
 });

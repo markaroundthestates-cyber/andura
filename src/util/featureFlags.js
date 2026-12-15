@@ -829,6 +829,12 @@ export const FLAGS = Object.freeze({
   // 2-3 days/week when the deficit gate is open (auto) or the user chose 'always'.
   // src/engine/schedule/absDirect.js + sessionBuilder ABS DIRECT.
   dp_abs_direct_v1: { rollout: 1, default: true },
+  // dp_lone_set_unconfirmed_v1 (founder 2026-12-15: "andura trebuia sa isi dea seama din
+  //   istoricul lui dan ca ceva nu e in regula si sa trateze asta ca un typo... pana nu are
+  //   dovezi clare") — a lone set >= 1.3x everything else on a lift is not capacity and not
+  //   a record from the moment it is logged, until he repeats it (dp/baseLookback.loneTopSet).
+  //   Pinned OFF in fp + sims.
+  dp_lone_set_unconfirmed_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

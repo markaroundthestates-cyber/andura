@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   lookbackBaseE1RM,
   recentSessionRows,
+  loneTopSet,
   LOOKBACK_SESSIONS,
   MIN_SESSIONS,
   MAX_LIFT_ABOVE_LATEST,
@@ -164,5 +165,43 @@ describe('recentSessionRows — demonstrated means demonstrated RECENTLY', () =>
     localStorage.setItem('_devFlags', JSON.stringify({ dp_recent_window_gap_cut_v1: false }));
     expect(recentSessionRows(lp).map((r) => r.w)).toEqual([90, 90, 230]);
     localStorage.removeItem('_devFlags');
+  });
+});
+
+// founder 2026-12-15 — Dan's 27 x 13 under DB Hammer Curl (18 x 10 everywhere else) asked
+// for 28 kg the very next session: the lone set waited for a later session to be disproved.
+describe('a lone set is held back from the moment it is logged (dp_lone_set_unconfirmed_v1)', () => {
+  const dan = () => newestFirst(
+    session(5, [{ w: 18 }, { w: 18 }]),
+    session(8, [{ w: 18 }, { w: 18 }]),
+    session(10, [{ w: 18 }, { w: 27, reps: 13 }]),
+  );
+  it('no later session yet -> the 27 is not capacity', () => {
+    expect(recentSessionRows(dan()).some((l) => l.w === 27)).toBe(false);
+  });
+  it('flag OFF -> the old rule: it still counts until he trains the lift again', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_lone_set_unconfirmed_v1: false }));
+    try {
+      expect(recentSessionRows(dan()).some((l) => l.w === 27)).toBe(true);
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+  it('a second set near it is the evidence -> it counts', () => {
+    const rows = [...dan(), ...session(10, [{ w: 27, reps: 12 }])].sort((a, b) => b.ts - a.ts);
+    expect(loneTopSet(rows)).toBeNull();
+    expect(recentSessionRows(rows).filter((l) => l.w === 27)).toHaveLength(2);
+  });
+  it('a high-rep set is not a jump (his June 200 x 30 calf raise vs 180 x 12)', () => {
+    const rows = newestFirst(
+      session(1, [{ w: 200, reps: 30 }]),
+      session(5, [{ w: 180, reps: 12 }, { w: 175, reps: 11 }]),
+      session(8, [{ w: 175, reps: 10 }, { w: 170, reps: 12 }]),
+    );
+    expect(loneTopSet(rows)).toBeNull();
+  });
+  it('a normal climb is never lone', () => {
+    const rows = newestFirst(session(5, [{ w: 18 }, { w: 18 }]), session(8, [{ w: 20 }, { w: 20 }]), session(10, [{ w: 22 }]));
+    expect(loneTopSet(rows)).toBeNull();
   });
 });

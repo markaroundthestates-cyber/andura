@@ -17,6 +17,7 @@
 
 import { detectPR } from '../../engine/prEngine.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { loneTopSet } from '../../engine/dp/baseLookback.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
 import type {
@@ -172,6 +173,22 @@ export function refreshPRRecordsFromLogs(
     const logs = DB.get<LogEntry[]>('logs') ?? [];
     const prMap: Record<string, PRRecordEntry> = {};
     const e1rmMap: Record<string, number> = {};
+    // dp_lone_set_unconfirmed_v1 (founder 2026-12-15) — one set far above everything else
+    // on a lift (Dan's 27 x 13 under DB Hammer Curl) is not a record until he repeats it:
+    // it is skipped here and, if it already stands as the record, dropped from the seed.
+    const lone = new Map<string, LogEntry>();
+    if (isEnabled('dp_lone_set_unconfirmed_v1')) {
+      const byEx: Record<string, LogEntry[]> = {};
+      for (const l of logs) {
+        if (!l || !l.w || !l.reps || (l as { baseline?: boolean }).baseline) continue;
+        if (getMetricType(l.ex) !== 'reps' || l.durationSec != null) continue;
+        (byEx[l.ex] ??= []).push(l);
+      }
+      for (const [ex, rows] of Object.entries(byEx)) {
+        const top = loneTopSet(rows);
+        if (top) lone.set(ex, top);
+      }
+    }
     // MERGE: seed the map with the existing all-time records so a PR whose source
     // log has been pruned out of the 5000-window survives. The deleteSession path
     // (merge=false) skips this seed → a full rebuild that can drop a deleted PR.
@@ -179,6 +196,7 @@ export function refreshPRRecordsFromLogs(
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
       for (const r of prior) {
         if (!r || typeof r.ex !== 'string' || !r.kg) continue;
+        if (lone.get(r.ex)?.ts === r.ts) continue;
         prMap[r.ex] = r;
         e1rmMap[r.ex] = epleyE1RM(r.kg, r.reps || 1);
       }
@@ -194,6 +212,7 @@ export function refreshPRRecordsFromLogs(
       // ENGLISH log key — the same signal the prescription + IstoricDetail honor), with
       // durationSec as a robust fallback for any row whose name doesn't resolve.
       if (getMetricType(l.ex) !== 'reps' || l.durationSec != null) continue;
+      if (lone.get(l.ex) === l) continue;
       const reps = parseInt(l.reps, 10) || 1;
       const e1rm = epleyE1RM(l.w, reps);
       const existing = prMap[l.ex];
