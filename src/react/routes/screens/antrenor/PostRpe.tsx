@@ -197,6 +197,11 @@ export function PostRpe(): JSX.Element {
     });
 
     const performedExercises = useWorkoutStore.getState().performedExercises;
+    // The order the session RAN (defer / bring-forward move slots); the re-derived
+    // plan keeps its own order, so its ids can land on another lift (Codex audit
+    // 12-15, session #5: an Istoric edit then changed the wrong exercise).
+    const kept = useWorkoutStore.getState().sessionExercises;
+    const ranList = kept && kept.sessionStart === useWorkoutStore.getState().sessionStart ? kept.list : null;
     const exercisesBase: SessionExerciseBreakdown[] = Object.entries(history)
       .map(([exIdxStr, sets]) => {
         const exIdx = Number(exIdxStr);
@@ -214,7 +219,7 @@ export function PostRpe(): JSX.Element {
         // over the re-derived plan, so History + engine logs record what was DONE,
         // not the original recommendation (bug 2026-06-03).
         const performed = performedExercises[exIdx];
-        const exerciseId = performed?.id ?? planEx?.id ?? `ex-${exIdx}`;
+        const exerciseId = performed?.id ?? ranList?.[exIdx]?.id ?? planEx?.id ?? `ex-${exIdx}`;
         const exerciseName =
           loggedExerciseName ?? performed?.name ?? planEx?.name ?? t('postRpe.fallbackExerciseName', { n: exIdx + 1 });
         // English canonical key the engine (DP/PR records) reads. exerciseName is

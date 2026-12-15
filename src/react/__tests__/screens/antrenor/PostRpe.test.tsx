@@ -180,6 +180,16 @@ describe('PostRpe — submit pipeline', () => {
   // incrementStreak + navigate) post-await. Use waitFor pentru post-await
   // assertions. Per DECISIONS.md §D027.
 
+  it('the slot id follows the order the session ran, not the re-derived plan (Codex audit 12-15)', async () => {
+    const st = useWorkoutStore.getState();
+    const [bench, ohp, ...rest] = PHASE_5_FIXTURE.exercises;
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: st.sessionStart!, list: [ohp, bench, ...rest] as never } });
+    renderPostRpe();
+    submit(/Just right/i);
+    await waitFor(() => expect(useWorkoutStore.getState().lastSession).not.toBeNull());
+    expect(useWorkoutStore.getState().lastSession!.exercises!.map((e) => e.exerciseId).slice(0, 2)).toEqual(['overhead-press', 'bench-press']);
+  });
+
   it('Usoara select + Save → setLastRating="usoara"', () => {
     renderPostRpe();
     submit(/Easy/i);
