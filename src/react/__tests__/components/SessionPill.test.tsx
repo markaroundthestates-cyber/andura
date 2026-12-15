@@ -232,6 +232,23 @@ describe('SessionPill — tap navigation', () => {
       '/app/antrenor/workout'
     );
   });
+
+  it('tap din paused resumes the snapshot (the logged sets survive)', () => {
+    const start = Date.now() - 600000;
+    const history = { 0: [{ kg: 60, reps: 8, rating: 'potrivit' as const, timestamp: start + 60000 }] };
+    useWorkoutStore.setState({
+      phase: 'idle',
+      sessionStart: null,
+      pausedSnapshot: { title: 'Push', meta: 'ex 1', exIdx: 1, setIdx: 0, phase: 'logging', history, sessionStart: start },
+    });
+    renderPill('/app/antrenor');
+    fireEvent.click(screen.getByTestId('session-pill'));
+    const st = useWorkoutStore.getState();
+    expect(st.pausedSnapshot).toBeNull();
+    expect(st.sessionStart).toBe(start);
+    expect(st.exIdx).toBe(1);
+    expect(st.history).toEqual(history);
+  });
 });
 
 describe('SessionPill — live elapsed update (fake timers)', () => {

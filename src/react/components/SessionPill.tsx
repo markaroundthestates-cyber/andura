@@ -149,6 +149,9 @@ export function SessionPill(): JSX.Element | null {
     : t('sessionPill.liveLabel', { exercise: currentExerciseName, min: elapsedMin });
 
   function handleTap(): void {
+    // Paused: restore the snapshot first, like the Antrenor card — the workout
+    // screen starts a FRESH session on a paused mount, wiping the logged sets.
+    if (paused) useWorkoutStore.getState().resumeSession();
     navigate(WORKOUT_PATH);
   }
 

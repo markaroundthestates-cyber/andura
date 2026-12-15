@@ -646,12 +646,19 @@ export function Workout(): JSX.Element {
     // transition doesn't rehydrate a finished countdown.
     setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false });
     setPhase('transition');
-    window.setTimeout(() => {
+  }, [setPhase, setRestState]);
+
+  // The advance is driven by the (persisted) phase, not a fire-and-forget timer:
+  // a reload inside the 1.5 s splash left the screen stuck on it for good.
+  useEffect(() => {
+    if (phase !== 'transition') return;
+    const id = window.setTimeout(() => {
       // Bug 4 — land on the next slot with REAL work (skips done/dropped),
       // never a completed slot that would chain a spurious pre-finish rest.
       advanceExercise(nextActiveIdxRef.current);
     }, 1500);
-  }, [setPhase, advanceExercise, setRestState]);
+    return () => window.clearTimeout(id);
+  }, [phase, advanceExercise]);
 
   // Rest-countdown persistence (cycle-7) — enter a rest of `sec` seconds. Sets
   // BOTH the local timer (drives the live UI) AND the persisted store rest state

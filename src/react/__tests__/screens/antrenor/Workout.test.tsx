@@ -631,6 +631,22 @@ describe('Workout — state machine transition + advance exercise', async () => 
     expect(useWorkoutStore.getState().exIdx).toBe(3);
     expect(useWorkoutStore.getState().phase).toBe('logging');
   });
+
+  it('a reload inside the transition splash still advances (was stuck for good)', async () => {
+    const full = (n: number) =>
+      Array.from({ length: n }, () => ({ kg: 20, reps: 10, rating: 'potrivit' as const }));
+    // Persisted mid-splash: exercise 0 done, phase 'transition' — the 1.5 s timer died with the page.
+    useWorkoutStore.setState({ exIdx: 0, phase: 'transition', history: { 0: full(4) }, sessionStart: Date.now() - 1000 });
+    renderWorkout();
+    await waitFor(() => {
+      expect(screen.queryByTestId('workout-loading')).not.toBeInTheDocument();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(useWorkoutStore.getState().exIdx).toBe(1);
+    expect(useWorkoutStore.getState().phase).toBe('logging');
+  });
 });
 
 // ── Rest-countdown persistence on re-mount (cycle-7) ──────────────────────────
