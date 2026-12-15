@@ -14,6 +14,8 @@
 import { DB } from '../../db.js';
 import { EXERCISE_METADATA } from '../exerciseLibrary.js';
 import { movementKey } from '../sessionBuilder.js';
+import { isEquipmentMissingExercise } from '../schedule/scheduleAdapter/equipmentMemoryStorage.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 const WINDOW_DAYS = 60;
 const MIN_SESSIONS = 2;
@@ -74,6 +76,10 @@ export function onUsedVariants(exercises) {
   const used = recentSessionsByName();
   if (!used.size) return exercises;
   const names = new Set(exercises.map((e) => e && e.name));
+  // dp_used_variant_missing_v1 (Codex audit 12-15, program #10) — a twin he marked
+  // "Aparat lipsa" is not the one he trains any more: renaming back to it undid the
+  // mark the next day (Lat Pulldown missing → still Lat Pulldown x2 in his PULL day).
+  const skipMissing = isEnabled('dp_used_variant_missing_v1');
   return exercises.map((e) => {
     if (!e || typeof e.name !== 'string') return e;
     const own = used.get(e.name) ?? 0;
@@ -81,7 +87,7 @@ export function onUsedVariants(exercises) {
     let bestN = Math.max(own, MIN_SESSIONS - 1);
     for (const t of usedVariantTwins(e.name)) {
       const n = used.get(t) ?? 0;
-      if (n > bestN && !names.has(t)) { best = t; bestN = n; }
+      if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t))) { best = t; bestN = n; }
     }
     if (!best) return e;
     names.add(best);

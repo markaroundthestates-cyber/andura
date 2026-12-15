@@ -33,6 +33,14 @@ describe('onUsedVariants — the plan names the twin he trains', () => {
     expect(onUsedVariants([{ name: 'Cable Fly' }])[0].name).toBe('Cable Fly');
   });
 
+  it('a twin marked "Aparat lipsa" is never brought back (Codex audit 12-15)', () => {
+    localStorage.setItem('wv2-equipment-missing-exercises', JSON.stringify(['Lat Pulldown']));
+    expect(onUsedVariants([{ name: 'Wide-Grip Lat Pulldown' }])[0].name).toBe('Wide-Grip Lat Pulldown');
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_used_variant_missing_v1: false }));
+    expect(onUsedVariants([{ name: 'Wide-Grip Lat Pulldown' }])[0].name).toBe('Lat Pulldown');
+    localStorage.removeItem('_devFlags');
+  });
+
   it('different movements never pair (Lat Pulldown ≁ Straight-Arm; Hip Thrust ≁ Smith Hip Thrust)', () => {
     expect(usedVariantTwins('Lat Pulldown')).not.toContain('Straight-Arm Lat Pulldown');
     expect(usedVariantTwins('Hip Thrust')).not.toContain('Smith Hip Thrust');
