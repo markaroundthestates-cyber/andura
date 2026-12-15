@@ -24,7 +24,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants } from '../../engine/dp/usedVariant.js';
-import { roundToEquipmentWeight } from '../../config/weights.js';
+import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
@@ -411,9 +411,16 @@ function toPlannedExercise(
   // when the rack is 17.5/20). Bodyweight added-load stays raw (0/belt). The
   // history branch already comes snapped from DP.recommend, so this is idempotent
   // there. engineEx.name is the English engine key the equipment map expects.
-  const targetKg = isBw
+  const snappedKg = isBw
     ? rawTargetKg
     : roundToEquipmentWeight(rawTargetKg, engineEx.name);
+  // dp_cold_cap_after_snap_v1 (Codex audit 12-15, weight #10) — the cap was applied
+  // BEFORE the snap, and the nearest rung can sit above it (cable 40 → 41): one rung down.
+  const coldOverCap = !isBw && !(hasHistory && rec && typeof rec.kg === 'number')
+    && coldStartCap != null && coldStartCap > 0 && snappedKg > coldStartCap
+    && isEnabled('dp_cold_cap_after_snap_v1');
+  const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
+  const targetKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is
