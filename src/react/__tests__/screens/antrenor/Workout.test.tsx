@@ -1571,6 +1571,15 @@ describe('Workout — PR detection pipeline (task_10 §B getPRDelta wire)', asyn
     );
   });
 
+  it('the live PR check sees every prior session, not just today (was a false PR ~80% of sessions)', async () => {
+    seedRealHistory();
+    await renderWorkoutAndWait();
+    logSet('Potrivit');
+    const hist = vi.mocked(getPRDelta).mock.calls.at(-1)![2];
+    expect(hist).toEqual(expect.arrayContaining([expect.objectContaining({ ex: 'Bench Press', w: 20, reps: 10 })]));
+    expect(hist.filter((h) => h.ex === 'Bench Press').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('NU markPRHit cand getPRDelta returns null (no PR)', async () => {
     vi.mocked(getPRDelta).mockReturnValue(null);
     await renderWorkoutAndWait();

@@ -35,6 +35,7 @@ import { MissingEquipmentConfirmSheet } from '../../../components/Workout/Missin
 import { SwapPickSheet } from '../../../components/Workout/SwapPickSheet';
 import { useWorkoutStore, getCurrentMode } from '../../../stores/workoutStore';
 import type { ExerciseHistoryEntry } from '../../../stores/workoutStore';
+import { DB } from '../../../../db.js';
 import { INSESSION_RATING_TO_RPE } from '../../../stores/workoutStore.logic';
 import { coachPick } from '../../../lib/coachVoice';
 import { isPerHandLoad } from '../../../lib/exerciseDisplay';
@@ -1049,12 +1050,26 @@ export function Workout(): JSX.Element {
     // them: engine reads use engineKey, the user-facing PR copy keeps the display.
     const exerciseName = currentExercise.name;
     const engineKey = currentExercise.engineName ?? currentExercise.name;
-    const exerciseHistory =
-      history[safeExIdx]?.map((h) => ({
+    // Today's earlier sets PLUS every prior session's logs (the same bar the
+    // finish-time check uses) — against today's sets alone almost every session
+    // "beat" its own warm-up: a false PR banner in ~80% of real sessions.
+    type PriorLog = { ex?: string; w?: number; reps?: string | number; baseline?: boolean; calibration?: boolean };
+    const exerciseHistory = [
+      ...(history[safeExIdx]?.map((h) => ({
         ex: engineKey,
         w: h.kg,
         reps: h.reps,
-      })) ?? [];
+      })) ?? []),
+      ...(DB.get<PriorLog[]>('logs') ?? [])
+        .filter((l) => l?.ex === engineKey)
+        .map((l) => ({
+          ex: engineKey,
+          w: Number(l.w),
+          reps: Number(l.reps),
+          ...(l.baseline ? { baseline: true } : {}),
+          ...(l.calibration ? { calibration: true } : {}),
+        })),
+    ];
     const delta = getPRDelta(
       engineKey,
       { w: effKg, reps: repsInput },
