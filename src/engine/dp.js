@@ -32,7 +32,7 @@ import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
-import { lookbackBaseE1RM, recentSessionRows } from './dp/baseLookback.js';
+import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
 import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperament, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -1367,7 +1367,7 @@ export const DP = {
     const ranges = /** @type {Record<string, number[]>} */ (this.REP_RANGES);
     const range = ranges[ex] || [8,12];
     const [rMin, rMax] = range;
-    const lastLog = logs[0];
+    const lastLog = isEnabled('dp_lone_last_anchor_v1') ? loneLastAnchor(this.getLogs(ex, 12), logs) : logs[0]; // Codex 12-15 weight #4
     if (!lastLog) return {
       stage: 'INIT', level: 0, logs: [],
       lastW: 0, lastReps: 8, lastRPE: 7,

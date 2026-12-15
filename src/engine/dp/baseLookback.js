@@ -229,3 +229,18 @@ export function loneTopSet(rows) {
   const day = (/** @type {any} */ l) => Math.floor(Number(l?.ts) / 86400000);
   return valid.some((l) => day(l) > day(top)) ? top : null;
 }
+
+// dp_lone_last_anchor_v1 (Codex audit 12-15, weight #4) — a typo on the LAST set (70 x 11
+// among his 40 x 10s) anchored DP.getState on 70; the capacity floors already skip it.
+// The newest set that is not that lone jump is the anchor.
+/**
+ * @template {{ ts?: number|string }} T
+ * @param {Array<{ ts?: number|string }>} window newest-first rows loneTopSet judges (~12)
+ * @param {T[]} logs newest-first rows getState reads
+ * @returns {T|undefined}
+ */
+export function loneLastAnchor(window, logs) {
+  if (!logs[1]) return logs[0];
+  const lone = loneTopSet(window);
+  return lone && lone.ts === logs[0]?.ts ? logs[1] : logs[0];
+}

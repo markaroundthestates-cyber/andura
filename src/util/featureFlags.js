@@ -885,6 +885,10 @@ export const FLAGS = Object.freeze({
   //   MAX_KG then snapped to the nearest rung could land above the cap (cable 40 → 41).
   //   compose.ts toPlannedExercise. Pinned OFF in fp + sims.
   dp_cold_cap_after_snap_v1: { rollout: 1, default: true },
+  // dp_lone_last_anchor_v1 (12-15 Codex audit, verified) — a lone typo set (loneTopSet) on
+  //   the LAST set of the session anchored DP.getState's lastW/lastReps on it. dp.js
+  //   getState. Pinned OFF in fp + sims.
+  dp_lone_last_anchor_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
