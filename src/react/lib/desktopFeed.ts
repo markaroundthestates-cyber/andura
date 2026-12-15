@@ -168,6 +168,13 @@ export async function enableDesktopFeed(): Promise<string | null> {
     let token = await refreshTokenFromServer();
     if (!token) {
       token = generateFeedToken();
+      // Claim the token for this account first (Codex audit 12-15, auth #4): the feed rule
+      // asks feedOwners/<token> who may write, so another account that copies the token
+      // into its own feedToken can no longer overwrite or delete this feed.
+      const uid = currentUid();
+      if (!uid) return null;
+      const claim = await rtdb(`feedOwners/${token}`, 'PUT', uid);
+      if (!claim || !claim.ok) return null;
       const res = await rtdb(`${userPath}/feedToken`, 'PUT', token);
       if (!res || !res.ok) return null;
       writeCachedToken(token);
@@ -193,6 +200,7 @@ export async function disableDesktopFeed(): Promise<boolean> {
     const token = readCachedToken() ?? (userPath ? await refreshTokenFromServer() : null);
     if (userPath) {
       if (token && !(await rtdb(`feeds/${token}`, 'DELETE'))?.ok) return false;
+      if (token && !(await rtdb(`feedOwners/${token}`, 'DELETE'))?.ok) return false;
       if (!(await rtdb(`${userPath}/feedToken`, 'DELETE'))?.ok) return false;
     }
     writeCachedToken(null);

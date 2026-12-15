@@ -304,7 +304,7 @@ describe('publishDesktopFeed', () => {
 });
 
 describe('enable / disable', () => {
-  it('enable generates a token, stores it at users/<uid>/feedToken BEFORE writing the feed', async () => {
+  it('enable generates a token, claims it, stores it at users/<uid>/feedToken BEFORE writing the feed', async () => {
     seedSignedIn();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) =>
       okJson((init as RequestInit | undefined)?.method === 'GET' ? null : null),
@@ -315,10 +315,12 @@ describe('enable / disable', () => {
     const token = url!.match(/feeds\/([0-9a-f]{32})/)![1];
     expect(calls).toEqual([
       `GET ${DB_URL}/users/${UID}/feedToken.json`,
+      `PUT ${DB_URL}/feedOwners/${token}.json`,
       `PUT ${DB_URL}/users/${UID}/feedToken.json`,
       `PUT ${DB_URL}/feeds/${token}.json`,
     ]);
-    expect(JSON.parse((fetchSpy.mock.calls[1]![1] as RequestInit).body as string)).toBe(token);
+    expect(JSON.parse((fetchSpy.mock.calls[1]![1] as RequestInit).body as string)).toBe(UID);
+    expect(JSON.parse((fetchSpy.mock.calls[2]![1] as RequestInit).body as string)).toBe(token);
   });
 
   it('enable reuses the token another device already stored', async () => {
@@ -328,6 +330,17 @@ describe('enable / disable', () => {
     );
     expect(await enableDesktopFeed()).toBe(`${DB_URL}/feeds/${TOKEN}.json`);
     expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes('feedToken')).length).toBe(1); // only the GET
+  });
+
+  it('enable returns null when the claim is refused — no token stored (Codex audit 12-15)', async () => {
+    seedSignedIn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (u, init) =>
+      String(u).includes('/feedOwners/')
+        ? ({ ok: false, status: 401, json: async () => null } as Response)
+        : okJson((init as RequestInit).method === 'GET' ? null : null),
+    );
+    expect(await enableDesktopFeed()).toBeNull();
+    expect(fetchSpy.mock.calls.some(([u, i]) => String(u).includes('/feedToken') && (i as RequestInit).method === 'PUT')).toBe(false);
   });
 
   it('enable returns null when anonymous', async () => {
@@ -344,6 +357,7 @@ describe('enable / disable', () => {
     const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
     expect(calls).toEqual([
       `DELETE ${DB_URL}/feeds/${TOKEN}.json`,
+      `DELETE ${DB_URL}/feedOwners/${TOKEN}.json`,
       `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
     ]);
     expect(getDesktopFeedUrl()).toBeNull();
@@ -359,6 +373,7 @@ describe('enable / disable', () => {
     expect(calls).toEqual([
       `GET ${DB_URL}/users/${UID}/feedToken.json`,
       `DELETE ${DB_URL}/feeds/${TOKEN}.json`,
+      `DELETE ${DB_URL}/feedOwners/${TOKEN}.json`,
       `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
     ]);
     expect(getDesktopFeedUrl()).toBeNull();

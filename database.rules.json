@@ -11,6 +11,9 @@
         "notificationPrefs": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid"
+        },
+        "feedToken": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{32}$/)"
         }
       }
     },
@@ -43,7 +46,12 @@
     "feeds": {
       "$token": {
         ".read": true,
-        ".write": "auth != null && root.child('users').child(auth.uid).child('feedToken').val() === $token"
+        ".write": "auth != null && root.child('feedOwners').child($token).val() === auth.uid"
+      }
+    },
+    "feedOwners": {
+      "$token": {
+        ".write": "auth != null && $token.matches(/^[0-9a-f]{32}$/) && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))"
       }
     },
     "partnerInbox": {
