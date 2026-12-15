@@ -17,6 +17,7 @@
 
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP } from '../periodization/constants.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 /**
  * Volume credited to each SECONDARY muscle group of an exercise, as a fraction
@@ -64,6 +65,7 @@ export function doneVolumeByGroupThisWeek(sessionsHistory, weekStartMs, nowMs, o
 
   const lo = typeof weekStartMs === 'number' ? weekStartMs : -Infinity;
   const hi = typeof nowMs === 'number' ? nowMs : Infinity;
+  const engineKey = isEnabled('dp_session_engine_key_v1');
 
   const credit = (roGroup, amount) => {
     if (typeof roGroup !== 'string' || roGroup.length === 0) return;
@@ -81,7 +83,9 @@ export function doneVolumeByGroupThisWeek(sessionsHistory, weekStartMs, nowMs, o
       if (!ex || typeof ex !== 'object') continue;
       const loggedSets = Array.isArray(ex.sets) ? ex.sets.length : 0;
       if (loggedSets <= 0) continue;
-      const meta = getExerciseMetadata(ex.exerciseName);
+      // exerciseName is the DISPLAY name (RO on a Romanian phone, "Chest Fly" for
+      // Pec Deck in EN) — the library is keyed by the engine name.
+      const meta = getExerciseMetadata(engineKey ? (ex.engineName ?? ex.exerciseName) : ex.exerciseName);
       credit(meta.muscle_target_primary, loggedSets);
       if (secondaryCredit !== 0 && Array.isArray(meta.muscle_target_secondary)) {
         for (const sec of meta.muscle_target_secondary) {

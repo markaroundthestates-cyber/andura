@@ -835,6 +835,12 @@ export const FLAGS = Object.freeze({
   //   a record from the moment it is logged, until he repeats it (dp/baseLookback.loneTopSet).
   //   Pinned OFF in fp + sims.
   dp_lone_set_unconfirmed_v1: { rollout: 1, default: true },
+  // dp_session_engine_key_v1 (12-15 Codex audit, verified) — the week-volume, abs-frequency
+  //   and recovery readers looked a logged lift up by exerciseName = its DISPLAY name (RO on
+  //   a Romanian phone; "Chest Fly" for Pec Deck in EN) → 'unknown' → skipped: on a RO phone
+  //   the intra-week layer, recovery and day order were blind. They read engineName.
+  //   Pinned OFF in fp + sims.
+  dp_session_engine_key_v1: { rollout: 1, default: true },
   // progres_cut_strength_v1 (2026-11-22, founder: "textul de pe prima pagina... ma streseaza
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).

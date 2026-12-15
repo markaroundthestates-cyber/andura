@@ -9,6 +9,8 @@ import {
   deficitByGroup,
   SECONDARY_SET_CREDIT,
 } from '../intraWeekVolume.js';
+import { flattenSessionsToRecoveryLogs } from '../scheduleAdapter/recoveryLogs.js';
+import { absSessionsBefore } from '../absDirect.js';
 
 // Window: [weekStart, now]. Pick stable epoch ms.
 const WEEK_START = Date.UTC(2026, 5, 1, 0, 0, 0); // Mon 2026-06-01 00:00 UTC
@@ -25,6 +27,35 @@ function session(ts, exercises) {
     })),
   };
 }
+
+describe('session readers use the engine key, not the display name (dp_session_engine_key_v1)', () => {
+  // A Romanian phone stores exerciseName in RO; the library is keyed by engineName.
+  const ro = { ts: NOW - 1000, exercises: [{ exerciseName: 'Impins plat cu gantere', engineName: 'Flat DB Press', sets: [{ kg: 30, reps: 8, timestamp: NOW - 1000 }, { kg: 30, reps: 8, timestamp: NOW - 900 }] }] };
+
+  it('week volume counts a set logged under its RO name', () => {
+    expect(doneVolumeByGroupThisWeek([ro], WEEK_START, NOW).chest).toBe(2);
+  });
+
+  it('recovery rows carry the engine name', () => {
+    expect(flattenSessionsToRecoveryLogs([ro]).map((l) => l.ex)).toEqual(['Flat DB Press', 'Flat DB Press']);
+  });
+
+  it('abs frequency sees an ab lift logged under its RO name', () => {
+    const meta = (name) => ({ muscle_target_primary: name === 'Cable Crunch Kneeling' ? 'core' : 'spate' });
+    const abs = { ts: NOW - 1000, exercises: [{ exerciseName: 'Abdomen la cablu', engineName: 'Cable Crunch Kneeling', sets: [{}] }] };
+    expect(absSessionsBefore([abs], WEEK_START, NOW, meta).count).toBe(1);
+  });
+
+  it('flag OFF: the display name (legacy, byte-identical)', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_session_engine_key_v1: false }));
+    try {
+      expect(doneVolumeByGroupThisWeek([ro], WEEK_START, NOW).chest).toBeUndefined();
+      expect(flattenSessionsToRecoveryLogs([ro])[0].ex).toBe('Impins plat cu gantere');
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+});
 
 describe('SECONDARY_SET_CREDIT', () => {
   it('defaults to 0.5', () => {

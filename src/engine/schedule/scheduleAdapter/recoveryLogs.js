@@ -2,6 +2,7 @@
 // Split out of scheduleAdapter.js (barrel preserved). ZERO behavior change.
 
 import { BIG11_RO_TO_EN_MAP } from '../../periodization/constants.js';
+import { isEnabled } from '../../../util/featureFlags.js';
 
 /**
  * Flatten engine recentSessions[*] → muscleRecovery LogEntry[] rows. Mirrors the
@@ -18,10 +19,12 @@ import { BIG11_RO_TO_EN_MAP } from '../../periodization/constants.js';
 export function flattenSessionsToRecoveryLogs(sessions) {
   const logs = [];
   if (!Array.isArray(sessions)) return logs;
+  const engineKey = isEnabled('dp_session_engine_key_v1');
   for (const session of sessions) {
     const exercises = session && Array.isArray(session.exercises) ? session.exercises : [];
     for (const ex of exercises) {
-      const name = ex && typeof ex.exerciseName === 'string' ? ex.exerciseName : '';
+      const key = engineKey && typeof ex?.engineName === 'string' ? ex.engineName : ex?.exerciseName;
+      const name = typeof key === 'string' ? key : '';
       const sets = ex && Array.isArray(ex.sets) ? ex.sets : [];
       for (const set of sets) {
         if (!set) continue;

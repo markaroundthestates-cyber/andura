@@ -15,6 +15,8 @@
 //     after the ab exercise is logged.
 // PURE.
 
+import { isEnabled } from '../../util/featureFlags.js';
+
 export const ABS_GATE_OPEN_BELOW = 0.05;
 export const ABS_GATE_CLOSE_ABOVE = 0.1;
 export const ABS_MIN_GAP_HOURS = 44;
@@ -43,6 +45,7 @@ export function absGateOpen(magnitude, wasOpen) {
  * @returns {{ count: number, lastTs: number | null }}
  */
 export function absSessionsBefore(sessions, weekStartMs, dayStartMs, metaOf) {
+  const engineKey = isEnabled('dp_session_engine_key_v1');
   let count = 0;
   let lastTs = null;
   for (const s of Array.isArray(sessions) ? sessions : []) {
@@ -50,7 +53,7 @@ export function absSessionsBefore(sessions, weekStartMs, dayStartMs, metaOf) {
     if (typeof ts !== 'number' || ts >= dayStartMs) continue;
     const hasAbs = (Array.isArray(s.exercises) ? s.exercises : []).some(
       (e) => Array.isArray(e?.sets) && e.sets.length > 0
-        && metaOf(e.exerciseName ?? '')?.muscle_target_primary === CORE,
+        && metaOf((engineKey ? e.engineName ?? e.exerciseName : e.exerciseName) ?? '')?.muscle_target_primary === CORE,
     );
     if (!hasAbs) continue;
     if (ts >= weekStartMs) count += 1;
