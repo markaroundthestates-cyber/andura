@@ -627,11 +627,16 @@ export async function syncFromFirebase() {
           if (r && typeof r === 'object' && typeof r.ts === 'number' && r.ts > (stamps[k] || 0)) {
             let v = r.v == null ? null : _fromCloud(k, r.v);
             const own = DB.get(k);
+            let grew = false;
             if (LWW_UNION_FIRST_KEYS.includes(k) && typeof stamps[k] !== 'number' && Array.isArray(own) && Array.isArray(v)) {
+              const theirs = new Set(v).size;
               v = [...new Set([...own, ...v])];
+              grew = v.length > theirs;
             }
             DB.set(k, v);
-            stamps[k] = r.ts;
+            // A union that added this device's entries is a new write: stamped now, it is
+            // not marked sent below and the next push mirrors it (Codex fix-review 12-16 sync #5b).
+            stamps[k] = grew ? Date.now() : r.ts;
             return;
           }
           // This device learned last: keep its copy whole — a stale device's extra
@@ -692,7 +697,11 @@ export async function syncFromFirebase() {
       const sent = _lwwSent();
       LWW_SYNC_KEYS.forEach((k, i) => {
         const r = remote[LWW_CLOUD_NODES[i]];
-        if (r && typeof r === 'object' && typeof r.ts === 'number' && typeof stamps[k] === 'number' && r.ts >= stamps[k]) sent[k] = stamps[k];
+        if (!(r && typeof r === 'object' && typeof r.ts === 'number' && typeof stamps[k] === 'number')) return;
+        if (r.ts >= stamps[k]) sent[k] = stamps[k];
+        // The cloud holds an OLDER write than this device's (another device's unsent
+        // write landed over it): re-send ours on the next push (Codex fix-review 12-16 sync #5a).
+        else delete sent[k];
       });
       _origSet(LWW_SENT_KEY, sent);
     }

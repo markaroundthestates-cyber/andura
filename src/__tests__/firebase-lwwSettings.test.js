@@ -155,6 +155,23 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
     expect(lastPatch()['_lww_phase-override']).toBeUndefined();
   });
 
+  it('an older write that landed over this device\'s mirror is repaired on the next push (Codex fix-review 12-16 sync #5a)', async () => {
+    // PC: wrote the gym at T2 and its push landed.
+    vi.setSystemTime(new Date(T_SERVER + 200_000));
+    DB.set('dp-gyms', GYMS);
+    await syncToFirebase();
+    vi.useRealTimers();
+    // The phone's offline write from T1 < T2 was pushed before it pulled.
+    const phoneGyms = { activeId: 'gym_mygym_domnesti', gyms: { gym_mygym_domnesti: { id: 'gym_mygym_domnesti', name: 'MyGym Domnesti', stacks: { matrix_cable: [5, 10, 15] } } } };
+    remote({ '_lww_dp-gyms': { ts: T_SERVER + 100_000, v: phoneGyms } });
+    await syncFromFirebase();
+    expect(DB.get('dp-gyms')).toEqual(GYMS); // the PC keeps its newer write
+    fetchMock.mockResolvedValue(new Response('null', { status: 200 }));
+    DB.set('weights', { '2026-12-14': 86.5 });
+    await syncToFirebase();
+    expect(lastPatch()['_lww_dp-gyms']).toEqual({ ts: T_SERVER + 200_000, v: expect.any(Object) });
+  });
+
   it('a stamp written while pulling never claims "edited here now"', async () => {
     remote({ 'phase-override': 'CUT' }); // fresh device adopts via the legacy path
     await syncFromFirebase();
@@ -339,6 +356,17 @@ describe('firebase — the per-exercise exclusion list syncs (sync_exclusions_lw
     remote({ [`_lww_${KEY}`]: { ts: T_SERVER, v: ['Cable Row', 'Glute-Ham Raise'] } });
     await syncFromFirebase();
     expect([...DB.get(KEY)].sort()).toEqual(['Cable Row', 'Glute-Ham Raise', 'Leg Curl']);
+  });
+
+  it('the union with a pre-sync local list is mirrored, so a new device gets it too (Codex fix-review 12-16 sync #5b)', async () => {
+    _legacyLocal(KEY, ['Lying Leg Curl']);
+    remote({ [KEY]: ['Seated Cable Row'], [`_lww_${KEY}`]: { ts: T_SERVER, v: ['Seated Cable Row'] } });
+    await syncFromFirebase();
+    fetchMock.mockResolvedValue(new Response('null', { status: 200 }));
+    await syncToFirebase();
+    const mirror = lastPatch()[`_lww_${KEY}`];
+    expect([...mirror.v].sort()).toEqual(['Lying Leg Curl', 'Seated Cable Row']);
+    expect(mirror.ts).toBeGreaterThan(T_SERVER);
   });
 
   it('an un-exclude made here after the remote write sticks (last write wins)', async () => {
