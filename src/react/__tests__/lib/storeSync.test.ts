@@ -575,6 +575,42 @@ describe('hydrate — a week edit and an old account (Codex audit 12-15)', () =>
     expect(useScheduleStore.getState().days).toEqual(edited);
   });
 
+  it('an offline toggle kept across a restart is pushed after the pull (Codex fix-review 12-16 sync #2)', async () => {
+    seedAuth();
+    const s = useScheduleStore.getState();
+    const EDIT = ['rest', 'training', 'training', 'rest', 'training', 'rest', 'rest'];
+    const editedAt = Date.now() - 60_000;
+    useScheduleStore.setState({ days: EDIT as never, editedAt });
+    const patches: Array<{ url: string; body: { data: { days: string[]; editedAt: number } } }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method || 'GET').toUpperCase() === 'PATCH') { patches.push({ url, body: JSON.parse(String(init!.body)) }); return { ok: true, json: async () => ({}) } as Response; }
+      if (url.includes('wv2/schedule')) return { ok: true, json: async () => ({ data: { weekStartISO: s.weekStartISO, days: OLD_DAYS }, updatedAt: editedAt - 3_600_000 }) } as Response;
+      return { ok: true, json: async () => null } as Response;
+    }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await hydrateStoresFromCloud(); // cold boot: no subscription fired, nothing pending before
+      expect(hasPendingStorePushes()).toBe(true);
+      await vi.advanceTimersByTimeAsync(3500);
+    } finally { vi.useRealTimers(); }
+    const sched = patches.filter((p) => p.url.includes('wv2/schedule'));
+    expect(sched).toHaveLength(1);
+    expect(sched[0]!.body.data.days).toEqual(EDIT);
+    expect(sched[0]!.body.data.editedAt).toBe(editedAt);
+  });
+
+  it("the PC's later re-push of older days does not revert the phone's edit (Codex fix-review 12-16 sync #2)", async () => {
+    seedAuth();
+    const s = useScheduleStore.getState();
+    const EDIT = ['rest', 'training', 'training', 'rest', 'training', 'rest', 'rest'];
+    const editedAt = Date.now() - 60_000;
+    useScheduleStore.setState({ days: EDIT as never, editedAt });
+    // The PC adopted the old days at an older edit, then pushed them after its pull: newer push time.
+    stubFetch({ schedule: { data: { weekStartISO: s.weekStartISO, days: OLD_DAYS, editedAt: editedAt - 86_400_000 }, updatedAt: Date.now() } });
+    await hydrateStoresFromCloud();
+    expect(useScheduleStore.getState().days).toEqual(EDIT);
+  });
+
   it('a newer week from the other phone is adopted', async () => {
     seedAuth();
     const s = useScheduleStore.getState();

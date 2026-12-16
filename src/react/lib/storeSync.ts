@@ -107,7 +107,8 @@ interface SyncedStore {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   store: { getState: () => any; setState: (partial: any) => void; subscribe: (fn: (s: any) => void) => () => void };
   select: (state: unknown) => unknown;
-  apply: (remote: RemoteEnvelope) => void;
+  /** `true` = this device holds an edit the cloud lacks: hydrate schedules its push. */
+  apply: (remote: RemoteEnvelope) => void | boolean;
 }
 
 // ── Per-store registry (data only — no ephemeral UI/coach state) ─────────────
@@ -338,23 +339,30 @@ const SYNCED: SyncedStore[] = [
     store: useScheduleStore as unknown as SyncedStore['store'],
     select: (s) => {
       const st = s as ReturnType<typeof useScheduleStore.getState>;
-      return { weekStartISO: st.weekStartISO, days: st.days };
+      // The edit's own time travels with the days; 0 = never edited on that device.
+      return { weekStartISO: st.weekStartISO, days: st.days, editedAt: st.editedAt ?? 0 };
     },
     apply: (remote) => {
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useScheduleStore.getState>>;
-      if (d == null || typeof d !== 'object' || !Array.isArray(d.days)) return;
+      if (d == null || typeof d !== 'object' || !Array.isArray(d.days)) return false;
       const local = useScheduleStore.getState();
+      // When the cloud's days were EDITED; a payload from an older client has only its push time.
+      const remoteEditedAt =
+        typeof d.editedAt === 'number' ? d.editedAt : (typeof remote?.updatedAt === 'number' ? remote.updatedAt : 0);
       // Only adopt remote week-config when it is for the SAME week start (a stale
       // remote week must not overwrite the current local week's plan).
       if (d.weekStartISO && d.weekStartISO === local.weekStartISO) {
-        // A toggle not yet pushed (debounce running, or offline) is newer than the
-        // cloud copy: adopting it would revert the edit, then push the old days back.
-        if ((local.editedAt ?? 0) > (typeof remote?.updatedAt === 'number' ? remote.updatedAt : 0)) return;
-        useScheduleStore.setState({ days: d.days });
+        // A toggle not yet pushed (debounce running, offline, or the app killed before
+        // the push) is newer than the cloud's edit: keep it and send it. Against the
+        // push time, any device's re-push after its pull reverted it (Codex fix-review
+        // 12-16 sync #2).
+        if ((local.editedAt ?? 0) > remoteEditedAt) return true;
+        useScheduleStore.setState({ days: d.days, editedAt: remoteEditedAt });
       } else if (d.weekStartISO && d.weekStartISO > local.weekStartISO) {
         // Remote is a later week → adopt it wholesale (newer planning horizon).
-        useScheduleStore.setState({ weekStartISO: d.weekStartISO, days: d.days });
+        useScheduleStore.setState({ weekStartISO: d.weekStartISO, days: d.days, editedAt: remoteEditedAt });
       }
+      return false;
     },
   },
   // ── settingsStore: user preferences (LWW by envelope updatedAt — losing
@@ -420,7 +428,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
         if (remote == null || typeof remote !== 'object') return;
-        s.apply(remote as RemoteEnvelope);
+        if (s.apply(remote as RemoteEnvelope) === true) _schedulePush(s);
       } catch {
         // Per-store graceful — a transient GET failure leaves local untouched.
       }
