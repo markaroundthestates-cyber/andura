@@ -1809,7 +1809,10 @@
         "desktopFeedCopied": "Link copiat",
         "desktopFeedCopyFailed": "Nu am putut copia linkul",
         "desktopFeedEnableFailed": "Nu am putut porni feed-ul. Conecteaza-te si incearca din nou.",
-        "desktopFeedDisableFailed": "Nu am putut opri feed-ul. Verifica conexiunea si incearca din nou."
+        "desktopFeedDisableFailed": "Nu am putut opri feed-ul. Verifica conexiunea si incearca din nou.",
+        "desktopFeedMetabolic": "Date metabolice in feed",
+        "desktopFeedMetabolicDesc": "Adauga greutatea si caloriile notate (ultimul an) in feed, pentru panoul metabolic. Oprit implicit.",
+        "desktopFeedMetabolicFailed": "Nu am putut actualiza feed-ul. Verifica conexiunea si incearca din nou."
       }
     },
     "profile": {

@@ -15,7 +15,14 @@ import { checkForUpdatesAndApply } from '../../../lib/swUpdate';
 import { debugLog, isDebugEnabled, setDebugEnabled, isCollectEnabled, setCollectEnabled } from '../../../lib/debugLog';
 import { toast } from '../../../lib/toast';
 import { downloadTextFile, fileStamp } from '../../../lib/download';
-import { getDesktopFeedUrl, enableDesktopFeed, disableDesktopFeed } from '../../../lib/desktopFeed';
+import {
+  getDesktopFeedUrl,
+  enableDesktopFeed,
+  disableDesktopFeed,
+  isFeedMetabolicOn,
+  setFeedMetabolic,
+  getMetabolicDashboardUrl,
+} from '../../../lib/desktopFeed';
 import { SubHeader } from '../../../components/SubHeader';
 import { getCurrentLocale, setLocale, t } from '../../../../i18n/index.js';
 
@@ -76,6 +83,9 @@ export function SettingsPrefs(): JSX.Element {
   // Desktop feed (Crimson) — the URL is non-null exactly when the feed is ON.
   const [feedUrl, setFeedUrl] = useState<string | null>(() => getDesktopFeedUrl());
   const [feedBusy, setFeedBusy] = useState(false);
+  // Metabolic block (D178) — its own opt-in, OFF by default, shown only with the feed ON.
+  const [metabolicOn, setMetabolicOn] = useState<boolean>(() => isFeedMetabolicOn());
+  const [metabolicBusy, setMetabolicBusy] = useState(false);
 
   async function handleToggleFeed(): Promise<void> {
     setFeedBusy(true);
@@ -85,9 +95,18 @@ export function SettingsPrefs(): JSX.Element {
     } else {
       const url = await enableDesktopFeed();
       setFeedUrl(url);
+      setMetabolicOn(isFeedMetabolicOn()); // the enable publish read the account's opt-in
       if (url === null) toast.show({ message: t('settings.prefs.advanced.desktopFeedEnableFailed'), variant: 'error' });
     }
     setFeedBusy(false);
+  }
+
+  async function handleToggleMetabolic(): Promise<void> {
+    setMetabolicBusy(true);
+    const ok = await setFeedMetabolic(!metabolicOn);
+    setMetabolicOn(isFeedMetabolicOn());
+    if (!ok) toast.show({ message: t('settings.prefs.advanced.desktopFeedMetabolicFailed'), variant: 'error' });
+    setMetabolicBusy(false);
   }
 
   async function handleCopyFeedUrl(): Promise<void> {
@@ -363,6 +382,37 @@ export function SettingsPrefs(): JSX.Element {
                 {t('settings.prefs.advanced.desktopFeedCopy')}
               </button>
             </div>
+          )}
+          {feedUrl !== null && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={metabolicOn}
+              disabled={metabolicBusy}
+              onClick={() => void handleToggleMetabolic()}
+              data-testid="advanced-desktop-feed-metabolic-toggle"
+              className="w-full flex items-center gap-3 px-4 py-3.5 text-left text-ink border-b border-line"
+            >
+              <div className="flex-1">
+                <p className="text-sm font-medium">{t('settings.prefs.advanced.desktopFeedMetabolic')}</p>
+                <p className="text-xs text-ink2">{t('settings.prefs.advanced.desktopFeedMetabolicDesc')}</p>
+                {metabolicOn && (
+                  <p className="text-xs text-ink2 break-all font-mono mt-1" data-testid="advanced-desktop-feed-metabolic-url">
+                    {getMetabolicDashboardUrl()}
+                  </p>
+                )}
+              </div>
+              <span
+                className="relative inline-flex w-10 h-6 rounded-full flex-shrink-0 transition-colors"
+                style={{ background: metabolicOn ? 'var(--grad-pulse)' : 'var(--surface-2)' }}
+                aria-hidden="true"
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-paper transition-transform"
+                  style={{ transform: metabolicOn ? 'translateX(16px)' : 'translateX(0)' }}
+                />
+              </span>
+            </button>
           )}
           {/* Founder 2026-11-22: three downloads — last workout, last 3, full raw. */}
           <div className="flex flex-col gap-2 px-4 py-3.5">

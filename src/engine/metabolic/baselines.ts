@@ -1,6 +1,6 @@
 // Metabolic Engine F1 — simple baselines B1/B2 for a fair comparison (see README.md).
 import type { DayInput } from './model';
-import { DEFAULT_PARAMS } from './model';
+import { DEFAULT_PARAMS, Z80 } from './model';
 
 const WINDOW = 28;
 
@@ -9,6 +9,9 @@ interface Fit {
   atOrigin: number;
   /** kg/day. */
   slope: number;
+  /** Standard error of the slope (kg/day); NaN with < 3 weigh-ins. */
+  slopeSe: number;
+  weighIns: number;
 }
 
 /** OLS over the weigh-ins in days [origin-27, origin]. Null with < 2 weigh-ins. */
@@ -34,7 +37,13 @@ function fitWindow(days: readonly DayInput[], origin: number): Fit | null {
     sxx += dx * dx;
   }
   const slope = sxx > 0 ? sxy / sxx : 0;
-  return { atOrigin: my + slope * (origin - mx), slope };
+  let sse = 0;
+  for (let i = 0; i < n; i++) {
+    const r = (ys[i] ?? 0) - (my + slope * ((xs[i] ?? 0) - mx));
+    sse += r * r;
+  }
+  const slopeSe = n > 2 && sxx > 0 ? Math.sqrt(sse / (n - 2) / sxx) : Number.NaN;
+  return { atOrigin: my + slope * (origin - mx), slope, slopeSe, weighIns: n };
 }
 
 function lastWeight(days: readonly DayInput[], origin: number): number {
@@ -84,4 +93,45 @@ export function predictB2(
     out.push(fit.atOrigin + cum);
   }
   return out;
+}
+
+export interface B2Fit {
+  /** Fixed maintenance M, logged kcal/day. */
+  maintenance: number;
+  /** 80% range of M from the slope's standard error (NaN with < 3 weigh-ins). */
+  lo80: number;
+  hi80: number;
+  /** Trend slope, kg/day. */
+  slope: number;
+  /** Regression weight at the origin day. */
+  atOrigin: number;
+  loggedDays: number;
+  weighIns: number;
+}
+
+/**
+ * B2 maintenance at the origin, same windows as predictB2 (weigh-ins in
+ * [origin-27, origin], logged intake in [origin-28, origin)). Null without a fit
+ * or without any logged day.
+ */
+export function fitB2(days: readonly DayInput[], origin: number, rho = DEFAULT_PARAMS.rho): B2Fit | null {
+  const fit = fitWindow(days, origin);
+  if (!fit) return null;
+  const logged: number[] = [];
+  for (let t = Math.max(0, origin - WINDOW); t < origin; t++) {
+    const i = days[t]?.intake ?? null;
+    if (i !== null && Number.isFinite(i)) logged.push(i);
+  }
+  if (logged.length === 0) return null;
+  const maintenance = logged.reduce((a, b) => a + b, 0) / logged.length - rho * fit.slope;
+  const half = Z80 * rho * fit.slopeSe;
+  return {
+    maintenance,
+    lo80: maintenance - half,
+    hi80: maintenance + half,
+    slope: fit.slope,
+    atOrigin: fit.atOrigin,
+    loggedDays: logged.length,
+    weighIns: fit.weighIns,
+  };
 }

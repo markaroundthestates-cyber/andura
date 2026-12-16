@@ -17,6 +17,7 @@ import { ArrowLeft } from 'lucide-react';
 import { sanitizeNum } from '../../../components/ui/NumberField';
 import { useProgresStore } from '../../../stores/progresStore';
 import { gotoPath } from '../../../lib/navigation';
+import { scheduleDesktopFeedPublish } from '../../../lib/desktopFeed';
 import { t } from '../../../../i18n/index.js';
 
 function todayIso(): string {
@@ -49,6 +50,7 @@ export function LogWeight(): JSX.Element {
   function handleSave(): void {
     if (!valid) return;
     addWeightEntry({ kg: kgNum, date });
+    scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
     navigate(gotoPath('progres'));
   }
 

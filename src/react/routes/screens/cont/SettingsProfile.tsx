@@ -19,6 +19,7 @@ import type { OnboardingData } from '../../../stores/onboardingStore';
 import { useProgresStore, latestBodyMeasurements } from '../../../stores/progresStore';
 import { DB } from '../../../../db.js';
 import { gotoPath } from '../../../lib/navigation';
+import { scheduleDesktopFeedPublish } from '../../../lib/desktopFeed';
 import { toast } from '../../../lib/toast';
 import { SubHeader } from '../../../components/SubHeader';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
@@ -351,6 +352,7 @@ export function SettingsProfile(): JSX.Element {
     // ramane doar seed la cold-start. draft.weight deja validat range mai sus.
     if (draft.weight !== null && draft.weight !== priorWeight) {
       addWeightEntry({ kg: draft.weight, date: todayIso() });
+      scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
     }
     // §two-tier-bf A2 MED fix — talie/gat NU mai sunt discarded: persist in
     // progresStore.bodyData (sursa US-Navy din nutritionProjection). Scriem o

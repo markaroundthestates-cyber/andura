@@ -1,0 +1,164 @@
+// Metabolic Engine F2 — one shared summary for the app feed and the dashboard page.
+// Pure: dates are 'YYYY-MM-DD' strings, "today" is explicit. B2 is the official
+// maintenance (D180); the Kalman engine runs in shadow next to it.
+import type { B2Fit } from './baselines';
+import { fitB2 } from './baselines';
+import type { DayInput } from './model';
+import { DEFAULT_PARAMS, Z80, estimate, predictWeight } from './model';
+import type { MetabolicStatus } from './status';
+import { metabolicStatus } from './status';
+import type { ValidationReport } from './validate';
+import { HORIZON, MIN_HISTORY, validate } from './validate';
+
+/** [date 'YYYY-MM-DD', value]. */
+export type DatedValue = readonly [string, number];
+
+export type EnergyBand = 'deficit' | 'mentenanta' | 'surplus';
+
+/** Logged kcal within ±this of maintenance count as maintenance. */
+export const MAINTENANCE_BAND_KCAL = 150;
+export const SERIES_MAX_DAYS = 365;
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Calendar arithmetic on a 'YYYY-MM-DD' date (UTC math, no time-zone drift). */
+export function addDaysIso(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + n));
+  return t.toISOString().slice(0, 10);
+}
+
+export interface MetabolicSeries {
+  /** One entry per calendar day, first day with data .. today. */
+  dates: string[];
+  days: DayInput[];
+}
+
+/**
+ * Daily series from dated weigh-ins + logged kcal, limited to the last `maxDays`
+ * days up to `todayIso`. Last value per date wins. Today's intake is left out of
+ * the model input: the day is still in progress.
+ */
+export function buildSeries(
+  weights: readonly DatedValue[],
+  kcal: readonly DatedValue[],
+  todayIso: string,
+  maxDays = SERIES_MAX_DAYS,
+): MetabolicSeries {
+  const first = addDaysIso(todayIso, -(maxDays - 1));
+  const inWindow = (d: unknown): d is string => typeof d === 'string' && DATE_RE.test(d) && d >= first && d <= todayIso;
+  const w = new Map<string, number>();
+  const k = new Map<string, number>();
+  for (const [d, v] of weights) if (inWindow(d) && Number.isFinite(v) && v > 0) w.set(d, v);
+  for (const [d, v] of kcal) if (inWindow(d) && Number.isFinite(v) && v > 0) k.set(d, v);
+  const all = [...w.keys(), ...k.keys()].sort();
+  const dates: string[] = [];
+  const days: DayInput[] = [];
+  if (all.length === 0) return { dates, days };
+  for (let d = all[0] as string; d <= todayIso; d = addDaysIso(d, 1)) {
+    dates.push(d);
+    days.push({ intake: d === todayIso ? null : (k.get(d) ?? null), weight: w.get(d) ?? null });
+  }
+  return { dates, days };
+}
+
+export function energyBand(kcal: number | null, maintenance: number | null): EnergyBand | null {
+  if (kcal === null || maintenance === null || !Number.isFinite(kcal) || !Number.isFinite(maintenance)) return null;
+  if (kcal < maintenance - MAINTENANCE_BAND_KCAL) return 'deficit';
+  if (kcal > maintenance + MAINTENANCE_BAND_KCAL) return 'surplus';
+  return 'mentenanta';
+}
+
+export interface EngineShadow {
+  /** TDEE today, logged kcal/day, with its 80% model interval. */
+  tdee: number;
+  lo80: number;
+  hi80: number;
+  /** Trend weight per day (smoothed), aligned with series.dates. */
+  trend: number[];
+}
+
+export interface MetabolicSummary {
+  series: MetabolicSeries;
+  /** Days with a weigh-in or logged kcal. */
+  dataDays: number;
+  weighIns: number;
+  status: MetabolicStatus;
+  /** Official estimate (D180). */
+  b2: B2Fit | null;
+  /** Kalman engine, shadow only. */
+  engine: EngineShadow | null;
+  /** Pre-declared backtest; null until one full horizon fits. */
+  validation: ValidationReport | null;
+}
+
+export function summarize(series: MetabolicSeries): MetabolicSummary {
+  const { days } = series;
+  const origin = days.length - 1;
+  let weighIns = 0;
+  let dataDays = 0;
+  for (const d of days) {
+    if (d.weight !== null) weighIns++;
+    if (d.weight !== null || d.intake !== null) dataDays++;
+  }
+  const b2 = origin >= 0 ? fitB2(days, origin) : null;
+  let engine: EngineShadow | null = null;
+  if (weighIns > 0) {
+    const e = estimate(days);
+    const last = e.filtered[origin];
+    if (last) {
+      engine = {
+        tdee: last.tMean,
+        lo80: last.tMean - Z80 * last.tSd,
+        hi80: last.tMean + Z80 * last.tSd,
+        trend: e.smoothed.map((s) => s.wMean),
+      };
+    }
+  }
+  const validation = days.length > MIN_HISTORY + HORIZON ? validate(days) : null;
+  const status = metabolicStatus({
+    days: dataDays,
+    weighIns,
+    verification:
+      validation && validation.horizons.length > 0
+        ? {
+            windows: validation.horizons.length,
+            coverage80: validation.coverage80,
+            maeEngine: validation.maeEngine,
+            maeB2: validation.maeB2,
+          }
+        : null,
+  });
+  return { series, dataDays, weighIns, status, b2, engine, validation };
+}
+
+export interface PlanPrediction {
+  /** Weight `horizon` days from today at the planned intake. */
+  b2: { mean: number; lo: number; hi: number } | null;
+  engine: { mean: number; lo80: number; hi80: number } | null;
+}
+
+/**
+ * Prediction Lab: weight after `horizon` days at `plannedKcal`/day.
+ * B2 range = the maintenance 80% range carried through; engine = its own 80%
+ * predictive interval.
+ */
+export function predictPlan(s: MetabolicSummary, plannedKcal: number, horizon: number): PlanPrediction {
+  const rho = DEFAULT_PARAMS.rho;
+  const origin = s.series.days.length - 1;
+  let b2: PlanPrediction['b2'] = null;
+  if (s.b2) {
+    const at = (m: number) => s.b2!.atOrigin + (horizon * (plannedKcal - m)) / rho;
+    const mean = at(s.b2.maintenance);
+    const a = at(s.b2.hi80);
+    const b = at(s.b2.lo80);
+    b2 = Number.isFinite(a) && Number.isFinite(b) ? { mean, lo: Math.min(a, b), hi: Math.max(a, b) } : { mean, lo: mean, hi: mean };
+  }
+  let engine: PlanPrediction['engine'] = null;
+  if (s.engine && origin >= 0) {
+    const p = predictWeight(s.series.days, origin, new Array<number>(horizon).fill(plannedKcal), horizon);
+    const last = p[p.length - 1];
+    if (last) engine = { mean: last.mean, lo80: last.lo80, hi80: last.hi80 };
+  }
+  return { b2, engine };
+}

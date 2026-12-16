@@ -9,8 +9,11 @@
 //     of the user writes the same feed); disable deletes feed + token.
 //   - exercise names + groups = canonical English engine names; title/coach =
 //     app-language prose (`lang`).
-//   - NO body weight, NO email, NO uid in the feed.
-//   - written on app launch (max 1/h), session end, nutrition log (debounced).
+//   - NO body weight, NO email, NO uid in the feed — unless the user also turns on
+//     "Date metabolice in feed" (separate opt-in, OFF by default, D178): then an
+//     optional `metabolic` block carries the dated weight + logged-kcal log for
+//     the metabolic.html dashboard (desktopFeedMetabolic.ts, loaded lazily).
+//   - written on app launch (max 1/h), session end, nutrition log + weight log (debounced).
 //
 // Every field is optional (missing = unknown → the widget hides the block).
 // Nothing here throws: each block is built in its own try, the network calls
@@ -43,6 +46,7 @@ import { localKey } from './useSessionsByDate';
 import { readBayesianNutritionContext } from './nutritionObservations';
 import { guardDisplayTarget } from './displayTargetGuard';
 import { readPlannedSessionsPerWeek, readUserMaintenanceTDEE } from './userTdee';
+import type { DesktopFeedMetabolic } from './desktopFeedMetabolic';
 
 export interface DesktopFeedExercise { name: string; sets?: number; reps?: string; kg?: number }
 export interface DesktopFeedPR { name: string; kg: number; reps: number; kind: string }
@@ -74,10 +78,13 @@ export interface DesktopFeed {
   week?: { done: number; planned?: number };
   nutrition?: { kcal?: number; protein?: number; loggedKcal?: number; loggedProtein?: number };
   recovery?: { score?: number; deload?: boolean };
+  /** Only with the metabolic opt-in ON (D178). */
+  metabolic?: DesktopFeedMetabolic;
 }
 
 const CACHE_KEY = 'andura-desktop-feed'; // {uid, token} — local cache, never synced
 const LAUNCH_TS_KEY = 'andura-desktop-feed-launch-ts';
+const METABOLIC_KEY = 'andura-desktop-feed-metabolic'; // {uid, on} — cache of users/<uid>/feedMetabolic
 export const FEED_LAUNCH_THROTTLE_MS = 60 * 60_000;
 export const FEED_NUTRITION_DEBOUNCE_MS = 5_000;
 const COACH_LINES_MAX = 4;
@@ -126,6 +133,34 @@ function writeCachedToken(token: string | null): void {
 export function getDesktopFeedUrl(): string | null {
   const token = readCachedToken();
   return token ? `${FIREBASE_URL}/feeds/${token}.json` : null;
+}
+
+/** Metabolic block opt-in (D178), cached per account. OFF by default. */
+export function isFeedMetabolicOn(): boolean {
+  try {
+    const uid = currentUid();
+    if (!uid) return false;
+    const raw = JSON.parse(localStorage.getItem(METABOLIC_KEY) ?? 'null') as { uid?: unknown; on?: unknown } | null;
+    return !!raw && raw.uid === uid && raw.on === true;
+  } catch {
+    return false;
+  }
+}
+
+function writeMetabolicCache(on: boolean): void {
+  try {
+    const uid = currentUid();
+    if (on && uid) localStorage.setItem(METABOLIC_KEY, JSON.stringify({ uid, on: true }));
+    else localStorage.removeItem(METABOLIC_KEY);
+  } catch {
+    // storage unavailable — the next publish re-reads the server value
+  }
+}
+
+/** Dashboard page for the current feed (the token rides in the hash, never sent to a server). */
+export function getMetabolicDashboardUrl(): string | null {
+  const token = readCachedToken();
+  return token ? `${location.origin}/metabolic.html#${token}` : null;
 }
 
 async function authedUrl(path: string): Promise<string | null> {
@@ -219,6 +254,37 @@ export async function disableDesktopFeed(): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Turn the metabolic block on/off: stored at users/<uid>/feedMetabolic (every device
+ * reads it before publishing), then re-published so OFF removes the block from the
+ * public feed right away. Returns false when the setting or the publish did not land.
+ */
+export async function setFeedMetabolic(on: boolean): Promise<boolean> {
+  try {
+    const userPath = getUserPath();
+    if (!userPath || !readCachedToken()) return false;
+    const res = on ? await rtdb(`${userPath}/feedMetabolic`, 'PUT', true) : await rtdb(`${userPath}/feedMetabolic`, 'DELETE');
+    if (!res || !res.ok) return false;
+    writeMetabolicCache(on);
+    return await publishDesktopFeed();
+  } catch {
+    return false;
+  }
+}
+
+/** Server value of the opt-in, refreshed into the cache; the cache on a failed read. */
+async function refreshMetabolicFromServer(userPath: string): Promise<boolean> {
+  try {
+    const res = await rtdb(`${userPath}/feedMetabolic`, 'GET');
+    if (!res || !res.ok) return isFeedMetabolicOn();
+    const on = (await res.json()) === true;
+    writeMetabolicCache(on);
+    return on;
+  } catch {
+    return isFeedMetabolicOn();
   }
 }
 
@@ -342,7 +408,7 @@ function buildLast(session: LastSessionSummary | undefined): DesktopFeed['last']
  * nutrition target come from async engine wrappers. Never throws; every block
  * is optional.
  */
-export async function buildDesktopFeed(now: number = Date.now()): Promise<DesktopFeed> {
+export async function buildDesktopFeed(now: number = Date.now(), metabolic: boolean = isFeedMetabolicOn()): Promise<DesktopFeed> {
   const feed: DesktopFeed = { v: 1, ts: now };
   let lang = 'en';
   try {
@@ -414,6 +480,16 @@ export async function buildDesktopFeed(now: number = Date.now()): Promise<Deskto
     // no recovery block
   }
 
+  // Health data: only with its own opt-in (D178); the engine loads lazily (main chunk budget).
+  if (metabolic) {
+    try {
+      const { buildMetabolicBlock } = await import('./desktopFeedMetabolic');
+      feed.metabolic = buildMetabolicBlock(now);
+    } catch {
+      // no metabolic block
+    }
+  }
+
   return feed;
 }
 
@@ -428,7 +504,10 @@ export async function publishDesktopFeed(): Promise<boolean> {
     if (!getUserPath()) return false;
     const token = readCachedToken();
     if (!token) return false;
-    const feed = await buildDesktopFeed();
+    // Read the opt-in from the account every time: OFF on another device must stop
+    // this one from publishing the weight log.
+    const metabolic = await refreshMetabolicFromServer(getUserPath() as string);
+    const feed = await buildDesktopFeed(Date.now(), metabolic);
     const res = await rtdb(`feeds/${token}`, 'PUT', feed);
     return !!res && res.ok;
   } catch {
@@ -455,7 +534,7 @@ export async function publishDesktopFeedOnLaunch(now: number = Date.now()): Prom
 
 let _nutritionTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Nutrition-log trigger: debounced so a kcal + protein edit publishes once. */
+/** Nutrition/weight-log trigger: debounced so a kcal + protein edit publishes once. */
 export function scheduleDesktopFeedPublish(): void {
   if (!readCachedToken()) return;
   if (_nutritionTimer !== null) clearTimeout(_nutritionTimer);

@@ -285,8 +285,10 @@ describe('publishDesktopFeed', () => {
     enableLocally();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okJson(null));
     expect(await publishDesktopFeed()).toBe(true);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchSpy.mock.calls[0]!;
+    // The metabolic opt-in is read from the account first (D178), then the feed PUT.
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(String(fetchSpy.mock.calls[0]![0])).toBe(`${DB_URL}/users/${UID}/feedMetabolic.json?auth=id-token-abc`);
+    const [url, init] = fetchSpy.mock.calls[1]!;
     expect(url).toBe(`${DB_URL}/feeds/${TOKEN}.json?auth=id-token-abc`);
     expect((init as RequestInit).method).toBe('PUT');
     const body = JSON.parse((init as RequestInit).body as string);
@@ -317,6 +319,7 @@ describe('enable / disable', () => {
       `GET ${DB_URL}/users/${UID}/feedToken.json`,
       `PUT ${DB_URL}/feedOwners/${token}.json`,
       `PUT ${DB_URL}/users/${UID}/feedToken.json`,
+      `GET ${DB_URL}/users/${UID}/feedMetabolic.json`,
       `PUT ${DB_URL}/feeds/${token}.json`,
     ]);
     expect(JSON.parse((fetchSpy.mock.calls[1]![1] as RequestInit).body as string)).toBe(UID);
@@ -469,11 +472,11 @@ describe('triggers', () => {
       okJson((init as RequestInit).method === 'GET' ? TOKEN : null),
     );
     await publishDesktopFeedOnLaunch(NOW);
-    expect(fetchSpy).toHaveBeenCalledTimes(2); // GET token + PUT feed
+    expect(fetchSpy).toHaveBeenCalledTimes(3); // GET token + GET metabolic opt-in + PUT feed
     await publishDesktopFeedOnLaunch(NOW + 17 * 60_000);
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
     await publishDesktopFeedOnLaunch(NOW + FEED_LAUNCH_THROTTLE_MS + 1);
-    expect(fetchSpy).toHaveBeenCalledTimes(4);
+    expect(fetchSpy).toHaveBeenCalledTimes(6);
   });
 
   it('launch picks up a disable done on another device (server token gone)', async () => {
@@ -503,7 +506,7 @@ describe('triggers', () => {
     await vi.advanceTimersByTimeAsync(FEED_NUTRITION_DEBOUNCE_MS - 1);
     expect(fetchSpy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(5);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls.filter(([, i]) => (i as RequestInit).method === 'PUT')).toHaveLength(1);
   });
 
   it('nutrition trigger does nothing when the feed is off', async () => {

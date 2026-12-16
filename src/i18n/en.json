@@ -1809,7 +1809,10 @@
         "desktopFeedCopied": "Link copied",
         "desktopFeedCopyFailed": "Could not copy the link",
         "desktopFeedEnableFailed": "Could not turn on the feed. Sign in and try again.",
-        "desktopFeedDisableFailed": "Could not turn off the feed. Check your connection and try again."
+        "desktopFeedDisableFailed": "Could not turn off the feed. Check your connection and try again.",
+        "desktopFeedMetabolic": "Metabolic data in feed",
+        "desktopFeedMetabolicDesc": "Adds your weight and logged calories (last year) to the feed, for the metabolic dashboard. Off by default.",
+        "desktopFeedMetabolicFailed": "Could not update the feed. Check your connection and try again."
       }
     },
     "profile": {
