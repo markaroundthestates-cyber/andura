@@ -2,12 +2,23 @@
 
 import type { JSX } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom';
 import { Layout } from '../routes/Layout';
 import { useAppStore } from '../stores/appStore';
 import { useSettingsStore } from '../stores/settingsStore';
+
+// The partner sheet renders data another phone wrote; when it throws it must not take
+// the routed screen down with it (Codex fix-review 12-16 auth #2).
+const inbox = vi.hoisted(() => ({ explode: false, rendered: false }));
+vi.mock('../components/PartnerInbox', () => ({
+  default: () => {
+    inbox.rendered = true;
+    if (inbox.explode) throw new Error('Objects are not valid as a React child (found: object with keys {a})');
+    return null;
+  },
+}));
 
 // Throw on render
 function Bomb(): JSX.Element {
@@ -49,6 +60,22 @@ describe('Layout — ErrorBoundary + Suspense wrap Outlet (Phase 6 task_20)', ()
     renderAt('/app', <Bomb />);
     expect(screen.getByText(/Something went wrong/i)).toBeInTheDocument();
     errSpy.mockRestore();
+  });
+
+  it('a crashing partner sheet renders nothing; the screen stays up', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    inbox.explode = true;
+    inbox.rendered = false;
+    try {
+      renderAt('/app', <WorkingScreen />);
+      await waitFor(() => expect(inbox.rendered).toBe(true));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.getByTestId('working-screen')).toBeInTheDocument();
+      expect(screen.queryByTestId('error-boundary')).not.toBeInTheDocument();
+    } finally {
+      inbox.explode = false;
+      errSpy.mockRestore();
+    }
   });
 
   it('renders BottomNav persistent layout chrome', () => {

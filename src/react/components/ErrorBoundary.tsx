@@ -13,6 +13,8 @@ import { t } from '../../i18n/index.js';
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
+  /** Render this instead of the full-screen fallback (null = render nothing). */
+  fallback?: ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -52,6 +54,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override render(): ReactNode {
     if (this.state.hasError) {
+      if (this.props.fallback !== undefined) return this.props.fallback;
       return (
         <section
           className="min-h-screen bg-paper text-ink flex flex-col items-center justify-center p-6 text-center"

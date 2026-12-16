@@ -203,6 +203,9 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   if (!uid) return false;
   const now = Date.now();
   await rest(`partnerInbox/${friendUid}/u_${uid}_${now}`, 'PUT', { type: 'unpair', from: uid, ts: now });
+  // An ex-friend kept reading my live session and posting beats in it until my next
+  // Start (Codex fix-review 12-16 auth #3). Best effort: no session → a no-op DELETE.
+  await rest(`liveSessions/${uid}/members/${friendUid}`, 'DELETE');
   const r = await rest(`users/${uid}/partners/${friendUid}`, 'DELETE');
   if (r.ok) {
     write(FRIENDS_KEY, cachedFriends().filter((f) => f.uid !== friendUid));
@@ -266,6 +269,12 @@ async function flushOutbox(friendUids: ReadonlySet<string>): Promise<void> {
   write(OUTBOX_KEY, left.length > 0 ? left : null);
 }
 
+function validSharedSet(s: unknown): boolean {
+  const { kg, reps } = (s ?? {}) as { kg?: unknown; reps?: unknown };
+  return typeof kg === 'number' && Number.isFinite(kg) && kg >= 0 && kg <= 1000
+    && typeof reps === 'number' && Number.isInteger(reps) && reps >= 0 && reps <= 100;
+}
+
 /**
  * Refresh the friends, apply 'accept' / 'unpair' messages, drop my requests nobody
  * holds any more, retry the outbox; return the sessions waiting for an answer (oldest
@@ -295,7 +304,8 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
   for (const [id, m] of msgs) {
     const from = String(m.from ?? '');
     if (m.type === 'accept') {
-      const name = String(m.name ?? '');
+      // The name lands in my friend list as typed by the other side (Codex fix-review 12-16 auth #1).
+      const name = typeof m.name === 'string' ? m.name.trim().slice(0, 40) : '';
       if (!friends.some((f) => f.uid === from)) {
         const listed = await rest(`users/${uid}/partners/${from}`, 'PUT', { name, since: Date.now() });
         if (!listed.ok) continue;
@@ -317,8 +327,11 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
     const friend = friends.find((f) => f.uid === from);
     // Every exercise must carry a name and a sets array — a malformed one would
     // throw while the inbox renders it, on every launch (the message stays put).
+    // Each set too: kg as an object crashed the render, a string kg made NaN volume
+    // on import (Codex fix-review 12-16 auth #2).
     if (m.type === 'session' && friend && session && Array.isArray(session.exercises)
-      && session.exercises.every((e) => typeof (e?.engineName ?? e?.exerciseName) === 'string' && Array.isArray(e?.sets))) {
+      && session.exercises.every((e) => typeof (e?.engineName ?? e?.exerciseName) === 'string' && Array.isArray(e?.sets)
+        && e.sets.every(validSharedSet))) {
       sessions.push({ id, from, name: String(m.name ?? '') || friend.name, ts: Number(m.ts), session });
       continue;
     }

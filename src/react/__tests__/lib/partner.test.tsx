@@ -51,7 +51,9 @@ function allowed(method: string, p: string[], body: Tree | null): boolean {
   if (root === 'friendRequests') {
     if (method === 'GET') return p.length === 2 ? a === keyOf(uid) : b === uid || a === keyOf(uid);
     if (b !== uid && a !== keyOf(uid)) return false;
-    return method === 'DELETE' || (typeof body?.name === 'string' && body.name.length <= 40 && typeof body.ts === 'number');
+    if (method === 'DELETE') return true;
+    // The email owner may only remove a request, never create one "from" someone else.
+    return b === uid && typeof body?.name === 'string' && body.name.length <= 40 && typeof body.ts === 'number';
   }
   if (root === 'liveSessions') {
     const node = at(['liveSessions', a!]) as Tree | undefined;
@@ -61,7 +63,7 @@ function allowed(method: string, p: string[], body: Tree | null): boolean {
       const m = (p.length === 2 ? body?.members : undefined) as Tree | undefined;
       return !m || Object.keys(m).every((f) => at(['users', uid, 'partners', f]) !== undefined);
     }
-    return b === 'beats' && p[3] === uid && members[uid] !== undefined;
+    return b === 'beats' && p[3] === uid && members[uid] !== undefined && node?.endedAt === undefined;
   }
   if (root === 'partnerInbox') {
     if (method === 'GET') return a === uid && p.length === 2;
@@ -189,6 +191,38 @@ describe('training friends — adding by email', () => {
   });
 });
 
+describe('training friends — nobody pairs himself (Codex fix-review 12-16 auth #1)', () => {
+  it('a forged request + accept lists nobody: only the sender creates a request', async () => {
+    // "other" knows Daniel's uid (an ex-friend) and tries the two REST writes.
+    switchTo('other');
+    const forged = await fakeFetch(`https://rtdb.test/friendRequests/${keyOf('other')}/daniel.json`, {
+      method: 'PUT', body: JSON.stringify({ name: 'Daniel', ts: DAY }),
+    });
+    expect(forged.ok).toBe(false);
+    const accept = await fakeFetch('https://rtdb.test/partnerInbox/daniel/a_other_1.json', {
+      method: 'PUT', body: JSON.stringify({ type: 'accept', from: 'other', name: 'Andura Support', email: EMAIL.other, ts: DAY }),
+    });
+    expect(accept.ok).toBe(false);
+    switchTo('daniel');
+    await checkPartnerInbox();
+    expect(cachedFriends()).toEqual([]);
+  });
+
+  it('the name an accept carries is trimmed to 40 chars, and a non-string name is dropped', async () => {
+    switchTo('daniel');
+    setMyPartnerName('Daniel');
+    await sendFriendRequest('sade.13@example.com');
+    switchTo('friend');
+    await fakeFetch('https://rtdb.test/partnerInbox/daniel/a_friend_1.json', {
+      method: 'PUT', body: JSON.stringify({ type: 'accept', from: 'friend', name: `  ${'Sade'.repeat(15)}  `, email: 'sade.13@example.com', ts: DAY }),
+    });
+    switchTo('daniel');
+    await checkPartnerInbox();
+    expect(cachedFriends().map((f) => f.name)).toEqual(['Sade'.repeat(10)]);
+    expect(at(['users', 'daniel', 'partners', 'friend', 'name'])).toBe('Sade'.repeat(10));
+  });
+});
+
 describe('training friends — a session travels', () => {
   beforeEach(() => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: ['squat'] } }));
@@ -251,6 +285,38 @@ describe('training friends — a session travels', () => {
   });
 });
 
+describe('training friends — malformed sets never reach the sheet (Codex fix-review 12-16 auth #2)', () => {
+  const bad = (sets: unknown[]) => ({
+    ...LEGS, exercises: [{ exerciseId: 'leg-press', exerciseName: 'Leg Press', engineName: 'Leg Press', sets, totalVolume: 0, peakOneRM: 0 }],
+  });
+  it.each([
+    ['kg as an object', [{ kg: { a: 1 }, reps: 8 }]],
+    ['kg as a string', [{ kg: '90', reps: 8 }]],
+    ['kg out of range', [{ kg: 1e6, reps: 8 }]],
+    ['reps not an integer', [{ kg: 90, reps: 7.5 }]],
+    ['reps out of range', [{ kg: 90, reps: 1e9 }]],
+    ['a set that is not an object', [null]],
+  ])('%s → the message is dropped', async (_label, sets) => {
+    await befriend();
+    switchTo('daniel');
+    await fakeFetch('https://rtdb.test/partnerInbox/friend/m1.json', {
+      method: 'PUT', body: JSON.stringify({ type: 'session', from: 'daniel', name: 'Daniel', ts: DAY, session: bad(sets) }),
+    });
+    switchTo('friend');
+    expect((await checkPartnerInbox()).sessions).toEqual([]);
+    expect(at(['partnerInbox', 'friend', 'm1'])).toBeUndefined();
+  });
+
+  it('a real session (90 kg x 8, a 0 kg timed hold) still arrives', async () => {
+    await befriend();
+    switchTo('daniel');
+    const plank = { exerciseId: 'plank', exerciseName: 'Plank', engineName: 'Plank', sets: [{ kg: 0, reps: 0, durationSec: 45, rating: 'potrivit', timestamp: DAY }], totalVolume: 0, peakOneRM: 0 };
+    await sendSessionToFriend({ ...LEGS, exercises: [...(LEGS.exercises ?? []), plank] } as never, 'friend');
+    switchTo('friend');
+    expect((await checkPartnerInbox()).sessions).toHaveLength(1);
+  });
+});
+
 describe('training friends — the sheet', () => {
   it('a friend request asks once for the name, then one tap accepts', async () => {
     switchTo('daniel');
@@ -290,6 +356,17 @@ describe('training friends — remove', () => {
     switchTo('daniel');
     await checkPartnerInbox();
     expect(cachedFriends()).toEqual([]);
+  });
+
+  it('removing a friend also takes him out of my live session (Codex fix-review 12-16 auth #3)', async () => {
+    const { startLiveSession } = await import('../../lib/liveSession');
+    await befriend();
+    expect(await startLiveSession({ workoutTitle: 'Workout', exercises: [{ name: 'Presa', engineName: 'Leg Press', sets: 3 }] } as never, ['friend'])).toBe(true);
+    expect(await removeFriend('friend')).toBe(true);
+    expect(at(['liveSessions', 'daniel', 'members', 'friend'])).toBeUndefined();
+    switchTo('friend');
+    const r = await fakeFetch('https://rtdb.test/liveSessions/daniel.json');
+    expect(r.ok).toBe(false); // no read, no beat
   });
 });
 
@@ -380,6 +457,44 @@ describe('training together — live session', () => {
     const names = plan.exercises.map((e) => e.engineName);
     for (const h of ['Romanian Deadlift', 'Barbell Back Squat (High Bar)', 'Hip Thrust']) expect(names).not.toContain(h);
     DB.set('pain-cdl', []);
+  });
+
+  it('an invite from another phone is clamped to 1-20 sets; a plan row without a string name drops the invite (Codex fix-review 12-16 auth #2)', async () => {
+    const { findLiveInvites } = await import('../../lib/liveSession');
+    await befriend();
+    switchTo('daniel');
+    const publish = (plan: unknown[]) => fakeFetch('https://rtdb.test/liveSessions/daniel.json', {
+      method: 'PUT', body: JSON.stringify({ hostName: 'Daniel', title: 'Workout', startedAt: Date.now(), members: { friend: true }, plan }),
+    });
+    await publish([{ engineName: 'Leg Press', sets: 1e300 }, { engineName: 'Leg Curl', sets: -4 }, { engineName: 'Lat Pulldown', sets: 3.6 }]);
+    switchTo('friend');
+    const [invite] = await findLiveInvites();
+    expect(invite!.plan.exercises.map((e) => e.sets)).toEqual([20, 1, 4]);
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    expect(await screen.findByTestId('live-invite')).toBeInTheDocument();
+    switchTo('daniel');
+    await publish([{ engineName: { x: 1 }, sets: 3 }, { engineName: 'Leg Curl', sets: 3 }]);
+    switchTo('friend');
+    expect(await findLiveInvites()).toEqual([]);
+  });
+
+  it('a beat name written as an object shows as text, the strip does not crash (Codex fix-review 12-16 auth #3)', async () => {
+    const { LiveStrip } = await import('../../components/Workout/LiveStrip');
+    const beat = { name: { x: 1 }, exName: 'Presa', engineName: 'Leg Press', setIdx: 0, sets: 3, restEndsAt: null, joinedAt: 0, ts: 0 };
+    render(<LiveStrip live={{ others: [{ uid: 'friend', beat }], cue: false, ended: false } as never} myEngineName="Leg Press" canFollow={() => false} onFollow={() => {}} />);
+    expect(screen.getByTestId('live-friend-friend').textContent).toContain('[object Object]');
+  });
+
+  it('after the host ended the session, nobody posts a beat in it', async () => {
+    const { startLiveSession, endLive } = await import('../../lib/liveSession');
+    await befriend();
+    await startLiveSession({ workoutTitle: 'Workout', exercises: [{ name: 'Presa', engineName: 'Leg Press', sets: 3 }] } as never, ['friend']);
+    await endLive({ host: 'daniel' });
+    switchTo('friend');
+    const r = await fakeFetch('https://rtdb.test/liveSessions/daniel/beats/friend.json', {
+      method: 'PUT', body: JSON.stringify({ name: 'Sade', exName: 'Presa', engineName: 'Leg Press', setIdx: 0, sets: 3, restEndsAt: null, joinedAt: DAY, ts: DAY }),
+    });
+    expect(r.ok).toBe(false);
   });
 
   it('rotation: two people alternate; with three, only the one right before you cues you', async () => {

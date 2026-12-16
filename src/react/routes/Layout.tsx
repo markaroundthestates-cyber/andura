@@ -139,9 +139,13 @@ export function Layout(): JSX.Element {
       <SessionPill />
       {!inSession && <BottomNav />}
       {!inSession && isEnabled('partner_sync_v1') && (
-        <Suspense fallback={null}>
-          <PartnerInbox />
-        </Suspense>
+        // A friend's message that breaks the sheet must not unmount the whole app:
+        // this sits outside the route boundary (Codex fix-review 12-16 auth #2).
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <PartnerInbox />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <ToastViewport />
       <MedicalDisclaimerModal

@@ -88,15 +88,19 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
     } | null;
     if (!d || d.endedAt || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
     if (Date.now() - d.startedAt > INVITE_TTL_MS || seen.includes(`${f.uid}:${d.startedAt}`)) continue;
+    // A plan row without a string name is not a plan the app wrote (Codex fix-review 12-16 auth #2).
+    if (!d.plan.every((e) => typeof e?.engineName === 'string')) continue;
     out.push({
       host: f.uid,
       plan: {
         host: f.uid,
-        hostName: d.hostName || f.name,
+        hostName: String(d.hostName || f.name),
         title: String(d.title ?? ''),
         ...(d.sessionType ? { sessionType: d.sessionType } : {}),
         startedAt: d.startedAt,
-        exercises: d.plan.map((e) => ({ engineName: String(e.engineName), sets: Number(e.sets) || 3 })),
+        // sets 1e300 made the invite sheet allocate an array per set and white-screen
+        // the app (Codex fix-review 12-16 auth #2): an integer 1-20, like a real plan.
+        exercises: d.plan.map((e) => ({ engineName: e.engineName, sets: Math.min(20, Math.max(1, Math.round(Number(e.sets) || 3))) })),
       },
     });
   }

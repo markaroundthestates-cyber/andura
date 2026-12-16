@@ -38,7 +38,8 @@ export function LiveStrip({ live, myEngineName, canFollow, onFollow }: {
           return (
             <div key={uid} className="pulse-card pulse-card-tight flex items-center gap-2 px-3 py-2 text-xs text-ink2" data-testid={`live-friend-${uid}`}>
               <Users className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span className="font-semibold text-ink">{beat.name}</span>
+              {/* String(): a beat is written by another phone (Codex fix-review 12-16 auth #3). */}
+              <span className="font-semibold text-ink">{String(beat.name ?? '')}</span>
               <span className="truncate flex-1">
                 {beat.done
                   ? t('live.done')
