@@ -24,7 +24,8 @@ export const USER_DATA_KEYS = [
   'wv2-equipment-missing-exercises',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
-  // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day.
+  // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day
+  // (synced last-write-wins, firebase.js LWW_SYNC_KEYS).
   'meso-deload-pull',
   // dp_energy_scale_v1 — the effective phase last seen + since when (scale settle window).
   'energy-phase-seen',
@@ -182,6 +183,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'dp-behavior-tuning': 'mutable',
   'dp-gyms': 'mutable',
   'wv2-equipment-missing-exercises': 'mutable',
+  'meso-deload-pull': 'mutable', // the mesocycle's deload pull-forward latch (LWW)
 });
 
 // Returns all currently-stored keys that match a DYNAMIC_KEY_PREFIXES entry

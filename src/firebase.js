@@ -120,6 +120,7 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'dp-behavior-tuning', // dp-behavior-tuning — #59 D107 behavioral-log distillation → per-user tuning (fixed-key object {ratingRirOffset:{offset,n}}); a GLOBAL per-user rating-semantic offset (NOT name-keyed, like dp-pivot-prompts); object-merge sync, learned per-UID, durable across sessions/devices
   'wv2-equipment-missing-exercises', // wv2-equipment-missing-exercises — the user's per-exercise exclusions ("Nu pot face asta" in the library / "Aparat lipsa"): string[] of EN canonical names. Was device-local (founder 2026-10-23: lost on a phone switch, and the exclusions set for his friend's back could not reach his phone); last-write-wins sync (LWW_SYNC_KEYS, sync_exclusions_lww_v1), per-UID, durable
   'dp-gyms', // dp-gyms — per-gym curated equipment stacks ("Sala mea" 2026-07-02): {activeId, gyms:{[id]:{id,name,stacks:{[equipType]:number[]}}}}. Fixed-shape object; ids are gym_<ts> + equipType tokens (Firebase-safe → NOT name-keyed, like dp-pivot-prompts) — except the nested per-gym `equivalents` name map, encoded by _toCloud; last-write-wins sync (LWW_SYNC_KEYS), per-UID, durable across sessions/devices
+  'meso-deload-pull', // meso-deload-pull — dp_deload_pull_latch_v1 {meso, pulled}: this mesocycle's W3 deload pull-forward. Was device-local (Codex fix-review 12-16 prog #3): a second device opened first in W4 had no latch and deloaded again; last-write-wins sync (LWW_SYNC_KEYS), per-UID
 ];
 
 // RTDB key sanitizer — Firebase Realtime Database forbids `. $ # [ ] /` in node
@@ -265,7 +266,7 @@ export const LWW_LEARNED_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-po
 // write-wins too — but a device's list that predates the sync (never stamped) is
 // unioned on the first adopt, not replaced (sync_exclusions_lww_v1, 2026-10-23).
 const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
-export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS]);
+export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull']);
 export const LWW_CLOUD_NODES = Object.freeze(LWW_SYNC_KEYS.map((k) => `_lww_${fbKey(k)}`));
 const LWW_TS_KEY = 'sync-lww-ts';
 // The stamp each key's mirror last reached the cloud with (Codex audit 12-15, sync #6).

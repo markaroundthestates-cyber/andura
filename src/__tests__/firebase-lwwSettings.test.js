@@ -185,6 +185,21 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
     expect(gymEquivalentFor('Converging Chest Press')).toBe('Flat Chest Press Machine');
   });
 
+  it('the deload latch syncs: a second device with last mesocycle\'s latch takes this one (Codex fix-review 12-16 prog #3)', async () => {
+    // The phone decided the W3 pull for mesocycle 1:3; the PC still holds 1:2's latch.
+    _legacyLocal('meso-deload-pull', { meso: '1:2', pulled: false });
+    remote({
+      'meso-deload-pull': { meso: '1:3', pulled: true },
+      '_lww_meso-deload-pull': { ts: T_SERVER, v: { meso: '1:3', pulled: true } },
+    });
+    await syncFromFirebase();
+    expect(DB.get('meso-deload-pull')).toEqual({ meso: '1:3', pulled: true });
+    // And the device that decides it pushes the mirror.
+    DB.set('meso-deload-pull', { meso: '1:4', pulled: false });
+    await syncToFirebase();
+    expect(lastPatch()['_lww_meso-deload-pull']).toEqual({ ts: expect.any(Number), v: { meso: '1:4', pulled: false } });
+  });
+
   it('flag OFF → mirrors ignored and not written (legacy byte-identical)', async () => {
     localStorage.setItem('_devFlags', JSON.stringify({ sync_lww_settings_v1: false }));
     _legacyLocal('phase-override', 'STRENGTH');
