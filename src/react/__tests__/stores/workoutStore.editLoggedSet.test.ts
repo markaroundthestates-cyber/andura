@@ -63,6 +63,16 @@ describe('applySetEditToSummary (pure)', () => {
     expect(ex.peakOneRM).toBeCloseTo(76, 1);
   });
 
+  it('session volumeKg + the meta tonnage follow the corrected set (Codex fix-review 12-16 sync #7)', () => {
+    const s = { ...summaryFixture(), meta: '2 seturi · 20 min · 1 080 kg', volumeKg: 1080 };
+    const out = applySetEditToSummary(s, 'machine-shoulder-press', 0, { kg: 52.5, reps: 10 })!;
+    expect(out.volumeKg).toBe(1005);
+    expect(out.meta).toBe('2 seturi · 20 min · 1 005 kg');
+    // A rating-only fix leaves the totals alone; a summary without volumeKg is not invented one.
+    expect(applySetEditToSummary(s, 'machine-shoulder-press', 0, { kg: 60, reps: 10, rating: 'greu' })!.volumeKg).toBe(1080);
+    expect(applySetEditToSummary(summaryFixture(), 'machine-shoulder-press', 0, { kg: 52.5, reps: 10 })!.volumeKg).toBeUndefined();
+  });
+
   it('unknown exercise / bad set idx / invalid edit → null (safe no-op)', () => {
     const s = summaryFixture();
     expect(applySetEditToSummary(s, 'nope', 0, { kg: 50, reps: 10 })).toBeNull();

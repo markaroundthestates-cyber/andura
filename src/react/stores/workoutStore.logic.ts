@@ -14,6 +14,7 @@ import { learnVolumeLandmarks, saveLearnedVolume, LEARNED_VOLUME_KEY } from '../
 import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../engine/dp/fatigueCurve.js';
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
+import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
 import { markTombstone } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
@@ -574,7 +575,17 @@ export function applySetEditToSummary(
     if (oneRM > peakOneRM) peakOneRM = oneRM;
   }
   const newEx = { ...ex, sets: newSets, totalVolume, peakOneRM: Math.round(peakOneRM * 10) / 10 };
-  return { ...summary, exercises: exercises.map((e, i) => (i === exPos ? newEx : e)) };
+  // The session totals follow the corrected set, so Istoric's tonnage and meta line
+  // stop showing the old load (Codex fix-review 12-16 sync #7).
+  const totals: Partial<LastSessionSummary> = {};
+  if (loadChanged && typeof summary.volumeKg === 'number') {
+    totals.volumeKg = summary.volumeKg - target.kg * target.reps + edit.kg * edit.reps;
+    const oldKg = `${formatKg(summary.volumeKg)} kg`;
+    if (typeof summary.meta === 'string' && summary.meta.endsWith(oldKg)) {
+      totals.meta = `${summary.meta.slice(0, -oldKg.length)}${formatKg(totals.volumeKg)} kg`;
+    }
+  }
+  return { ...summary, ...totals, exercises: exercises.map((e, i) => (i === exPos ? newEx : e)) };
 }
 
 /** Rewrite the durable engine log row for one edited set. Rows are matched by the
