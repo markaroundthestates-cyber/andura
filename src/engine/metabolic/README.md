@@ -45,6 +45,11 @@ will under-predict weight for 1-2 weeks.
 ## Status (pure function `metabolicStatus`)
 
 - **Calibrare**: fewer than 14 days of data or fewer than 6 weigh-ins.
+  Also (summary.ts, 2026-12-16) while the food log cannot carry an estimate:
+  fewer than 14 closed logged days, or the last closed logged day is more than
+  `LOGGING_GAP_DAYS` (14) before today ("food logging paused"). Then there is no
+  B2, no engine and no backtest; the weigh-ins still chart. Today's partial day
+  never starts a new logging stretch.
 - **Provizoriu**: enough data, not (yet) validated.
 - **Validat**: only from verified predictions: at least 4 non-overlapping 14-day
   windows, coverage of the 80% interval within [65%, 95%], and engine MAE lower
@@ -55,6 +60,11 @@ will under-predict weight for 1-2 weeks.
 - **B1**: OLS linear trend over the weigh-ins of the last 28 days, extrapolated.
 - **B2**: maintenance `M = mean logged kcal - rho x slope` over the last 28 days
   (fixed); prediction = regression weight at origin + `sum(I_future - M) / rho`.
+  As the shown estimate (`guardedB2`, 2026-12-16; the formula and the backtest
+  baseline are unchanged) it needs at least 4 weigh-ins spanning at least 14 days
+  in the 28-day window, logged food on at least 70% of the intake window, and a
+  result within 800..6000 logged kcal; otherwise no estimate. An unknown 80%
+  range stays unknown (null), never a zero-width range.
 
 ## Validation protocol (`validate.ts`) — PRE-DECLARED
 
@@ -75,6 +85,12 @@ than the best baseline (`maeEngine <= 0.9 x maeBest`) **and** the 90% bootstrap 
 of the difference lies entirely below 0. Otherwise the conclusion is
 **"ship the simple model"**. With fewer than 2 horizons, the verdict is
 "insufficient data".
+
+**Amendment (2026-12-16).** With fewer than 4 horizons, or a single distinct
+bootstrap block start, there is no CI and the verdict is "insufficient data".
+With 2 horizons and block length 2 every resample was the same series, so the
+"CI" had zero width and could not support a win. This only makes winning harder;
+the win rule itself is unchanged.
 
 Every report keeps two things apart:
 (a) measured weight-prediction error (verifiable on real data), and

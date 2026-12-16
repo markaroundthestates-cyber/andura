@@ -6,7 +6,7 @@ import { fitB2 } from './baselines';
 import type { DayInput } from './model';
 import { DEFAULT_PARAMS, Z80, estimate, predictWeight } from './model';
 import type { MetabolicStatus } from './status';
-import { metabolicStatus } from './status';
+import { STATUS_RULES, metabolicStatus } from './status';
 import type { ValidationReport, Verdict } from './validate';
 import { HORIZON, MIN_HISTORY, validate } from './validate';
 
@@ -55,7 +55,8 @@ export function buildSeries(
   const dates: string[] = [];
   const days: DayInput[] = [];
   if (all.length === 0) return { dates, days };
-  const logStart = loggingStart([...k.keys()].sort());
+  // Only CLOSED days can start a logging stretch: today's partial intake never does.
+  const logStart = loggingStart([...k.keys()].filter((d) => d < todayIso).sort());
   // Keep the last weigh-in from the week before logging began as the starting anchor.
   const anchor = logStart ? [...w.keys()].filter((d) => d < logStart && d >= addDaysIso(logStart, -7)).sort().pop() : undefined;
   const start = anchor ?? logStart ?? (all[0] as string);
@@ -82,6 +83,54 @@ export function loggingStart(sortedKcalDates: readonly string[]): string | null 
   return sortedKcalDates[i] as string;
 }
 
+/** Closed days with logged kcal needed before any metabolic estimate. */
+export const MIN_LOGGED_DAYS = STATUS_RULES.minDays;
+
+/**
+ * Food log behind the estimates:
+ * - 'short': fewer than MIN_LOGGED_DAYS closed logged days in the series (none included);
+ * - 'paused': the last closed logged day is more than LOGGING_GAP_DAYS before today;
+ * - 'ok'.
+ * Anything but 'ok' → no B2, no engine, no backtest, status Calibrare (the weigh-ins
+ * still chart). Today is never a closed day.
+ */
+export type FoodLogState = 'ok' | 'short' | 'paused';
+
+/** B2 guards (Codex review 12-16): the formula is unchanged, only when it may speak. */
+export const B2_RULES = {
+  /** Weigh-ins inside the 28-day weight window. */
+  minWeighIns: 4,
+  /** Days between the first and the last of those weigh-ins. */
+  minSpanDays: 14,
+  /** Share of the intake window days (clipped to the series) with logged kcal. */
+  minFoodCoverage: 0.7,
+  /** Plausible maintenance, logged kcal/day. */
+  minKcal: 800,
+  maxKcal: 6000,
+} as const;
+
+const B2_WINDOW = 28;
+
+/** fitB2 at the origin, or null when its data is too thin or the result implausible. */
+export function guardedB2(days: readonly DayInput[], origin: number): B2Fit | null {
+  const fit = fitB2(days, origin);
+  if (!fit) return null;
+  let first = -1;
+  let last = -1;
+  let n = 0;
+  for (let t = Math.max(0, origin - B2_WINDOW + 1); t <= origin; t++) {
+    if (days[t]?.weight == null) continue;
+    n++;
+    if (first < 0) first = t;
+    last = t;
+  }
+  if (n < B2_RULES.minWeighIns || last - first < B2_RULES.minSpanDays) return null;
+  const windowDays = origin - Math.max(0, origin - B2_WINDOW);
+  if (windowDays <= 0 || fit.loggedDays / windowDays < B2_RULES.minFoodCoverage) return null;
+  if (!(fit.maintenance >= B2_RULES.minKcal && fit.maintenance <= B2_RULES.maxKcal)) return null;
+  return fit;
+}
+
 export function energyBand(kcal: number | null, maintenance: number | null): EnergyBand | null {
   if (kcal === null || maintenance === null || !Number.isFinite(kcal) || !Number.isFinite(maintenance)) return null;
   if (kcal < maintenance - MAINTENANCE_BAND_KCAL) return 'deficit';
@@ -104,7 +153,10 @@ export interface MetabolicSummary {
   dataDays: number;
   weighIns: number;
   status: MetabolicStatus;
-  /** Official estimate (D180). */
+  /** Closed days with logged kcal in the series. */
+  loggedDays: number;
+  foodLog: FoodLogState;
+  /** Official estimate (D180); null unless the food log is 'ok' and the B2 guards pass. */
   b2: B2Fit | null;
   /** Kalman engine, shadow only. */
   engine: EngineShadow | null;
@@ -117,11 +169,22 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
   const origin = days.length - 1;
   let weighIns = 0;
   let dataDays = 0;
-  for (const d of days) {
+  let loggedDays = 0;
+  let lastLogged = -1;
+  days.forEach((d, i) => {
     if (d.weight !== null) weighIns++;
     if (d.weight !== null || d.intake !== null) dataDays++;
+    if (d.intake !== null) {
+      loggedDays++;
+      lastLogged = i;
+    }
+  });
+  const foodLog: FoodLogState =
+    loggedDays > 0 && origin - lastLogged > LOGGING_GAP_DAYS ? 'paused' : loggedDays < MIN_LOGGED_DAYS ? 'short' : 'ok';
+  if (foodLog !== 'ok') {
+    return { series, dataDays, weighIns, status: 'Calibrare', loggedDays, foodLog, b2: null, engine: null, validation: null };
   }
-  const b2 = origin >= 0 ? fitB2(days, origin) : null;
+  const b2 = guardedB2(days, origin);
   let engine: EngineShadow | null = null;
   if (weighIns > 0) {
     const e = estimate(days);
@@ -149,12 +212,12 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
           }
         : null,
   });
-  return { series, dataDays, weighIns, status, b2, engine, validation };
+  return { series, dataDays, weighIns, status, loggedDays, foodLog, b2, engine, validation };
 }
 
 export interface TodayFigures {
-  /** B2 maintenance with its 80% range (null while calibrating); lo = hi = value when the range is unknown. */
-  maintenance: { value: number; lo: number; hi: number } | null;
+  /** B2 maintenance with its 80% range (null while calibrating); lo/hi null when the range is unknown. */
+  maintenance: { value: number; lo: number | null; hi: number | null } | null;
   /** B2 slope over the last 28 days, kg/week (null while calibrating). */
   trendKgWeek: number | null;
   /** Kalman shadow (null while calibrating). */
@@ -176,8 +239,8 @@ export function todayFigures(s: MetabolicSummary): TodayFigures {
       !calibrating && b2 && Number.isFinite(b2.maintenance)
         ? {
             value: b2.maintenance,
-            lo: Number.isFinite(b2.lo80) ? b2.lo80 : b2.maintenance,
-            hi: Number.isFinite(b2.hi80) ? b2.hi80 : b2.maintenance,
+            lo: Number.isFinite(b2.lo80) ? b2.lo80 : null,
+            hi: Number.isFinite(b2.hi80) ? b2.hi80 : null,
           }
         : null,
     trendKgWeek: !calibrating && s.b2 ? s.b2.slope * 7 : null,
@@ -191,8 +254,8 @@ export function todayFigures(s: MetabolicSummary): TodayFigures {
 }
 
 export interface PlanPrediction {
-  /** Weight `horizon` days from today at the planned intake. */
-  b2: { mean: number; lo: number; hi: number } | null;
+  /** Weight `horizon` days from today at the planned intake; lo/hi null when the range is unknown. */
+  b2: { mean: number; lo: number | null; hi: number | null } | null;
   engine: { mean: number; lo80: number; hi80: number } | null;
 }
 
@@ -210,7 +273,7 @@ export function predictPlan(s: MetabolicSummary, plannedKcal: number, horizon: n
     const mean = at(s.b2.maintenance);
     const a = at(s.b2.hi80);
     const b = at(s.b2.lo80);
-    b2 = Number.isFinite(a) && Number.isFinite(b) ? { mean, lo: Math.min(a, b), hi: Math.max(a, b) } : { mean, lo: mean, hi: mean };
+    b2 = Number.isFinite(a) && Number.isFinite(b) ? { mean, lo: Math.min(a, b), hi: Math.max(a, b) } : { mean, lo: null, hi: null };
   }
   let engine: PlanPrediction['engine'] = null;
   if (s.engine && origin >= 0) {

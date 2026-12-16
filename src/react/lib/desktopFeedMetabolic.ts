@@ -16,6 +16,8 @@ import { localKey } from './useSessionsByDate';
 
 export interface DesktopFeedMetabolic {
   v: 1;
+  /** Publisher's local date (YYYY-MM-DD) the figures were computed for; the dashboard computes on it. */
+  refDate: string;
   /** [local date, kg] — 1 decimal, one per date, oldest first. */
   weights: Array<[string, number]>;
   /** [local date, logged kcal] — integer, one per date, oldest first. */
@@ -28,6 +30,8 @@ export interface DesktopFeedMetabolic {
     kcal?: number;
     maintenance?: number;
     status?: MetabolicStatus;
+    /** 'paused' = no closed logged day in the last LOGGING_GAP_DAYS days: estimates suspended (status Calibrare). Omitted otherwise. */
+    foodLog?: 'paused';
     /** B2 80% half-width, logged kcal/day (not while calibrating; omitted when unknown). */
     maintenanceRange?: number;
     /** B2 slope over the last 28 days, kg/week, 2 decimals (not while calibrating). */
@@ -90,7 +94,7 @@ export function buildMetabolicBlock(now: number = Date.now()): DesktopFeedMetabo
   const today = localKey(now);
   const d = new Date(now);
   const first = localKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (SERIES_MAX_DAYS - 1)).getTime());
-  const block: DesktopFeedMetabolic = { v: 1, weights: [], kcal: [] };
+  const block: DesktopFeedMetabolic = { v: 1, refDate: today, weights: [], kcal: [] };
   try {
     block.weights = latestPerDate(
       useProgresStore.getState().weightLog ?? [],
@@ -125,7 +129,8 @@ export function buildMetabolicBlock(now: number = Date.now()): DesktopFeedMetabo
     const f = todayFigures(s);
     if (f.maintenance) {
       todayBlock.maintenance = Math.round(f.maintenance.value);
-      const half = Math.round((f.maintenance.hi - f.maintenance.lo) / 2);
+      const { lo, hi } = f.maintenance;
+      const half = lo !== null && hi !== null ? Math.round((hi - lo) / 2) : 0;
       if (half > 0) todayBlock.maintenanceRange = half;
       const yIso = addDaysIso(today, -1);
       const kcalY = block.kcal.find(([dd]) => dd === yIso)?.[1] ?? null;
@@ -133,6 +138,7 @@ export function buildMetabolicBlock(now: number = Date.now()): DesktopFeedMetabo
       if (kcalY !== null && energyY) block.yesterday = { kcal: kcalY, energy: energyY };
     }
     todayBlock.status = s.status;
+    if (s.foodLog === 'paused') todayBlock.foodLog = 'paused';
     if (f.trendKgWeek !== null && Number.isFinite(f.trendKgWeek)) todayBlock.trendKgWeek = round(f.trendKgWeek, 2);
     if (f.engine && Number.isFinite(f.engine.tdee)) {
       todayBlock.engine = Math.round(f.engine.tdee);

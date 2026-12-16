@@ -146,8 +146,9 @@ export default defineConfig({
           /^\/workbox-/,
           /^\/registerSW\.js$/,
           /^\/firebase-messaging-sw\.js$/,
-          // Metabolic dashboard — its own page, never the app shell.
-          /^\/metabolic(\.html)?$/,
+          // Metabolic dashboard — its own page, never the app shell. Workbox tests
+          // pathname + search, so an optional query string must still match.
+          /^\/metabolic(\.html)?(\?.*)?$/,
         ],
         runtimeCaching: [
           {

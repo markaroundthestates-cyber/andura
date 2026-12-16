@@ -104,3 +104,34 @@ describe('feeds: a publish needs the account to still hold the token (auth #4)',
     expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: withFeed, after: tokenGone, at, vars: { $token: T } })).toBe(true);
   });
 });
+
+describe('feeds: a metabolic block needs users/<uid>/feedMetabolic === true (Codex review 12-16)', () => {
+  const W = rule(['feeds', '$token'], '.write');
+  const T = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
+  const at = ['feeds', T];
+  const owned = { feedOwners: { [T]: V }, users: { [V]: { feedToken: T } } };
+  const on = set(owned, ['users', V, 'feedMetabolic'], true);
+  const feed = { v: 1, ts: 1765900000000 };
+  const withBlock = { ...feed, metabolic: { v: 1, refDate: '2026-12-16', weights: [['2026-12-15', 84.2]], kcal: [] } };
+  const ctx = (before: Tree, after: Tree, uid = V) => ({ uid, email: 'owner@example.com', before, after, at, vars: { $token: T } });
+
+  it('ON: a publish with the block is allowed', () => {
+    expect(allows(W, ctx(on, set(on, at, withBlock)))).toBe(true);
+  });
+
+  it('OFF: a publish carrying the block is refused (late publish / stale device), without it is allowed', () => {
+    expect(allows(W, ctx(owned, set(owned, at, withBlock)))).toBe(false);
+    expect(allows(W, ctx(owned, set(owned, at, feed)))).toBe(true);
+  });
+
+  it('the multipath revoke (consent + block -> null) passes the feed rule', () => {
+    const before = set(on, at, withBlock);
+    const after = set(set(before, ['users', V, 'feedMetabolic'], null), [...at, 'metabolic'], null);
+    expect(allows(W, ctx(before, after))).toBe(true);
+  });
+
+  it('another uid with its own consent cannot write the block into this feed', () => {
+    const both = set(on, ['users', A, 'feedMetabolic'], true);
+    expect(allows(W, ctx(both, set(both, at, withBlock), A))).toBe(false);
+  });
+});

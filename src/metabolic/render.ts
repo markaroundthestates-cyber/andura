@@ -62,7 +62,7 @@ function overview(vm: DashboardVM): HTMLElement {
   const rows: Kid[] = [];
   if (vm.maintenance) {
     const m = vm.maintenance;
-    const half = Math.round((m.hi - m.lo) / 2);
+    const half = m.lo !== null && m.hi !== null ? Math.round((m.hi - m.lo) / 2) : 0;
     rows.push(
       h('div', { class: 'hero' },
         h('span', { class: 'big num', 'data-testid': 'maintenance' }, fmtKcal(m.value)),
@@ -71,13 +71,15 @@ function overview(vm: DashboardVM): HTMLElement {
       h('p', { class: 'sub' }, `Estimated maintenance (B2)${half > 0 ? ` · 80% range: ±${fmtKcal(half)}` : ''}`),
       h('p', { class: 'sub', 'data-testid': 'maintenance-note' }, 'estimate from your recent history, not a target'),
     );
+  } else if (vm.foodLog === 'paused') {
+    rows.push(h('p', { class: 'sub', 'data-testid': 'food-paused' }, 'Food logging paused: no logged day in the last 2 weeks. Estimates resume after 2 weeks of logging again.'));
   } else if (vm.calibration) {
     const need: string[] = [];
-    if (vm.calibration.days > 0) need.push(`${vm.calibration.days} more days with data`);
+    if (vm.calibration.days > 0) need.push(`${vm.calibration.days} more days of logged food`);
     if (vm.calibration.weighIns > 0) need.push(`${vm.calibration.weighIns} more weigh-ins`);
     rows.push(h('p', { class: 'sub', 'data-testid': 'calibration' }, `Calibrating: needs ${need.join(' and ') || 'a few more days'} for the first estimate.`));
   } else {
-    rows.push(h('p', { class: 'sub' }, 'Maintenance cannot be estimated yet (no logged kcal in the last 28 days).'));
+    rows.push(h('p', { class: 'sub' }, 'Maintenance cannot be estimated yet: needs 4+ weigh-ins over 14+ days and food logged on 70% of the last 28 days.'));
   }
   const stats: Kid[] = [];
   if (vm.engine) {
@@ -214,7 +216,9 @@ function lab(vm: DashboardVM): HTMLElement {
       out.append(h('p', { 'data-testid': 'lab-b2' },
         h('span', { class: 'label' }, 'B2 (official): '),
         h('span', { class: 'num value' }, `${fmtNum(p.b2.mean, 1)} kg`),
-        h('span', { class: 'unit' }, ` (${fmtNum(p.b2.lo, 1)} - ${fmtNum(p.b2.hi, 1)}, from the maintenance range)`)));
+        p.b2.lo !== null && p.b2.hi !== null
+          ? h('span', { class: 'unit' }, ` (${fmtNum(p.b2.lo, 1)} - ${fmtNum(p.b2.hi, 1)}, from the maintenance range)`)
+          : null));
     }
     if (p.engine) {
       out.append(h('p', { 'data-testid': 'lab-engine' },

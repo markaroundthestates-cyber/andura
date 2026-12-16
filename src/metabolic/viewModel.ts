@@ -3,8 +3,8 @@
 // official maintenance, the Kalman engine is shown in shadow, the backtest
 // verdict as measured (D180). TDEE/maintenance are in logged kcal.
 
-import type { DatedValue, EnergyBand, MetabolicSummary, PlanPrediction } from '../engine/metabolic/summary';
-import { addDaysIso, buildSeries, energyBand, predictPlan, summarize, todayFigures } from '../engine/metabolic/summary';
+import type { DatedValue, EnergyBand, FoodLogState, MetabolicSummary, PlanPrediction } from '../engine/metabolic/summary';
+import { MIN_LOGGED_DAYS, addDaysIso, buildSeries, energyBand, predictPlan, summarize, todayFigures } from '../engine/metabolic/summary';
 import type { MetabolicStatus } from '../engine/metabolic/status';
 import { STATUS_RULES } from '../engine/metabolic/status';
 import { HORIZON, MIN_HISTORY, WIN_REL } from '../engine/metabolic/validate';
@@ -20,6 +20,8 @@ export interface FeedMetabolicIn {
   weights: DatedValue[];
   kcal: DatedValue[];
   phase: string | null;
+  /** Publisher's local date; all date math uses it (falls back to this browser's local date). */
+  refDate?: string;
 }
 
 export type FeedRead = { kind: 'no-feed' } | { kind: 'no-block' } | { kind: 'ok'; ts: number; m: FeedMetabolicIn };
@@ -44,18 +46,16 @@ function datedList(raw: unknown): DatedValue[] {
 export function readFeed(raw: unknown): FeedRead {
   if (!raw || typeof raw !== 'object') return { kind: 'no-feed' };
   const feed = raw as { ts?: unknown; metabolic?: unknown };
-  const m = feed.metabolic as { weights?: unknown; kcal?: unknown; phase?: unknown } | undefined;
+  const m = feed.metabolic as { weights?: unknown; kcal?: unknown; phase?: unknown; refDate?: unknown } | undefined;
   if (!m || typeof m !== 'object') return { kind: 'no-block' };
   const ts = typeof feed.ts === 'number' && Number.isFinite(feed.ts) ? feed.ts : Date.now();
-  return {
-    kind: 'ok',
-    ts,
-    m: {
-      weights: datedList(m.weights),
-      kcal: datedList(m.kcal),
-      phase: typeof m.phase === 'string' && m.phase.length <= 24 ? m.phase : null,
-    },
+  const out: FeedMetabolicIn = {
+    weights: datedList(m.weights),
+    kcal: datedList(m.kcal),
+    phase: typeof m.phase === 'string' && m.phase.length <= 24 ? m.phase : null,
   };
+  if (typeof m.refDate === 'string' && DATE_RE.test(m.refDate)) out.refDate = m.refDate;
+  return { kind: 'ok', ts, m: out };
 }
 
 export function localIso(ts: number): string {
@@ -64,6 +64,8 @@ export function localIso(ts: number): string {
 }
 
 export interface Range { value: number; lo: number; hi: number }
+/** lo/hi null when the range is unknown (never a fake zero-width range). */
+export interface MaintenanceRange { value: number; lo: number | null; hi: number | null }
 
 export interface ValidationVM {
   horizons: number;
@@ -83,10 +85,12 @@ export interface DashboardVM {
   todayIso: string;
   ts: number;
   status: MetabolicStatus;
-  /** What is still missing for the first estimate (Calibrare only). */
+  /** What is still missing for the first estimate (Calibrare only): days = closed days of logged food. */
   calibration: { days: number; weighIns: number } | null;
+  /** 'paused' = food logging stopped: estimates suspended. */
+  foodLog: FoodLogState;
   /** Official estimate B2 (null while calibrating). */
-  maintenance: Range | null;
+  maintenance: MaintenanceRange | null;
   /** Kalman engine in shadow. */
   engine: Range | null;
   todayKcal: number | null;
@@ -103,11 +107,11 @@ export interface DashboardVM {
 }
 
 export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
-  const todayIso = localIso(ts);
+  const todayIso = m.refDate ?? localIso(ts);
   const summary = summarize(buildSeries(m.weights, m.kcal, todayIso));
   const calibrating = summary.status === 'Calibrare';
   const figures = todayFigures(summary);
-  const maintenance: Range | null = figures.maintenance;
+  const maintenance: MaintenanceRange | null = figures.maintenance;
   const engine: Range | null = figures.engine
     ? { value: figures.engine.tdee, lo: figures.engine.lo80, hi: figures.engine.hi80 }
     : null;
@@ -147,12 +151,13 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
     todayIso,
     ts,
     status: summary.status,
-    calibration: calibrating
+    calibration: calibrating && summary.foodLog !== 'paused'
       ? {
-          days: Math.max(0, STATUS_RULES.minDays - summary.dataDays),
+          days: Math.max(0, STATUS_RULES.minDays - summary.dataDays, MIN_LOGGED_DAYS - summary.loggedDays),
           weighIns: Math.max(0, STATUS_RULES.minWeighIns - summary.weighIns),
         }
       : null,
+    foodLog: summary.foodLog,
     maintenance,
     engine,
     todayKcal,

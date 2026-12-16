@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fitB2, predictB2 } from '../baselines';
 import type { DatedValue } from '../summary';
-import { addDaysIso, buildSeries, energyBand, loggingStart, predictPlan, summarize } from '../summary';
+import type { MetabolicSummary } from '../summary';
+import { B2_RULES, LOGGING_GAP_DAYS, addDaysIso, buildSeries, energyBand, guardedB2, loggingStart, predictPlan, summarize, todayFigures } from '../summary';
 import { synthesize } from './synth';
 
 const TODAY = '2026-12-16';
@@ -115,5 +116,126 @@ describe('loggingStart', () => {
     expect(loggingStart([])).toBeNull();
     const s = buildSeries([['2026-12-01', 80], ['2026-12-10', 79]], [], TODAY);
     expect(s.dates[0]).toBe('2026-12-01');
+  });
+});
+
+/** Daily weigh-ins + daily kcal for `n` closed days ending yesterday, steady cut (synthetic). */
+function steady(n: number, opts: { kcalFrom?: number; kcalTo?: number; weighEvery?: number } = {}): { weights: DatedValue[]; kcal: DatedValue[] } {
+  const weights: DatedValue[] = [];
+  const kcal: DatedValue[] = [];
+  for (let i = n; i >= 0; i--) {
+    const d = addDaysIso(TODAY, -i);
+    const t = n - i;
+    if (t % (opts.weighEvery ?? 2) === 0) weights.push([d, Math.round((88 - 0.06 * t + 0.3 * Math.sin(t * 1.9)) * 10) / 10]);
+    if (i > 0 && i >= (opts.kcalTo ?? 0) && i <= (opts.kcalFrom ?? n)) kcal.push([d, 2100 + ((t * 41) % 160)]);
+  }
+  return { weights, kcal };
+}
+
+describe('food-log gate (Codex review 12-16)', () => {
+  it('no logged intake at all: no engine TDEE, no B2, no backtest; weigh-ins still in the series', () => {
+    const { weights } = steady(80);
+    const s = summarize(buildSeries(weights, [], TODAY));
+    expect(s.foodLog).toBe('short');
+    expect(s.status).toBe('Calibrare');
+    expect(s.engine).toBeNull();
+    expect(s.b2).toBeNull();
+    expect(s.validation).toBeNull();
+    expect(s.weighIns).toBe(weights.length);
+    expect(predictPlan(s, 2000, 28)).toEqual({ b2: null, engine: null });
+    expect(todayFigures(s)).toMatchObject({ maintenance: null, trendKgWeek: null, engine: null, verdict: null, accuracy: null });
+  });
+
+  it('fewer than 14 closed logged days: Calibrare', () => {
+    const { weights, kcal } = steady(60, { kcalFrom: 13 });
+    const s = summarize(buildSeries(weights, kcal, TODAY));
+    expect(s.loggedDays).toBe(13);
+    expect(s.foodLog).toBe('short');
+    expect(s.engine).toBeNull();
+  });
+
+  it('food logging stopped more than LOGGING_GAP_DAYS ago: paused, every estimate suspended', () => {
+    // Logged until 15 days ago, weigh-ins continue to today.
+    const { weights, kcal } = steady(100, { kcalTo: LOGGING_GAP_DAYS + 1 });
+    const s = summarize(buildSeries(weights, kcal, TODAY));
+    expect(s.foodLog).toBe('paused');
+    expect(s.status).toBe('Calibrare');
+    expect(s.b2).toBeNull();
+    expect(s.engine).toBeNull();
+    expect(s.validation).toBeNull();
+    // Exactly LOGGING_GAP_DAYS ago is still inside the stretch.
+    const ok = steady(100, { kcalTo: LOGGING_GAP_DAYS });
+    expect(summarize(buildSeries(ok.weights, ok.kcal, TODAY)).foodLog).toBe('ok');
+  });
+
+  it("today's partial intake never starts a new stretch (nor ends a pause)", () => {
+    const { weights, kcal } = steady(100, { kcalTo: 40 });
+    const before = buildSeries(weights, kcal, TODAY);
+    const withToday = buildSeries(weights, [...kcal, [TODAY, 900]], TODAY);
+    expect(withToday.dates[0]).toBe(before.dates[0]);
+    expect(summarize(withToday).foodLog).toBe('paused');
+    // Tomorrow the day is closed: a new stretch starts there, still too short for numbers.
+    const tomorrow = addDaysIso(TODAY, 1);
+    const next = buildSeries(weights, [...kcal, [TODAY, 1900]], tomorrow);
+    expect((next.dates[0] ?? '') >= addDaysIso(TODAY, -7)).toBe(true);
+    expect(summarize(next).foodLog).toBe('short');
+  });
+});
+
+describe('B2 guards (Codex review 12-16)', () => {
+  it('a steady daily logger passes', () => {
+    const { weights, kcal } = steady(60);
+    const s = summarize(buildSeries(weights, kcal, TODAY));
+    expect(s.foodLog).toBe('ok');
+    expect(s.b2).not.toBeNull();
+    expect(s.b2!.maintenance).toBeGreaterThan(B2_RULES.minKcal);
+  });
+
+  it('only two recent weigh-ins (80 → 81 on consecutive days) after a long history: no B2', () => {
+    const { kcal } = steady(90);
+    const weights: DatedValue[] = steady(90).weights.filter(([d]) => d < addDaysIso(TODAY, -40));
+    weights.push([addDaysIso(TODAY, -2), 80], [addDaysIso(TODAY, -1), 81]);
+    const s = summarize(buildSeries(weights, kcal, TODAY));
+    expect(s.weighIns).toBeGreaterThanOrEqual(6);
+    expect(s.b2).toBeNull();
+    expect(todayFigures(s).maintenance).toBeNull();
+    expect(todayFigures(s).trendKgWeek).toBeNull();
+    expect(predictPlan(s, 2000, 28).b2).toBeNull();
+  });
+
+  it('4 weigh-ins spanning under 14 days: no B2', () => {
+    const { kcal } = steady(60);
+    const weights: DatedValue[] = [-12, -8, -4, -1].map((o) => [addDaysIso(TODAY, o), 85 + o * 0.01]);
+    const series = buildSeries([...steady(60).weights.filter(([d]) => d < addDaysIso(TODAY, -30)), ...weights], kcal, TODAY);
+    expect(guardedB2(series.days, series.days.length - 1)).toBeNull();
+  });
+
+  it('food logged on under 70% of the window: no B2', () => {
+    const { weights, kcal } = steady(60);
+    const sparse = kcal.filter(([d]) => d < addDaysIso(TODAY, -28) || Number(d.slice(8)) % 2 === 0);
+    const series = buildSeries(weights, sparse, TODAY);
+    expect(guardedB2(series.days, series.days.length - 1)).toBeNull();
+  });
+
+  it('implausible maintenance (fast weight gain on 2,000 kcal → negative M): no B2', () => {
+    const { kcal } = steady(60);
+    const weights: DatedValue[] = [];
+    for (let i = 27; i >= 0; i -= 3) weights.push([addDaysIso(TODAY, -i), 80 + (27 - i) * 0.4]);
+    const series = buildSeries(weights, kcal, TODAY);
+    const days = series.days;
+    expect(guardedB2(days, days.length - 1)).toBeNull();
+  });
+
+  it('an unknown B2 range stays null, never a zero-width range', () => {
+    const { weights, kcal } = steady(60);
+    const s = summarize(buildSeries(weights, kcal, TODAY));
+    const unknown: MetabolicSummary = { ...s, b2: { ...s.b2!, lo80: Number.NaN, hi80: Number.NaN } };
+    const m = todayFigures(unknown).maintenance!;
+    expect(m.value).toBe(s.b2!.maintenance);
+    expect(m.lo).toBeNull();
+    expect(m.hi).toBeNull();
+    const p = predictPlan(unknown, 2000, 28).b2!;
+    expect(p.lo).toBeNull();
+    expect(p.hi).toBeNull();
   });
 });

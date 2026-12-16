@@ -1,11 +1,11 @@
 // Metabolic dashboard (metabolic.html, D178/D180): view model from synthetic
 // feeds + render smoke in jsdom + the token/GET loader. Synthetic values only.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DatedValue } from '../../engine/metabolic/summary';
 import { addDaysIso, buildSeries, energyBand, summarize } from '../../engine/metabolic/summary';
 import { buildDashboard, fmtDayMonth, fmtKcal, fmtNum, fmtSigned, labPrediction, parseToken, readFeed } from '../viewModel';
 import { render, timelineSvg } from '../render';
-import { loadState } from '../main';
+import { createTick, loadState } from '../main';
 
 const TOKEN = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
 const DB = 'https://fittracker-c34e8-default-rtdb.example.app';
@@ -170,7 +170,7 @@ describe('render (jsdom smoke)', () => {
     const r = readFeed(feedJson(6));
     if (r.kind !== 'ok') throw new Error('feed');
     render(root, { kind: 'ok', vm: buildDashboard(r.ts, r.m) });
-    expect(root.querySelector('[data-testid="calibration"]')?.textContent).toBe('Calibrating: needs 9 more days with data and 2 more weigh-ins for the first estimate.');
+    expect(root.querySelector('[data-testid="calibration"]')?.textContent).toBe('Calibrating: needs 9 more days of logged food and 2 more weigh-ins for the first estimate.');
     expect(root.querySelector('[data-testid="status"]')?.textContent).toBe('CALIBRATING');
     expect(root.querySelector('[data-testid="maintenance"]')).toBeNull();
   });
@@ -200,5 +200,110 @@ describe('loadState', () => {
     expect(await loadState(`#${TOKEN}`, DB, nul as unknown as typeof fetch)).toEqual({ kind: 'no-feed' });
     const bare = vi.fn(async () => ({ ok: true, json: async () => ({ v: 1, ts: TS }) }) as Response);
     expect(await loadState(`#${TOKEN}`, DB, bare as unknown as typeof fetch)).toEqual({ kind: 'no-block' });
+  });
+});
+
+describe('refDate: the publisher day, in any time zone (Codex review 12-16)', () => {
+  const tz0 = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = tz0;
+  });
+
+  it('the same publication gives the same figures in two time zones', () => {
+    // Published at 23:30 in Bucharest on Dec 16 = 21:30Z: Dec 16 in New York, Dec 17 in Tokyo.
+    const ts = Date.UTC(2026, 11, 16, 21, 30);
+    const { weights, kcal } = synthFeed(120);
+    const raw = { v: 1, ts, metabolic: { v: 1, refDate: TODAY, weights, kcal, phase: 'CUT' } };
+    const run = (tz: string) => {
+      process.env.TZ = tz;
+      const r = readFeed(raw);
+      if (r.kind !== 'ok') throw new Error('feed');
+      const vm = buildDashboard(r.ts, r.m);
+      return { todayIso: vm.todayIso, m: vm.maintenance, y: vm.yesterday, t: vm.trendKgWeek, k: vm.todayKcal, e: vm.engine };
+    };
+    const ny = run('America/New_York');
+    const tokyo = run('Asia/Tokyo');
+    expect(ny.todayIso).toBe(TODAY);
+    expect(tokyo).toEqual(ny);
+    expect(tokyo.k).toBe(1720);
+    // Without refDate the browser's own day is used (Tokyo is already on Dec 17).
+    process.env.TZ = 'Asia/Tokyo';
+    const r = readFeed({ ...raw, metabolic: { ...raw.metabolic, refDate: undefined } });
+    if (r.kind !== 'ok') throw new Error('feed');
+    expect(buildDashboard(r.ts, r.m).todayIso).toBe('2026-12-17');
+  });
+
+  it('a junk refDate is ignored', () => {
+    const r = readFeed({ v: 1, ts: TS, metabolic: { v: 1, refDate: '16/12/2026', weights: [], kcal: [] } });
+    if (r.kind !== 'ok') throw new Error('feed');
+    expect(r.m.refDate).toBeUndefined();
+  });
+});
+
+describe('food log paused (Codex review 12-16)', () => {
+  it('weigh-ins continue, food logging stopped: no numbers, a paused message, the chart stays', () => {
+    const { weights, kcal } = synthFeed(120);
+    const old = kcal.filter(([d]) => d < addDaysIso(TODAY, -20));
+    const vm = buildDashboard(TS, { refDate: TODAY, weights, kcal: old, phase: null });
+    expect(vm.foodLog).toBe('paused');
+    expect(vm.status).toBe('Calibrare');
+    expect(vm.maintenance).toBeNull();
+    expect(vm.engine).toBeNull();
+    expect(vm.validation).toBeNull();
+    expect(vm.calibration).toBeNull();
+    expect(labPrediction(vm, 2000, 28)).toEqual({ b2: null, engine: null });
+    const root = document.createElement('div');
+    render(root, { kind: 'ok', vm });
+    expect(root.querySelector('[data-testid="food-paused"]')?.textContent).toContain('Food logging paused');
+    expect(root.querySelectorAll('svg circle').length).toBeGreaterThan(0);
+  });
+});
+
+describe('token switch (Codex review 12-16)', () => {
+  const OTHER = 'aa'.repeat(16);
+  const okFeed = (n: number) => ({ ok: true, json: async () => feedJson(n) }) as Response;
+
+  it('a failed load of token B never shows token A as stale', async () => {
+    const root = document.createElement('div');
+    let fail = false;
+    const fetchFn = vi.fn(async () => {
+      if (fail) throw new TypeError('Failed to fetch');
+      return okFeed(60);
+    });
+    const tick = createTick(root, DB, fetchFn as unknown as typeof fetch);
+    location.hash = `#${TOKEN}`;
+    await tick();
+    expect(root.querySelector('[data-testid="status"]')).not.toBeNull();
+    location.hash = `#${OTHER}`;
+    fail = true;
+    await tick();
+    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('Could not read the feed');
+    expect(root.textContent).not.toContain('stale data');
+    // Same token, failed refresh after a good one → stale view of THAT token.
+    fail = false;
+    await tick();
+    fail = true;
+    await tick();
+    expect(root.textContent).toContain('stale data');
+    location.hash = '';
+  });
+
+  it('a late response for token A cannot overwrite token B', async () => {
+    const root = document.createElement('div');
+    let releaseA: (r: Response) => void = () => {};
+    const fetchFn = vi.fn((url: string) =>
+      url.includes(TOKEN) ? new Promise<Response>((res) => { releaseA = res; }) : Promise.resolve({ ok: true, json: async () => null } as Response),
+    );
+    const tick = createTick(root, DB, fetchFn as unknown as typeof fetch);
+    location.hash = `#${TOKEN}`;
+    const a = tick();
+    location.hash = `#${OTHER}`;
+    await tick();
+    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('The feed does not exist');
+    releaseA(okFeed(60));
+    await a;
+    expect(root.querySelector('[data-testid="status"]')).toBeNull();
+    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('The feed does not exist');
+    location.hash = '';
   });
 });

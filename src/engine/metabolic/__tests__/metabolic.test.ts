@@ -174,4 +174,18 @@ describe('metabolic validation harness', () => {
     expect(a?.[1] ?? 0).toBeGreaterThan(m);
     expect(blockBootstrapCI90([0.1], 42)).toBeNull();
   });
+
+  it('two contradicting horizons: no CI, "insufficient data" (amendment 2026-12-16)', () => {
+    // n = 2, block 2 → one block start: every resample was [-0.5, 0.1], CI [-0.2, -0.2].
+    expect(blockBootstrapCI90([-0.5, 0.1], 1216)).toBeNull();
+    expect(blockBootstrapCI90([-0.5, 0.1, -0.4], 1216)).toBeNull();
+    expect(blockBootstrapCI90([-0.5, 0.1, -0.4, -0.3], 1216)).not.toBeNull();
+    expect(blockBootstrapCI90([-0.5, 0.1, -0.4, -0.3], 1216, 4)).toBeNull(); // block = n → one start
+    // 59 days → 2 horizons (origins 28, 42): never a verdict.
+    const s = synthesize({ seed: 3, days: 59, tdee: () => 2780 });
+    const r = validate(s.days);
+    expect(r.horizons).toHaveLength(2);
+    expect(r.ci90).toBeNull();
+    expect(r.verdict).toBe('insufficient data');
+  });
 });

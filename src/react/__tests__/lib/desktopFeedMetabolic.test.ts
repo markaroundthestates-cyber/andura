@@ -80,12 +80,33 @@ function okJson(body: unknown) {
   return { ok: true, json: async () => body } as Response;
 }
 
-/** RTDB emulation: users/<uid>/feedMetabolic + feeds/<token>. */
-function emulatedDb(serverOn: boolean | null) {
-  const db: { metabolic: boolean | null; feed: Record<string, unknown> | null } = { metabolic: serverOn, feed: null };
+/**
+ * RTDB emulation: users/<uid>/feedMetabolic + feeds/<token>, the root multi-path
+ * PATCH, and the feeds rule "a metabolic block needs feedMetabolic === true".
+ */
+function emulatedDb(serverOn: boolean | null, opts: { failGet?: boolean; failPatch?: number } = {}) {
+  const db: { metabolic: boolean | null; feed: Record<string, unknown> | null; patches: number } = { metabolic: serverOn, feed: null, patches: 0 };
+  let failPatch = opts.failPatch ?? 0;
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (u, init) => {
     const path = String(u).replace(`${DB_URL}/`, '').split('.json')[0];
     const method = (init as RequestInit).method;
+    if (path === '' && method === 'PATCH') {
+      db.patches++;
+      if (failPatch > 0) {
+        failPatch--;
+        throw new TypeError('Failed to fetch');
+      }
+      const body = JSON.parse((init as RequestInit).body as string) as Record<string, unknown>;
+      expect(body).toEqual({ [`users/${UID}/feedMetabolic`]: null, [`feeds/${TOKEN}/metabolic`]: null });
+      db.metabolic = null;
+      if (db.feed) delete db.feed.metabolic;
+      return okJson(null);
+    }
+    if (path === `users/${UID}/feedMetabolic` && method === 'GET' && opts.failGet) return { ok: false, status: 503, json: async () => null } as Response;
+    if (path === `feeds/${TOKEN}` && method === 'PUT') {
+      const next = JSON.parse((init as RequestInit).body as string) as Record<string, unknown>;
+      if ('metabolic' in next && db.metabolic !== true) return { ok: false, status: 401, json: async () => null } as Response;
+    }
     if (path === `users/${UID}/feedMetabolic`) {
       if (method === 'GET') return okJson(db.metabolic);
       db.metabolic = method === 'DELETE' ? null : JSON.parse((init as RequestInit).body as string);
@@ -168,7 +189,8 @@ describe('metabolic block — ON', () => {
     expect(m.today?.engine).toBe(Math.round(vm.engine!.value));
     expect(vm.validation).not.toBeNull();
     expect(m.today?.engineVerdict).toBe(vm.validation!.verdict);
-    expect(m.today?.maintenanceRange).toBe(Math.round((vm.maintenance!.hi - vm.maintenance!.lo) / 2));
+    expect(m.today?.maintenanceRange).toBe(Math.round((vm.maintenance!.hi! - vm.maintenance!.lo!) / 2));
+    expect(m.refDate).toBe(TODAY);
     expect(m.today!.maintenanceRange!).toBeGreaterThan(0);
     expect(m.today?.engineRange).toBe(Math.round((vm.engine!.hi - vm.engine!.lo) / 2));
     const v = vm.validation!;
@@ -295,5 +317,55 @@ describe('metabolic opt-in — publish', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     expect(await setFeedMetabolic(true)).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('metabolic opt-in — consent failures (Codex review 12-16)', () => {
+  it('a failed consent read never falls back to a cached ON', async () => {
+    seedSignedIn();
+    seedHistory();
+    cacheMetabolicOn();
+    const { db } = emulatedDb(true, { failGet: true });
+    expect(await publishDesktopFeed()).toBe(true);
+    expect('metabolic' in (db.feed as object)).toBe(false);
+  });
+
+  it('OFF is ONE root multi-path PATCH of consent + public block', async () => {
+    seedSignedIn();
+    seedHistory();
+    const { db, fetchSpy } = emulatedDb(true);
+    await publishDesktopFeed();
+    expect((db.feed as { metabolic?: unknown }).metabolic).toBeDefined();
+    fetchSpy.mockClear();
+    expect(await setFeedMetabolic(false)).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(String(url)).toBe(`${DB_URL}/.json?auth=id-token-abc`);
+    expect((init as RequestInit).method).toBe('PATCH');
+    expect(db.metabolic).toBeNull();
+    expect('metabolic' in (db.feed as object)).toBe(false);
+    expect(localStorage.getItem('andura-desktop-feed-metabolic-revoke')).toBeNull();
+  });
+
+  it('a failed OFF is remembered, never re-publishes the block, and is retried on the next publish', async () => {
+    seedSignedIn();
+    seedHistory();
+    cacheMetabolicOn();
+    const { db } = emulatedDb(true, { failPatch: 2 });
+    db.feed = { v: 1, ts: 1, metabolic: { v: 1, weights: [['2026-12-01', 84]] } };
+    expect(await setFeedMetabolic(false)).toBe(false);
+    expect(isFeedMetabolicOn()).toBe(false);
+    expect(localStorage.getItem('andura-desktop-feed-metabolic-revoke')).not.toBeNull();
+    // Retry fails again: the publish still goes out WITHOUT the block (server consent still true).
+    expect(await publishDesktopFeed()).toBe(true);
+    expect(db.patches).toBe(2);
+    expect('metabolic' in (db.feed as object)).toBe(false);
+    expect(db.metabolic).toBe(true);
+    // Next publish: the revoke lands, the flag clears.
+    expect(await publishDesktopFeed()).toBe(true);
+    expect(db.patches).toBe(3);
+    expect(db.metabolic).toBeNull();
+    expect(localStorage.getItem('andura-desktop-feed-metabolic-revoke')).toBeNull();
+    expect('metabolic' in (db.feed as object)).toBe(false);
   });
 });

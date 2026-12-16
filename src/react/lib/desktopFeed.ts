@@ -85,6 +85,7 @@ export interface DesktopFeed {
 const CACHE_KEY = 'andura-desktop-feed'; // {uid, token} — local cache, never synced
 const LAUNCH_TS_KEY = 'andura-desktop-feed-launch-ts';
 const METABOLIC_KEY = 'andura-desktop-feed-metabolic'; // {uid, on} — cache of users/<uid>/feedMetabolic
+const REVOKE_KEY = 'andura-desktop-feed-metabolic-revoke'; // {uid, token} — an OFF that did not land yet
 export const FEED_LAUNCH_THROTTLE_MS = 60 * 60_000;
 export const FEED_NUTRITION_DEBOUNCE_MS = 5_000;
 const COACH_LINES_MAX = 4;
@@ -169,7 +170,7 @@ async function authedUrl(path: string): Promise<string | null> {
   return `${FIREBASE_URL}/${path}.json?auth=${encodeURIComponent(idToken)}`;
 }
 
-async function rtdb(path: string, method: 'GET' | 'PUT' | 'DELETE', body?: unknown): Promise<Response | null> {
+async function rtdb(path: string, method: 'GET' | 'PUT' | 'PATCH' | 'DELETE', body?: unknown): Promise<Response | null> {
   const url = await authedUrl(path);
   if (!url) return null;
   return fetch(url, {
@@ -257,34 +258,85 @@ export async function disableDesktopFeed(): Promise<boolean> {
   }
 }
 
+function readPendingRevoke(): string | null {
+  try {
+    const uid = currentUid();
+    if (!uid) return null;
+    const raw = JSON.parse(localStorage.getItem(REVOKE_KEY) ?? 'null') as { uid?: unknown; token?: unknown } | null;
+    return raw && raw.uid === uid && typeof raw.token === 'string' && TOKEN_RE.test(raw.token) ? raw.token : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingRevoke(token: string | null): void {
+  try {
+    const uid = currentUid();
+    if (token && uid) localStorage.setItem(REVOKE_KEY, JSON.stringify({ uid, token }));
+    else localStorage.removeItem(REVOKE_KEY);
+  } catch {
+    // storage unavailable
+  }
+}
+
+/**
+ * Revoke the metabolic opt-in in ONE atomic multi-path update (root PATCH): the
+ * consent and the public block go together, so there is never a window where the
+ * consent is gone but the weight log is still public (or the other way round). From
+ * then on the rules refuse any feed write that carries a metabolic block, a racing
+ * publish started while ON included. On failure the OFF is remembered and retried on
+ * the next publish / launch. Returns whether it landed.
+ */
+async function revokeMetabolic(userPath: string, token: string): Promise<boolean> {
+  writePendingRevoke(token);
+  try {
+    const res = await rtdb('', 'PATCH', { [`${userPath}/feedMetabolic`]: null, [`feeds/${token}/metabolic`]: null });
+    if (!res || !res.ok) return false;
+  } catch {
+    return false;
+  }
+  writePendingRevoke(null);
+  return true;
+}
+
 /**
  * Turn the metabolic block on/off: stored at users/<uid>/feedMetabolic (every device
- * reads it before publishing), then re-published so OFF removes the block from the
- * public feed right away. Returns false when the setting or the publish did not land.
+ * reads it before publishing). ON: write the consent, then publish the block. OFF:
+ * one atomic revoke of consent + public block (revokeMetabolic). Returns false when
+ * it did not land; a failed OFF stays OFF on this device and is retried.
  */
 export async function setFeedMetabolic(on: boolean): Promise<boolean> {
   try {
     const userPath = getUserPath();
-    if (!userPath || !readCachedToken()) return false;
-    const res = on ? await rtdb(`${userPath}/feedMetabolic`, 'PUT', true) : await rtdb(`${userPath}/feedMetabolic`, 'DELETE');
+    const token = readCachedToken();
+    if (!userPath || !token) return false;
+    if (!on) {
+      writeMetabolicCache(false);
+      return await revokeMetabolic(userPath, token);
+    }
+    const res = await rtdb(`${userPath}/feedMetabolic`, 'PUT', true);
     if (!res || !res.ok) return false;
-    writeMetabolicCache(on);
+    writePendingRevoke(null);
+    writeMetabolicCache(true);
     return await publishDesktopFeed();
   } catch {
     return false;
   }
 }
 
-/** Server value of the opt-in, refreshed into the cache; the cache on a failed read. */
+/**
+ * Server value of the opt-in, refreshed into the cache. A failed read counts as OFF:
+ * a cached ON must never re-publish the weight log after OFF on another device.
+ */
 async function refreshMetabolicFromServer(userPath: string): Promise<boolean> {
   try {
     const res = await rtdb(`${userPath}/feedMetabolic`, 'GET');
-    if (!res || !res.ok) return isFeedMetabolicOn();
+    if (!res || !res.ok) return false;
     const on = (await res.json()) === true;
     writeMetabolicCache(on);
     return on;
   } catch {
-    return isFeedMetabolicOn();
+    return false;
   }
 }
 
@@ -504,9 +556,13 @@ export async function publishDesktopFeed(): Promise<boolean> {
     if (!getUserPath()) return false;
     const token = readCachedToken();
     if (!token) return false;
+    const userPath = getUserPath() as string;
+    // An OFF that did not land is retried first; until it lands, no metabolic block.
+    const pending = readPendingRevoke();
+    if (pending) await revokeMetabolic(userPath, token);
     // Read the opt-in from the account every time: OFF on another device must stop
     // this one from publishing the weight log.
-    const metabolic = await refreshMetabolicFromServer(getUserPath() as string);
+    const metabolic = pending ? false : await refreshMetabolicFromServer(userPath);
     const feed = await buildDesktopFeed(Date.now(), metabolic);
     const res = await rtdb(`feeds/${token}`, 'PUT', feed);
     return !!res && res.ok;

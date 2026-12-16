@@ -47,7 +47,7 @@
     "feeds": {
       "$token": {
         ".read": true,
-        ".write": "auth != null && root.child('feedOwners').child($token).val() === auth.uid && (!newData.exists() || root.child('users').child(auth.uid).child('feedToken').val() === $token)"
+        ".write": "auth != null && root.child('feedOwners').child($token).val() === auth.uid && (!newData.exists() || root.child('users').child(auth.uid).child('feedToken').val() === $token) && (!newData.child('metabolic').exists() || root.child('users').child(auth.uid).child('feedMetabolic').val() === true)"
       }
     },
     "feedOwners": {

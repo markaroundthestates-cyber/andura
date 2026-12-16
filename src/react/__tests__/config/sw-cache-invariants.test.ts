@@ -63,6 +63,26 @@ describe('vite.config workbox — stale-chunk 404 guard (§SW-STALE-404)', () =>
     expect(deny).toMatch(/registerSW\\\.js/);
   });
 
+  it('denies the metabolic dashboard with or without a query string (Workbox tests pathname + search)', () => {
+    const denyMatch = workboxBlock.match(/navigateFallbackDenylist:\s*\[([\s\S]*?)\]/);
+    const deny = denyMatch?.[1] ?? '';
+    // Every regex literal on its own line inside the denylist.
+    const patterns = [...deny.matchAll(/^\s*\/(\^.*)\/([a-z]*),?\s*$/gm)].map((m) => new RegExp(m[1]!, m[2]));
+    expect(patterns.length).toBeGreaterThanOrEqual(6);
+    const denied = (u: string) => {
+      const url = new URL(u, 'https://andura.app');
+      return patterns.some((re) => re.test(url.pathname + url.search));
+    };
+    expect(denied('/metabolic.html')).toBe(true);
+    expect(denied('/metabolic')).toBe(true);
+    expect(denied('/metabolic.html?source=desktop#3f9a1c7e5b2d48a0c6e1f7b39d2a5e84')).toBe(true);
+    expect(denied('/metabolic?x=1')).toBe(true);
+    // App routes still get the SPA shell.
+    expect(denied('/antrenor')).toBe(false);
+    expect(denied('/metabolicx')).toBe(false);
+    expect(denied('/?metabolic.html')).toBe(false);
+  });
+
   it('scopes the /assets runtime cache to ONLY the two globIgnored chunks', () => {
     // The runtime StaleWhileRevalidate route must NOT match every /assets/*.js
     // (that double-stored precached chunks -> stale 404). It must target only

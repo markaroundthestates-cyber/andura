@@ -9,6 +9,8 @@ export const MIN_HISTORY = 28;
 export const WIN_REL = 0.9;
 export const BOOT_BLOCK = 2;
 export const BOOT_RESAMPLES = 4000;
+/** Fewest horizons for a bootstrap CI (protocol amendment 2026-12-16, README). */
+export const MIN_BOOT_HORIZONS = 4;
 
 export interface HorizonResult {
   origin: number;
@@ -32,7 +34,7 @@ export interface ValidationReport {
   bestBaseline: 'B1' | 'B2';
   /** Mean per-horizon difference engine - best baseline (kg; negative = engine better). */
   meanDiff: number;
-  /** 90% moving-block bootstrap CI of meanDiff; null with < 2 horizons. */
+  /** 90% moving-block bootstrap CI of meanDiff; null with < 4 horizons or a single block start. */
   ci90: [number, number] | null;
   verdict: Verdict;
 }
@@ -52,7 +54,11 @@ function quantile(sorted: readonly number[], q: number): number {
   return a + (b - a) * (pos - lo);
 }
 
-/** Moving-block bootstrap of the mean; returns the [5%, 95%] percentile CI. */
+/**
+ * Moving-block bootstrap of the mean; returns the [5%, 95%] percentile CI.
+ * Null with fewer than MIN_BOOT_HORIZONS values or a single distinct block start:
+ * every resample would be the same series, a zero-width CI that proves nothing.
+ */
 export function blockBootstrapCI90(
   values: readonly number[],
   seed = 1216,
@@ -60,9 +66,10 @@ export function blockBootstrapCI90(
   resamples = BOOT_RESAMPLES,
 ): [number, number] | null {
   const n = values.length;
-  if (n < 2) return null;
+  if (n < MIN_BOOT_HORIZONS) return null;
   const L = Math.min(block, n);
   const starts = n - L + 1;
+  if (starts <= 1) return null;
   const rng = createRng(seed);
   const means: number[] = [];
   for (let r = 0; r < resamples; r++) {
