@@ -57,12 +57,11 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
           PLAYWRIGHT_AUTH_TEST_UID: ${{ secrets.PLAYWRIGHT_AUTH_TEST_UID }}
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
           MISSING=""
           for s in ANTHROPIC_API_KEY BROWSERBASE_API_KEY BROWSERBASE_PROJECT_ID \
                    CHECKLY_API_KEY CHECKLY_ACCOUNT_ID FIREBASE_SERVICE_ACCOUNT \
-                   LHCI_GITHUB_APP_TOKEN PLAYWRIGHT_AUTH_TEST_UID SNYK_TOKEN; do
+                   LHCI_GITHUB_APP_TOKEN PLAYWRIGHT_AUTH_TEST_UID; do
             eval "VAL=\${$s:-}"
             if [ -z "$VAL" ]; then
               MISSING="$MISSING $s"
@@ -201,24 +200,6 @@ jobs:
             exit 1
           fi
           echo "✅ Browserbase HTTP 200"
-
-      - name: '§5.4 Snyk API connectivity'
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        run: |
-          if [ -z "$SNYK_TOKEN" ]; then
-            echo "⚠️ SNYK_TOKEN not set — skipping"
-            exit 0
-          fi
-          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
-            -H "Authorization: token $SNYK_TOKEN" \
-            "https://api.snyk.io/rest/orgs?version=2024-10-15")
-          echo "Snyk GET /rest/orgs: HTTP $STATUS"
-          if [ "$STATUS" != "200" ]; then
-            echo "::error::Snyk API HTTP $STATUS (expected 200)"
-            exit 1
-          fi
-          echo "✅ Snyk HTTP 200"
 
       - name: '§6 Firebase SA JSON valid + project_id check'
         env:

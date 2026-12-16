@@ -131,19 +131,8 @@ jobs:
       - name: NPM security audit (high/critical)
         run: npm audit --production --audit-level=high
 
-      # Track 7 §7.4 + §7.6-activate — Snyk vulnerability scan.
-      # SNYK_TOKEN uploaded by Daniel + verified GREEN per SETUP_VERIFICATION.md.
-      # Step-level `if: secrets.X` invalid pattern în GitHub Actions —
-      # removed. Action self-fails dacă token missing (which it isn't post setup).
-      # continue-on-error preserved — Snyk findings noisy + Daniel triages PR-side.
-      # Runs the npm CLI instead of the Docker container action: a container action
-      # pulls its image at job setup, before continue-on-error applies, so a Docker
-      # Hub outage (2026-12-16: snyk/snyk:node pull unauthorized) failed the whole job.
-      - name: Snyk security scan
-        run: npx --yes snyk@1 test
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        continue-on-error: true
+      # Snyk removed 2026-12-17 (Daniel): token dead (401), the scan was advisory and
+      # redundant with the npm audit hard gate above + Dependabot.
 
   e2e-smoke:
     name: E2E Smoke Tests

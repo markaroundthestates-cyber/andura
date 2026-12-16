@@ -9,7 +9,6 @@
 #      export CHECKLY_API_KEY="cu_..."
 #      export CHECKLY_ACCOUNT_ID="..."
 #      export BROWSERBASE_API_KEY="bb_live_..."
-#      export SNYK_TOKEN="..."
 #      export FIREBASE_SA_PATH="/path/to/firebase-service-account.json"
 #   4. bash scripts/verify-track-7-setup.sh > setup-verify.log 2>&1
 #   5. Paste content of setup-verify.log to CC chat OR commit la 📤_outbox/SETUP_VERIFICATION.md
@@ -32,7 +31,6 @@ EXPECTED_SECRETS=(
   "FIREBASE_SERVICE_ACCOUNT"
   "LHCI_GITHUB_APP_TOKEN"
   "PLAYWRIGHT_AUTH_TEST_UID"
-  "SNYK_TOKEN"
 )
 EXPECTED_LABELS=(
   "exploration-anomaly"
@@ -206,13 +204,6 @@ else
     FAILED=$((FAILED + 1))
   fi
 
-  # Snyk — GET orgs
-  if [ -n "${SNYK_TOKEN:-}" ]; then
-    smoke_api "Snyk" "https://api.snyk.io/rest/orgs?version=2024-10-15" "Authorization: token $SNYK_TOKEN"
-  else
-    echo "❌ Snyk: SNYK_TOKEN env var not set"
-    FAILED=$((FAILED + 1))
-  fi
 fi
 
 # ───────────────────────────────────────────────────────────────────────────
