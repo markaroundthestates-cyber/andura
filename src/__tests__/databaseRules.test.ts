@@ -1,0 +1,106 @@
+// Codex fix-review 12-16 auth #1 / #3 / #4 — the REAL rule strings from
+// database.rules.json, evaluated as JS against snapshots (there is no RTDB emulator
+// here: no Java). The rule language used by these nodes (===, &&, ||, child/val/
+// exists/isString/hasChildren, string length) means the same in JS. Emails below
+// carry ONE dot: RTDB's replace() swaps every '.', JS's only the first.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+type Tree = Record<string, unknown>;
+const RULES = JSON.parse(readFileSync(resolve(__dirname, '../../database.rules.json'), 'utf8')) as { rules: Tree };
+
+class Snap {
+  constructor(private readonly v: unknown) {}
+  child(k: string): Snap { return new Snap(this.v && typeof this.v === 'object' ? (this.v as Tree)[k] ?? null : null); }
+  val(): unknown { return this.v ?? null; }
+  exists(): boolean { return this.v !== null && this.v !== undefined; }
+  isString(): boolean { return typeof this.v === 'string'; }
+  hasChildren(keys: string[]): boolean { return keys.every((k) => this.child(k).exists()); }
+}
+
+function rule(path: string[], kind: '.write' | '.validate'): string {
+  const node = path.reduce<Tree>((o, k) => o[k] as Tree, RULES.rules);
+  return node[kind] as string;
+}
+
+/** Evaluate one rule string; `at` = the written path, `before`/`after` = the whole DB. */
+function allows(expr: string, ctx: { uid: string; email: string; before: Tree; after: Tree; at: string[]; vars: Record<string, string> }): boolean {
+  const pick = (t: Tree): Snap => ctx.at.reduce((s, k) => s.child(k), new Snap(t));
+  const names = ['auth', 'root', 'data', 'newData', ...Object.keys(ctx.vars)];
+  const fn = new Function(...names, `return (${expr});`) as (...a: unknown[]) => boolean;
+  return fn({ uid: ctx.uid, token: { email: ctx.email } }, new Snap(ctx.before), pick(ctx.before), pick(ctx.after), ...Object.values(ctx.vars)) === true;
+}
+
+function set(tree: Tree, path: string[], v: unknown): Tree {
+  const out = structuredClone(tree);
+  let o = out;
+  for (const k of path.slice(0, -1)) o = (o[k] ??= {}) as Tree;
+  if (v === null) delete o[path[path.length - 1]!];
+  else o[path[path.length - 1]!] = v;
+  return out;
+}
+
+const V = 'kQ7vR2xYp9MzT4bN8cWd3LfH1sA6'; // victim / recipient
+const A = 'Zp3mW8qL1xN5tR7vB2cK9dF4hJ6s'; // the other account
+const A_EMAIL = 'sade13@example.com';
+const A_KEY = 'sade13@example,com';
+
+describe('friendRequests: the email owner may only remove a request, never create one (auth #1)', () => {
+  const W = rule(['friendRequests', '$emailKey', '$fromUid'], '.write');
+  const req = { name: 'Daniel', ts: 1765900000000 };
+
+  it('A cannot forge a request "from" V under his own email (the forced-friendship step 1)', () => {
+    const at = ['friendRequests', A_KEY, V];
+    expect(allows(W, { uid: A, email: A_EMAIL, before: {}, after: set({}, at, req), at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(false);
+  });
+
+  it('the sender still writes and cancels; the recipient still declines / clears on accept', () => {
+    const at = ['friendRequests', A_KEY, V];
+    const withReq = set({}, at, req);
+    expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: {}, after: withReq, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
+    expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: withReq, after: {}, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
+    expect(allows(W, { uid: A, email: A_EMAIL, before: withReq, after: {}, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
+  });
+});
+
+describe('liveSessions beats (auth #3)', () => {
+  const W = rule(['liveSessions', '$hostUid', 'beats', '$uid'], '.write');
+  const VAL = rule(['liveSessions', '$hostUid', 'beats', '$uid'], '.validate');
+  const live = { liveSessions: { [V]: { hostName: 'Daniel', startedAt: 1765900000000, members: { [A]: true } } } };
+  const beat = { name: 'Sade', exName: 'Presa', engineName: 'Leg Press', setIdx: 1, sets: 3, restEndsAt: null, joinedAt: 1765900060000, ts: 1765900300000 };
+  const at = ['liveSessions', V, 'beats', A];
+  const vars = { $hostUid: V, $uid: A };
+
+  it('a member writes his beat while the session runs, not after the host ended it', () => {
+    expect(allows(W, { uid: A, email: A_EMAIL, before: live, after: set(live, at, beat), at, vars })).toBe(true);
+    const ended = set(live, ['liveSessions', V, 'endedAt'], 1765903600000);
+    expect(allows(W, { uid: A, email: A_EMAIL, before: ended, after: set(ended, at, beat), at, vars })).toBe(false);
+  });
+
+  it('a beat name must be a string of at most 40 chars', () => {
+    const ok = (b: unknown): boolean => allows(VAL, { uid: A, email: A_EMAIL, before: live, after: set(live, at, b), at, vars });
+    expect(ok(beat)).toBe(true);
+    expect(ok({ ...beat, name: { x: 1 } })).toBe(false);
+    expect(ok({ ...beat, name: 'x'.repeat(41) })).toBe(false);
+  });
+});
+
+describe('feeds: a publish needs the account to still hold the token (auth #4)', () => {
+  const W = rule(['feeds', '$token'], '.write');
+  const T = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
+  const at = ['feeds', T];
+  const owned = { feedOwners: { [T]: V }, users: { [V]: { feedToken: T } } };
+  const feed = { v: 1, ts: 1765900000000 };
+
+  it('the owner publishes while users/<uid>/feedToken names the token', () => {
+    expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: owned, after: set(owned, at, feed), at, vars: { $token: T } })).toBe(true);
+  });
+
+  it('once disable removed feedToken, a racing publish is refused but the DELETE still lands', () => {
+    const tokenGone = set(owned, ['users', V, 'feedToken'], null);
+    expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: tokenGone, after: set(tokenGone, at, feed), at, vars: { $token: T } })).toBe(false);
+    const withFeed = set(tokenGone, at, feed);
+    expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: withFeed, after: tokenGone, at, vars: { $token: T } })).toBe(true);
+  });
+});

@@ -22,7 +22,7 @@
         ".read": "auth !== null && auth.token.email.toLowerCase().replace('.', ',') === $emailKey",
         "$fromUid": {
           ".read": "auth !== null && auth.uid === $fromUid",
-          ".write": "auth !== null && (auth.uid === $fromUid || auth.token.email.toLowerCase().replace('.', ',') === $emailKey)",
+          ".write": "auth !== null && (auth.uid === $fromUid || (auth.token.email.toLowerCase().replace('.', ',') === $emailKey && !newData.exists()))",
           ".validate": "newData.hasChildren(['name', 'ts']) && newData.child('name').isString() && newData.child('name').val().length <= 40"
         }
       }
@@ -38,7 +38,8 @@
         },
         "beats": {
           "$uid": {
-            ".write": "auth !== null && auth.uid === $uid && root.child('liveSessions').child($hostUid).child('members').child($uid).exists()"
+            ".write": "auth !== null && auth.uid === $uid && root.child('liveSessions').child($hostUid).child('members').child($uid).exists() && !root.child('liveSessions').child($hostUid).child('endedAt').exists()",
+            ".validate": "!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 40)"
           }
         }
       }
@@ -46,7 +47,7 @@
     "feeds": {
       "$token": {
         ".read": true,
-        ".write": "auth != null && root.child('feedOwners').child($token).val() === auth.uid"
+        ".write": "auth != null && root.child('feedOwners').child($token).val() === auth.uid && (!newData.exists() || root.child('users').child(auth.uid).child('feedToken').val() === $token)"
       }
     },
     "feedOwners": {
