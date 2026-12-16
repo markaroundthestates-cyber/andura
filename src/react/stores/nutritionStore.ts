@@ -15,6 +15,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { dailyFieldTs } from '../lib/storeMerge';
 
 export interface NutritionDailyEntry {
   dateISO: string; // YYYY-MM-DD
@@ -22,6 +23,11 @@ export interface NutritionDailyEntry {
   protein: number | null; // grams; null = NU logged manual
   ts: number; // last edit timestamp
   editedAt?: number; // when an import wrote it (ts is the day, for ordering); sync newest-wins reads it first
+  // When each value was last written (0 = never). The sync merges the day field by
+  // field, so a protein-only edit elsewhere never overwrites a newer kcal here
+  // (Codex fix-review 12-16 sync #4). Absent on entries written before 12-16.
+  kcalTs?: number;
+  proteinTs?: number;
 }
 
 export interface NutritionState {
@@ -45,7 +51,11 @@ function upsertEntry(
   if (idx === -1) {
     return [
       ...log,
-      { dateISO, kcal: null, protein: null, ts: baseTs, ...patch },
+      {
+        dateISO, kcal: null, protein: null, ts: baseTs, ...patch,
+        kcalTs: 'kcal' in patch ? baseTs : 0,
+        proteinTs: 'protein' in patch ? baseTs : 0,
+      },
     ];
   }
   const next = [...log];
@@ -53,7 +63,12 @@ function upsertEntry(
   if (existing) {
     // An import's stamp must not outrank this later edit (ts is now the newest).
     const { editedAt: _imported, ...kept } = existing;
-    next[idx] = { ...kept, ...patch, ts: baseTs };
+    next[idx] = {
+      ...kept, ...patch, ts: baseTs,
+      // The untouched value keeps its own time — the bumped ts must not make it look fresh.
+      kcalTs: 'kcal' in patch ? baseTs : dailyFieldTs(existing, 'kcalTs'),
+      proteinTs: 'protein' in patch ? baseTs : dailyFieldTs(existing, 'proteinTs'),
+    };
   }
   return next;
 }

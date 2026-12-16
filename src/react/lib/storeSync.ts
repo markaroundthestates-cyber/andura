@@ -31,6 +31,7 @@ import {
   mergeStreakPair,
   mergeLastWriteWins,
   mergeObjectUnion,
+  mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { useProgresStore } from '../stores/progresStore';
@@ -278,7 +279,7 @@ const SYNCED: SyncedStore[] = [
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useNutritionStore.getState>>;
       if (d == null || typeof d !== 'object') return;
       const local = useNutritionStore.getState();
-      const dailyLog = mergeArrayNewest(local.dailyLog, d.dailyLog, 'dateISO', (e) => e?.editedAt ?? e?.ts);
+      const dailyLog = mergeDailyFields(local.dailyLog, d.dailyLog);
       useNutritionStore.setState({ dailyLog });
     },
   },

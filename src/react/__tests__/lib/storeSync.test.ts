@@ -150,6 +150,23 @@ describe('hydrateStoresFromCloud — NO CLOBBER (local edits survive)', () => {
     expect(useNutritionStore.getState().dailyLog.find((e) => e.dateISO === date)?.kcal).toBe(2140);
   });
 
+  it("a kcal edit here survives the PC's later protein-only edit (Codex fix-review 12-16 sync #4)", async () => {
+    seedAuth();
+    const day = '2026-12-14';
+    const t0 = Date.now() - 600_000;
+    useNutritionStore.setState({ dailyLog: [{ dateISO: day, kcal: 1500, protein: 150, ts: t0 }] }); // pre-12-16 entry
+    useNutritionStore.getState().setDailyKcal(day, 2000);
+    // The PC (never pulled the 2000) set protein afterwards with the new client.
+    const t2 = Date.now() + 60_000;
+    stubFetch({ nutrition: { data: { dailyLog: [{ dateISO: day, kcal: 1500, protein: 180, ts: t2, kcalTs: t0, proteinTs: t2 }] }, updatedAt: t2 } });
+
+    await hydrateStoresFromCloud();
+
+    const e = useNutritionStore.getState().dailyLog.find((x) => x.dateISO === day)!;
+    expect(e.kcal).toBe(2000);
+    expect(e.protein).toBe(180);
+  });
+
   it('a set corrected on another device reaches this one (Codex audit 12-15)', async () => {
     seedAuth();
     const set0 = { kg: 100, reps: 8, rating: 'potrivit', timestamp: 6900 };

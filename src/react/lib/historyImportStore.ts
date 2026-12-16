@@ -17,6 +17,7 @@
 import { useProgresStore } from '../stores/progresStore';
 import type { WeightEntry } from '../stores/progresStore';
 import { useNutritionStore } from '../stores/nutritionStore';
+import { dailyFieldTs } from './storeMerge';
 import type { NutritionDailyEntry } from '../stores/nutritionStore';
 import type { ParsedWeightEntry, ParsedDailyEntry } from './historyImportParser';
 
@@ -71,6 +72,9 @@ export function mergeDailyEntries(
       protein: p.protein ?? prev?.protein ?? null,
       ts: dateToTs(p.dateISO),
       editedAt,
+      // Per-field times (Codex fix-review 12-16 sync #4): a value the file did not carry keeps its own.
+      kcalTs: p.kcal != null ? editedAt : (prev ? dailyFieldTs(prev, 'kcalTs') : 0),
+      proteinTs: p.protein != null ? editedAt : (prev ? dailyFieldTs(prev, 'proteinTs') : 0),
     });
   }
   return [...byDate.values()].sort((a, b) => a.ts - b.ts);

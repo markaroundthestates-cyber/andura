@@ -11,7 +11,9 @@ import {
   mergeStreakPair,
   mergeLastWriteWins,
   mergeObjectUnion,
+  mergeDailyFields,
 } from '../../lib/storeMerge';
+import type { DailyFieldsEntry } from '../../lib/storeMerge';
 
 describe('mergeArrayUnion — id-keyed union, no entry dropped', () => {
   it('keeps both sides, dedup by ts', () => {
@@ -188,5 +190,40 @@ describe('mergeLastWriteWins — profile/goals by updatedAt', () => {
   });
   it('missing timestamps treated as 0 (oldest) → local survives', () => {
     expect(mergeLastWriteWins({ w: 80 }, { w: 82 }, null, null)).toEqual({ w: 80 });
+  });
+});
+
+describe('mergeDailyFields — kcal and protein of one day merge value by value (Codex fix-review 12-16 sync #4)', () => {
+  const T0 = Date.parse('2026-12-14T08:00:00Z');
+  const day = '2026-12-14';
+
+  it("the phone's later kcal survives the PC's later protein-only edit", () => {
+    const phone = [{ dateISO: day, kcal: 2000, protein: 150, ts: T0 + 60_000, kcalTs: T0 + 60_000, proteinTs: T0 }];
+    const pc = [{ dateISO: day, kcal: 1500, protein: 180, ts: T0 + 120_000, kcalTs: T0, proteinTs: T0 + 120_000 }];
+    const [e] = mergeDailyFields(phone, pc);
+    expect(e).toMatchObject({ kcal: 2000, kcalTs: T0 + 60_000, protein: 180, proteinTs: T0 + 120_000, ts: T0 + 120_000 });
+    // Same answer on the PC side: both devices converge.
+    expect(mergeDailyFields(pc, phone)[0]).toMatchObject({ kcal: 2000, protein: 180 });
+  });
+
+  it('an automatic kcal written later beats an older manual kcal, and keeps the manual protein', () => {
+    const local = [{ dateISO: day, kcal: 2310, protein: 160, ts: T0 + 3_600_000, kcalTs: T0 + 3_600_000, proteinTs: T0 + 600_000 }];
+    const remote = [{ dateISO: day, kcal: 1900, protein: 120, ts: T0 + 1_800_000, kcalTs: T0 + 1_800_000, proteinTs: 0 }];
+    expect(mergeDailyFields(local, remote)[0]).toMatchObject({ kcal: 2310, protein: 160 });
+    const unloggedProtein: DailyFieldsEntry[] = [{ dateISO: day, kcal: 1900, protein: null, ts: T0 + 1_800_000, kcalTs: T0 + 1_800_000, proteinTs: 0 }];
+    expect(mergeDailyFields(unloggedProtein, local)[0]).toMatchObject({ kcal: 2310, protein: 160 });
+  });
+
+  it('a stamped value beats an unstamped one only when newer (legacy entry = its ts)', () => {
+    const legacy = [{ dateISO: day, kcal: 1500, protein: 150, ts: T0 }];
+    const stamped = [{ dateISO: day, kcal: 2000, protein: 150, ts: T0 + 60_000, kcalTs: T0 + 60_000, proteinTs: T0 }];
+    expect(mergeDailyFields(legacy, stamped)[0]).toMatchObject({ kcal: 2000, protein: 150 });
+  });
+
+  it('entries without per-value stamps merge whole, as before (newer entry wins)', () => {
+    const local = [{ dateISO: day, kcal: 1500, protein: 150, ts: T0 }];
+    const remote = [{ dateISO: day, kcal: 1800, protein: 120, ts: T0 + 1 }];
+    expect(mergeDailyFields(local, remote)[0]).toBe(remote[0]);
+    expect(mergeDailyFields(remote, local)[0]).toBe(remote[0]);
   });
 });

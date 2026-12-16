@@ -111,6 +111,56 @@ export function mergeArrayNewest<T>(
   });
 }
 
+/** A nutrition day: kcal + protein, each with its own write time (`kcalTs` / `proteinTs`). */
+export interface DailyFieldsEntry {
+  dateISO: string;
+  kcal: number | null;
+  protein: number | null;
+  ts: number;
+  editedAt?: number;
+  kcalTs?: number;
+  proteinTs?: number;
+}
+
+/** When one value of the day was last written: its own stamp, else the entry's (pre-12-16 entries). */
+export function dailyFieldTs(e: DailyFieldsEntry, field: 'kcalTs' | 'proteinTs'): number {
+  const v = e[field] ?? e.editedAt ?? e.ts;
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+
+/**
+ * Nutrition days merged value by value (Codex fix-review 12-16 sync #4): the newer kcal and
+ * the newer protein each win on their own, so a protein-only edit on the PC no longer
+ * replaces the phone's later kcal (and an automatic kcal source later stays its own field).
+ * Days where neither side carries a per-value stamp merge whole, as before (mergeArrayNewest).
+ */
+export function mergeDailyFields<T extends DailyFieldsEntry>(
+  local: readonly T[] | undefined | null,
+  remote: readonly T[] | undefined | null,
+): T[] {
+  const byDay = (arr: readonly T[] | undefined | null): Map<string, T> =>
+    new Map((Array.isArray(arr) ? arr : []).filter((e) => typeof e?.dateISO === 'string').map((e) => [e.dateISO, e]));
+  const localBy = byDay(local);
+  const remoteBy = byDay(remote);
+  return mergeArrayNewest(local, remote, 'dateISO', (e) => e?.editedAt ?? e?.ts).map((e) => {
+    const l = localBy.get(e?.dateISO);
+    const r = remoteBy.get(e?.dateISO);
+    if (!l || !r) return e;
+    if (l.kcalTs === undefined && l.proteinTs === undefined && r.kcalTs === undefined && r.proteinTs === undefined) return e;
+    const k = dailyFieldTs(r, 'kcalTs') > dailyFieldTs(l, 'kcalTs') ? r : l;
+    const p = dailyFieldTs(r, 'proteinTs') > dailyFieldTs(l, 'proteinTs') ? r : l;
+    if (k === p) return k;
+    return {
+      ...e,
+      kcal: k.kcal,
+      kcalTs: dailyFieldTs(k, 'kcalTs'),
+      protein: p.protein,
+      proteinTs: dailyFieldTs(p, 'proteinTs'),
+      ts: Math.max(l.ts || 0, r.ts || 0),
+    };
+  });
+}
+
 /** Take the larger of two scalar numbers (streak never regresses on restore).
  *  Non-finite operands are ignored in favor of the finite side; both absent → 0. */
 export function mergeMaxScalar(
