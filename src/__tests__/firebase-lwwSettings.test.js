@@ -112,10 +112,15 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
   });
 
   it('switching back to AUTO here sticks: the stale plain CUT is not merged back', async () => {
+    // Two distinct clocks: under load both sets landed in one ms, the mirrors tied and CUT came back.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(T_SERVER));
     DB.set('phase-override', 'CUT');
     await syncToFirebase();
     const cloud = lastPatch(); // what the cloud now holds: plain CUT + the CUT mirror
+    vi.setSystemTime(new Date(T_SERVER + 1000));
     DB.set('phase-override', null); // AUTO
+    vi.useRealTimers();
     await syncToFirebase();
     const after = lastPatch();
     expect(after['phase-override']).toBeUndefined(); // a null is never pushed: the plain CUT stays
