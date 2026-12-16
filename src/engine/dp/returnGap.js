@@ -7,6 +7,18 @@
 // fresh 4-week break behind an older 8-week one got no deload at all. With the flag the
 // caller reads ~8 sessions; here distinct sessions are counted and the newest gap wins.
 
+import { isEnabled } from '../../util/featureFlags.js';
+import { loneLastAnchor } from './baseLookback.js';
+
+// dp_pregap_skip_lone_v1 (Codex fix-review 12-16 ww #1) — a lone typo on the last set
+// before the break (70 among 40s) anchored the comeback, and the per-session ramp carries
+// that anchor for 3 visits (55, 65 instead of ~40). The newest pre-gap row that is not
+// the lone top set (loneTopSet) of the pre-gap window is the anchor.
+/** @param {Array<{ ts: number|string, w: number|string }>} logs @param {number} start */
+const preGapRow = (logs, start) => (isEnabled('dp_pregap_skip_lone_v1')
+  ? loneLastAnchor(logs.slice(start, start + 12), logs.slice(start))
+  : logs[start]);
+
 /**
  * @param {Array<{ts: number|string, w: number|string, session?: number}>} logs newest-first, ts DESC, ≥1 row
  * @param {number} ms now (epoch ms)
@@ -38,7 +50,7 @@ export function findReturnGap(logs, ms, gapMinMs, perSession) {
   const gapFromNow = Number.isFinite(lastTs) ? ms - lastTs : 0;
   if (gapFromNow >= gapMinMs && (perSession || gapFromNow >= gapMs)) {
     // First session back, nothing logged post-gap yet. Pre-gap load = last log.
-    return { gapMs: gapFromNow, preGapW: Number(logs[0].w), session: 0 };
+    return { gapMs: gapFromNow, preGapW: Number(preGapRow(logs, 0)?.w), session: 0 };
   }
   if (boundary >= 0) {
     // Already logged 1+ comeback sessions — we are mid-ramp. Pre-gap load is the
@@ -48,7 +60,7 @@ export function findReturnGap(logs, ms, gapMinMs, perSession) {
     const session = perSession
       ? new Set(logs.slice(0, boundary + 1).map((r) => r.session ?? new Date(Number(r.ts)).toDateString())).size
       : boundary + 1;
-    return { gapMs, preGapW: Number(logs[boundary + 1].w), session };
+    return { gapMs, preGapW: Number(preGapRow(logs, boundary + 1)?.w), session };
   }
   return null;
 }

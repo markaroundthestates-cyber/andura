@@ -45,6 +45,7 @@ let _activeMemo = /** @type {Gym|null} */ (null);
 
 let _scopeRaw = /** @type {string|null|undefined} */ (undefined);
 let _scopeMemo = /** @type {string|null} */ (null);
+let _soleMemo = /** @type {string|null} */ (null);
 
 /**
  * dp_gym_scoped_rungs_v1 (Codex audit 12-15, weight #5) — the active gym's id when he has
@@ -58,7 +59,19 @@ export function scopedGymId() {
   _scopeRaw = raw;
   const { activeId, gyms } = getGymsState();
   _scopeMemo = activeId && Object.keys(gyms).length >= 2 ? activeId : null;
+  _soleMemo = activeId && Object.keys(gyms).length === 1 ? activeId : null;
   return _scopeMemo;
+}
+
+/**
+ * dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — the active gym's id when it is the
+ * ONLY gym left: rows tagged with another (deleted) gym are not its rungs, untagged rows
+ * (logged before the tag) still are. Memoized with scopedGymId. @returns {string|null}
+ */
+export function soleGymId() {
+  if (!isEnabled('dp_gym_deleted_rows_v1')) return null;
+  scopedGymId();
+  return _soleMemo;
 }
 
 /** The active gym, or null. @returns {Gym|null} */

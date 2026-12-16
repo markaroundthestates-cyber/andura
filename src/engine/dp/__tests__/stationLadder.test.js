@@ -56,6 +56,35 @@ describe('rungs of another gym stay there (dp_gym_scoped_rungs_v1, Codex audit 1
     logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]).map((r) => ({ ...r, g: 'b' })));
     expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(45);
   });
+
+  // Codex fix-review 12-16 ww #7 — gym A deleted, B is the only one left.
+  const onlyB = () => localStorage.setItem('dp-gyms', JSON.stringify({
+    activeId: 'b', gyms: { b: { id: 'b', name: 'B', stacks: { bailib_stack: [30, 40, 50, 60, 70] } } },
+  }));
+
+  it('gym A deleted: its 45 does not come back as a rung at B (dp_gym_deleted_rows_v1)', () => {
+    onlyB();
+    logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]).map((r) => ({ ...r, g: 'a' })));
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(50);
+    expect(roundToEquipmentWeight(44, 'Lat Pulldown')).toBe(40);
+    flags({ dp_gym_deleted_rows_v1: false });
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(45);
+  });
+
+  it('gym A deleted: rows logged before the gym tag stay B rungs', () => {
+    onlyB();
+    logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]));
+    expect(getNextWeightGym(40, 'Lat Pulldown')).toBe(45);
+  });
+
+  it('gym A deleted: the fallback snap does not keep its 45 sacred', () => {
+    onlyB();
+    logs(sessions('Lat Pulldown', [[45, 45, 45], [45, 45, 45], [45, 45, 45]]).map((r) => ({ ...r, g: 'a' })));
+    flags({ dp_station_ladder_v1: false }); // the station ladder steps aside → the fallback snap
+    expect(roundToEquipmentWeight(45, 'Lat Pulldown')).not.toBe(45);
+    flags({ dp_station_ladder_v1: false, dp_gym_deleted_rows_v1: false });
+    expect(roundToEquipmentWeight(45, 'Lat Pulldown')).toBe(45);
+  });
 });
 
 describe('one ladder per lift (dp_station_ladder_v1)', () => {

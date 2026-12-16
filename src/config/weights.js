@@ -4,7 +4,7 @@
 import { isEnabled } from '../util/featureFlags.js';
 import { learnedStep, snapToLadder, learnedUserLadder } from '../engine/dp/equipmentLadder.js';
 import { resolveRealStack } from '../engine/dp/realMachineStacks.js';
-import { activeGymStepsForType, activeGym, scopedGymId } from '../engine/dp/gymProfile.js';
+import { activeGymStepsForType, activeGym, scopedGymId, soleGymId } from '../engine/dp/gymProfile.js';
 import { loggedRungs, usedLoads, rungStep, refusedRungs, recentLoads, withoutRefused } from '../engine/dp/loggedRungs.js';
 import { buildStationLadder, ladderNext, ladderPrev, ladderSnap } from '../engine/dp/stationLadder.js';
 import { getExerciseMetadata } from '../engine/exerciseLibrary.js';
@@ -622,9 +622,12 @@ function _stationLadder(ex) {
   const stack = _gymStationSteps(ex);
   // dp_gym_scoped_rungs_v1 — the measured stack joins only the loads logged at THIS gym.
   const gid = stack && isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
+  // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — one gym left: not a deleted gym's loads.
+  const sole = stack && !gid ? soleGymId() : null;
   const l = buildStationLadder({
     ...recentLoads(ex),
     ...(gid ? { used: recentLoads(ex, gid).used } : {}),
+    ...(sole ? { used: recentLoads(ex, sole, true).used } : {}),
     stack,
     stackIsGuess: !(exMap[ex] && activeGymStepsForType(exMap[ex])),
     // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.
@@ -719,6 +722,18 @@ export function roundToEquipmentWeight(weight, exerciseName, ctx) {
   return okLo ? lo : okHi ? hi : snapped;
 }
 
+/**
+ * The loads he set at THIS gym: 2+ gyms → only its rows (dp_gym_scoped_rungs_v1); one gym
+ * left → without a deleted gym's rows (dp_gym_deleted_rows_v1); else `used`.
+ * @param {string} ex @param {number[]} used @returns {number[]}
+ */
+function _usedHere(ex, used) {
+  const gid = isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
+  if (gid) return usedLoads(ex, gid);
+  const sole = soleGymId();
+  return sole ? usedLoads(ex, sole, true) : used;
+}
+
 /** @param {number} weight @param {string} exerciseName @param {{ladderAware?:boolean, curatedSteps?:ReadonlyArray<number>}} [ctx] */
 function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   const ladder = Number.isFinite(weight) ? _stationLadder(exerciseName) : null;
@@ -727,7 +742,11 @@ function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   // real rung of the machine he uses: never snapped away, by any ladder (dp/loggedRungs).
   const used = isEnabled('dp_logged_loads_sacred_v1') && Number.isFinite(weight) && typeof exerciseName === 'string'
     ? usedLoads(exerciseName) : null;
-  const sacred = used ? used.find((w) => Math.abs(w - weight) < 1e-9) : undefined;
+  // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — on a station this gym measured,
+  // only the loads logged here are sacred (as in the measured-stack branch below).
+  const usedHereSacred = used && isEnabled('dp_gym_deleted_rows_v1') && isEnabled('dp_active_gym_ladder_v1')
+    && _gymStationSteps(exerciseName) ? _usedHere(exerciseName, used) : used;
+  const sacred = usedHereSacred ? usedHereSacred.find((w) => Math.abs(w - weight) < 1e-9) : undefined;
   if (sacred !== undefined) return sacred;
   const list = getList(exerciseName);
   const generic = () => list.reduce((prev, curr) =>
@@ -743,8 +762,7 @@ function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   if (isEnabled('dp_active_gym_ladder_v1') && Number.isFinite(weight)) {
     const gymSteps = _gymStationSteps(exerciseName);
     if (gymSteps) {
-      const gid = used && isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
-      const usedHere = gid ? usedLoads(exerciseName, gid) : used;
+      const usedHere = used ? _usedHere(exerciseName, used) : used;
       return _nearestRung(weight, usedHere && usedHere.length
         ? [...new Set([...gymSteps, ...usedHere])].sort((a, b) => a - b) : gymSteps);
     }

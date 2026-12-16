@@ -2809,6 +2809,15 @@ export const FLAGS = Object.freeze({
   //   (deload a week early under a deficit). Keyed on the uncapped mesocycle of the block.
   //   scheduleAdapterAggregate.builder.ts. Pinned OFF in fp + sims.
   dp_deload_latch_meso_start_v1: { rollout: 1, default: true },
+  // dp_pregap_skip_lone_v1 (Codex fix-review 12-16 ww #1) — a lone typo on the last set
+  //   before a break anchored the comeback ramp for 3 visits (40s + one 70 → 55, 65). The
+  //   pre-gap load skips the lone top set (loneTopSet). dp/returnGap.js. Pinned OFF in fp + sims.
+  dp_pregap_skip_lone_v1: { rollout: 1, default: true },
+  // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — with one gym left (the other
+  //   deleted) every logged row was a rung again, so the deleted gym's 45 came back between
+  //   40 and 50. Rows tagged with another gym id are dropped; the fallback snap's logged
+  //   loads are scoped the same way. gymProfile + weights. Pinned OFF in fp + sims.
+  dp_gym_deleted_rows_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

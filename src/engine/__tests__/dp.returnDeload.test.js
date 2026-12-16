@@ -245,3 +245,39 @@ describe('dp_return_deload_sessions_v1 — the ramp counts SESSIONS, the newest 
     expect(DP.getSmartRecommendation(EX, null, null, NOW).returnDeload).toBeUndefined();
   });
 });
+
+// Codex fix-review 12-16 ww #1 — Lat Pulldown 40 x 10 every session, a fat-finger 70 on the
+// LAST set before a 4-week break: the comeback ramp anchored on 70 for 3 visits.
+describe('dp_pregap_skip_lone_v1 — a lone typo before the break does not anchor the comeback', () => {
+  const LP = 'Lat Pulldown';
+  /** @param {number} at @param {number[]} ws */
+  const sess = (at, ws) => ws.map((w, k) => ({ ex: LP, w, reps: 10, rpe: 7.5, ts: at + k * 150_000, session: at }));
+  const T0 = NOW - 4 * WEEK - 11 * DAY;
+  const back = NOW - 2 * DAY;
+  const seed = () => {
+    store['logs'] = [
+      ...sess(T0, [40, 40, 40]), ...sess(T0 + 3 * DAY, [40, 40, 40]), ...sess(T0 + 6 * DAY, [40, 40, 40]),
+      ...sess(T0 + 9 * DAY, [40, 40, 70]), ...sess(back, [40, 40, 40]),
+    ].sort((a, b) => b.ts - a.ts);
+  };
+
+  it('visit 2 ramps from the 40s, not the 70', () => {
+    seed();
+    const rd = DP._returnDeload(LP, NOW);
+    expect(rd?.session).toBe(1);
+    expect(rd?.preGapW).toBe(40);
+  });
+
+  it('the first visit back (gap from now) skips it too', () => {
+    seed();
+    store['logs'] = store['logs'].filter((/** @type {any} */ r) => r.ts < back);
+    expect(DP._returnDeload(LP, NOW)?.preGapW).toBe(40);
+  });
+
+  it('flag OFF: the legacy anchor on the newest pre-gap row (70)', () => {
+    seed();
+    const f = JSON.parse(localStorage.getItem('_devFlags') || '{}');
+    localStorage.setItem('_devFlags', JSON.stringify({ ...f, dp_pregap_skip_lone_v1: false }));
+    expect(DP._returnDeload(LP, NOW)?.preGapW).toBe(70);
+  });
+});

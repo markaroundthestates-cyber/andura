@@ -152,12 +152,13 @@ export function usedLoadsFromRows(rows, ex) {
 }
 
 /** Memoized usedLoadsFromRows over the live logs; `gid` → only rows logged at that gym
- *  (dp_gym_scoped_rungs_v1). @param {string} ex @param {string|null} [gid] @returns {number[]} */
-export function usedLoads(ex, gid) {
+ *  (dp_gym_scoped_rungs_v1), `untagged` → plus the rows with no gym (dp_gym_deleted_rows_v1).
+ *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] @returns {number[]} */
+export function usedLoads(ex, gid, untagged) {
   const rows = _rows();
   if (_usedRaw !== _rawCache) { _usedRaw = _rawCache; _usedCache = new Map(); }
-  const key = gid ? `${gid}|${ex}` : ex;
-  if (!_usedCache.has(key)) _usedCache.set(key, usedLoadsFromRows(gid ? rows.filter((l) => l && l.g === gid) : rows, ex));
+  const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
+  if (!_usedCache.has(key)) _usedCache.set(key, usedLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex));
   return /** @type {number[]} */ (_usedCache.get(key));
 }
 
@@ -196,13 +197,14 @@ let _recentCache = new Map();
 let _recentRaw = /** @type {string|null|undefined} */ (undefined);
 
 /** Memoized recentLoadsFromRows over the live logs; `gid` → only rows logged at that gym
- *  (dp_gym_scoped_rungs_v1). @param {string} ex @param {string|null} [gid] */
-export function recentLoads(ex, gid) {
+ *  (dp_gym_scoped_rungs_v1), `untagged` → plus the rows with no gym (dp_gym_deleted_rows_v1).
+ *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] */
+export function recentLoads(ex, gid, untagged) {
   const rows = _rows();
   if (_recentRaw !== _rawCache) { _recentRaw = _rawCache; _recentCache = new Map(); }
-  const key = gid ? `${gid}|${ex}` : ex;
+  const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
   let r = _recentCache.get(key);
-  if (!r) { r = recentLoadsFromRows(gid ? rows.filter((l) => l && l.g === gid) : rows, ex); _recentCache.set(key, r); }
+  if (!r) { r = recentLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex); _recentCache.set(key, r); }
   return r;
 }
 
