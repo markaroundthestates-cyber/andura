@@ -1735,7 +1735,8 @@ describe('Workout — PR detection pipeline (task_10 §B getPRDelta wire)', asyn
       expect(getPRDelta).toHaveBeenCalledWith(
         'Bench Press',
         { w: 22.5, reps: 10 },
-        [{ ex: 'Bench Press', w: 22.5, reps: 10 }] // 1st set in history
+        // 1st set in history; a cold-start set keeps its calibration flag (Codex fix-review 12-16 ww #4)
+        [{ ex: 'Bench Press', w: 22.5, reps: 10, calibration: true }]
       );
     } finally {
       vi.useRealTimers();

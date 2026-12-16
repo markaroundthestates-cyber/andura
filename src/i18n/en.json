@@ -400,6 +400,7 @@
       "openerToWorking": "Opener done - now your working set: {kg} kg x {reps}",
       "shapeUp": "Next set: up to {kg} kg x {reps}",
       "shapeDown": "Next set: down to {kg} kg x {reps}",
+      "shapeReps": "Next set: {kg} kg x {reps}",
       "baselineNote": "First session - building your baseline. Recommendations start adapting from your next session."
     },
     "activeProbe": {

@@ -33,7 +33,7 @@ import { useNavigate } from 'react-router-dom';
 import { HelpCircle, Images, ChevronDown } from 'lucide-react';
 import { MissingEquipmentConfirmSheet } from '../../../components/Workout/MissingEquipmentConfirmSheet';
 import { SwapPickSheet } from '../../../components/Workout/SwapPickSheet';
-import { useWorkoutStore, getCurrentMode } from '../../../stores/workoutStore';
+import { useWorkoutStore, getCurrentMode, RETIRED_SLOT_BASE } from '../../../stores/workoutStore';
 import type { ExerciseHistoryEntry } from '../../../stores/workoutStore';
 import { DB } from '../../../../db.js';
 import { INSESSION_RATING_TO_RPE } from '../../../stores/workoutStore.logic';
@@ -103,6 +103,15 @@ type SetRating = ExerciseHistoryEntry['rating'];
 // guard test there) so the two can never be edited apart. DISTINCT by design:
 // persisted greu = 8.5 (cross-session fatigue gates), in-session greu = 10 (the
 // live ease branch fires at RPE >= 9.5). Imported below.
+
+// dp_set_shape_v1 — set k of `sets` on the shape (resampled onto the set count). One rule
+// for the live target (slotAt) and the rest preview of the next lift (Codex fix-review
+// 12-16 ww #3).
+function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
+  const n = Math.max(1, sets);
+  const last = shape.length - 1;
+  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
+}
 
 export function Workout(): JSX.Element {
   const navigate = useNavigate();
@@ -350,11 +359,10 @@ export function Workout(): JSX.Element {
   // ladder rung below the last LOGGED working weight (the same visible-modest-ease
   // rule every other ease uses). DB Lateral Raise: lastW 10 → x0.8 gave 6; floored
   // at prevRung(10)=9. Cold start (lastW 0) / floor above the engine target → no-op.
-  const minusFlooredKg = (raw: number): number => {
-    const scaled = roundToEquipmentWeight(raw * minusFactor, currentExercise.engineName ?? currentExercise.name);
+  const minusFlooredKg = (raw: number, ex: string = currentExercise.engineName ?? currentExercise.name): number => {
+    const scaled = roundToEquipmentWeight(raw * minusFactor, ex);
     if (!isEnabled('deload_minus_history_floor_v1')) return scaled;
     try {
-      const ex = currentExercise.engineName ?? currentExercise.name;
       const lastW = DP.getState(ex).lastW || 0;
       if (!(lastW > 0)) return scaled;
       const floorKg = Number(getPrevWeightGym(lastW, ex));
@@ -390,9 +398,7 @@ export function Workout(): JSX.Element {
   const slotAt = (k: number): { kg: number; reps: number } => {
     const fallback = { kg: targetKg, reps: currentExercise.targetReps };
     if (!setShape) return fallback;
-    const n = Math.max(1, currentExercise.sets);
-    const last = setShape.length - 1;
-    return setShape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))] ?? fallback;
+    return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
   };
   const startSlot = slotAt(currentSetIdx);
   const shapeKey = setShape ? setShape.map((x) => x.kg + 'x' + x.reps).join(',') : '';
@@ -1098,12 +1104,21 @@ export function Workout(): JSX.Element {
     // finish-time check uses) — against today's sets alone almost every session
     // "beat" its own warm-up: a false PR banner in ~80% of real sessions.
     type PriorLog = { ex?: string; w?: number; reps?: string | number; baseline?: boolean; calibration?: boolean };
+    // Codex fix-review 12-16 ww #4 — today's sets keep their calibration flag (a 90 kg
+    // level-set hid a real 65 kg PR) and the sets kept from a swapped-away slot of the
+    // SAME lift count (60 → swap → "Inapoi la" → 55 is not a PR).
     const exerciseHistory = [
-      ...(history[safeExIdx]?.map((h) => ({
+      ...[
+        ...(history[safeExIdx] ?? []),
+        ...Object.entries(history)
+          .filter(([k]) => Number(k) >= RETIRED_SLOT_BASE)
+          .flatMap(([, sets]) => sets.filter((h) => h.engineName === engineKey)),
+      ].map((h) => ({
         ex: engineKey,
         w: h.kg,
         reps: h.reps,
-      })) ?? []),
+        ...(h.calibration ? { calibration: true } : {}),
+      })),
       ...(DB.get<PriorLog[]>('logs') ?? [])
         .filter((l) => l?.ex === engineKey)
         .map((l) => ({
@@ -1259,7 +1274,10 @@ export function Workout(): JSX.Element {
       // dp_opener_set_v1 / dp_set_shape_v1 — the next set follows his shape. Climbing: the
       // planned load (or the engine's higher climb); a hard set keeps the engine's ease.
       // Backing off: the planned back-off, or the engine's ease when that is lower.
-      if (setShape && nextSlot.kg !== curSlot.kg) {
+      // Codex fix-review 12-16 ww #5 — a reps-only step (50x10 → 50x8) follows the shape too;
+      // an engine climb on that set ("usor") still wins.
+      const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
+      if (setShape && (nextSlot.kg !== curSlot.kg || repsStep)) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
         if (!(climbing && adjust.dir === 'down')) {
@@ -1279,7 +1297,7 @@ export function Workout(): JSX.Element {
           }
           const key = climbing
             ? (currentSetIdx === 0 ? 'workout.adjust.openerToWorking' : 'workout.adjust.shapeUp')
-            : 'workout.adjust.shapeDown';
+            : work === curSlot.kg ? 'workout.adjust.shapeReps' : 'workout.adjust.shapeDown';
           setAdjustNotice(followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps }));
           nextRec.kg = work;
           nextRec.reps = reps;
@@ -1879,17 +1897,20 @@ export function Workout(): JSX.Element {
         : typeof nextExercise.openKg === 'number' && nextExercise.openKg > 0 && nextExercise.openKg < nextExercise.targetKg
           ? [
             { kg: nextExercise.openKg, reps: nextExercise.openReps ?? nextExercise.targetReps },
-            { kg: nextExercise.targetKg, reps: nextExercise.targetReps },
+            ...Array.from({ length: Math.max(1, nextExercise.sets - 1) }, () => ({ kg: nextExercise.targetKg, reps: nextExercise.targetReps })),
           ]
           : null;
     if (!shape) return null;
-    return (nextExercise.sets <= 1 ? shape[shape.length - 1] : shape[0]) ?? null;
+    // Codex fix-review 12-16 ww #3 — a lift already started (drop/defer → restore) resumes on
+    // slot history[next].length, not on its opener: preview that slot, by the live slot rule.
+    return shapeSlot(shape, nextExercise.sets, history[nextActiveIdx]?.length ?? 0) ?? null;
   })();
   const nextExerciseOpenKg = nextExercise
     ? nextExercise.isBodyweight
       ? nextExercise.targetKg
       : intensityMod === 'minus'
-      ? roundToEquipmentWeight(nextExercise.targetKg * minusFactor, nextExercise.engineName ?? nextExercise.name)
+      // Codex fix-review 12-16 ww #3 — the same history floor the live target applies.
+      ? minusFlooredKg(nextExercise.targetKg, nextExercise.engineName ?? nextExercise.name)
       : intensityMod === 'plus'
       ? roundToEquipmentWeight(nextExercise.targetKg * plusFactor, nextExercise.engineName ?? nextExercise.name)
       : nextOpener?.kg ?? nextExercise.targetKg
@@ -1918,7 +1939,11 @@ export function Workout(): JSX.Element {
   //   rate set 2   (history=2, phase=rest)   -> ordinal 2 (set 2 done)
   // The bar fills smoothly each transition (rating OR skip-pause), matching
   // Daniel's intuition + mockup wv2 setIdx semantic.
-  const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0);
+  // Codex fix-review 12-16 ww #2 — sets kept from a swapped/dropped lift (archive slots
+  // ≥ RETIRED_SLOT_BASE) are done work beyond the plan: they count in the total too, or the
+  // bar read "6/6 seturi" with 3 sets left.
+  const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
+    + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
   const isMidSet = phase === 'logging' || phase === 'idle' || phase === 'rating';
   // Clamp to setsTotal so the +1 doesn't overshoot on the very last set the
@@ -2238,6 +2263,7 @@ export function Workout(): JSX.Element {
             onOcupat={handleOcupat}
             onLipsa={handleOpenMissingConfirm}
             onNuVreau={handleNuVreau}
+            disabled={setLogged || editing}
           />
 
           {/* Founder 2026-11-02 — a pick-list substitute leads back to the exercise
@@ -2246,6 +2272,7 @@ export function Workout(): JSX.Element {
             <button
               type="button"
               onClick={handleBackToOriginal}
+              disabled={setLogged || editing}
               data-testid="swap-back-to-original"
               className="pulse-card pulse-card-tight w-full flex items-center justify-center gap-1.5 px-3 py-2 mb-4 text-sm text-ink2"
             >
@@ -2262,6 +2289,7 @@ export function Workout(): JSX.Element {
                     key={slot.slotIdx}
                     type="button"
                     onClick={() => handleDoDeferredNow(slot.slotIdx, slot.name)}
+                    disabled={setLogged || editing}
                     data-testid={`deferred-now-${slot.slotIdx}`}
                     className="pulse-card pulse-card-tight flex items-center gap-1.5 px-3 py-1.5 text-xs text-ink2"
                   >
@@ -2290,6 +2318,7 @@ export function Workout(): JSX.Element {
                     key={slot.slotIdx}
                     type="button"
                     onClick={() => handleRestoreExercise(slot.slotIdx, slot.name)}
+                    disabled={setLogged || editing}
                     data-testid={`skipped-restore-${slot.slotIdx}`}
                     className="pulse-card pulse-card-tight flex items-center gap-1.5 px-3 py-1.5 text-xs text-ink2"
                   >

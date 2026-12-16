@@ -23,38 +23,44 @@ interface ExerciseActionsRowProps {
   onOcupat: () => void;
   onLipsa: () => void;
   onNuVreau: () => void;
+  // Codex fix-review 12-16 ww #6 — a set waits for its rating: a swap now would drop it.
+  disabled?: boolean;
 }
 
 export function ExerciseActionsRow({
   onOcupat,
   onLipsa,
   onNuVreau,
+  disabled = false,
 }: ExerciseActionsRowProps): JSX.Element {
   return (
     <div className="grid grid-cols-3 gap-2 mb-4" data-testid="wv2-ex-actions">
       <button
         type="button"
+        disabled={disabled}
         onClick={onOcupat}
         data-testid="wv2-ex-action-ocupat"
-        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px]"
+        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px] disabled:opacity-50"
       >
         <Users className="w-4 h-4" aria-hidden="true" />
         {t('workout.actions.busy')}
       </button>
       <button
         type="button"
+        disabled={disabled}
         onClick={onLipsa}
         data-testid="wv2-ex-action-lipsa"
-        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px]"
+        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px] disabled:opacity-50"
       >
         <PackageX className="w-4 h-4" aria-hidden="true" />
         {t('workout.actions.missing')}
       </button>
       <button
         type="button"
+        disabled={disabled}
         onClick={onNuVreau}
         data-testid="wv2-ex-action-nuvreau"
-        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px]"
+        className="pulse-card pulse-card-tight flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-ink2 min-h-[44px] disabled:opacity-50"
       >
         <Hand className="w-4 h-4" aria-hidden="true" />
         {t('workout.actions.refuse')}

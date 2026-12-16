@@ -201,6 +201,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
+          liveRec: null,
       droppedExercises: {},
       deferredExercises: {},
         }),
@@ -283,6 +285,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
+          liveRec: null,
       droppedExercises: {},
       deferredExercises: {},
         }),
@@ -331,6 +335,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             refusalTriedByEx: {},
             performedExercises: {},
             sessionExercises: null,
+            // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
+            liveRec: null,
       droppedExercises: {},
       deferredExercises: {},
           };
@@ -698,6 +704,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
+          liveRec: null,
           droppedExercises: {},
           deferredExercises: {},
         }),

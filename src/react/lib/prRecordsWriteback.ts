@@ -73,7 +73,7 @@ function coercePriorHistory(logs: RawLogEntry[]): PriorHistoryEntry[] {
 
 /**
  * Enrich exercises breakdown cu isPR flag per set. Iterates each set
- * chronologically (exIdx ascending + sets ascending within exercise) and
+ * chronologically (by set timestamp across slots; untimed sets in slot order) and
  * runs detectPR against accumulating prior history. PR detection follows
  * src/engine/prEngine.js semantics — weight / reps / volume PR types.
  *
@@ -99,31 +99,36 @@ export function enrichExercisesWithPR(
   const typedPR = isEnabled('dp_rep_volume_pr_v1');
   // Accumulator — starts with coerced prior logs, grows as sets are "logged".
   const acc: PriorHistoryEntry[] = coercePriorHistory(priorLogs);
-  return exercises.map((ex) => {
+  const out = exercises.map((ex) => ({ ...ex, sets: ex.sets.slice() }));
+  // Codex fix-review 12-16 ww #4 — sets are judged in the order they were DONE, across
+  // slots: 60 x 8 kept from a swapped-away slot (archive 1000+) then 55 x 8 back on the
+  // lift sorted AFTER slot 0 by key, so 55 was stamped a PR. Untimed sets keep slot order.
+  const order = out
+    .flatMap((ex, i) => ex.sets.map((s, j) => ({ i, j, ts: Number.isFinite(s.timestamp) ? s.timestamp : Infinity })))
+    .sort((a, b) => (a.ts - b.ts) || 0);
+  for (const { i, j } of order) {
+    const ex = out[i]!;
     // PR detection compares against the persisted logs (DB('logs')), which are
     // keyed on the ENGLISH canonical engineName. Comparing under the RO display
     // name found no prior history → a false PR every session (Daniel P0
     // 2026-06-05). Use engineName; fall back to exerciseName for legacy breakdowns.
     const prKey = ex.engineName ?? ex.exerciseName;
-    return {
-    ...ex,
-    sets: ex.sets.map((s) => {
-      // detectPR contract: { w, reps }. Returns null when no PR.
-      const detection = detectPR(prKey, { w: s.kg, reps: s.reps }, acc);
-      // Add this set to accumulator AFTER detection (so within-session
-      // progressive overload can produce multiple PRs on same exercise). Carry the
-      // calibration flag so a within-session calibration set is excluded from later
-      // sets' prevBest (matches detectPR's calibration exclusion).
-      acc.unshift({ ex: prKey, w: s.kg, reps: s.reps, ...(s.calibration ? { calibration: true } : {}) });
-      // A calibration set is a level-set anchor, NOT a contested attempt — never
-      // stamp it as a PR (a false PR badge would persist on the user's own anchor).
-      if (!detection || s.calibration) return s;
-      return typedPR
-        ? { ...s, isPR: true, prType: detection.type }
-        : { ...s, isPR: true };
-    }),
-    };
-  });
+    const s = ex.sets[j]!;
+    // detectPR contract: { w, reps }. Returns null when no PR.
+    const detection = detectPR(prKey, { w: s.kg, reps: s.reps }, acc);
+    // Add this set to accumulator AFTER detection (so within-session
+    // progressive overload can produce multiple PRs on same exercise). Carry the
+    // calibration flag so a within-session calibration set is excluded from later
+    // sets' prevBest (matches detectPR's calibration exclusion).
+    acc.unshift({ ex: prKey, w: s.kg, reps: s.reps, ...(s.calibration ? { calibration: true } : {}) });
+    // A calibration set is a level-set anchor, NOT a contested attempt — never
+    // stamp it as a PR (a false PR badge would persist on the user's own anchor).
+    if (!detection || s.calibration) continue;
+    ex.sets[j] = typedPR
+      ? { ...s, isPR: true, prType: detection.type }
+      : { ...s, isPR: true };
+  }
+  return out;
 }
 
 /**
