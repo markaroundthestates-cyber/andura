@@ -22,6 +22,8 @@ function preloadTextFonts() {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
+        // The metabolic dashboard page uses system fonts — no app font preload there.
+        if (ctx.path === '/metabolic.html') return [];
         return Object.keys(ctx.bundle ?? {})
           .filter((f) => /^assets\/(manrope|space-grotesk)-latin-wght-normal-[^/]+\.woff2$/.test(f))
           .map((f) => ({
@@ -124,6 +126,10 @@ export default defineConfig({
           // exercise card opens, then HTTP/runtime-cached. The app bundle +
           // install size are unchanged (Daniel: "sa nu blocam andura... micute").
           '**/exercise-media/**',
+          // Metabolic dashboard (D178): a desktop page read by token, not part of the
+          // app shell. Its small JS chunks stay precached so the runtime-cache
+          // invariant (exactly two runtime-cached chunk kinds) holds.
+          '**/metabolic.html',
         ],
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
@@ -140,6 +146,8 @@ export default defineConfig({
           /^\/workbox-/,
           /^\/registerSW\.js$/,
           /^\/firebase-messaging-sw\.js$/,
+          // Metabolic dashboard — its own page, never the app shell.
+          /^\/metabolic(\.html)?$/,
         ],
         runtimeCaching: [
           {
@@ -230,6 +238,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
+        // Metabolic dashboard (D178) — separate page, nothing from the main chunk.
+        metabolic: 'metabolic.html',
       },
       output: {
         // Phase 5 task_20 vendor split: react + zustand stack into
@@ -274,6 +284,10 @@ export default defineConfig({
           }
           if (/src\/engine\/(exerciseLibrary|equipmentMap|muscleGroupMap)\.js$/.test(normalized)) {
             return 'data-library';
+          }
+          // Shared by the dashboard page and the app's lazy feed builder.
+          if (/src\/engine\/metabolic\//.test(normalized)) {
+            return 'engine-metabolic';
           }
           return undefined;
         },

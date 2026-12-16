@@ -1,0 +1,186 @@
+// Metabolic dashboard (metabolic.html, D178/D180): view model from synthetic
+// feeds + render smoke in jsdom + the token/GET loader. Synthetic values only.
+import { describe, expect, it, vi } from 'vitest';
+import type { DatedValue } from '../../engine/metabolic/summary';
+import { addDaysIso, buildSeries, energyBand, summarize } from '../../engine/metabolic/summary';
+import { buildDashboard, fmtKcal, fmtNum, fmtSigned, labPrediction, parseToken, readFeed } from '../viewModel';
+import { render, timelineSvg } from '../render';
+import { loadState } from '../main';
+
+const TOKEN = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
+const DB = 'https://fittracker-c34e8-default-rtdb.example.app';
+// Wed 16 Dec 2026 18:20 local.
+const TS = new Date(2026, 11, 16, 18, 20, 0).getTime();
+const TODAY = '2026-12-16';
+
+/** `n` days of a slow synthetic cut ending today: weigh-ins 5/7 days, kcal every past day. */
+function synthFeed(n: number): { weights: DatedValue[]; kcal: DatedValue[] } {
+  const weights: DatedValue[] = [];
+  const kcal: DatedValue[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = addDaysIso(TODAY, -i);
+    const t = n - 1 - i;
+    if (t % 7 !== 2 && t % 7 !== 5) weights.push([d, Math.round((91.4 - 0.065 * t + 0.35 * Math.sin(t * 2.3)) * 10) / 10]);
+    if (i > 0) kcal.push([d, 2140 + ((t * 37) % 180)]);
+  }
+  kcal.push([TODAY, 1720]);
+  return { weights, kcal };
+}
+
+function feedJson(n: number): unknown {
+  const { weights, kcal } = synthFeed(n);
+  return { v: 1, ts: TS, lang: 'ro', metabolic: { v: 1, weights, kcal, phase: 'CUT', today: { kcal: 1720, status: 'Provizoriu' } } };
+}
+
+describe('parseToken / readFeed', () => {
+  it('token only from #<32 hex>', () => {
+    expect(parseToken(`#${TOKEN}`)).toBe(TOKEN);
+    expect(parseToken('')).toBeNull();
+    expect(parseToken('#3F9A1C7E5B2D48A0C6E1F7B39D2A5E84')).toBeNull();
+    expect(parseToken(`#${TOKEN}x`)).toBeNull();
+  });
+
+  it('missing feed / missing block / junk rows', () => {
+    expect(readFeed(null)).toEqual({ kind: 'no-feed' });
+    expect(readFeed({ v: 1, ts: TS })).toEqual({ kind: 'no-block' });
+    const r = readFeed({ v: 1, ts: TS, metabolic: { v: 1, weights: [['2026-12-15', 86.4], ['x', 1], [3], 'no'], kcal: 'no', phase: 7 } });
+    expect(r).toEqual({ kind: 'ok', ts: TS, m: { weights: [['2026-12-15', 86.4]], kcal: [], phase: null } });
+  });
+});
+
+describe('buildDashboard', () => {
+  it('120 days of data: B2 official + engine shadow + backtest + timeline window', () => {
+    const r = readFeed(feedJson(120));
+    if (r.kind !== 'ok') throw new Error('feed');
+    const vm = buildDashboard(r.ts, r.m);
+    const s = summarize(buildSeries(r.m.weights, r.m.kcal, TODAY));
+    expect(vm.todayIso).toBe(TODAY);
+    expect(vm.status).not.toBe('Calibrare');
+    expect(vm.maintenance?.value).toBeCloseTo(s.b2!.maintenance, 6);
+    expect(vm.maintenance!.lo).toBeLessThan(vm.maintenance!.value);
+    expect(vm.engine).not.toBeNull();
+    expect(vm.todayKcal).toBe(1720);
+    expect(vm.energy).toBe(energyBand(1720, vm.maintenance!.value));
+    expect(vm.trendKgWeek).toBeCloseTo(s.b2!.slope * 7, 9);
+    expect(vm.trendKgWeek!).toBeLessThan(0);
+    expect(vm.phase).toBe('CUT');
+    expect(vm.timeline.dates).toHaveLength(120);
+    expect(vm.timeline.dates[119]).toBe(TODAY);
+    expect(vm.timeline.kcal[119]).toBe(1720); // today's partial day is shown, not modelled
+    expect(vm.validation?.horizons).toBe(s.validation!.horizons.length);
+    expect(vm.validation?.ruleMet).toBe(s.validation!.verdict === 'engine better');
+    expect(vm.defaultPlanKcal % 50).toBe(0);
+  });
+
+  it('timeline keeps only the last 120 days of a long history', () => {
+    const r = readFeed(feedJson(300));
+    if (r.kind !== 'ok') throw new Error('feed');
+    const vm = buildDashboard(r.ts, r.m);
+    expect(vm.timeline.dates).toHaveLength(120);
+    expect(vm.timeline.dates[0]).toBe(addDaysIso(TODAY, -119));
+  });
+
+  it('too little data: Calibrare, no numbers, no predictions', () => {
+    const r = readFeed(feedJson(6));
+    if (r.kind !== 'ok') throw new Error('feed');
+    const vm = buildDashboard(r.ts, r.m);
+    expect(vm.status).toBe('Calibrare');
+    expect(vm.maintenance).toBeNull();
+    expect(vm.engine).toBeNull();
+    expect(vm.calibration).toEqual({ days: 9, weighIns: 2 }); // 5 data days (today's partial kcal does not count), 4 weigh-ins
+    expect(vm.validation).toBeNull();
+    expect(labPrediction(vm, 2000, 28)).toEqual({ b2: null, engine: null });
+  });
+
+  it('Prediction Lab is deterministic and monotone in planned kcal and days', () => {
+    const r = readFeed(feedJson(120));
+    if (r.kind !== 'ok') throw new Error('feed');
+    const vm = buildDashboard(r.ts, r.m);
+    const a = labPrediction(vm, 1900, 28);
+    expect(labPrediction(vm, 1900, 28)).toEqual(a);
+    expect(labPrediction(vm, 2600, 28).b2!.mean).toBeGreaterThan(a.b2!.mean);
+    expect(labPrediction(vm, 1900, 56).engine!.mean).toBeLessThan(a.engine!.mean);
+    expect(a.engine!.lo80).toBeLessThan(a.engine!.mean);
+    // B2 at exactly maintenance stays at today's regression weight.
+    expect(labPrediction(vm, vm.maintenance!.value, 14).b2!.mean).toBeCloseTo(vm.summary.b2!.atOrigin, 9);
+  });
+});
+
+describe('formatting', () => {
+  it('Romanian numbers', () => {
+    expect(fmtKcal(2486.4)).toBe('2.486');
+    expect(fmtKcal(-312)).toBe('-312');
+    expect(fmtNum(86.44, 1)).toBe('86,4');
+    expect(fmtSigned(-0.4567, 2)).toBe('-0,46');
+    expect(fmtSigned(0.001, 2)).toBe('0,00');
+    expect(fmtSigned(0.31, 2)).toBe('+0,31');
+  });
+});
+
+describe('render (jsdom smoke)', () => {
+  it('full dashboard: overview, timeline SVG, lab reacts to input, validation', () => {
+    const r = readFeed(feedJson(120));
+    if (r.kind !== 'ok') throw new Error('feed');
+    const vm = buildDashboard(r.ts, r.m);
+    const root = document.createElement('div');
+    render(root, { kind: 'ok', vm });
+    const q = (id: string) => root.querySelector(`[data-testid="${id}"]`);
+    expect(q('status')?.textContent).toBe(vm.status);
+    expect(q('maintenance')?.textContent).toBe(fmtKcal(vm.maintenance!.value));
+    expect(q('stat-engine')?.textContent).toContain('Motor (in test)');
+    expect(q('stat-phase')?.textContent).toContain('Cut');
+    expect(root.querySelectorAll('svg circle').length).toBe(vm.timeline.weights.filter((w) => w !== null).length);
+    expect(q('trend-line')).not.toBeNull();
+    expect(q('verdict')?.textContent).toContain('Estimarea oficiala ramane B2.');
+    expect(q('rule')?.textContent).toMatch(/^(Indeplinita|Neindeplinita)\.$/);
+
+    const before = q('lab-b2')?.textContent;
+    const input = q('lab-kcal') as HTMLInputElement;
+    input.value = '3000';
+    input.dispatchEvent(new Event('change'));
+    expect(q('lab-b2')?.textContent).not.toBe(before);
+    (root.querySelector('button[data-days="56"]') as HTMLButtonElement).click();
+    expect(root.querySelector('button[data-days="56"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.textContent).not.toMatch(/[ăâîșşțţ]/i);
+  });
+
+  it('empty states', () => {
+    const root = document.createElement('div');
+    render(root, { kind: 'no-block' });
+    expect(root.textContent).toContain('Activeaza Date metabolice in feed in Andura');
+    render(root, { kind: 'no-token' });
+    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('Lipseste tokenul');
+    const r = readFeed(feedJson(6));
+    if (r.kind !== 'ok') throw new Error('feed');
+    render(root, { kind: 'ok', vm: buildDashboard(r.ts, r.m) });
+    expect(root.querySelector('[data-testid="calibration"]')?.textContent).toContain('Calibrare');
+    expect(root.querySelector('[data-testid="maintenance"]')).toBeNull();
+  });
+
+  it('no weigh-ins → no chart', () => {
+    const vm = buildDashboard(TS, { weights: [], kcal: [['2026-12-15', 2100]], phase: null });
+    expect(timelineSvg(vm)).toBeNull();
+  });
+});
+
+describe('loadState', () => {
+  it('unauthenticated no-store GET of feeds/<token>.json', async () => {
+    const fetchFn = vi.fn(async () => ({ ok: true, json: async () => feedJson(60) }) as Response);
+    const st = await loadState(`#${TOKEN}`, DB, fetchFn as unknown as typeof fetch);
+    expect(fetchFn).toHaveBeenCalledWith(`${DB}/feeds/${TOKEN}.json`, { cache: 'no-store' });
+    expect(st.kind).toBe('ok');
+  });
+
+  it('no token / no config / network error / null feed / no block', async () => {
+    const fetchFn = vi.fn();
+    expect(await loadState('', DB, fetchFn)).toEqual({ kind: 'no-token' });
+    expect(await loadState(`#${TOKEN}`, '', fetchFn)).toEqual({ kind: 'no-config' });
+    expect(fetchFn).not.toHaveBeenCalled();
+    const fail = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+    expect(await loadState(`#${TOKEN}`, DB, fail as unknown as typeof fetch)).toEqual({ kind: 'error' });
+    const nul = vi.fn(async () => ({ ok: true, json: async () => null }) as Response);
+    expect(await loadState(`#${TOKEN}`, DB, nul as unknown as typeof fetch)).toEqual({ kind: 'no-feed' });
+    const bare = vi.fn(async () => ({ ok: true, json: async () => ({ v: 1, ts: TS }) }) as Response);
+    expect(await loadState(`#${TOKEN}`, DB, bare as unknown as typeof fetch)).toEqual({ kind: 'no-block' });
+  });
+});

@@ -48,6 +48,12 @@
     "gzip": true
   },
   {
+    "name": "metabolic dashboard page (page + shared engine)",
+    "path": ["dist/assets/metabolic-*.js", "dist/assets/engine-metabolic-*.js"],
+    "limit": "10 KB",
+    "gzip": true
+  },
+  {
     "name": "CSS total",
     "path": "dist/assets/*.css",
     "limit": "14 KB",

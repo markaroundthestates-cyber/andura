@@ -1,0 +1,224 @@
+// ══ METABOLIC DASHBOARD — view model (pure) ══════════════════════════════
+// feed.metabolic (public feed, D178) → the numbers the page shows. B2 is the
+// official maintenance, the Kalman engine is shown in shadow, the backtest
+// verdict as measured (D180). TDEE/maintenance are in logged kcal.
+
+import type { DatedValue, EnergyBand, MetabolicSummary, PlanPrediction } from '../engine/metabolic/summary';
+import { buildSeries, energyBand, predictPlan, summarize } from '../engine/metabolic/summary';
+import type { MetabolicStatus } from '../engine/metabolic/status';
+import { STATUS_RULES } from '../engine/metabolic/status';
+import { HORIZON, MIN_HISTORY, WIN_REL } from '../engine/metabolic/validate';
+import type { Verdict } from '../engine/metabolic/validate';
+
+export const TIMELINE_DAYS = 120;
+export const LAB_HORIZONS = [14, 28, 56] as const;
+
+const TOKEN_RE = /^#?([0-9a-f]{32})$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface FeedMetabolicIn {
+  weights: DatedValue[];
+  kcal: DatedValue[];
+  phase: string | null;
+}
+
+export type FeedRead = { kind: 'no-feed' } | { kind: 'no-block' } | { kind: 'ok'; ts: number; m: FeedMetabolicIn };
+
+/** Token from `location.hash` (`#<32 hex>`), else null. */
+export function parseToken(hash: string): string | null {
+  return TOKEN_RE.exec(hash.trim())?.[1] ?? null;
+}
+
+function datedList(raw: unknown): DatedValue[] {
+  if (!Array.isArray(raw)) return [];
+  const out: DatedValue[] = [];
+  for (const row of raw) {
+    if (!Array.isArray(row)) continue;
+    const [d, v] = row as unknown[];
+    if (typeof d === 'string' && DATE_RE.test(d) && typeof v === 'number' && Number.isFinite(v)) out.push([d, v]);
+  }
+  return out;
+}
+
+/** Defensive read of the public feed JSON (anything may be missing or junk). */
+export function readFeed(raw: unknown): FeedRead {
+  if (!raw || typeof raw !== 'object') return { kind: 'no-feed' };
+  const feed = raw as { ts?: unknown; metabolic?: unknown };
+  const m = feed.metabolic as { weights?: unknown; kcal?: unknown; phase?: unknown } | undefined;
+  if (!m || typeof m !== 'object') return { kind: 'no-block' };
+  const ts = typeof feed.ts === 'number' && Number.isFinite(feed.ts) ? feed.ts : Date.now();
+  return {
+    kind: 'ok',
+    ts,
+    m: {
+      weights: datedList(m.weights),
+      kcal: datedList(m.kcal),
+      phase: typeof m.phase === 'string' && m.phase.length <= 24 ? m.phase : null,
+    },
+  };
+}
+
+export function localIso(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export interface Range { value: number; lo: number; hi: number }
+
+export interface ValidationVM {
+  horizons: number;
+  maeB1: number;
+  maeB2: number;
+  maeEngine: number;
+  coverage80: number;
+  best: 'B1' | 'B2';
+  meanDiff: number;
+  ci90: [number, number] | null;
+  /** The pre-declared win rule (README "Validation protocol"). */
+  ruleMet: boolean;
+  verdict: Verdict;
+}
+
+export interface DashboardVM {
+  todayIso: string;
+  ts: number;
+  status: MetabolicStatus;
+  /** What is still missing for the first estimate (Calibrare only). */
+  calibration: { days: number; weighIns: number } | null;
+  /** Official estimate B2 (null while calibrating). */
+  maintenance: Range | null;
+  /** Kalman engine in shadow. */
+  engine: Range | null;
+  todayKcal: number | null;
+  energy: EnergyBand | null;
+  trendKgWeek: number | null;
+  phase: string | null;
+  timeline: { dates: string[]; weights: (number | null)[]; trend: (number | null)[]; kcal: (number | null)[] };
+  validation: ValidationVM | null;
+  /** First horizon needs this many days of history. */
+  backtestNeedsDays: number;
+  defaultPlanKcal: number;
+  summary: MetabolicSummary;
+}
+
+export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
+  const todayIso = localIso(ts);
+  const summary = summarize(buildSeries(m.weights, m.kcal, todayIso));
+  const calibrating = summary.status === 'Calibrare';
+  const b2 = summary.b2;
+  const maintenance: Range | null =
+    !calibrating && b2 && Number.isFinite(b2.maintenance)
+      ? { value: b2.maintenance, lo: Number.isFinite(b2.lo80) ? b2.lo80 : b2.maintenance, hi: Number.isFinite(b2.hi80) ? b2.hi80 : b2.maintenance }
+      : null;
+  const engine: Range | null = !calibrating && summary.engine
+    ? { value: summary.engine.tdee, lo: summary.engine.lo80, hi: summary.engine.hi80 }
+    : null;
+  const kcalByDate = new Map(m.kcal);
+  const weightByDate = new Map(m.weights);
+  const todayKcal = kcalByDate.get(todayIso) ?? null;
+
+  const { dates } = summary.series;
+  const start = Math.max(0, dates.length - TIMELINE_DAYS);
+  const tlDates = dates.slice(start);
+  const trend = summary.engine?.trend.slice(start) ?? [];
+
+  const v = summary.validation;
+  let validation: ValidationVM | null = null;
+  if (v && v.horizons.length > 0) {
+    const maeBest = Math.min(v.maeB1, v.maeB2);
+    validation = {
+      horizons: v.horizons.length,
+      maeB1: v.maeB1,
+      maeB2: v.maeB2,
+      maeEngine: v.maeEngine,
+      coverage80: v.coverage80,
+      best: v.bestBaseline,
+      meanDiff: v.meanDiff,
+      ci90: v.ci90,
+      ruleMet: v.ci90 !== null && v.maeEngine <= WIN_REL * maeBest && v.ci90[1] < 0,
+      verdict: v.verdict,
+    };
+  }
+
+  const recentKcal = m.kcal.filter(([d]) => d < todayIso).slice(-14).map(([, k]) => k);
+  const base = maintenance?.value ?? (recentKcal.length ? recentKcal.reduce((a, b) => a + b, 0) / recentKcal.length : 2000);
+
+  return {
+    todayIso,
+    ts,
+    status: summary.status,
+    calibration: calibrating
+      ? {
+          days: Math.max(0, STATUS_RULES.minDays - summary.dataDays),
+          weighIns: Math.max(0, STATUS_RULES.minWeighIns - summary.weighIns),
+        }
+      : null,
+    maintenance,
+    engine,
+    todayKcal,
+    energy: energyBand(todayKcal, maintenance?.value ?? null),
+    trendKgWeek: !calibrating && b2 ? b2.slope * 7 : null,
+    phase: m.phase,
+    timeline: {
+      dates: tlDates,
+      weights: tlDates.map((d) => weightByDate.get(d) ?? null),
+      trend: tlDates.map((_, i) => trend[i] ?? null),
+      kcal: tlDates.map((d) => kcalByDate.get(d) ?? null),
+    },
+    validation,
+    backtestNeedsDays: MIN_HISTORY + HORIZON + 1,
+    defaultPlanKcal: Math.round(base / 50) * 50,
+    summary,
+  };
+}
+
+export function labPrediction(vm: DashboardVM, plannedKcal: number, days: number): PlanPrediction {
+  // Nothing to predict from while calibrating (too few days / weigh-ins).
+  if (vm.status === 'Calibrare' || !Number.isFinite(plannedKcal) || plannedKcal <= 0) return { b2: null, engine: null };
+  return predictPlan(vm.summary, plannedKcal, days);
+}
+
+// ── Formatting (Romanian, no diacritics) ─────────────────────────────────
+
+export function fmtKcal(n: number): string {
+  const r = Math.round(n);
+  const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return r < 0 ? `-${s}` : s;
+}
+
+export function fmtNum(n: number, decimals: number): string {
+  return n.toFixed(decimals).replace('.', ',').replace(/^-(0,0+)$/, '$1');
+}
+
+export function fmtSigned(n: number, decimals: number): string {
+  const s = fmtNum(n, decimals);
+  return n > 0 && s !== fmtNum(0, decimals) ? `+${s}` : s;
+}
+
+export function fmtDayMonth(iso: string): string {
+  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+}
+
+const PHASE_LABELS: Record<string, string> = {
+  CUT: 'Cut (slabire)',
+  BULK: 'Bulk (masa)',
+  MAINTENANCE: 'Mentinere',
+  STRENGTH: 'Forta',
+};
+
+export function phaseLabel(phase: string | null): string | null {
+  if (!phase) return null;
+  return PHASE_LABELS[phase] ?? phase;
+}
+
+export const ENERGY_LABELS: Record<EnergyBand, string> = {
+  deficit: 'deficit',
+  mentenanta: 'mentenanta',
+  surplus: 'surplus',
+};
+
+export const VERDICT_TEXT: Record<Verdict, string> = {
+  'engine better': 'Motorul bate modelul simplu pe datele tale.',
+  'ship the simple model': 'Modelul simplu ramane: motorul nu l-a batut clar.',
+  'insufficient data': 'Prea putine orizonturi pentru un verdict.',
+};
