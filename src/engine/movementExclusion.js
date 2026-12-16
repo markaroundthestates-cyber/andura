@@ -58,7 +58,8 @@ export const LUMBAR_HINGE_SENTINEL = '__lumbar_hinge__';
 const LUMBAR_HINGE_NAME_RE = /glute.?ham|nordic|hyperext|back\s*extension|roman\s*chair|\bghd\b|reverse\s*hyper/i;
 // dp_deadlift_refusal_lumbar_v1 — the rest of the lumbar family that escapes a token
 // match: Cable Pull-Through keys as `pull`, Superman / swings / rack pulls / cleans as `name:<...>`. All load the lumbar spine in a hinge or in extension.
-const LUMBAR_FAMILY_EXTRA_RE = /pull.?through|superman|\bswing\b|rack\s*pull|\bclean\b/i;
+// Codex fix-review 12-16 prog #4: + Wall Hip Hinge (keys `name:<...>`, a lumbar hinge drill).
+const LUMBAR_FAMILY_EXTRA_RE = /pull.?through|superman|\bswing\b|rack\s*pull|\bclean\b|hip\s*hinge/i;
 // Sentinel token (dp_knee_safe_quads_v1) marking the KNEE-SAFE-QUADS exclusion:
 // the loaded Leg Press family (token `leg-press`) PLUS the open-chain / single-leg
 // deep-knee-flexion quad patterns that escape the squat/lunge/leg-extension tokens
@@ -100,7 +101,8 @@ export const NEVER_RESTORE_SENTINEL = '__never_restore__';
 // neutral-grip carve-out either (that one is for an injury): a neutral DB shoulder press is
 // still overhead. The landmine press (an angled press) stays.
 export const OHP_REFUSED_SENTINEL = '__ohp_refused__';
-const OHP_REFUSED_EXTRA_RE = /pike\s*push/i;
+// Codex fix-review 12-16 prog #4: + (Wall-Supported) Handstand Push-up — an overhead press upside down.
+const OHP_REFUSED_EXTRA_RE = /pike\s*push|handstand/i;
 // Behind-the-back / behind-neck lateral + behind-neck press by NAME (the impingement
 // aggravators that the `lateral-raise` token / overhead-press name miss). "Behind-the-Back
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
@@ -230,6 +232,7 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   let hasKnee = false;
   let hasShoulder = false;
   let hadInjury = false;
+  let hadRefusal = false;
   for (const g of injuryGroups || []) {
     const list = INJURY_PATTERN_EXCLUSIONS[g];
     if (list) for (const t of list) tokens.add(t);
@@ -238,6 +241,7 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
     if (g === 'umeri') hasShoulder = true;
   }
   for (const r of refusedPatterns || []) {
+    if (REFUSAL_PATTERN_TOKENS[r]) hadRefusal = true;
     if (r === 'overhead-press' && isEnabled('dp_ohp_refusal_scoped_v1')) {
       tokens.add(OVERHEAD_PRESS_SENTINEL);
       tokens.add(OHP_REFUSED_SENTINEL);
@@ -270,6 +274,10 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   if ((hadInjury || tokens.has(LUMBAR_HINGE_SENTINEL)) && isEnabled('dp_contra_never_restore_v1')) {
     tokens.add(NEVER_RESTORE_SENTINEL);
   }
+  // dp_refusal_never_restore_v1 (Codex fix-review 12-16 prog #2) — a plain refusal (squat,
+  // hip thrust) was handed back as a muscle's last option (barbell only → Back Squat every
+  // lower day). A refusal is never restored; dp_leg_day_bodyweight_fill_v1 keeps the day full.
+  if (hadRefusal && isEnabled('dp_refusal_never_restore_v1')) tokens.add(NEVER_RESTORE_SENTINEL);
   return { tokens, pressAllow: SHOULDER_PRESS_ALLOW };
 }
 

@@ -170,6 +170,34 @@ describe('#81 buildSession — HARD exclusion in selection', () => {
     expect(day(false).exercises).toEqual([]);
   });
 
+  it('a plain squat / hip-thrust refusal is never handed back as a last option (Codex fix-review 12-16 prog #2)', () => {
+    const tok = (n) => movementKey(n, getExerciseMetadata(n)).split('::')[1];
+    for (const [refusal, token] of [['squat', 'squat'], ['hip-thrust', 'hip-thrust']]) {
+      for (const cluster of ['lower', 'full']) {
+        const s = buildSession(cluster, ctx({ excludedMovements: buildExclusionTokens([], [refusal]), available: ['barbell'], profileTier: 'T1' }));
+        expect(s.exercises.map((e) => tok(e.name)), `${refusal} ${cluster}`).not.toContain(token);
+        expect(s.exercises.length, `${refusal} ${cluster}`).toBeGreaterThan(0);
+      }
+    }
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_refusal_never_restore_v1: false }));
+    try {
+      const s = buildSession('lower', ctx({ excludedMovements: buildExclusionTokens([], ['squat']), available: ['barbell'], profileTier: 'T1' }));
+      expect(s.exercises.map((e) => tok(e.name))).toContain('squat');
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
+  it('Wall Hip Hinge goes with the deadlift refusal, Handstand Push-ups with the overhead-press refusal (Codex fix-review 12-16 prog #4)', () => {
+    const out = (name, excl) => isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1], excl);
+    expect(out('Wall Hip Hinge', buildExclusionTokens([], ['deadlift']))).toBe(true);
+    expect(out('Wall Hip Hinge', buildExclusionTokens(['spate'], []))).toBe(true);
+    const ohp = buildExclusionTokens([], ['overhead-press']);
+    expect(out('Handstand Push-up', ohp)).toBe(true);
+    expect(out('Wall-Supported Handstand Push-up', ohp)).toBe(true);
+    expect(out('Push-up', ohp)).toBe(false);
+  });
+
   it('last-option guard — exclusion never empties a muscle (no empty leg day)', () => {
     // Even with squat+deadlift+leg-press all refused, quads keep a non-squat option.
     const excl = buildExclusionTokens([], ['squat', 'deadlift']);

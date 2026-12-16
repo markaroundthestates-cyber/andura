@@ -2799,7 +2799,11 @@ export const FLAGS = Object.freeze({
   //   pools hold <=1 lift, tier-3 bodyweight leg lifts join past the tier cap through the same
   //   exclusions. getDailyWorkout → sessionBuilder.buildSession. Pinned OFF in fp + sims.
   dp_leg_day_bodyweight_fill_v1: { rollout: 1, default: true },
-
+  // dp_refusal_never_restore_v1 (Codex fix-review 12-16 prog #2) — a plain refusal (squat,
+  //   hip thrust) was handed back as a muscle's last option: barbell only → Back Squat on
+  //   every lower day. Now every explicit refusal is never restored (dp_leg_day_bodyweight_
+  //   fill_v1 keeps the day from going empty). movementExclusion. Pinned OFF in fp + sims.
+  dp_refusal_never_restore_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
