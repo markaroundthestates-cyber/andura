@@ -2804,6 +2804,11 @@ export const FLAGS = Object.freeze({
   //   every lower day. Now every explicit refusal is never restored (dp_leg_day_bodyweight_
   //   fill_v1 keeps the day from going empty). movementExclusion. Pinned OFF in fp + sims.
   dp_refusal_never_restore_v1: { rollout: 1, default: true },
+  // dp_deload_latch_meso_start_v1 (Codex fix-review 12-16 prog #3b) — the deload latch keyed on
+  //   mesocycleIdx, capped at 3, so a 21-week forta block reused the meso-3 latch in weeks 13-21
+  //   (deload a week early under a deficit). Keyed on the uncapped mesocycle of the block.
+  //   scheduleAdapterAggregate.builder.ts. Pinned OFF in fp + sims.
+  dp_deload_latch_meso_start_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

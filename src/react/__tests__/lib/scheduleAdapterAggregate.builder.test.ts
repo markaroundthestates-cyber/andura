@@ -175,6 +175,17 @@ describe('buildUserStateForPipeline — the deload pull is decided once per meso
     expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(true);
   });
 
+  it('a 21-week forta block: week 15 (W3 of meso 4) does not reuse the meso-3 latch (Codex fix-review 12-16 prog #3)', () => {
+    seedOnboarding({ goal: 'forta' });
+    seedSessions([sessionAt(14 * 7, 'potrivit', 'green'), sessionAt(2, 'potrivit', 'green')]);
+    DB.set('meso-deload-pull', { meso: '1:3', pulled: true }); // decided in week 11, under a deficit
+    expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(false);
+    expect(DB.get('meso-deload-pull')).toEqual({ meso: '1:4', pulled: false });
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_deload_latch_meso_start_v1: false }));
+    DB.set('meso-deload-pull', { meso: '1:3', pulled: true });
+    expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(true);
+  });
+
   it('W4 with no W3 seen this mesocycle: the calendar deload', () => {
     seedSessions([sessionAt(21, 'potrivit', 'green')]);
     expect((buildUserStateForPipeline().meta as { deloadPulledThisMeso?: boolean }).deloadPulledThisMeso).toBe(false);

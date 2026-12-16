@@ -652,7 +652,13 @@ export function buildUserStateForPipeline(): {
   if (isEnabled('dp_energy_volume_v1') && isEnabled('dp_deload_pull_latch_v1')) {
     const goal = onboardingData.goal;
     const blk = computeMacrocycleBlock(trainingWeeks, resolveGoalId(typeof goal === 'string' ? { goal } : {}));
-    const meso = `${blk.blockIdx}:${blk.mesocycleIdx}`;
+    // dp_deload_latch_meso_start_v1 (Codex fix-review 12-16 prog #3b) — mesocycleIdx is capped
+    // at 3, so a 21-week forta block reused the meso-3 latch in weeks 13-21. Key on the real
+    // mesocycle of the block (uncapped); the first three keep their old key (no latch reset).
+    const mesoN = isEnabled('dp_deload_latch_meso_start_v1')
+      ? Math.floor((Math.max(0, Math.floor(Number(trainingWeeks) || 0)) % blk.blockLengthWeeks) / 4) + 1
+      : blk.mesocycleIdx;
+    const meso = `${blk.blockIdx}:${mesoN}`;
     const latch = DB.get<{ meso?: string; pulled?: boolean }>('meso-deload-pull');
     if (latch && latch.meso === meso && typeof latch.pulled === 'boolean') {
       deloadPulledThisMeso = latch.pulled;
