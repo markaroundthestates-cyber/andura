@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitB2, predictB2 } from '../baselines';
 import type { DatedValue } from '../summary';
-import { addDaysIso, buildSeries, energyBand, predictPlan, summarize } from '../summary';
+import { addDaysIso, buildSeries, energyBand, loggingStart, predictPlan, summarize } from '../summary';
 import { synthesize } from './synth';
 
 const TODAY = '2026-12-16';
@@ -99,5 +99,21 @@ describe('energyBand', () => {
     expect(energyBand(2650, 2500)).toBe('mentenanta');
     expect(energyBand(2651, 2500)).toBe('surplus');
     expect(energyBand(null, 2500)).toBeNull();
+  });
+});
+
+describe('loggingStart', () => {
+  it('starts the series at the latest continuous logging stretch', () => {
+    // A lone kcal day months earlier must not pull pre-logging weigh-ins into the model.
+    const weights: [string, number][] = [['2026-03-01', 100], ['2026-06-01', 95], ['2026-12-01', 80], ['2026-12-10', 79]];
+    const kcal: [string, number][] = [['2026-06-24', 2000], ['2026-11-20', 1500], ['2026-11-30', 1500], ['2026-12-12', 1600]];
+    const s = buildSeries(weights, kcal, TODAY);
+    expect(s.dates[0]).toBe('2026-11-20');
+    expect(s.days.filter((d) => d.weight !== null)).toHaveLength(2);
+  });
+  it('keeps the first data day when nothing is logged', () => {
+    expect(loggingStart([])).toBeNull();
+    const s = buildSeries([['2026-12-01', 80], ['2026-12-10', 79]], [], TODAY);
+    expect(s.dates[0]).toBe('2026-12-01');
   });
 });

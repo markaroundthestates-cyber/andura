@@ -55,11 +55,31 @@ export function buildSeries(
   const dates: string[] = [];
   const days: DayInput[] = [];
   if (all.length === 0) return { dates, days };
-  for (let d = all[0] as string; d <= todayIso; d = addDaysIso(d, 1)) {
+  const logStart = loggingStart([...k.keys()].sort());
+  // Keep the last weigh-in from the week before logging began as the starting anchor.
+  const anchor = logStart ? [...w.keys()].filter((d) => d < logStart && d >= addDaysIso(logStart, -7)).sort().pop() : undefined;
+  const start = anchor ?? logStart ?? (all[0] as string);
+  for (let d = start; d <= todayIso; d = addDaysIso(d, 1)) {
     dates.push(d);
     days.push({ intake: d === todayIso ? null : (k.get(d) ?? null), weight: w.get(d) ?? null });
   }
   return { dates, days };
+}
+
+/** Longest gap (days) inside one stretch of food logging. */
+export const LOGGING_GAP_DAYS = 14;
+
+/**
+ * First day of the latest continuous stretch of kcal logging (no gap over
+ * LOGGING_GAP_DAYS). The model needs intake: weigh-ins from months without
+ * logged food would be read as intake = running mean and wreck the fit and the
+ * backtest. Null when nothing is logged.
+ */
+export function loggingStart(sortedKcalDates: readonly string[]): string | null {
+  let i = sortedKcalDates.length - 1;
+  if (i < 0) return null;
+  while (i > 0 && addDaysIso(sortedKcalDates[i - 1] as string, LOGGING_GAP_DAYS + 1) > (sortedKcalDates[i] as string)) i--;
+  return sortedKcalDates[i] as string;
 }
 
 export function energyBand(kcal: number | null, maintenance: number | null): EnergyBand | null {
