@@ -12,6 +12,7 @@
 // AUTH_STORAGE_KEYS real values preserved via importActual.
 
 import type { JSX } from 'react';
+import { StrictMode } from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
@@ -385,6 +386,36 @@ describe('AuthCallback — Google OAuth path (§B005/D-2)', () => {
         '?error=google_verify_failed'
       );
     });
+  });
+});
+
+// Codex fix-review 12-16 auth #7 — StrictMode (dev) runs the effect twice; the nonce is
+// single-use, so a second exchange of the same id_token fails while the first signed in.
+describe('AuthCallback — Google under StrictMode', () => {
+  it('the id_token is exchanged once and the user lands in the app', async () => {
+    const authModule = await import('../../../auth.js');
+    let calls = 0;
+    vi.mocked(authModule.signInWithGoogleIdToken).mockImplementation(async () => {
+      calls += 1;
+      return calls === 1 ? { ok: true } : { ok: false, error: 'google_nonce_mismatch' };
+    });
+    stubLocation('', '#id_token=eyJhbGciOiJSUzI1NiJ9.eyJub25jZSI6Im4xIn0.sig');
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={['/auth-callback']}>
+          <Routes>
+            <Route path="/auth-callback" element={<AuthCallback />} />
+            <Route path="/auth" element={<LocationSentinel />} />
+            <Route path="/app/antrenor" element={<LocationSentinel />} />
+          </Routes>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('location-sentinel')).toHaveAttribute('data-pathname', '/app/antrenor');
+    });
+    expect(calls).toBe(1);
+    vi.mocked(authModule.signInWithGoogleIdToken).mockImplementation(async () => ({ ok: true }));
   });
 });
 

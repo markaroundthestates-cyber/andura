@@ -8,7 +8,7 @@
 // /auth?error=<reason>. Loading spinner during fetch.
 
 import type { JSX } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../stores/appStore';
 import { verifyMagicLink, parseMagicLinkUrl, getPendingEmail, signInWithGoogleIdToken, AUTH_STORAGE_KEYS } from '../../../auth.js';
@@ -118,6 +118,10 @@ export function AuthCallback(): JSX.Element {
   // Link opened where it was not requested: the oobCode waits for the typed email.
   const [askEmailFor, setAskEmailFor] = useState<string | null>(null);
   const [typedEmail, setTypedEmail] = useState('');
+  // StrictMode (dev) runs the effect twice: the second exchange found the nonce already
+  // consumed and landed on google_nonce_mismatch while signed in. Both runs share ONE
+  // exchange per id_token (Codex fix-review 12-16 auth #7).
+  const googleExchange = useRef<{ idToken: string; result: ReturnType<typeof signInWithGoogleIdToken> } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +132,10 @@ export function AuthCallback(): JSX.Element {
       // accounts:signInWithIdp). Else fall through to Magic Link oobCode flow.
       const googleIdToken = parseGoogleIdToken(window.location.hash);
       if (googleIdToken) {
-        const result = await signInWithGoogleIdToken(googleIdToken);
+        if (googleExchange.current?.idToken !== googleIdToken) {
+          googleExchange.current = { idToken: googleIdToken, result: signInWithGoogleIdToken(googleIdToken) };
+        }
+        const result = await googleExchange.current.result;
         if (cancelled) return;
         if (result.ok) {
           // Clear hash from URL pre-navigate (avoid token leak via referrer header).
