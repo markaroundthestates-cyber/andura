@@ -10,6 +10,7 @@ export interface WeightEntry {
   kg: number;
   date: string; // YYYY-MM-DD format (date-only, NU full timestamp)
   ts: number; // Date.now() la save (for ordering + edit detection)
+  editedAt?: number; // when an import wrote it (ts is the day, for ordering); sync newest-wins reads it first
 }
 
 export interface BodyDataEntry {

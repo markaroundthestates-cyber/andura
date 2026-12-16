@@ -279,6 +279,16 @@ describe('applyHistoryImport — store write + bootstrap path (Piesa 2)', () => 
     expect(useNutritionStore.getState().dailyLog).toHaveLength(2);
   });
 
+  it('import stampeaza editedAt = acum; o editare manuala ulterioara nu mai poarta stampila importului (Codex fix-review 12-16 sync #3)', () => {
+    applyHistoryImport([{ date: '2026-05-25', kg: 65.5 }], [{ dateISO: '2026-05-25', kcal: 2140, protein: 132 }]);
+    const w = useProgresStore.getState().weightLog[0]!;
+    expect(w.ts).toBe(Date.UTC(2026, 4, 25));
+    expect(w.editedAt).toBeGreaterThan(w.ts);
+    expect(useNutritionStore.getState().dailyLog[0]!.editedAt).toBeGreaterThan(w.ts);
+    useNutritionStore.getState().setDailyKcal('2026-05-25', 1980);
+    expect(useNutritionStore.getState().dailyLog[0]!.editedAt).toBeUndefined();
+  });
+
   it('bootstrap: import → builder Piesa 2 produce o observatie trend (tier > none)', () => {
     // Import istoric: a slabit 2kg in 14 zile (3 cantariri) logand 2000 kcal/zi.
     // Forward-model redesign: o singura observatie de trend, NU point-to-point.

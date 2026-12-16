@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AUTH_STORAGE_KEYS } from '../../../auth.js';
 import { hydrateStoresFromCloud, pushStoreNow, __resetStoreSyncForTest, startStoreSyncSubscriptions, flushPendingStorePushes, hasPendingStorePushes } from '../../lib/storeSync';
 import { DB } from '../../../db.js';
+import { applyHistoryImport } from '../../lib/historyImportStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { useProgresStore } from '../../stores/progresStore';
 import { useNutritionStore } from '../../stores/nutritionStore';
@@ -126,6 +127,27 @@ describe('hydrateStoresFromCloud — NO CLOBBER (local edits survive)', () => {
 
     expect(useProgresStore.getState().weightLog.find((e) => e.date === '2026-05-25')?.kg).toBe(79.5);
     expect(useNutritionStore.getState().dailyLog.find((e) => e.dateISO === '2026-05-25')?.kcal).toBe(2000);
+  });
+
+  it('a CSV import is not undone by an older same-day manual entry (Codex fix-review 12-16 sync #3)', async () => {
+    seedAuth();
+    const date = '2026-05-25';
+    const manualTs = Date.parse('2026-05-25T15:30:00Z'); // logged by hand that afternoon
+    useProgresStore.setState({ weightLog: [{ kg: 66.2, date, ts: manualTs }] });
+    useNutritionStore.setState({ dailyLog: [{ dateISO: date, kcal: 1850, protein: 110, ts: manualTs }] });
+    applyHistoryImport([{ date, kg: 65.5 }], [{ dateISO: date, kcal: 2140, protein: 132 }]); // weeks later
+    // The PC kept the manual entries and pushed them after its pull.
+    stubFetch({
+      progres: { data: { weightLog: [{ kg: 66.2, date, ts: manualTs }], bodyData: [] }, updatedAt: Date.now() },
+      nutrition: { data: { dailyLog: [{ dateISO: date, kcal: 1850, protein: 110, ts: manualTs }] }, updatedAt: Date.now() },
+    });
+
+    await hydrateStoresFromCloud();
+
+    const w = useProgresStore.getState().weightLog.find((e) => e.date === date)!;
+    expect(w.kg).toBe(65.5);
+    expect(w.ts).toBe(Date.UTC(2026, 4, 25)); // ordering key unchanged
+    expect(useNutritionStore.getState().dailyLog.find((e) => e.dateISO === date)?.kcal).toBe(2140);
   });
 
   it('a set corrected on another device reaches this one (Codex audit 12-15)', async () => {

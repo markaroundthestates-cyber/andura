@@ -43,8 +43,11 @@ export function mergeWeightEntries(
 ): WeightEntry[] {
   const byDate = new Map<string, WeightEntry>();
   for (const e of existing) byDate.set(e.date, e);
+  // ts stays the day (ordering); editedAt = now so the sync knows the import is the
+  // newest write — a same-day manual entry no longer undoes it (Codex fix-review 12-16 sync #3).
+  const editedAt = Date.now();
   for (const p of parsed) {
-    byDate.set(p.date, { kg: p.kg, date: p.date, ts: dateToTs(p.date) });
+    byDate.set(p.date, { kg: p.kg, date: p.date, ts: dateToTs(p.date), editedAt });
   }
   return [...byDate.values()].sort((a, b) => a.ts - b.ts);
 }
@@ -59,6 +62,7 @@ export function mergeDailyEntries(
 ): NutritionDailyEntry[] {
   const byDate = new Map<string, NutritionDailyEntry>();
   for (const e of existing) byDate.set(e.dateISO, e);
+  const editedAt = Date.now(); // see mergeWeightEntries (Codex fix-review 12-16 sync #3)
   for (const p of parsed) {
     const prev = byDate.get(p.dateISO);
     byDate.set(p.dateISO, {
@@ -66,6 +70,7 @@ export function mergeDailyEntries(
       kcal: p.kcal ?? prev?.kcal ?? null,
       protein: p.protein ?? prev?.protein ?? null,
       ts: dateToTs(p.dateISO),
+      editedAt,
     });
   }
   return [...byDate.values()].sort((a, b) => a.ts - b.ts);

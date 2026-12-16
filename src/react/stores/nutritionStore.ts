@@ -21,6 +21,7 @@ export interface NutritionDailyEntry {
   kcal: number | null; // null = NU logged manual (auto target din engine)
   protein: number | null; // grams; null = NU logged manual
   ts: number; // last edit timestamp
+  editedAt?: number; // when an import wrote it (ts is the day, for ordering); sync newest-wins reads it first
 }
 
 export interface NutritionState {
@@ -50,7 +51,9 @@ function upsertEntry(
   const next = [...log];
   const existing = next[idx];
   if (existing) {
-    next[idx] = { ...existing, ...patch, ts: baseTs };
+    // An import's stamp must not outrank this later edit (ts is now the newest).
+    const { editedAt: _imported, ...kept } = existing;
+    next[idx] = { ...kept, ...patch, ts: baseTs };
   }
   return next;
 }

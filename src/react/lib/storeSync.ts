@@ -207,7 +207,8 @@ const SYNCED: SyncedStore[] = [
       // weightLog dedupes by date (one canonical entry per calendar day — the
       // store's own addWeightEntry upserts by date). bodyData appends multiple
       // distinct measurements so keys on ts.
-      const weightLog = mergeArrayNewest(local.weightLog, d.weightLog, 'date');
+      // An imported row's ts is its day; editedAt says when it was written (Codex fix-review 12-16 sync #3).
+      const weightLog = mergeArrayNewest(local.weightLog, d.weightLog, 'date', (e) => e?.editedAt ?? e?.ts);
       const bodyData = mergeArrayUnion(local.bodyData, d.bodyData, 'ts');
       // Goals = last-write-wins by a REAL per-write timestamp (cyc23-rest-01).
       // The pre-fix synthetic `Date.now() - 1` for the local side meant local
@@ -277,7 +278,7 @@ const SYNCED: SyncedStore[] = [
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useNutritionStore.getState>>;
       if (d == null || typeof d !== 'object') return;
       const local = useNutritionStore.getState();
-      const dailyLog = mergeArrayNewest(local.dailyLog, d.dailyLog, 'dateISO');
+      const dailyLog = mergeArrayNewest(local.dailyLog, d.dailyLog, 'dateISO', (e) => e?.editedAt ?? e?.ts);
       useNutritionStore.setState({ dailyLog });
     },
   },
