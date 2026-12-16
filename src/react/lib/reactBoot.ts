@@ -112,6 +112,13 @@ export async function runReactBoot(): Promise<void> {
   if (_bootStarted) return;
   _bootStarted = true;
 
+  // 0. Another tab signed out, or in as someone else: this tab's in-memory
+  //    stores still hold the old account, and its next pull + push would mix them
+  //    into the new account's cloud. Start over as whoever is signed in now.
+  //    Installed before the awaited boot steps, so a switch during them is not
+  //    missed (Codex fix-review 12-16 sync #10).
+  window.addEventListener('storage', onForeignAuthChange);
+
   // 1. UTC → Local date migration (idempotent via localStorage flag).
   try {
     const migrationResult = migrateLogsUtcToLocal();
@@ -137,11 +144,6 @@ export async function runReactBoot(): Promise<void> {
   //    path, so anonymous edits no-op the network until login. Pre-fix these
   //    stores were localStorage-only → data loss on reinstall / new device.
   startStoreSyncSubscriptions();
-
-  // 3a'. Another tab signed out, or in as someone else: this tab's in-memory
-  //    stores still hold the old account, and its next pull + push would mix them
-  //    into the new account's cloud. Start over as whoever is signed in now.
-  window.addEventListener('storage', onForeignAuthChange);
 
   // 3b'. A session left open past the 6h resume window keeps its logged sets:
   //    save them on their own day (after the push subs, so they reach the cloud).
@@ -274,6 +276,9 @@ export async function runPostAuthSync(): Promise<void> {
       // Without this, the local-always-wins merge below would push A's stale local
       // data up to B's cloud. No-op for the same user / first login. Best-effort
       // (own try/catch) so a wipe failure never blocks or aborts the sync.
+      // Signed out / switched during the marker read: never stamp this uid as the
+      // device's data owner (Codex fix-review 12-16 sync #10).
+      if (!stillThisUser()) return;
       let dataSwitch = false;
       try {
         dataSwitch = await enforceDataOwner(uid);

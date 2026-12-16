@@ -57,6 +57,7 @@ import { initFirebaseSync } from '../../../firebase.js';
 import { runAuthPathMigration } from '../../../migrations/2026-05-02-auth-path-migration.js';
 import { getAuthState, restoreSession } from '../../../auth.js';
 import { enforceDataOwner } from '../../../util/dataReset.js';
+import { readDeletionMarker } from '../../lib/accountDeletion';
 // BUG #3 stay-logged-in — the boot bridge writes into the REAL appStore (NOT
 // mocked) so reload recognizes a persisted session app-wide. Assert via getState.
 import { useAppStore } from '../../stores/appStore';
@@ -115,6 +116,18 @@ describe('runReactBoot — boot orchestration', () => {
     // Order matches retired main.js init(): UTC migration → schema migrations →
     // tier rotation → expose dev helper.
     expect(order).toEqual(['utc', 'schema', 'rotation', 'helper']);
+  });
+
+  it('the other-tab account listener is in place before the awaited boot steps (Codex fix-review 12-16 sync #10)', async () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    let listenerFirst = false;
+    mockRunBootMigrations.mockImplementation(async () => {
+      listenerFirst = add.mock.calls.some(([type]) => type === 'storage');
+      return {} as never;
+    });
+    await runReactBoot();
+    add.mockRestore();
+    expect(listenerFirst).toBe(true);
   });
 
   it('calls each boot step exactly once', async () => {
@@ -227,6 +240,14 @@ describe('runPostAuthSync — restore on login', () => {
     expect(mockEnforceDataOwner).toHaveBeenCalledWith('uid-switch');
     expect(order[0]).toBe('guard');
     expect(order).toContain('sync');
+  });
+
+  it('signed out in another tab during the deletion-marker read: the data-owner guard never runs (Codex fix-review 12-16 sync #10)', async () => {
+    mockGetAuthState.mockReturnValue({ uid: 'uid-a', idToken: 't', expiry: Date.now() + 1e6 } as never);
+    vi.mocked(readDeletionMarker).mockImplementationOnce(async () => { mockGetAuthState.mockReturnValue(null); return null; });
+    await runPostAuthSync();
+    expect(mockEnforceDataOwner).not.toHaveBeenCalled();
+    expect(initFirebaseSync).not.toHaveBeenCalled();
   });
 
   it('H1 — a guard throw is isolated + the sync still proceeds (best-effort)', async () => {
