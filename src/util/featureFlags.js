@@ -734,6 +734,12 @@ export const FLAGS = Object.freeze({
   //   Friday legs to 2 calf sets). Pace 1 (under 4 usable sessions) → unchanged. Pinned OFF
   //   in fp + sims.
   dp_pace_trim_v1: { rollout: 1, default: true },
+  // dp_user_cap_own_pace_v1 (2026-12-16, Codex audit 12-15 program #11) — minutes the user
+  //   picked before Start ("I have 45 min") are his real minutes: when his pace is slower than
+  //   the estimate (pace > 1) and his pick is the binding cap, the trim fits it in his pace
+  //   (cap / pace), so the shown duration no longer lands at 66 for a 45 pick. The persona cap
+  //   keeps the standard estimate (dp_pace_trim_v1 founder call). Pinned OFF in fp + sims.
+  dp_user_cap_own_pace_v1: { rollout: 1, default: true },
   // dp_mev_group_full_budget_v1 (2026-11-16, founder "nu vreau sa avem sub volum pe ele") —
   //   the session builder's de-balloon halved a lone exercise's dose when the pool filled
   //   fewer slots than expected (his friend refuses hinges → one Leg Curl at 2 sets,

@@ -938,3 +938,84 @@ describe('user time budget EXTENDS the cap, not only shrinks it', () => {
     expect(a.exercises.length).toBe(b.exercises.length);
   });
 });
+
+// Codex audit 12-15 program #11 (dp_user_cap_own_pace_v1) — a lifter whose real sessions
+// run 1.8x the estimate picks "60 min" before Start. The trim fitted 60 STANDARD minutes,
+// shown to him as ~108 of his own. Now the pick is fitted in his pace; with no pick the
+// persona cap keeps the standard estimate (the dp_pace_trim_v1 founder call).
+describe('a picked time budget fits in the pace of the user (Codex audit 12-15)', () => {
+  const PLAN = {
+    type: 'training' as const,
+    sessionType: 'UPPER',
+    warmup: null,
+    intensityModifier: null,
+    volumeTargets: null,
+    restTimeRange: [120, 180] as [number, number],
+    specializationTarget: null,
+    deloadState: 'IDLE',
+    workoutTitle: 'Antrenament azi',
+    estimatedDurationMin: 50,
+    volumeKg: 1000,
+  };
+  const NAMES = [
+    'DB Shoulder Press',
+    'Incline DB Press',
+    'Flat DB Press',
+    'Flat Barbell Bench',
+    'Lat Pulldown',
+    'Cable Row',
+    'Chest-Supported Row',
+    'Romanian Deadlift',
+  ];
+  // 6 sessions of 6 logged sets that each took 2 h: far slower than the estimate, so the
+  // pace clamps at 1.8.
+  const slowHistory = Array.from({ length: 6 }, (_, i) => ({
+    title: 'Upper',
+    meta: '',
+    ts: Date.UTC(2026, 4, 1 + i),
+    durationMin: 120,
+    exercises: ['Lat Pulldown', 'Cable Row'].map((n) => ({
+      exerciseId: n,
+      exerciseName: n,
+      engineName: n,
+      sets: Array.from({ length: 3 }, () => ({ kg: 50, reps: 10, rating: 'potrivit' as const, timestamp: 0 })),
+      totalVolume: 1500,
+      peakOneRM: 66,
+    })),
+  }));
+
+  async function compose(budget: number | null, flagOn: boolean) {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_user_cap_own_pace_v1: flagOn }));
+    useOnboardingStore.setState({
+      data: { age: 25, sex: 'm', goal: 'masa', frequency: '5', experience: 'avansat', weight: 90, height: 185 },
+      completed: true,
+      completedAt: Date.now(),
+    });
+    useWorkoutStore.setState({ sessionTimeBudgetMin: budget, sessionsHistory: slowHistory });
+    const mod = await import('../../../engine/schedule/scheduleAdapter.js');
+    vi.spyOn(mod, 'getDailyWorkout').mockResolvedValueOnce({
+      ...PLAN,
+      exercises: NAMES.map((name) => ({ name, sets: 5 })),
+    });
+    const out = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
+    expect(out).not.toBeNull();
+    return out!;
+  }
+
+  const totalSets = (xs: ReadonlyArray<{ sets: number }>): number => xs.reduce((n, e) => n + e.sets, 0);
+
+  it('picked 60 min at pace 1.8 -> the session shown fits the 60 minutes', async () => {
+    const before = await compose(60, false);
+    const after = await compose(60, true);
+    expect(before.estimatedDuration!).toBeGreaterThan(60);
+    expect(after.estimatedDuration!).toBeLessThanOrEqual(60);
+    expect(totalSets(after.exercises)).toBeLessThan(totalSets(before.exercises));
+  });
+
+  it('no pick -> the persona cap keeps the standard estimate (unchanged)', async () => {
+    const on = await compose(null, true);
+    const off = await compose(null, false);
+    expect(on.estimatedDuration).toBe(off.estimatedDuration);
+    expect(on.exercises).toEqual(off.exercises);
+  });
+});

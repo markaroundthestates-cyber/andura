@@ -1883,10 +1883,15 @@ export async function composePlannedWorkoutToday(
     const pace = isEnabled('dp_pace_duration_v1') || isEnabled('dp_pace_trim_v1')
       ? personalPaceFactor(useWorkoutStore.getState().sessionsHistory ?? [], restRange)
       : 1;
+    // dp_user_cap_own_pace_v1 (Codex audit 12-15 program #11) — the minutes he picked are
+    // HIS minutes: a slower pace fits the pick in his pace. The persona cap stays standard.
+    const trimCapMin = isEnabled('dp_user_cap_own_pace_v1') && hasUserTimeCap && timeCapMin === userTimeMin && pace > 1
+      ? timeCapMin / pace
+      : timeCapMin;
     const timeTrimmed = trimSessionToTimeBudget(
       energyScaled,
       warmup?.durationMin ?? 0,
-      timeCapMin,
+      trimCapMin,
       trimGuard ?? undefined,
       userHardCap,
     );
