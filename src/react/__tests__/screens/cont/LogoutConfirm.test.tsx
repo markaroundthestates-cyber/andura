@@ -26,10 +26,10 @@ vi.mock('../../../../auth.js', () => ({
 }));
 
 // Sync owed to the cloud: controlled per test (default: nothing owed).
-const sync = vi.hoisted(() => ({ fbPending: false, storePending: false, online: false }));
+const sync = vi.hoisted(() => ({ fbPending: false, storePending: false, online: false, gate: null as null | Promise<void> }));
 vi.mock('../../../../firebase.js', () => ({
   hasPendingPush: () => sync.fbPending,
-  flushPendingPush: async () => { if (sync.online) sync.fbPending = false; return sync.online; },
+  flushPendingPush: async () => { if (sync.gate) await sync.gate; if (sync.online) sync.fbPending = false; return sync.online; },
   getUserPath: () => 'users/u1',
 }));
 vi.mock('../../../lib/storeSync', () => ({
@@ -55,7 +55,7 @@ function renderScreen() {
 }
 
 beforeEach(() => {
-  sync.fbPending = false; sync.storePending = false; sync.online = false;
+  sync.fbPending = false; sync.storePending = false; sync.online = false; sync.gate = null;
   localStorage.clear(); __resetI18n(); __setLocale("ro");
   useAppStore.setState({ isSkipAuth: false, isAuthenticated: false });
 });
@@ -141,6 +141,26 @@ describe('LogoutConfirm — D047 drill-down', () => {
     fireEvent.click(screen.getByTestId('logout-confirm-accept'));
     expect(localStorage.getItem('firebase-uid')).toBeNull();
     expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth');
+  });
+
+  it('cancel while saving keeps the user signed in after the save lands (Codex fix-review 12-16 sync #6)', async () => {
+    sync.fbPending = true; sync.online = true;
+    let release: () => void = () => {};
+    sync.gate = new Promise<void>((r) => { release = r; });
+    localStorage.setItem('firebase-uid', 'test-uid');
+    localStorage.setItem('logs', JSON.stringify([{ ts: 1, ex: 'Squat', w: 100 }]));
+    useAppStore.setState({ isAuthenticated: true });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('logout-confirm-accept'));
+    fireEvent.click(screen.getByTestId('logout-confirm-cancel'));
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/cont/settings-danger');
+    release();
+    await waitFor(() => expect(sync.fbPending).toBe(false));
+    await new Promise((r) => setTimeout(r, 0));
+    sync.gate = null;
+    expect(localStorage.getItem('firebase-uid')).toBe('test-uid');
+    expect(localStorage.getItem('logs')).not.toBeNull();
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
   });
 
   it('cancel navigates back settings-danger', () => {

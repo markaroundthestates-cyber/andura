@@ -6,7 +6,7 @@
 // pe success path (anti ProtectedRoute revert).
 
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAppStore } from '../../../stores/appStore';
@@ -48,6 +48,9 @@ export function LogoutConfirm(): JSX.Element {
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
   const [saving, setSaving] = useState(false);
   const [unsynced, setUnsynced] = useState(false);
+  // Cancel / back while "saving": the user stays signed in when the save resolves
+  // (Codex fix-review 12-16 sync #6).
+  const cancelled = useRef(false);
 
   // The wipe below is final: a workout finished offline (or in the last 3 s) lives
   // only on this phone until its push lands. Send it first; if it can't go, say so.
@@ -59,6 +62,7 @@ export function LogoutConfirm(): JSX.Element {
         new Promise((r) => setTimeout(r, FLUSH_TIMEOUT_MS)),
       ]);
       setSaving(false);
+      if (cancelled.current) return;
       if (owesCloud()) {
         setUnsynced(true);
         return;
@@ -83,6 +87,7 @@ export function LogoutConfirm(): JSX.Element {
   }
 
   function handleCancel(): void {
+    cancelled.current = true;
     navigate(gotoPath('settings-danger'));
   }
 
