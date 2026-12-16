@@ -53,9 +53,14 @@ async function waitLoaded() {
   await waitFor(() => expect(screen.queryByTestId('workout-loading')).not.toBeInTheDocument());
   await waitFor(() => expect(screen.queryByTestId('wv2-exname')).not.toBeNull());
 }
-const rate = (r: 'usor' | 'potrivit' | 'greu') => {
-  const b = document.querySelector(`button[data-rating="${r}"]`) as HTMLButtonElement | null;
-  if (!b) throw new Error('no rating button ' + r);
+// The rating buttons render a tick after the log tap; under the full suite's load
+// that tick can come late, so wait for them instead of reading the DOM at once.
+const rate = async (r: 'usor' | 'potrivit' | 'greu') => {
+  const b = await waitFor(() => {
+    const el = document.querySelector(`button[data-rating="${r}"]`) as HTMLButtonElement | null;
+    if (!el) throw new Error('no rating button ' + r);
+    return el;
+  });
   fireEvent.click(b);
 };
 const set = (kg: number, reps = 8, extra: Record<string, unknown> = {}) =>
@@ -109,7 +114,7 @@ describe('#3 rest preview of the next lift', () => {
     await waitLoaded();
     act(() => { useWorkoutStore.setState({ history: { 1: [set(16, 10, { engineName: 'Incline DB Press' })] } }); });
     fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
-    rate('potrivit');
+    await rate('potrivit');
     const upNext = (await screen.findByTestId('rest-up-next')).textContent ?? '';
     fireEvent.click(screen.getByTestId('rest-skip'));
     await waitFor(() => expect(screen.getByTestId('wv2-exname').textContent).toContain('Impins inclinat'), { timeout: 4000 });
@@ -131,7 +136,7 @@ describe('#3 rest preview of the next lift', () => {
     renderWorkout();
     await waitLoaded();
     fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
-    rate('potrivit');
+    await rate('potrivit');
     const upNext = (await screen.findByTestId('rest-up-next')).textContent ?? '';
     fireEvent.click(screen.getByTestId('rest-skip'));
     await waitFor(() => expect(screen.getByTestId('wv2-exname').textContent).toContain('Ridicari laterale'), { timeout: 4000 });
@@ -157,7 +162,7 @@ describe('#4 live PR check', () => {
     await waitLoaded();
     act(() => { useWorkoutStore.setState({ history: { 1000: [set(60, 8, { engineName: 'Leg Press' }), set(60, 8, { engineName: 'Leg Press' })] } }); });
     fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
-    rate('potrivit');
+    await rate('potrivit');
     await waitFor(() => expect(useWorkoutStore.getState().history[0]?.length).toBe(1));
     expect(useWorkoutStore.getState().prHit).toBe(false);
   });
@@ -169,7 +174,7 @@ describe('#4 live PR check', () => {
     await waitLoaded();
     act(() => { useWorkoutStore.setState({ history: { 0: [set(90, 8, { engineName: 'Leg Press', calibration: true, timestamp: Date.now() - 180_000 })] } }); });
     fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
-    rate('potrivit');
+    await rate('potrivit');
     await waitFor(() => expect(useWorkoutStore.getState().history[0]?.length).toBe(2));
     expect(useWorkoutStore.getState().prHit).toBe(true);
   });
@@ -187,7 +192,7 @@ describe('#5 a reps-only set-shape step', () => {
     renderWorkout();
     await waitLoaded();
     fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
-    rate('potrivit');
+    await rate('potrivit');
     const next = (await screen.findByTestId('rest-next-set')).textContent ?? '';
     expect(next).toMatch(/50 kg\D+8/);
     expect(useWorkoutStore.getState().liveRec).toMatchObject({ kg: 50, reps: 8 });
