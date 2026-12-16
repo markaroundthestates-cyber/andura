@@ -7,7 +7,7 @@ import type { DayInput } from './model';
 import { DEFAULT_PARAMS, Z80, estimate, predictWeight } from './model';
 import type { MetabolicStatus } from './status';
 import { metabolicStatus } from './status';
-import type { ValidationReport } from './validate';
+import type { ValidationReport, Verdict } from './validate';
 import { HORIZON, MIN_HISTORY, validate } from './validate';
 
 /** [date 'YYYY-MM-DD', value]. */
@@ -150,6 +150,44 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
         : null,
   });
   return { series, dataDays, weighIns, status, b2, engine, validation };
+}
+
+export interface TodayFigures {
+  /** B2 maintenance with its 80% range (null while calibrating); lo = hi = value when the range is unknown. */
+  maintenance: { value: number; lo: number; hi: number } | null;
+  /** B2 slope over the last 28 days, kg/week (null while calibrating). */
+  trendKgWeek: number | null;
+  /** Kalman shadow (null while calibrating). */
+  engine: EngineShadow | null;
+  /** Backtest verdict, once at least one horizon was tested. */
+  verdict: Verdict | null;
+  /** Backtest MAE, kg: engine vs the best baseline (min of B1, B2), null while calibrating. */
+  accuracy: { maeEngine: number; maeBaseline: number; improvementPct: number } | null;
+}
+
+/** Shared by the dashboard and the feed so both show the same numbers. */
+export function todayFigures(s: MetabolicSummary): TodayFigures {
+  const calibrating = s.status === 'Calibrare';
+  const b2 = s.b2;
+  const v = s.validation && s.validation.horizons.length > 0 ? s.validation : null;
+  const maeBaseline = v ? Math.min(v.maeB1, v.maeB2) : Number.NaN;
+  return {
+    maintenance:
+      !calibrating && b2 && Number.isFinite(b2.maintenance)
+        ? {
+            value: b2.maintenance,
+            lo: Number.isFinite(b2.lo80) ? b2.lo80 : b2.maintenance,
+            hi: Number.isFinite(b2.hi80) ? b2.hi80 : b2.maintenance,
+          }
+        : null,
+    trendKgWeek: !calibrating && s.b2 ? s.b2.slope * 7 : null,
+    engine: calibrating ? null : s.engine,
+    verdict: v ? v.verdict : null,
+    accuracy:
+      !calibrating && v && Number.isFinite(v.maeEngine) && maeBaseline > 0
+        ? { maeEngine: v.maeEngine, maeBaseline, improvementPct: (1 - v.maeEngine / maeBaseline) * 100 }
+        : null,
+  };
 }
 
 export interface PlanPrediction {

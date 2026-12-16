@@ -41,6 +41,7 @@ import { useNutritionStore } from '../../stores/nutritionStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { localKey } from '../../lib/useSessionsByDate';
 import { energyBand } from '../../../engine/metabolic/summary';
+import { buildDashboard } from '../../../metabolic/viewModel';
 
 // Wed 2 Dec 2026 15:40 local.
 const NOW = new Date(2026, 11, 2, 15, 40, 12).getTime();
@@ -152,7 +153,53 @@ describe('metabolic block — ON', () => {
     expect(m.today?.kcal).toBe(1648);
     expect(m.today?.status).toMatch(/^(Provizoriu|Validat)$/);
     expect(Number.isInteger(m.today?.maintenance)).toBe(true);
-    expect(m.today?.energy).toBe(energyBand(1648, m.today!.maintenance!));
+    expect('energy' in m.today!).toBe(false); // today is a partial day
+    expect(m.yesterday).toEqual({ kcal: 2170, energy: energyBand(2170, m.today!.maintenance!) });
+  });
+
+  it('today figures match the dashboard exactly (trend, engine, verdict, weigh-ins)', () => {
+    seedHistory();
+    const m = buildMetabolicBlock(NOW);
+    const vm = buildDashboard(NOW, { weights: m.weights, kcal: m.kcal, phase: m.phase ?? null });
+    expect(m.today?.status).toBe(vm.status);
+    expect(m.today?.maintenance).toBe(Math.round(vm.maintenance!.value));
+    expect(m.today?.trendKgWeek).toBe(Number(vm.trendKgWeek!.toFixed(2)));
+    expect(m.today!.trendKgWeek!).toBeLessThan(0);
+    expect(m.today?.engine).toBe(Math.round(vm.engine!.value));
+    expect(vm.validation).not.toBeNull();
+    expect(m.today?.engineVerdict).toBe(vm.validation!.verdict);
+    expect(m.today?.maintenanceRange).toBe(Math.round((vm.maintenance!.hi - vm.maintenance!.lo) / 2));
+    expect(m.today!.maintenanceRange!).toBeGreaterThan(0);
+    expect(m.today?.engineRange).toBe(Math.round((vm.engine!.hi - vm.engine!.lo) / 2));
+    const v = vm.validation!;
+    const best = Math.min(v.maeB1, v.maeB2);
+    expect(m.today?.maeEngine).toBe(Number(v.maeEngine.toFixed(2)));
+    expect(m.today?.maeBaseline).toBe(Number(best.toFixed(2)));
+    expect(m.today?.improvementPct).toBe(Number(((1 - v.maeEngine / best) * 100).toFixed(1)));
+    expect(m.yesterday).toEqual(vm.yesterday);
+    // 28 days back incl. today: weigh-in on every day with i % 4 !== 1 → 21 of 28.
+    expect(m.today?.weighIns28).toBe(21);
+    expect(m.v).toBe(1);
+  });
+
+  it('calibrated but too short for a backtest: trend + engine, no verdict', () => {
+    const weightLog = [];
+    const dailyLog = [];
+    for (let i = 19; i >= 0; i--) {
+      weightLog.push({ date: dayIso(-i), kg: 84.2 - 0.05 * (19 - i), ts: NOW - i * 86_400_000 });
+      if (i > 0) dailyLog.push({ dateISO: dayIso(-i), kcal: 2050, protein: 150, ts: NOW - i * 86_400_000 });
+    }
+    useProgresStore.setState({ weightLog } as never);
+    useNutritionStore.setState({ dailyLog } as never);
+    const m = buildMetabolicBlock(NOW);
+    expect(m.today?.status).toBe('Provizoriu');
+    expect(typeof m.today?.trendKgWeek).toBe('number');
+    expect(Number.isInteger(m.today?.engine)).toBe(true);
+    expect(m.today?.engineVerdict).toBeUndefined();
+    expect(m.today?.maeEngine).toBeUndefined();
+    expect(m.today?.improvementPct).toBeUndefined();
+    expect(m.yesterday).toEqual({ kcal: 2050, energy: energyBand(2050, m.today!.maintenance!) });
+    expect(m.today?.weighIns28).toBe(20);
   });
 
   it('dedup keeps the latest write of a date; the 365-day window drops older days', () => {
@@ -177,12 +224,22 @@ describe('metabolic block — ON', () => {
     expect(m.kcal).toEqual([[dayIso(-3), 2240]]);
     expect(m.today?.status).toBe('Calibrare');
     expect(m.today?.maintenance).toBeUndefined();
-    expect(m.today?.energy).toBeUndefined();
+    expect('energy' in m.today!).toBe(false);
+    expect(m.today?.trendKgWeek).toBeUndefined();
+    expect(m.today?.engine).toBeUndefined();
+    expect(m.today?.engineVerdict).toBeUndefined();
+    expect(m.today?.weighIns28).toBe(1);
+    expect(m.today?.maintenanceRange).toBeUndefined();
+    expect(m.today?.engineRange).toBeUndefined();
+    expect(m.today?.maeBaseline).toBeUndefined();
+    expect(m.yesterday).toBeUndefined();
   });
 
   it('empty logs → empty lists, Calibrare, never throws', () => {
     const m = buildMetabolicBlock(NOW);
-    expect(m).toMatchObject({ v: 1, weights: [], kcal: [], today: { status: 'Calibrare' } });
+    expect(m).toMatchObject({ v: 1, weights: [], kcal: [], today: { status: 'Calibrare', weighIns28: 0 } });
+    expect(Object.keys(m.today!).sort()).toEqual(['status', 'weighIns28']);
+    expect(m.yesterday).toBeUndefined();
   });
 });
 

@@ -4,7 +4,7 @@
 // verdict as measured (D180). TDEE/maintenance are in logged kcal.
 
 import type { DatedValue, EnergyBand, MetabolicSummary, PlanPrediction } from '../engine/metabolic/summary';
-import { buildSeries, energyBand, predictPlan, summarize } from '../engine/metabolic/summary';
+import { addDaysIso, buildSeries, energyBand, predictPlan, summarize, todayFigures } from '../engine/metabolic/summary';
 import type { MetabolicStatus } from '../engine/metabolic/status';
 import { STATUS_RULES } from '../engine/metabolic/status';
 import { HORIZON, MIN_HISTORY, WIN_REL } from '../engine/metabolic/validate';
@@ -90,7 +90,8 @@ export interface DashboardVM {
   /** Kalman engine in shadow. */
   engine: Range | null;
   todayKcal: number | null;
-  energy: EnergyBand | null;
+  /** Last closed day (yesterday): logged kcal + band vs maintenance (null without either). */
+  yesterday: { kcal: number; energy: EnergyBand } | null;
   trendKgWeek: number | null;
   phase: string | null;
   timeline: { dates: string[]; weights: (number | null)[]; trend: (number | null)[]; kcal: (number | null)[] };
@@ -105,17 +106,16 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
   const todayIso = localIso(ts);
   const summary = summarize(buildSeries(m.weights, m.kcal, todayIso));
   const calibrating = summary.status === 'Calibrare';
-  const b2 = summary.b2;
-  const maintenance: Range | null =
-    !calibrating && b2 && Number.isFinite(b2.maintenance)
-      ? { value: b2.maintenance, lo: Number.isFinite(b2.lo80) ? b2.lo80 : b2.maintenance, hi: Number.isFinite(b2.hi80) ? b2.hi80 : b2.maintenance }
-      : null;
-  const engine: Range | null = !calibrating && summary.engine
-    ? { value: summary.engine.tdee, lo: summary.engine.lo80, hi: summary.engine.hi80 }
+  const figures = todayFigures(summary);
+  const maintenance: Range | null = figures.maintenance;
+  const engine: Range | null = figures.engine
+    ? { value: figures.engine.tdee, lo: figures.engine.lo80, hi: figures.engine.hi80 }
     : null;
   const kcalByDate = new Map(m.kcal);
   const weightByDate = new Map(m.weights);
   const todayKcal = kcalByDate.get(todayIso) ?? null;
+  const yesterdayKcal = kcalByDate.get(addDaysIso(todayIso, -1)) ?? null;
+  const yesterdayEnergy = energyBand(yesterdayKcal, maintenance?.value ?? null);
 
   const { dates } = summary.series;
   const start = Math.max(0, dates.length - TIMELINE_DAYS);
@@ -156,8 +156,8 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
     maintenance,
     engine,
     todayKcal,
-    energy: energyBand(todayKcal, maintenance?.value ?? null),
-    trendKgWeek: !calibrating && b2 ? b2.slope * 7 : null,
+    yesterday: yesterdayKcal !== null && yesterdayEnergy ? { kcal: yesterdayKcal, energy: yesterdayEnergy } : null,
+    trendKgWeek: figures.trendKgWeek,
     phase: m.phase,
     timeline: {
       dates: tlDates,
@@ -178,16 +178,16 @@ export function labPrediction(vm: DashboardVM, plannedKcal: number, days: number
   return predictPlan(vm.summary, plannedKcal, days);
 }
 
-// ── Formatting (Romanian, no diacritics) ─────────────────────────────────
+// ── Formatting (en-US) ───────────────────────────────────────────────────
 
 export function fmtKcal(n: number): string {
   const r = Math.round(n);
-  const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return r < 0 ? `-${s}` : s;
 }
 
 export function fmtNum(n: number, decimals: number): string {
-  return n.toFixed(decimals).replace('.', ',').replace(/^-(0,0+)$/, '$1');
+  return n.toFixed(decimals).replace(/^-(0\.0+)$/, '$1');
 }
 
 export function fmtSigned(n: number, decimals: number): string {
@@ -195,15 +195,17 @@ export function fmtSigned(n: number, decimals: number): string {
   return n > 0 && s !== fmtNum(0, decimals) ? `+${s}` : s;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 export function fmtDayMonth(iso: string): string {
-  return `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+  return `${MONTHS[Number(iso.slice(5, 7)) - 1] ?? '?'} ${Number(iso.slice(8, 10))}`;
 }
 
 const PHASE_LABELS: Record<string, string> = {
-  CUT: 'Cut (slabire)',
-  BULK: 'Bulk (masa)',
-  MAINTENANCE: 'Mentinere',
-  STRENGTH: 'Forta',
+  CUT: 'Cut',
+  BULK: 'Bulk',
+  MAINTENANCE: 'Maintenance',
+  STRENGTH: 'Strength',
 };
 
 export function phaseLabel(phase: string | null): string | null {
@@ -211,14 +213,21 @@ export function phaseLabel(phase: string | null): string | null {
   return PHASE_LABELS[phase] ?? phase;
 }
 
+/** Feed status values stay Romanian (contract); the page shows them in English. */
+export const STATUS_LABELS: Record<MetabolicStatus, string> = {
+  Calibrare: 'CALIBRATING',
+  Provizoriu: 'PROVISIONAL',
+  Validat: 'VALIDATED',
+};
+
 export const ENERGY_LABELS: Record<EnergyBand, string> = {
   deficit: 'deficit',
-  mentenanta: 'mentenanta',
+  mentenanta: 'maintenance',
   surplus: 'surplus',
 };
 
 export const VERDICT_TEXT: Record<Verdict, string> = {
-  'engine better': 'Motorul bate modelul simplu pe datele tale.',
-  'ship the simple model': 'Modelul simplu ramane: motorul nu l-a batut clar.',
-  'insufficient data': 'Prea putine orizonturi pentru un verdict.',
+  'engine better': 'The engine beats the simple model on your data.',
+  'ship the simple model': 'The simple model stays: the engine did not clearly beat it.',
+  'insufficient data': 'Too few horizons for a verdict.',
 };

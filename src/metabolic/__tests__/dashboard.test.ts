@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DatedValue } from '../../engine/metabolic/summary';
 import { addDaysIso, buildSeries, energyBand, summarize } from '../../engine/metabolic/summary';
-import { buildDashboard, fmtKcal, fmtNum, fmtSigned, labPrediction, parseToken, readFeed } from '../viewModel';
+import { buildDashboard, fmtDayMonth, fmtKcal, fmtNum, fmtSigned, labPrediction, parseToken, readFeed } from '../viewModel';
 import { render, timelineSvg } from '../render';
 import { loadState } from '../main';
 
@@ -60,7 +60,8 @@ describe('buildDashboard', () => {
     expect(vm.maintenance!.lo).toBeLessThan(vm.maintenance!.value);
     expect(vm.engine).not.toBeNull();
     expect(vm.todayKcal).toBe(1720);
-    expect(vm.energy).toBe(energyBand(1720, vm.maintenance!.value));
+    const yKcal = r.m.kcal.find(([d]) => d === addDaysIso(TODAY, -1))![1];
+    expect(vm.yesterday).toEqual({ kcal: yKcal, energy: energyBand(yKcal, vm.maintenance!.value) });
     expect(vm.trendKgWeek).toBeCloseTo(s.b2!.slope * 7, 9);
     expect(vm.trendKgWeek!).toBeLessThan(0);
     expect(vm.phase).toBe('CUT');
@@ -107,13 +108,18 @@ describe('buildDashboard', () => {
 });
 
 describe('formatting', () => {
-  it('Romanian numbers', () => {
-    expect(fmtKcal(2486.4)).toBe('2.486');
+  it('en-US numbers and dates', () => {
+    expect(fmtKcal(2486.4)).toBe('2,486');
+    expect(fmtKcal(1943)).toBe('1,943');
     expect(fmtKcal(-312)).toBe('-312');
-    expect(fmtNum(86.44, 1)).toBe('86,4');
-    expect(fmtSigned(-0.4567, 2)).toBe('-0,46');
-    expect(fmtSigned(0.001, 2)).toBe('0,00');
-    expect(fmtSigned(0.31, 2)).toBe('+0,31');
+    expect(fmtKcal(-1250)).toBe('-1,250');
+    expect(fmtNum(86.44, 1)).toBe('86.4');
+    expect(fmtSigned(-0.78, 2)).toBe('-0.78');
+    expect(fmtSigned(-0.4567, 2)).toBe('-0.46');
+    expect(fmtSigned(-0.001, 2)).toBe('0.00');
+    expect(fmtSigned(0.001, 2)).toBe('0.00');
+    expect(fmtSigned(0.31, 2)).toBe('+0.31');
+    expect(fmtDayMonth('2026-12-06')).toBe('Dec 6');
   });
 });
 
@@ -125,14 +131,25 @@ describe('render (jsdom smoke)', () => {
     const root = document.createElement('div');
     render(root, { kind: 'ok', vm });
     const q = (id: string) => root.querySelector(`[data-testid="${id}"]`);
-    expect(q('status')?.textContent).toBe(vm.status);
+    expect(q('status')?.textContent).toBe({ Calibrare: 'CALIBRATING', Provizoriu: 'PROVISIONAL', Validat: 'VALIDATED' }[vm.status]);
     expect(q('maintenance')?.textContent).toBe(fmtKcal(vm.maintenance!.value));
-    expect(q('stat-engine')?.textContent).toContain('Motor (in test)');
+    expect(q('stat-engine')?.textContent).toContain('Engine (testing)');
+    expect(q('maintenance-note')?.textContent).toBe('estimate from your recent history, not a target');
+    expect(q('stat-today')?.textContent).toBe('Intake so far1,720logged kcal today');
+    expect(q('stat-yesterday')?.textContent).toContain('Yesterday (final)');
+    expect(q('stat-yesterday')?.textContent).toContain(fmtKcal(vm.yesterday!.kcal));
     expect(q('stat-phase')?.textContent).toContain('Cut');
     expect(root.querySelectorAll('svg circle').length).toBe(vm.timeline.weights.filter((w) => w !== null).length);
     expect(q('trend-line')).not.toBeNull();
-    expect(q('verdict')?.textContent).toContain('Estimarea oficiala ramane B2.');
-    expect(q('rule')?.textContent).toMatch(/^(Indeplinita|Neindeplinita)\.$/);
+    expect(q('verdict')?.textContent).toContain('The official estimate stays B2.');
+    expect(q('rule')?.textContent).toMatch(/^(Met|Not met)\.$/);
+    expect(q('overview')?.querySelector('h2')?.textContent).toBe('Overview');
+    expect(q('timeline')?.querySelector('h2')?.textContent).toBe('Timeline');
+    expect(q('lab')?.querySelector('h2')?.textContent).toBe('Prediction Lab');
+    expect(q('validation')?.querySelector('h2')?.textContent).toBe('Validation');
+    expect(q('stat-trend')?.textContent).toContain('kg/week (last 28 days)');
+    expect(root.textContent).toContain('logged kcal/day');
+    expect(root.textContent).toContain('updated Dec 16 18:20');
 
     const before = q('lab-b2')?.textContent;
     const input = q('lab-kcal') as HTMLInputElement;
@@ -147,13 +164,14 @@ describe('render (jsdom smoke)', () => {
   it('empty states', () => {
     const root = document.createElement('div');
     render(root, { kind: 'no-block' });
-    expect(root.textContent).toContain('Activeaza Date metabolice in feed in Andura');
+    expect(root.textContent).toContain('Turn on Date metabolice in feed in Andura');
     render(root, { kind: 'no-token' });
-    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('Lipseste tokenul');
+    expect(root.querySelector('[data-testid="message"]')?.textContent).toContain('The feed token is missing');
     const r = readFeed(feedJson(6));
     if (r.kind !== 'ok') throw new Error('feed');
     render(root, { kind: 'ok', vm: buildDashboard(r.ts, r.m) });
-    expect(root.querySelector('[data-testid="calibration"]')?.textContent).toContain('Calibrare');
+    expect(root.querySelector('[data-testid="calibration"]')?.textContent).toBe('Calibrating: needs 9 more days with data and 2 more weigh-ins for the first estimate.');
+    expect(root.querySelector('[data-testid="status"]')?.textContent).toBe('CALIBRATING');
     expect(root.querySelector('[data-testid="maintenance"]')).toBeNull();
   });
 
