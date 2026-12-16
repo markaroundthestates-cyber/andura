@@ -1730,6 +1730,9 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
       : null,
     // dp_abs_off_no_core_v1 — abs off / gate closed: no core slot at all today.
     noDirectCore: userState?.user?.noDirectCore === true,
+    // dp_leg_day_bodyweight_fill_v1 — a legs/lower day left with <=1 lift by the
+    // exclusions takes the tier-3 bodyweight leg lifts (sessionBuilder).
+    legDayBodyweightFill: isEnabled('dp_leg_day_bodyweight_fill_v1'),
   };
 
   const session = buildSession(cluster, sessionCtx);

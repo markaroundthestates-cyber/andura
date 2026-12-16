@@ -2794,6 +2794,12 @@ export const FLAGS = Object.freeze({
   // the tab + workout-flow lazy chunks at idle after mount (main.tsx, next to the
   // Splash/Auth preload) so the first tap on a tab is instant. Kill-switch: false.
   route_prefetch_v1: { rollout: 1, default: true },
+  // dp_leg_day_bodyweight_fill_v1 (Codex fix-review 12-16 prog #1) — refusals / lumbar
+  //   exclusions + a barbell-only gym emptied the legs/lower day (0 exercises). When the leg
+  //   pools hold <=1 lift, tier-3 bodyweight leg lifts join past the tier cap through the same
+  //   exclusions. getDailyWorkout → sessionBuilder.buildSession. Pinned OFF in fp + sims.
+  dp_leg_day_bodyweight_fill_v1: { rollout: 1, default: true },
+
 });
 
 /** localStorage key holding the dev override JSON map. */

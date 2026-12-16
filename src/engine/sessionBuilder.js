@@ -47,6 +47,8 @@ function clusterGroupsOrdered(cluster) {
 // Coarse equipment types (library equipment_type). bodyweight is ALWAYS allowed
 // (needs no gym equipment) so it is never gated by the missing-equipment filter.
 const ALWAYS_AVAILABLE_EQUIPMENT = 'bodyweight';
+// dp_leg_day_bodyweight_fill_v1 — the leg groups a day that trains legs must never lose all of.
+const LEG_FILL_GROUPS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese', 'gambe']);
 // dp_vacation_no_station_v1 (founder 2026-10-23, "de sunt in concediu... light session
 // de bodyweight") — "bodyweight" in the library also covers lifts that need a STATION
 // (pull-up bar, dip bars, hyperextension bench, a foot anchor). A no-gym day (hotel,
@@ -1835,6 +1837,22 @@ export function buildSession(cluster, ctx) {
       poolForGroup(g, available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
     ),
   }));
+  // dp_leg_day_bodyweight_fill_v1 (Codex fix-review 12-16 prog #1) — refusals / lumbar
+  // exclusions + a barbell-only gym left a legs/lower day with 0 exercises (the excluded
+  // lifts are never handed back) and a lumbar-pain full day with 0 leg lifts. When the leg
+  // pools hold <=1 lift, the tier-3 bodyweight leg lifts join past the tier cap — through the
+  // same exclusions — so the day is never empty.
+  if (ctx?.legDayBodyweightFill === true && maxTier < 3) {
+    const legPools = pools.filter((p) => LEG_FILL_GROUPS.has(p.group));
+    if (legPools.length > 0 && legPools.reduce((n, p) => n + p.pool.length, 0) <= 1) {
+      for (const p of legPools) {
+        p.pool = dropEquipmentMissing(
+          poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal)
+            .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
+        );
+      }
+    }
+  }
 
   // Focus EMPHASIS (D-focus-visible 2026-06-05) — the Big-11 RO groups the user's
   // chosen LOOK preset raises (arms→biceps/triceps/umeri, chest→piept/triceps, …).

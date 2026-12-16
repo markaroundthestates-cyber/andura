@@ -155,6 +155,21 @@ describe('#81 buildSession — HARD exclusion in selection', () => {
     }
   });
 
+  it('barbell only + his friend\'s refusals + abs off: the lower day is never empty (Codex fix-review 12-16 prog #1)', () => {
+    const excl = buildExclusionTokens([], ['squat', 'deadlift', 'hip-thrust']);
+    const day = (fill) => buildSession('lower', {
+      ...ctx({ excludedMovements: excl, available: ['barbell'], profileTier: 'T1' }), noDirectCore: true, legDayBodyweightFill: fill,
+    });
+    const on = day(true);
+    expect(on.exercises.length).toBeGreaterThanOrEqual(2);
+    expect(on.exercises.map((e) => e.name)).toContain('Glute Bridge Bodyweight');
+    for (const e of on.exercises) {
+      expect(getExerciseMetadata(e.name).equipment_type, e.name).toMatch(/^(barbell|bodyweight)$/);
+      expect(isExcludedMovement(e.name, movementKey(e.name, getExerciseMetadata(e.name)).split('::')[1], excl), e.name).toBe(false);
+    }
+    expect(day(false).exercises).toEqual([]);
+  });
+
   it('last-option guard — exclusion never empties a muscle (no empty leg day)', () => {
     // Even with squat+deadlift+leg-press all refused, quads keep a non-squat option.
     const excl = buildExclusionTokens([], ['squat', 'deadlift']);
