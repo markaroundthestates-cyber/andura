@@ -144,12 +144,17 @@ async function rtdb(path: string, method: 'GET' | 'PUT' | 'DELETE', body?: unkno
   });
 }
 
-/** Server token (users/<uid>/feedToken), refreshed into the local cache. */
-async function refreshTokenFromServer(): Promise<string | null> {
+/**
+ * Server token (users/<uid>/feedToken), refreshed into the local cache.
+ * undefined = unknown (the GET failed and nothing is cached): a caller must not read
+ * that as "no feed" — minting a new token then orphaned the old public feed
+ * (Codex fix-review 12-16 auth #4).
+ */
+async function refreshTokenFromServer(): Promise<string | null | undefined> {
   const userPath = getUserPath();
   if (!userPath) return null;
   const res = await rtdb(`${userPath}/feedToken`, 'GET');
-  if (!res || !res.ok) return readCachedToken(); // network/auth trouble → keep cache
+  if (!res || !res.ok) return readCachedToken() ?? undefined; // network/auth trouble → keep cache
   const val: unknown = await res.json();
   const token = typeof val === 'string' && TOKEN_RE.test(val) ? val : null;
   writeCachedToken(token);
@@ -166,6 +171,7 @@ export async function enableDesktopFeed(): Promise<string | null> {
     const userPath = getUserPath();
     if (!userPath) return null;
     let token = await refreshTokenFromServer();
+    if (token === undefined) return null;
     if (!token) {
       token = generateFeedToken();
       // Claim the token for this account first (Codex audit 12-15, auth #4): the feed rule
@@ -179,7 +185,8 @@ export async function enableDesktopFeed(): Promise<string | null> {
       if (!res || !res.ok) return null;
       writeCachedToken(token);
     }
-    await publishDesktopFeed();
+    // The URL is shown only for a feed that is really there (Codex fix-review 12-16 auth #4).
+    if (!(await publishDesktopFeed())) return null;
     return getDesktopFeedUrl();
   } catch {
     return null;
@@ -187,7 +194,11 @@ export async function enableDesktopFeed(): Promise<string | null> {
 }
 
 /**
- * Turn the feed off: DELETE the feed (while the token still authorizes it), then the token.
+ * Turn the feed off: DELETE the account's token first (from then on the rules refuse
+ * any publish, a racing one included), then the feed (the claim still authorizes the
+ * DELETE), then the claim. Every DELETE is idempotent, and the local token stays
+ * until all three landed, so a retry walks the same path (Codex fix-review 12-16
+ * auth #4: releasing the claim before the token locked the owner out).
  * Also called on account deletion: the feed is public-by-token, so it must not outlive the account.
  * A device that never enabled the feed has no cached token: ask the server for it.
  * Returns false when a DELETE did not land (offline / server error): the local
@@ -198,10 +209,11 @@ export async function disableDesktopFeed(): Promise<boolean> {
   try {
     const userPath = getUserPath();
     const token = readCachedToken() ?? (userPath ? await refreshTokenFromServer() : null);
+    if (token === undefined) return false;
     if (userPath) {
+      if (!(await rtdb(`${userPath}/feedToken`, 'DELETE'))?.ok) return false;
       if (token && !(await rtdb(`feeds/${token}`, 'DELETE'))?.ok) return false;
       if (token && !(await rtdb(`feedOwners/${token}`, 'DELETE'))?.ok) return false;
-      if (!(await rtdb(`${userPath}/feedToken`, 'DELETE'))?.ok) return false;
     }
     writeCachedToken(null);
     return true;

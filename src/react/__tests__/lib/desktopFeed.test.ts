@@ -349,16 +349,16 @@ describe('enable / disable', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('disable deletes the feed first, then the token, and clears the cache', async () => {
+  it('disable deletes the token first, then the feed, then the claim, and clears the cache', async () => {
     seedSignedIn();
     enableLocally();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okJson(null));
     await disableDesktopFeed();
     const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
     expect(calls).toEqual([
+      `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
       `DELETE ${DB_URL}/feeds/${TOKEN}.json`,
       `DELETE ${DB_URL}/feedOwners/${TOKEN}.json`,
-      `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
     ]);
     expect(getDesktopFeedUrl()).toBeNull();
   });
@@ -372,9 +372,9 @@ describe('enable / disable', () => {
     const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
     expect(calls).toEqual([
       `GET ${DB_URL}/users/${UID}/feedToken.json`,
+      `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
       `DELETE ${DB_URL}/feeds/${TOKEN}.json`,
       `DELETE ${DB_URL}/feedOwners/${TOKEN}.json`,
-      `DELETE ${DB_URL}/users/${UID}/feedToken.json`,
     ]);
     expect(getDesktopFeedUrl()).toBeNull();
   });
@@ -387,14 +387,78 @@ describe('enable / disable', () => {
     expect(getDesktopFeedUrl()).not.toBeNull();
   });
 
-  it('a failed feed DELETE keeps the server token (else the feed is orphaned, public for good)', async () => {
+  it('a failed first DELETE stops there and keeps the local token', async () => {
     seedSignedIn();
     enableLocally();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 503, json: async () => null } as Response);
     expect(await disableDesktopFeed()).toBe(false);
     const calls = fetchSpy.mock.calls.map(([u, i]) => `${(i as RequestInit).method} ${String(u).split('?')[0]}`);
-    expect(calls).toEqual([`DELETE ${DB_URL}/feeds/${TOKEN}.json`]);
+    expect(calls).toEqual([`DELETE ${DB_URL}/users/${UID}/feedToken.json`]);
     expect(getDesktopFeedUrl()).not.toBeNull();
+  });
+
+  // Codex fix-review 12-16 auth #4 (P6): the feed rule emulated — feeds/<t> writable by
+  // the claim owner, a PUT only while users/<uid>/feedToken names the token.
+  function emulatedDb(opts: { failTokenDeleteOnce?: boolean }) {
+    const db = { owner: UID as string | null, feed: true, serverToken: TOKEN as string | null };
+    let failToken = opts.failTokenDeleteOnce === true;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (u, init) => {
+      const path = String(u).replace(`${DB_URL}/`, '').split('.json')[0];
+      const method = (init as RequestInit).method;
+      const refuse = { ok: false, status: 401, json: async () => null } as Response;
+      if (path === `users/${UID}/feedToken`) {
+        if (method === 'GET') return okJson(db.serverToken);
+        if (method === 'DELETE' && failToken) { failToken = false; return { ok: false, status: 503, json: async () => null } as Response; }
+        db.serverToken = method === 'DELETE' ? null : JSON.parse((init as RequestInit).body as string);
+        return okJson(null);
+      }
+      if (path === `feeds/${TOKEN}`) {
+        if (db.owner !== UID) return refuse;
+        if (method === 'DELETE') { db.feed = false; return okJson(null); }
+        if (db.serverToken !== TOKEN) return refuse;
+        db.feed = true;
+        return okJson(null);
+      }
+      if (path === `feedOwners/${TOKEN}`) {
+        if (method === 'DELETE') { if (db.owner !== UID) return refuse; db.owner = null; }
+        return okJson(null);
+      }
+      return okJson(null);
+    });
+    return { db, fetchSpy };
+  }
+
+  it('a failed feedToken DELETE never strands the feed: the retry finishes (P6)', async () => {
+    seedSignedIn();
+    enableLocally();
+    const { db } = emulatedDb({ failTokenDeleteOnce: true });
+    expect(await disableDesktopFeed()).toBe(false);
+    expect(db.owner).toBe(UID); // still claimed → the retry can finish
+    expect(getDesktopFeedUrl()).not.toBeNull();
+    expect(await disableDesktopFeed()).toBe(true);
+    expect(db).toEqual({ owner: null, feed: false, serverToken: null });
+    expect(getDesktopFeedUrl()).toBeNull();
+  });
+
+  it('disable with an unreadable server token and nothing cached reports failure', async () => {
+    seedSignedIn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 503, json: async () => null } as Response);
+    expect(await disableDesktopFeed()).toBe(false);
+    expect(fetchSpy.mock.calls.map(([, i]) => (i as RequestInit).method)).toEqual(['GET']);
+  });
+
+  it('enable aborts when the token read fails and nothing is cached (no second token, no orphaned feed)', async () => {
+    seedSignedIn();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 503, json: async () => null } as Response);
+    expect(await enableDesktopFeed()).toBeNull();
+    expect(fetchSpy.mock.calls.map(([, i]) => (i as RequestInit).method)).toEqual(['GET']);
+  });
+
+  it('enable returns null when the first publish is refused', async () => {
+    seedSignedIn();
+    const { db } = emulatedDb({});
+    db.owner = null; // a token whose claim is gone: the publish is refused
+    expect(await enableDesktopFeed()).toBeNull();
   });
 });
 
