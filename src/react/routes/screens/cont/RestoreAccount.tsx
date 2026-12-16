@@ -11,6 +11,7 @@
 // never silently let back into a purge-pending account.
 
 import type { JSX } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { logger } from '../../../../util/logger.js';
@@ -59,6 +60,7 @@ export function RestoreAccount(): JSX.Element {
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setPendingDeletionRestore = useAppStore((s) => s.setPendingDeletionRestore);
   const pending = useAppStore((s) => s.pendingDeletionRestore);
+  const [error, setError] = useState<string | null>(null);
 
   // Defensive: no pending marker (direct nav / already-resolved) → leave for the
   // app. ProtectedRoute won't redirect here without the flag, so this only fires
@@ -100,11 +102,21 @@ export function RestoreAccount(): JSX.Element {
     // screen. Token-ordering: issue the cloud DELETE + IDB wipe (still-valid
     // token) BEFORE sign-out; suppress sync only after, so the local wipe's
     // DB.set debounce cannot push a stale tree. Timeout-capped.
+    setError(null);
     const authState = getAuthState();
     if (authState?.uid) {
+      // The public feed must go before the account does; if it did not, stop and let
+      // the user retry, like the confirm screen (Codex fix-review 12-16 auth #5).
+      const feedOff = await Promise.race([
+        disableDesktopFeed(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOUD_OP_TIMEOUT_MS)),
+      ]);
+      if (!feedOff) {
+        setError(t('confirm.deleteAccount.errorRetry'));
+        return;
+      }
       await Promise.race([
         (async () => {
-          await disableDesktopFeed();   // before the user node goes: the feed rule checks users/<uid>/feedToken
           await hardDeleteCloudUser();
           await wipeLocalDeviceDB(authState.uid);
         })(),
@@ -139,6 +151,11 @@ export function RestoreAccount(): JSX.Element {
           <p className="text-sm text-ink2 leading-relaxed mb-2">
             {expired ? t('confirm.restoreAccount.bodyExpired') : t('confirm.restoreAccount.body')}
           </p>
+          {error && (
+            <p className="text-sm text-danger leading-relaxed mt-3" role="alert" data-testid="restore-account-error">
+              {error}
+            </p>
+          )}
 
           <div className="w-full mt-8 flex flex-col gap-3">
             {!expired && (

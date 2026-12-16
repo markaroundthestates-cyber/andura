@@ -51,8 +51,33 @@ function selectExpiredUids(users, now) {
   return due;
 }
 
+/**
+ * PURE: the multi-path update that erases one user. Besides users/{uid}, the nodes
+ * that live outside it and that nobody can remove once the Auth account is gone
+ * (Codex fix-review 12-16 auth #5): the public desktop feed + its claim (by the
+ * user's feedToken), the user's partner inbox and live session. Applied as ONE
+ * atomic update, so a failure leaves the marker in place for the next run.
+ *
+ * @param {string} uid
+ * @param {unknown} feedToken value of users/{uid}/feedToken (read before the purge)
+ * @returns {Record<string, null>}
+ */
+function purgeUpdates(uid, feedToken) {
+  const updates = {
+    [`partnerInbox/${uid}`]: null,
+    [`liveSessions/${uid}`]: null,
+    [`users/${uid}`]: null,
+  };
+  if (typeof feedToken === 'string' && /^[0-9a-f]{32}$/.test(feedToken)) {
+    updates[`feeds/${feedToken}`] = null;
+    updates[`feedOwners/${feedToken}`] = null;
+  }
+  return updates;
+}
+
 module.exports = {
   GRACE_MS,
   isDeletionDue,
   selectExpiredUids,
+  purgeUpdates,
 };

@@ -24,7 +24,7 @@ const {
   SESSION_MISSED,
 } = require('./scheduler');
 
-const { selectExpiredUids } = require('./deletionGrace');
+const { selectExpiredUids, purgeUpdates } = require('./deletionGrace');
 
 admin.initializeApp();
 
@@ -144,7 +144,8 @@ exports.scheduledPushNotifications = onSchedule(
 // ── §56.5.2 account-deletion 30-day grace purge ──────────────────────────────
 // Daily backstop for the client soft-delete. Scans users/*/account/
 // deletionRequestedAt and HARD-deletes any user whose marker is >= 30 days old:
-//   1. DELETE the RTDB node users/{uid} (the retained backup).
+//   1. DELETE the RTDB node users/{uid} (the retained backup), together with the
+//      user's public feed + claim, partner inbox and live session (purgeUpdates).
 //   2. admin.auth().deleteUser(uid) (the Firebase Auth account).
 // Idempotent, logged, defensive: selectExpiredUids skips any user without an
 // aged, well-formed marker, so a user is NEVER purged without one. Per-uid
@@ -163,7 +164,9 @@ const DELETION_PURGE_SCHEDULE = 'every day 03:15';
  * @returns {Promise<boolean>}
  */
 async function purgeUser(uid) {
-  await admin.database().ref(`users/${uid}`).remove();
+  // The feed token lives inside users/{uid}: read it before that node goes.
+  const feedToken = (await admin.database().ref(`users/${uid}/feedToken`).once('value')).val();
+  await admin.database().ref().update(purgeUpdates(uid, feedToken));
   try {
     await admin.auth().deleteUser(uid);
   } catch (err) {

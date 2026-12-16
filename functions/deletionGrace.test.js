@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { GRACE_MS, isDeletionDue, selectExpiredUids } = require('./deletionGrace');
+const { GRACE_MS, isDeletionDue, selectExpiredUids, purgeUpdates } = require('./deletionGrace');
 
 const NOW = 1_000_000_000_000;
 
@@ -55,4 +55,25 @@ test('selectExpiredUids: empty / non-object snapshot → []', () => {
 
 test('GRACE_MS is exactly 30 days', () => {
   assert.equal(GRACE_MS, 30 * 24 * 60 * 60 * 1000);
+});
+
+// Codex fix-review 12-16 auth #5 — nothing of the user survives the purge.
+test('purgeUpdates: user node + partner inbox + live session + the public feed and its claim', () => {
+  const uid = 'kQ7vR2xYp9MzT4bN8cWd3LfH1sA6';
+  const token = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
+  assert.deepEqual(purgeUpdates(uid, token), {
+    [`partnerInbox/${uid}`]: null,
+    [`liveSessions/${uid}`]: null,
+    [`users/${uid}`]: null,
+    [`feeds/${token}`]: null,
+    [`feedOwners/${token}`]: null,
+  });
+});
+
+test('purgeUpdates: no feed / a malformed token touches no feeds path', () => {
+  const uid = 'kQ7vR2xYp9MzT4bN8cWd3LfH1sA6';
+  for (const t of [null, undefined, '', 'not-a-token', '../users', 42]) {
+    const u = purgeUpdates(uid, t);
+    assert.deepEqual(Object.keys(u).sort(), [`liveSessions/${uid}`, `partnerInbox/${uid}`, `users/${uid}`]);
+  }
 });

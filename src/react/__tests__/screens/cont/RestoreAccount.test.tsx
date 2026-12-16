@@ -13,6 +13,7 @@ import { hydrateStoresFromCloud } from '../../../lib/storeSync';
 import { initFirebaseSync } from '../../../../firebase.js';
 import { signOut as authSignOut } from '../../../../auth.js';
 import { wipeUserDB } from '../../../../storage/db.js';
+import { disableDesktopFeed } from '../../../lib/desktopFeed';
 import { useProgresStore } from '../../../stores/progresStore';
 
 import { setLocale as __setLocale, _resetI18nCache as __resetI18n } from '../../../../i18n/index.js';
@@ -22,6 +23,9 @@ const AUTH_KEYS = { uid: 'firebase-uid', idToken: 'firebase-id-token' } as const
 vi.mock('../../../lib/accountDeletion', () => ({
   clearDeletionMarker: vi.fn(async () => true),
   hardDeleteCloudUser: vi.fn(async () => true),
+}));
+vi.mock('../../../lib/desktopFeed', () => ({
+  disableDesktopFeed: vi.fn(async () => true),
 }));
 vi.mock('../../../lib/storeSync', () => ({
   hydrateStoresFromCloud: vi.fn(async () => {}),
@@ -67,6 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(clearDeletionMarker).mockResolvedValue(true);
   vi.mocked(hardDeleteCloudUser).mockResolvedValue(true);
+  vi.mocked(disableDesktopFeed).mockResolvedValue(true);
   vi.mocked(initFirebaseSync).mockResolvedValue(undefined);
   vi.mocked(hydrateStoresFromCloud).mockResolvedValue(undefined);
   vi.mocked(wipeUserDB).mockResolvedValue({ deleted: true, dbName: 'andura_user_test' });
@@ -122,6 +127,22 @@ describe('RestoreAccount — soft-delete grace choice', () => {
     expect(useAppStore.getState().pendingDeletionRestore).toBeNull();
     expect(localStorage.getItem('wv2-workout-store')).toBeNull();
     expect((window as { _suppressFirebaseSync?: boolean })._suppressFirebaseSync).toBe(true);
+  });
+
+  // Codex fix-review 12-16 auth #5 — a public feed that did not go down must not
+  // outlive the account: stop with a retry error, delete nothing, stay signed in.
+  it('Delete-now with the desktop feed still up → retry error, no purge, no sign-out', async () => {
+    localStorage.setItem(AUTH_KEYS.uid, 'u1');
+    localStorage.setItem(AUTH_KEYS.idToken, 'tok');
+    localStorage.setItem('wv2-workout-store', 'data');
+    vi.mocked(disableDesktopFeed).mockResolvedValue(false);
+    renderScreen();
+    fireEvent.click(screen.getByTestId('restore-account-delete-now'));
+    await waitFor(() => expect(screen.getByTestId('restore-account-error')).toBeInTheDocument());
+    expect(hardDeleteCloudUser).not.toHaveBeenCalled();
+    expect(authSignOut).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('probe')).toBeNull();
+    expect(localStorage.getItem('wv2-workout-store')).toBe('data');
   });
 
   // GDPR (cycle-7) — the inline wipe used to OMIT useProgresStore, so a

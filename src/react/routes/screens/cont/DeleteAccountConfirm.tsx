@@ -23,6 +23,7 @@ import { resetInMemoryStores } from '../../../lib/resetStores';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../auth.js';
 import {
   markAccountForDeletion,
+  readDeletionMarker,
   POST_AUTH_RETURN_KEY,
   POST_AUTH_RETURN_DELETE,
 } from '../../../lib/accountDeletion';
@@ -126,12 +127,15 @@ export function DeleteAccountConfirm(): JSX.Element {
       // Race the marker WRITE against the timeout so a hung network can't trap the
       // user. Only a write that has LANDED (true) lets the wipe proceed — a
       // failure or a timeout (still in flight, may yet fail) blocks it.
-      const marked: boolean | typeof MARK_TIMED_OUT = await Promise.race([
+      let marked: boolean | typeof MARK_TIMED_OUT = await Promise.race([
         markAccountForDeletion(),
         new Promise<typeof MARK_TIMED_OUT>((resolve) =>
           setTimeout(() => resolve(MARK_TIMED_OUT), REMOTE_MARK_TIMEOUT_MS),
         ),
       ]);
+      // A slow PATCH can still land after the race (Codex fix-review 12-16 auth #6):
+      // ask the server once before calling it a failure.
+      if (marked === MARK_TIMED_OUT) marked = (await readDeletionMarker().catch(() => null)) !== null;
       if (marked !== true) {
         // The cloud erasure marker WRITE genuinely failed (offline / 5xx / expired
         // token). Nothing landed in the cloud, so wiping local + presenting a
@@ -144,7 +148,14 @@ export function DeleteAccountConfirm(): JSX.Element {
       }
       // marked === true (wrote) → proceed.
       // The desktop feed is public-by-token: take it down now (still authed), not after 30 days.
-      await Promise.race([disableDesktopFeed(), new Promise<void>((resolve) => setTimeout(resolve, REMOTE_MARK_TIMEOUT_MS))]);
+      // Not taken down (offline / refused / timed out) → same retry error as the marker:
+      // a "deleted" account must not leave its public feed up (Codex fix-review 12-16 auth #5).
+      const feedOff = await Promise.race([disableDesktopFeed(), new Promise<boolean>((resolve) => setTimeout(() => resolve(false), REMOTE_MARK_TIMEOUT_MS))]);
+      if (!feedOff) {
+        logger.warn('[DeleteAccountConfirm] desktop feed not taken down — aborting delete, surfacing retry');
+        setError(t('confirm.deleteAccount.errorRetry'));
+        return;
+      }
       await wipeLocalDeviceDB(authState.uid);
     }
     window._suppressFirebaseSync = true;

@@ -11,7 +11,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { DeleteAccountConfirm } from '../../../routes/screens/cont/DeleteAccountConfirm';
 import { wipeUserDB } from '../../../../storage/db.js';
-import { markAccountForDeletion } from '../../../lib/accountDeletion';
+import { markAccountForDeletion, readDeletionMarker } from '../../../lib/accountDeletion';
+import { disableDesktopFeed } from '../../../lib/desktopFeed';
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { useProgresStore } from '../../../stores/progresStore';
@@ -58,6 +59,11 @@ vi.mock('../../../../auth.js', () => ({
 // Mock it as an ordering probe: it runs inside the awaited block before sign-out.
 vi.mock('../../../lib/accountDeletion', () => ({
   markAccountForDeletion: vi.fn(async () => true),
+  readDeletionMarker: vi.fn(async () => null),
+}));
+
+vi.mock('../../../lib/desktopFeed', () => ({
+  disableDesktopFeed: vi.fn(async () => true),
 }));
 
 // wipeUserDB — Tier 1 IDB wipe (LOCAL device data). Still wiped on soft-delete.
@@ -88,6 +94,10 @@ beforeEach(() => {
   isFreshSpy.mockReturnValue(true);
   vi.mocked(markAccountForDeletion).mockReset();
   vi.mocked(markAccountForDeletion).mockResolvedValue(true);
+  vi.mocked(readDeletionMarker).mockReset();
+  vi.mocked(readDeletionMarker).mockResolvedValue(null);
+  vi.mocked(disableDesktopFeed).mockReset();
+  vi.mocked(disableDesktopFeed).mockResolvedValue(true);
   vi.mocked(wipeUserDB).mockReset();
   vi.mocked(wipeUserDB).mockResolvedValue({ deleted: true, dbName: 'andura_user_test' });
   // RE-S-02 — clear the cross-test Firebase-sync suppression window flag.
@@ -334,6 +344,43 @@ describe('DeleteAccountConfirm — marker write failure surfaces a retry error',
     expect(screen.queryByTestId('delete-confirm-error')).toBeNull();
     expect(localStorage.getItem('wv2-workout-store')).toBeNull();
     expect(wipeUserDB).toHaveBeenCalledWith('uid-fail-1');
+  });
+});
+
+// ── Codex fix-review 12-16 auth #5 / #6 ──────────────────────────────────────
+describe('DeleteAccountConfirm — feed take-down and a slow marker', () => {
+  function seedAuth() {
+    localStorage.setItem(AUTH_KEYS.uid, 'kQ7vR2xYp9MzT4bN8cWd3LfH1sA6');
+    localStorage.setItem(AUTH_KEYS.idToken, 'tok-slow');
+    localStorage.setItem(AUTH_KEYS.refreshToken, 'rt');
+    localStorage.setItem(AUTH_KEYS.expiry, String(Date.now() + 3_600_000));
+  }
+
+  it('the desktop feed not taken down → retry error, NO wipe (it is public by URL)', async () => {
+    seedAuth();
+    localStorage.setItem('wv2-workout-store', 'data');
+    vi.mocked(disableDesktopFeed).mockResolvedValue(false);
+    renderScreen();
+    fireEvent.click(screen.getByTestId('delete-confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('delete-confirm-error')).toBeInTheDocument());
+    expect(screen.queryByTestId('probe')).toBeNull();
+    expect(localStorage.getItem('wv2-workout-store')).toBe('data');
+    expect(wipeUserDB).not.toHaveBeenCalled();
+  });
+
+  it('the marker PATCH outlives the 8 s race but landed → re-read finds it, the delete goes on', async () => {
+    seedAuth();
+    vi.useFakeTimers();
+    vi.mocked(markAccountForDeletion).mockImplementation(() => new Promise<boolean>(() => {}));
+    vi.mocked(readDeletionMarker).mockResolvedValue({ requestedAt: Date.now(), expired: false });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('delete-confirm-accept'));
+    await vi.advanceTimersByTimeAsync(8001);
+    vi.useRealTimers();
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth'));
+    expect(readDeletionMarker).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('delete-confirm-error')).toBeNull();
+    expect(wipeUserDB).toHaveBeenCalledWith('kQ7vR2xYp9MzT4bN8cWd3LfH1sA6');
   });
 });
 
