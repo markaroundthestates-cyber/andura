@@ -446,16 +446,38 @@ const _timers = new Map<string, ReturnType<typeof setTimeout>>();
 // yet answered); liveSync re-pushes them on resume / reconnect / the foreground tick.
 const _pendingNodes = new Set<string>();
 
-function _push(s: SyncedStore): Promise<boolean> {
-  const data = s.select(s.store.getState());
+interface WorkoutPushData {
+  sessionsHistory?: Array<{ ts?: number }>;
+  lastSession?: { ts?: number } | null | undefined;
+  deletedSessionTs?: number[];
+}
+
+// The PATCH replaces the whole workout `data`: a device that has not pulled yet dropped
+// the cloud's deletion list and sent the deleted session back (Codex fix-review 12-16
+// sync #8). Union the cloud's deletions first; a failed read pushes as before.
+async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushData> {
+  const cloud = await fbGetUserChild('wv2/workout/data/deletedSessionTs');
+  if (!Array.isArray(cloud) || cloud.length === 0) return data;
+  const deletedSessionTs = Array.from(new Set([...(data.deletedSessionTs ?? []), ...(cloud as number[])]));
+  const gone = new Set<number | undefined>(deletedSessionTs);
+  return {
+    ...data,
+    deletedSessionTs,
+    sessionsHistory: (data.sessionsHistory ?? []).filter((x) => !gone.has(x?.ts)),
+    lastSession: data.lastSession && gone.has(data.lastSession.ts) ? null : data.lastSession,
+  };
+}
+
+async function _push(s: SyncedStore): Promise<boolean> {
+  _pendingNodes.add(s.node);
+  let data = s.select(s.store.getState());
+  if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
-  _pendingNodes.add(s.node);
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.
-  return fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt }).then((ok) => {
-    if (ok) _pendingNodes.delete(s.node);
-    return ok;
-  });
+  const ok = await fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt });
+  if (ok) _pendingNodes.delete(s.node);
+  return ok;
 }
 
 /** True while a store change has not reached the cloud (debouncing or failed). */

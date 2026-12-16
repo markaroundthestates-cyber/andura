@@ -585,6 +585,29 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(hasPendingStorePushes()).toBe(false);
   });
 
+  it('a device that has not pulled yet cannot push back a session deleted elsewhere (Codex fix-review 12-16 sync #8)', async () => {
+    seedAuth();
+    const X = Date.parse('2026-12-10T18:00:00Z');
+    const KEEP = Date.parse('2026-12-12T18:00:00Z');
+    const bodies: Array<{ data: { sessionsHistory: Array<{ ts: number }>; deletedSessionTs: number[] } }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method || 'GET').toUpperCase() === 'PATCH') {
+        if (url.includes('wv2/workout')) bodies.push(JSON.parse(String(init!.body)));
+        return { ok: true, json: async () => ({}) } as Response;
+      }
+      if (url.includes('wv2/workout/data/deletedSessionTs')) return { ok: true, json: async () => [X] } as Response;
+      return { ok: true, json: async () => null } as Response;
+    }));
+    useWorkoutStore.setState({ sessionsHistory: [{ title: 'Legs', meta: '', ts: X }, { title: 'Push', meta: '', ts: KEEP }] as never, deletedSessionTs: [] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    startStoreSyncSubscriptions();
+    useWorkoutStore.setState({ streak: 3 });
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]!.data.sessionsHistory.map((s) => s.ts)).toEqual([KEEP]);
+    expect(bodies[0]!.data.deletedSessionTs).toEqual([X]);
+  });
+
   it('going to the background sends a push still waiting out its debounce', async () => {
     seedAuth();
     const state = { ok: true, patches: [] as string[] };
