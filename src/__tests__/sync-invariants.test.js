@@ -507,6 +507,52 @@ describe('sync invariant — fbKey reversible-encode round-trip (lossless push/p
   });
 });
 
+describe('sync invariant — deleting a PR session keeps the remaining record (Codex fix-review 12-16 sync #1)', () => {
+  const S1 = Date.parse('2026-12-01T18:00:00Z');
+  const S2 = Date.parse('2026-12-08T18:00:00Z');
+  const row = (ts, w, sess) => ({ ts, ex: 'Bench Press', w, kg: w, reps: '5', session: sess, date: '2026-12-08' });
+  const s1 = [S1 - 9e5, S1 - 8e5, S1 - 7e5].map((t) => row(t, 90, S1 - 36e5));
+  const s2 = [row(S2 - 9e5, 95, S2 - 36e5), row(S2 - 8e5, 100, S2 - 36e5), row(S2 - 7e5, 95, S2 - 36e5)];
+  const pr90 = { ex: 'Bench Press', kg: 90, reps: 5, date: '2026-12-01', ts: S1 - 9e5, score: 450 };
+  const pr100 = { ex: 'Bench Press', kg: 100, reps: 5, date: '2026-12-08', ts: S2 - 8e5, score: 500 };
+  const remote = (doc) => {
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(doc), { status: 200 }));
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    seedAuth();
+    delete window._suppressFirebaseSync;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('the deleting phone keeps the 90 kg record when the cloud still holds the 100 kg one', async () => {
+    DB.set('logs', s1);
+    DB.set('pr-records', [pr90]);
+    s2.forEach((r) => markTombstone(r.ts, 'logs'));
+    remote({ logs: [...s2, ...s1], 'pr-records': [pr100], _ts: Date.now() });
+
+    await syncFromFirebase();
+
+    expect(DB.get('pr-records')).toEqual([pr90]);
+    expect(DB.get('logs').map((r) => r.w)).toEqual([90, 90, 90]);
+  });
+
+  it('the PC that held the 100 kg record pulls the deletion and keeps the 90 kg record', async () => {
+    DB.set('logs', [...s2, ...s1]);
+    DB.set('pr-records', [pr100]);
+    const tombstones = Object.fromEntries(s2.map((r) => [String(r.ts), { deletedAt: Date.now(), key: 'logs', source: 'local' }]));
+    remote({ logs: s1, 'pr-records': [pr90], tombstones, _ts: Date.now() });
+
+    await syncFromFirebase();
+
+    expect(DB.get('pr-records')).toEqual([pr90]);
+  });
+});
+
 describe('sync invariant — a corrected set wins over the older copy (Codex audit 12-15)', () => {
   afterEach(() => {
     vi.restoreAllMocks();

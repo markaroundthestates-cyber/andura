@@ -614,6 +614,7 @@ export async function syncFromFirebase() {
 
     const lwwOn = isEnabled('sync_lww_settings_v1');
     const stamps = lwwOn ? _lwwStamps() : {};
+    let prMerged = false;
     _lwwPulling = true;
     try { suppressInvalidations(() => {
       SYNC_KEYS.forEach(k => {
@@ -675,8 +676,11 @@ export async function syncFromFirebase() {
           // its own PR at a distinct ts). Collapse by `ex` keeping the higher Epley
           // e1RM so the stored curation invariant survives cross-device sync. (The
           // display read also dedups defensively — this keeps the store itself clean.)
-          const out = k === 'pr-records' ? dedupPrRecordsByEx(merged) : merged;
-          DB.set(k, out.slice(0, 5000));
+          // Done after the tombstone filter below (Codex fix-review 12-16 sync #1):
+          // deduping first kept a deleted session's record, the filter then dropped
+          // it, and the exercise was left with no record at all.
+          if (k === 'pr-records') prMerged = true;
+          DB.set(k, merged.slice(0, 5000));
         } else {
           // Scalar — keep local
         }
@@ -701,6 +705,12 @@ export async function syncFromFirebase() {
     } catch (e) {
       // Tombstones module is optional during transition — non-fatal.
       logger.warn('[Firebase] tombstone filter skipped:', e instanceof Error ? e.message : e);
+    }
+    // One record per exercise, chosen among the records that survived the filter
+    // (tombstones pulled from the other device included).
+    if (prMerged) {
+      const pr = DB.get('pr-records');
+      if (Array.isArray(pr)) DB.set('pr-records', dedupPrRecordsByEx(pr));
     }
 
     // Warn about unknown remote keys so schema drift is visible
