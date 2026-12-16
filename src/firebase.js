@@ -393,13 +393,14 @@ export async function bulkSync(items, pushFn, chunkSize = SYNC_CHUNK_SIZE) {
 }
 
 /** @param {string} path */
-async function fbGet(path) {
+/** @param {string} path @param {unknown} [failed] returned when the read fails (default null = same as a missing node) */
+async function fbGet(path, failed = null) {
   try {
     const url = await _buildUrl(path);
     const r = await _fbFetch(url, { cache: 'no-store' });
-    if (!r.ok) return null;
+    if (!r.ok) return failed;
     return await r.json();
-  } catch { return null; }
+  } catch { return failed; }
 }
 
 // FCM-sync audit fix — RTDB REST PATCH (multi-path update). Unlike PUT (which
@@ -449,11 +450,15 @@ export async function buildAuthUrl(fullPath) {
 // own child node under `users/{uid}/wv2/<store>` and never clobbers siblings
 // (SYNC_KEYS, fcmTokens, notificationPrefs). Both honor the suppress flag +
 // graceful null/false return contract (no throw, no toast spam).
-/** @param {string} relPath child path under `users/{uid}` (e.g. 'wv2/workout') */
-export async function fbGetUserChild(relPath) {
+/**
+ * @param {string} relPath child path under `users/{uid}` (e.g. 'wv2/workout')
+ * @param {unknown} [failed] returned when there is no user or the read fails, so a caller
+ *   can tell a failed read from a node that does not exist (null)
+ */
+export async function fbGetUserChild(relPath, failed = null) {
   const userPath = getUserPath();
-  if (!userPath) return null;
-  return fbGet(`${userPath}/${relPath}`);
+  if (!userPath) return failed;
+  return fbGet(`${userPath}/${relPath}`, failed);
 }
 
 /** @param {string} relPath @param {Record<string, unknown>} data */

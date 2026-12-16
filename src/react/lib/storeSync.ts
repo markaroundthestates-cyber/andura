@@ -425,10 +425,17 @@ export async function hydrateStoresFromCloud(): Promise<void> {
   await Promise.allSettled(
     SYNCED.map(async (s) => {
       try {
-        const remote = await fbGetUserChild(`wv2/${s.node}`);
+        const remote = await fbGetUserChild(`wv2/${s.node}`, false);
         // Signed out (or into another account) while the GET was in flight: the
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
+        // No workout node in the cloud yet (read OK, node absent) while this device holds
+        // sessions: the first session's push was lost (offline + app killed). Send it now
+        // (Codex fix-review 12-16 sync combo a). A FAILED read (false) never pushes.
+        if (remote === null && s.node === 'workout' && useWorkoutStore.getState().sessionsHistory.length > 0) {
+          _schedulePush(s);
+          return;
+        }
         if (remote == null || typeof remote !== 'object') return;
         if (s.apply(remote as RemoteEnvelope) === true) _schedulePush(s);
       } catch {

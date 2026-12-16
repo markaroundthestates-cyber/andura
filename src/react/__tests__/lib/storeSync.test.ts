@@ -608,6 +608,31 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(bodies[0]!.data.deletedSessionTs).toEqual([X]);
   });
 
+  it('first session finished offline + app killed: reopening pushes it when the cloud has no workout node (Codex fix-review 12-16 sync combo a)', async () => {
+    seedAuth();
+    const state = { ok: true, patches: [] as string[] };
+    stubPatch(state); // every GET answers null = node absent
+    useWorkoutStore.setState({ sessionsHistory: [{ title: 'Full body', meta: '', ts: Date.parse('2026-12-14T07:00:00Z') }] as never });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await hydrateStoresFromCloud();
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(workoutPatches(state)).toBe(1);
+  });
+
+  it('a FAILED read of the workout node never pushes local over it', async () => {
+    seedAuth();
+    const patches: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if ((init?.method || 'GET').toUpperCase() === 'PATCH') { patches.push(url); return { ok: true, json: async () => ({}) } as Response; }
+      return { ok: false, status: 503, json: async () => null } as Response;
+    }));
+    useWorkoutStore.setState({ sessionsHistory: [{ title: 'Full body', meta: '', ts: Date.parse('2026-12-14T07:00:00Z') }] as never });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await hydrateStoresFromCloud();
+    await vi.advanceTimersByTimeAsync(3500);
+    expect(patches.filter((u) => u.includes('wv2/workout'))).toHaveLength(0);
+  });
+
   it('going to the background sends a push still waiting out its debounce', async () => {
     seedAuth();
     const state = { ok: true, patches: [] as string[] };
