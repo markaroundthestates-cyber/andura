@@ -1812,7 +1812,20 @@
         "desktopFeedDisableFailed": "Could not turn off the feed. Check your connection and try again.",
         "desktopFeedMetabolic": "Metabolic data in feed",
         "desktopFeedMetabolicDesc": "Adds your weight and logged calories (last year) to the feed, for the metabolic dashboard. Off by default.",
-        "desktopFeedMetabolicFailed": "Could not update the feed. Check your connection and try again."
+        "desktopFeedMetabolicFailed": "Could not update the feed. Check your connection and try again.",
+        "metabolicEventsTitle": "Metabolic events (private)",
+        "metabolicEventsDesc": "Mark transitions (creatine, reverse, medication) for TRANSITION regime. Strictly private to your account.",
+        "metabolicEventsDateAria": "Metabolic event date",
+        "metabolicEventsKindAria": "Metabolic event type",
+        "metabolicEventsAdd": "Add",
+        "metabolicEventsDelete": "Delete",
+        "metabolicEventKind_creatine_start": "Creatine (start)",
+        "metabolicEventKind_creatine_stop": "Creatine (stop)",
+        "metabolicEventKind_reverse_start": "Reverse / calorie increase",
+        "metabolicEventKind_intake_step": "Calorie step",
+        "metabolicEventKind_medication_change": "Medication change",
+        "metabolicEventKind_illness": "Illness",
+        "metabolicEventKind_travel_deload": "Deload / travel"
       }
     },
     "profile": {

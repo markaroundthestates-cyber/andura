@@ -9,6 +9,10 @@ import { useProgresStore } from '../stores/progresStore';
 import { useNutritionStore } from '../stores/nutritionStore';
 import { addDaysIso, buildSeries, energyBand, summarize, todayFigures, SERIES_MAX_DAYS } from '../../engine/metabolic/summary';
 import type { DatedValue, EnergyBand } from '../../engine/metabolic/summary';
+import type { MetabolicEvent } from '../../engine/metabolic/events';
+import { runFilterV2 } from '../../engine/metabolic/v2';
+import type { MetabolicRegime } from '../../engine/metabolic/regime';
+import { evaluateRegime } from '../../engine/metabolic/regime';
 import type { MetabolicStatus } from '../../engine/metabolic/status';
 import type { Verdict } from '../../engine/metabolic/validate';
 import { resolveActivePhase } from './phaseResolution';
@@ -50,6 +54,10 @@ export interface DesktopFeedMetabolic {
     improvementPct?: number;
     /** Weigh-in dates in the last 28 days (today included). */
     weighIns28?: number;
+    /** Sanitized physiological regime during active transition (never exposes private events). */
+    regime?: MetabolicRegime;
+    /** Pre-transition dated B2 reference when live maintenance is suspended during TRANSITION. */
+    lastStableMaintenance?: { value: number; asOfDate: string };
   };
 }
 
@@ -123,11 +131,46 @@ export function buildMetabolicBlock(now: number = Date.now()): DesktopFeedMetabo
     const todayBlock: NonNullable<DesktopFeedMetabolic['today']> = {};
     const kcalToday = block.kcal.find(([dd]) => dd === today)?.[1] ?? null;
     if (kcalToday !== null) todayBlock.kcal = kcalToday;
-    const s = summarize(buildSeries(block.weights, block.kcal as DatedValue[], today));
+    const series = buildSeries(block.weights, block.kcal as DatedValue[], today);
+    const s = summarize(series);
+    // Private metabolic events stay strictly local/authenticated: only used to
+    // evaluate sanitized TRANSITION regime + suspend live B2 when confounded.
+    const storedEvents = useNutritionStore.getState().metabolicEvents ?? [];
+    const dateIdx = new Map<string, number>();
+    series.dates.forEach((dd, idx) => dateIdx.set(dd, idx));
+    const causalEvents: MetabolicEvent[] = [];
+    for (const ev of storedEvents) {
+      if (!ev || ev.deletedAt || typeof ev.date !== 'string') continue;
+      const idx = dateIdx.get(ev.date);
+      if (idx !== undefined) causalEvents.push({ dayIndex: idx, kind: ev.kind });
+    }
+    const regimeState =
+      causalEvents.length > 0 && s.foodLog === 'ok'
+        ? (() => {
+            const v2 = runFilterV2(series.days, causalEvents);
+            return evaluateRegime({
+              days: series.days,
+              dates: series.dates,
+              foodLog: s.foodLog,
+              weighIns: s.weighIns,
+              eventActive: v2.eventActive,
+              cusumAlarm: v2.cusumAlarm,
+            });
+          })()
+        : null;
+    const inTransition = regimeState !== null && (regimeState.regime === 'TRANSITION' || !regimeState.b2Ready);
     // Same figures as the dashboard. Calibrare = too few days/weigh-ins for an honest
     // number → no maintenance, trend, engine or accuracy. Today is a partial day: no energy band.
     const f = todayFigures(s);
-    if (f.maintenance) {
+    if (inTransition && regimeState) {
+      todayBlock.regime = regimeState.regime;
+      if (regimeState.lastStableMaintenance) {
+        todayBlock.lastStableMaintenance = {
+          value: Math.round(regimeState.lastStableMaintenance.value),
+          asOfDate: regimeState.lastStableMaintenance.asOfDate,
+        };
+      }
+    } else if (f.maintenance) {
       todayBlock.maintenance = Math.round(f.maintenance.value);
       const { lo, hi } = f.maintenance;
       const half = lo !== null && hi !== null ? Math.round((hi - lo) / 2) : 0;

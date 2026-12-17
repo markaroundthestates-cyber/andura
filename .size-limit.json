@@ -50,7 +50,7 @@
   {
     "name": "metabolic dashboard page (page + shared engine)",
     "path": ["dist/assets/metabolic-*.js", "dist/assets/engine-metabolic-*.js"],
-    "limit": "12 KB",
+    "limit": "13.5 KB",
     "gzip": true
   },
   {

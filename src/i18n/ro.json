@@ -1812,7 +1812,20 @@
         "desktopFeedDisableFailed": "Nu am putut opri feed-ul. Verifica conexiunea si incearca din nou.",
         "desktopFeedMetabolic": "Date metabolice in feed",
         "desktopFeedMetabolicDesc": "Adauga greutatea si caloriile notate (ultimul an) in feed, pentru panoul metabolic. Oprit implicit.",
-        "desktopFeedMetabolicFailed": "Nu am putut actualiza feed-ul. Verifica conexiunea si incearca din nou."
+        "desktopFeedMetabolicFailed": "Nu am putut actualiza feed-ul. Verifica conexiunea si incearca din nou.",
+        "metabolicEventsTitle": "Evenimente metabolice (privat)",
+        "metabolicEventsDesc": "Marcheaza tranzitii (creatina, reverse, medicatie) pentru regimul TRANSITION. Raman strict private in cont.",
+        "metabolicEventsDateAria": "Data eveniment metabolic",
+        "metabolicEventsKindAria": "Tip eveniment metabolic",
+        "metabolicEventsAdd": "Adauga",
+        "metabolicEventsDelete": "Sterge",
+        "metabolicEventKind_creatine_start": "Creatina (start)",
+        "metabolicEventKind_creatine_stop": "Creatina (stop)",
+        "metabolicEventKind_reverse_start": "Reverse / crestere kcal",
+        "metabolicEventKind_intake_step": "Salt caloric",
+        "metabolicEventKind_medication_change": "Schimbare medicatie",
+        "metabolicEventKind_illness": "Boala",
+        "metabolicEventKind_travel_deload": "Deload / vacanta"
       }
     },
     "profile": {

@@ -263,6 +263,21 @@ describe('metabolic block — ON', () => {
     expect(Object.keys(m.today!).sort()).toEqual(['status', 'weighIns28']);
     expect(m.yesterday).toBeUndefined();
   });
+
+  it('private metabolic events suspend live B2 in TRANSITION and NEVER leak into the public feed', () => {
+    seedHistory();
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'medication_change');
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-2), 'creatine_start');
+    const m = buildMetabolicBlock(NOW);
+    expect(m.today?.regime).toBe('TRANSITION');
+    expect(m.today?.maintenance).toBeUndefined();
+    expect(m.yesterday).toBeUndefined();
+    expect(m.today?.lastStableMaintenance?.asOfDate).toBe(dayIso(-4));
+    expect(Number.isInteger(m.today?.lastStableMaintenance?.value)).toBe(true);
+    // Strict privacy invariant: zero event kinds, IDs, or labels in serialized public feed.
+    const raw = JSON.stringify(m);
+    expect(raw).not.toMatch(/creatine|medication|reverse|illness|travel_deload|metabolicEvents/i);
+  });
 });
 
 describe('metabolic opt-in — publish', () => {

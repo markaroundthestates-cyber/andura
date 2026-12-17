@@ -10,6 +10,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, Download, Monitor, Copy } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settingsStore';
+import { useNutritionStore } from '../../../stores/nutritionStore';
+import type { MetabolicEventKind } from '../../../../engine/metabolic/events';
+import { localKey } from '../../../lib/useSessionsByDate';
 import { gotoPath } from '../../../lib/navigation';
 import { checkForUpdatesAndApply } from '../../../lib/swUpdate';
 import { debugLog, isDebugEnabled, setDebugEnabled, isCollectEnabled, setCollectEnabled } from '../../../lib/debugLog';
@@ -86,6 +89,26 @@ export function SettingsPrefs(): JSX.Element {
   // Metabolic block (D178) — its own opt-in, OFF by default, shown only with the feed ON.
   const [metabolicOn, setMetabolicOn] = useState<boolean>(() => isFeedMetabolicOn());
   const [metabolicBusy, setMetabolicBusy] = useState(false);
+
+  // Private Metabolic Events (V2 shadow — strictly private in wv2/nutrition, never public feed).
+  const metabolicEvents = useNutritionStore((s) => s.metabolicEvents ?? []);
+  const addMetabolicEvent = useNutritionStore((s) => s.addMetabolicEvent);
+  const removeMetabolicEvent = useNutritionStore((s) => s.removeMetabolicEvent);
+  const [evDate, setEvDate] = useState<string>(() => localKey(Date.now()));
+  const [evKind, setEvKind] = useState<MetabolicEventKind>('creatine_start');
+  const activeEvents = metabolicEvents
+    .filter((e) => !e.deletedAt)
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
+  const EVENT_KINDS: readonly MetabolicEventKind[] = [
+    'creatine_start',
+    'creatine_stop',
+    'reverse_start',
+    'intake_step',
+    'medication_change',
+    'illness',
+    'travel_deload',
+  ];
+  const eventLabel = (k: MetabolicEventKind) => t(`settings.prefs.advanced.metabolicEventKind_${k}`);
 
   async function handleToggleFeed(): Promise<void> {
     setFeedBusy(true);
@@ -414,6 +437,67 @@ export function SettingsPrefs(): JSX.Element {
               </span>
             </button>
           )}
+          {/* Private Metabolic Events — synced privately in wv2/nutrition, never published to Crimson feed. */}
+          <div className="px-4 py-3.5 border-b border-line" data-testid="advanced-metabolic-events">
+            <p className="text-sm font-medium text-ink">{t('settings.prefs.advanced.metabolicEventsTitle')}</p>
+            <p className="text-xs text-ink2 mt-0.5">{t('settings.prefs.advanced.metabolicEventsDesc')}</p>
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <input
+                type="date"
+                value={evDate}
+                onChange={(e) => setEvDate(e.target.value)}
+                aria-label={t('settings.prefs.advanced.metabolicEventsDateAria')}
+                data-testid="metabolic-event-date"
+                className="text-xs bg-paper text-ink border border-line rounded-lg px-2 py-1.5"
+              />
+              <select
+                value={evKind}
+                onChange={(e) => setEvKind(e.target.value as MetabolicEventKind)}
+                aria-label={t('settings.prefs.advanced.metabolicEventsKindAria')}
+                data-testid="metabolic-event-kind"
+                className="flex-1 min-w-[140px] text-xs bg-paper text-ink border border-line rounded-lg px-2 py-1.5"
+              >
+                {EVENT_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {eventLabel(k)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                data-testid="metabolic-event-add"
+                onClick={() => {
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(evDate)) addMetabolicEvent(evDate, evKind);
+                }}
+                className="text-xs font-medium text-ink border border-line rounded-lg px-3 py-1.5"
+              >
+                {t('settings.prefs.advanced.metabolicEventsAdd')}
+              </button>
+            </div>
+            {activeEvents.length > 0 && (
+              <ul className="mt-2.5 space-y-1.5" data-testid="metabolic-event-list">
+                {activeEvents.map((ev) => (
+                  <li
+                    key={ev.id}
+                    className="flex items-center justify-between gap-2 text-xs text-ink bg-paper/50 border border-line rounded-lg px-2.5 py-1.5"
+                  >
+                    <span>
+                      <span className="font-mono text-ink2">{ev.date}</span>
+                      {' · '}
+                      {eventLabel(ev.kind)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeMetabolicEvent(ev.id)}
+                      className="text-xs text-ink2 underline"
+                    >
+                      {t('settings.prefs.advanced.metabolicEventsDelete')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {/* Founder 2026-11-22: three downloads — last workout, last 3, full raw. */}
           <div className="flex flex-col gap-2 px-4 py-3.5">
             <button

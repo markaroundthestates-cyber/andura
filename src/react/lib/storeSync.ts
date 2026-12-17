@@ -268,20 +268,26 @@ const SYNCED: SyncedStore[] = [
       useOnboardingStore.setState({ data, completed, completedAt: completedAt ?? null });
     },
   },
-  // ── nutritionStore: dailyLog (array, id=dateISO).
+  // ── nutritionStore: dailyLog (array, id=dateISO) + private metabolicEvents (id, soft-delete LWW).
   {
     node: 'nutrition',
     store: useNutritionStore as unknown as SyncedStore['store'],
     select: (s) => {
       const st = s as ReturnType<typeof useNutritionStore.getState>;
-      return { dailyLog: st.dailyLog };
+      return { dailyLog: st.dailyLog, metabolicEvents: st.metabolicEvents ?? [] };
     },
     apply: (remote) => {
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useNutritionStore.getState>>;
       if (d == null || typeof d !== 'object') return;
       const local = useNutritionStore.getState();
       const dailyLog = mergeDailyFields(local.dailyLog, d.dailyLog);
-      useNutritionStore.setState({ dailyLog });
+      const metabolicEvents = mergeArrayNewest(
+        Array.isArray(local.metabolicEvents) ? local.metabolicEvents : [],
+        Array.isArray(d.metabolicEvents) ? d.metabolicEvents : [],
+        'id',
+        (e) => e?.deletedAt ?? e?.ts,
+      );
+      useNutritionStore.setState({ dailyLog, metabolicEvents });
     },
   },
   // ── aerobicStore: sessions (array, id=ts — never drop a logged class),

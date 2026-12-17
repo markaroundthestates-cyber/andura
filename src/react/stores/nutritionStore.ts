@@ -16,6 +16,17 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { dailyFieldTs } from '../lib/storeMerge';
+import type { MetabolicEventKind } from '../../engine/metabolic/events';
+
+export interface StoredMetabolicEvent {
+  id: string;
+  /** Calendar date YYYY-MM-DD when the physiological event started. */
+  date: string;
+  kind: MetabolicEventKind;
+  ts: number;
+  /** Soft-delete tombstone so cross-device sync never resurrects a deleted event. */
+  deletedAt?: number;
+}
 
 export interface NutritionDailyEntry {
   dateISO: string; // YYYY-MM-DD
@@ -32,12 +43,16 @@ export interface NutritionDailyEntry {
 
 export interface NutritionState {
   dailyLog: NutritionDailyEntry[];
+  /** Private metabolic transition events (synced to users/{uid}/wv2/nutrition, NEVER public feed). */
+  metabolicEvents: StoredMetabolicEvent[];
 }
 
 export interface NutritionActions {
   setDailyKcal: (dateISO: string, kcal: number) => void;
   setDailyProtein: (dateISO: string, protein: number) => void;
   getDaily: (dateISO: string) => NutritionDailyEntry | undefined;
+  addMetabolicEvent: (date: string, kind: MetabolicEventKind) => void;
+  removeMetabolicEvent: (id: string) => void;
   reset: () => void;
 }
 
@@ -77,22 +92,38 @@ export const useNutritionStore = create<NutritionState & NutritionActions>()(
   persist(
     (set, get) => ({
       dailyLog: [],
+      metabolicEvents: [],
       setDailyKcal: (dateISO, kcal) =>
         set((s) => ({ dailyLog: upsertEntry(s.dailyLog, dateISO, { kcal }) })),
       setDailyProtein: (dateISO, protein) =>
         set((s) => ({ dailyLog: upsertEntry(s.dailyLog, dateISO, { protein }) })),
       getDaily: (dateISO) => get().dailyLog.find((e) => e.dateISO === dateISO),
-      reset: () => set({ dailyLog: [] }),
+      addMetabolicEvent: (date, kind) =>
+        set((s) => {
+          const ts = Date.now();
+          const id = `${date}-${kind}-${ts.toString(36)}`;
+          const prev = Array.isArray(s.metabolicEvents) ? s.metabolicEvents : [];
+          return { metabolicEvents: [...prev, { id, date, kind, ts }] };
+        }),
+      removeMetabolicEvent: (id) =>
+        set((s) => {
+          const prev = Array.isArray(s.metabolicEvents) ? s.metabolicEvents : [];
+          const now = Date.now();
+          return {
+            metabolicEvents: prev.map((e) => (e.id === id ? { ...e, deletedAt: now } : e)),
+          };
+        }),
+      reset: () => set({ dailyLog: [], metabolicEvents: [] }),
     }),
     {
       name: 'wv2-nutrition-store',
       storage: createJSONStorage(() => localStorage),
       // SUB-CHAT5-004 blueprint consistency — explicit partialize doar data
       // fields (NU actions). Match appStore + scheduleStore + workoutStore
-      // existing pattern. dailyLog single data slice; actions excluded from
-      // serialization pentru defense-in-depth.
+      // existing pattern. dailyLog + metabolicEvents data slices only.
       partialize: (state) => ({
         dailyLog: state.dailyLog,
+        metabolicEvents: state.metabolicEvents,
       }) as Partial<NutritionState & NutritionActions>,
     }
   )
