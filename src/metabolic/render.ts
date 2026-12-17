@@ -3,6 +3,7 @@
 // window.open, no alert/confirm, text only through textContent.
 
 import type { DashboardVM } from './viewModel';
+import { addDaysIso, guardedB2 } from '../engine/metabolic/summary';
 import {
   ENERGY_LABELS,
   LAB_HORIZONS,
@@ -81,20 +82,22 @@ function overview(vm: DashboardVM): HTMLElement {
   } else {
     rows.push(h('p', { class: 'sub' }, 'Maintenance cannot be estimated yet: needs 4+ weigh-ins over 14+ days and food logged on 70% of the last 28 days.'));
   }
-  const stats: Kid[] = [];
-  if (vm.engine) {
-    stats.push(stat('Engine (testing)', `${fmtKcal(vm.engine.value)} ±${fmtKcal((vm.engine.hi - vm.engine.lo) / 2)}`, 'logged kcal/day', 'engine'));
+  const logged = vm.summary.series.days.slice(-29, -1).map(d => d.intake).filter((x): x is number => x !== null);
+  const mean = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+  const intake = (x: number | null) => x === null ? 'No entry' : fmtKcal(x);
+  const stats: Kid[] = [
+    stat('Today so far', intake(vm.todayKcal), fmtDayMonth(vm.todayIso) + (vm.todayKcal === null ? '' : ' · kcal'), 'today'),
+    stat('Yesterday', intake(vm.yesterdayKcal), fmtDayMonth(addDaysIso(vm.todayIso, -1)) + (vm.yesterdayKcal === null ? '' : ' · kcal') + (vm.yesterday ? ' · ' + ENERGY_LABELS[vm.yesterday.energy] : ''), 'yesterday'),
+    stat('Avg intake', intake(mean), `kcal/day · ${logged.length}/28 days logged`, 'average'),
+  ];
+  if (vm.maintenance && mean !== null) {
+    const gap = Math.round(vm.maintenance.value - mean);
+    stats.push(stat(gap < 0 ? 'Est. avg surplus' : gap > 0 ? 'Est. avg deficit' : 'At maintenance', fmtKcal(Math.abs(gap)), 'kcal/day · last 28 days', 'balance'));
   }
-  // Today is still in progress: intake so far, no deficit/surplus verdict.
-  if (vm.todayKcal !== null) stats.push(stat('Intake so far', fmtKcal(vm.todayKcal), 'logged kcal today', 'today'));
-  if (vm.yesterday && vm.maintenance) {
-    const y = vm.yesterday;
-    stats.push(stat('Yesterday (final)', fmtKcal(y.kcal), `${ENERGY_LABELS[y.energy]} (${fmtSigned(y.kcal - vm.maintenance.value, 0)})`, 'yesterday'));
-  }
-  if (vm.trendKgWeek !== null) stats.push(stat('Trend', fmtSigned(vm.trendKgWeek, 2), 'kg/week (last 28 days)', 'trend'));
   const phase = phaseLabel(vm.phase);
   if (phase) stats.push(stat('Phase', phase, '', 'phase'));
-  return card('Overview', 'overview', ...rows, stats.length ? h('div', { class: 'stats' }, ...stats) : null);
+  return card('Energy', 'overview', ...rows, h('div', { class: 'stats' }, ...stats),
+    h('p', { class: 'sub' }, 'Last food log: ', vm.lastFood ? fmtDayMonth(vm.lastFood) : 'No entry', ' · Today is excluded from the average.'));
 }
 
 function stat(label: string, value: string, unit: string, id: string): HTMLElement {
@@ -175,7 +178,17 @@ export function timelineSvg(vm: DashboardVM): SVGElement | null {
 
 function timeline(vm: DashboardVM): HTMLElement {
   const svg = timelineSvg(vm);
-  return card('Timeline', 'timeline',
+  const { trend } = vm.timeline;
+  const current = trend[trend.length - 1];
+  return card('Body', 'timeline',
+    h('div', { class: 'stats' },
+      stat('Last weigh-in', vm.lastWeight ? fmtNum(vm.lastWeight[1], 1) + ' kg' : 'No entry', vm.lastWeight ? fmtDayMonth(vm.lastWeight[0]) : '', 'weight'),
+      stat('Smoothed weight', current == null ? '—' : fmtNum(current, 1) + ' kg', 'Engine estimate', 'smoothed'),
+      stat('Trend', vm.trendKgWeek === null ? '—' : fmtSigned(vm.trendKgWeek, 2), 'kg/week (last 28 days)', 'trend')),
+    h('p', { class: 'sub' }, 'Smoothed change · ', [7, 14, 28].map(n => {
+      const prev = trend[trend.length - 1 - n];
+      return n + 'd: ' + (current == null || prev == null ? '—' : fmtSigned(current - prev, 1) + ' kg');
+    }).join('   /   ')),
     svg ?? h('p', { class: 'sub' }, 'No weigh-ins to show yet.'),
     svg ? h('p', { class: 'legend' },
       h('span', { class: 'lg dot' }), 'weigh-in ',
@@ -187,9 +200,36 @@ function timeline(vm: DashboardVM): HTMLElement {
 
 // ── Prediction Lab ───────────────────────────────────────────────────────
 
+function metabolism(vm: DashboardVM): HTMLElement {
+  const { days, dates } = vm.summary.series;
+  const first = Math.max(0, days.length - 29);
+  const values = days.slice(first).map((_, i) => guardedB2(days, first + i)?.maintenance ?? null);
+  const valid = values.filter((x): x is number => x !== null);
+  if (!vm.maintenance || valid.length < 2) return card('Metabolism', 'metabolism', h('p', { class: 'sub' }, 'Waiting for more maintenance estimates.'));
+  const low = Math.min(...valid);
+  const span = Math.max(100, Math.max(...valid) - low);
+  const chart = s('svg', { viewBox: '0 0 320 88', class: 'chart', role: 'img', 'aria-label': 'Estimated maintenance in kcal/day over four weeks' });
+  let path = '';
+  values.forEach((v, i) => {
+    if (v === null) return;
+    const x = 6 + 308 * i / (values.length - 1);
+    const y = 80 - 72 * (v - low) / span;
+    path += (values[i - 1] == null ? 'M' : 'L') + x + ' ' + y;
+    chart.append(s('circle', { cx: x, cy: y, r: 2, class: 'dot' }, s('title', {}, fmtDayMonth(dates[first + i]!) + ' · ' + fmtKcal(v))));
+  });
+  chart.append(s('path', { d: path, class: 'trend', fill: 'none' }));
+  const now = vm.maintenance.value;
+  return card('Metabolism', 'metabolism',
+    h('p', { class: 'sub' }, 'Estimated maintenance · kcal/day · ', fmtDayMonth(dates[first]!), ' – ', fmtDayMonth(vm.todayIso)),
+    chart, h('div', { class: 'stats' }, ...[7, 28].map(n => {
+      const prev = values[values.length - 1 - n];
+      return stat('vs. ' + n + ' days ago', prev == null ? '—' : fmtSigned(now - prev, 0), 'kcal/day', 'delta-' + n);
+    })), h('p', { class: 'sub' }, 'Each point uses a rolling 28-day window. Older entries drop out even without new logs. Changes include estimation noise.'));
+}
+
 function lab(vm: DashboardVM): HTMLElement {
   let kcal = vm.defaultPlanKcal;
-  let days: number = LAB_HORIZONS[1];
+  let days: number = 28;
   const range = h('input', { type: 'range', min: '1000', max: '5000', step: '25', value: String(kcal), 'aria-label': 'Planned kcal per day' });
   const num = h('input', { type: 'number', min: '1000', max: '5000', step: '25', value: String(kcal), class: 'num', 'data-testid': 'lab-kcal' });
   const out = h('div', { class: 'lab-out', 'data-testid': 'lab-out', 'aria-live': 'polite' });
@@ -239,7 +279,7 @@ function lab(vm: DashboardVM): HTMLElement {
   num.addEventListener('change', () => set(Number(num.value)));
   update();
 
-  return card('Prediction Lab', 'lab',
+  return card('Projection', 'lab',
     h('div', { class: 'lab-in' },
       h('label', {}, 'Planned logged kcal/day', range, num),
       h('div', { class: 'seg', role: 'group', 'aria-label': 'Horizon' }, ...buttons),
@@ -252,12 +292,13 @@ function lab(vm: DashboardVM): HTMLElement {
 
 function validation(vm: DashboardVM): HTMLElement {
   const v = vm.validation;
+  const engine = vm.engine ? stat('Engine (testing)', `${fmtKcal(vm.engine.value)} ±${fmtKcal((vm.engine.hi - vm.engine.lo) / 2)}`, 'logged kcal/day', 'engine') : null;
   if (!v) {
-    return card('Validation', 'validation',
+    return card('Engine Lab', 'validation', engine,
       h('p', { class: 'sub' }, `Not testable yet: the first test needs ${vm.backtestNeedsDays} days of history. The official estimate stays B2.`));
   }
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  return card('Validation', 'validation',
+  return card('Engine Lab', 'validation', engine,
     h('p', {}, `Tests run: ${v.horizons} (14 days each, no overlap).`),
     h('p', {}, 'Mean error of the predicted weight: ',
       h('span', { class: 'num' }, `B1 ${fmtNum(v.maeB1, 2)} kg · B2 ${fmtNum(v.maeB2, 2)} kg · engine ${fmtNum(v.maeEngine, 2)} kg`)),
@@ -293,7 +334,7 @@ export function render(root: HTMLElement, state: ViewState): void {
   const { vm } = state;
   root.replaceChildren(
     header,
-    h('main', { class: 'grid' }, overview(vm), timeline(vm), lab(vm), validation(vm)),
+    h('main', { class: 'grid' }, overview(vm), timeline(vm), metabolism(vm), lab(vm), validation(vm)),
     h('footer', {}, 'logged kcal = calories as you log them; maintenance is measured in the same unit.'),
   );
 }

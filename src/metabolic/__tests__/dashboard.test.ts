@@ -135,18 +135,19 @@ describe('render (jsdom smoke)', () => {
     expect(q('maintenance')?.textContent).toBe(fmtKcal(vm.maintenance!.value));
     expect(q('stat-engine')?.textContent).toContain('Engine (testing)');
     expect(q('maintenance-note')?.textContent).toBe('estimate from your recent history, not a target');
-    expect(q('stat-today')?.textContent).toBe('Intake so far1,720logged kcal today');
-    expect(q('stat-yesterday')?.textContent).toContain('Yesterday (final)');
+    expect(q('stat-today')?.textContent).toBe('Today so far1,720Dec 16 · kcal');
+    expect(q('stat-yesterday')?.textContent).toContain('Yesterday');
     expect(q('stat-yesterday')?.textContent).toContain(fmtKcal(vm.yesterday!.kcal));
     expect(q('stat-phase')?.textContent).toContain('Cut');
-    expect(root.querySelectorAll('svg circle').length).toBe(vm.timeline.weights.filter((w) => w !== null).length);
+    expect(q('timeline')?.querySelectorAll('svg circle').length).toBe(vm.timeline.weights.filter((w) => w !== null).length);
     expect(q('trend-line')).not.toBeNull();
     expect(q('verdict')?.textContent).toContain('The official estimate stays B2.');
     expect(q('rule')?.textContent).toMatch(/^(Met|Not met)\.$/);
-    expect(q('overview')?.querySelector('h2')?.textContent).toBe('Overview');
-    expect(q('timeline')?.querySelector('h2')?.textContent).toBe('Timeline');
-    expect(q('lab')?.querySelector('h2')?.textContent).toBe('Prediction Lab');
-    expect(q('validation')?.querySelector('h2')?.textContent).toBe('Validation');
+    expect([...root.querySelectorAll('h2')].map(el => el.textContent)).toEqual(['Energy', 'Body', 'Metabolism', 'Projection', 'Engine Lab']);
+    expect(q('validation')?.contains(q('stat-engine'))).toBe(true);
+    expect(q('metabolism')?.querySelector('path')).not.toBeNull();
+    expect(q('stat-delta-28')?.textContent).not.toContain('—');
+    for (const days of [7, 14, 30]) expect(root.querySelector(`button[data-days="${days}"]`)).not.toBeNull();
     expect(q('stat-trend')?.textContent).toContain('kg/week (last 28 days)');
     expect(root.textContent).toContain('logged kcal/day');
     expect(root.textContent).toContain('updated Dec 16 18:20');
@@ -159,6 +160,23 @@ describe('render (jsdom smoke)', () => {
     (root.querySelector('button[data-days="56"]') as HTMLButtonElement).click();
     expect(root.querySelector('button[data-days="56"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(root.textContent).not.toMatch(/[ăâîșşțţ]/i);
+  });
+
+  it('keeps missing days visible and excludes partial intake from the 28-day average', () => {
+    const root = document.createElement('div');
+    const data = synthFeed(90);
+    data.kcal = data.kcal.slice(0, -2);
+    const show = () => render(root, { kind: 'ok', vm: buildDashboard(TS, { ...data, phase: null }) });
+    show();
+    const energy = root.querySelector('[data-testid="overview"]')!;
+    expect(energy.textContent?.match(/No entry/g)).toHaveLength(2);
+    const average = () => root.querySelector('[data-testid="stat-average"]')?.textContent;
+    const before = average();
+    expect(before).toContain('27/28 days logged');
+    data.kcal.push([TODAY, 600]);
+    show();
+    expect(average()).toBe(before);
+    expect(root.querySelector('[data-testid="stat-today"]')?.textContent).toContain('600');
   });
 
   it('empty states', () => {

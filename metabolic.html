@@ -30,7 +30,7 @@
     .badge.validat { background: var(--crimson); border-color: var(--crimson); color: #fff; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
-    [data-testid="overview"], [data-testid="timeline"] { grid-column: 1 / -1; }
+    [data-testid="overview"], [data-testid="timeline"], [data-testid="validation"] { grid-column: 1 / -1; }
     @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
     .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     .hero { display: flex; align-items: baseline; gap: 8px; }
@@ -55,7 +55,7 @@
     .lab-in label > :first-child { grid-column: 1 / -1; }
     input[type=range] { accent-color: var(--crimson); width: 100%; }
     input[type=number] { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
-    .seg { display: flex; gap: 6px; margin: 10px 0; }
+    .seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
     .seg button { background: transparent; color: var(--ink2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font: 12px var(--mono); cursor: pointer; }
     .seg button[aria-pressed="true"] { border-color: var(--crimson); color: var(--ink); }
     .lab-out p { margin: 4px 0; }

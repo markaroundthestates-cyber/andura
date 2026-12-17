@@ -11,7 +11,7 @@ import { HORIZON, MIN_HISTORY, WIN_REL } from '../engine/metabolic/validate';
 import type { Verdict } from '../engine/metabolic/validate';
 
 export const TIMELINE_DAYS = 120;
-export const LAB_HORIZONS = [14, 28, 56] as const;
+export const LAB_HORIZONS = [7, 14, 28, 30, 56] as const;
 
 const TOKEN_RE = /^#?([0-9a-f]{32})$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -94,6 +94,9 @@ export interface DashboardVM {
   /** Kalman engine in shadow. */
   engine: Range | null;
   todayKcal: number | null;
+  lastFood: string | null;
+  lastWeight: DatedValue | null;
+  yesterdayKcal: number | null;
   /** Last closed day (yesterday): logged kcal + band vs maintenance (null without either). */
   yesterday: { kcal: number; energy: EnergyBand } | null;
   trendKgWeek: number | null;
@@ -161,6 +164,9 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
     maintenance,
     engine,
     todayKcal,
+    yesterdayKcal,
+    lastFood: [...kcalByDate.keys()].filter((d) => d <= todayIso).sort().pop() ?? null,
+    lastWeight: [...weightByDate].filter(([d]) => d <= todayIso).sort(([a], [b]) => a.localeCompare(b)).pop() ?? null,
     yesterday: yesterdayKcal !== null && yesterdayEnergy ? { kcal: yesterdayKcal, energy: yesterdayEnergy } : null,
     trendKgWeek: figures.trendKgWeek,
     phase: m.phase,
