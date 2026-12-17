@@ -3,7 +3,8 @@
 // window.open, no alert/confirm, text only through textContent.
 
 import type { DashboardVM } from './viewModel';
-import { addDaysIso, guardedB2 } from '../engine/metabolic/summary';
+import { addDaysIso, energyBand, guardedB2 } from '../engine/metabolic/summary';
+import { DEFAULT_PARAMS } from '../engine/metabolic/model';
 import {
   ENERGY_LABELS,
   LAB_HORIZONS,
@@ -227,11 +228,37 @@ function metabolism(vm: DashboardVM): HTMLElement {
     })), h('p', { class: 'sub' }, 'Each point uses a rolling 28-day window. Older entries drop out even without new logs. Changes include estimation noise.'));
 }
 
-function lab(vm: DashboardVM): HTMLElement {
-  let kcal = vm.defaultPlanKcal;
-  let days: number = 28;
-  const range = h('input', { type: 'range', min: '1000', max: '5000', step: '25', value: String(kcal), 'aria-label': 'Planned kcal per day' });
-  const num = h('input', { type: 'number', min: '1000', max: '5000', step: '25', value: String(kcal), class: 'num', 'data-testid': 'lab-kcal' });
+function projectionChart(start: number, end: number, lo: number | null, hi: number | null, days: number): SVGElement {
+  const span = Math.max(1, Math.abs((lo ?? end) - start), Math.abs((hi ?? end) - start));
+  const y = (kg: number) => 51 - (kg - start) * 41 / span;
+  const weight = (kg: number) => fmtNum(kg, 1) + ' kg';
+  return s('svg', { class: 'chart forecast', viewBox: '0 0 360 112', role: 'img',
+    'aria-label': `From ${weight(start)} to ${weight(end)} in ${days} days` },
+    s('line', { class: 'gridline', x1: 58, x2: 300, y1: 51, y2: 51, 'stroke-dasharray': '4 4' }),
+    lo !== null && hi !== null ? s('polygon', { class: 'bar', points: `58,51 300,${y(lo)} 300,${y(hi)}` }) : null,
+    s('line', { class: 'trend', x1: 58, y1: 51, x2: 300, y2: y(end) }),
+    s('circle', { class: 'dot', cx: 58, cy: 51, r: 3 }),
+    s('circle', { class: 'dot', cx: 300, cy: y(end), r: 3 }),
+    s('text', { x: 2, y: 55 }, weight(start)), s('text', { x: 359, y: y(end) + 4, 'text-anchor': 'end' }, weight(end)),
+    s('text', { class: 'axis', x: 58, y: 108, 'text-anchor': 'middle' }, 'Start'),
+    s('text', { class: 'axis', x: 300, y: 108, 'text-anchor': 'middle' }, 'Day ' + days));
+}
+
+function lab(vm: DashboardVM, previous: HTMLElement | null): HTMLElement {
+  const fit = vm.summary.b2;
+  if (!fit || !vm.maintenance) return card('Projection', 'lab', h('p', { class: 'sub' }, 'Predictions start after calibration.'));
+  const start = fit.atOrigin;
+  const maintenance = fit.maintenance;
+  const saved = (id: string) => previous?.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)?.value;
+  let days = Number(previous?.querySelector('[data-days][aria-pressed="true"]')?.getAttribute('data-days') ?? 28);
+  const limits = { min: '1000', max: '5000', step: '1', value: saved('lab-kcal') ?? String(vm.defaultPlanKcal) };
+  const range = h('input', { type: 'range', ...limits, 'aria-label': 'Planned kcal per day' });
+  const num = h('input', { type: 'number', ...limits, class: 'num', 'data-testid': 'lab-kcal', 'aria-label': 'Daily calories' });
+  const goal = h('input', { type: 'number', step: '0.1', min: '0.1', value: saved('goal') ?? start.toFixed(1), 'data-testid': 'goal' });
+  const date = h('input', { type: 'date', min: addDaysIso(vm.todayIso, 1), max: addDaysIso(vm.todayIso, 56),
+    value: saved('goal-date') ?? addDaysIso(vm.todayIso, days), 'data-testid': 'goal-date' });
+  const inverse = h('input', { type: 'checkbox', 'data-testid': 'inverse' });
+  inverse.checked = previous?.querySelector<HTMLInputElement>('[data-testid="inverse"]')?.checked ?? false;
   const out = h('div', { class: 'lab-out', 'data-testid': 'lab-out', 'aria-live': 'polite' });
   const buttons = LAB_HORIZONS.map((d) => {
     const b = h('button', { type: 'button', 'aria-pressed': String(d === days), 'data-days': String(d) }, `${d} days`);
@@ -243,47 +270,56 @@ function lab(vm: DashboardVM): HTMLElement {
     return b;
   });
 
+  const forward = h('div', {}, h('div', { class: 'calories' }, range, num, 'kcal/day'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Horizon' }, ...buttons));
+  const reverse = h('div', {}, h('div', { class: 'goal' }, h('label', {}, 'Goal (kg)', goal), h('label', {}, 'By date', date)),
+    h('p', { class: 'sub' }, 'Up to 56 days from the feed date. A model estimate, not a prescribed intake.'));
   function update(): void {
-    const p = labPrediction(vm, kcal, days);
+    forward.hidden = inverse.checked;
+    reverse.hidden = !inverse.checked;
     out.replaceChildren();
-    if (!p.b2 && !p.engine) {
-      out.append(h('p', { class: 'sub' }, 'Predictions start after calibration.'));
+    const horizon = inverse.checked ? (date.valueAsNumber - Date.parse(vm.todayIso)) / 86400000 : days;
+    if (inverse.checked && (!date.value || !date.validity.valid || !goal.value || !goal.validity.valid)) {
+      out.append('Enter a positive weight and a date within the next 56 days.');
       return;
     }
-    const start = vm.summary.b2?.atOrigin;
-    if (start !== undefined) out.append(h('p', { class: 'sub' }, `Today (B2 trend): ${fmtNum(start, 1)} kg`));
-    if (p.b2) {
-      out.append(h('p', { 'data-testid': 'lab-b2' },
-        h('span', { class: 'label' }, 'B2 (official): '),
-        h('span', { class: 'num value' }, `${fmtNum(p.b2.mean, 1)} kg`),
-        p.b2.lo !== null && p.b2.hi !== null
-          ? h('span', { class: 'unit' }, ` (${fmtNum(p.b2.lo, 1)} - ${fmtNum(p.b2.hi, 1)}, from the maintenance range)`)
-          : null));
+    const kcal = inverse.checked ? maintenance + (goal.valueAsNumber - start) * DEFAULT_PARAMS.rho / horizon : num.valueAsNumber;
+    if (!Number.isFinite(kcal) || kcal < 1000 || kcal > 5000) {
+      out.append(inverse.checked ? 'Outside the simulator range. Try a later date or a closer weight.' : 'Enter 1,000 to 5,000 kcal/day.');
+      return;
     }
-    if (p.engine) {
-      out.append(h('p', { 'data-testid': 'lab-engine' },
-        h('span', { class: 'label' }, 'Engine (testing): '),
-        h('span', { class: 'num value' }, `${fmtNum(p.engine.mean, 1)} kg`),
-        h('span', { class: 'unit' }, ` (80% range: ${fmtNum(p.engine.lo80, 1)} - ${fmtNum(p.engine.hi80, 1)})`)));
-    }
+    const { b2, engine } = labPrediction(vm, kcal, horizon);
+    if (!b2) { out.append('Predictions start after calibration.'); return; }
+    const delta = b2.mean - start;
+    const band = energyBand(kcal, maintenance)!;
+    const end = fmtDayMonth(addDaysIso(vm.todayIso, horizon));
+    out.append(
+      h('p', { class: 'question', 'data-testid': 'scenario' }, inverse.checked
+        ? `Estimated intake: ${fmtKcal(kcal)} kcal/day` : `What if I eat ${fmtKcal(kcal)} kcal/day?`),
+      h('div', { class: 'forecast-values', 'data-testid': 'lab-b2' },
+        stat('Start · ' + fmtDayMonth(vm.todayIso), fmtNum(start, 1) + ' kg', 'Trend weight', 'start'),
+        stat('In ' + horizon + ' days', fmtNum(b2.mean, 1) + ' kg', end, 'end'),
+        stat('Change', fmtSigned(delta, 1) + ' kg', 'Estimated', 'change')),
+      h('p', { class: 'outcome' }, h('strong', {}, ENERGY_LABELS[band].toUpperCase()), band === 'mentenanta'
+        ? ' · Intake is close to estimated maintenance.' : delta < 0 ? ' · Weight is projected to fall.' : ' · Weight is projected to rise.'),
+      projectionChart(start, b2.mean, b2.lo, b2.hi, horizon));
+    if (b2.lo !== null && b2.hi !== null) out.append(h('p', { class: 'sub' },
+      `Shaded range: ${fmtNum(b2.lo, 1)}–${fmtNum(b2.hi, 1)} kg from maintenance uncertainty alone.`));
+    if (engine) out.append(h('p', { class: 'sub', 'data-testid': 'lab-engine' },
+      `Experimental model: ${fmtNum(engine.mean, 1)} kg (80% range ${fmtNum(engine.lo80, 1)}–${fmtNum(engine.hi80, 1)}). B2 is official.`));
   }
 
-  const set = (v: number) => {
-    if (!Number.isFinite(v)) return;
-    kcal = Math.min(5000, Math.max(1000, Math.round(v)));
-    range.value = String(kcal);
-    num.value = String(kcal);
-    update();
-  };
-  range.addEventListener('input', () => set(Number(range.value)));
-  num.addEventListener('change', () => set(Number(num.value)));
+  range.addEventListener('input', () => { num.value = range.value; update(); });
+  num.addEventListener('input', () => { if (num.value && num.validity.valid) range.value = num.value; update(); });
+  num.addEventListener('change', update);
+  inverse.addEventListener('change', update);
+  goal.addEventListener('input', update);
+  date.addEventListener('input', update);
   update();
 
   return card('Projection', 'lab',
-    h('div', { class: 'lab-in' },
-      h('label', {}, 'Planned logged kcal/day', range, num),
-      h('div', { class: 'seg', role: 'group', 'aria-label': 'Horizon' }, ...buttons),
-    ),
+    h('label', { class: 'mode' }, inverse, 'Calculate calories from a goal weight and date'),
+    forward, reverse,
     out,
   );
 }
@@ -294,11 +330,14 @@ function validation(vm: DashboardVM): HTMLElement {
   const v = vm.validation;
   const engine = vm.engine ? stat('Engine (testing)', `${fmtKcal(vm.engine.value)} ±${fmtKcal((vm.engine.hi - vm.engine.lo) / 2)}`, 'logged kcal/day', 'engine') : null;
   if (!v) {
-    return card('Engine Lab', 'validation', engine,
+    return card('Model confidence', 'validation', engine,
       h('p', { class: 'sub' }, `Not testable yet: the first test needs ${vm.backtestNeedsDays} days of history. The official estimate stays B2.`));
   }
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  return card('Engine Lab', 'validation', engine,
+  return card('Model confidence', 'validation',
+    h('p', {}, 'Average weight prediction error across ', String(v.horizons), ' two-week tests: ',
+      h('strong', {}, Math.round(v.maeB2 * 1000) + ' g official'), ' · ', Math.round(v.maeEngine * 1000) + ' g experimental.'),
+    h('details', {}, h('summary', {}, 'Advanced diagnostics'), engine,
     h('p', {}, `Tests run: ${v.horizons} (14 days each, no overlap).`),
     h('p', {}, 'Mean error of the predicted weight: ',
       h('span', { class: 'num' }, `B1 ${fmtNum(v.maeB1, 2)} kg · B2 ${fmtNum(v.maeB2, 2)} kg · engine ${fmtNum(v.maeEngine, 2)} kg`)),
@@ -307,6 +346,7 @@ function validation(vm: DashboardVM): HTMLElement {
       h('strong', { 'data-testid': 'rule' }, v.ruleMet ? 'Met.' : 'Not met.')),
     v.ci90 ? h('p', { class: 'sub num' }, `Difference engine - ${v.best}: ${fmtSigned(v.meanDiff, 2)} kg (CI 90%: ${fmtSigned(v.ci90[0], 2)} ... ${fmtSigned(v.ci90[1], 2)})`) : null,
     h('p', { 'data-testid': 'verdict' }, `${VERDICT_TEXT[v.verdict]} The official estimate stays B2.`),
+    ),
   );
 }
 
@@ -334,7 +374,7 @@ export function render(root: HTMLElement, state: ViewState): void {
   const { vm } = state;
   root.replaceChildren(
     header,
-    h('main', { class: 'grid' }, overview(vm), timeline(vm), metabolism(vm), lab(vm), validation(vm)),
+    h('main', { class: 'grid' }, overview(vm), timeline(vm), metabolism(vm), lab(vm, root.querySelector('[data-testid="lab"]')), validation(vm)),
     h('footer', {}, 'logged kcal = calories as you log them; maintenance is measured in the same unit.'),
   );
 }

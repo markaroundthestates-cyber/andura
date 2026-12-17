@@ -143,7 +143,9 @@ describe('render (jsdom smoke)', () => {
     expect(q('trend-line')).not.toBeNull();
     expect(q('verdict')?.textContent).toContain('The official estimate stays B2.');
     expect(q('rule')?.textContent).toMatch(/^(Met|Not met)\.$/);
-    expect([...root.querySelectorAll('h2')].map(el => el.textContent)).toEqual(['Energy', 'Body', 'Metabolism', 'Projection', 'Engine Lab']);
+    expect([...root.querySelectorAll('h2')].map(el => el.textContent)).toEqual(['Energy', 'Body', 'Metabolism', 'Projection', 'Model confidence']);
+    expect(q('validation')?.querySelector('details')?.open).toBe(false);
+    expect(q('validation')?.querySelector('summary')?.textContent).toBe('Advanced diagnostics');
     expect(q('validation')?.contains(q('stat-engine'))).toBe(true);
     expect(q('metabolism')?.querySelector('path')).not.toBeNull();
     expect(q('stat-delta-28')?.textContent).not.toContain('—');
@@ -177,6 +179,38 @@ describe('render (jsdom smoke)', () => {
     show();
     expect(average()).toBe(before);
     expect(root.querySelector('[data-testid="stat-today"]')?.textContent).toContain('600');
+  });
+
+  it('updates the chart, inverts B2 and preserves inputs only across same-feed refreshes', () => {
+    const root = document.createElement('div');
+    const vm = buildDashboard(TS, { ...synthFeed(120), phase: 'CUT' });
+    const show = () => render(root, { kind: 'ok', vm });
+    const input = (id: string) => root.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)!;
+    show();
+    const line = () => root.querySelector('.forecast .trend')?.getAttribute('y2');
+    const before = line();
+    const range = root.querySelector<HTMLInputElement>('input[type=range]')!;
+    range.value = '3200';
+    range.dispatchEvent(new Event('input'));
+    expect(input('lab-kcal').value).toBe('3200');
+    expect(line()).not.toBe(before);
+    input('inverse').click();
+    input('goal').value = (vm.summary.b2!.atOrigin - 1).toFixed(1);
+    input('goal-date').value = addDaysIso(TODAY, 28);
+    input('goal-date').dispatchEvent(new Event('input'));
+    const result = Number(input('scenario').textContent!.replace(/\D/g, ''));
+    expect(labPrediction(vm, result, 28).b2!.mean).toBeCloseTo(input('goal').valueAsNumber, 2);
+    show();
+    expect(input('inverse').checked).toBe(true);
+    input('goal-date').value = TODAY;
+    input('goal-date').dispatchEvent(new Event('input'));
+    expect(root.querySelector('.forecast')).toBeNull();
+    input('goal-date').value = addDaysIso(TODAY, 1);
+    input('goal-date').dispatchEvent(new Event('input'));
+    expect(input('lab-out').textContent).toContain('Outside the simulator range');
+    render(root, { kind: 'loading' });
+    show();
+    expect(input('inverse').checked).toBe(false);
   });
 
   it('empty states', () => {
