@@ -24,6 +24,7 @@
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
 import { fbGetUserChild, fbPatchUserChild, getUserPath } from '../../firebase.js';
+import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
 import {
   mergeArrayUnion,
@@ -406,7 +407,7 @@ const SYNCED: SyncedStore[] = [
 // logged-in reset truly clears cloud state and `hydrateStoresFromCloud` cannot
 // resurrect it on the next boot). Kept as `wv2/<node>` relative paths to match
 // the PATCH/GET callers above + clearFirebaseKeys' `users/{uid}/<key>` contract.
-export const SYNCED_WV2_NODES: readonly string[] = SYNCED.map((s) => `wv2/${s.node}`);
+export const SYNCED_WV2_NODES: readonly string[] = ['wv2/healthConnect', ...SYNCED.map((s) => `wv2/${s.node}`)];
 
 // settingsStore has no per-field updatedAt; track the last local write time so
 // hydrate can LWW. 0 on cold boot (default prefs) → remote envelope wins.
@@ -422,6 +423,8 @@ let _localPrefsUpdatedAt = 0;
  */
 export async function hydrateStoresFromCloud(): Promise<void> {
   const path = getUserPath();
+  const ready = new Set<string>();
+  const inbox = path ? fbGetUserChild('wv2/healthConnect', false).catch(() => null) : null;
   await Promise.allSettled(
     SYNCED.map(async (s) => {
       try {
@@ -436,13 +439,31 @@ export async function hydrateStoresFromCloud(): Promise<void> {
           _schedulePush(s);
           return;
         }
+        if (remote === null) ready.add(s.node);
         if (remote == null || typeof remote !== 'object') return;
         if (s.apply(remote as RemoteEnvelope) === true) _schedulePush(s);
+        ready.add(s.node);
       } catch {
         // Per-store graceful — a transient GET failure leaves local untouched.
       }
     }),
   );
+  const incoming = await inbox;
+  if (!path || getUserPath() !== path || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
+  const weights = useProgresStore.getState().weightLog;
+  const meals = useNutritionStore.getState().dailyLog;
+  const merged = mergeHealthDays(incoming.days, weights, meals);
+  for (const s of SYNCED) {
+    if (!ready.has(s.node) || getUserPath() !== path) continue;
+    if (s.node === 'progres' && merged.weightLog !== weights) {
+      useProgresStore.setState({ weightLog: merged.weightLog });
+      _schedulePush(s);
+    }
+    if (s.node === 'nutrition' && merged.dailyLog !== meals) {
+      useNutritionStore.setState({ dailyLog: merged.dailyLog });
+      _schedulePush(s);
+    }
+  }
 }
 
 // ── Push (debounced subscription per store) ──────────────────────────────────

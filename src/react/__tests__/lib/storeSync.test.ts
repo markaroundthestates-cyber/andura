@@ -727,3 +727,32 @@ describe('hydrate — a week edit and an old account (Codex audit 12-15)', () =>
     expect(useWorkoutStore.getState().sessionsHistory).toEqual([]);
   });
 });
+
+describe('Health Connect inbox', () => {
+  const date = '2025-01-03';
+  const healthConnect = { days: { [date]: { kg: 73, kcal: 2150 } } };
+  it('hydrates canonical data first and imports gaps only once', async () => {
+    seedAuth();
+    stubFetch({ healthConnect, progres: { data: { weightLog: [{ date, ts: 1, kg: 75 }] } } });
+    await hydrateStoresFromCloud();
+    await hydrateStoresFromCloud();
+    expect(useProgresStore.getState().weightLog).toMatchObject([{ kg: 75 }]);
+    expect(useNutritionStore.getState().dailyLog).toMatchObject([{ kcal: 2150 }]);
+  });
+  it('discards the inbox when the account changes mid-read', async () => {
+    seedAuth();
+    stubFetch({ healthConnect });
+    const pending = hydrateStoresFromCloud();
+    localStorage.clear();
+    await pending;
+    expect(useNutritionStore.getState().dailyLog).toEqual([]);
+    expect(useProgresStore.getState().weightLog).toEqual([]);
+  });
+  it('skips stores whose remote read failed', async () => {
+    seedAuth();
+    stubFetch({ healthConnect, progres: false, nutrition: false });
+    await hydrateStoresFromCloud();
+    expect(useNutritionStore.getState().dailyLog).toEqual([]);
+    expect(useProgresStore.getState().weightLog).toEqual([]);
+  });
+});
