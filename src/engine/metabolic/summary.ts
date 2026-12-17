@@ -209,6 +209,9 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
             coverage80: validation.coverage80,
             maeEngine: validation.maeEngine,
             maeB2: validation.maeB2,
+            maeB1: validation.maeB1,
+            ci90: validation.ci90,
+            verdict: validation.verdict,
           }
         : null,
   });

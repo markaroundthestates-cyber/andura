@@ -24,7 +24,7 @@ export interface HorizonResult {
 
 export type Verdict = 'engine better' | 'ship the simple model' | 'insufficient data';
 
-export interface ValidationReport {
+export interface TrackReport {
   horizons: HorizonResult[];
   maeEngine: number;
   maeB1: number;
@@ -37,6 +37,14 @@ export interface ValidationReport {
   /** 90% moving-block bootstrap CI of meanDiff; null with < 4 horizons or a single block start. */
   ci90: [number, number] | null;
   verdict: Verdict;
+}
+
+export interface ValidationReport extends TrackReport {
+  /**
+   * Genuine prospective (unconditional) track: futureIntake = null[] so only
+   * information available at `origin` is used (no ex-post actual intakes, no RTS).
+   */
+  prospective: TrackReport;
 }
 
 function mean(xs: readonly number[]): number {
@@ -85,41 +93,7 @@ export function blockBootstrapCI90(
   return [quantile(means, 0.05), quantile(means, 0.95)];
 }
 
-/** Rolling-origin backtest: origins every 14 days, non-overlapping 14-day horizons. */
-export function validate(
-  days: readonly DayInput[],
-  params?: Partial<MetabolicParams>,
-  seed = 1216,
-): ValidationReport {
-  const rho = params?.rho ?? DEFAULT_PARAMS.rho;
-  const horizons: HorizonResult[] = [];
-  let totalW = 0;
-  let totalCovered = 0;
-  for (let origin = MIN_HISTORY; origin + HORIZON < days.length; origin += HORIZON) {
-    const future: (number | null)[] = [];
-    for (let k = 0; k < HORIZON; k++) future.push(days[origin + k]?.intake ?? null);
-    const eng = predictWeight(days, origin, future, HORIZON, params);
-    const b1 = predictB1(days, origin, HORIZON);
-    const b2 = predictB2(days, origin, future, HORIZON, rho);
-    const eE: number[] = [];
-    const e1: number[] = [];
-    const e2: number[] = [];
-    let covered = 0;
-    for (let h = 1; h <= HORIZON; h++) {
-      const y = days[origin + h]?.weight ?? null;
-      if (y === null || !Number.isFinite(y)) continue;
-      const pe = eng[h - 1];
-      if (!pe) continue;
-      eE.push(Math.abs(pe.mean - y));
-      e1.push(Math.abs((b1[h - 1] ?? Number.NaN) - y));
-      e2.push(Math.abs((b2[h - 1] ?? Number.NaN) - y));
-      if (y >= pe.lo80 && y <= pe.hi80) covered++;
-    }
-    if (eE.length === 0) continue;
-    horizons.push({ origin, weighIns: eE.length, errEngine: mean(eE), errB1: mean(e1), errB2: mean(e2), covered });
-    totalW += eE.length;
-    totalCovered += covered;
-  }
+function summarizeTrack(horizons: HorizonResult[], totalW: number, totalCovered: number, seed: number): TrackReport {
   const maeEngine = mean(horizons.map((h) => h.errEngine));
   const maeB1 = mean(horizons.map((h) => h.errB1));
   const maeB2 = mean(horizons.map((h) => h.errB2));
@@ -143,4 +117,66 @@ export function validate(
     ci90,
     verdict,
   };
+}
+
+/**
+ * Rolling-origin backtest: origins every 14 days, non-overlapping 14-day horizons.
+ * Reports both conditional forecasting (ex-post actual intake supplied to Kalman & B2)
+ * and genuine prospective forecasting (`prospective`: futureIntake = null[], zero ex-post data).
+ */
+export function validate(
+  days: readonly DayInput[],
+  params?: Partial<MetabolicParams>,
+  seed = 1216,
+): ValidationReport {
+  const rho = params?.rho ?? DEFAULT_PARAMS.rho;
+  const horizons: HorizonResult[] = [];
+  let totalW = 0;
+  let totalCovered = 0;
+  const pHorizons: HorizonResult[] = [];
+  let pTotalW = 0;
+  let pTotalCovered = 0;
+  const nullFuture: (number | null)[] = new Array<number | null>(HORIZON).fill(null);
+
+  for (let origin = MIN_HISTORY; origin + HORIZON < days.length; origin += HORIZON) {
+    const future: (number | null)[] = [];
+    for (let k = 0; k < HORIZON; k++) future.push(days[origin + k]?.intake ?? null);
+    const eng = predictWeight(days, origin, future, HORIZON, params);
+    const b1 = predictB1(days, origin, HORIZON);
+    const b2 = predictB2(days, origin, future, HORIZON, rho);
+    const pEng = predictWeight(days, origin, nullFuture, HORIZON, params);
+    const pB2 = predictB2(days, origin, nullFuture, HORIZON, rho);
+
+    const eE: number[] = [];
+    const e1: number[] = [];
+    const e2: number[] = [];
+    let covered = 0;
+    const peE: number[] = [];
+    const pe2: number[] = [];
+    let pCovered = 0;
+    for (let h = 1; h <= HORIZON; h++) {
+      const y = days[origin + h]?.weight ?? null;
+      if (y === null || !Number.isFinite(y)) continue;
+      const pe = eng[h - 1];
+      const ppe = pEng[h - 1];
+      if (!pe || !ppe) continue;
+      eE.push(Math.abs(pe.mean - y));
+      e1.push(Math.abs((b1[h - 1] ?? Number.NaN) - y));
+      e2.push(Math.abs((b2[h - 1] ?? Number.NaN) - y));
+      if (y >= pe.lo80 && y <= pe.hi80) covered++;
+      peE.push(Math.abs(ppe.mean - y));
+      pe2.push(Math.abs((pB2[h - 1] ?? Number.NaN) - y));
+      if (y >= ppe.lo80 && y <= ppe.hi80) pCovered++;
+    }
+    if (eE.length === 0) continue;
+    horizons.push({ origin, weighIns: eE.length, errEngine: mean(eE), errB1: mean(e1), errB2: mean(e2), covered });
+    totalW += eE.length;
+    totalCovered += covered;
+    pHorizons.push({ origin, weighIns: peE.length, errEngine: mean(peE), errB1: mean(e1), errB2: mean(pe2), covered: pCovered });
+    pTotalW += peE.length;
+    pTotalCovered += pCovered;
+  }
+  const conditional = summarizeTrack(horizons, totalW, totalCovered, seed);
+  const prospective = summarizeTrack(pHorizons, pTotalW, pTotalCovered, seed);
+  return { ...conditional, prospective };
 }

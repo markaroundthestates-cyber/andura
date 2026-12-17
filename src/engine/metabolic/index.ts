@@ -5,5 +5,8 @@ export * from './baselines';
 export * from './status';
 export * from './validate';
 export * from './summary';
+export * from './events';
+export * from './v2';
+export * from './regime';
 export { createRng } from './rng';
 export type { Rng } from './rng';

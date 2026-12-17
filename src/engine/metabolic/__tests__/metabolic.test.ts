@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { predictB1, predictB2 } from '../baselines';
 import type { DayInput } from '../model';
-import { Z80, estimate, predictWeight, resolveIntakes } from '../model';
+import { Z80, estimate, predictWeight, resolveIntakes, runFilter } from '../model';
 import { metabolicStatus } from '../status';
 import { blockBootstrapCI90, validate } from '../validate';
 import { synthesize } from './synth';
@@ -133,6 +133,10 @@ describe('metabolic engine — status', () => {
     expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, windows: 3 } })).toBe('Provizoriu');
     expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, coverage80: 0.97 } })).toBe('Provizoriu');
     expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, maeEngine: 0.72 } })).toBe('Provizoriu');
+    // D180 promotion guard: 2% fluke (<10% margin) or non-winning verdict must stay Provizoriu.
+    expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, maeEngine: 0.68 } })).toBe('Provizoriu');
+    expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, verdict: 'ship the simple model' } })).toBe('Provizoriu');
+    expect(metabolicStatus({ days: 90, weighIns: 30, verification: { ...ok, verdict: 'engine better' } })).toBe('Validat');
     expect(metabolicStatus({ days: 12, weighIns: 30, verification: ok })).toBe('Calibrare');
   });
 });
@@ -187,5 +191,34 @@ describe('metabolic validation harness', () => {
     expect(r.horizons).toHaveLength(2);
     expect(r.ci90).toBeNull();
     expect(r.verdict).toBe('insufficient data');
+  });
+
+  it('strictly causal: future days never leak into resolveIntakes, runFilter or prospective track', () => {
+    const a: DayInput[] = [
+      { intake: null, weight: null },
+      { intake: null, weight: 80.2 },
+      { intake: 1800, weight: null },
+      { intake: 1900, weight: 79.8 },
+    ];
+    const b: DayInput[] = [
+      { intake: null, weight: null },
+      { intake: null, weight: 80.2 },
+      { intake: 3600, weight: null },
+      { intake: 4200, weight: 84.5 },
+    ];
+    const ra = resolveIntakes(a);
+    const rb = resolveIntakes(b);
+    expect(ra.intake.slice(0, 2)).toEqual(rb.intake.slice(0, 2));
+    const fa = runFilter(a);
+    const fb = runFilter(b);
+    expect(fa.filtered.slice(0, 2)).toEqual(fb.filtered.slice(0, 2));
+
+    // Prospective track uses zero ex-post future intakes.
+    const s = synthesize({ seed: 4, days: 110, tdee: () => 2780 });
+    const r = validate(s.days);
+    expect(r.prospective.horizons.length).toBe(r.horizons.length);
+    expect(Number.isFinite(r.prospective.maeEngine)).toBe(true);
+    expect(Number.isFinite(r.prospective.maeB2)).toBe(true);
+    expect(r.prospective.maeB1).toBeCloseTo(r.maeB1, 12);
   });
 });

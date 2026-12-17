@@ -28,6 +28,8 @@ export interface MetabolicParams {
   missingIntakeSd: number;
   /** Logged days in the running mean used to fill missing days. */
   runningMeanDays: number;
+  /** Prior mean of the initial TDEE (diffuse, causal — never peeks ahead). */
+  priorTMean: number;
   /** Prior sd of the initial TDEE (diffuse). */
   priorTSd: number;
   /** Prior sd of the initial trend weight. */
@@ -43,6 +45,7 @@ export const DEFAULT_PARAMS: MetabolicParams = {
   estimateSdMultiplier: 3,
   missingIntakeSd: 400,
   runningMeanDays: 14,
+  priorTMean: 2000,
   priorTSd: 800,
   priorWSd: 3,
 };
@@ -86,18 +89,20 @@ function resolveParams(p?: Partial<MetabolicParams>): MetabolicParams {
 }
 
 /**
- * Intake used for each day + its variance. Missing days take the running mean of
- * the previous logged days (causal: never looks ahead).
+ * Intake used for each day + its variance. Strictly causal: missing days take
+ * the running mean of previously logged days, or `initialFallback` (diffuse
+ * prior `priorTMean`) before the first logged day. Never looks ahead.
  */
 export function resolveIntakes(
   days: readonly DayInput[],
   params?: Partial<MetabolicParams>,
-): { intake: number[]; variance: number[] } {
+  initialFallback?: number,
+): { intake: number[]; variance: number[]; lastFallback: number } {
   const p = resolveParams(params);
   const intake: number[] = [];
   const variance: number[] = [];
   const recent: number[] = [];
-  let fallback = firstLoggedMean(days, p.runningMeanDays);
+  let fallback = initialFallback !== undefined && Number.isFinite(initialFallback) ? initialFallback : p.priorTMean;
   for (const d of days) {
     if (d.intake !== null && Number.isFinite(d.intake)) {
       const sd = d.estimate ? p.intakeSd * p.estimateSdMultiplier : p.intakeSd;
@@ -111,16 +116,7 @@ export function resolveIntakes(
       variance.push(p.missingIntakeSd * p.missingIntakeSd);
     }
   }
-  return { intake, variance };
-}
-
-function firstLoggedMean(days: readonly DayInput[], n: number): number {
-  const vals: number[] = [];
-  for (const d of days) {
-    if (d.intake !== null && Number.isFinite(d.intake)) vals.push(d.intake);
-    if (vals.length >= n) break;
-  }
-  return vals.length ? mean(vals) : 0;
+  return { intake, variance, lastFallback: fallback };
 }
 
 function mean(xs: readonly number[]): number {
@@ -152,41 +148,53 @@ export function transition(
   return { w, t, P: { ww: ww + qW, wt, tt: tt + qT } };
 }
 
-function update(s: GaussState, y: number, p: MetabolicParams): GaussState {
-  const S = s.P.ww + p.sigmaV * p.sigmaV;
+/** Joseph stabilized covariance update: preserves symmetry & PSD numerically. */
+export function josephUpdate(s: GaussState, y: number, sigmaV: number): GaussState {
+  const R = sigmaV * sigmaV;
+  const S = s.P.ww + R;
   const kW = s.P.ww / S;
   const kT = s.P.wt / S;
   const r = y - s.w;
+  const oneMinusKW = 1 - kW;
+  const ww = oneMinusKW * oneMinusKW * s.P.ww + kW * kW * R;
+  const wt = oneMinusKW * (s.P.wt - kT * s.P.ww) + kW * kT * R;
+  const tt = kT * kT * s.P.ww - 2 * kT * s.P.wt + s.P.tt + kT * kT * R;
   return {
     w: s.w + kW * r,
     t: s.t + kT * r,
-    P: {
-      ww: (1 - kW) * s.P.ww,
-      wt: (1 - kW) * s.P.wt,
-      tt: s.P.tt - kT * s.P.wt,
-    },
+    P: { ww: Math.max(0, ww), wt, tt: Math.max(0, tt) },
   };
 }
 
-function initialState(days: readonly DayInput[], intake: readonly number[], p: MetabolicParams): GaussState {
-  const firstW = days.find((d) => d.weight !== null && Number.isFinite(d.weight))?.weight ?? 0;
-  // Diffuse prior: start as if at maintenance on the early logged intake.
-  const t0 = firstLoggedMean(days, p.runningMeanDays) || (intake[0] ?? 0);
-  return { w: firstW, t: t0, P: { ww: p.priorWSd * p.priorWSd, wt: 0, tt: p.priorTSd * p.priorTSd } };
+function initialState(days: readonly DayInput[], p: MetabolicParams): { state: GaussState; hasWeight: boolean } {
+  const w0 = days[0]?.weight;
+  const hasWeight = w0 !== null && w0 !== undefined && Number.isFinite(w0);
+  const i0 = days[0]?.intake;
+  // Strictly causal diffuse prior: uses only day-0 info (or priorTMean), never peeks ahead.
+  const t0 = i0 !== null && i0 !== undefined && Number.isFinite(i0) ? i0 : p.priorTMean;
+  return {
+    state: { w: hasWeight ? w0 : 0, t: t0, P: { ww: p.priorWSd * p.priorWSd, wt: 0, tt: p.priorTSd * p.priorTSd } },
+    hasWeight,
+  };
 }
 
-/** Forward Kalman filter over all days. */
+/** Forward Kalman filter over all days (strictly causal). */
 export function runFilter(days: readonly DayInput[], params?: Partial<MetabolicParams>): FilterRun {
   const p = resolveParams(params);
   const { intake, variance } = resolveIntakes(days, p);
   const filtered: GaussState[] = [];
   const predicted: GaussState[] = [];
-  let s = initialState(days, intake, p);
+  let { state: s, hasWeight } = initialState(days, p);
   for (let t = 0; t < days.length; t++) {
     if (t > 0) s = transition(s, intake[t - 1] ?? 0, variance[t - 1] ?? 0, p);
-    predicted.push(s);
     const y = days[t]?.weight ?? null;
-    if (y !== null && Number.isFinite(y)) s = update(s, y, p);
+    if (!hasWeight && y !== null && Number.isFinite(y)) {
+      // Anchor weight causally at the first observed weigh-in without peeking ahead.
+      s = { w: y, t: s.t, P: { ww: p.priorWSd * p.priorWSd, wt: 0, tt: s.P.tt } };
+      hasWeight = true;
+    }
+    predicted.push(s);
+    if (y !== null && Number.isFinite(y)) s = josephUpdate(s, y, p.sigmaV);
     filtered.push(s);
   }
   return { filtered, predicted, intakeUsed: intake, intakeVar: variance };
@@ -281,14 +289,16 @@ export function predictWeight(
   const run = runFilter(hist, p);
   let s = run.filtered[run.filtered.length - 1];
   if (!s) return [];
-  const planned: DayInput[] = [...hist];
-  // Intake of the origin day onward comes from the plan (the history slice may hold it too).
-  planned[origin] = { intake: futureIntake[0] ?? null, weight: null };
-  for (let k = 1; k < horizon; k++) planned.push({ intake: futureIntake[k] ?? null, weight: null });
-  const { intake, variance } = resolveIntakes(planned, p);
+  // Strictly causal: resolve history intakes first (excluding origin's future plan),
+  // then resolve future plan starting from history's causal running mean.
+  const histPast = hist.slice(0, origin);
+  const { lastFallback } = resolveIntakes(histPast, p);
+  const futureDays: DayInput[] = [];
+  for (let k = 0; k < horizon; k++) futureDays.push({ intake: futureIntake[k] ?? null, weight: null });
+  const { intake, variance } = resolveIntakes(futureDays, p, lastFallback);
   const out: WeightPrediction[] = [];
   for (let h = 1; h <= horizon; h++) {
-    const idx = origin + h - 1;
+    const idx = h - 1;
     s = transition(s, intake[idx] ?? 0, variance[idx] ?? 0, p);
     const sd = Math.sqrt(Math.max(0, s.P.ww) + p.sigmaV * p.sigmaV);
     out.push({ h, mean: s.w, sd, lo80: s.w - Z80 * sd, hi80: s.w + Z80 * sd });
