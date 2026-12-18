@@ -101,22 +101,32 @@ describe('Splash', () => {
 });
 
 describe('Auth', () => {
-  it('renders the login form + blocks send until a valid email', () => {
-    render(<Auth />);
-    expect(screen.getByTestId('auth')).toBeTruthy();
-    expect(screen.getByTestId('auth-email-input')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('auth-send'));
-    expect(sendMagicLink).not.toHaveBeenCalled();
+  beforeEach(() => {
+    (globalThis as { __TEST_GOOGLE_CLIENT_ID?: string }).__TEST_GOOGLE_CLIENT_ID =
+      'test-client-id.apps.googleusercontent.com';
+    (authMod.signInWithGoogleIdToken as jest.Mock).mockClear();
+  });
+  afterAll(() => {
+    delete (globalThis as { __TEST_GOOGLE_CLIENT_ID?: string }).__TEST_GOOGLE_CLIENT_ID;
   });
 
-  it('sends a magic link with the app deep-link continueUrl + shows the sent card', async () => {
+  it('renders Google Sign-In as primary CTA without Magic Link email input', () => {
     render(<Auth />);
-    fireEvent.changeText(screen.getByTestId('auth-email-input'), 'gigel@andura.ro');
+    expect(screen.getByTestId('auth')).toBeTruthy();
+    expect(screen.getByTestId('auth-google')).toBeTruthy();
+    expect(screen.queryByTestId('auth-email-input')).toBeNull();
+  });
+
+  it('signs in natively with Google, exchanges idToken with Firebase, and routes into the app', async () => {
+    render(<Auth />);
     await act(async () => {
-      fireEvent.press(screen.getByTestId('auth-send'));
+      fireEvent.press(screen.getByTestId('auth-google'));
     });
-    expect(sendMagicLink).toHaveBeenCalledWith('gigel@andura.ro', 'andura://auth-callback');
-    expect(screen.getByTestId('auth-sent')).toBeTruthy();
+    await waitFor(() =>
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token'),
+    );
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
+    expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
 
   it('skip-auth test drive sets the flag + routes to onboarding', () => {
@@ -126,18 +136,23 @@ describe('Auth', () => {
     expect(replaceMock).toHaveBeenCalledWith('/onboarding/1');
   });
 
-  it('starts in signup mode + gates send on the consent checkbox', () => {
+  it('starts in signup mode + gates Google Sign-In on the consent checkbox', async () => {
     useParamsMock.mockReturnValue({ mode: 'signup' });
     render(<Auth />);
     expect(screen.getByTestId('auth-consent')).toBeTruthy();
-    fireEvent.changeText(screen.getByTestId('auth-email-input'), 'nou@andura.ro');
-    // Consent unchecked → send is a no-op.
-    fireEvent.press(screen.getByTestId('auth-send'));
-    expect(sendMagicLink).not.toHaveBeenCalled();
-    // Check consent → send fires.
+    // Consent unchecked -> Google sign-in is disabled / no-op.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    expect(authMod.signInWithGoogleIdToken).not.toHaveBeenCalled();
+    // Check consent -> Google sign-in fires.
     fireEvent.press(screen.getByTestId('auth-consent-checkbox'));
-    fireEvent.press(screen.getByTestId('auth-send'));
-    expect(sendMagicLink).toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    await waitFor(() =>
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token'),
+    );
   });
 });
 

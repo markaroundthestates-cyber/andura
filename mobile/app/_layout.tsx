@@ -24,6 +24,7 @@ import { runLaunchUpdateCheck } from '../lib/updates';
 import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
 import { runReactBoot } from '../../src/react/lib/reactBoot';
 import { livePullNow, flushBeforeBackground } from '../../src/react/lib/liveSync';
+import { syncHealthConnect } from '../lib/healthConnect';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -40,6 +41,7 @@ export default function RootLayout() {
   useEffect(() => {
     runLaunchUpdateCheck();
     void runReactBoot();
+    void syncHealthConnect({ requestIfMissing: false });
   }, []);
 
   // Native foreground/background bridge for liveSync (replaces browser
@@ -48,6 +50,7 @@ export default function RootLayout() {
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next === 'active') {
         void livePullNow('appstate_active');
+        void syncHealthConnect({ requestIfMissing: false });
       } else if (next === 'background' || next === 'inactive') {
         void flushBeforeBackground();
       }

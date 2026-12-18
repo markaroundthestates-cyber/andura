@@ -17,6 +17,7 @@ import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { signOut as authSignOut } from '../../../../src/auth.js';
+import { signOutNativeGoogle } from '../../../lib/googleAuth';
 import { wipeUserDataOnLogout } from '../../../../src/util/dataReset.js';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -50,6 +51,7 @@ export default function LogoutConfirm() {
 
   function handleConfirm(): void {
     authSignOut();
+    void signOutNativeGoogle();
     wipeLocalUserDataOnLogout();
     setAuthenticated(false);
     setSkipAuth(false);

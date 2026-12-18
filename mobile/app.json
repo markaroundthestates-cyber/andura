@@ -25,7 +25,11 @@
     },
     "android": {
       "edgeToEdgeEnabled": true,
-      "package": "app.andura.mobile"
+      "package": "app.andura.mobile",
+      "permissions": [
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_NUTRITION"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -36,7 +40,9 @@
       "expo-router",
       "expo-font",
       "expo-updates",
-      "expo-notifications"
+      "expo-notifications",
+      "@react-native-google-signin/google-signin",
+      "react-native-health-connect"
     ],
     "extra": {
       "router": {

@@ -943,7 +943,9 @@
       "deltaSince": "{delta} kg since last week",
       "noEntries": "No weight logged yet.",
       "trendTitle": "Weight & BF trend",
-      "trendAriaLabel": "Weight and body fat trend over time"
+      "trendAriaLabel": "Weight and body fat trend over time",
+      "snapshotEmpty": "No recent weight entries yet.",
+      "snapshotHint": "Log your weight regularly to see the weekly trend."
     },
     "logWeightToday": "Log weight today",
     "lastWeighIn": "Last weigh-in",
@@ -1402,6 +1404,8 @@
         "futureSuffix": ", upcoming date"
       },
       "legend": {
+        "gym": "Gym",
+        "recovery": "Recovery",
         "aerobic": "Aerobic",
         "hard": "Hard",
         "normal": "Normal",

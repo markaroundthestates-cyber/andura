@@ -943,7 +943,9 @@
       "deltaSince": "{delta} kg fata de saptamana trecuta",
       "noEntries": "Nu ai logat greutatea inca.",
       "trendTitle": "Evolutie greutate si BF",
-      "trendAriaLabel": "Evolutia greutatii si a grasimii in timp"
+      "trendAriaLabel": "Evolutia greutatii si a grasimii in timp",
+      "snapshotEmpty": "Nicio cantarire recenta inca.",
+      "snapshotHint": "Logheaza greutatea regulat pentru trendul saptamanal."
     },
     "logWeightToday": "Logheaza greutate azi",
     "lastWeighIn": "Ultima cantarire",
@@ -1402,6 +1404,8 @@
         "futureSuffix": ", data viitoare"
       },
       "legend": {
+        "gym": "Sala",
+        "recovery": "Recuperare",
         "aerobic": "Aerobic",
         "hard": "Greu",
         "normal": "Normal",

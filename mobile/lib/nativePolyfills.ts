@@ -8,7 +8,7 @@ import { kv } from '../../src/storage/kv';
 const g = globalThis as Record<string, unknown>;
 
 // 1. Synchronous persistent localStorage backed by op-sqlite Tier-0 `kv`.
-if (typeof g !== 'undefined' && typeof g.localStorage === 'undefined') {
+if (typeof g !== 'undefined' && typeof (g.localStorage as Storage | undefined)?.setItem !== 'function') {
   const nativeLocalStorage: Storage = {
     get length() {
       return kv.keys().length;
