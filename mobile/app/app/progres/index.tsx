@@ -27,8 +27,9 @@ import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
 import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Pill } from '../../../components/pulse/Pill';
-import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
-import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
+import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
 import { dark, accent } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -48,38 +49,40 @@ function ZoneHeading({ children, testID }: { children: string; testID: string })
 export default function Progres(): React.JSX.Element {
   const weightLog = useProgresStore((s) => s.weightLog);
 
-  const [coach, setCoach] = useState<CoachTodayOutput | null>(null);
+  const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
   useEffect(() => {
-    let cancelled = false;
-    getCoachToday().then((c) => {
-      if (!cancelled) setCoach(c);
-    });
-    return () => {
-      cancelled = true;
-    };
+    setAlerts(getProactiveAlerts({}));
   }, []);
 
-  const lastWeight = weightLog[weightLog.length - 1];
-  const alerts = coach?.alerts ?? [];
+  const sortedWeightLog = useMemo(
+    () =>
+      [...weightLog].sort((a, b) => {
+        const dateCmp = (a.date ?? '').localeCompare(b.date ?? '');
+        if (dateCmp !== 0) return dateCmp;
+        return (a.ts ?? 0) - (b.ts ?? 0);
+      }),
+    [weightLog],
+  );
+  const lastWeight = sortedWeightLog[sortedWeightLog.length - 1];
   const recoveryGroups = useMuscleRecoveryGroups();
 
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const showRecoveryZone = trainingType !== 'aerobic' && recoveryGroups.length > 0;
 
   const sparkData = useMemo(
-    () => weightLog.map((w) => ({ day: w.date, kg: w.kg })),
-    [weightLog],
+    () => sortedWeightLog.map((w) => ({ day: w.date, kg: w.kg })),
+    [sortedWeightLog],
   );
-  const firstWeight = weightLog[0];
+  const firstWeight = sortedWeightLog[0];
   const trendDelta =
-    lastWeight && firstWeight && weightLog.length >= 2
+    lastWeight && firstWeight && sortedWeightLog.length >= 2
       ? +(lastWeight.kg - firstWeight.kg).toFixed(1)
       : null;
 
   return (
     <ScrollView
       testID="progres-home"
-      className="bg-paper"
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
     >
       {/* Pulse header — display wordmark + italic tagline. */}
@@ -191,10 +194,10 @@ export default function Progres(): React.JSX.Element {
       {sparkData.length >= 2 && (
         <Animated.View entering={FadeIn.duration(500).delay(520)} testID="progres-zone-tendinta">
           <ZoneHeading testID="progres-zone-tendinta-heading">{t('progres.zone.tendinta')}</ZoneHeading>
-          <View
+          <PulseCard
+            glow
             testID="progres-trend-sparkline"
-            className="bg-paper-2 border border-line"
-            style={{ borderRadius: 22, padding: 16, marginBottom: 16 }}
+            style={{ padding: 16, marginBottom: 16 }}
             accessibilityLabel={t('progres.weight.trendAriaLabel')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -207,7 +210,7 @@ export default function Progres(): React.JSX.Element {
               )}
             </View>
             <Sparkline data={sparkData} color={accent.aqua} />
-          </View>
+          </PulseCard>
         </Animated.View>
       )}
     </ScrollView>

@@ -127,7 +127,7 @@ export default function Cont() {
   return (
     <ScrollView
       testID="cont-home"
-      style={{ flex: 1, backgroundColor: dark.paper }}
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
       {/* Pulse header — display wordmark (tabs.cont.title). */}

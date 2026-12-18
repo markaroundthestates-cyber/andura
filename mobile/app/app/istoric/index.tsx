@@ -50,7 +50,7 @@ export default function Istoric() {
   return (
     <ScrollView
       testID="istoric-home"
-      style={{ flex: 1, backgroundColor: dark.paper }}
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 24 }}
     >
       <Animated.Text

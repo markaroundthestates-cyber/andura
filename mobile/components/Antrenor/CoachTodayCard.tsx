@@ -161,6 +161,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
 
   return (
     <PulseCard
+      glow
       style={{ padding: 18, marginBottom: 10 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >

@@ -116,7 +116,7 @@ export default function Antrenor(): React.JSX.Element {
 
   if (trainingType === 'aerobic') {
     return (
-      <ScrollView className="bg-paper" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView style={{ flex: 1, backgroundColor: 'transparent' }} contentContainerStyle={{ flexGrow: 1 }}>
         <AerobicCoach />
       </ScrollView>
     );
@@ -126,8 +126,7 @@ export default function Antrenor(): React.JSX.Element {
     <ScrollView
       testID="antrenor-home"
       accessibilityLabel={t('antrenor.ariaLabel')}
-      className="bg-paper"
-      style={{ flex: 1 }}
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
       {/* Pulse header — mono date eyebrow, display title + PulseMark, serif subtitle. */}

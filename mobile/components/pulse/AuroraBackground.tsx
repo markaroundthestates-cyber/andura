@@ -1,24 +1,12 @@
-// ══ PULSE · AURORA BACKGROUND (RN port) — ambient backdrop ════════════════
-// RN twin of src/react/components/pulse/AuroraBackground.tsx — the signature
-// Pulse ambient layer mounted ONCE behind authenticated routes. Same role:
-// drifting accent blobs (volt/aqua/ember/violet) under a readability scrim +
-// edge vignette. Same testID (pulse-aurora). aria-hidden → not exposed to AT.
-//
-// FIDELITY FLAG (Skia-gated): the web layer relies on three things RN's view
-// system CANNOT reproduce — `filter: blur(52px)` on a gradient view,
-// `mix-blend-mode: screen/multiply`, and conic-gradient beams. expo-linear-
-// gradient draws crisp linear gradients only; RN Views have no blur or blend.
-// This port approximates the look with large, soft, low-opacity radial-style
-// gradient blobs (alpha falloff stands in for blur) that DRIFT via Reanimated
-// translate (the only live animation on the web too, post the 2026-06-01
-// compositor-safety fix) + a static scrim + vignette. For pixel-faithful
-// blurred + screen-blended aurora, @shopify/react-native-skia is required —
-// that is a heavy native module, so adding it is Daniel-gated (see FLAGS in the
-// wave report). Reduced motion freezes the drift (vestibular safety).
-
+// ══ PULSE · AURORA BACKGROUND (RN port) — living ambient backdrop ══════════
+// Signature Andura Pulse ambient layer mounted behind authenticated routes.
+// Uses smooth SVG RadialGradient orbs (true 0-alpha feathered falloff — no
+// hard circle edges) animated on the native UI thread via Reanimated 3, plus a
+// readability scrim and subtle vignette. Respects reduced motion.
 import { useEffect } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -31,30 +19,31 @@ import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
 interface BlobSpec {
+  id: string;
   color: string;
   opacity: number;
   size: number; // fraction of the larger screen dimension
-  top?: number; // fraction of screen height
+  top?: number;
   left?: number;
   bottom?: number;
   right?: number;
-  dx: number; // drift in px
+  dx: number;
   dy: number;
+  scaleTo: number;
   durationMs: number;
 }
 
 const BLOBS: readonly BlobSpec[] = [
-  { color: accent.volt, opacity: 0.7, size: 0.72, top: -0.18, left: -0.18, dx: 90, dy: 70, durationMs: 9000 },
-  { color: accent.aqua, opacity: 0.62, size: 0.82, bottom: -0.22, right: -0.2, dx: -96, dy: -64, durationMs: 11000 },
-  { color: accent.ember, opacity: 0.4, size: 0.6, top: 0.24, left: 0.26, dx: 70, dy: -84, durationMs: 8000 },
-  { color: accent.violet, opacity: 0.4, size: 0.55, top: -0.1, right: -0.1, dx: -78, dy: 84, durationMs: 10500 },
-  { color: accent.aqua, opacity: 0.42, size: 0.58, bottom: -0.12, left: -0.08, dx: 84, dy: -58, durationMs: 7500 },
+  { id: 'volt', color: accent.volt, opacity: 0.34, size: 0.85, top: -0.22, left: -0.22, dx: 64, dy: 52, scaleTo: 1.08, durationMs: 9500 },
+  { id: 'aqua', color: accent.aqua, opacity: 0.30, size: 0.92, bottom: -0.26, right: -0.24, dx: -70, dy: -48, scaleTo: 1.06, durationMs: 11500 },
+  { id: 'ember', color: accent.ember, opacity: 0.22, size: 0.68, top: 0.22, left: 0.28, dx: 52, dy: -60, scaleTo: 1.05, durationMs: 8500 },
+  { id: 'violet', color: accent.violet, opacity: 0.24, size: 0.66, top: -0.10, right: -0.14, dx: -56, dy: 62, scaleTo: 1.07, durationMs: 10800 },
 ];
 
-function Blob({ spec, reduced }: { spec: BlobSpec; reduced: boolean }) {
+function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
   const { width, height } = useWindowDimensions();
   const base = Math.max(width, height);
-  const dim = base * spec.size;
+  const dim = Math.round(base * spec.size);
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -70,7 +59,11 @@ function Blob({ spec, reduced }: { spec: BlobSpec; reduced: boolean }) {
   }, [reduced, spec.durationMs, t]);
 
   const style = useAnimatedStyle(() => ({
-    transform: [{ translateX: t.value * spec.dx }, { translateY: t.value * spec.dy }],
+    transform: [
+      { translateX: t.value * spec.dx },
+      { translateY: t.value * spec.dy },
+      { scale: 1 + t.value * (spec.scaleTo - 1) },
+    ],
   }));
 
   const pos: Record<string, number> = {};
@@ -79,28 +72,32 @@ function Blob({ spec, reduced }: { spec: BlobSpec; reduced: boolean }) {
   if (spec.left !== undefined) pos.left = spec.left * width;
   if (spec.right !== undefined) pos.right = spec.right * width;
 
+  const peakOpacity = isDark ? spec.opacity : spec.opacity * 0.65;
+  const gradId = `aurora-${spec.id}`;
+
   return (
     <Animated.View
       pointerEvents="none"
       style={[{ position: 'absolute', width: dim, height: dim, ...pos }, style]}
     >
-      {/* Radial-ish soft falloff via a centered translucent disc. expo-linear-
-          gradient is linear-only; a low-alpha solid disc with a large border
-          radius reads as a soft glow at this scale (blur stand-in). */}
-      <View
-        style={{
-          flex: 1,
-          borderRadius: dim / 2,
-          backgroundColor: withAlpha(spec.color, spec.opacity * 0.5),
-        }}
-      />
+      <Svg width={dim} height={dim} viewBox="0 0 200 200">
+        <Defs>
+          <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor={spec.color} stopOpacity={peakOpacity} />
+            <Stop offset="45%" stopColor={spec.color} stopOpacity={peakOpacity * 0.45} />
+            <Stop offset="78%" stopColor={spec.color} stopOpacity={peakOpacity * 0.1} />
+            <Stop offset="100%" stopColor={spec.color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="100" cy="100" r="100" fill={`url(#${gradId})`} />
+      </Svg>
     </Animated.View>
   );
 }
 
 export function AuroraBackground() {
   const reduced = useReducedMotion();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   return (
     <View
@@ -108,23 +105,23 @@ export function AuroraBackground() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper2, overflow: 'hidden' }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, overflow: 'hidden' }]}
     >
-      {BLOBS.map((spec, i) => (
-        <Blob key={i} spec={spec} reduced={reduced} />
+      {BLOBS.map((spec) => (
+        <Blob key={spec.id} spec={spec} reduced={reduced} isDark={isDark} />
       ))}
 
-      {/* Readability scrim — faint outer paper feather (transparent core). */}
+      {/* Readability scrim — keeps cards and typography crisp over the aurora. */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', withAlpha(colors.paper, 0.26)]}
+        colors={['transparent', withAlpha(colors.paper, isDark ? 0.35 : 0.2)]}
         style={StyleSheet.absoluteFill}
       />
-      {/* Edge vignette — frames the aurora without darkening the center. */}
+      {/* Subtle bottom vignette — frames the aurora without muddying the top. */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', 'rgba(0,0,0,0.45)']}
-        start={{ x: 0.5, y: 0.35 }}
+        colors={['transparent', isDark ? 'rgba(5,7,14,0.52)' : 'rgba(238,240,246,0.35)']}
+        start={{ x: 0.5, y: 0.4 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
       />

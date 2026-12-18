@@ -23,7 +23,15 @@ import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { isAuthenticated as readAuthFromStorage } from '../../../src/auth.js';
 import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
 import { BottomNav } from '../../components/BottomNav';
+import { SessionPill } from '../../components/SessionPill';
+import { AuroraBackground } from '../../components/pulse/AuroraBackground';
 import { useTheme } from '../../lib/theme';
+
+const IN_SESSION_ROUTES = new Set([
+  '/app/antrenor/workout',
+  '/app/antrenor/post-rpe',
+  '/app/antrenor/post-summary',
+]);
 
 export default function AppShellLayout() {
   const isAuthenticated = useAppStore((s) => s.isAuthenticated);
@@ -85,12 +93,18 @@ export default function AppShellLayout() {
   // 3. Onboarding gate — authenticated but onboarding incomplete → step 1.
   if (!onboardingCompleted) return <Redirect href="/onboarding/1" />;
 
+  const inSession = IN_SESSION_ROUTES.has(pathname);
+
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-paper" style={{ backgroundColor: colors.paper }}>
-      <View className="flex-1">
-        <Slot />
-      </View>
-      <BottomNav />
-    </SafeAreaView>
+    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+      <AuroraBackground />
+      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: 'transparent' }}>
+        <View style={{ flex: 1, backgroundColor: 'transparent' }}>
+          <Slot />
+        </View>
+        {!inSession && <SessionPill />}
+        {!inSession && <BottomNav />}
+      </SafeAreaView>
+    </View>
   );
 }

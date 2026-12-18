@@ -1,25 +1,19 @@
-// ══ PULSE · CARD (RN port) — glass surface chrome ════════════════════════
-// The web's `.pulse-card` (src/styles/global.css L432-440) is the recurring
-// section/hero card surface: elevated --surface glass fill + 14px backdrop
-// blur + a hairline --line border + radius 22 (`.pulse-card-tight` → 14). RN
-// has no backdrop-filter, so the translucent glass is approximated with the
-// opaque `surface.base` token (tokens.ts) — visually the same elevated card on
-// the dark paper. The web sheen (::before) + corner wash (.pulse-card-glow
-// ::after) are decorative and dropped here (FIDELITY FLAG, design-polish wave).
-//
-// Used by every Antrenor card so the `className="pulse-card …"` web idiom maps
-// to one shared RN primitive (no per-component re-derivation of the chrome).
-
+// ══ PULSE · CARD (RN port) — glass surface chrome + top sheen + glow ═══════
+// Mirrors `.pulse-card` + `.pulse-card-glow` from src/styles/global.css:
+// translucent glass fill over AuroraBackground, crisp hairline border, subtle
+// top-edge glass sheen, and optional volt/aqua corner ambient glow.
 import type { ReactNode } from 'react';
-import { View, type ViewStyle, type StyleProp } from 'react-native';
-import { radius } from '../../lib/tokens';
+import { View, StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { accent, radius, withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 
 interface PulseCardProps {
   children: ReactNode;
   /** Nested/stat tiles use the smaller 14px radius (`.pulse-card-tight`). */
   tight?: boolean;
-  /** Extra inline style (padding/margin/border overrides from the web class). */
+  /** Optional Pulse corner accent wash (`.pulse-card-glow`). */
+  glow?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
@@ -29,12 +23,18 @@ interface PulseCardProps {
 export function PulseCard({
   children,
   tight = false,
+  glow = false,
   style,
   testID,
   accessibilityLabel,
   accessibilityRole,
 }: PulseCardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const cardBg = isDark ? 'rgba(18, 22, 36, 0.80)' : 'rgba(255, 255, 255, 0.86)';
+  const topSheen = isDark
+    ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.0)']
+    : ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.0)'];
+
   return (
     <View
       testID={testID}
@@ -44,7 +44,7 @@ export function PulseCard({
         {
           position: 'relative',
           overflow: 'hidden',
-          backgroundColor: colors.surface.base,
+          backgroundColor: cardBg,
           borderWidth: 1,
           borderColor: colors.line,
           borderRadius: tight ? radius.sm : radius.DEFAULT,
@@ -52,6 +52,24 @@ export function PulseCard({
         style,
       ]}
     >
+      {/* Top glass sheen highlight (web ::before twin). */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={topSheen as [string, string]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.35 }}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Optional Pulse corner wash (web .pulse-card-glow ::after twin). */}
+      {glow && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[withAlpha(accent.volt, isDark ? 0.14 : 0.1), withAlpha(accent.aqua, isDark ? 0.06 : 0.04), 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.9, y: 0.85 }}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
       {children}
     </View>
   );
