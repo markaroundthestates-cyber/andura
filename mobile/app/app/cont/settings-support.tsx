@@ -15,14 +15,16 @@ import { dark, accent } from '../../../lib/tokens';
 
 const SUPPORT_EMAIL = 'support@andura.app';
 
-export default function SettingsSupport() {
+export default function SettingsSupport({ embedded = false }: { embedded?: boolean } = {}) {
   return (
-    <View testID="settings-support" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.support.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-support-back"
-      />
+    <View testID="settings-support" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.support.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-support-back"
+        />
+      )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 16 }}>

@@ -29,6 +29,7 @@ import { useTheme } from '../../lib/theme';
 
 const IN_SESSION_ROUTES = new Set([
   '/app/antrenor/workout',
+  '/app/antrenor/finish-early-confirm',
   '/app/antrenor/post-rpe',
   '/app/antrenor/post-summary',
 ]);

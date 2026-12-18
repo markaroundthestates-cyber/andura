@@ -97,7 +97,9 @@ export function PulseButton({
           colors={
             colors.brick === '#9fd84a'
               ? ['#c8f582', '#9fd84a', '#6dd8b8']
-              : [colors.brick, colors.accent.aqua]
+              : colors.brick === '#45c8da'
+                ? ['#82eef8', '#45c8da', '#7ee0a2']
+                : [colors.brick, colors.accent.aqua]
           }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}

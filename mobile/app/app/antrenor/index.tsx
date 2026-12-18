@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable, InteractionManager } from 'react-native';
+import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
@@ -88,24 +88,20 @@ export default function Antrenor(): React.JSX.Element {
   const refreshCoach = useCallback(() => {
     if (scheduleEditMode) return () => {};
     let cancelled = false;
-    const task = InteractionManager.runAfterInteractions(() => {
-      if (cancelled) return;
-      getCoachToday()
-        .then((c) => {
-          if (!cancelled) {
-            _cachedCoach = c;
-            setCoach(c);
-            setCoachError(false);
-            setReadinessTick((n) => n + 1);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setCoachError(true);
-        });
-    });
+    getCoachToday()
+      .then((c) => {
+        if (!cancelled) {
+          _cachedCoach = c;
+          setCoach(c);
+          setCoachError(false);
+          setReadinessTick((n) => n + 1);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setCoachError(true);
+      });
     return () => {
       cancelled = true;
-      task.cancel();
     };
   }, [scheduleEditMode]);
 
@@ -161,7 +157,7 @@ export default function Antrenor(): React.JSX.Element {
         : schedContext === 'workout';
 
   const handleStart = (): void => {
-    goto(energyCheckDoneToday ? 'workout-preview' : 'energy-check');
+    goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
   };
 
   const handleReactivateStart = (): void => {

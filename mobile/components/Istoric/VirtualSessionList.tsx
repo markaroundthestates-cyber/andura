@@ -19,6 +19,7 @@ import { FlatList, Pressable, View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Trophy, ChevronRight } from 'lucide-react-native';
 import { Pill } from '../pulse/Pill';
+import { PressScale } from '../Press';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { dark, accent } from '../../lib/tokens';
@@ -79,19 +80,17 @@ function SessionCard({
 
   return (
     <Animated.View entering={FadeInUp.duration(380).delay(enterDelay)}>
-      <Pressable
+      <PressScale
         testID={`istoric-session-${idx}`}
         accessibilityRole="button"
         onPress={() => onSelect(originalIdx)}
-        style={({ pressed }) => ({
-          backgroundColor: dark.paper2,
+        style={{
+          backgroundColor: 'rgba(16, 20, 34, 0.76)',
           borderWidth: 1,
           borderColor: dark.line,
           borderRadius: 22,
           padding: 16,
-          opacity: pressed ? 0.9 : 1,
-          transform: [{ scale: pressed ? 0.985 : 1 }],
-        })}
+        }}
       >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -146,7 +145,7 @@ function SessionCard({
       ) : (
         <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>{session.meta}</Text>
       )}
-      </Pressable>
+      </PressScale>
     </Animated.View>
   );
 }

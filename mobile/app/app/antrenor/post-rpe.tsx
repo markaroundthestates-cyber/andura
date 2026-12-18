@@ -28,6 +28,7 @@ import { DB, todTs } from '../../../../src/db.js';
 import { toast } from '../../../../src/react/lib/toast';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { accent, dark, surface, varColor, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
@@ -50,6 +51,7 @@ function formatKg(kg: number): string {
 }
 
 export default function PostRpe(): React.JSX.Element {
+  const { colors } = useTheme();
   const history = useWorkoutStore((s) => s.history);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const sessionContext = useWorkoutStore((s) => s.sessionContext);
@@ -162,7 +164,7 @@ export default function PostRpe(): React.JSX.Element {
   }
 
   return (
-    <View testID="post-rpe" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="post-rpe" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
         <Kicker color={accent.aqua}>{t('postRpe.kicker')}</Kicker>
         <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginTop: 8, marginBottom: 8 }}>
@@ -221,11 +223,11 @@ export default function PostRpe(): React.JSX.Element {
       </ScrollView>
 
       {/* Footer action group (pinned). */}
-      <View testID="post-rpe-footer-actions" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: dark.paper }}>
+      <View testID="post-rpe-footer-actions" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
         {confirmAnother && (
-          <View testID="post-rpe-already-logged" style={{ marginBottom: 16, padding: 16, borderRadius: 22, backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.lineStrong }}>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>{t('postRpe.alreadyLoggedTitle')}</Text>
-            <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 4 }}>{t('postRpe.alreadyLoggedBody')}</Text>
+          <View testID="post-rpe-already-logged" style={{ marginBottom: 16, padding: 16, borderRadius: 22, backgroundColor: 'rgba(16, 20, 34, 0.86)', borderWidth: 1, borderColor: dark.lineStrong }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>{t('postRpe.alreadyLoggedTitle')}</Text>
+            <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>{t('postRpe.alreadyLoggedBody')}</Text>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
               <PressScale
                 testID="post-rpe-already-logged-no"
@@ -233,15 +235,15 @@ export default function PostRpe(): React.JSX.Element {
                 onPress={() => setConfirmAnother(false)}
                 style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: dark.paper, borderWidth: 1, borderColor: dark.lineStrong, borderRadius: 12 }}
               >
-                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: dark.ink }}>{t('postRpe.alreadyLoggedNo')}</Text>
+                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('postRpe.alreadyLoggedNo')}</Text>
               </PressScale>
               <PressScale
                 testID="post-rpe-already-logged-yes"
                 accessibilityRole="button"
                 onPress={() => { if (pick) void handleSubmit(pick); }}
-                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: accent.volt, borderRadius: 12 }}
+                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.brick, borderRadius: 12 }}
               >
-                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: dark.onAccent }}>{t('postRpe.alreadyLoggedYes')}</Text>
+                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onAccent }}>{t('postRpe.alreadyLoggedYes')}</Text>
               </PressScale>
             </View>
           </View>
@@ -252,9 +254,9 @@ export default function PostRpe(): React.JSX.Element {
             accessibilityRole="button"
             disabled={pick === null}
             onPress={() => { if (pick) void handleSubmit(pick); }}
-            style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 999, opacity: pick === null ? 0.45 : 1 }}
+            style={{ paddingVertical: 16, backgroundColor: colors.brick, borderRadius: 999, opacity: pick === null ? 0.35 : 1 }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('postRpe.submitCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('postRpe.submitCta')}</Text>
           </PressScale>
         )}
         <Text testID="post-rpe-footer" style={{ marginTop: 16, fontSize: 12, color: dark.ink3, textAlign: 'center', lineHeight: 18 }}>

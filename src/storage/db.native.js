@@ -110,6 +110,17 @@ function _dbFileName(ns) {
 }
 
 /**
+ * Synchronous query helper compatible with both `@op-engineering/op-sqlite` v16+
+ * (where `db.execute()` is async Promise and `db.executeSync()` is synchronous)
+ * and Node/Jest test mocks that only stub `db.execute()`.
+ */
+function _exec(db, sql, params) {
+  return typeof db.executeSync === 'function'
+    ? db.executeSync(sql, params)
+    : db.execute(sql, params);
+}
+
+/**
  * Create tables if absent + run the user_version migration chain. Mirrors db.js
  * `_defineSchema` (v1 schema + v2 additive `status` on migration_events with an
  * idempotent backfill of existing rows to 'success').
@@ -120,28 +131,28 @@ function _migrate(db) {
   // v1 — base tables. The 3 data stores key on a client-supplied TEXT id; the
   // events store auto-increments (Dexie '++id'). `doc` holds the full JSON entry
   // so arbitrary shapes round-trip identical to Dexie structured storage.
-  db.execute(`CREATE TABLE IF NOT EXISTS ${STORES.CDL_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
-  db.execute(`CREATE TABLE IF NOT EXISTS ${STORES.LOGS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
-  db.execute(`CREATE TABLE IF NOT EXISTS ${STORES.APPLIED_PATTERNS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
-  db.execute(`CREATE TABLE IF NOT EXISTS ${STORES.MIGRATION_EVENTS} (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT, doc TEXT NOT NULL)`);
+  _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.CDL_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
+  _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.LOGS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
+  _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.APPLIED_PATTERNS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
+  _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.MIGRATION_EVENTS} (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT, doc TEXT NOT NULL)`);
 
-  const { rows } = db.execute('PRAGMA user_version');
+  const { rows } = _exec(db, 'PRAGMA user_version');
   const current = Number(rows?.[0]?.user_version ?? 0);
 
   // v1→v2 — additive `status` parity. Tables created above already include the
   // column for fresh installs; for a pre-v2 file that predates it, ALTER + the
   // idempotent 'success' backfill matches the Dexie upgrade hook.
   if (current < 2) {
-    const cols = db.execute(`PRAGMA table_info(${STORES.MIGRATION_EVENTS})`);
+    const cols = _exec(db, `PRAGMA table_info(${STORES.MIGRATION_EVENTS})`);
     const hasStatus = (cols.rows ?? []).some((c) => c?.name === 'status');
     if (!hasStatus) {
-      db.execute(`ALTER TABLE ${STORES.MIGRATION_EVENTS} ADD COLUMN status TEXT`);
+      _exec(db, `ALTER TABLE ${STORES.MIGRATION_EVENTS} ADD COLUMN status TEXT`);
     }
-    db.execute(`UPDATE ${STORES.MIGRATION_EVENTS} SET status = 'success' WHERE status IS NULL`);
+    _exec(db, `UPDATE ${STORES.MIGRATION_EVENTS} SET status = 'success' WHERE status IS NULL`);
   }
 
   if (current !== SCHEMA_VERSION) {
-    db.execute(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    _exec(db, `PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
 }
 
@@ -186,11 +197,12 @@ export async function closeDb() {
 export async function tier1Add(storeName, entry) {
   const db = getDb();
   const id = String(entry.id);
-  db.execute(
+  _exec(
+    db,
     `INSERT OR REPLACE INTO ${storeName} (id, doc) VALUES (?, ?)`,
     [id, JSON.stringify(entry)],
   );
-  const verify = db.execute(`SELECT id FROM ${storeName} WHERE id = ?`, [id]);
+  const verify = _exec(db, `SELECT id FROM ${storeName} WHERE id = ?`, [id]);
   if (!verify.rows || verify.rows.length === 0) {
     throw new Error(`tier1Add verify failed: ${storeName}/${entry.id}`);
   }
@@ -207,17 +219,18 @@ export async function tier1Add(storeName, entry) {
 export async function tier1Bulk(storeName, entries) {
   if (!Array.isArray(entries) || entries.length === 0) return { written: 0 };
   const db = getDb();
-  db.execute('BEGIN TRANSACTION');
+  _exec(db, 'BEGIN TRANSACTION');
   try {
     for (const entry of entries) {
-      db.execute(
+      _exec(
+        db,
         `INSERT OR REPLACE INTO ${storeName} (id, doc) VALUES (?, ?)`,
         [String(entry.id), JSON.stringify(entry)],
       );
     }
-    db.execute('COMMIT');
+    _exec(db, 'COMMIT');
   } catch (err) {
-    try { db.execute('ROLLBACK'); } catch { /* swallow */ }
+    try { _exec(db, 'ROLLBACK'); } catch { /* swallow */ }
     throw err;
   }
   return { written: entries.length };
@@ -231,7 +244,7 @@ export async function tier1Bulk(storeName, entries) {
  */
 export async function tier1All(storeName) {
   const db = getDb();
-  const { rows } = db.execute(`SELECT doc FROM ${storeName}`);
+  const { rows } = _exec(db, `SELECT doc FROM ${storeName}`);
   return (rows ?? []).map((r) => JSON.parse(r.doc));
 }
 
@@ -245,14 +258,14 @@ export async function tier1All(storeName) {
 export async function tier1Delete(storeName, ids) {
   if (!Array.isArray(ids) || ids.length === 0) return { deleted: 0 };
   const db = getDb();
-  db.execute('BEGIN TRANSACTION');
+  _exec(db, 'BEGIN TRANSACTION');
   try {
     for (const id of ids) {
-      db.execute(`DELETE FROM ${storeName} WHERE id = ?`, [String(id)]);
+      _exec(db, `DELETE FROM ${storeName} WHERE id = ?`, [String(id)]);
     }
-    db.execute('COMMIT');
+    _exec(db, 'COMMIT');
   } catch (err) {
-    try { db.execute('ROLLBACK'); } catch { /* swallow */ }
+    try { _exec(db, 'ROLLBACK'); } catch { /* swallow */ }
     throw err;
   }
   return { deleted: ids.length };
@@ -271,7 +284,8 @@ export async function logMigrationEvent(event) {
   const ts = Date.now();
   const record = { ts, ...event };
   const status = typeof record.status === 'string' ? record.status : null;
-  const res = db.execute(
+  const res = _exec(
+    db,
     `INSERT INTO ${STORES.MIGRATION_EVENTS} (status, doc) VALUES (?, ?)`,
     [status, JSON.stringify(record)],
   );
@@ -358,10 +372,10 @@ function _dropDbFile(fileName) {
   const db = open({ name: fileName });
   try {
     for (const table of Object.values(STORES)) {
-      db.execute(`DROP TABLE IF EXISTS ${table}`);
+      _exec(db, `DROP TABLE IF EXISTS ${table}`);
     }
-    db.execute('VACUUM');
-    db.execute('PRAGMA user_version = 0');
+    _exec(db, 'VACUUM');
+    _exec(db, 'PRAGMA user_version = 0');
   } finally {
     try { db.close(); } catch { /* swallow */ }
   }
@@ -379,7 +393,7 @@ export async function getStorageStats() {
   const counts = {};
   for (const store of Object.values(STORES)) {
     try {
-      const { rows } = db.execute(`SELECT COUNT(*) AS n FROM ${store}`);
+      const { rows } = _exec(db, `SELECT COUNT(*) AS n FROM ${store}`);
       counts[store] = Number(rows?.[0]?.n ?? 0);
     } catch {
       counts[store] = 0;

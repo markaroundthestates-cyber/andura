@@ -22,16 +22,15 @@ import {
   Bell,
   Sparkles,
   Palette,
-  XOctagon,
   SlidersHorizontal,
   ShieldCheck,
-  FileText,
-  Download,
-  Upload,
+  Dumbbell,
+  Building2,
+  Users,
+  Database,
   AlertTriangle,
   LifeBuoy,
-  Info,
-  HelpCircle,
+  Megaphone,
   ChevronRight,
   Flame,
   Pencil,
@@ -40,12 +39,14 @@ import { goto } from '../../../lib/nav';
 import type { GotoScreen } from '../../../lib/nav';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
+import { getUnseenCount } from '../../../../src/react/lib/announcements';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
-import { Pill } from '../../../components/pulse/Pill';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 interface ContRow {
@@ -54,43 +55,58 @@ interface ContRow {
   Icon: typeof User;
   danger?: boolean;
   target?: GotoScreen;
+  unseenBadge?: boolean;
 }
 
 interface ContSection {
-  id: 'cont' | 'general' | 'privacy' | 'danger' | 'help';
+  id: 'cont' | 'antrenament' | 'aplicatie' | 'date-legal' | 'ajutor' | 'danger';
   titleKey: string;
   rows: ContRow[];
   danger?: boolean;
 }
 
-// Verbatim from web Cont.tsx SECTIONS (same ids / labelKeys / targets).
+// 1:1 with PWA src/react/routes/screens/cont/Cont.tsx SECTIONS (6 grouped sections).
 const SECTIONS: readonly ContSection[] = [
   {
     id: 'cont',
     titleKey: 'cont.sections.cont',
     rows: [
+      { id: 'noutati', labelKey: 'cont.rows.noutati', Icon: Megaphone, target: 'cont-noutati', unseenBadge: true },
       { id: 'profile', labelKey: 'cont.rows.profile', Icon: User, target: 'settings-profile' },
-      { id: 'notifications', labelKey: 'cont.rows.notifications', Icon: Bell, target: 'settings-notifications' },
       { id: 'subscription', labelKey: 'cont.rows.subscription', Icon: Sparkles, target: 'settings-subscription' },
     ],
   },
   {
-    id: 'general',
-    titleKey: 'cont.sections.general',
+    id: 'antrenament',
+    titleKey: 'cont.sections.antrenament',
     rows: [
-      { id: 'appearance', labelKey: 'cont.rows.appearance', Icon: Palette, target: 'settings-appearance' },
-      { id: 'aparate-lipsa', labelKey: 'cont.rows.aparateLipsa', Icon: XOctagon, target: 'aparate-lipsa' },
       { id: 'prefs', labelKey: 'cont.rows.prefs', Icon: SlidersHorizontal, target: 'settings-prefs' },
+      { id: 'exercitii-echipament', labelKey: 'cont.rows.exercitiiEchipament', Icon: Dumbbell, target: 'cont-exercitii-echipament' },
+      { id: 'sala-mea', labelKey: 'cont.rows.salaMea', Icon: Building2, target: 'cont-sala-mea' },
+      { id: 'prieteni', labelKey: 'cont.rows.prieteni', Icon: Users, target: 'cont-prieteni' },
     ],
   },
   {
-    id: 'privacy',
-    titleKey: 'cont.sections.privacy',
+    id: 'aplicatie',
+    titleKey: 'cont.sections.aplicatie',
     rows: [
-      { id: 'privacy', labelKey: 'cont.rows.privacy', Icon: ShieldCheck, target: 'settings-privacy' },
-      { id: 'terms', labelKey: 'cont.rows.terms', Icon: FileText, target: 'settings-terms' },
-      { id: 'export', labelKey: 'cont.rows.export', Icon: Download, target: 'settings-export' },
-      { id: 'import', labelKey: 'cont.rows.import', Icon: Upload, target: 'settings-import' },
+      { id: 'appearance', labelKey: 'cont.rows.appearance', Icon: Palette, target: 'settings-appearance' },
+      { id: 'notifications', labelKey: 'cont.rows.notifications', Icon: Bell, target: 'settings-notifications' },
+    ],
+  },
+  {
+    id: 'date-legal',
+    titleKey: 'cont.sections.dateLegal',
+    rows: [
+      { id: 'datele-mele', labelKey: 'cont.rows.dateleMele', Icon: Database, target: 'cont-datele-mele' },
+      { id: 'confidentialitate-termeni', labelKey: 'cont.rows.confidentialitateTermeni', Icon: ShieldCheck, target: 'cont-confidentialitate-termeni' },
+    ],
+  },
+  {
+    id: 'ajutor',
+    titleKey: 'cont.sections.ajutor',
+    rows: [
+      { id: 'ajutor-despre', labelKey: 'cont.rows.ajutorDespre', Icon: LifeBuoy, target: 'cont-ajutor-despre' },
     ],
   },
   {
@@ -99,27 +115,16 @@ const SECTIONS: readonly ContSection[] = [
     danger: true,
     rows: [{ id: 'danger', labelKey: 'cont.rows.danger', Icon: AlertTriangle, danger: true, target: 'settings-danger' }],
   },
-  {
-    id: 'help',
-    titleKey: 'cont.sections.help',
-    rows: [
-      { id: 'support', labelKey: 'cont.rows.support', Icon: LifeBuoy, target: 'settings-support' },
-      { id: 'about', labelKey: 'cont.rows.about', Icon: Info, target: 'settings-about' },
-      { id: 'faq', labelKey: 'cont.rows.faq', Icon: HelpCircle, target: 'settings-faq' },
-    ],
-  },
 ];
 
 const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 export default function Cont() {
+  const { colors } = useTheme();
   const handleRowPress = (target: GotoScreen | undefined): void => {
     if (target) goto(target);
   };
 
-  // §F-cont-01/02/03 user-wire — read avatar initial + name + email from the
-  // id_token JWT claims (single source post Magic Link verify). Unauthenticated
-  // fallback preserves generic placeholders (native auth wiring is W-Final).
   const profile = getUserProfileDisplay();
   const emailLocalPart = profile.email.split('@')[0] ?? '';
   const hasRealName = profile.name.length > 0 && profile.name !== emailLocalPart;
@@ -127,11 +132,14 @@ export default function Cont() {
   const primaryLine = hasRealName ? firstName : profile.email || t('cont.accountFallback');
   const subtitle = hasRealName ? profile.email : profile.email ? '' : t('cont.emailFallback');
 
-  const streak = useWorkoutStore((s) => s.streak);
+  useWorkoutStore((s) => s.streak);
+  useWorkoutStore((s) => s.lastStreakDate);
+  const streak = getStreakStats().currentStreak;
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
   const setAvatarId = useSettingsStore((s) => s.setAvatar);
   const [pickerOpen, setPickerOpen] = useState(false);
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
+  const unseenAnnouncements = getUnseenCount();
 
   return (
     <ScrollView
@@ -193,7 +201,7 @@ export default function Cont() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(159,216,74,0.16)', borderWidth: 1, borderColor: 'rgba(159,216,74,0.45)' }}>
             <Flame size={13} color={accent.volt} />
-            <Text className="font-mono" style={{ fontSize: 11, fontWeight: '700', color: accent.volt }}>
+            <Text className="font-mono uppercase" style={{ fontSize: 11, fontWeight: '700', color: accent.volt }}>
               {`${streak} ${streakUnit}`}
             </Text>
           </View>
@@ -254,6 +262,18 @@ export default function Cont() {
                     <Icon size={20} color={color} />
                   </View>
                   <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color }}>{t(row.labelKey)}</Text>
+                  {row.unseenBadge && unseenAnnouncements > 0 ? (
+                    <View
+                      testID="cont-noutati-unseen"
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: colors.brick,
+                        marginRight: 4,
+                      }}
+                    />
+                  ) : null}
                   <ChevronRight size={20} color={dark.ink3} strokeWidth={1.6} />
                 </PressableScale>
               );

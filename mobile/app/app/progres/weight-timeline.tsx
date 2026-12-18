@@ -16,7 +16,10 @@ import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PressScale } from '../../../components/Press';
 import { dark, accent, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 type RangeKey = '30' | '60' | '90' | 'all';
@@ -70,6 +73,7 @@ function buildChart(
 }
 
 export default function WeightTimeline(): React.JSX.Element {
+  const { colors } = useTheme();
   const weightLog = useProgresStore((s) => s.weightLog);
   const [range, setRange] = useState<RangeKey>('30');
 
@@ -106,7 +110,7 @@ export default function WeightTimeline(): React.JSX.Element {
       : '';
 
   return (
-    <View testID="weight-timeline" className="bg-paper" style={{ flex: 1 }}>
+    <View testID="weight-timeline" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('progres.weightTimeline.title')}
         onBack={() => goto('progres')}
@@ -114,76 +118,80 @@ export default function WeightTimeline(): React.JSX.Element {
       />
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        {/* Range segment — Pulse pill group, active fills with volt. */}
+        {/* Range segment — Pulse pill group, active fills with accent (NativeWind-safe plain style). */}
         <Animated.View
           entering={FadeInUp.duration(420)}
           testID="weight-timeline-range-tabs"
           accessibilityRole="tablist"
-          className="border border-line bg-paper-2"
-          style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: 999, marginBottom: 16 }}
+          style={{
+            flexDirection: 'row',
+            gap: 4,
+            padding: 4,
+            borderRadius: 999,
+            marginBottom: 16,
+            backgroundColor: 'rgba(16, 20, 34, 0.76)',
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
         >
           {RANGES.map((r) => {
             const active = range === r.key;
             return (
-              <Pressable
+              <PressScale
                 key={r.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 testID={`weight-timeline-range-${r.key}`}
                 onPress={() => setRange(r.key)}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   paddingVertical: 8,
                   borderRadius: 999,
                   alignItems: 'center',
-                  backgroundColor: active ? accent.volt : 'transparent',
-                  opacity: pressed && !active ? 0.7 : 1,
-                  transform: [{ scale: pressed ? 0.97 : 1 }],
-                })}
+                  justifyContent: 'center',
+                  backgroundColor: active ? colors.brick : 'transparent',
+                }}
               >
                 <Text
                   className="font-mono font-semibold"
-                  style={{ fontSize: 12, color: active ? dark.onAccent : dark.ink2 }}
+                  style={{ fontSize: 12, color: active ? colors.onAccent : colors.ink2 }}
                 >
                   {t(`progres.weightTimeline.ranges.${r.key}`)}
                 </Text>
-              </Pressable>
+              </PressScale>
             );
           })}
         </Animated.View>
 
         {/* KPI card — hero current weight. */}
-        <Animated.View
-          entering={FadeInUp.duration(440).delay(80)}
-          testID="weight-timeline-kpi"
-          className="bg-paper-2 border border-line"
-          style={{ borderRadius: 22, padding: 16, marginBottom: 16 }}
-        >
-          <Kicker color={accent.aqua}>{t('progres.weightTimeline.kpiHeading')}</Kicker>
-          {latest === undefined ? (
-            <Text testID="weight-timeline-kpi-empty" className="text-ink2" style={{ fontSize: 14, marginTop: 8 }}>
-              {t('progres.weightTimeline.kpiEmpty')}
-            </Text>
-          ) : (
-            <>
-              <Text testID="weight-timeline-kpi-value" className="font-display font-bold text-ink" style={{ fontSize: 36, marginTop: 6 }}>
-                {latest.kg.toFixed(1)} <Text className="text-ink2" style={{ fontSize: 16, fontWeight: '400' }}>kg</Text>
+        <Animated.View entering={FadeInUp.duration(440).delay(80)}>
+          <PulseCard testID="weight-timeline-kpi" style={{ padding: 16, marginBottom: 16 }}>
+            <Kicker color={accent.aqua}>{t('progres.weightTimeline.kpiHeading')}</Kicker>
+            {latest === undefined ? (
+              <Text testID="weight-timeline-kpi-empty" style={{ fontSize: 14, marginTop: 8, color: colors.ink2 }}>
+                {t('progres.weightTimeline.kpiEmpty')}
               </Text>
-              {delta !== null && (
-                <Text testID="weight-timeline-kpi-delta" className="font-mono" style={{ fontSize: 12, marginTop: 8 }}>
-                  <Text style={{ color: delta < 0 ? accent.volt : dark.ink2 }}>
-                    {delta > 0 ? '+' : ''}
-                    {delta.toFixed(1)} kg
-                  </Text>
-                  <Text className="text-ink2"> / {rangeLabel}</Text>
+            ) : (
+              <>
+                <Text testID="weight-timeline-kpi-value" className="font-display font-bold" style={{ fontSize: 36, marginTop: 6, color: colors.ink }}>
+                  {latest.kg.toFixed(1)} <Text style={{ fontSize: 16, fontWeight: '400', color: colors.ink2 }}>kg</Text>
                 </Text>
-              )}
+                {delta !== null && (
+                  <Text testID="weight-timeline-kpi-delta" className="font-mono" style={{ fontSize: 12, marginTop: 8 }}>
+                    <Text style={{ color: delta < 0 ? colors.brick : colors.ink2 }}>
+                      {delta > 0 ? '+' : ''}
+                      {delta.toFixed(1)} kg
+                    </Text>
+                    <Text style={{ color: colors.ink2 }}> / {rangeLabel}</Text>
+                  </Text>
+                )}
             </>
           )}
+          </PulseCard>
         </Animated.View>
 
         {/* Trend chart — Pulse aqua line + gradient fill. */}
-        <Animated.View entering={FadeInUp.duration(440).delay(160)} testID="weight-timeline-chart-card" className="bg-paper-2 border border-line" style={{ borderRadius: 22, padding: 16, marginBottom: 16 }}>
+        <Animated.View entering={FadeInUp.duration(440).delay(160)} testID="weight-timeline-chart-card" style={{ borderRadius: 22, padding: 16, marginBottom: 16, backgroundColor: 'rgba(16, 20, 34, 0.76)', borderWidth: 1, borderColor: colors.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <Text className="font-display font-bold text-ink" style={{ fontSize: 14 }}>
               {t('progres.weightTimeline.trendHeading')}
@@ -256,26 +264,26 @@ export default function WeightTimeline(): React.JSX.Element {
           )}
         </Animated.View>
 
-        {/* Loguri recente CTA. */}
-        <Pressable
+        {/* Loguri recente CTA (NativeWind-safe plain style so arrow stays inline on right). */}
+        <PressScale
           onPress={() => goto('weight-log-list')}
           testID="weight-timeline-logs-cta"
-          className="bg-paper-2 border border-line"
-          style={({ pressed }) => ({
+          style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
             padding: 16,
             borderRadius: 22,
-            opacity: pressed ? 0.85 : 1,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          })}
+            backgroundColor: 'rgba(16, 20, 34, 0.76)',
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
         >
-          <List size={20} color={dark.ink2} />
-          <Text className="font-semibold text-ink" style={{ flex: 1, fontSize: 14 }}>
+          <List size={20} color={colors.ink2} />
+          <Text className="font-semibold" style={{ flex: 1, fontSize: 14, color: colors.ink }}>
             {t('progres.weightTimeline.logsCta')}
           </Text>
-          <Text className="text-ink2 font-mono" style={{ fontSize: 12, marginRight: 4 }}>
+          <Text className="font-mono" style={{ fontSize: 12, marginRight: 4, color: colors.ink2 }}>
             {t(
               weightLog.length === 1
                 ? 'progres.weightTimeline.entries_one'
@@ -283,8 +291,8 @@ export default function WeightTimeline(): React.JSX.Element {
               { n: weightLog.length },
             )}
           </Text>
-          <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
-        </Pressable>
+          <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
+        </PressScale>
       </ScrollView>
     </View>
   );

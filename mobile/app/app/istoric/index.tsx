@@ -92,12 +92,10 @@ export default function Istoric() {
               accessibilityRole="button"
               onPress={() => router.push(gotoPath('pr-wall') as never)}
               hitSlop={8}
-              style={({ pressed }) => ({
+              style={{
                 paddingHorizontal: 4,
                 paddingVertical: 2,
-                opacity: pressed ? 0.6 : 1,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              })}
+              }}
             >
               <Text style={{ fontSize: 14, fontWeight: '600', color: dark.brickDark }}>
                 {t('istoric.landing.seeAll')}

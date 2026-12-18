@@ -22,7 +22,7 @@
 //    picker is a design-polish upgrade).
 
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
+import { ScrollView, View, Text, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertCircle } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
@@ -245,7 +245,7 @@ export default function SettingsNotifications() {
         {permission === 'no-account' && (
           <PermissionNotice testID="notif-no-account-warning" text={t('settings.notifications.permissionNoAccount')} />
         )}
-        {permission === 'unsupported' && (
+        {permission === 'unsupported' && Platform.OS === 'web' && (
           <Text testID="notif-unsupported-warning" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic', marginBottom: 16 }}>
             {t('settings.notifications.permissionUnsupported')}
           </Text>

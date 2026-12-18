@@ -135,7 +135,7 @@ function saveExportFile(filename: string, content: string): void {
   logger.warn('[SettingsExport] native file save not yet wired (expo-file-system) — payload built, size reported');
 }
 
-export default function SettingsExport() {
+export default function SettingsExport({ embedded = false }: { embedded?: boolean } = {}) {
   const [exportStatus, setExportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [size, setSize] = useState<number>(0);
 
@@ -155,12 +155,14 @@ export default function SettingsExport() {
   const contentItems = tArray('settings.export.contentItems');
 
   return (
-    <View testID="settings-export" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.export.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-export-back"
-      />
+    <View testID="settings-export" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.export.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-export-back"
+        />
+      )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.export.intro')}</Text>

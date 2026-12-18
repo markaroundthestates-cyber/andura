@@ -22,7 +22,9 @@ import type { TargetDirection } from '../../../src/react/lib/goalPhaseModel';
 import { setPhaseOverride } from '../../../src/util/phaseOverride.js';
 import { SYS } from '../../../src/engine/sys.js';
 import { gotoPath } from '../../lib/nav';
-import { dark, withAlpha } from '../../lib/tokens';
+import { PressScale } from '../Press';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface ObiectivOption {
@@ -47,6 +49,7 @@ const SWITCH_NOTE_KEY: Record<Exclude<TargetDirection, 'MAINTAIN'> | 'MAINTAIN',
 };
 
 export function ObiectivGoalCard(): React.JSX.Element {
+  const { colors } = useTheme();
   const goal = useOnboardingStore((s) => s.data.goal);
   const setField = useOnboardingStore((s) => s.setField);
 
@@ -94,7 +97,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
       >
         {t('obiectiv.goalTypeHeading')}
       </Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
         {OPTIONS.map((opt) => {
           const selected = activeGoal === opt.id;
           const title = t(opt.titleKey);
@@ -102,7 +105,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
           const disabled = direction !== null && !isGoalEnabled(opt.id, direction);
           const Icon = opt.Icon;
           return (
-            <Pressable
+            <PressScale
               key={opt.id}
               onPress={() => pick(opt.id)}
               disabled={disabled}
@@ -110,37 +113,40 @@ export function ObiectivGoalCard(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityState={{ selected, disabled }}
               accessibilityLabel={t('obiectiv.optionAriaTemplate', { title, sub })}
-              style={({ pressed }) => ({
+              style={{
                 flex: 1,
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 6,
-                paddingHorizontal: 6,
-                paddingVertical: 12,
-                minHeight: 76,
+                gap: 5,
+                paddingHorizontal: 4,
+                paddingVertical: 11,
+                minHeight: 78,
                 borderRadius: 14,
                 borderWidth: 1,
-                borderColor: selected ? dark.brick : dark.line,
-                backgroundColor: selected ? withAlpha(dark.brick, 0.12) : dark.paper2,
-                opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
-                transform: [{ scale: pressed && !disabled ? 0.97 : 1 }],
-              })}
+                borderColor: selected ? colors.brick : colors.line,
+                backgroundColor: selected ? withAlpha(colors.brick, 0.14) : 'rgba(16, 20, 34, 0.76)',
+                opacity: disabled ? 0.4 : 1,
+              }}
             >
-              <Icon size={20} color={selected ? dark.brick : dark.ink2} />
-              <Text className="font-semibold text-ink text-center" style={{ fontSize: 11, lineHeight: 13 }}>
+              <Icon size={19} color={selected ? colors.brick : colors.ink2} />
+              <Text
+                numberOfLines={2}
+                className="font-semibold text-ink text-center"
+                style={{ fontSize: 10.5, lineHeight: 13, color: colors.ink, textAlign: 'center' }}
+              >
                 {title}
                 {selected && opt.id === 'auto' ? t('obiectiv.activeSuffix') : ''}
               </Text>
               {selected && (
                 <Text
                   testID={`obiectiv-ales-${opt.id}`}
-                  className="font-mono font-bold uppercase text-brick"
-                  style={{ fontSize: 9, letterSpacing: 0.6 }}
+                  className="font-mono font-bold uppercase"
+                  style={{ fontSize: 8.5, letterSpacing: 0.5, color: colors.brick }}
                 >
                   {t('obiectiv.alesBadge')}
                 </Text>
               )}
-            </Pressable>
+            </PressScale>
           );
         })}
       </View>
@@ -148,8 +154,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
         <Text
           testID="obiectiv-gating-note"
           accessibilityRole="text"
-          className="text-brick"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500' }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500', color: colors.brick }}
         >
           {switchNote}
         </Text>

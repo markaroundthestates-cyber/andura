@@ -308,21 +308,19 @@ export function TDEEStrip(): React.JSX.Element {
           <Pressable
             onPress={saveBoth}
             testID="nutri-save"
-            className="bg-brick"
-            style={({ pressed }) => ({
+            style={{
               marginTop: 12,
               minHeight: 44,
               paddingHorizontal: 16,
               paddingVertical: 8,
               borderRadius: 8,
+              backgroundColor: dark.brick,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
               alignSelf: 'flex-start',
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-            })}
+            }}
           >
             <Check size={16} color={dark.onAccent} />
             <Text className="font-semibold" style={{ fontSize: 14, color: dark.onAccent }}>

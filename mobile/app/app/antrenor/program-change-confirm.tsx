@@ -21,10 +21,12 @@ import { phaseForGoal } from '../../../../src/react/lib/goalPhaseModel';
 import { readUserMaintenanceTDEE } from '../../../../src/react/lib/userTdee';
 import { setPhaseOverride } from '../../../../src/util/phaseOverride.js';
 import { SYS } from '../../../../src/engine/sys.js';
-import { accent, dark } from '../../../lib/tokens';
+import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export default function ProgramChangeConfirm(): React.JSX.Element {
+  const { colors } = useTheme();
   const setField = useOnboardingStore((s) => s.setField);
   const params = useLocalSearchParams<{
     pendingGoal?: string;
@@ -54,15 +56,15 @@ export default function ProgramChangeConfirm(): React.JSX.Element {
   }
 
   return (
-    <View testID="program-change-confirm" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="program-change-confirm" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('confirm.programChange.title')} onBack={handleCancel} testIdBack="program-change-confirm-back" />
 
       <View style={{ flex: 1, paddingTop: 8, paddingHorizontal: 24, paddingBottom: 24, alignItems: 'center' }}>
         <PulseCard style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-          <RefreshCw size={28} color={dark.ink} />
+          <RefreshCw size={28} color={colors.ink} />
         </PulseCard>
-        <Text style={{ fontSize: 24, fontWeight: '600', color: dark.ink, marginBottom: 12, textAlign: 'center' }}>{t('confirm.programChange.heading')}</Text>
-        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
+        <Text style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 12, textAlign: 'center' }}>{t('confirm.programChange.heading')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
           {t('confirm.programChange.body1Prefix')}
           <Text testID="program-change-confirm-name" style={{ fontWeight: '700' }}>{pendingLabel}</Text>
           {pendingSub ? (
@@ -74,7 +76,7 @@ export default function ProgramChangeConfirm(): React.JSX.Element {
           ) : null}
           {t('confirm.programChange.body1Suffix')}
         </Text>
-        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
           {t('confirm.programChange.body2')}
         </Text>
 
@@ -83,9 +85,9 @@ export default function ProgramChangeConfirm(): React.JSX.Element {
             testID="program-change-confirm-accept"
             accessibilityRole="button"
             onPress={handleConfirm}
-            style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 14 }}
+            style={{ paddingVertical: 16, backgroundColor: colors.brick, borderRadius: 14 }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('confirm.programChange.acceptCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('confirm.programChange.acceptCta')}</Text>
           </PressScale>
           <PressScale
             testID="program-change-confirm-cancel"

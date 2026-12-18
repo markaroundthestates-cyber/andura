@@ -53,7 +53,7 @@ const FAQ: ReadonlyArray<FaqSection> = [
   },
 ];
 
-export default function SettingsFaq() {
+export default function SettingsFaq({ embedded = false }: { embedded?: boolean } = {}) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   function toggle(id: string): void {
@@ -61,12 +61,14 @@ export default function SettingsFaq() {
   }
 
   return (
-    <View testID="settings-faq" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.faq.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-faq-back"
-      />
+    <View testID="settings-faq" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.faq.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-faq-back"
+        />
+      )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 16 }}>

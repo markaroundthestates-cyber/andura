@@ -15,8 +15,11 @@ import { View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { ArrowLeft } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import { goto } from '../../../lib/nav';
 import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 function todayIso(): string {
@@ -28,6 +31,7 @@ function todayIso(): string {
 }
 
 export default function LogWeight(): React.JSX.Element {
+  const { colors } = useTheme();
   const addWeightEntry = useProgresStore((s) => s.addWeightEntry);
 
   const [kg, setKg] = useState<string>('');
@@ -53,7 +57,7 @@ export default function LogWeight(): React.JSX.Element {
   }
 
   return (
-    <View testID="log-weight" className="bg-paper" style={{ flex: 1, padding: 24 }}>
+    <View testID="log-weight" style={{ flex: 1, padding: 24, backgroundColor: 'transparent' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 }}>
         <Pressable
           onPress={handleCancel}
@@ -62,89 +66,85 @@ export default function LogWeight(): React.JSX.Element {
           testID="log-weight-back"
           style={{ padding: 8 }}
         >
-          <ArrowLeft size={20} color={dark.ink2} />
+          <ArrowLeft size={20} color={colors.ink2} />
         </Pressable>
-        <Text className="font-display font-bold text-ink" style={{ fontSize: 24 }}>
+        <Text className="font-display font-bold text-ink" style={{ fontSize: 24, color: colors.ink }}>
           {t('progres.logWeight.title')}
         </Text>
       </View>
 
       <Animated.View entering={FadeInUp.duration(440)} style={{ flex: 1, gap: 20 }}>
         <View>
-          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8 }}>
+          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
             {t('progres.logWeight.kgLabel')}
           </Text>
-          {/* Pulse hero input — big display weight value on the elevated surface. */}
-          <View className="bg-paper-2 border border-line" style={{ borderRadius: 22, paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
+          {/* Pulse hero input — big display weight value on translucent glass surface. */}
+          <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
             <TextInput
               value={kg}
               onChangeText={setKg}
               keyboardType="decimal-pad"
               placeholder={t('progres.logWeight.kgPlaceholder')}
-              placeholderTextColor={dark.ink3}
+              placeholderTextColor={colors.ink3}
               testID="weight-kg-input"
               accessibilityLabel={t('progres.logWeight.kgLabel')}
               className="font-display font-bold text-ink"
-              style={{ width: '100%', textAlign: 'center', fontSize: 48, color: dark.ink }}
+              style={{ width: '100%', textAlign: 'center', fontSize: 48, color: colors.ink }}
             />
-            <Text className="font-mono uppercase text-ink2" style={{ fontSize: 11, letterSpacing: 2, marginTop: 6 }}>
+            <Text className="font-mono uppercase text-ink2" style={{ fontSize: 11, letterSpacing: 2, marginTop: 6, color: colors.ink2 }}>
               kg
             </Text>
-          </View>
+          </PulseCard>
           {kgError && (
-            <Text testID="weight-kg-error" accessibilityRole="alert" className="text-brick-dark" style={{ fontSize: 14, marginTop: 8 }}>
+            <Text testID="weight-kg-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
               {kgError}
             </Text>
           )}
         </View>
 
         <View>
-          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8 }}>
+          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
             {t('progres.logWeight.dateLabel')}
           </Text>
           <TextInput
             value={date}
             onChangeText={setDate}
             placeholder="YYYY-MM-DD"
-            placeholderTextColor={dark.ink3}
+            placeholderTextColor={colors.ink3}
             testID="weight-date-input"
             accessibilityLabel={t('progres.logWeight.dateLabel')}
-            className="bg-paper-2 border border-line text-ink"
-            style={{ padding: 12, borderRadius: 14, fontSize: 16, color: dark.ink }}
+            style={{
+              padding: 12,
+              borderRadius: 14,
+              fontSize: 16,
+              color: colors.ink,
+              backgroundColor: 'rgba(16, 20, 34, 0.76)',
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
           />
           {dateError && (
-            <Text testID="weight-date-error" accessibilityRole="alert" className="text-brick-dark" style={{ fontSize: 14, marginTop: 8 }}>
+            <Text testID="weight-date-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
               {dateError}
             </Text>
           )}
         </View>
 
-        <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 20 }}>
+        <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 20, color: colors.ink2 }}>
           {t('progres.logWeight.helper')}
         </Text>
 
         <View style={{ flex: 1 }} />
 
-        <Pressable
-          onPress={handleSave}
-          disabled={!valid}
+        <PulseButton
           testID="weight-save"
-          className="bg-brick"
-          style={({ pressed }) => ({
-            width: '100%',
-            paddingVertical: 16,
-            borderRadius: 999,
-            alignItems: 'center',
-            opacity: !valid ? 0.5 : pressed ? 0.85 : 1,
-            transform: [{ scale: pressed && valid ? 0.98 : 1 }],
-          })}
-        >
-          <Text className="font-semibold" style={{ fontSize: 16, color: dark.onAccent }}>
-            {t('progres.logWeight.saveCta')}
-          </Text>
-        </Pressable>
+          label={t('progres.logWeight.saveCta')}
+          disabled={!valid}
+          onPress={handleSave}
+          style={{ width: '100%' }}
+        />
         <Pressable onPress={handleCancel} testID="weight-cancel" style={{ width: '100%', paddingVertical: 12, alignItems: 'center' }}>
-          <Text className="text-ink3" style={{ fontSize: 14 }}>
+          <Text style={{ fontSize: 14, color: colors.ink3 }}>
             {t('progres.logWeight.cancelCta')}
           </Text>
         </Pressable>

@@ -37,9 +37,30 @@ async function replay() {
   if (rn) {
     global.window = global;
     delete global.localStorage;
+    // Simulate Android Hermes small-ICU where 'sv' falls back to en-US MM/DD/YYYY,
+    // plus real @op-engineering/op-sqlite v16 where execute() is async Promise.
+    const origToLocaleDateString = global.Date.prototype.toLocaleDateString;
+    global.Date.prototype.toLocaleDateString = function (locale, ...rest) {
+      if (locale === 'sv' || locale === 'sv-SE') {
+        return origToLocaleDateString.call(this, 'en-US', ...rest);
+      }
+      return origToLocaleDateString.call(this, locale, ...rest);
+    };
     const db = new DatabaseSync(':memory:');
     global.openTestDb = () => ({
-      executeSync(sql, args = []) { return { rows: db.prepare(sql).all(...args) }; },
+      executeSync(sql, args = []) {
+        const stmt = db.prepare(sql);
+        const upper = String(sql).trim().toUpperCase();
+        if (upper.startsWith('SELECT') || upper.startsWith('PRAGMA TABLE_INFO') || (upper.startsWith('PRAGMA USER_VERSION') && !upper.includes('='))) {
+          return { rows: stmt.all(...args) };
+        }
+        const info = stmt.run(...args);
+        return { rows: [], insertId: Number(info.lastInsertRowid ?? 0) };
+      },
+      execute(sql, args = []) {
+        return Promise.resolve(this.executeSync(sql, args));
+      },
+      close() {},
     });
   } else {
     const { window } = new JSDOM('', { url: 'https://test.invalid' });
@@ -101,6 +122,7 @@ async function replay() {
       export { getCoachToday } from './src/react/lib/coachDirectorAggregate';
       export { DB, tod } from './src/db.js';
       export { getTodayReadiness } from './src/engine/readiness.js';
+      ${rn ? "export { tier1Add, tier1All, STORES } from './src/storage/db.native.js';" : ''}
     ` },
   });
   function loadApp() {
@@ -109,7 +131,12 @@ async function replay() {
     return mod.exports;
   }
   const api = loadApp();
-  if (rn) assert.equal(api.storageBackend, 'sqlite');
+  if (rn) {
+    assert.equal(api.storageBackend, 'sqlite');
+    await api.tier1Add(api.STORES.LOGS_TIER1, { id: 'smoke-1', ex: 'Bench Press', w: 80 });
+    const t1 = await api.tier1All(api.STORES.LOGS_TIER1);
+    assert.equal(t1.length, 1);
+  }
   localStorage.setItem('firebase-uid', 'parity');
   localStorage.setItem('firebase-id-token', 'synthetic');
   localStorage.setItem('firebase-id-token-expiry', String(clock + 3600000));

@@ -67,8 +67,6 @@ function EnergyRow({
 }
 
 export default function EnergyCheck(): React.JSX.Element {
-  const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
-  const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
   const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
   const [selected, setSelected] = useState<EnergyOption | null>(null);
 
@@ -96,55 +94,6 @@ export default function EnergyCheck(): React.JSX.Element {
           {t('energyCheck.title')}
         </Text>
         <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('energyCheck.subtitle')}</Text>
-
-        {/* Optional pre-session time budget. */}
-        <View testID="energy-time-budget" style={{ marginBottom: 24 }}>
-          <Text style={{ fontSize: 14, color: dark.ink3, marginBottom: 8 }}>
-            {t('energyCheck.timeBudget.label')}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {TIME_BUDGET_CHOICES.map((min) => {
-              const selected = sessionTimeBudgetMin === min;
-              return (
-                <PressScale
-                  key={min}
-                  testID={`time-chip-${min}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => setSessionTimeBudgetMin(selected ? null : min)}
-                  style={{
-                    borderRadius: 999,
-                    paddingHorizontal: 16,
-                    paddingVertical: 8,
-                    borderWidth: 1,
-                    borderColor: selected ? varColor('--volt') : dark.lineStrong,
-                    backgroundColor: selected ? withAlpha(varColor('--volt'), 0.12) : 'transparent',
-                  }}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? varColor('--volt') : dark.ink2 }}>
-                    {t('energyCheck.timeBudget.minutes', { n: min })}
-                  </Text>
-                </PressScale>
-              );
-            })}
-            <PressScale
-              testID="time-chip-nolimit"
-              accessibilityState={{ selected: sessionTimeBudgetMin === null }}
-              onPress={() => setSessionTimeBudgetMin(null)}
-              style={{
-                borderRadius: 999,
-                paddingHorizontal: 16,
-                paddingVertical: 8,
-                borderWidth: 1,
-                borderColor: sessionTimeBudgetMin === null ? varColor('--volt') : dark.lineStrong,
-                backgroundColor: sessionTimeBudgetMin === null ? withAlpha(varColor('--volt'), 0.12) : 'transparent',
-              }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: sessionTimeBudgetMin === null ? varColor('--volt') : dark.ink2 }}>
-                {t('energyCheck.timeBudget.noLimit')}
-              </Text>
-            </PressScale>
-          </View>
-        </View>
 
         <View style={{ gap: 12 }}>
           {ENERGY_OPTIONS.map((opt, i) => {

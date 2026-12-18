@@ -11,10 +11,12 @@ import { gotoPath } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { accent, dark } from '../../../lib/tokens';
+import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export default function FinishEarlyConfirm(): React.JSX.Element {
+  const { colors } = useTheme();
   function handleConfirm(): void {
     router.push(gotoPath('post-rpe') as never);
   }
@@ -24,18 +26,18 @@ export default function FinishEarlyConfirm(): React.JSX.Element {
   }
 
   return (
-    <View testID="finish-early-confirm" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="finish-early-confirm" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('confirm.finishEarly.title')} onBack={handleCancel} testIdBack="finish-early-confirm-back" />
 
       <View style={{ flex: 1, paddingTop: 8, paddingHorizontal: 24, paddingBottom: 24, alignItems: 'center' }}>
         <PulseCard style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-          <Flag size={28} color={dark.ink} />
+          <Flag size={28} color={colors.ink} />
         </PulseCard>
-        <Text style={{ fontSize: 24, fontWeight: '600', color: dark.ink, marginBottom: 12, textAlign: 'center' }}>{t('confirm.finishEarly.heading')}</Text>
-        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
+        <Text style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 12, textAlign: 'center' }}>{t('confirm.finishEarly.heading')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
           {t('confirm.finishEarly.body1')}
         </Text>
-        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 22, marginBottom: 8, textAlign: 'center', maxWidth: 360 }}>
           {t('confirm.finishEarly.body2')}
         </Text>
 
@@ -44,9 +46,9 @@ export default function FinishEarlyConfirm(): React.JSX.Element {
             testID="finish-early-confirm-accept"
             accessibilityRole="button"
             onPress={handleConfirm}
-            style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 14 }}
+            style={{ paddingVertical: 16, backgroundColor: colors.brick, borderRadius: 14 }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('confirm.finishEarly.acceptCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('confirm.finishEarly.acceptCta')}</Text>
           </PressScale>
           <PressScale
             testID="finish-early-confirm-cancel"
@@ -54,7 +56,7 @@ export default function FinishEarlyConfirm(): React.JSX.Element {
             onPress={handleCancel}
             style={{ paddingVertical: 16, borderWidth: 1, borderColor: dark.lineStrong, borderRadius: 14 }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '500', color: dark.ink2 }}>{t('confirm.finishEarly.cancelCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '500', color: colors.ink2 }}>{t('confirm.finishEarly.cancelCta')}</Text>
           </PressScale>
         </View>
       </View>

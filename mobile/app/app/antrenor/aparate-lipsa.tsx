@@ -44,7 +44,7 @@ const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
   { id: 'banda-elastica' },
 ];
 
-export default function AparateLipsa(): React.JSX.Element {
+export default function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}): React.JSX.Element {
   const params = useLocalSearchParams<{ from?: string }>();
   // Origin discriminator: workout flow (CevaNuMerge) passes from:'workout' →
   // save returns to workout-preview for immediate session adapt. Cont/settings
@@ -88,8 +88,8 @@ export default function AparateLipsa(): React.JSX.Element {
   }
 
   return (
-    <View testID="aparate-lipsa" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader title={t('aparatLipsa.subHeaderTitle')} onBack={handleBack} testIdBack="aparate-lipsa-back" />
+    <View testID="aparate-lipsa" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && <SubHeader title={t('aparatLipsa.subHeaderTitle')} onBack={handleBack} testIdBack="aparate-lipsa-back" />}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
         <Text className="font-display" style={{ fontSize: 16, color: dark.ink2, marginBottom: 12 }}>
           {t('aparatLipsa.introPre')}

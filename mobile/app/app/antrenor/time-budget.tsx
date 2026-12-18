@@ -1,0 +1,176 @@
+// ══ TIME BUDGET (RN port, route '/app/antrenor/time-budget') ════════════════
+// RN twin of src/react/routes/screens/antrenor/TimeBudget.tsx: pre-session
+// duration chips (30/45/60/90/No limit) + optional vacation/bodyweight toggle
+// + training friends chips, routing to workout-preview.
+import { ScrollView, View, Text } from 'react-native';
+import { router } from 'expo-router';
+import { ArrowRight } from 'lucide-react-native';
+import { gotoPath, goBack } from '../../../lib/nav';
+import { SubHeader } from '../../../components/SubHeader';
+import { PressScale } from '../../../components/Press';
+import { PulseButton } from '../../../components/pulse/PulseButton';
+import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
+import { cachedFriends, partnerEnabled } from '../../../../src/react/lib/partner';
+import { dark, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
+import { t } from '../../../../src/i18n/index.js';
+
+const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
+
+export default function TimeBudget(): React.JSX.Element {
+  const { colors } = useTheme();
+  const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
+  const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
+  const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);
+  const setBodyweightOnly = useWorkoutStore((s) => s.setSessionBodyweightOnly);
+  const showWhere = isEnabled('dp_vacation_no_station_v1');
+  const trainWith = useWorkoutStore((s) => s.sessionTrainWith);
+  const setTrainWith = useWorkoutStore((s) => s.setSessionTrainWith);
+  const friends = partnerEnabled() ? cachedFriends() : [];
+  const together = friends.filter((f) => trainWith.includes(f.uid));
+
+  function chipStyle(selected: boolean) {
+    return {
+      borderRadius: 999,
+      paddingHorizontal: 16,
+      paddingVertical: 9,
+      borderWidth: 1,
+      borderColor: selected ? colors.brick : dark.lineStrong,
+      backgroundColor: selected ? withAlpha(colors.brick, 0.14) : 'rgba(16, 20, 34, 0.65)',
+    } as const;
+  }
+
+  return (
+    <View testID="time-budget" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <SubHeader
+        title={t('energyCheck.timeBudget.label')}
+        onBack={goBack}
+        testIdBack="time-budget-back"
+      />
+      <ScrollView contentContainerStyle={{ padding: 24 }}>
+        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
+          {t('energyCheck.timeBudget.label')}
+        </Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>
+          {t('timeBudget.subtitle')}
+        </Text>
+
+        <View testID="time-budget-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {TIME_BUDGET_CHOICES.map((min) => {
+            const selected = sessionTimeBudgetMin === min;
+            return (
+              <PressScale
+                key={min}
+                testID={`time-chip-${min}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setSessionTimeBudgetMin(selected ? null : min)}
+                style={chipStyle(selected)}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? colors.brick : colors.ink2 }}>
+                  {t('energyCheck.timeBudget.minutes', { n: min })}
+                </Text>
+              </PressScale>
+            );
+          })}
+          <PressScale
+            testID="time-chip-nolimit"
+            accessibilityRole="button"
+            accessibilityState={{ selected: sessionTimeBudgetMin === null }}
+            onPress={() => setSessionTimeBudgetMin(null)}
+            style={chipStyle(sessionTimeBudgetMin === null)}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '600', color: sessionTimeBudgetMin === null ? colors.brick : colors.ink2 }}>
+              {t('energyCheck.timeBudget.noLimit')}
+            </Text>
+          </PressScale>
+        </View>
+
+        {showWhere && (
+          <View style={{ marginTop: 28 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 12 }}>
+              {t('timeBudget.where.label')}
+            </Text>
+            <View testID="where-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {([false, true] as const).map((noGym) => {
+                const selected = bodyweightOnly === noGym;
+                return (
+                  <PressScale
+                    key={String(noGym)}
+                    testID={noGym ? 'where-chip-nogym' : 'where-chip-gym'}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setBodyweightOnly(noGym)}
+                    style={chipStyle(selected)}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? colors.brick : colors.ink2 }}>
+                      {t(noGym ? 'timeBudget.where.noGym' : 'timeBudget.where.gym')}
+                    </Text>
+                  </PressScale>
+                );
+              })}
+            </View>
+            {bodyweightOnly && (
+              <Text testID="where-nogym-hint" style={{ fontSize: 14, color: colors.ink2, marginTop: 12 }}>
+                {t('timeBudget.where.noGymHint')}
+              </Text>
+            )}
+          </View>
+        )}
+
+        {friends.length > 0 && (
+          <View style={{ marginTop: 28 }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 12 }}>
+              {t('timeBudget.with.label')}
+            </Text>
+            <View testID="with-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <PressScale
+                testID="with-chip-alone"
+                accessibilityRole="button"
+                accessibilityState={{ selected: trainWith.length === 0 }}
+                onPress={() => setTrainWith([])}
+                style={chipStyle(trainWith.length === 0)}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: trainWith.length === 0 ? colors.brick : colors.ink2 }}>
+                  {t('timeBudget.with.alone')}
+                </Text>
+              </PressScale>
+              {friends.map((f) => {
+                const on = trainWith.includes(f.uid);
+                return (
+                  <PressScale
+                    key={f.uid}
+                    testID={`with-chip-${f.uid}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setTrainWith(on ? trainWith.filter((u) => u !== f.uid) : [...trainWith, f.uid])}
+                    style={chipStyle(on)}
+                  >
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: on ? colors.brick : colors.ink2 }}>
+                      {f.name || t('partner.fallbackName')}
+                    </Text>
+                  </PressScale>
+                );
+              })}
+            </View>
+            {together.length > 0 && (
+              <Text testID="with-hint" style={{ fontSize: 14, color: colors.ink2, marginTop: 12 }}>
+                {t('timeBudget.with.hint', { names: together.map((f) => f.name || t('partner.fallbackName')).join(', ') })}
+              </Text>
+            )}
+          </View>
+        )}
+
+        <View style={{ marginTop: 24 }}>
+          <PulseButton
+            testID="time-budget-continue"
+            label={t('energyCheck.submitCta')}
+            onPress={() => router.push(gotoPath('workout-preview') as never)}
+            trailingIcon={<ArrowRight size={16} color={colors.onAccent} />}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

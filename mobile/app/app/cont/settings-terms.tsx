@@ -29,7 +29,7 @@ function BulletList({ items }: { items: string[] }) {
   );
 }
 
-export default function SettingsTerms() {
+export default function SettingsTerms({ embedded = false }: { embedded?: boolean } = {}) {
   const [active, setActive] = useState<ActiveDoc>('tc');
 
   const tcItems = tArray('settings.terms.tcItems');
@@ -61,12 +61,14 @@ export default function SettingsTerms() {
   };
 
   return (
-    <View testID="settings-terms" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.terms.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-terms-back"
-      />
+    <View testID="settings-terms" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.terms.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-terms-back"
+        />
+      )}
 
       <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
         <View

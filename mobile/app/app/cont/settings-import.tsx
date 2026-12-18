@@ -30,7 +30,7 @@ import { dark, accent } from '../../../lib/tokens';
 
 type Phase = 'idle' | 'preview' | 'done' | 'error';
 
-export default function SettingsImport() {
+export default function SettingsImport({ embedded = false }: { embedded?: boolean } = {}) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<ParseResult | null>(null);
 
@@ -70,12 +70,14 @@ export default function SettingsImport() {
   const whatItems = tArray('settings.import.whatItems');
 
   return (
-    <View testID="settings-import" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.import.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-import-back"
-      />
+    <View testID="settings-import" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.import.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-import-back"
+        />
+      )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.import.intro')}</Text>

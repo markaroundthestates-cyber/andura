@@ -12,14 +12,16 @@
 // cross-screen consistency with the Istoric list.
 
 import { useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, History, Trash2 } from 'lucide-react-native';
+import { ArrowLeft, History, Trash2, Pencil, Check, X } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { pluralRo } from '../../../../src/react/lib/pluralRo';
+import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
 function formatDate(ts: number): string {
@@ -59,17 +61,43 @@ function formatKg(kg: number): string {
 }
 
 export default function IstoricDetail() {
+  const { colors } = useTheme();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
+  const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState<{ exerciseId: string; setIdx: number } | null>(null);
+  const [editKg, setEditKg] = useState<string>('');
+  const [editReps, setEditReps] = useState<string>('');
+  const [editRating, setEditRating] = useState<string>('');
 
-  const idx = sessionId !== undefined ? Number(sessionId) : -1;
-  const session =
-    Number.isFinite(idx) && idx >= 0 && idx < sessionsHistory.length
-      ? sessionsHistory[idx]
-      : null;
+  const paramNum = sessionId !== undefined ? Number(sessionId) : -1;
+  // Support both timestamp deep-links (/app/istoric/1797336000000, PWA 1:1) and
+  // array index links (originalIdx from VirtualSessionList + RN unit tests).
+  const session = Number.isFinite(paramNum)
+    ? sessionsHistory.find((s) => s.ts === paramNum) ??
+      (paramNum >= 0 && paramNum < sessionsHistory.length ? sessionsHistory[paramNum] : null)
+    : null;
+
+  function startEdit(exerciseId: string, setIdx: number, kg: number, reps: number, rating: string): void {
+    setEditing({ exerciseId, setIdx });
+    setEditKg(String(kg));
+    setEditReps(String(reps));
+    setEditRating(rating);
+  }
+
+  function saveEdit(sessionTs: number): void {
+    if (!editing) return;
+    const kg = Number(editKg.replace(',', '.'));
+    const reps = Number(editReps);
+    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
+    if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
+      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps, ...(rating ? { rating } : {}) });
+    }
+    setEditing(null);
+  }
 
   function handleBack(): void {
     router.replace('/app/istoric');
@@ -109,7 +137,7 @@ export default function IstoricDetail() {
   return (
     <ScrollView
       testID="istoric-detail"
-      style={{ flex: 1, backgroundColor: dark.paper }}
+      style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 24 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 }}>
@@ -120,10 +148,10 @@ export default function IstoricDetail() {
           onPress={handleBack}
           style={{ padding: 8, marginLeft: -8 }}
         >
-          <ArrowLeft size={20} color={dark.ink2} />
+          <ArrowLeft size={20} color={colors.ink2} />
         </Pressable>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, flexShrink: 1 }}>
-          {session.title}
+        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: colors.ink, flexShrink: 1 }}>
+          {sessionDisplayTitle(session)}
         </Text>
       </View>
 
@@ -201,20 +229,97 @@ export default function IstoricDetail() {
                 <Text style={tableHead}>{t('istoric.detail.table.reps')}</Text>
                 <Text style={tableHead}>{t('istoric.detail.table.rating')}</Text>
               </View>
-              {ex.sets.map((s, setIdx) => (
-                <View
-                  key={setIdx}
-                  testID={`detail-set-${ex.exerciseId}-${setIdx}`}
-                  style={{ flexDirection: 'row', paddingVertical: 4 }}
-                >
-                  <Text style={[tableCell, s.isPR ? prCell : { color: dark.ink }]}>
-                    {setIdx + 1}{s.isPR ? ' PR' : ''}
-                  </Text>
-                  <Text style={[tableCell, s.isPR ? prCell : { color: dark.ink }]}>{s.kg}</Text>
-                  <Text style={[tableCell, s.isPR ? prCell : { color: dark.ink }]}>{s.reps}</Text>
-                  <Text style={[tableCell, s.isPR ? prCell : { color: dark.ink }]}>{ratingLabel(s.rating)}</Text>
-                </View>
-              ))}
+              {ex.sets.map((s, setIdx) => {
+                const isEditing = editing?.exerciseId === ex.exerciseId && editing?.setIdx === setIdx;
+                if (isEditing) {
+                  return (
+                    <View
+                      key={setIdx}
+                      testID={`detail-set-edit-${ex.exerciseId}-${setIdx}`}
+                      style={{ paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderBottomColor: colors.line }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={{ width: 28, fontSize: 13, color: colors.ink2 }}>{setIdx + 1}</Text>
+                        <TextInput
+                          testID={`detail-edit-kg-${ex.exerciseId}-${setIdx}`}
+                          keyboardType="decimal-pad"
+                          value={editKg}
+                          onChangeText={setEditKg}
+                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
+                        />
+                        <TextInput
+                          testID={`detail-edit-reps-${ex.exerciseId}-${setIdx}`}
+                          keyboardType="number-pad"
+                          value={editReps}
+                          onChangeText={setEditReps}
+                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
+                        />
+                        <Pressable
+                          testID={`detail-edit-save-${ex.exerciseId}-${setIdx}`}
+                          onPress={() => saveEdit(session.ts)}
+                          style={{ padding: 8, borderRadius: 8, backgroundColor: colors.brick }}
+                        >
+                          <Check size={14} color={colors.onAccent} />
+                        </Pressable>
+                        <Pressable
+                          testID={`detail-edit-cancel-${ex.exerciseId}-${setIdx}`}
+                          onPress={() => setEditing(null)}
+                          style={{ padding: 8 }}
+                        >
+                          <X size={14} color={colors.ink3} />
+                        </Pressable>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {(['usor', 'potrivit', 'greu'] as const).map((rKey) => {
+                          const active = editRating === rKey;
+                          return (
+                            <Pressable
+                              key={rKey}
+                              onPress={() => setEditRating(rKey)}
+                              style={{
+                                flex: 1,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                alignItems: 'center',
+                                borderWidth: 1,
+                                borderColor: active ? colors.brick : colors.line,
+                                backgroundColor: active ? 'rgba(69,200,218,0.16)' : 'transparent',
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.brick : colors.ink2 }}>
+                                {ratingLabel(rKey)}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                }
+                return (
+                  <View
+                    key={setIdx}
+                    testID={`detail-set-${ex.exerciseId}-${setIdx}`}
+                    style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}
+                  >
+                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>
+                      {setIdx + 1}{s.isPR ? ' PR' : ''}
+                    </Text>
+                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{s.kg}</Text>
+                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{s.reps}</Text>
+                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{ratingLabel(s.rating)}</Text>
+                    <Pressable
+                      testID={`detail-set-fix-${ex.exerciseId}-${setIdx}`}
+                      accessibilityRole="button"
+                      onPress={() => startEdit(ex.exerciseId, setIdx, s.kg, s.reps, s.rating)}
+                      hitSlop={8}
+                      style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                    >
+                      <Pencil size={13} color={colors.brick} />
+                    </Pressable>
+                  </View>
+                );
+              })}
             </View>
           ))}
         </View>
@@ -264,7 +369,7 @@ export default function IstoricDetail() {
                 testID="istoric-detail-delete-accept"
                 accessibilityRole="button"
                 onPress={handleDelete}
-                style={({ pressed }) => ({
+                style={{
                   flex: 1,
                   flexDirection: 'row',
                   gap: 8,
@@ -274,9 +379,7 @@ export default function IstoricDetail() {
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  opacity: pressed ? 0.85 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}
+                }}
               >
                 <Trash2 size={16} color={dark.onAccent} />
                 <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>
@@ -290,7 +393,7 @@ export default function IstoricDetail() {
             testID="istoric-detail-delete-cta"
             accessibilityRole="button"
             onPress={() => setConfirmDelete(true)}
-            style={({ pressed }) => ({ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' }}
           >
             <Trash2 size={16} color={dark.brickDark} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: dark.brickDark }}>

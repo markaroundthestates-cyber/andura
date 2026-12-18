@@ -28,6 +28,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { Pill } from '../../../components/pulse/Pill';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
+import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
 import { dark, accent } from '../../../lib/tokens';
@@ -175,10 +176,10 @@ export default function Progres(): React.JSX.Element {
           style={{ marginBottom: 12 }}
         />
         {lastWeight && (
-          <Pressable
+          <PressScale
             onPress={() => goto('weight-timeline')}
             testID="cta-weight-timeline"
-            style={({ pressed }) => ({
+            style={{
               width: '100%',
               flexDirection: 'row',
               alignItems: 'center',
@@ -189,15 +190,13 @@ export default function Progres(): React.JSX.Element {
               backgroundColor: 'rgba(18, 22, 36, 0.80)',
               borderWidth: 1,
               borderColor: dark.lineStrong,
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}
+            }}
           >
             <LineChart size={20} color={dark.ink} />
-            <Text className="font-semibold text-ink" style={{ fontSize: 16 }}>
+            <Text className="font-semibold text-ink" style={{ fontSize: 16, color: dark.ink }}>
               {t('progres.viewWeightTrend')}
             </Text>
-          </Pressable>
+          </PressScale>
         )}
       </Animated.View>
     </ScrollView>

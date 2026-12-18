@@ -16,14 +16,16 @@ import { dark, surface } from '../../../lib/tokens';
 const APP_VERSION = 'v1.0.0';
 const APP_BUILD = '2026.05.22';
 
-export default function SettingsAbout() {
+export default function SettingsAbout({ embedded = false }: { embedded?: boolean } = {}) {
   return (
-    <View testID="settings-about" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.about.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-about-back"
-      />
+    <View testID="settings-about" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.about.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-about-back"
+        />
+      )}
 
       <ScrollView
         style={{ flex: 1 }}

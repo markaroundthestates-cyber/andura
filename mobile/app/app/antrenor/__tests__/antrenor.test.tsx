@@ -29,6 +29,7 @@ const navigateMock = router.navigate as jest.Mock;
 
 import Antrenor from '../index';
 import EnergyCheck from '../energy-check';
+import TimeBudget from '../time-budget';
 import EnergyCause from '../energy-cause';
 import WorkoutPreview from '../workout-preview';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
@@ -101,12 +102,19 @@ describe('EnergyCheck (W3a)', () => {
     resetStores('gym');
   });
 
-  it('renders the 5 energy options + time-budget chips', () => {
+  it('renders the 5 energy options + TimeBudget chips on their own screen', () => {
     render(<EnergyCheck />);
     expect(screen.getByTestId('energy-check')).toBeTruthy();
-    expect(screen.getByTestId('energy-time-budget')).toBeTruthy();
+    expect(screen.getByTestId('energy-check-continue')).toBeTruthy();
+  });
+
+  it('TimeBudget toggles a time-budget chip into the store', () => {
+    render(<TimeBudget />);
+    expect(screen.getByTestId('time-budget')).toBeTruthy();
     expect(screen.getByTestId('time-chip-30')).toBeTruthy();
     expect(screen.getByTestId('time-chip-nolimit')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('time-chip-45'));
+    expect(useWorkoutStore.getState().sessionTimeBudgetMin).toBe(45);
   });
 
   it('routes a "minus" pick to energy-cause and a "normal" pick back to antrenor (#69)', () => {
@@ -127,12 +135,6 @@ describe('EnergyCheck (W3a)', () => {
       energyLevel: 'bine',
       intensityMod: 'normal',
     });
-  });
-
-  it('toggles a time-budget chip into the store', () => {
-    render(<EnergyCheck />);
-    fireEvent.press(screen.getByTestId('time-chip-45'));
-    expect(useWorkoutStore.getState().sessionTimeBudgetMin).toBe(45);
   });
 });
 

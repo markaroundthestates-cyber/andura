@@ -91,7 +91,7 @@ function MailtoPara({ bodyKey }: { bodyKey: string }) {
   );
 }
 
-export default function SettingsPrivacy() {
+export default function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {}) {
   const dataExport = useSettingsStore((s) => s.dataExportConsent);
   const telemetry = useSettingsStore((s) => s.telemetryOptIn);
   const setDataExportConsent = useSettingsStore((s) => s.setDataExportConsent);
@@ -102,12 +102,14 @@ export default function SettingsPrivacy() {
   const rightsItems = tArray('settings.privacy.policy.rightsItems');
 
   return (
-    <View testID="settings-privacy" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader
-        title={t('settings.privacy.title')}
-        onBack={() => goto('cont')}
-        testIdBack="settings-privacy-back"
-      />
+    <View testID="settings-privacy" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {!embedded && (
+        <SubHeader
+          title={t('settings.privacy.title')}
+          onBack={() => goto('cont')}
+          testIdBack="settings-privacy-back"
+        />
+      )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>

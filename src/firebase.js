@@ -579,6 +579,49 @@ export async function syncToFirebase() {
   } catch (e) { logger.warn('Firebase sync failed:', e); return false; }
 }
 
+const _FB_READ_FAILED = Symbol('fb_read_failed');
+
+/**
+ * Mobile-resilient fallback when whole-tree `GET /users/<uid>.json` times out or
+ * fails due to heavy sibling subtrees (`wv2/*`, `healthConnect`, `debug`).
+ * Uses RTDB `?shallow=true` to list top-level keys (~300B) and fetches ONLY the
+ * `SYNC_KEYS` + `LWW_CLOUD_NODES` actually present, in bounded parallel batches.
+ * Aborts cleanly (`null`) if any child read fails so a partial doc is never merged.
+ *
+ * @param {string} userPath
+ * @returns {Promise<Record<string, unknown> | null>}
+ */
+async function _fbGetSyncKeysShallow(userPath) {
+  try {
+    const baseUrl = await _buildUrl(userPath);
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const shallowRes = await _fbFetch(`${baseUrl}${sep}shallow=true`, { cache: 'no-store' });
+    if (!shallowRes.ok) return null;
+    const shallow = await shallowRes.json();
+    if (shallow === null) return null;
+    if (typeof shallow !== 'object' || Array.isArray(shallow)) return null;
+
+    const wanted = new Set([...SYNC_KEYS.map(fbKey), ...LWW_CLOUD_NODES, '_schemaVersion']);
+    const presentKeys = Object.keys(shallow).filter((k) => wanted.has(k));
+    /** @type {Record<string, unknown>} */
+    const assembled = {};
+    const BATCH = 8;
+    for (let i = 0; i < presentKeys.length; i += BATCH) {
+      const slice = presentKeys.slice(i, i + BATCH);
+      const values = await Promise.all(
+        slice.map((rk) => fbGet(`${userPath}/${rk}`, _FB_READ_FAILED)),
+      );
+      for (let j = 0; j < slice.length; j++) {
+        if (values[j] === _FB_READ_FAILED) return null;
+        assembled[slice[j]] = values[j];
+      }
+    }
+    return assembled;
+  } catch {
+    return null;
+  }
+}
+
 export async function syncFromFirebase() {
   if (window._suppressFirebaseSync) {
     logger.debug('[Firebase] Sync suppressed, skipping restore');
@@ -595,7 +638,10 @@ export async function syncFromFirebase() {
       logger.debug('[Firebase] syncFromFirebase: no auth + no fallback, skipping');
       return false;
     }
-    const remote = await fbGet(userPath);
+    let remote = await fbGet(userPath, _FB_READ_FAILED);
+    if (remote === _FB_READ_FAILED) {
+      remote = await _fbGetSyncKeysShallow(userPath);
+    }
     // Signed out / switched while the GET was in flight → not this account's data.
     if (getUserPath() !== userPath) return false;
     if (!remote) return false;

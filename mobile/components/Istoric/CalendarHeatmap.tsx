@@ -28,7 +28,9 @@ import {
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { PulseCard } from '../pulse/PulseCard';
+import { PressScale } from '../Press';
 import { dark, accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // Wave E3 i18n parity — month + day labels + cell semantics flow through t().
@@ -91,6 +93,7 @@ function glowDot(color: string, hollow = false) {
 }
 
 export function CalendarHeatmap() {
+  const { colors } = useTheme();
   const today = new Date();
   const [calY, setCalY] = useState(today.getFullYear());
   const [calM, setCalM] = useState(today.getMonth());
@@ -158,44 +161,42 @@ export function CalendarHeatmap() {
           {monthLabel} {calY}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Pressable
+          <PressScale
             testID="cal-prev"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.prevMonth')}
             onPress={() => navMonth(-1)}
-            style={({ pressed }) => ({
+            style={{
               width: 30,
               height: 30,
               borderRadius: 9,
               borderWidth: 1,
-              borderColor: dark.line,
-              backgroundColor: pressed ? dark.paper2 : dark.paper,
+              borderColor: colors.line,
+              backgroundColor: 'rgba(9, 11, 19, 0.65)',
               alignItems: 'center',
               justifyContent: 'center',
-              transform: [{ scale: pressed ? 0.92 : 1 }],
-            })}
+            }}
           >
-            <ChevronLeft size={14} color={dark.ink} />
-          </Pressable>
-          <Pressable
+            <ChevronLeft size={14} color={colors.ink} />
+          </PressScale>
+          <PressScale
             testID="cal-next"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.nextMonth')}
             onPress={() => navMonth(1)}
-            style={({ pressed }) => ({
+            style={{
               width: 30,
               height: 30,
               borderRadius: 9,
               borderWidth: 1,
-              borderColor: dark.line,
-              backgroundColor: pressed ? dark.paper2 : dark.paper,
+              borderColor: colors.line,
+              backgroundColor: 'rgba(9, 11, 19, 0.65)',
               alignItems: 'center',
               justifyContent: 'center',
-              transform: [{ scale: pressed ? 0.92 : 1 }],
-            })}
+            }}
           >
-            <ChevronRight size={14} color={dark.ink} />
-          </Pressable>
+            <ChevronRight size={14} color={colors.ink} />
+          </PressScale>
         </View>
       </View>
 
@@ -243,10 +244,10 @@ export function CalendarHeatmap() {
               const isToday = cell.key === todayKey;
               const isFuture = cell.key !== null && cell.key > todayKey;
               const numColor = isFuture
-                ? dark.ink3
+                ? colors.ink3
                 : isToday
-                  ? dark.brick
-                  : dark.ink2;
+                  ? colors.brick
+                  : colors.ink2;
               const labelSuffix = isToday
                 ? t('calendar.heatmap.cell.todaySuffix')
                 : isFuture
@@ -268,7 +269,7 @@ export function CalendarHeatmap() {
                     justifyContent: 'center',
                     backgroundColor: isFuture ? 'transparent' : 'rgba(255, 255, 255, 0.045)',
                     borderWidth: isToday ? 2 : 0,
-                    borderColor: isToday ? dark.brick : 'transparent',
+                    borderColor: isToday ? colors.brick : 'transparent',
                   }}
                 >
                   <Text

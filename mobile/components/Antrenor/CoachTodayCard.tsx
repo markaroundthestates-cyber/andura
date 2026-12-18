@@ -32,6 +32,7 @@ import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { accent, dark, withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { goto } from '../../lib/nav';
 import { t } from '../../../src/i18n/index.js';
 
@@ -47,6 +48,7 @@ function formatDaysSince(days: number): string {
 }
 
 export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
+  const { colors } = useTheme();
   const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
   const rawWorkoutTitle = workout?.workoutTitle;
   const isEngineFallback =
@@ -168,7 +170,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       style={{ padding: 18, marginBottom: 10 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >
-      <Kicker color={accent.volt}>{t('coachToday.kicker')}</Kicker>
+      <Kicker color={colors.brick}>{t('coachToday.kicker')}</Kicker>
       <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 6, color: dark.ink }}>
         {title}
       </Text>
@@ -226,8 +228,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
             }}
             style={{
               borderWidth: 1,
-              borderColor: withAlpha(accent.volt, 0.45),
-              backgroundColor: withAlpha(accent.volt, 0.1),
+              borderColor: withAlpha(colors.brick, 0.45),
+              backgroundColor: withAlpha(colors.brick, 0.1),
               borderRadius: 999,
               paddingVertical: 15,
               flexDirection: 'row',
@@ -236,8 +238,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
               gap: 8,
             }}
           >
-            <CheckCircle2 size={18} color={accent.volt} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: accent.volt }}>
+            <CheckCircle2 size={18} color={colors.brick} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.brick }}>
               {t('coachToday.sessionLogged')}
             </Text>
           </PressScale>

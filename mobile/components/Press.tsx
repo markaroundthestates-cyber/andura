@@ -48,7 +48,7 @@ export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
   const progress = useSharedValue(0); // 0 = rest, 1 = pressed
 
   const animatedStyle = useAnimatedStyle(() => {
-    if (reduced) return {};
+    if (reduced || disabled || progress.value === 0) return {};
     const scale = 1 - progress.value * (1 - pressedScale);
     const opacity = 1 - progress.value * (1 - pressedOpacity);
     return { transform: [{ scale }], opacity };

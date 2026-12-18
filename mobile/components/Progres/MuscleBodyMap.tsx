@@ -30,7 +30,9 @@ import { getBodyImage, getGlowRegions, type Sex, type View as BodyView } from '.
 import type { RecoveryState } from '../../../src/engine/muscleRecovery.js';
 import { getFatigue } from '../../../src/react/lib/engineWrappers';
 import { PulseCard } from '../pulse/PulseCard';
-import { dark, accent, withAlpha } from '../../lib/tokens';
+import { PressScale } from '../Press';
+import { dark, accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // State → color token (red→orange→green spectrum, Pulse palette). Resolved from
@@ -56,11 +58,13 @@ function fatigueWord(scoreOutOfTen: number): RecoveryState {
   return 'recovered';
 }
 
-// Rendered body box (px). 2:3 aspect matches the 640×960 source renders.
-const BOX_W = 150;
-const BOX_H = 225;
+// Rendered body box (px). 2:3 aspect matches the 640×960 source renders;
+// 138×207 gives generous right-column width on 360dp phones (Galaxy A13).
+const BOX_W = 138;
+const BOX_H = 207;
 
 export function MuscleBodyMap(): React.JSX.Element | null {
+  const { colors } = useTheme();
   const groups = useMuscleRecoveryGroups();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   // Sex from the SAME source the BodyFat/US-Navy strip reads. null → male.
@@ -120,13 +124,15 @@ export function MuscleBodyMap(): React.JSX.Element | null {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
         {/* ── Figure column (toggle + photoreal body + glow overlay) ──────── */}
         <View style={{ alignItems: 'center', gap: 8 }}>
-          {/* Fata / Spate segmented toggle — solid volt active pill (PWA 1:1). */}
+          {/* Fata / Spate segmented toggle — solid accent active pill (PWA 1:1, NativeWind-safe plain style). */}
           <View
             testID="body-map-view-toggle"
             accessibilityRole="radiogroup"
             accessibilityLabel={t('progres.recovery.bodyMap.viewToggleAriaLabel')}
-            className="flex-row border border-line"
             style={{
+              flexDirection: 'row',
+              borderWidth: 1,
+              borderColor: colors.line,
               borderRadius: 999,
               padding: 3,
               backgroundColor: 'rgba(9, 11, 19, 0.55)',
@@ -135,23 +141,18 @@ export function MuscleBodyMap(): React.JSX.Element | null {
             {(['front', 'back'] as const).map((v) => {
               const active = view === v;
               return (
-                <Pressable
+                <PressScale
                   key={v}
                   testID={v === 'front' ? 'body-map-view-front' : 'body-map-view-back'}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => setView(v)}
-                  style={({ pressed }) => ({
+                  style={{
                     paddingHorizontal: 13,
                     paddingVertical: 5,
                     borderRadius: 999,
-                    backgroundColor: active
-                      ? dark.brick
-                      : pressed
-                        ? withAlpha(dark.brick, 0.12)
-                        : 'transparent',
-                    opacity: pressed ? 0.85 : 1,
-                  })}
+                    backgroundColor: active ? colors.brick : 'transparent',
+                  }}
                 >
                   <Text
                     className="font-mono uppercase"
@@ -159,14 +160,14 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                       fontSize: 10,
                       fontWeight: active ? '700' : '500',
                       letterSpacing: 0.6,
-                      color: active ? dark.onAccent : dark.ink2,
+                      color: active ? colors.onAccent : colors.ink2,
                     }}
                   >
                     {v === 'front'
                       ? t('progres.recovery.bodyMap.viewFront')
                       : t('progres.recovery.bodyMap.viewBack')}
                   </Text>
-                </Pressable>
+                </PressScale>
               );
             })}
           </View>
@@ -249,12 +250,15 @@ export function MuscleBodyMap(): React.JSX.Element | null {
 
         {/* ── Legend + per-group readout ──────────────────────────────────── */}
         <View style={{ flex: 1, minWidth: 0 }}>
-          {/* Header row: RECOVERY legend title + overall fatigue score. */}
+          {/* Header row: RECOVERY legend title + overall fatigue score (wrap-safe on 360dp). */}
           <View
             style={{
               flexDirection: 'row',
+              flexWrap: 'wrap',
               alignItems: 'baseline',
               justifyContent: 'space-between',
+              columnGap: 8,
+              rowGap: 2,
               marginBottom: 8,
             }}
           >
