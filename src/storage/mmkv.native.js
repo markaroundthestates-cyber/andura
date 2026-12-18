@@ -52,10 +52,17 @@ function makeSqliteStore() {
   };
 }
 
+export let storageBackend = 'memory';
+export let storageInitError = null;
+
 function initStorage() {
   try {
-    return makeSqliteStore();
-  } catch {
+    const s = makeSqliteStore();
+    storageBackend = 'sqlite';
+    return s;
+  } catch (err) {
+    storageBackend = 'memory';
+    storageInitError = err instanceof Error ? err.message : String(err);
     return makeMemoryStore();
   }
 }

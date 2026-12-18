@@ -14,13 +14,14 @@
 // (kv.native.js → MMKV on device, localStorage on web), so the guards read live
 // persisted state on both native and web export — no AsyncStorage wiring needed.
 
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, Slot, usePathname } from 'expo-router';
 import { useAppStore } from '../../../src/react/stores/appStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { isAuthenticated as readAuthFromStorage } from '../../../src/auth.js';
+import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
 import { BottomNav } from '../../components/BottomNav';
 import { useTheme } from '../../lib/theme';
 
@@ -32,17 +33,48 @@ export default function AppShellLayout() {
   const onboardingCompleted = useOnboardingStore((s) => s.completed);
   const pathname = usePathname();
   const { colors } = useTheme();
+  const [hydrating, setHydrating] = useState<boolean>(
+    () => !onboardingCompleted && !isSkipAuth && (isAuthenticated || readAuthFromStorage()),
+  );
 
   // Mirror ProtectedRoute's mount sync: if storage already carries a valid
-  // token (Magic Link landed prior session) reflect it into the store. Native
-  // cross-tab `storage`/visibility listeners are web-only, so omitted here.
+  // token (returning session) reflect it into the store.
   useEffect(() => {
     if (readAuthFromStorage() && !isAuthenticated) setAuthenticated(true);
   }, [isAuthenticated, setAuthenticated]);
 
+  // Anti-race gate: for a returning authenticated user whose local onboarding
+  // flag is still false (e.g. cold boot / fresh install / update), wait for
+  // runPostAuthSync() to pull cloud state BEFORE redirecting to /onboarding/1.
+  useEffect(() => {
+    if (!hydrating) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) setHydrating(false);
+    }, 8000);
+    void runPostAuthSync().finally(() => {
+      clearTimeout(timer);
+      if (!cancelled) setHydrating(false);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [hydrating]);
+
   // 1. Auth gate — anon (no token, not skip-auth) → /auth.
   const passesAuthGate = isAuthenticated || isSkipAuth || readAuthFromStorage();
   if (!passesAuthGate) return <Redirect href="/auth" />;
+
+  // 1b. Hold redirect while initial cloud hydration is in flight.
+  if (hydrating && !onboardingCompleted) {
+    return (
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-paper" style={{ backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+        <ActivityIndicator size="large" color={colors.brick} />
+        <Text style={{ color: colors.ink2, fontSize: 14 }}>Syncing your account...</Text>
+      </SafeAreaView>
+    );
+  }
 
   // 2. Soft-delete grace — returning pending-deletion user → restore choice.
   //    Guard the self-redirect loop (the restore screen lives under /app/cont).
