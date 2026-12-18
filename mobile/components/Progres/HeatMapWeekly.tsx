@@ -1,3 +1,4 @@
+import { PulseCard } from '../pulse/PulseCard';
 // ══ WEIGHT SNAPSHOT 7-DAY (RN port) — HeatMapWeekly ══════════════════════
 // RN twin of src/react/components/Progres/HeatMapWeekly.tsx. The bar builder +
 // plausibility guard + span-days math are kept verbatim; markup → View/Text and
@@ -55,10 +56,9 @@ export function HeatMapWeekly(): React.JSX.Element {
       : false;
 
   return (
-    <View
+    <PulseCard
       testID="weight-snapshot-7day"
-      className="bg-paper-2 border border-line p-4 mb-4"
-      style={{ borderRadius: 22 }}
+      style={{ padding: 16, marginBottom: 16 }}
       accessibilityLabel={t('progres.weight.snapshotAriaLabel')}
     >
       <View
@@ -103,7 +103,7 @@ export function HeatMapWeekly(): React.JSX.Element {
       <Text testID="weight-snapshot-hint" className="text-ink2" style={{ fontSize: 12, marginTop: 8 }}>
         {t('progres.weight.snapshotHint')}
       </Text>
-    </View>
+    </PulseCard>
   );
 }
 

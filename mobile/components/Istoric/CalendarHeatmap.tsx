@@ -156,7 +156,7 @@ export function CalendarHeatmap() {
         <Text
           testID="cal-month-label"
           className="font-display"
-          style={{ color: dark.ink, fontSize: 16, fontWeight: '600' }}
+          style={{ color: dark.ink, fontSize: 16, fontFamily: 'SpaceGrotesk-SemiBold' }}
         >
           {monthLabel} {calY}
         </Text>
@@ -233,7 +233,7 @@ export function CalendarHeatmap() {
                     key={`empty-${idx}`}
                     testID={`cal-cell-empty-${idx}`}
                     accessibilityElementsHidden
-                    style={{ flex: 1, aspectRatio: 1, margin: 2 }}
+                    style={{ flex: 1, aspectRatio: 1.05, margin: 2 }}
                   />
                 );
               }
@@ -262,7 +262,7 @@ export function CalendarHeatmap() {
                   accessibilityLabel={ariaLabel}
                   style={{
                     flex: 1,
-                    aspectRatio: 1,
+                    aspectRatio: 1.05,
                     margin: 2,
                     borderRadius: 10,
                     alignItems: 'center',
@@ -332,9 +332,9 @@ export function CalendarHeatmap() {
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 14,
-          paddingTop: 14,
-          marginTop: 14,
+          columnGap: 14,
+          rowGap: 8,
+          paddingTop: 10,
           borderTopWidth: 1,
           borderTopColor: dark.line,
         }}
@@ -370,7 +370,7 @@ function LegendItem({
         style={{
           width: 10,
           height: 10,
-          borderRadius: round ? 5 : 3,
+          borderRadius: round || !borderColor ? 5 : 3,
           backgroundColor: hollow ? 'transparent' : color,
           borderWidth: hollow ? 1.5 : borderColor ? 1 : 0,
           borderColor: hollow ? color : borderColor ?? 'transparent',

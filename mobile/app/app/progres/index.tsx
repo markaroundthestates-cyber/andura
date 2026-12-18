@@ -27,7 +27,7 @@ import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Pill } from '../../../components/pulse/Pill';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { PulseButton } from '../../../components/pulse/PulseButton';
+import { useTheme } from '../../../lib/theme';
 import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
@@ -40,7 +40,7 @@ function ZoneHeading({ children, testID }: { children: string; testID: string })
     <Text
       testID={testID}
       className="font-mono font-semibold text-ink3 uppercase"
-      style={{ fontSize: 11, letterSpacing: 1.5, marginBottom: 12, marginTop: 24 }}
+      style={{ fontSize: 11, letterSpacing: 1.5, marginBottom: 12 }}
     >
       {children}
     </Text>
@@ -48,6 +48,7 @@ function ZoneHeading({ children, testID }: { children: string; testID: string })
 }
 
 export default function Progres(): React.JSX.Element {
+  const { colors } = useTheme();
   const weightLog = useProgresStore((s) => s.weightLog);
 
   const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
@@ -89,15 +90,15 @@ export default function Progres(): React.JSX.Element {
       {/* Pulse header — display wordmark + italic tagline. */}
       <Animated.Text
         entering={FadeInUp.duration(420)}
-        className="font-display font-bold text-ink"
-        style={{ fontSize: 30, marginBottom: 2 }}
+        className="font-display text-ink"
+        style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 30, marginBottom: 2 }}
       >
         {t('tabs.progres.title')}
       </Animated.Text>
       <Animated.Text
         entering={FadeInUp.duration(420).delay(60)}
-        className="text-ink2"
-        style={{ fontSize: 14, fontStyle: 'italic', marginBottom: 8 }}
+        className="font-body text-ink2"
+        style={{ fontSize: 14, fontStyle: 'italic', marginBottom: 4 }}
       >
         {t('tabs.progres.subtitle')}
       </Animated.Text>
@@ -168,13 +169,12 @@ export default function Progres(): React.JSX.Element {
           </Text>
         )}
         <AlertsBanner alerts={alerts} />
-        <PulseButton
-          testID="cta-log-weight"
-          label={t('progres.logWeightToday')}
-          icon={<Scale size={20} color={dark.onAccent} />}
-          onPress={() => goto('log-weight')}
-          style={{ marginBottom: 12 }}
-        />
+        <PressScale testID="cta-log-weight" onPress={() => goto('log-weight')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 12,
+            borderRadius: 14, backgroundColor: colors.brick }}>
+          <Scale size={20} color={colors.paper} />
+          <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.paper }}>{t('progres.logWeightToday')}</Text>
+        </PressScale>
         {lastWeight && (
           <PressScale
             onPress={() => goto('weight-timeline')}
@@ -187,7 +187,7 @@ export default function Progres(): React.JSX.Element {
               padding: 16,
               marginBottom: 12,
               borderRadius: 14,
-              backgroundColor: 'rgba(18, 22, 36, 0.80)',
+              backgroundColor: colors.paper2,
               borderWidth: 1,
               borderColor: dark.lineStrong,
             }}

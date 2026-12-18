@@ -1,3 +1,4 @@
+import { PulseCard } from '../pulse/PulseCard';
 // ══ GOAL FORECAST BLOCK (RN port) — weight ETA + strength trajectory ═════
 // RN twin of src/react/components/Progres/GoalForecastBlock.tsx. readGoalForecast
 // async wire + the honest eta/off-track/reached + strength branches kept verbatim;
@@ -59,10 +60,9 @@ export function GoalForecastBlock(): React.JSX.Element | null {
   if (!hasEta && !hasStrength) return null;
 
   return (
-    <View
+    <PulseCard
       testID="goal-forecast"
-      className="bg-paper-2 border border-line p-4 mb-4"
-      style={{ borderRadius: 22 }}
+      style={{ padding: 16, marginBottom: 16 }}
       accessibilityLabel={t('bodyComp.goalForecast.strengthHeading')}
     >
       {hasEta && (
@@ -146,6 +146,6 @@ export function GoalForecastBlock(): React.JSX.Element | null {
       >
         {t('bodyComp.projectionStrip.disclaimer')}
       </Text>
-    </View>
+    </PulseCard>
   );
 }

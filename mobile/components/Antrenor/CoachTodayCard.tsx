@@ -22,7 +22,7 @@ import { todTs } from '../../../src/db.js';
 import type { PlannedWorkoutOutput } from '../../../src/react/lib/engineWrappers';
 import * as engineWrappers from '../../../src/react/lib/engineWrappers';
 import { coachPick } from '../../../src/react/lib/coachVoice';
-import { composeCoachInsight } from '../../../src/react/lib/coachInsight';
+import { composeCoachInsight, getPlanAllocationByGroup } from '../../../src/react/lib/coachInsight';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { haptic } from '../../lib/motion';
@@ -32,7 +32,6 @@ import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { accent, dark, withAlpha } from '../../lib/tokens';
-import { useTheme } from '../../lib/theme';
 import { goto } from '../../lib/nav';
 import { t } from '../../../src/i18n/index.js';
 
@@ -41,14 +40,14 @@ interface Props {
   workout?: PlannedWorkoutOutput | null;
 }
 
-function formatDaysSince(days: number): string {
+function formatDaysSince(hours: number, days: number): string {
+  if (hours < 24) return t('coachToday.daysSince.hoursFmt', { n: Math.max(1, Math.round(hours)) });
   if (days <= 1) return t('coachToday.daysSince.yesterday');
   if (days <= 6) return t('coachToday.daysSince.daysFmt', { n: days });
   return t('coachToday.daysSince.lastWeek');
 }
 
 export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
-  const { colors } = useTheme();
   const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
   const rawWorkoutTitle = workout?.workoutTitle;
   const isEngineFallback =
@@ -68,48 +67,63 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
 
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const todayDate = new Date().toISOString().slice(0, 10);
+  const planAllocation = useMemo(
+    () => getPlanAllocationByGroup(workout?.exercises),
+    [workout?.exercises],
+  );
   const coachQuote = useMemo<string>(() => {
     try {
-      const dynamic = engineWrappers.getCoachTodayQuote?.() ?? null;
+      const dynamic =
+        engineWrappers.getCoachTodayQuote?.(planAllocation.allocatedGroups) ?? null;
       if (dynamic !== null) {
-        const dayLabel = formatDaysSince(dynamic.daysSince);
-        return t('coachToday.recoveredQuote', { group: dynamic.recoveredLabel, when: dayLabel });
+        const whenLabel = formatDaysSince(dynamic.elapsedHours, dynamic.daysSince);
+        return t('coachToday.recoveredQuote', { group: dynamic.recoveredLabel, when: whenLabel });
       }
     } catch {
-      // fall through to generic fallback
     }
     return coachPick('preview', undefined, 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionsHistory, todayDate]);
-
+  }, [sessionsHistory, todayDate, planAllocation]);
+  const recoveryCutGroupsRo = useMemo<Set<string>>(
+    () =>
+      new Set<string>(
+        (workout?.coachAdaptations ?? [])
+          .filter((a) => a?.kind === 'recovery-cut' && typeof a.group === 'string')
+          .map((a) => a.group as string),
+      ),
+    [workout?.coachAdaptations],
+  );
   const laggingSignal = useMemo<string | null>(() => {
     try {
-      return engineWrappers.getLaggingSignal?.() ?? null;
+      return engineWrappers.getLaggingSignal?.(planAllocation, recoveryCutGroupsRo) ?? null;
     } catch {
       return null;
     }
-  }, []);
+  }, [planAllocation, recoveryCutGroupsRo]);
+
+  const calibrationSig = useMemo(() => {
+    try {
+      return engineWrappers.getCalibrationMaturity?.() ?? null;
+    } catch {
+      return null;
+    }
+  }, [sessionsHistory]);
+  const calibrationImmature = calibrationSig !== null;
 
   const coachWhyLine = useMemo<string | null>(() => {
     try {
-      return composeCoachInsight(workout?.coachAdaptations);
+      return composeCoachInsight(workout?.coachAdaptations, {
+        allocation: planAllocation,
+        calibrationImmature,
+      });
     } catch {
       return null;
     }
-  }, [workout?.coachAdaptations]);
+  }, [workout?.coachAdaptations, planAllocation, calibrationImmature]);
 
-  const calibrationLine = useMemo<string | null>(() => {
-    try {
-      const sig = engineWrappers.getCalibrationMaturity?.() ?? null;
-      if (sig === null) return null;
-      return sig.sessionsToNext != null
-        ? t('coachCalibration.withCount', { n: sig.sessionsToNext })
-        : t('coachCalibration.noCount');
-    } catch {
-      return null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionsHistory]);
+  const calibrationLine = calibrationSig == null ? null
+    : calibrationSig.sessionsToNext != null
+      ? t('coachCalibration.withCount', { n: calibrationSig.sessionsToNext })
+      : t('coachCalibration.noCount');
 
   const returnLine = useMemo<string | null>(() => {
     try {
@@ -132,6 +146,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     [sessionsHistory],
   );
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
+  const [traceOpen, setTraceOpen] = useState(false);
+  const trace = Array.isArray(workout?.decisionTrace) ? workout.decisionTrace : [];
   const [revealOptions, setRevealOptions] = useState(false);
 
   const handleDeleteToday = (): void => {
@@ -147,44 +163,44 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
   const minHigh = duration + 10;
   const metaRow = (
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'flex-start' }}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ flex: 0.78, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Clock size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>{`${minLow}-${minHigh} min`}</Text>
+        <Text style={{ fontFamily: 'Manrope', fontSize: 14, lineHeight: 20, color: dark.ink2, flexShrink: 1 }}>{`${minLow}-${minHigh} min`}</Text>
       </View>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ flex: 0.92, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Layers size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>
+        <Text style={{ fontFamily: 'Manrope', fontSize: 14, lineHeight: 20, color: dark.ink2, flexShrink: 1 }}>
           {t(exerciseCount === 1 ? 'coachToday.exercisesCount_one' : 'coachToday.exercisesCount_other', { n: exerciseCount })}
         </Text>
       </View>
-      <View testID="coach-today-intensity" style={{ flex: 1.15, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View testID="coach-today-intensity" style={{ flex: 1.30, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Dumbbell size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>{intensityLabel}</Text>
+        <Text style={{ fontFamily: 'Manrope', fontSize: 14, lineHeight: 20, color: dark.ink2, flexShrink: 1 }}>{intensityLabel}</Text>
       </View>
     </View>
   );
 
   return (
     <PulseCard
-      glow
+      glow="volt"
       style={{ padding: 18, marginBottom: 10 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >
-      <Kicker color={colors.brick}>{t('coachToday.kicker')}</Kicker>
-      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 6, color: dark.ink }}>
+      <Kicker color={accent.volt}>{t('coachToday.kicker')}</Kicker>
+      <Text className="font-display" style={{ fontSize: 20, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: dark.ink }}>
         {title}
       </Text>
       <Text
         testID="coach-today-quote"
-        className="font-serif"
-        style={{ fontStyle: 'italic', marginTop: 8, lineHeight: 21, fontSize: 14, color: accent.aqua }}
+        className="font-body"
+        style={{ fontStyle: 'italic', marginTop: 8, lineHeight: 23, letterSpacing: 0.1, fontSize: 14, color: accent.aqua }}
       >
         {`“${coachQuote}”`}
       </Text>
       {laggingSignal && (
         <Text
           testID="coach-today-lagging"
-          className="font-serif"
+          className="font-body"
           style={{
             fontStyle: 'italic',
             marginTop: 8,
@@ -202,8 +218,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       {metaRow}
       {coachWhyLine && (
         <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
-          <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
-          <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: dark.ink2 }}>{coachWhyLine}</Text>
+          <Sparkles size={16} color={accent.volt} style={{ marginTop: 2 }} />
+          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 22, color: dark.ink2 }}>{coachWhyLine}</Text>
         </View>
       )}
       {calibrationLine && (
@@ -217,6 +233,27 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: dark.ink2 }}>{returnLine}</Text>
         </View>
       )}
+      {trace.length > 0 && (
+        <View testID="coach-today-trace" style={{ marginTop: 14 }}>
+          <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}
+            accessibilityLabel={t('coachToday.decisionTrace.ariaLabel')}
+            onPress={() => setTraceOpen((open) => !open)}>
+            <Text style={{ fontFamily: 'Manrope-Medium', fontSize: 12, color: dark.ink3 }}>
+              {t('coachToday.decisionTrace.toggle')}
+            </Text>
+          </PressScale>
+          {traceOpen && trace.map((entry, i) => {
+            const key = 'coachToday.decisionTrace.factor.' + entry.factor;
+            const label = t(key);
+            return (
+              <View key={i} style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+                <Text style={{ color: dark.ink2, fontSize: 12 }}>{label === key ? entry.factor : label}</Text>
+                <Text style={{ color: dark.ink3, fontSize: 12, flex: 1 }}>{String(entry.value)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
       {todaySession ? (
         <View style={{ marginTop: 16 }}>
           <PressScale
@@ -228,8 +265,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
             }}
             style={{
               borderWidth: 1,
-              borderColor: withAlpha(colors.brick, 0.45),
-              backgroundColor: withAlpha(colors.brick, 0.1),
+              borderColor: withAlpha(accent.volt, 0.45),
+              backgroundColor: withAlpha(accent.volt, 0.1),
               borderRadius: 999,
               paddingVertical: 15,
               flexDirection: 'row',
@@ -238,8 +275,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
               gap: 8,
             }}
           >
-            <CheckCircle2 size={18} color={colors.brick} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.brick }}>
+            <CheckCircle2 size={18} color={accent.volt} />
+            <Text style={{ fontSize: 16, fontFamily: 'Manrope-SemiBold', color: accent.volt, lineHeight: 24 }}>
               {t('coachToday.sessionLogged')}
             </Text>
           </PressScale>

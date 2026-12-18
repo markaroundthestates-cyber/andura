@@ -102,12 +102,29 @@ describe('Istoric landing (RN)', () => {
       useWorkoutStore.setState({ sessionsHistory: [seededSession(ts)] });
     });
     render(<Istoric />);
+    expect(screen.queryByTestId('istoric-pr-wall')).toBeNull();
+    fireEvent.press(screen.getByTestId('istoric-tab-records'));
+    expect(screen.queryByTestId('istoric-list')).toBeNull();
     expect(screen.getByTestId('istoric-pr-wall')).toBeTruthy();
     expect(screen.getByTestId('pr-row-0')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('istoric-pr-wall-see-all'));
     expect(push).toHaveBeenCalledWith('/app/istoric/pr-wall');
     DB.set('pr-records', []);
+  });
+
+  it('previews three sessions and expands or collapses the list', () => {
+    const ts = Date.now();
+    act(() => {
+      useWorkoutStore.setState({ sessionsHistory: [1, 2, 3, 4].map((n) => seededSession(ts - n * DAY)) });
+    });
+    render(<Istoric />);
+    expect(screen.getByTestId('istoric-session-2')).toBeTruthy();
+    expect(screen.queryByTestId('istoric-session-3')).toBeNull();
+    fireEvent.press(screen.getByTestId('istoric-expand'));
+    expect(screen.getByTestId('istoric-session-3')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('istoric-expand'));
+    expect(screen.queryByTestId('istoric-session-3')).toBeNull();
   });
 
   it('renders the calendar heatmap + steps months via the chevrons', () => {

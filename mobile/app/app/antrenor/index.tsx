@@ -187,7 +187,7 @@ export default function Antrenor(): React.JSX.Element {
           {formatHeaderDate(new Date())}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-          <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
+          <Text className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink }}>
             {t('tabs.antrenor.title')}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -202,7 +202,7 @@ export default function Antrenor(): React.JSX.Element {
             </Pressable>
           </View>
         </View>
-        <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
+        <Text className="font-body" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
           {t('antrenor.subtitle')}
         </Text>
       </Animated.View>
@@ -290,7 +290,7 @@ export default function Antrenor(): React.JSX.Element {
                     <Zap size={12} color={dark.onAccent} fill={dark.onAccent} />
                     <Text
                       className="font-mono uppercase"
-                      style={{ fontSize: 10.5, letterSpacing: 0.6, color: dark.onAccent }}
+                      style={{ flexShrink: 1, fontFamily: 'SpaceMono-Bold', fontSize: 11, lineHeight: 16, letterSpacing: 0.6, color: dark.onAccent }}
                     >
                       {t('antrenor.primedForPr')}
                     </Text>
@@ -300,7 +300,7 @@ export default function Antrenor(): React.JSX.Element {
             ) : (
               <Text
                 testID="readiness-empty-microcopy"
-                className="font-serif"
+                className="font-body"
                 style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 6 }}
               >
                 {t(hasTrainedBefore ? 'antrenor.readinessEmptyReturning' : 'antrenor.readinessEmpty')}

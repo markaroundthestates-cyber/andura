@@ -1,3 +1,4 @@
+import { PulseCard } from '../pulse/PulseCard';
 // ══ BODY FAT STRIP (RN port) — bf% estimate (3-tier) ═════════════════════
 // RN twin of src/react/components/Progres/BodyFatStrip.tsx. The 3-tier estimate
 // (skinfold > US-Navy > Deurenberg, + manual override) + all engine + DB reads
@@ -81,10 +82,10 @@ export function BodyFatStrip(): React.JSX.Element {
         : t('progres.bodyFat.sourceEstimated');
 
   return (
-    <View
+    <PulseCard
       testID="bodyfat-strip"
-      className="bg-paper-2 border border-line p-4 mb-4 flex-row items-center"
-      style={{ borderRadius: 22, gap: 16 }}
+      tight
+      style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('progres.bodyFat.ariaLabel')}
     >
       <Percent size={24} color={dark.brick} />
@@ -116,6 +117,6 @@ export function BodyFatStrip(): React.JSX.Element {
           </Text>
         )}
       </View>
-    </View>
+    </PulseCard>
   );
 }

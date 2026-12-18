@@ -2,12 +2,11 @@
 // RN twin of src/react/components/Antrenor/ReadinessVerdict.tsx. Resolves the
 // verdict label via the engine's semantic `key` (EN/RO via i18n) with the
 // engine RO label fallback. Returns null when readiness is null. Same
-// accessibilityLabel (readinessVerdictWidget.ariaLabel). readiness.color is an
-// engine-supplied accent — mapped from its CSS-var string to a dark token.
+// accessibilityLabel (readinessVerdictWidget.ariaLabel). Use readable ink on glass.
 
 import { View, Text } from 'react-native';
 import type { ReadinessOutput } from '../../../src/react/lib/engineWrappers';
-import { dark, varColor } from '../../lib/tokens';
+import { dark } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -33,7 +32,7 @@ export function ReadinessVerdict({ readiness }: Props): React.JSX.Element | null
     >
       <Text
         className="font-display"
-        style={{ fontSize: 18, fontWeight: '700', color: varColor(readiness.color) }}
+        style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink2 }}
       >
         {resolvedLabel}
       </Text>

@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, RadialGradient, Stop, Circle, Pattern, Path, Rect } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Stop, Circle, Path } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -22,33 +22,31 @@ interface BlobSpec {
   id: string;
   color: string;
   opacity: number;
-  size: number; // fraction of the larger screen dimension
+  w: number;
+  h: number;
   top?: number;
   left?: number;
   bottom?: number;
   right?: number;
   dx: number;
   dy: number;
-  scaleTo: number;
   durationMs: number;
 }
 
 const BLOBS: readonly BlobSpec[] = [
-  { id: 'volt', color: accent.volt, opacity: 0.56, size: 0.94, top: -0.20, left: -0.20, dx: 64, dy: 52, scaleTo: 1.08, durationMs: 9500 },
-  { id: 'aqua', color: accent.aqua, opacity: 0.48, size: 0.98, bottom: -0.22, right: -0.22, dx: -70, dy: -48, scaleTo: 1.06, durationMs: 11500 },
-  { id: 'ember', color: accent.ember, opacity: 0.30, size: 0.72, top: 0.24, left: 0.24, dx: 52, dy: -60, scaleTo: 1.05, durationMs: 8500 },
-  { id: 'violet', color: accent.violet, opacity: 0.32, size: 0.70, top: -0.08, right: -0.14, dx: -56, dy: 62, scaleTo: 1.07, durationMs: 10800 },
-  { id: 'aqua-mid', color: accent.aqua, opacity: 0.34, size: 0.66, top: 0.14, left: -0.18, dx: 48, dy: 40, scaleTo: 1.05, durationMs: 12200 },
+  { id: 'volt', color: accent.volt, opacity: 0.55, w: 0.72, h: 0.56, top: -0.18, left: -0.18, dx: 0.28, dy: 0.22, durationMs: 4500 },
+  { id: 'aqua', color: accent.aqua, opacity: 0.48, w: 0.82, h: 0.62, bottom: -0.22, right: -0.20, dx: -0.30, dy: -0.20, durationMs: 5500 },
+  { id: 'ember', color: accent.ember, opacity: 0.29, w: 0.60, h: 0.55, top: 0.24, left: 0.26, dx: 0.22, dy: -0.26, durationMs: 4000 },
+  { id: 'violet', color: accent.violet, opacity: 0.30, w: 0.55, h: 0.50, top: -0.10, right: -0.10, dx: -0.24, dy: 0.26, durationMs: 5250 },
+  { id: 'aqua-low', color: accent.aqua, opacity: 0.29, w: 0.58, h: 0.52, bottom: -0.12, left: -0.08, dx: 0.26, dy: -0.18, durationMs: 3750 },
 ];
 
 function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
   const { width, height } = useWindowDimensions();
-  const base = Math.max(width, height);
-  const targetDim = Math.round(base * spec.size);
-  // Rasterize SVG at <=360px and GPU-scale to targetDim (4x less GPU texture
-  // memory & instant startup on mid-range Android devices like Galaxy A13).
-  const svgDim = Math.min(360, targetDim);
-  const baseScale = targetDim / svgDim;
+  // Approximate the CSS blur with a feathered gradient around the same centre.
+  const w = width * spec.w;
+  const h = height * spec.h;
+  const svgDim = Math.min(360, Math.round(Math.max(w, h)));
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -65,17 +63,18 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
 
   const style = useAnimatedStyle(() => ({
     transform: [
-      { translateX: t.value * spec.dx },
-      { translateY: t.value * spec.dy },
-      { scale: baseScale * (1 + t.value * (spec.scaleTo - 1)) },
+      { translateX: t.value * spec.dx * width },
+      { translateY: t.value * spec.dy * height },
+      { scaleX: (w + 104) / svgDim },
+      { scaleY: (h + 104) / svgDim },
     ],
   }));
 
   const pos: Record<string, number> = {};
-  if (spec.top !== undefined) pos.top = spec.top * height + (targetDim - svgDim) / 2;
-  if (spec.bottom !== undefined) pos.bottom = spec.bottom * height + (targetDim - svgDim) / 2;
-  if (spec.left !== undefined) pos.left = spec.left * width + (targetDim - svgDim) / 2;
-  if (spec.right !== undefined) pos.right = spec.right * width + (targetDim - svgDim) / 2;
+  if (spec.top !== undefined) pos.top = spec.top * height + (h - svgDim) / 2;
+  if (spec.bottom !== undefined) pos.bottom = spec.bottom * height + (h - svgDim) / 2;
+  if (spec.left !== undefined) pos.left = spec.left * width + (w - svgDim) / 2;
+  if (spec.right !== undefined) pos.right = spec.right * width + (w - svgDim) / 2;
 
   const peakOpacity = isDark ? spec.opacity : spec.opacity * 0.65;
   const gradId = `aurora-${spec.id}`;
@@ -128,18 +127,11 @@ export function AuroraBackground() {
           height={height}
           style={StyleSheet.absoluteFill}
         >
-          <Defs>
-            <Pattern id="pulse-grid" width={48} height={48} patternUnits="userSpaceOnUse">
-              <Path
-                d="M 48 0 L 0 0 0 48"
-                fill="none"
-                stroke={accent.aqua}
-                strokeWidth={1}
-                strokeOpacity={isDark ? 0.14 : 0.08}
-              />
-            </Pattern>
-          </Defs>
-          <Rect x={0} y={0} width={width} height={height} fill="url(#pulse-grid)" />
+          <Path
+            d={Array.from({ length: Math.ceil(width / 48) }, (_, i) => 'M' + (i * 48 + 0.5) + ' 0V' + height).join(' ')
+              + ' ' + Array.from({ length: Math.ceil(height / 48) }, (_, i) => 'M0 ' + (i * 48 + 0.5) + 'H' + width).join(' ')}
+            fill="none" stroke={accent.aqua} strokeWidth={1} strokeOpacity={isDark ? 0.072 : 0.08}
+          />
         </Svg>
       </View>
 
@@ -151,9 +143,9 @@ export function AuroraBackground() {
       <LinearGradient
         pointerEvents="none"
         colors={[
-          withAlpha(colors.brick, isDark ? 0.16 : 0.08),
+          withAlpha(accent.volt, isDark ? 0.08 : 0.08),
           'transparent',
-          withAlpha(accent.aqua, isDark ? 0.14 : 0.07),
+          withAlpha(accent.aqua, isDark ? 0.07 : 0.04),
         ]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}

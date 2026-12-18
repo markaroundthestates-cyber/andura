@@ -60,8 +60,8 @@ function fatigueWord(scoreOutOfTen: number): RecoveryState {
 
 // Rendered body box (px). 2:3 aspect matches the 640×960 source renders;
 // 138×207 gives generous right-column width on 360dp phones (Galaxy A13).
-const BOX_W = 138;
-const BOX_H = 207;
+const BOX_W = 150;
+const BOX_H = 225;
 
 export function MuscleBodyMap(): React.JSX.Element | null {
   const { colors } = useTheme();
@@ -151,7 +151,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                     paddingHorizontal: 13,
                     paddingVertical: 5,
                     borderRadius: 999,
-                    backgroundColor: active ? colors.brick : 'transparent',
+                    backgroundColor: active ? accent.volt : 'transparent',
                   }}
                 >
                   <Text

@@ -1,3 +1,4 @@
+import { PulseCard } from '../pulse/PulseCard';
 // ══ FATIGUE STRIP (RN port) — Progres fatigue tile ═══════════════════════
 // RN twin of src/react/components/Progres/FatigueStrip.tsx. getFatigue engine
 // wire + 0-100 → 0-10 display conversion + localizedFatigue label resolution
@@ -29,10 +30,10 @@ export function FatigueStrip(): React.JSX.Element {
   const localized = fatigue ? localizedFatigue(fatigue) : null;
 
   return (
-    <View
+    <PulseCard
       testID="fatigue-strip"
-      className="bg-paper-2 border border-line p-4 mb-4 flex-row items-center"
-      style={{ borderRadius: 14, gap: 16 }}
+      tight
+      style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('progres.fatigue.ariaLabel')}
     >
       <Activity size={24} color={accent.aqua} />
@@ -61,6 +62,6 @@ export function FatigueStrip(): React.JSX.Element {
           </Text>
         )}
       </View>
-    </View>
+    </PulseCard>
   );
 }

@@ -67,8 +67,8 @@ export function ReadinessOrb({ score = 80, label = '', canPR = false }: Readines
       testID="readiness-orb"
       style={{
         position: 'relative',
-        width: 158,
-        height: 158,
+        width: 166,
+        height: 166,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: isEmpty ? 0.78 : 1,
@@ -86,9 +86,10 @@ export function ReadinessOrb({ score = 80, label = '', canPR = false }: Readines
       >
         <Svg width={176} height={176} viewBox="0 0 176 176">
           <Defs>
-            <RadialGradient id="orb-aura" cx="50%" cy="46%" r="50%">
+            <RadialGradient id="orb-aura" cx="50%" cy="50%" r="50%">
               <Stop offset="0%" stopColor={canPR ? colors.olive : colors.aquaInk} stopOpacity={isEmpty ? 0.24 : 0.34} />
-              <Stop offset="55%" stopColor={colors.olive} stopOpacity={isEmpty ? 0.08 : 0.14} />
+              <Stop offset="62%" stopColor={colors.olive} stopOpacity={isEmpty ? 0.08 : 0.12} />
+              <Stop offset="80%" stopColor={colors.aquaInk} stopOpacity={isEmpty ? 0.06 : 0.32} />
               <Stop offset="100%" stopColor={colors.aquaInk} stopOpacity={0} />
             </RadialGradient>
           </Defs>
@@ -96,12 +97,12 @@ export function ReadinessOrb({ score = 80, label = '', canPR = false }: Readines
         </Svg>
       </Animated.View>
 
-      <Ring size={146} stroke={10} pct={pct} gradId="pulse">
+      <Ring size={150} stroke={11} pct={pct} gradId="pulse">
         <View style={{ alignItems: 'center' }}>
           <Text
             testID="readiness-orb-score"
             className="font-display"
-            style={{ fontSize: 50, fontWeight: '700', lineHeight: 54, color: colors.ink }}
+            style={{ fontSize: 50, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 54, color: colors.ink }}
           >
             {isEmpty ? '—' : display}
           </Text>

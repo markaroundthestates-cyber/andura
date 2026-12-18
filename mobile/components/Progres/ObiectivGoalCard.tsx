@@ -23,7 +23,6 @@ import { setPhaseOverride } from '../../../src/util/phaseOverride.js';
 import { SYS } from '../../../src/engine/sys.js';
 import { gotoPath } from '../../lib/nav';
 import { PressScale } from '../Press';
-import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -124,7 +123,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: selected ? colors.brick : colors.line,
-                backgroundColor: selected ? withAlpha(colors.brick, 0.14) : 'rgba(16, 20, 34, 0.76)',
+                backgroundColor: selected ? colors.paper : 'rgba(24, 29, 46, 0.72)',
                 opacity: disabled ? 0.4 : 1,
               }}
             >

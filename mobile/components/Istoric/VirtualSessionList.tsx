@@ -85,7 +85,7 @@ function SessionCard({
         accessibilityRole="button"
         onPress={() => onSelect(originalIdx)}
         style={{
-          backgroundColor: 'rgba(16, 20, 34, 0.76)',
+          backgroundColor: 'rgba(24, 29, 46, 0.72)',
           borderWidth: 1,
           borderColor: dark.line,
           borderRadius: 22,

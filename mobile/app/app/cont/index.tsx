@@ -12,7 +12,9 @@
 // (W6b ports the rest of the cont sub-screens; the rows whose targets are not
 // yet ported still navigate — the leaf routes are placeholders until then.)
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { useReducedMotion } from '../../../lib/useReducedMotion';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Entrance } from '../../../components/motion/Entrance';
@@ -137,6 +139,20 @@ export default function Cont() {
   const streak = getStreakStats().currentStreak;
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
   const setAvatarId = useSettingsStore((s) => s.setAvatar);
+  const reduced = useReducedMotion();
+  const sweep = useSharedValue(0);
+  const [cardWidth, setCardWidth] = useState(0);
+  useEffect(() => {
+    sweep.value = reduced ? 0 : withRepeat(withSequence(
+      withTiming(1, { duration: 2475, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 2025 }),
+      withTiming(0, { duration: 0 }),
+    ), -1);
+  }, [reduced, sweep]);
+  const shine = useAnimatedStyle(() => ({
+    transform: [{ translateX: cardWidth * 0.38 * (3.9 * sweep.value - 1.3) }, { skewX: '-18deg' }],
+  }));
+
   const [pickerOpen, setPickerOpen] = useState(false);
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
   const unseenAnnouncements = getUnseenCount();
@@ -148,14 +164,14 @@ export default function Cont() {
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
       {/* Pulse header — display wordmark (tabs.cont.title). */}
-      <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginBottom: 16 }}>
+      <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginBottom: 16 }}>
         {t('tabs.cont.title')}
       </Text>
 
       {/* Account card — tappable illustrated UserAvatar + aqua halo + pencil badge + Flame streak. */}
       <Entrance delay={0}>
-      <Card style={{ marginBottom: pickerOpen ? 4 : 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
+      <Card style={{ marginBottom: pickerOpen ? 4 : 0 }}>
+        <View onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
           <Pressable
             onPress={() => setPickerOpen((v) => !v)}
             testID="cont-account-initial"
@@ -189,7 +205,7 @@ export default function Cont() {
               testID="cont-account-name"
               className="font-display"
               numberOfLines={1}
-              style={{ fontWeight: '700', color: dark.ink }}
+              style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 16, color: dark.ink }}
             >
               {primaryLine}
             </Text>
@@ -206,6 +222,12 @@ export default function Cont() {
             </Text>
           </View>
         </View>
+        {!reduced && cardWidth > 0 && (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, width: '38%' }, shine]}>
+            <LinearGradient colors={['transparent', 'rgba(255,255,255,0.5)', 'transparent']}
+              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+          </Animated.View>
+        )}
       </Card>
       {pickerOpen && (
         <View style={{ marginBottom: 16 }}>
@@ -261,7 +283,7 @@ export default function Cont() {
                   >
                     <Icon size={20} color={color} />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color }}>{t(row.labelKey)}</Text>
+                  <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Manrope-SemiBold', color }}>{t(row.labelKey)}</Text>
                   {row.unseenBadge && unseenAnnouncements > 0 ? (
                     <View
                       testID="cont-noutati-unseen"

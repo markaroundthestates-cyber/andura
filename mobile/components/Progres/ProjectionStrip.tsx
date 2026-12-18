@@ -1,3 +1,4 @@
+import { PulseCard } from '../pulse/PulseCard';
 // ══ PROJECTION STRIP (RN port) — "Preconizare" forward projection ════════
 // RN twin of src/react/components/Progres/ProjectionStrip.tsx. readNutrition
 // Projection async wire + maintain/empty/projected branches kept verbatim;
@@ -45,10 +46,10 @@ export function ProjectionStrip(): React.JSX.Element | null {
 
   if (proj.direction === 'maintain') {
     return (
-      <View
+      <PulseCard
         testID="projection-strip"
-        className="bg-paper-2 border border-line p-4 mb-4 flex-row items-center"
-        style={{ borderRadius: 22, gap: 16 }}
+        tight
+        style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
         accessibilityLabel={t('bodyComp.projectionStrip.ariaLabel')}
       >
         <TrendingUp size={24} color={dark.brick} />
@@ -63,15 +64,15 @@ export function ProjectionStrip(): React.JSX.Element | null {
             {t('bodyComp.projectionStrip.maintain', { kg: fmtKg(proj.projectedWeightKg) })}
           </Text>
         </View>
-      </View>
+      </PulseCard>
     );
   }
 
   return (
-    <View
+    <PulseCard
       testID="projection-strip"
-      className="bg-paper-2 border border-line p-4 mb-4 flex-row items-center"
-      style={{ borderRadius: 22, gap: 16 }}
+      tight
+      style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('bodyComp.projectionStrip.ariaLabel')}
     >
       <TrendingUp size={24} color={dark.brick} />
@@ -99,6 +100,6 @@ export function ProjectionStrip(): React.JSX.Element | null {
           {t('bodyComp.projectionStrip.disclaimer')}
         </Text>
       </View>
-    </View>
+    </PulseCard>
   );
 }

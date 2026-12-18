@@ -17,6 +17,7 @@ import {
   type RecoveryState,
   type PainCdlEntry,
 } from '../../../src/engine/muscleRecovery.js';
+import { isEnabled } from '../../../src/util/featureFlags.js';
 import { DB } from '../../../src/db.js';
 import { Ring } from '../pulse/Ring';
 import { dark } from '../../lib/tokens';
@@ -52,6 +53,7 @@ function flattenSessionsToLogs(
   sessions: ReadonlyArray<{
     exercises?: ReadonlyArray<{
       exerciseName: string;
+      engineName?: string;
       sets: ReadonlyArray<{ kg: number; reps: number; timestamp: number }>;
     }>;
   }>,
@@ -61,7 +63,10 @@ function flattenSessionsToLogs(
     if (!session.exercises) continue;
     for (const ex of session.exercises) {
       for (const set of ex.sets) {
-        logs.push({ ex: ex.exerciseName, ts: set.timestamp, w: set.kg, reps: set.reps });
+        // Match the PWA: only performed sets count, keyed by canonical name.
+        if (!(Number.isFinite(set.timestamp) && set.timestamp > 0)) continue;
+        if (!(Number.isFinite(set.kg) && set.kg > 0)) continue;
+        logs.push({ ex: ex.engineName ?? ex.exerciseName, ts: set.timestamp, w: set.kg, reps: set.reps });
       }
     }
   }
@@ -89,7 +94,9 @@ export function useMuscleRecoveryGroups(): RecoveryGroup[] {
   return useMemo(() => {
     try {
       const logs = flattenSessionsToLogs(sessionsHistory);
-      const resistanceState = getRecoveryByGroup(logs, readPainCdl());
+      const resistanceState = getRecoveryByGroup(logs, readPainCdl(), undefined, {
+        doseScaling: isEnabled('dp_recovery_dose_v1'),
+      });
       const state = mergeAerobicRecovery(resistanceState, aerobicSessions);
       return Object.entries(state).map(([group, st]) => ({
         group,

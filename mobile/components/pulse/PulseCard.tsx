@@ -4,6 +4,7 @@
 // top-edge glass sheen, and optional volt/aqua corner ambient glow.
 import type { ReactNode } from 'react';
 import { View, StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
+import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { accent, radius, withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
@@ -32,9 +33,9 @@ export function PulseCard({
   accessibilityRole,
 }: PulseCardProps) {
   const { colors, isDark } = useTheme();
-  const cardBg = isDark ? 'rgba(16, 20, 34, 0.76)' : 'rgba(255, 255, 255, 0.86)';
+  const cardBg = isDark ? 'rgba(24, 29, 46, 0.72)' : 'rgba(255, 255, 255, 0.86)';
   const topSheen = isDark
-    ? ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.0)']
+    ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.0)']
     : ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.0)'];
 
   const glowColors: [string, string, string] | null = (() => {
@@ -54,7 +55,7 @@ export function PulseCard({
       ];
     }
     return [
-      withAlpha(colors.brick, isDark ? 0.22 : 0.12),
+      withAlpha(accent.volt, isDark ? 0.22 : 0.12),
       withAlpha(accent.aqua, isDark ? 0.07 : 0.04),
       'transparent',
     ];
@@ -82,7 +83,7 @@ export function PulseCard({
         pointerEvents="none"
         colors={topSheen as [string, string]}
         start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.35 }}
+        end={{ x: 0.5, y: 0.30 }}
         style={StyleSheet.absoluteFill}
       />
       {/* Optional Pulse corner wash (web .pulse-card-glow / .coach-today-gradient twin). */}
@@ -94,6 +95,17 @@ export function PulseCard({
           end={{ x: 0.15, y: 0.85 }}
           style={StyleSheet.absoluteFill}
         />
+      )}
+      {glow === 'volt' && (
+        <Svg pointerEvents="none" width={180} height={180} style={{ position: 'absolute', top: -50, right: -50 }}>
+          <Defs>
+            <RadialGradient id="coach-wash">
+              <Stop offset="0" stopColor={accent.volt} stopOpacity={0.26} />
+              <Stop offset="1" stopColor={accent.volt} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={90} cy={90} r={90} fill="url(#coach-wash)" />
+        </Svg>
       )}
       {children}
     </View>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // ══ ISTORIC — Tab 3 of 4 (RN port) ════════════════════════════════════════
 // RN twin of src/react/routes/screens/istoric/Istoric.tsx. Landing for the
 // history tab: streak/sessions/records stat trio (accent-tinted, count-up),
@@ -13,7 +14,7 @@
 // (weekdays.relativeShort + months.short), format "<Weekday> · <DD> <mon>".
 
 import { ScrollView, View, Text, Pressable } from 'react-native';
-import Animated, { FadeInUp, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { History, Flame, Trophy, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
@@ -22,7 +23,6 @@ import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
-import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
 import { gotoPath } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
@@ -47,17 +47,21 @@ export default function Istoric() {
   const sorted = [...sessionsHistory].sort((a, b) => b.ts - a.ts);
   const stats = getStreakStats();
   const prHistory = getPRHistoryAll();
+  const [tab, setTab] = useState<'sessions' | 'records'>('sessions');
+  const [expanded, setExpanded] = useState(false);
+  const count = tab === 'sessions' ? sorted.length : prHistory.length;
+  const preview = 3;
 
   return (
     <ScrollView
       testID="istoric-home"
       style={{ flex: 1, backgroundColor: 'transparent' }}
-      contentContainerStyle={{ padding: 24 }}
+      contentContainerStyle={{ padding: 22 }}
     >
       <Animated.Text
         entering={FadeInUp.duration(420)}
         className="font-display"
-        style={{ fontSize: 30, fontWeight: '700', color: dark.ink, marginBottom: 16 }}
+        style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginBottom: 16 }}
       >
         {t('tabs.istoric.title')}
       </Animated.Text>
@@ -77,8 +81,28 @@ export default function Istoric() {
         <RatingsStrip90Day />
       </Animated.View>
 
-      {/* PR Wall preview — "see all" → pr-wall standalone screen. */}
-      {prHistory.length > 0 && (
+      <View role="tablist" style={{ flexDirection: 'row', backgroundColor: dark.paper2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
+        {(['sessions', 'records'] as const).map((key) => (
+          <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
+            onPress={() => {
+              if (key !== tab) setExpanded(false);
+              setTab(key);
+            }}
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 24, backgroundColor: tab === key ? accent.aqua : 'transparent' }}>
+            <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 12, color: tab === key ? dark.onAccent : dark.ink2 }}>
+              {t(key === 'sessions' ? 'istoric.landing.segSessions' : 'istoric.landing.segRecords')}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'records' && prHistory.length === 0 && (
+        <PulseCard style={{ padding: 24 }}>
+          <Text style={{ color: dark.ink, fontFamily: 'SpaceGrotesk-Bold' }}>{t('istoric.prWallScreen.emptyTitle')}</Text>
+          <Text style={{ color: dark.ink2 }}>{t('istoric.prWallScreen.emptyBody')}</Text>
+        </PulseCard>
+      )}
+      {tab === 'records' && prHistory.length > 0 && (
         <Animated.View entering={FadeInUp.duration(460).delay(460)} testID="istoric-pr-wall" style={{ marginBottom: 24 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -97,22 +121,22 @@ export default function Istoric() {
                 paddingVertical: 2,
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: dark.brickDark }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: accent.aqua }}>
                 {t('istoric.landing.seeAll')}
               </Text>
             </Pressable>
           </View>
           <View style={{ gap: 8 }}>
-            {prHistory.map((pr, idx) => (
+            {(expanded ? prHistory : prHistory.slice(0, preview)).map((pr, idx) => (
               <Animated.View
                 key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}
-                entering={FadeInUp.duration(360).delay(500 + idx * 50)}
+                entering={FadeInUp.duration(360).delay(Math.min(idx, 3) * 50)}
                 testID={`pr-row-${idx}`}
                 style={{
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  backgroundColor: dark.paper2,
+                  backgroundColor: 'rgba(24, 29, 46, 0.72)',
                   borderWidth: 1,
                   borderColor: dark.line,
                   borderRadius: 22,
@@ -129,11 +153,7 @@ export default function Istoric() {
         </Animated.View>
       )}
 
-      <Animated.View entering={FadeIn.duration(420).delay(560)} style={{ marginBottom: 12 }}>
-        <Kicker>{t('istoric.landing.sessionsHeading')}</Kicker>
-      </Animated.View>
-
-      {sorted.length === 0 ? (
+      {tab === 'sessions' && (sorted.length === 0 ? (
         <Animated.View entering={FadeInUp.duration(460).delay(600)} testID="istoric-empty" style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
           <View
             style={{
@@ -157,11 +177,19 @@ export default function Istoric() {
         </Animated.View>
       ) : (
         <VirtualSessionList
-          sorted={sorted}
+          sorted={expanded ? sorted : sorted.slice(0, preview)}
           sessionsHistory={sessionsHistory}
           formatDate={formatDate}
           onSelect={(originalIdx) => router.push(`/app/istoric/${originalIdx}` as never)}
         />
+      ))}
+      {count > preview && (
+        <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
+          style={{ padding: 16, alignItems: 'center' }}>
+          <Text style={{ fontFamily: 'Manrope-SemiBold', color: accent.aqua }}>
+            {expanded ? t('istoric.landing.showLess') : t('istoric.landing.showAllCount', { n: count })}
+          </Text>
+        </Pressable>
       )}
     </ScrollView>
   );
@@ -191,6 +219,7 @@ function HistStat({
   return (
     <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
       <PulseCard
+        tight
         glow={glow}
         style={{
           paddingHorizontal: 8,
@@ -199,7 +228,7 @@ function HistStat({
         }}
       >
         <Icon size={18} color={color} />
-        <Text testID={testId} className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginTop: 6 }}>
+        <Text testID={testId} className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginTop: 6 }}>
           {display}
         </Text>
         <Text style={{ fontSize: 11, color: dark.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
