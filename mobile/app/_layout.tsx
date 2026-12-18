@@ -13,7 +13,7 @@ import '../lib/nativePolyfills';
 import '../global.css';
 
 import { useEffect } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState, InteractionManager, type AppStateStatus } from 'react-native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -39,9 +39,12 @@ export default function RootLayout() {
   // (migrations, tier rotation, storeSync push subs, liveSync pull, session
   // rehydration & cloud backup restore for returning authenticated users).
   useEffect(() => {
-    runLaunchUpdateCheck();
-    void runReactBoot();
-    void syncHealthConnect({ requestIfMissing: false });
+    const task = InteractionManager.runAfterInteractions(() => {
+      runLaunchUpdateCheck();
+      void runReactBoot();
+      void syncHealthConnect({ requestIfMissing: false });
+    });
+    return () => task.cancel();
   }, []);
 
   // Native foreground/background bridge for liveSync (replaces browser

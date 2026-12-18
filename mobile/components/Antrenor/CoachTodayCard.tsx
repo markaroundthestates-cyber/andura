@@ -141,21 +141,23 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     goto('schedule-override');
   };
 
+  const minLow = Math.max(15, duration - 10);
+  const minHigh = duration + 10;
   const metaRow = (
-    <View style={{ flexDirection: 'row', gap: 14, marginTop: 14, flexWrap: 'wrap' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'flex-start' }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Clock size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 14, color: dark.ink2 }}>{t('coachToday.durationLabel', { min: duration })}</Text>
+        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>{`${minLow}-${minHigh} min`}</Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Layers size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 14, color: dark.ink2 }}>
+        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>
           {t(exerciseCount === 1 ? 'coachToday.exercisesCount_one' : 'coachToday.exercisesCount_other', { n: exerciseCount })}
         </Text>
       </View>
-      <View testID="coach-today-intensity" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View testID="coach-today-intensity" style={{ flex: 1.15, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Dumbbell size={14} color={dark.ink2} />
-        <Text style={{ fontSize: 14, color: dark.ink2 }}>{intensityLabel}</Text>
+        <Text style={{ fontSize: 13, color: dark.ink2, flexShrink: 1 }}>{intensityLabel}</Text>
       </View>
     </View>
   );
@@ -173,7 +175,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       <Text
         testID="coach-today-quote"
         className="font-serif"
-        style={{ fontStyle: 'italic', marginTop: 8, lineHeight: 21, fontSize: 14, color: accent.volt }}
+        style={{ fontStyle: 'italic', marginTop: 8, lineHeight: 21, fontSize: 14, color: accent.aqua }}
       >
         {`“${coachQuote}”`}
       </Text>
@@ -198,7 +200,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       {metaRow}
       {coachWhyLine && (
         <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
-          <Sparkles size={16} color={accent.volt} style={{ marginTop: 2 }} />
+          <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: dark.ink2 }}>{coachWhyLine}</Text>
         </View>
       )}

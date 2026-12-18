@@ -44,7 +44,11 @@ const BLOBS: readonly BlobSpec[] = [
 function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
   const { width, height } = useWindowDimensions();
   const base = Math.max(width, height);
-  const dim = Math.round(base * spec.size);
+  const targetDim = Math.round(base * spec.size);
+  // Rasterize SVG at <=360px and GPU-scale to targetDim (4x less GPU texture
+  // memory & instant startup on mid-range Android devices like Galaxy A13).
+  const svgDim = Math.min(360, targetDim);
+  const baseScale = targetDim / svgDim;
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -63,15 +67,15 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
     transform: [
       { translateX: t.value * spec.dx },
       { translateY: t.value * spec.dy },
-      { scale: 1 + t.value * (spec.scaleTo - 1) },
+      { scale: baseScale * (1 + t.value * (spec.scaleTo - 1)) },
     ],
   }));
 
   const pos: Record<string, number> = {};
-  if (spec.top !== undefined) pos.top = spec.top * height;
-  if (spec.bottom !== undefined) pos.bottom = spec.bottom * height;
-  if (spec.left !== undefined) pos.left = spec.left * width;
-  if (spec.right !== undefined) pos.right = spec.right * width;
+  if (spec.top !== undefined) pos.top = spec.top * height + (targetDim - svgDim) / 2;
+  if (spec.bottom !== undefined) pos.bottom = spec.bottom * height + (targetDim - svgDim) / 2;
+  if (spec.left !== undefined) pos.left = spec.left * width + (targetDim - svgDim) / 2;
+  if (spec.right !== undefined) pos.right = spec.right * width + (targetDim - svgDim) / 2;
 
   const peakOpacity = isDark ? spec.opacity : spec.opacity * 0.65;
   const gradId = `aurora-${spec.id}`;
@@ -79,9 +83,11 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
   return (
     <Animated.View
       pointerEvents="none"
-      style={[{ position: 'absolute', width: dim, height: dim, ...pos }, style]}
+      renderToHardwareTextureAndroid
+      shouldRasterizeIOS
+      style={[{ position: 'absolute', width: svgDim, height: svgDim, ...pos }, style]}
     >
-      <Svg width={dim} height={dim} viewBox="0 0 200 200">
+      <Svg width={svgDim} height={svgDim} viewBox="0 0 200 200">
         <Defs>
           <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
             <Stop offset="0%" stopColor={spec.color} stopOpacity={peakOpacity} />
@@ -109,26 +115,33 @@ export function AuroraBackground() {
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, overflow: 'hidden' }]}
     >
-      {/* Signature 48x48px aqua grid texture (PWA .t-grid twin). */}
-      <Svg
+      {/* Signature 48x48px aqua grid texture (PWA .t-grid twin), GPU-cached once. */}
+      <View
         pointerEvents="none"
-        width={width}
-        height={height}
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
         style={StyleSheet.absoluteFill}
       >
-        <Defs>
-          <Pattern id="pulse-grid" width={48} height={48} patternUnits="userSpaceOnUse">
-            <Path
-              d="M 48 0 L 0 0 0 48"
-              fill="none"
-              stroke={accent.aqua}
-              strokeWidth={1}
-              strokeOpacity={isDark ? 0.14 : 0.08}
-            />
-          </Pattern>
-        </Defs>
-        <Rect x={0} y={0} width={width} height={height} fill="url(#pulse-grid)" />
-      </Svg>
+        <Svg
+          pointerEvents="none"
+          width={width}
+          height={height}
+          style={StyleSheet.absoluteFill}
+        >
+          <Defs>
+            <Pattern id="pulse-grid" width={48} height={48} patternUnits="userSpaceOnUse">
+              <Path
+                d="M 48 0 L 0 0 0 48"
+                fill="none"
+                stroke={accent.aqua}
+                strokeWidth={1}
+                strokeOpacity={isDark ? 0.14 : 0.08}
+              />
+            </Pattern>
+          </Defs>
+          <Rect x={0} y={0} width={width} height={height} fill="url(#pulse-grid)" />
+        </Svg>
+      </View>
 
       {BLOBS.map((spec) => (
         <Blob key={spec.id} spec={spec} reduced={reduced} isDark={isDark} />

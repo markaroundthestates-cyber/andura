@@ -10,15 +10,17 @@
 // flow as URL params (router.push({ pathname, params })). EnergyCause /
 // WorkoutPreview read them via useLocalSearchParams (same field names).
 
+import { useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ArrowRight, Check } from 'lucide-react-native';
 import { gotoPath, goBack } from '../../../lib/nav';
 import { PressScale } from '../../../components/Press';
 import { useEntrance } from '../../../lib/motion';
 import { SubHeader } from '../../../components/SubHeader';
 import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import { saveReadiness } from '../../../../src/engine/readiness.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { dark, varColor, withAlpha } from '../../../lib/tokens';
@@ -67,19 +69,23 @@ function EnergyRow({
 export default function EnergyCheck(): React.JSX.Element {
   const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
   const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
+  const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
+  const [selected, setSelected] = useState<EnergyOption | null>(null);
 
-  function handleSelect(option: EnergyOption): void {
-    saveReadiness(option.readiness);
-    const params = { energyLevel: option.level, intensityMod: option.intensity };
-    if (option.intensity === 'minus') {
+  function handleContinue(): void {
+    if (!selected) return;
+    saveReadiness(selected.readiness);
+    setSessionEnergy({ energyLevel: selected.level, intensityMod: selected.intensity });
+    const params = { energyLevel: selected.level, intensityMod: selected.intensity };
+    if (selected.intensity === 'minus') {
       router.push({ pathname: gotoPath('energy-cause') as never, params });
     } else {
-      router.push({ pathname: gotoPath('workout-preview') as never, params });
+      router.navigate(gotoPath('antrenor') as never);
     }
   }
 
   return (
-    <View className="bg-paper" style={{ flex: 1 }} testID="energy-check">
+    <View style={{ flex: 1, backgroundColor: 'transparent' }} testID="energy-check">
       <SubHeader
         title={t('energyCheck.subHeaderTitle')}
         onBack={goBack}
@@ -143,9 +149,19 @@ export default function EnergyCheck(): React.JSX.Element {
         <View style={{ gap: 12 }}>
           {ENERGY_OPTIONS.map((opt, i) => {
             const dotColor = varColor(opt.color);
+            const isPicked = selected?.level === opt.level;
             return (
-              <EnergyRow key={opt.level} index={i} onPress={() => handleSelect(opt)}>
-                <PulseCard style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 }}>
+              <EnergyRow key={opt.level} index={i} onPress={() => setSelected(opt)}>
+                <PulseCard
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 16,
+                    padding: 16,
+                    borderColor: isPicked ? dotColor : dark.line,
+                    backgroundColor: isPicked ? withAlpha(dotColor, 0.14) : undefined,
+                  }}
+                >
                   <View
                     style={{
                       width: 16,
@@ -164,11 +180,21 @@ export default function EnergyCheck(): React.JSX.Element {
                     </Text>
                     <Text style={{ fontSize: 14, color: dark.ink2 }}>{t(opt.hintKey)}</Text>
                   </View>
-                  <ChevronRight size={18} color={dark.ink3} />
+                  {isPicked && <Check size={18} color={dotColor} />}
                 </PulseCard>
               </EnergyRow>
             );
           })}
+        </View>
+
+        <View style={{ marginTop: 24 }}>
+          <PulseButton
+            testID="energy-check-continue"
+            label={t('common.continue')}
+            disabled={selected === null}
+            onPress={handleContinue}
+            trailingIcon={<ArrowRight size={16} color={dark.onAccent} />}
+          />
         </View>
       </ScrollView>
     </View>

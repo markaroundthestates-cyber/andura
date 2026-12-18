@@ -96,10 +96,11 @@ export function ObiectivCard(): React.JSX.Element {
             placeholderTextColor={dark.ink3}
             className="font-mono text-ink"
             style={{
-              width: 80,
+              width: 84,
               paddingHorizontal: 10,
               paddingVertical: 6,
               textAlign: 'right',
+              backgroundColor: 'rgba(9, 11, 19, 0.72)',
               borderWidth: 1,
               borderColor: dark.lineStrong,
               borderRadius: 14,

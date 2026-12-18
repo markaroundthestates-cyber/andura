@@ -266,7 +266,7 @@ export function CalendarHeatmap() {
                     borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: isFuture ? 'transparent' : dark.paper,
+                    backgroundColor: isFuture ? 'transparent' : 'rgba(255, 255, 255, 0.045)',
                     borderWidth: isToday ? 2 : 0,
                     borderColor: isToday ? dark.brick : 'transparent',
                   }}
@@ -295,7 +295,7 @@ export function CalendarHeatmap() {
                         <View testID={`cal-aerobic-${cell.day}`} style={glowDot(accent.violet, true)} />
                       )}
                     </View>
-                  ) : !isFuture ? (
+                  ) : !isFuture && !isToday ? (
                     <View
                       accessibilityElementsHidden
                       style={{

@@ -346,6 +346,9 @@ export async function runPostAuthSync(): Promise<void> {
       } catch (err) {
         logger.warn('[Sync] wv2 store hydrate failed:', err);
       }
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('andura:synced'));
+      }
       // Mirror THIS device's recent debug slice up (debug_recent_sync_v1) so the
       // last-3-session debug you ALREADY have syncs cross-device immediately after
       // login — without waiting for the next workout to fire a debug event. Runs

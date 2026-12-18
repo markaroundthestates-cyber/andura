@@ -90,6 +90,9 @@ export async function livePullNow(reason: string): Promise<void> {
   try {
     await syncFromFirebase();
     await hydrateStoresFromCloud();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('andura:synced'));
+    }
     // sync_push_retry_v1 — then send what this device wrote but never landed (a
     // session finished on a dead signal stayed local for over an hour).
     if (isEnabled('sync_push_retry_v1')) {

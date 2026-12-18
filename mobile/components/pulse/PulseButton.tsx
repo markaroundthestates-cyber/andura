@@ -94,7 +94,11 @@ export function PulseButton({
     >
       <View style={{ borderRadius: 999, overflow: 'hidden' }}>
         <LinearGradient
-          colors={[colors.brick, colors.accent.aqua]}
+          colors={
+            colors.brick === '#9fd84a'
+              ? ['#c8f582', '#9fd84a', '#6dd8b8']
+              : [colors.brick, colors.accent.aqua]
+          }
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{

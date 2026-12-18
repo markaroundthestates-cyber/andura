@@ -14,7 +14,7 @@
 
 import { useEffect } from 'react';
 import { View, Text } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -22,7 +22,6 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useCountUp } from '../../lib/useCountUp';
@@ -44,95 +43,65 @@ export function ReadinessOrb({ score = 80, label = '', canPR = false }: Readines
   const display = useCountUp(isEmpty ? 0 : score);
   const pct = isEmpty ? 0 : Math.min(100, Math.max(0, score));
 
-  const spin = useSharedValue(0);
-  const spinRev = useSharedValue(0);
-  const breath = useSharedValue(0.45);
+  const breath = useSharedValue(0.65);
 
   useEffect(() => {
     if (reduced) {
-      spin.value = 0;
-      spinRev.value = 0;
-      breath.value = 0.7;
+      breath.value = 0.8;
       return;
     }
-    spin.value = withRepeat(withTiming(1, { duration: 8000, easing: Easing.linear }), -1, false);
-    spinRev.value = withRepeat(withTiming(1, { duration: 11000, easing: Easing.linear }), -1, false);
     breath.value = withRepeat(
-      withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }),
+      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
       -1,
       true,
     );
-  }, [reduced, spin, spinRev, breath]);
+  }, [reduced, breath]);
 
   const auraStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spin.value * 360}deg` }],
+    opacity: breath.value,
+    transform: [{ scale: 0.96 + breath.value * 0.06 }],
   }));
-  const aura2Style = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${spinRev.value * -360}deg` }],
-  }));
-  const coreStyle = useAnimatedStyle(() => ({ opacity: breath.value }));
 
   return (
     <View
       testID="readiness-orb"
       style={{
         position: 'relative',
-        width: 168,
-        height: 168,
+        width: 158,
+        height: 158,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: isEmpty ? 0.7 : 1,
+        opacity: isEmpty ? 0.78 : 1,
       }}
     >
-      {/* Decorative living layers (no a11y role). */}
+      {/* Smooth feathered SVG radial aura (no hard concentric disc edges — PWA 1:1). */}
       <Animated.View
         pointerEvents="none"
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
         style={[
-          { position: 'absolute', width: 182, height: 182, borderRadius: 91, opacity: 0.55 },
+          { position: 'absolute', width: 176, height: 176 },
           auraStyle,
         ]}
       >
-        <LinearGradient
-          colors={['transparent', withAlpha(colors.aquaInk, 0.45), 'transparent']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1, borderRadius: 91 }}
-        />
+        <Svg width={176} height={176} viewBox="0 0 176 176">
+          <Defs>
+            <RadialGradient id="orb-aura" cx="50%" cy="46%" r="50%">
+              <Stop offset="0%" stopColor={canPR ? colors.olive : colors.aquaInk} stopOpacity={isEmpty ? 0.24 : 0.34} />
+              <Stop offset="55%" stopColor={colors.olive} stopOpacity={isEmpty ? 0.08 : 0.14} />
+              <Stop offset="100%" stopColor={colors.aquaInk} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle cx={88} cy={88} r={88} fill="url(#orb-aura)" />
+        </Svg>
       </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          { position: 'absolute', width: 160, height: 160, borderRadius: 80, opacity: 0.4 },
-          aura2Style,
-        ]}
-      >
-        <LinearGradient
-          colors={['transparent', withAlpha(colors.olive, 0.4), 'transparent']}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={{ flex: 1, borderRadius: 80 }}
-        />
-      </Animated.View>
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: 'absolute',
-            width: 118,
-            height: 118,
-            borderRadius: 59,
-            backgroundColor: withAlpha(colors.aquaInk, 0.24),
-          },
-          coreStyle,
-        ]}
-      />
 
-      <Ring size={150} stroke={11} pct={pct} gradId="pulse">
+      <Ring size={146} stroke={10} pct={pct} gradId="pulse">
         <View style={{ alignItems: 'center' }}>
           <Text
             testID="readiness-orb-score"
             className="font-display"
-            style={{ fontSize: 52, fontWeight: '700', lineHeight: 56, color: colors.ink }}
+            style={{ fontSize: 50, fontWeight: '700', lineHeight: 54, color: colors.ink }}
           >
             {isEmpty ? '—' : display}
           </Text>

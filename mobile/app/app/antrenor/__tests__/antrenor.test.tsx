@@ -8,7 +8,7 @@
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
   usePathname: () => '/app/antrenor',
   useLocalSearchParams: () => ({}),
   // The aerobic dashboard renders AerobicCoach → W4's TDEEStrip, which bumps a
@@ -25,6 +25,7 @@ jest.mock('expo-router', () => ({
 
 import { router } from 'expo-router';
 const pushMock = router.push as jest.Mock;
+const navigateMock = router.navigate as jest.Mock;
 
 import Antrenor from '../index';
 import EnergyCheck from '../energy-check';
@@ -108,19 +109,24 @@ describe('EnergyCheck (W3a)', () => {
     expect(screen.getByTestId('time-chip-nolimit')).toBeTruthy();
   });
 
-  it('routes a "minus" pick to energy-cause and a "normal" pick to workout-preview', () => {
+  it('routes a "minus" pick to energy-cause and a "normal" pick back to antrenor (#69)', () => {
     render(<EnergyCheck />);
-    // "Obosit" (tired) → intensity minus → energy-cause.
+    // "Obosit" (tired) → select + Continue → intensity minus → energy-cause.
     fireEvent.press(screen.getByText(t('energyCheck.levels.tired')));
+    fireEvent.press(screen.getByTestId('energy-check-continue'));
     expect(pushMock).toHaveBeenCalledWith(
       expect.objectContaining({ pathname: '/app/antrenor/energy-cause' }),
     );
     pushMock.mockClear();
-    // "Bine" (good) → intensity normal → workout-preview.
+    navigateMock.mockClear();
+    // "Bine" (good) → select + Continue → intensity normal → returns to antrenor hub.
     fireEvent.press(screen.getByText(t('energyCheck.levels.good')));
-    expect(pushMock).toHaveBeenCalledWith(
-      expect.objectContaining({ pathname: '/app/antrenor/workout-preview' }),
-    );
+    fireEvent.press(screen.getByTestId('energy-check-continue'));
+    expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
+    expect(useWorkoutStore.getState().sessionEnergy).toEqual({
+      energyLevel: 'bine',
+      intensityMod: 'normal',
+    });
   });
 
   it('toggles a time-budget chip into the store', () => {

@@ -12,8 +12,9 @@
 // + <View>; the persona-N CSS wrapper class is dropped (the persona scaling was
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
-import { useEffect, useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, View, Text, Pressable, InteractionManager } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
@@ -47,6 +48,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 
 const FOURTEEN_DAYS_MS = 14 * 86400000;
+let _cachedCoach: CoachTodayOutput | null = null;
 
 function formatHeaderDate(now: Date): string {
   if (Number.isNaN(now.getTime())) return '—';
@@ -66,6 +68,7 @@ export default function Antrenor(): React.JSX.Element {
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const pausedSnapshot = useWorkoutStore((s) => s.pausedSnapshot);
   const lastSession = useWorkoutStore((s) => s.lastSession);
+  const sessionsHistoryLen = useWorkoutStore((s) => s.sessionsHistory.length);
   const prHit = useWorkoutStore((s) => s.prHit);
   const resumeSession = useWorkoutStore((s) => s.resumeSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
@@ -78,25 +81,64 @@ export default function Antrenor(): React.JSX.Element {
   const scheduleEditMode = useScheduleStore((s) => s.editMode);
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
 
-  const [coach, setCoach] = useState<CoachTodayOutput | null>(null);
+  const [coach, setCoach] = useState<CoachTodayOutput | null>(() => _cachedCoach);
   const [coachError, setCoachError] = useState<boolean>(false);
-  useEffect(() => {
-    if (scheduleEditMode) return;
+  const [readinessTick, setReadinessTick] = useState<number>(0);
+
+  const refreshCoach = useCallback(() => {
+    if (scheduleEditMode) return () => {};
     let cancelled = false;
-    getCoachToday()
-      .then((c) => {
-        if (!cancelled) setCoach(c);
-      })
-      .catch(() => {
-        if (!cancelled) setCoachError(true);
-      });
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      getCoachToday()
+        .then((c) => {
+          if (!cancelled) {
+            _cachedCoach = c;
+            setCoach(c);
+            setCoachError(false);
+            setReadinessTick((n) => n + 1);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCoachError(true);
+        });
+    });
     return () => {
       cancelled = true;
+      task.cancel();
     };
-  }, [scheduleDays, scheduleEditMode]);
+  }, [scheduleEditMode]);
+
+  useEffect(() => refreshCoach(), [refreshCoach, scheduleDays, sessionsHistoryLen]);
+
+  // Re-evaluate readiness + plan whenever Antrenor regains focus (e.g. returning
+  // from energy-check) so ReadinessOrb updates immediately.
+  useFocusEffect(
+    useCallback(() => {
+      setReadinessTick((n) => n + 1);
+      return refreshCoach();
+    }, [refreshCoach]),
+  );
+
+  // Re-evaluate when background Firebase cloud sync finishes pulling `readiness`
+  // or `logs` into DB (fixes cold-boot race where Antrenor mounted before sync).
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onSynced = (): void => {
+      setReadinessTick((n) => n + 1);
+      refreshCoach();
+    };
+    window.addEventListener('andura:synced', onSynced);
+    return () => {
+      window.removeEventListener('andura:synced', onSynced);
+    };
+  }, [refreshCoach]);
 
   const readiness = coach?.readiness ?? null;
+  // readinessTick guarantees fresh DB.get('readiness') read after focus / cloud sync.
+  void readinessTick;
   const energyCheckDoneToday = getTodayReadiness() != null;
+  const hasTrainedBefore = sessionsHistoryLen > 0;
 
   const enterHeader = useEntrance(0);
   const enterHero = useEntrance(1);
@@ -119,7 +161,7 @@ export default function Antrenor(): React.JSX.Element {
         : schedContext === 'workout';
 
   const handleStart = (): void => {
-    goto('energy-check');
+    goto(energyCheckDoneToday ? 'workout-preview' : 'energy-check');
   };
 
   const handleReactivateStart = (): void => {
@@ -267,7 +309,7 @@ export default function Antrenor(): React.JSX.Element {
                 className="font-serif"
                 style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 6 }}
               >
-                {t('antrenor.readinessEmpty')}
+                {t(hasTrainedBefore ? 'antrenor.readinessEmptyReturning' : 'antrenor.readinessEmpty')}
               </Text>
             )}
             {!energyCheckDoneToday && (
