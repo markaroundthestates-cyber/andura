@@ -123,7 +123,7 @@ describe('Auth', () => {
       fireEvent.press(screen.getByTestId('auth-google'));
     });
     await waitFor(() =>
-      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token'),
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', { skipNonceCheck: true }),
     );
     expect(useAppStore.getState().isAuthenticated).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
@@ -151,7 +151,7 @@ describe('Auth', () => {
       fireEvent.press(screen.getByTestId('auth-google'));
     });
     await waitFor(() =>
-      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token'),
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', { skipNonceCheck: true }),
     );
   });
 });

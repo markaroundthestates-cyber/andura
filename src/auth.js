@@ -271,15 +271,18 @@ export function buildGoogleSignInUrl(googleClientId, continueUrl) {
  * Auth credentials via the `accounts:signInWithIdp` REST endpoint.
  *
  * @param {string} googleIdToken
+ * @param {{ skipNonceCheck?: boolean }} [opts]
  * @returns {Promise<{ ok: boolean, uid?: string, error?: string }>}
  */
-export async function signInWithGoogleIdToken(googleIdToken) {
+export async function signInWithGoogleIdToken(googleIdToken, opts) {
   if (!googleIdToken) return { ok: false, error: 'missing_id_token' };
-  let pending = null;
-  try { pending = JSON.parse(_getItem(GOOGLE_NONCE_KEY) || 'null'); } catch {}
-  _removeItem(GOOGLE_NONCE_KEY); // one use, pass or fail
-  if (!pending || !(pending.exp > Date.now()) || _idTokenNonce(googleIdToken) !== pending.nonce) {
-    return { ok: false, error: 'google_nonce_mismatch' };
+  if (!opts?.skipNonceCheck) {
+    let pending = null;
+    try { pending = JSON.parse(_getItem(GOOGLE_NONCE_KEY) || 'null'); } catch {}
+    _removeItem(GOOGLE_NONCE_KEY); // one use, pass or fail
+    if (!pending || !(pending.exp > Date.now()) || _idTokenNonce(googleIdToken) !== pending.nonce) {
+      return { ok: false, error: 'google_nonce_mismatch' };
+    }
   }
   const url = `${AUTH_BASE}/accounts:signInWithIdp?key=${FIREBASE_API_KEY}`;
   try {
@@ -288,7 +291,9 @@ export async function signInWithGoogleIdToken(googleIdToken) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         postBody: `id_token=${encodeURIComponent(googleIdToken)}&providerId=google.com`,
-        requestUri: _origin(),
+        requestUri: typeof window !== 'undefined' && window.location && window.location.origin
+          ? window.location.origin
+          : 'https://andura.app',
         returnIdpCredential: true,
         returnSecureToken: true,
       }),

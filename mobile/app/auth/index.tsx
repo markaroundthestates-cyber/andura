@@ -78,7 +78,7 @@ export default function Auth(): React.JSX.Element {
       return;
     }
 
-    const fbRes = await signInWithGoogleIdToken(nativeRes.idToken);
+    const fbRes = await signInWithGoogleIdToken(nativeRes.idToken, { skipNonceCheck: true });
     if (!fbRes.ok) {
       setSigningIn(false);
       setError(fbRes.error || 'google_verify_failed');
@@ -213,7 +213,9 @@ export default function Auth(): React.JSX.Element {
               className="text-brick-dark"
               style={{ marginTop: 12, fontSize: 14, textAlign: 'center' }}
             >
-              {showVerifyError ? t('auth.errorVerify') : t('auth.errorGeneric')}
+              {showVerifyError
+                ? t('auth.errorVerify')
+                : `Google sign-in failed (${error}). Please try again.`}
             </Text>
           )}
 
