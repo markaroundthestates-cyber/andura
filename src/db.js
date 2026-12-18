@@ -13,8 +13,28 @@ import { captureException } from './util/sentry.js';
  * MED-CODE-22 (code review v2 chat 5) — prior version silently crashed the React
  * tree on quota exhaustion. Sentry capture wired pentru production observability.
  */
+// Parsed values for READ-ONLY hot readers (DB.getShared), keyed on the exact stored
+// string: any write stores a new string, so the next read re-parses.
+const _shared = new Map();
+
 export const DB = {
   get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } },
+  /**
+   * Like get, but the parsed value is SHARED and reused while the stored string is
+   * unchanged. READ-ONLY: never mutate the result or pass it to code that might.
+   * Perf (2026-12-18, A13): one plan re-parsed the ~0.5 MB log 7x per day composed.
+   */
+  getShared: k => {
+    try {
+      const raw = localStorage.getItem(k);
+      if (!raw) return null;
+      const hit = _shared.get(k);
+      if (hit && hit.raw === raw) return hit.val;
+      const val = JSON.parse(raw);
+      _shared.set(k, { raw, val });
+      return val;
+    } catch { return null }
+  },
   set: (k, v) => {
     try {
       localStorage.setItem(k, JSON.stringify(v));

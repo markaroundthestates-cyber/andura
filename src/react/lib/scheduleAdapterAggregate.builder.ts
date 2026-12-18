@@ -190,7 +190,7 @@ export { estimateBfFraction } from './bodyComp';
  */
 function distinctLoggedExerciseNames(): string[] {
   const logs =
-    (DB.get('logs') as Array<{ ex?: string; w?: number }> | null) ?? [];
+    ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ ex?: string; w?: number }> | null) ?? [];
   const names = new Set<string>();
   for (const l of logs) {
     if (l && typeof l.ex === 'string' && l.ex && l.w) names.add(l.ex);
@@ -249,7 +249,7 @@ function loggedSetsForWeakness(): { lifetime: LogRow[]; recent: LogRow[] } {
 export function readStrongPerformanceSignal(now: number): { strong: boolean } | null {
   if (!isEnabled('dp_energy_perf_aware_v1')) return null;
   try {
-    const logs = (DB.get('logs') as Array<{ ts?: number; rpe?: number }> | null) ?? [];
+    const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ ts?: number; rpe?: number }> | null) ?? [];
     const prs = (DB.get('pr-records') as Array<{ ts?: number }> | null) ?? [];
     return detectStrongPerformance(logs, prs, now);
   } catch {

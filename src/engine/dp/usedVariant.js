@@ -51,7 +51,7 @@ export function usedVariantTwins(name) {
 
 /** Distinct session days per logged name in the window. @returns {Map<string, number>} */
 export function recentSessionsByName() {
-  const logs = /** @type {Array<{ex?: string, ts?: number, date?: string}>|null} */ (DB.get('logs'));
+  const logs = /** @type {Array<{ex?: string, ts?: number, date?: string}>|null} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs'));
   /** @type {Map<string, Set<string>>} */
   const days = new Map();
   if (!Array.isArray(logs) || !logs.length) return new Map();

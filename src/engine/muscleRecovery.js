@@ -97,36 +97,56 @@ function _median(arr) {
 }
 
 /**
- * For one muscle head, derive { stressSets, typicalDose, layoffDays } from logs:
+ * One pass over the log: per muscle head, the sets touching it per calendar day.
+ * A set counts when the head is primary OR secondary (same attribution the decay
+ * kernel loads it under), once per set. PURE. Perf (2026-12-18, A13): the former
+ * per-head scan walked the whole log once per head (~30 × 1.5k rows per plan, ~18%
+ * of a cold plan on the phone's interpreter).
+ * @param {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} logs
+ * @param {(ex: string) => ({primary?: string[], secondary?: string[]}|null|undefined)} musclesOf
+ * @returns {Map<string, Map<number, number>>}
+ */
+function _setsByDayPerHead(logs, musclesOf) {
+  /** @type {Map<string, Map<number, number>>} */
+  const byHead = new Map();
+  /** @type {Map<string, string[]>} */
+  const headsOfEx = new Map();
+  for (const log of logs || []) {
+    if (!log || log.baseline || !log.ex) continue;
+    let heads = headsOfEx.get(log.ex);
+    if (heads === undefined) {
+      const ms = musclesOf(log.ex);
+      heads = ms ? [...new Set([...(ms.primary || []), ...(ms.secondary || [])])] : [];
+      headsOfEx.set(log.ex, heads);
+    }
+    if (heads.length === 0) continue;
+    const ts = log.ts || (log.date ? new Date(log.date).getTime() : 0);
+    if (!ts) continue;
+    const key = _dayKey(ts);
+    for (const head of heads) {
+      let setsByDay = byHead.get(head);
+      if (!setsByDay) { setsByDay = new Map(); byHead.set(head, setsByDay); }
+      setsByDay.set(key, (setsByDay.get(key) ?? 0) + 1);
+    }
+  }
+  return byHead;
+}
+
+/**
+ * For one muscle head, derive { stressSets, typicalDose, layoffDays } from its
+ * per-day set counts:
  *   - stressSets  = sets touching the head in its MOST-RECENT training day.
  *   - typicalDose = median sets/head across that head's training days in the
  *     DOSE_LOOKBACK_DAYS window (floored at TYPICAL_DOSE_FLOOR).
  *   - layoffDays  = days between the most-recent day and the PREVIOUS day the
  *     head was trained (null if there is no prior exposure → cold start).
- * A set counts when the head is primary OR secondary (same attribution the
- * decay kernel loads it under). PURE.
- *
- * @param {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} logs
- * @param {string} head
+ * null when the head was never trained. PURE.
+ * @param {Map<number, number>|undefined} setsByDay
  * @param {number} now
  * @returns {{stressSets: number, typicalDose: number, layoffDays: number|null}|null}
- *   null when the head was never trained.
  */
-function _headDoseSignal(logs, head, now, musclesOf = musclesForExercise) {
-  /** @type {Map<number, number>} */
-  const setsByDay = new Map(); // dayKey → sets touching this head that day
-  for (const log of logs || []) {
-    if (!log || log.baseline || !log.ex) continue;
-    const ms = musclesOf(log.ex); // QA-F8: curated OR metadata-derived
-    if (!ms) continue;
-    const touches = (ms.primary || []).includes(head) || (ms.secondary || []).includes(head);
-    if (!touches) continue;
-    const ts = log.ts || (log.date ? new Date(log.date).getTime() : 0);
-    if (!ts) continue;
-    const key = _dayKey(ts);
-    setsByDay.set(key, (setsByDay.get(key) ?? 0) + 1);
-  }
-  if (setsByDay.size === 0) return null;
+function _signalFromDays(setsByDay, now) {
+  if (!setsByDay || setsByDay.size === 0) return null;
 
   const days = [...setsByDay.keys()].sort((a, b) => a - b);
   const mostRecentDay = days[days.length - 1];
@@ -209,9 +229,10 @@ export function buildDoseScaledRecoveryHours(logs, now = Date.now(), baseHours =
     if (!seen.has(ex)) seen.set(ex, musclesForExercise(ex));
     return seen.get(ex) ?? null;
   };
+  const byHead = _setsByDayPerHead(logs, musclesOf);
   for (const m of Object.keys(heads)) {
     const base = baseFor(m);
-    const sig = _headDoseSignal(logs, m, now, musclesOf);
+    const sig = _signalFromDays(byHead.get(m), now);
     if (!sig) { out[m] = base; continue; }
     const mult = Math.min(
       RECOVERY_SCALE_CAP,

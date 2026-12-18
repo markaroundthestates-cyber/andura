@@ -7,6 +7,8 @@
 
 export const DB: {
   get<T = unknown>(key: string): T | null;
+  /** Shared parsed value, reused while the stored string is unchanged. READ-ONLY. */
+  getShared?<T = unknown>(key: string): T | null;
   set<T = unknown>(key: string, value: T): void;
 };
 

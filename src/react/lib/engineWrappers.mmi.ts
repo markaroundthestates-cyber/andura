@@ -97,7 +97,7 @@ interface MmiSilentContext {
  */
 function buildSilentMmiContext(): MmiSilentContext | null {
   try {
-    const logs = (DB.get('logs') as Array<{ date?: string }> | null) ?? [];
+    const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ date?: string }> | null) ?? [];
     if (!Array.isArray(logs) || logs.length === 0) return null;
     const sessionDates = extractSessionDatesLocal(logs);
     const { pauseMonths } = computePauseDurationLocal(sessionDates, tod());
