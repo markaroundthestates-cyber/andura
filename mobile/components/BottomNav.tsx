@@ -39,7 +39,7 @@ export function BottomNav() {
   const pillX = useSharedValue(0);
   const tabWidth = barWidth > 0 ? (barWidth - 16) / TABS.length : 0;
   const tileW = tabWidth > 0 ? Math.min(compact ? 64 : 84, tabWidth - 6) : 0;
-  const barW = compact ? 32 : 44;
+  const barW = compact ? 32 : 40;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
@@ -78,7 +78,7 @@ export function BottomNav() {
         accessibilityLabel={t('nav.ariaLabel')}
         onLayout={handleLayout}
         style={{
-          height: compact ? 52 : 66,
+          height: compact ? 52 : 62,
           paddingHorizontal: 8,
           flexDirection: 'row',
           alignItems: 'center',
@@ -110,15 +110,10 @@ export function BottomNav() {
               backgroundColor: colors.brick,
             }}
           />
-          <LinearGradient
-            colors={[
-              withAlpha(colors.brick, isDark ? 0.22 : 0.16),
-              withAlpha(colors.brick, isDark ? 0.04 : 0.02),
-            ]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
+          <View
             style={{
-              marginTop: 4,
+              backgroundColor: withAlpha(colors.brick, 0.16),
+              marginTop: 2,
               width: '100%',
               flex: 1,
               borderRadius: 14,
@@ -152,6 +147,7 @@ export function BottomNav() {
               <View
                 style={{
                   width: compact ? 28 : 48,
+                  backgroundColor: active ? withAlpha(colors.brick, 0.16) : 'transparent',
                   height: 30,
                   borderRadius: 12,
                   alignItems: 'center',

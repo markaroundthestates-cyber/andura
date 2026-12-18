@@ -191,7 +191,7 @@ export default function Antrenor(): React.JSX.Element {
             {t('tabs.antrenor.title')}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <PulseMark size={34} animated={false} />
+            <PulseMark size={34} />
             <Pressable
               onPress={() => goto('cont')}
               testID="antrenor-header-avatar"
