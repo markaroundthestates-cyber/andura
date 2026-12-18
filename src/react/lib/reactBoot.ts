@@ -330,7 +330,11 @@ export async function runPostAuthSync(): Promise<void> {
       if (!stillThisUser()) return;
       // Restore from cloud + push merged local back (local-always-wins merge,
       // so this can only ADD missing remote data — never clobbers newer local).
-      await initFirebaseSync();
+      try {
+        await initFirebaseSync();
+      } catch (err) {
+        logger.warn('[Sync] legacy Firebase sync threw (non-fatal):', err);
+      }
       if (!stillThisUser()) return;
       // 08.050/051 — hydrate the wv2 Zustand stores from their RTDB nodes with
       // the same no-clobber merge (union arrays / max scalars / LWW profile).

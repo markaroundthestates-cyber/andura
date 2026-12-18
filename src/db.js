@@ -29,7 +29,7 @@ export const DB = {
   }
 };
 
-export const $ = id => document.getElementById(id);
+export const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 // ── Date helpers — LOCAL timezone (fix UTC bug 26 apr 2026) ─────────────
 // 'sv' locale returns YYYY-MM-DD format in local timezone.
 // NEVER use toISOString() for "today" date in production — UTC bug at midnight.
