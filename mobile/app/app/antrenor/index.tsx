@@ -105,15 +105,13 @@ export default function Antrenor(): React.JSX.Element {
     };
   }, [scheduleEditMode]);
 
-  useEffect(() => refreshCoach(), [refreshCoach, scheduleDays, sessionsHistoryLen]);
-
   // Re-evaluate readiness + plan whenever Antrenor regains focus (e.g. returning
   // from energy-check) so ReadinessOrb updates immediately.
   useFocusEffect(
     useCallback(() => {
       setReadinessTick((n) => n + 1);
       return refreshCoach();
-    }, [refreshCoach]),
+    }, [refreshCoach, scheduleDays, sessionsHistoryLen]),
   );
 
   // Re-evaluate when background Firebase cloud sync finishes pulling `readiness`
