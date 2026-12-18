@@ -65,7 +65,6 @@ import { resolveBusySwap, resolveMissingSwap, resolveRefusalSwap } from '../../.
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
 import { toast } from '../../../../src/react/lib/toast';
 import { incrementRefusal } from '../../../../src/engine/schedule/scheduleAdapter.js';
-import { clearTodayReadiness } from '../../../../src/engine/readiness.js';
 import { accent, dark, surface, withAlpha } from '../../../lib/tokens';
 import { scheduleRestEndNotification, cancelRestEndNotification } from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
@@ -609,8 +608,8 @@ function WorkoutScreen(): React.JSX.Element {
       router.push(gotoPath('finish-early-confirm') as never);
       return;
     }
-    // A started-then-cancelled workout leaves NO data (clears today's readiness).
-    clearTodayReadiness();
+    // Readiness survives cancel (PWA parity, Workout.tsx): the energy check is a
+    // day-keyed fact, so clearing it here re-prompted the user the same day.
     discardSession();
     router.push(gotoPath('antrenor') as never);
   }, [pauseSession, workoutTitle, discardSession]);
