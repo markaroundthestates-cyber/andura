@@ -6,9 +6,10 @@
 // and every 20s while poll-worthy.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { OverlayModal } from './OverlayModal';
 import { router } from 'expo-router';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { Dumbbell, UserPlus, Users } from 'lucide-react-native';
 import { t } from '../../src/i18n/index.js';
 import { toast } from '../../src/react/lib/toast';
@@ -34,7 +35,6 @@ import { todTs } from '../../src/db.js';
 import { gotoPath } from '../lib/nav';
 import { PressScale } from './Press';
 import { useTheme } from '../lib/theme';
-import { useReducedMotion } from '../lib/useReducedMotion';
 
 const POLL_MS = 20_000;
 
@@ -50,7 +50,6 @@ function emitPartnersUpdated(): void {
 
 export function PartnerInbox(): React.JSX.Element | null {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
   const [queue, setQueue] = useState<PartnerSessionMessage[]>([]);
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [invites, setInvites] = useState<LiveInvite[]>([]);
@@ -121,7 +120,7 @@ export function PartnerInbox(): React.JSX.Element | null {
       }
     };
     return (
-      <PartnerSheet testId="live-invite" reduced={reduced} onDismiss={() => answerInvite(false)}>
+      <PartnerSheet testId="live-invite" onDismiss={() => answerInvite(false)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <Dumbbell size={20} color={colors.brick} />
           <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink }}>
@@ -188,7 +187,7 @@ export function PartnerInbox(): React.JSX.Element | null {
       setRequests((cur) => cur.slice(1));
     };
     return (
-      <PartnerSheet testId="partner-request" reduced={reduced} onDismiss={() => void answerRequest(false)}>
+      <PartnerSheet testId="partner-request" onDismiss={() => void answerRequest(false)}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <UserPlus size={20} color={colors.brick} />
           <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink }}>
@@ -286,7 +285,7 @@ export function PartnerInbox(): React.JSX.Element | null {
   }
 
   return (
-    <PartnerSheet testId="partner-inbox" reduced={reduced} onDismiss={() => void answer(false)}>
+    <PartnerSheet testId="partner-inbox" onDismiss={() => void answer(false)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <Users size={20} color={colors.brick} />
         <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: colors.ink }}>
@@ -358,25 +357,23 @@ export function PartnerInbox(): React.JSX.Element | null {
 
 function PartnerSheet({
   testId,
-  reduced,
   onDismiss,
   children,
 }: {
   testId: string;
-  reduced: boolean;
   onDismiss: () => void;
   children: ReactNode;
 }): React.JSX.Element {
   const { colors, isDark } = useTheme();
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDismiss}>
+    <OverlayModal onRequestClose={onDismiss}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID={`${testId}-backdrop`}
           onPress={onDismiss}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(260)}>
+        <Animated.View>
           <View
             testID={testId}
             accessibilityViewIsModal
@@ -406,6 +403,6 @@ function PartnerSheet({
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

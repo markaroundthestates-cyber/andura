@@ -7,7 +7,8 @@
 // Layout gate) back is inert (preserves the web's "Escape inert without
 // onCancel" contract). The web focus-trap is the Modal's native behavior.
 
-import { Modal, View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
+import { OverlayModal } from './OverlayModal';
 import { AlertCircle } from 'lucide-react-native';
 import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
@@ -26,13 +27,7 @@ export function MedicalDisclaimerModal({
   const { colors } = useTheme();
   if (!open) return null;
   return (
-    <Modal
-      visible={open}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-      statusBarTranslucent
-    >
+    <OverlayModal visible={open} onRequestClose={onCancel}>
       <View
         testID="disclaimer-backdrop"
         style={{
@@ -96,6 +91,6 @@ export function MedicalDisclaimerModal({
           )}
         </View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

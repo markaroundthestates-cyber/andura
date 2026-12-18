@@ -11,9 +11,9 @@ import {
   Text,
   Pressable,
   ScrollView,
-  Modal,
   ActivityIndicator,
 } from 'react-native';
+import { OverlayModal } from '../../components/OverlayModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlaskConical, ArrowLeft, X } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -324,7 +324,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
   const isTerms = doc === 'terms';
   const bullets = tArray(isTerms ? 'auth.legal.terms.bullets' : 'auth.legal.privacy.bullets');
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <OverlayModal onRequestClose={onClose}>
       <Pressable
         testID="auth-legal-backdrop"
         onPress={onClose}
@@ -378,6 +378,6 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
           </ScrollView>
         </Pressable>
       </Pressable>
-    </Modal>
+    </OverlayModal>
   );
 }

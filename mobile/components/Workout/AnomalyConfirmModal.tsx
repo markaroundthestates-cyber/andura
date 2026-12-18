@@ -1,7 +1,8 @@
 // ══ ANOMALY CONFIRM MODAL (RN port) — fat-finger / outlier confirm ══════════
 // RN twin of src/react/components/Workout/AnomalyConfirmModal.tsx.
 
-import { Modal, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
 import { AlertTriangle } from 'lucide-react-native';
 import type { SanityResult } from '../../../src/engine/dp/anomalyGuard.js';
 import { PulseCard } from '../pulse/PulseCard';
@@ -38,7 +39,7 @@ export function AnomalyConfirmModal({
       : t('anomalyGuard.fixGenericCta');
 
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent>
+    <OverlayModal>
       <View
         testID="anomaly-confirm-backdrop"
         style={{
@@ -90,6 +91,6 @@ export function AnomalyConfirmModal({
           </PressScale>
         </PulseCard>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

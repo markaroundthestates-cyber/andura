@@ -3,10 +3,10 @@
 // backdrop Pressable (never nested Pressable) so Android Modal touch responder
 // delivers taps reliably on Continue / Pause / Finish Early / Discard.
 
-import { View, Text, Pressable, Modal, StyleSheet } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated from 'react-native-reanimated';
 import { PressScale } from '../Press';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -26,17 +26,16 @@ export function ExitConfirmSheet({
   onChoose,
 }: ExitConfirmSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
-  const reduced = useReducedMotion();
   if (!open) return null;
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => onChoose('continue')}>
+    <OverlayModal onRequestClose={() => onChoose('continue')}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="exit-sheet-backdrop"
           onPress={() => onChoose('continue')}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(260)}>
+        <Animated.View>
           <View
             testID="exit-sheet"
             accessibilityViewIsModal
@@ -125,6 +124,6 @@ export function ExitConfirmSheet({
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

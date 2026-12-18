@@ -20,12 +20,12 @@
 // -live-note / -close).
 
 import { useEffect, useState } from 'react';
-import { Modal, View, Text, Pressable, ScrollView } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { View, Text, Pressable, ScrollView } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated from 'react-native-reanimated';
 import { Layers, Clock } from 'lucide-react-native';
 import { getWorkoutForDay, resolveSessionTitle } from '../../../src/react/lib/engineWrappers';
 import { PressScale } from '../Press';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 import type { PlannedWorkoutOutput, PlannedExercise } from '../../../src/react/lib/engineWrappers';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
 import type { DayKind } from '../../../src/react/stores/scheduleStore';
@@ -87,7 +87,6 @@ export function ScheduleDayPreviewSheet({
 }: ScheduleDayPreviewSheetProps): React.JSX.Element | null {
   const [workout, setWorkout] = useState<PlannedWorkoutOutput | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  const reduced = useReducedMotion();
 
   // Recompute from the live engine each open + whenever the tapped day changes.
   // Rest days skip the engine entirely. Training days fetch the proposed session.
@@ -129,13 +128,13 @@ export function ScheduleDayPreviewSheet({
   const hasSession = !isRest && workout !== null && exercises.length > 0;
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+    <OverlayModal visible={open} onRequestClose={onClose}>
       <Pressable
         testID="schedule-day-preview-backdrop"
         onPress={onClose}
         style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
       >
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(300)}>
+        <Animated.View style={{ maxHeight: '80%' }}>
         <Pressable
           testID="schedule-day-preview-sheet"
           accessibilityViewIsModal
@@ -146,7 +145,7 @@ export function ScheduleDayPreviewSheet({
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,
             padding: 20,
-            maxHeight: '80%',
+            flexShrink: 1,
           }}
         >
           <ScrollView showsVerticalScrollIndicator={false}>
@@ -301,6 +300,6 @@ export function ScheduleDayPreviewSheet({
         </Pressable>
         </Animated.View>
       </Pressable>
-    </Modal>
+    </OverlayModal>
   );
 }

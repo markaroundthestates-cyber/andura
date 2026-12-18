@@ -20,6 +20,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pulseFontMap } from '../lib/fonts';
 import { ToastViewport } from '../components/Toast';
+import { OverlayHost } from '../components/OverlayModal';
 import { runLaunchUpdateCheck } from '../lib/updates';
 import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
 import { runReactBoot } from '../../src/react/lib/reactBoot';
@@ -72,6 +73,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.paper },
         }}
       />
+      <OverlayHost />
       <ToastViewport />
     </SafeAreaProvider>
   );

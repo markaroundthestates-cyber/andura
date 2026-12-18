@@ -1,10 +1,10 @@
 // ══ WHY EXERCISE MODAL (RN port) — "why this exercise?" explainer ═════════
 // RN twin of src/react/components/Workout/WhyExerciseModal.tsx.
 
-import { View, Text, Pressable, Modal, StyleSheet } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated from 'react-native-reanimated';
 import { PressScale } from '../Press';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -16,16 +16,15 @@ interface WhyExerciseModalProps {
 
 export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExerciseModalProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
-  const reduced = useReducedMotion();
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <OverlayModal onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="why-modal-backdrop"
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(260)}>
+        <Animated.View>
           <View
             testID="why-modal"
             accessibilityViewIsModal
@@ -71,6 +70,6 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

@@ -1,12 +1,12 @@
 // ══ MISSING EQUIPMENT CONFIRM SHEET (RN port) ═══════════════════════════════
 // RN twin of src/react/components/Workout/MissingEquipmentConfirmSheet.tsx.
 
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated from 'react-native-reanimated';
 import { PackageX } from 'lucide-react-native';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 import { t } from '../../../src/i18n/index.js';
 
 interface MissingEquipmentConfirmSheetProps {
@@ -48,19 +48,18 @@ export function MissingEquipmentConfirmSheet({
   variant = 'missing',
 }: MissingEquipmentConfirmSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
-  const reduced = useReducedMotion();
   if (!open) return null;
   const k = VARIANT_KEYS[variant];
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+    <OverlayModal onRequestClose={onCancel}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID={k.testBackdrop}
           onPress={onCancel}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(260)}>
+        <Animated.View>
           <View
             testID={k.testSheet}
             accessibilityViewIsModal
@@ -111,6 +110,6 @@ export function MissingEquipmentConfirmSheet({
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

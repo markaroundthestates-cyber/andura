@@ -9,15 +9,15 @@
 // sheet-backdrop / -sheet / -item-{id} / -save / -close).
 
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, Modal, ScrollView } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import { View, Text, Pressable, ScrollView } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated from 'react-native-reanimated';
 import { Check } from 'lucide-react-native';
 import {
   getMissingEquipment,
   setMissingEquipment,
 } from '../../../src/engine/schedule/scheduleAdapter.js';
 import { PressScale } from '../Press';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 import { accent, dark, surface, withAlpha } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
@@ -49,7 +49,6 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
   // Re-hydrate from persistence each open (Cont-side changes surface; cancel
   // doesn't leak the prior open's draft).
   const [missing, setMissing] = useState<Set<string>>(new Set());
-  const reduced = useReducedMotion();
   useEffect(() => {
     if (!open) return;
     setMissing(new Set(getMissingEquipment()));
@@ -75,19 +74,19 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <OverlayModal onRequestClose={onClose}>
       <Pressable
         testID="aparat-lipsa-sheet-backdrop"
         onPress={onClose}
         style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}
       >
-        <Animated.View entering={reduced ? undefined : SlideInDown.duration(280)}>
+        <Animated.View style={{ maxHeight: '80%' }}>
         <Pressable
           testID="aparat-lipsa-sheet"
           accessibilityViewIsModal
           accessibilityLabel={t('workout.aparatLipsaSheet.title')}
           onPress={() => {}}
-          style={{ backgroundColor: dark.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, maxHeight: '80%' }}
+          style={{ backgroundColor: dark.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, flexShrink: 1 }}
         >
           <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4 }}>{t('workout.aparatLipsaSheet.title')}</Text>
           <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 16 }}>{t('workout.aparatLipsaSheet.subtitle')}</Text>
@@ -149,6 +148,6 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
         </Pressable>
         </Animated.View>
       </Pressable>
-    </Modal>
+    </OverlayModal>
   );
 }

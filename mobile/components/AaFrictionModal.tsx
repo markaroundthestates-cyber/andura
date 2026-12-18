@@ -7,7 +7,8 @@
 // onRequestClose handler → Android back is inert (preserves the web's "no
 // Escape, must choose" blocking intent). Type import is erased (pure union).
 
-import { Modal, View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { OverlayModal } from './OverlayModal';
 import { AlertTriangle } from 'lucide-react-native';
 import type { AggressiveReason } from '../../src/react/lib/aaFrictionDetect';
 import { useTheme } from '../lib/theme';
@@ -36,7 +37,7 @@ export function AaFrictionModal({
   const { colors } = useTheme();
   if (!open) return null;
   return (
-    <Modal visible={open} transparent animationType="fade" statusBarTranslucent>
+    <OverlayModal visible={open}>
       <View
         testID="aa-friction-backdrop"
         style={{
@@ -97,6 +98,6 @@ export function AaFrictionModal({
           </Pressable>
         </View>
       </View>
-    </Modal>
+    </OverlayModal>
   );
 }

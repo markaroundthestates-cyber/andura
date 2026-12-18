@@ -5,8 +5,9 @@
 // Pressable touch-swallowing on Cancel session!).
 
 import { memo, useEffect, useState } from 'react';
-import { View, Text, Pressable, Modal, StyleSheet } from 'react-native';
-import Animated, { SlideInDown, useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import {
   X,
   MoreHorizontal,
@@ -212,14 +213,14 @@ function SessionTimerImpl({
       )}
 
       {menuOpen && (
-        <Modal visible transparent animationType="fade" onRequestClose={closeMenu}>
+        <OverlayModal onRequestClose={closeMenu}>
           <View style={{ flex: 1, justifyContent: 'flex-end' }}>
             <Pressable
               testID="workout-menu-backdrop"
               onPress={closeMenu}
               style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
             />
-            <Animated.View entering={reduced ? undefined : SlideInDown.duration(240)}>
+            <Animated.View>
               <View
                 testID="workout-menu-sheet"
                 accessibilityViewIsModal
@@ -291,7 +292,7 @@ function SessionTimerImpl({
               </View>
             </Animated.View>
           </View>
-        </Modal>
+        </OverlayModal>
       )}
     </>
   );
