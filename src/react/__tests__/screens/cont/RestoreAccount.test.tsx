@@ -72,7 +72,7 @@ beforeEach(() => {
   vi.mocked(clearDeletionMarker).mockResolvedValue(true);
   vi.mocked(hardDeleteCloudUser).mockResolvedValue(true);
   vi.mocked(disableDesktopFeed).mockResolvedValue(true);
-  vi.mocked(initFirebaseSync).mockResolvedValue(undefined);
+  vi.mocked(initFirebaseSync).mockResolvedValue(true);
   vi.mocked(hydrateStoresFromCloud).mockResolvedValue(undefined);
   vi.mocked(wipeUserDB).mockResolvedValue({ deleted: true, dbName: 'andura_user_test' });
   delete (window as { _suppressFirebaseSync?: boolean })._suppressFirebaseSync;

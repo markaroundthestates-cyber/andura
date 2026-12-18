@@ -15,7 +15,8 @@ import { dark } from '../../lib/tokens';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function fmtKg(n: number): string {
-  return n.toLocaleString('ro-RO', { maximumFractionDigits: 1 }).replace(/,/g, ' ');
+  const locale = getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US';
+  return n.toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false });
 }
 
 function fmtEtaDate(ms: number): string {
@@ -128,9 +129,9 @@ export function GoalForecastBlock(): React.JSX.Element | null {
                 className="font-semibold text-ink"
                 style={{ fontSize: 14 }}
               >
-                {t('bodyComp.goalForecast.strengthLine', {
+                {t(s.framing === 'cut-hold' ? 'bodyComp.goalForecast.strengthLineCut' : 'bodyComp.goalForecast.strengthLine', {
                   lift: s.name,
-                  kg: fmtKg(s.projectedOneRm),
+                  kg: fmtKg(s.workKg ?? s.projectedOneRm),
                   weeks: s.weeks,
                 })}
               </Text>

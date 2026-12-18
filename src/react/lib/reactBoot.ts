@@ -330,10 +330,13 @@ export async function runPostAuthSync(): Promise<void> {
       if (!stillThisUser()) return;
       // Restore from cloud + push merged local back (local-always-wins merge,
       // so this can only ADD missing remote data — never clobbers newer local).
+      // The root document (readiness, equipment) and wv2 stores can fail
+      // independently. Keep restoring history, but allow a later boot trigger to retry.
+      let restored = false;
       try {
-        await initFirebaseSync();
+        restored = (await initFirebaseSync()) !== false;
       } catch (err) {
-        logger.warn('[Sync] legacy Firebase sync threw (non-fatal):', err);
+        logger.warn('[Sync] post-auth Firebase sync failed:', err);
       }
       if (!stillThisUser()) return;
       // 08.050/051 — hydrate the wv2 Zustand stores from their RTDB nodes with
@@ -344,8 +347,10 @@ export async function runPostAuthSync(): Promise<void> {
       try {
         await hydrateStoresFromCloud();
       } catch (err) {
+        restored = false;
         logger.warn('[Sync] wv2 store hydrate failed:', err);
       }
+      if (!stillThisUser()) return;
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
         window.dispatchEvent(new CustomEvent('andura:synced'));
       }
@@ -379,7 +384,7 @@ export async function runPostAuthSync(): Promise<void> {
       // hydrate so the snapshot reads restored data. Lazy so the main chunk
       // never carries it; fire-and-forget, never throws.
       void import('./desktopFeed').then((m) => m.publishDesktopFeedOnLaunch()).catch(() => {});
-      _postAuthDoneForUid = uid;
+      if (restored) _postAuthDoneForUid = uid;
     } catch (err) {
       logger.warn('[Sync] post-auth Firebase sync failed:', err);
       // Leave _postAuthDoneForUid unset for this uid so a later trigger (next

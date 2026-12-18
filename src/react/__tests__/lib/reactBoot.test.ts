@@ -25,7 +25,9 @@ vi.mock('../../../util/logsMigration.js', () => ({
   migrateLogsUtcToLocal: vi.fn(() => ({ skipped: true, reason: 'already-migrated' })),
 }));
 vi.mock('../../../firebase.js', () => ({
-  initFirebaseSync: vi.fn(async () => undefined),
+  initFirebaseSync: vi.fn(async () => true),
+  getUserPath: () => 'users/test',
+  fbGetUserChild: vi.fn(async () => null),
 }));
 vi.mock('../../../migrations/2026-05-02-auth-path-migration.js', () => ({
   runAuthPathMigration: vi.fn(async () => ({ status: 'no-source' })),
@@ -86,7 +88,7 @@ beforeEach(() => {
   mockMigrateLogsUtcToLocal.mockReturnValue({ skipped: true, reason: 'already-migrated' } as never);
   mockRunBootMigrations.mockResolvedValue({ migrationsRun: 1, totalEntriesMigrated: 0, errors: [] } as never);
   mockStartTierRotation.mockResolvedValue({ initial: { rotated: 0 } } as never);
-  mockInitFirebaseSync.mockResolvedValue(undefined as never);
+  mockInitFirebaseSync.mockResolvedValue(true);
   mockRunAuthPathMigration.mockResolvedValue({ status: 'no-source' } as never);
   mockRestoreSession.mockResolvedValue(false);
   mockEnforceDataOwner.mockResolvedValue(false);
@@ -184,7 +186,7 @@ describe('runReactBoot — boot orchestration', () => {
     const order: string[] = [];
     mockRestoreSession.mockImplementation(async () => { order.push('restore'); return true; });
     mockGetAuthState.mockReturnValue({ uid: 'u-returning', idToken: 't', expiry: Date.now() + 1e6 } as never);
-    mockInitFirebaseSync.mockImplementation(async () => { order.push('sync'); });
+    mockInitFirebaseSync.mockImplementation(async () => { order.push('sync'); return true; });
     await runReactBoot();
     await Promise.resolve();
     await Promise.resolve();
@@ -212,7 +214,7 @@ describe('runPostAuthSync — restore on login', () => {
     mockGetAuthState.mockReturnValue({ uid: 'u-1', idToken: 't', expiry: Date.now() + 1e6 } as never);
     const order: string[] = [];
     mockRunAuthPathMigration.mockImplementation(async () => { order.push('migrate'); return {} as never; });
-    mockInitFirebaseSync.mockImplementation(async () => { order.push('restore'); });
+    mockInitFirebaseSync.mockImplementation(async () => { order.push('restore'); return true; });
 
     await runPostAuthSync();
 
@@ -231,7 +233,7 @@ describe('runPostAuthSync — restore on login', () => {
     mockGetAuthState.mockReturnValue({ uid: 'uid-switch', idToken: 't', expiry: Date.now() + 1e6 } as never);
     const order: string[] = [];
     mockEnforceDataOwner.mockImplementation(async () => { order.push('guard'); return false; });
-    mockInitFirebaseSync.mockImplementation(async () => { order.push('sync'); });
+    mockInitFirebaseSync.mockImplementation(async () => { order.push('sync'); return true; });
 
     await runPostAuthSync();
 
@@ -326,13 +328,22 @@ describe('runPostAuthSync — restore on login', () => {
     expect(consoleWarnSpy).toHaveBeenCalledWith('[Auth] post-auth path migration threw:', expect.any(Error));
   });
 
+  it('retries a failed root GET even when history hydrated, then deduplicates success', async () => {
+    mockGetAuthState.mockReturnValue({ uid: 'partial', idToken: 't', expiry: Date.now() + 1e6 } as never);
+    mockInitFirebaseSync.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await runPostAuthSync();
+    await runPostAuthSync();
+    await runPostAuthSync();
+    expect(initFirebaseSync).toHaveBeenCalledTimes(2);
+  });
+
   it('swallows a restore failure (offline) without throwing + allows retry', async () => {
     mockGetAuthState.mockReturnValue({ uid: 'u-5', idToken: 't', expiry: Date.now() + 1e6 } as never);
     mockInitFirebaseSync.mockRejectedValueOnce(new Error('network down'));
     await expect(runPostAuthSync()).resolves.toBeUndefined();
     expect(consoleWarnSpy).toHaveBeenCalledWith('[Sync] post-auth Firebase sync failed:', expect.any(Error));
     // Not marked done → a later trigger can retry.
-    mockInitFirebaseSync.mockResolvedValueOnce(undefined as never);
+    mockInitFirebaseSync.mockResolvedValueOnce(true);
     await runPostAuthSync();
     expect(initFirebaseSync).toHaveBeenCalledTimes(2);
   });

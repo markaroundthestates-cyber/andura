@@ -802,4 +802,5 @@ export async function initFirebaseSync() {
     await syncToFirebase();
     toast('☁ Date sincronizate', 'var(--green)');
   }
+  return synced;
 }
