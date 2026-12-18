@@ -15,9 +15,12 @@
 // (FlatList handles offscreen virtualization), so those two testIDs no longer
 // exist — they were implementation detail of the spacer approach, not content.
 
-import { FlatList, Pressable, View, Text } from 'react-native';
+import { useState } from 'react';
+import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
+import { PulseCard } from '../pulse/PulseCard';
+import { FlatList, View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
-import { Trophy, ChevronRight } from 'lucide-react-native';
+import { Trophy, ChevronDown, ChevronRight } from 'lucide-react-native';
 import { Pill } from '../pulse/Pill';
 import { PressScale } from '../Press';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
@@ -57,12 +60,16 @@ function SessionCard({
   session,
   idx,
   originalIdx,
+  open,
+  onToggle,
   formatDate,
   onSelect,
 }: {
   session: SessionRow;
   idx: number;
   originalIdx: number;
+  open: boolean;
+  onToggle: () => void;
   formatDate: (ts: number) => string;
   onSelect: (originalIdx: number) => void;
 }) {
@@ -80,72 +87,75 @@ function SessionCard({
 
   return (
     <Animated.View entering={FadeInUp.duration(380).delay(enterDelay)}>
-      <PressScale
-        testID={`istoric-session-${idx}`}
-        accessibilityRole="button"
-        onPress={() => onSelect(originalIdx)}
-        style={{
-          backgroundColor: 'rgba(24, 29, 46, 0.72)',
-          borderWidth: 1,
-          borderColor: dark.line,
-          borderRadius: 22,
-          padding: 16,
-        }}
-      >
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text
-              numberOfLines={1}
-              className="font-display"
-              style={{ fontSize: 15.5, fontWeight: '600', color: dark.ink, flexShrink: 1 }}
-            >
-              {session.title}
-            </Text>
-            {hasPR && (
-              <View
-                testID={`istoric-session-${idx}-pr`}
-                accessibilityLabel={t('istoric.landing.prBadgeAria')}
-              >
-                <Trophy size={15} color={accent.ember} />
+      <PulseCard tight>
+        <PressScale
+          testID={`istoric-session-${idx}`}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={onToggle}
+          style={{ padding: 16 }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text
+                  numberOfLines={1}
+                  className="font-display"
+                  style={{ fontSize: 15.5, fontWeight: '600', color: dark.ink, flexShrink: 1 }}
+                >
+                  {sessionDisplayTitle(session)}
+                </Text>
+                {hasPR && (
+                  <View
+                    testID={`istoric-session-${idx}-pr`}
+                    accessibilityLabel={t('istoric.landing.prBadgeAria')}
+                  >
+                    <Trophy size={15} color={accent.ember} />
+                  </View>
+                )}
               </View>
-            )}
+              <Text className="font-mono" style={{ fontSize: 11, color: dark.ink3, marginTop: 2 }}>
+                {formatDate(session.ts)}
+              </Text>
+            </View>
+            {chip && <Pill color={chip.color}>{chip.label}</Pill>}
+            <ChevronDown size={20} color={dark.ink2} strokeWidth={1.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
           </View>
-          <Text className="font-mono" style={{ fontSize: 11, color: dark.ink3, marginTop: 2 }}>
-            {formatDate(session.ts)}
-          </Text>
-        </View>
-        {chip ? (
-          <Pill color={chip.color}>{chip.label}</Pill>
-        ) : (
-          <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+        </PressScale>
+        {open && (
+          <View testID={`istoric-session-${idx}-detail`} style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+            {hasNumeric ? (
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                {session.durationMin !== undefined && (
+                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
+                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.durationMin}</Text>
+                    {' '}{t('istoric.landing.cardMinutes')}
+                  </Text>
+                )}
+                {session.sets !== undefined && (
+                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
+                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.sets}</Text>
+                    {' '}{t('istoric.landing.cardSets')}
+                  </Text>
+                )}
+                {session.volumeKg !== undefined && (
+                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
+                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.volumeKg.toLocaleString('en-US')}</Text>
+                    {' '}{t('istoric.landing.cardKg')}
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>{session.meta}</Text>
+            )}
+            <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(originalIdx)}
+              style={{ flexDirection: 'row', gap: 4, marginTop: 12, alignItems: 'center' }}>
+              <Text style={{ color: dark.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
+              <ChevronRight size={16} color={dark.brickDark} />
+            </PressScale>
+          </View>
         )}
-      </View>
-      {hasNumeric ? (
-        <View style={{ flexDirection: 'row', gap: 16, marginTop: 12 }}>
-          {session.durationMin !== undefined && (
-            <Text style={{ fontSize: 12, color: dark.ink2 }}>
-              <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.durationMin}</Text>
-              {' '}{t('istoric.landing.cardMinutes')}
-            </Text>
-          )}
-          {session.sets !== undefined && (
-            <Text style={{ fontSize: 12, color: dark.ink2 }}>
-              <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.sets}</Text>
-              {' '}{t('istoric.landing.cardSets')}
-            </Text>
-          )}
-          {session.volumeKg !== undefined && (
-            <Text style={{ fontSize: 12, color: dark.ink2 }}>
-              <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.volumeKg.toLocaleString('en-US')}</Text>
-              {' '}{t('istoric.landing.cardKg')}
-            </Text>
-          )}
-        </View>
-      ) : (
-        <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>{session.meta}</Text>
-      )}
-      </PressScale>
+      </PulseCard>
     </Animated.View>
   );
 }
@@ -156,6 +166,7 @@ export function VirtualSessionList({
   formatDate,
   onSelect,
 }: VirtualSessionListProps) {
+  const [openSession, setOpenSession] = useState<number | null>(null);
   return (
     <FlatList
       testID="istoric-list"
@@ -171,6 +182,8 @@ export function VirtualSessionList({
         const originalIdx = sessionsHistory.indexOf(item);
         return (
           <SessionCard
+            open={openSession === item.ts}
+            onToggle={() => setOpenSession((prev) => prev === item.ts ? null : item.ts)}
             session={item}
             idx={index}
             originalIdx={originalIdx}

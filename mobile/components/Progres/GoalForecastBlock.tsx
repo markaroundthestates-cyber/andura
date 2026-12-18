@@ -11,8 +11,9 @@ import { readGoalForecast } from '../../../src/react/lib/goalForecast';
 import type { GoalForecastResult } from '../../../src/react/lib/goalForecast';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
-import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
-import { dark } from '../../lib/tokens';
+import { useProgresStore } from '../../../src/react/stores/progresStore';
+import { getCutStrengthDecline } from '../../../src/react/lib/engineWrappers';
+import { useTheme } from '../../lib/theme';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function fmtKg(n: number): string {
@@ -26,14 +27,17 @@ function fmtEtaDate(ms: number): string {
 }
 
 export function GoalForecastBlock(): React.JSX.Element | null {
+  const { colors } = useTheme();
   const [forecast, setForecast] = useState<GoalForecastResult | null>(null);
   const [loaded, setLoaded] = useState(false);
   const dailyLog = useNutritionStore((s) => s.dailyLog);
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
-  const targetWeight = useOnboardingStore((s) => s.data.targetWeight);
+  const targetWeight = useProgresStore((s) => s.targetObiectiv.weightKg);
+  const [decline, setDecline] = useState<ReturnType<typeof getCutStrengthDecline>>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setDecline(getCutStrengthDecline());
     readGoalForecast(Date.now())
       .then((f) => {
         if (!cancelled) {
@@ -56,18 +60,19 @@ export function GoalForecastBlock(): React.JSX.Element | null {
 
   const { weightEta, strength } = forecast;
   const hasEta = weightEta !== null;
-  const hasStrength = strength.length > 0;
+  const hasStrength = strength.length > 0 || decline !== null;
   if (!hasEta && !hasStrength) return null;
 
   return (
     <PulseCard
+      tight
       testID="goal-forecast"
       style={{ padding: 16, marginBottom: 16 }}
       accessibilityLabel={t('bodyComp.goalForecast.strengthHeading')}
     >
       {hasEta && (
         <View testID="goal-forecast-eta" style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <CalendarClock size={24} color={dark.brick} />
+          <CalendarClock size={24} color={colors.brick} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               className="uppercase font-semibold text-ink2"
@@ -109,12 +114,12 @@ export function GoalForecastBlock(): React.JSX.Element | null {
                   paddingTop: 12,
                   borderTopWidth: 1,
                   borderStyle: 'dashed',
-                  borderColor: dark.line,
+                  borderColor: colors.line,
                 }
               : {}),
           }}
         >
-          <Dumbbell size={24} color={dark.brick} />
+          <Dumbbell size={24} color={colors.brick} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               className="uppercase font-semibold text-ink2"
@@ -127,7 +132,7 @@ export function GoalForecastBlock(): React.JSX.Element | null {
                 key={s.name}
                 testID="goal-forecast-strength-line"
                 className="font-semibold text-ink"
-                style={{ fontSize: 14 }}
+                style={{ fontSize: 14, lineHeight: 20 }}
               >
                 {t(s.framing === 'cut-hold' ? 'bodyComp.goalForecast.strengthLineCut' : 'bodyComp.goalForecast.strengthLine', {
                   lift: s.name,
@@ -136,6 +141,11 @@ export function GoalForecastBlock(): React.JSX.Element | null {
                 })}
               </Text>
             ))}
+            {decline && (
+              <Text testID="goal-forecast-strength-decline" style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
+                {t('bodyComp.goalForecast.cutDecline', decline)}
+              </Text>
+            )}
           </View>
         </View>
       )}

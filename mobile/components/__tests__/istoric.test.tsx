@@ -90,12 +90,15 @@ describe('Istoric landing (RN)', () => {
     // PR trophy present (the seeded set isPR=true).
     expect(screen.getByTestId('istoric-session-0-pr')).toBeTruthy();
 
+    expect(screen.queryByTestId('istoric-session-0-detail')).toBeNull();
     fireEvent.press(row);
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('istoric-session-0-details'));
     // sorted[0] === sessionsHistory[0] → originalIdx 0.
     expect(push).toHaveBeenCalledWith('/app/istoric/0');
   });
 
-  it('shows the PR-wall preview + navigates to pr-wall on "see all"', () => {
+  it('opens and closes record details in the Records tab', () => {
     const ts = Date.now() - DAY;
     DB.set('pr-records', [{ ex: 'Barbell Bench Press', kg: 80, reps: 8, ts }]);
     act(() => {
@@ -108,8 +111,11 @@ describe('Istoric landing (RN)', () => {
     expect(screen.getByTestId('istoric-pr-wall')).toBeTruthy();
     expect(screen.getByTestId('pr-row-0')).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId('istoric-pr-wall-see-all'));
-    expect(push).toHaveBeenCalledWith('/app/istoric/pr-wall');
+    expect(screen.queryByTestId('pr-row-detail-0')).toBeNull();
+    fireEvent.press(screen.getByTestId('pr-row-0'));
+    expect(screen.getByTestId('pr-row-detail-0')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('pr-row-0'));
+    expect(screen.queryByTestId('pr-row-detail-0')).toBeNull();
     DB.set('pr-records', []);
   });
 

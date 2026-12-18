@@ -10,7 +10,7 @@ import { View, Text } from 'react-native';
 import { readNutritionProjection, DEFAULT_HORIZON_DAYS } from '../../../src/react/lib/nutritionProjection';
 import type { ProjectionResult } from '../../../src/react/lib/nutritionProjection';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 function fmtKg(n: number): string {
@@ -23,6 +23,7 @@ function horizonWeeksLabel(days: number): string {
 }
 
 export function ProjectionStrip(): React.JSX.Element | null {
+  const { colors } = useTheme();
   const [proj, setProj] = useState<ProjectionResult | null>(null);
   const [loaded, setLoaded] = useState(false);
   const dailyLog = useNutritionStore((s) => s.dailyLog);
@@ -52,7 +53,7 @@ export function ProjectionStrip(): React.JSX.Element | null {
         style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
         accessibilityLabel={t('bodyComp.projectionStrip.ariaLabel')}
       >
-        <TrendingUp size={24} color={dark.brick} />
+        <TrendingUp size={24} color={colors.brick} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
             className="uppercase font-semibold text-ink2"
@@ -75,7 +76,7 @@ export function ProjectionStrip(): React.JSX.Element | null {
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('bodyComp.projectionStrip.ariaLabel')}
     >
-      <TrendingUp size={24} color={dark.brick} />
+      <TrendingUp size={24} color={colors.brick} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           className="uppercase font-semibold text-ink2"

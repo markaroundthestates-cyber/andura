@@ -2,13 +2,7 @@ import { useState } from 'react';
 // ══ ISTORIC — Tab 3 of 4 (RN port) ════════════════════════════════════════
 // RN twin of src/react/routes/screens/istoric/Istoric.tsx. Landing for the
 // history tab: streak/sessions/records stat trio (accent-tinted, count-up),
-// CalendarHeatmap, RatingsStrip90Day, a PR-wall preview ("see all" → pr-wall),
-// and the session list (VirtualSessionList → FlatList) with an honest empty
-// state. The store reads + aggregates (useWorkoutStore / getStreakStats /
-// getPRHistoryAll) are imported UNCHANGED from the web lib. Navigation goes
-// through expo-router (gotoPath for pr-wall via mobile/lib/nav; the per-session
-// detail uses a direct push to /app/istoric/<originalIdx>, mirroring the web
-// navigate(`/app/istoric/${originalIdx}`)). testIDs preserved 1:1.
+// CalendarHeatmap, RatingsStrip90Day, and expandable session and record lists.
 //
 // §F-istoric-08 — Romanian no-diacritics weekday/month via the i18n bundle
 // (weekdays.relativeShort + months.short), format "<Weekday> · <DD> <mon>".
@@ -16,7 +10,7 @@ import { useState } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { History, Flame, Trophy, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { History, Flame, Trophy, ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { getPRHistoryAll, getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
@@ -24,7 +18,6 @@ import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
 import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
-import { gotoPath } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -48,6 +41,7 @@ export default function Istoric() {
   const stats = getStreakStats();
   const prHistory = getPRHistoryAll();
   const [tab, setTab] = useState<'sessions' | 'records'>('sessions');
+  const [openRecord, setOpenRecord] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const count = tab === 'sessions' ? sorted.length : prHistory.length;
   const preview = 3;
@@ -81,14 +75,14 @@ export default function Istoric() {
         <RatingsStrip90Day />
       </Animated.View>
 
-      <View role="tablist" style={{ flexDirection: 'row', backgroundColor: dark.paper2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
+      <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: 'rgba(33,39,60,0.78)', borderRadius: 28, padding: 4, marginBottom: 16 }}>
         {(['sessions', 'records'] as const).map((key) => (
           <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => {
               if (key !== tab) setExpanded(false);
               setTab(key);
             }}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 24, backgroundColor: tab === key ? accent.aqua : 'transparent' }}>
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 24, backgroundColor: tab === key ? accent.volt : 'transparent' }}>
             <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 12, color: tab === key ? dark.onAccent : dark.ink2 }}>
               {t(key === 'sessions' ? 'istoric.landing.segSessions' : 'istoric.landing.segRecords')}
             </Text>
@@ -103,7 +97,7 @@ export default function Istoric() {
         </PulseCard>
       )}
       {tab === 'records' && prHistory.length > 0 && (
-        <Animated.View entering={FadeInUp.duration(460).delay(460)} testID="istoric-pr-wall" style={{ marginBottom: 24 }}>
+        <Animated.View entering={FadeInUp.duration(240)} testID="istoric-pr-wall">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Trophy size={16} color={accent.ember} />
@@ -111,43 +105,22 @@ export default function Istoric() {
                 {t('istoric.landing.recordsHeading', { n: prHistory.length })}
               </Text>
             </View>
-            <Pressable
-              testID="istoric-pr-wall-see-all"
-              accessibilityRole="button"
-              onPress={() => router.push(gotoPath('pr-wall') as never)}
-              hitSlop={8}
-              style={{
-                paddingHorizontal: 4,
-                paddingVertical: 2,
-              }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: accent.aqua }}>
-                {t('istoric.landing.seeAll')}
-              </Text>
-            </Pressable>
           </View>
           <View style={{ gap: 8 }}>
             {(expanded ? prHistory : prHistory.slice(0, preview)).map((pr, idx) => (
-              <Animated.View
-                key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}
-                entering={FadeInUp.duration(360).delay(Math.min(idx, 3) * 50)}
-                testID={`pr-row-${idx}`}
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  backgroundColor: 'rgba(24, 29, 46, 0.72)',
-                  borderWidth: 1,
-                  borderColor: dark.line,
-                  borderRadius: 22,
-                  padding: 12,
-                }}
-              >
-                <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink, flexShrink: 1 }}>{pr.exerciseName}</Text>
-                <Text className="font-mono" style={{ fontSize: 13, color: dark.ink2 }}>
-                  {t('istoric.landing.recordSummary', { kg: pr.kg, reps: pr.reps, oneRM: pr.oneRMEstimate })}
-                </Text>
-              </Animated.View>
+              <PulseCard tight key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}>
+                <Pressable testID={`pr-row-${idx}`} accessibilityRole="button" accessibilityState={{ expanded: openRecord === idx }}
+                  onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
+                  style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }}>
+                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Manrope-Medium', color: dark.ink }}>{pr.exerciseName}</Text>
+                  <ChevronDown size={16} color={dark.ink3} style={{ transform: [{ rotate: openRecord === idx ? '180deg' : '0deg' }] }} />
+                </Pressable>
+                {openRecord === idx && (
+                  <Text testID={`pr-row-detail-${idx}`} className="font-mono" style={{ fontSize: 13, color: dark.ink2, paddingHorizontal: 12, paddingBottom: 12 }}>
+                    {t('istoric.landing.recordSummary', { kg: pr.kg, reps: pr.reps, oneRM: pr.oneRMEstimate })}
+                  </Text>
+                )}
+              </PulseCard>
             ))}
           </View>
         </Animated.View>
@@ -185,10 +158,11 @@ export default function Istoric() {
       ))}
       {count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
-          style={{ padding: 16, alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'Manrope-SemiBold', color: accent.aqua }}>
+          style={{ padding: 14, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ fontFamily: 'Manrope-SemiBold', color: dark.brickDark }}>
             {expanded ? t('istoric.landing.showLess') : t('istoric.landing.showAllCount', { n: count })}
           </Text>
+          <ChevronDown size={16} color={dark.brickDark} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
         </Pressable>
       )}
     </ScrollView>

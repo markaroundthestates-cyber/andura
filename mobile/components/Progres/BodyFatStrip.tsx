@@ -14,10 +14,11 @@ import { estimateBF_skinfold3 } from '../../../src/engine/skinfoldBF.js';
 import { estimateBfDeurenbergCapped } from '../../../src/engine/bodyComposition.js';
 import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
 import { DB } from '../../../src/db.js';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 export function BodyFatStrip(): React.JSX.Element {
+  const { colors } = useTheme();
   const sex = useOnboardingStore((s) => s.data.sex);
   const age = useOnboardingStore((s) => s.data.age);
   const height = useOnboardingStore((s) => s.data.height);
@@ -88,7 +89,7 @@ export function BodyFatStrip(): React.JSX.Element {
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('progres.bodyFat.ariaLabel')}
     >
-      <Percent size={24} color={dark.brick} />
+      <Percent size={24} color={colors.brick} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           className="uppercase font-semibold text-ink2"
