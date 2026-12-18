@@ -5,6 +5,7 @@
     "version": "0.0.0",
     "scheme": "andura",
     "orientation": "portrait",
+    "icon": "./assets/icon/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "runtimeVersion": {
@@ -25,6 +26,12 @@
     },
     "android": {
       "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/adaptive-foreground.png",
+        "backgroundImage": "./assets/icon/adaptive-background.png",
+        "monochromeImage": "./assets/icon/adaptive-monochrome.png",
+        "backgroundColor": "#090b13"
+      },
       "package": "app.andura.mobile",
       "permissions": [
         "android.permission.health.READ_WEIGHT",
