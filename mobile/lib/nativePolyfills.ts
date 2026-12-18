@@ -86,3 +86,23 @@ if (typeof g !== 'undefined' && typeof g.addEventListener !== 'function') {
   };
 }
 
+// 3. AbortSignal.timeout polyfill (Hermes / RN 0.76 lacks static AbortSignal.timeout,
+//    used by src/auth.js, src/firebase.js, and storeSync.ts fetch timeouts).
+if (
+  typeof AbortSignal !== 'undefined' &&
+  typeof (AbortSignal as { timeout?: unknown }).timeout !== 'function' &&
+  typeof AbortController !== 'undefined'
+) {
+  (AbortSignal as unknown as { timeout: (ms: number) => AbortSignal }).timeout = (ms: number) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+    }, ms);
+    if (typeof (timer as { unref?: () => void }).unref === 'function') {
+      (timer as { unref: () => void }).unref();
+    }
+    return controller.signal;
+  };
+}
+
+
