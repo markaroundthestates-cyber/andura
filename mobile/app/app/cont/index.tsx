@@ -12,7 +12,8 @@
 // (W6b ports the rest of the cont sub-screens; the rows whose targets are not
 // yet ported still navigate — the leaf routes are placeholders until then.)
 
-import { ScrollView, View, Text } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Entrance } from '../../../components/motion/Entrance';
 import { PressableScale } from '../../../components/motion/PressableScale';
@@ -32,11 +33,16 @@ import {
   Info,
   HelpCircle,
   ChevronRight,
+  Flame,
+  Pencil,
 } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import type { GotoScreen } from '../../../lib/nav';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
+import { UserAvatar } from '../../../components/Avatar/UserAvatar';
+import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Pill } from '../../../components/pulse/Pill';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { dark, accent } from '../../../lib/tokens';
@@ -122,6 +128,9 @@ export default function Cont() {
   const subtitle = hasRealName ? profile.email : profile.email ? '' : t('cont.emailFallback');
 
   const streak = useWorkoutStore((s) => s.streak);
+  const avatarId = useSettingsStore((s) => s.avatarId ?? null);
+  const setAvatarId = useSettingsStore((s) => s.setAvatar);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
 
   return (
@@ -135,32 +144,38 @@ export default function Cont() {
         {t('tabs.cont.title')}
       </Text>
 
-      {/* Account card — gradient avatar pebble + name/email + streak Pill. */}
+      {/* Account card — tappable illustrated UserAvatar + aqua halo + pencil badge + Flame streak. */}
       <Entrance delay={0}>
-      <Card style={{ marginBottom: 16 }}>
+      <Card style={{ marginBottom: pickerOpen ? 4 : 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
-          <View
+          <Pressable
+            onPress={() => setPickerOpen((v) => !v)}
             testID="cont-account-initial"
-            style={{
-              width: 54,
-              height: 54,
-              borderRadius: 27,
-              overflow: 'hidden',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('cont.avatar.editAriaLabel')}
+            style={{ position: 'relative' }}
           >
+            <UserAvatar avatarId={avatarId} initial={profile.initial} size={56} halo />
             <LinearGradient
               colors={[accent.volt, accent.aqua]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={{ ...FILL, alignItems: 'center', justifyContent: 'center' }}
+              style={{
+                position: 'absolute',
+                right: -2,
+                bottom: -2,
+                width: 22,
+                height: 22,
+                borderRadius: 11,
+                borderWidth: 2,
+                borderColor: dark.paper,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-              <Text className="font-display" style={{ fontSize: 22, fontWeight: '700', color: dark.onAccent }}>
-                {profile.initial}
-              </Text>
+              <Pencil size={10} color={dark.onAccent} />
             </LinearGradient>
-          </View>
+          </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               testID="cont-account-name"
@@ -176,13 +191,27 @@ export default function Cont() {
               </Text>
             ) : null}
           </View>
-          {/* Streak chip — the RN Pill renders children inside a single <Text>,
-              so the web's inline <Flame> glyph (an SVG, invalid inside <Text> on
-              native) is dropped; the chip text carries the streak. FLAG: flame
-              glyph drift vs web (revisit at design polish). */}
-          <Pill color={accent.volt}>{`${streak} ${streakUnit}`}</Pill>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(159,216,74,0.16)', borderWidth: 1, borderColor: 'rgba(159,216,74,0.45)' }}>
+            <Flame size={13} color={accent.volt} />
+            <Text className="font-mono" style={{ fontSize: 11, fontWeight: '700', color: accent.volt }}>
+              {`${streak} ${streakUnit}`}
+            </Text>
+          </View>
         </View>
       </Card>
+      {pickerOpen && (
+        <View style={{ marginBottom: 16 }}>
+          <AvatarPicker
+            currentId={avatarId}
+            initial={profile.initial}
+            onConfirm={(nextId) => {
+              setAvatarId(nextId);
+              setPickerOpen(false);
+            }}
+            onCancel={() => setPickerOpen(false)}
+          />
+        </View>
+      )}
       </Entrance>
 
       {SECTIONS.map((section, sIdx) => (

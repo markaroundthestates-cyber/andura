@@ -21,17 +21,17 @@ module.exports = {
         ink3: '#82889e',
         line: 'rgba(255,255,255,0.085)',
         'line-strong': '#5c6278',
-        brick: '#b6f23a', // PRIMARY ACCENT — Pulse volt
-        'brick-dark': '#ff8a6e',
-        olive: '#b6f23a',
-        deep: '#4fd6e8',
-        'aqua-ink': '#4fd6e8',
-        'ember-ink': '#ff7d52',
+        brick: '#9fd84a', // PRIMARY ACCENT — Palette A Deep Volt
+        'brick-dark': '#ff7d6a',
+        olive: '#9fd84a',
+        deep: '#45c8da',
+        'aqua-ink': '#45c8da',
+        'ember-ink': '#f5764a',
         'on-accent': '#0a0c14',
         // Raw accent family (theme-agnostic).
-        volt: '#b6f23a',
-        aqua: '#4fd6e8',
-        ember: '#ff7d52',
+        volt: '#9fd84a',
+        aqua: '#45c8da',
+        ember: '#f5764a',
         violet: '#a98bff',
       },
       fontFamily: {

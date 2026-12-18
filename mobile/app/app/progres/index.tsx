@@ -18,7 +18,6 @@ import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
 import { ProjectionStrip } from '../../../components/Progres/ProjectionStrip';
 import { GoalForecastBlock } from '../../../components/Progres/GoalForecastBlock';
 import { BodyFatStrip } from '../../../components/Progres/BodyFatStrip';
-import { HeatMapWeekly } from '../../../components/Progres/HeatMapWeekly';
 import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecoveryGrid';
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
 import { ObiectivCard } from '../../../components/Progres/ObiectivCard';
@@ -28,6 +27,7 @@ import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Pill } from '../../../components/pulse/Pill';
 import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
 import { dark, accent } from '../../../lib/tokens';
@@ -101,98 +101,38 @@ export default function Progres(): React.JSX.Element {
         {t('tabs.progres.subtitle')}
       </Animated.Text>
 
-      {/* ── ZONE 1: AZI — merged "Target Today" hero. ─────────────────────── */}
-      <Animated.View entering={FadeInUp.duration(460).delay(120)} testID="progres-zone-azi">
-        <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
-        <TDEEStrip />
-      </Animated.View>
-
-      {/* ── ZONE 2: RECUPERARE — anatomical muscle recovery body map. ─────── */}
+      {/* ── ZONE 1: RECUPERARE — anatomical muscle recovery body map (PWA top). */}
       {showRecoveryZone && (
-        <Animated.View entering={FadeInUp.duration(460).delay(200)} testID="progres-zone-recovery">
+        <Animated.View entering={FadeInUp.duration(440).delay(100)} testID="progres-zone-recovery">
           <ZoneHeading testID="progres-zone-recovery-heading">{t('progres.zone.recuperare')}</ZoneHeading>
           <MuscleBodyMap />
         </Animated.View>
       )}
 
-      {/* ── ZONE 3: OBIECTIV — Target Weight + goal selector. ─────────────── */}
-      <Animated.View entering={FadeInUp.duration(460).delay(280)} testID="progres-zone-obiectiv">
+      {/* ── ZONE 2: OBIECTIV — Goal selector first, then Target Weight (PWA). ── */}
+      <Animated.View entering={FadeInUp.duration(440).delay(180)} testID="progres-zone-obiectiv">
         <ZoneHeading testID="progres-zone-obiectiv-heading">{t('progres.zone.obiectiv')}</ZoneHeading>
-        <ObiectivCard />
         <ObiectivGoalCard />
+        <ObiectivCard />
       </Animated.View>
 
-      {/* ── ZONE 4: COMPOZITIE — body-composition group. ──────────────────── */}
-      <Animated.View entering={FadeInUp.duration(460).delay(360)} testID="progres-zone-compozitie">
+      {/* ── ZONE 3: COMPOZITIE — BodyFat + Projection + GoalForecast (no legacy HeatMapWeekly). */}
+      <Animated.View entering={FadeInUp.duration(440).delay(260)} testID="progres-zone-compozitie">
         <ZoneHeading testID="progres-zone-compozitie-heading">{t('progres.zone.compozitie')}</ZoneHeading>
         <BodyFatStrip />
         <ProjectionStrip />
         <GoalForecastBlock />
-        <HeatMapWeekly />
       </Animated.View>
 
-      {/* ── ZONE 5: ACTIUNI — alerts + log/measure CTAs. ──────────────────── */}
-      <Animated.View entering={FadeInUp.duration(460).delay(440)} testID="progres-zone-actiuni">
-        <ZoneHeading testID="progres-zone-actiuni-heading">{t('progres.zone.actiuni')}</ZoneHeading>
-        {alerts.length > 0 && (
-          <Text
-            testID="alerte-azi-label"
-            className="text-ink2 uppercase font-semibold"
-            style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
-          >
-            {t('progres.alertsToday')}
-          </Text>
-        )}
-        <AlertsBanner alerts={alerts} />
-        <Pressable
-          onPress={() => goto('log-weight')}
-          testID="cta-log-weight"
-          className="bg-brick"
-          style={({ pressed }) => ({
-            width: '100%',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            padding: 16,
-            marginBottom: 12,
-            borderRadius: 14,
-            opacity: pressed ? 0.85 : 1,
-            transform: [{ scale: pressed ? 0.98 : 1 }],
-          })}
-        >
-          <Scale size={20} color={dark.onAccent} />
-          <Text className="font-semibold" style={{ fontSize: 16, color: dark.onAccent }}>
-            {t('progres.logWeightToday')}
-          </Text>
-        </Pressable>
-        {lastWeight && (
-          <Pressable
-            onPress={() => goto('weight-timeline')}
-            testID="cta-weight-timeline"
-            className="bg-paper-2 border border-line-strong"
-            style={({ pressed }) => ({
-              width: '100%',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              padding: 16,
-              marginBottom: 12,
-              borderRadius: 14,
-              opacity: pressed ? 0.85 : 1,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}
-          >
-            <LineChart size={20} color={dark.ink} />
-            <Text className="font-semibold text-ink" style={{ fontSize: 16 }}>
-              {t('progres.viewWeightTrend')}
-            </Text>
-          </Pressable>
-        )}
+      {/* ── ZONE 4: AZI — merged "Target Today" hero. ─────────────────────── */}
+      <Animated.View entering={FadeInUp.duration(440).delay(340)} testID="progres-zone-azi">
+        <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
+        <TDEEStrip />
       </Animated.View>
 
-      {/* ── ZONE 6: TENDINTA — weight trend Sparkline (>=2 points). ───────── */}
+      {/* ── ZONE 5: TENDINTA — weight trend Sparkline (>=2 points). ───────── */}
       {sparkData.length >= 2 && (
-        <Animated.View entering={FadeIn.duration(500).delay(520)} testID="progres-zone-tendinta">
+        <Animated.View entering={FadeIn.duration(480).delay(400)} testID="progres-zone-tendinta">
           <ZoneHeading testID="progres-zone-tendinta-heading">{t('progres.zone.tendinta')}</ZoneHeading>
           <PulseCard
             glow
@@ -213,6 +153,53 @@ export default function Progres(): React.JSX.Element {
           </PulseCard>
         </Animated.View>
       )}
+
+      {/* ── ZONE 6: ACTIUNI — alerts + log/measure CTAs. ──────────────────── */}
+      <Animated.View entering={FadeInUp.duration(440).delay(460)} testID="progres-zone-actiuni">
+        <ZoneHeading testID="progres-zone-actiuni-heading">{t('progres.zone.actiuni')}</ZoneHeading>
+        {alerts.length > 0 && (
+          <Text
+            testID="alerte-azi-label"
+            className="text-ink2 uppercase font-semibold"
+            style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
+          >
+            {t('progres.alertsToday')}
+          </Text>
+        )}
+        <AlertsBanner alerts={alerts} />
+        <PulseButton
+          testID="cta-log-weight"
+          label={t('progres.logWeightToday')}
+          icon={<Scale size={20} color={dark.onAccent} />}
+          onPress={() => goto('log-weight')}
+          style={{ marginBottom: 12 }}
+        />
+        {lastWeight && (
+          <Pressable
+            onPress={() => goto('weight-timeline')}
+            testID="cta-weight-timeline"
+            style={({ pressed }) => ({
+              width: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              padding: 16,
+              marginBottom: 12,
+              borderRadius: 14,
+              backgroundColor: 'rgba(18, 22, 36, 0.80)',
+              borderWidth: 1,
+              borderColor: dark.lineStrong,
+              opacity: pressed ? 0.85 : 1,
+              transform: [{ scale: pressed ? 0.98 : 1 }],
+            })}
+          >
+            <LineChart size={20} color={dark.ink} />
+            <Text className="font-semibold text-ink" style={{ fontSize: 16 }}>
+              {t('progres.viewWeightTrend')}
+            </Text>
+          </Pressable>
+        )}
+      </Animated.View>
     </ScrollView>
   );
 }

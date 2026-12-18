@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useEffect, useState } from 'react';
-import { ScrollView, View, Text } from 'react-native';
+import { ScrollView, View, Text, Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Zap } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
@@ -21,6 +21,7 @@ import { useWorkoutStore, getCurrentMode } from '../../../../src/react/stores/wo
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
 import { t } from '../../../../src/i18n/index.js';
@@ -36,11 +37,11 @@ import { ReadinessVerdict } from '../../../components/Antrenor/ReadinessVerdict'
 import { PRNotificationBanner } from '../../../components/Antrenor/PRNotificationBanner';
 import { PatternsBanner } from '../../../components/Antrenor/PatternsBanner';
 import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
-import { PRWallRecent } from '../../../components/Antrenor/PRWallRecent';
 import { Calendar7Day } from '../../../components/Calendar7Day';
 import { ReadinessOrb } from '../../../components/pulse/ReadinessOrb';
-import { PulseMark } from '../../../components/pulse/PulseMark';
+import { PulseCard } from '../../../components/pulse/PulseCard';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 
 const FOURTEEN_DAYS_MS = 14 * 86400000;
 
@@ -72,10 +73,12 @@ export default function Antrenor(): React.JSX.Element {
   const dismissReactivate = useCoachStore((s) => s.dismissReactivate);
   const scheduleDays = useScheduleStore((s) => s.days);
   const scheduleEditMode = useScheduleStore((s) => s.editMode);
+  const avatarId = useSettingsStore((s) => s.avatarId ?? null);
 
   const [coach, setCoach] = useState<CoachTodayOutput | null>(null);
   const [coachError, setCoachError] = useState<boolean>(false);
   useEffect(() => {
+    if (scheduleEditMode) return;
     let cancelled = false;
     getCoachToday()
       .then((c) => {
@@ -91,12 +94,10 @@ export default function Antrenor(): React.JSX.Element {
 
   const readiness = coach?.readiness ?? null;
 
-  // Staggered screen entrance (FadeInUp), reduced-motion-safe + web-visible.
   const enterHeader = useEntrance(0);
   const enterHero = useEntrance(1);
   const enterCoach = useEntrance(2);
   const enterCalendar = useEntrance(3);
-  const enterPrWall = useEntrance(4);
 
   const showReactivate =
     lastSession !== null &&
@@ -104,7 +105,14 @@ export default function Antrenor(): React.JSX.Element {
     !reactivateDismissed &&
     pausedSnap === null;
 
-  const showWorkoutCard = coach !== null ? !coach.isRestDay : schedContext === 'workout';
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const todayScheduleKind = scheduleDays[todayIdx];
+  const showWorkoutCard =
+    todayScheduleKind !== undefined
+      ? todayScheduleKind === 'training'
+      : coach !== null
+        ? !coach.isRestDay
+        : schedContext === 'workout';
 
   const handleStart = (): void => {
     goto('energy-check');
@@ -142,7 +150,14 @@ export default function Antrenor(): React.JSX.Element {
           <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
             {t('tabs.antrenor.title')}
           </Text>
-          <PulseMark size={34} />
+          <Pressable
+            onPress={() => goto('cont')}
+            testID="antrenor-header-avatar"
+            accessibilityRole="button"
+            accessibilityLabel={t('tabs.cont.title')}
+          >
+            <UserAvatar avatarId={avatarId} initial="A" size={38} halo />
+          </Pressable>
         </View>
         <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
           {t('antrenor.subtitle')}
@@ -182,70 +197,74 @@ export default function Antrenor(): React.JSX.Element {
       <PatternsBanner banners={coach?.patternsBanner ?? []} />
       <AlertsBanner alerts={coach?.alerts ?? []} />
 
-      {/* Pulse readiness HERO — the orb is the always-present living hero. */}
-      <Animated.View
-        entering={enterHero}
-        testID="readiness-hero"
-        style={{
-          backgroundColor: dark.paper2,
-          borderWidth: 1,
-          borderColor: dark.line,
-          borderRadius: 22,
-          padding: 16,
-          marginBottom: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 16,
-          overflow: 'hidden',
-        }}
-      >
-        <ReadinessOrb
-          score={readiness ? readiness.score : null}
-          label={t('stats.readiness')}
-          canPR={readiness?.canPR ?? false}
-        />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Kicker color={accent.aqua}>{t('readinessVerdictWidget.ariaLabel')}</Kicker>
-          {readiness ? (
-            <>
-              <View style={{ marginTop: 6 }}>
-                <ReadinessVerdict readiness={readiness} />
-              </View>
-              {readiness.canPR && (
-                <View
-                  testID="pulse-pill"
-                  style={{
-                    alignSelf: 'flex-start',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    marginTop: 6,
-                    paddingHorizontal: 11,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: accent.volt,
-                  }}
-                >
-                  <Zap size={12} color={dark.onAccent} fill={dark.onAccent} />
-                  <Text
-                    className="font-mono uppercase"
-                    style={{ fontSize: 10.5, letterSpacing: 0.6, color: dark.onAccent }}
-                  >
-                    {t('antrenor.primedForPr')}
-                  </Text>
+      {/* Pulse readiness HERO — translucent glass card + tappable orb. */}
+      <Animated.View entering={enterHero}>
+        <PulseCard
+          glow
+          testID="readiness-hero"
+          style={{
+            padding: 16,
+            marginBottom: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+          }}
+        >
+          <Pressable
+            onPress={() => goto('energy-check')}
+            testID="readiness-orb-rerun"
+            accessibilityRole="button"
+            accessibilityLabel={t('readinessVerdictWidget.ariaLabel')}
+          >
+            <ReadinessOrb
+              score={readiness ? readiness.score : null}
+              label={t('stats.readiness')}
+              canPR={readiness?.canPR ?? false}
+            />
+          </Pressable>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Kicker color={accent.aqua}>{t('readinessVerdictWidget.ariaLabel')}</Kicker>
+            {readiness ? (
+              <>
+                <View style={{ marginTop: 6 }}>
+                  <ReadinessVerdict readiness={readiness} />
                 </View>
-              )}
-            </>
-          ) : (
-            <Text
-              testID="readiness-empty-microcopy"
-              className="font-serif"
-              style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 6 }}
-            >
-              {t('antrenor.readinessEmpty')}
-            </Text>
-          )}
-        </View>
+                {readiness.canPR && (
+                  <View
+                    testID="pulse-pill"
+                    style={{
+                      alignSelf: 'flex-start',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginTop: 6,
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: accent.volt,
+                    }}
+                  >
+                    <Zap size={12} color={dark.onAccent} fill={dark.onAccent} />
+                    <Text
+                      className="font-mono uppercase"
+                      style={{ fontSize: 10.5, letterSpacing: 0.6, color: dark.onAccent }}
+                    >
+                      {t('antrenor.primedForPr')}
+                    </Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <Text
+                testID="readiness-empty-microcopy"
+                className="font-serif"
+                style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 6 }}
+              >
+                {t('antrenor.readinessEmpty')}
+              </Text>
+            )}
+          </View>
+        </PulseCard>
       </Animated.View>
 
       <PRNotificationBanner prHit={prHit} />
@@ -267,10 +286,6 @@ export default function Antrenor(): React.JSX.Element {
       </Animated.View>
 
       {trainingType === 'both' && <BothModeAerobicCard />}
-
-      <Animated.View entering={enterPrWall}>
-        <PRWallRecent records={coach?.prWallRecent ?? []} />
-      </Animated.View>
     </ScrollView>
   );
 }

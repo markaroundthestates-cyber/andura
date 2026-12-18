@@ -37,10 +37,11 @@ export function ReadinessVerdict({ readiness }: Props): React.JSX.Element | null
       >
         {resolvedLabel}
       </Text>
-      <Text style={{ fontSize: 14, color: dark.ink2 }}>
-        ({readiness.score}/100
-        {readiness.canPR ? t('coachEngine.readiness.canPrSuffix') : ''})
-      </Text>
+      {readiness.canPR && (
+        <Text style={{ fontSize: 13, color: dark.ink2, marginTop: 2 }}>
+          {t('coachEngine.readiness.canPrSuffix').replace(/^\s*·\s*/, '')}
+        </Text>
+      )}
     </View>
   );
 }

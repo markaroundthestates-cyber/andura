@@ -16,7 +16,7 @@
 import { useEffect, useMemo } from 'react';
 import { useColorScheme } from 'nativewind';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
-import type { Theme } from '../../src/react/stores/settingsStore';
+import type { Theme, Accent } from '../../src/react/stores/settingsStore';
 import {
   accent,
   dark,
@@ -30,6 +30,7 @@ import {
   varMapDark,
   varMapLight,
   varColor as varColorBase,
+  withAlpha,
 } from './tokens';
 
 /** The full per-theme color bundle a component needs. Core palette fields are
@@ -87,13 +88,48 @@ function resolveIsDark(theme: Theme, systemScheme: 'light' | 'dark' | undefined)
   return systemScheme !== 'light'; // 'auto' → follow OS; default to dark
 }
 
-/** Reactive theme hook. Re-renders the caller whenever the stored theme or the
- *  OS color scheme changes, returning the matching palette bundle + isDark. */
+const ACCENT_HEX_DARK: Record<Accent, string> = {
+  volt: accent.volt,
+  aqua: accent.aqua,
+  ember: accent.ember,
+  violet: accent.violet,
+};
+
+const ACCENT_HEX_LIGHT: Record<Accent, string> = {
+  volt: light.brick,
+  aqua: light.aquaInk,
+  ember: light.emberInk,
+  violet: '#6b47cc',
+};
+
+function applyAccent(base: ThemeColors, acc: Accent | undefined, isDark: boolean): ThemeColors {
+  if (!acc || acc === 'volt') return base;
+  const primary = isDark ? ACCENT_HEX_DARK[acc] : ACCENT_HEX_LIGHT[acc];
+  if (!primary) return base;
+  const baseMap = isDark ? varMapDark : varMapLight;
+  const nextMap = { ...baseMap, '--brick': primary };
+  return {
+    ...base,
+    brick: primary,
+    mix: {
+      brick16: withAlpha(primary, 0.16),
+      brick55: withAlpha(primary, 0.55),
+    },
+    varColor: (v) => varColorBase(v, nextMap),
+  };
+}
+
+/** Reactive theme hook. Re-renders the caller whenever the stored theme,
+ *  accent, or OS color scheme changes. */
 export function useTheme(): { colors: ThemeColors; isDark: boolean } {
   const theme = useSettingsStore((s) => s.theme);
+  const accentPref = useSettingsStore((s) => s.accent);
   const { colorScheme } = useColorScheme();
   const isDark = resolveIsDark(theme, colorScheme);
-  const colors = useMemo(() => (isDark ? DARK_COLORS : LIGHT_COLORS), [isDark]);
+  const colors = useMemo(
+    () => applyAccent(isDark ? DARK_COLORS : LIGHT_COLORS, accentPref, isDark),
+    [isDark, accentPref],
+  );
   return { colors, isDark };
 }
 

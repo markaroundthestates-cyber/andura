@@ -19,6 +19,7 @@ import { useFocusEffect } from 'expo-router';
 import { AlertCircle, Pencil, Check } from 'lucide-react-native';
 import { Pill } from '../pulse/Pill';
 import { Kicker } from '../pulse/Kicker';
+import { PulseCard } from '../pulse/PulseCard';
 import { getNutritionTargetTodayReal } from '../../../src/react/lib/bayesianNutritionAggregate';
 import type { NutritionTarget } from '../../../src/react/lib/bayesianNutritionAggregate';
 import { readBayesianNutritionContext } from '../../../src/react/lib/nutritionObservations';
@@ -186,10 +187,10 @@ export function TDEEStrip(): React.JSX.Element {
   const anyEdit = kcalEdit || proteinEdit;
 
   return (
-    <View
+    <PulseCard
+      glow
       testID="tdee-strip"
-      className="bg-paper-2 border border-line p-5 mb-4"
-      style={{ borderRadius: 22, overflow: 'hidden' }}
+      style={{ padding: 20, marginBottom: 16 }}
       accessibilityLabel={t('progres.tdee.ariaLabel')}
     >
       <View
@@ -241,7 +242,7 @@ export function TDEEStrip(): React.JSX.Element {
           />
         ) : showComparison ? (
           <View testID="tdee-current-vs-target">
-            <Text testID="nutri-kcal-val" className="font-bold text-ink font-mono" style={{ fontSize: 54, lineHeight: 56 }}>
+            <Text testID="nutri-kcal-val" className="font-display font-bold text-ink" style={{ fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
               {fmtNum(loggedKcal ?? 0)}
               <Text className="font-semibold text-ink2" style={{ fontSize: 18 }}> kcal</Text>
             </Text>
@@ -250,7 +251,7 @@ export function TDEEStrip(): React.JSX.Element {
             </Text>
           </View>
         ) : (
-          <Text testID="nutri-kcal-val" className="font-bold text-ink font-mono" style={{ fontSize: 54, lineHeight: 56 }}>
+          <Text testID="nutri-kcal-val" className="font-display font-bold text-ink" style={{ fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
             {displayKcalChip != null ? fmtNum(displayKcalChip) : '—'}
             <Text className="font-semibold text-ink2" style={{ fontSize: 18 }}> kcal</Text>
           </Text>
@@ -374,6 +375,6 @@ export function TDEEStrip(): React.JSX.Element {
             : t('progres.tdee.safetyCapNote')}
         </Text>
       )}
-    </View>
+    </PulseCard>
   );
 }

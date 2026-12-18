@@ -316,7 +316,7 @@ export function CalendarHeatmap() {
         {t('calendar.heatmap.monthAnnounce', { month: monthLabel, year: calY })}
       </Text>
 
-      {/* Legend */}
+      {/* Legend — 5-item PWA parity (Easy, Normal, Hard, Aerobic violet ring, Rest). */}
       <View
         testID="cal-legend"
         style={{
@@ -330,12 +330,10 @@ export function CalendarHeatmap() {
           borderTopColor: dark.line,
         }}
       >
-        <LegendItem testID="cal-legend-gym" color={accent.volt} label={t('calendar.heatmap.legend.gym')} round />
-        <LegendItem testID="cal-legend-aerobic" color={accent.aqua} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={accent.volt} label={t('calendar.heatmap.legend.easy')} />
         <LegendItem color={accent.aqua} label={t('calendar.heatmap.legend.normal')} />
         <LegendItem color={accent.ember} label={t('calendar.heatmap.legend.hard')} />
-        <LegendItem color={accent.violet} label={t('calendar.heatmap.legend.recovery')} />
+        <LegendItem testID="cal-legend-aerobic" color={accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={dark.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={dark.lineStrong} />
       </View>
     </View>

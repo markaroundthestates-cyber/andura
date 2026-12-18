@@ -30,6 +30,7 @@ import { PressScale } from '../Press';
 import { Ripple } from '../Ripple';
 import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
+import { PulseButton } from '../pulse/PulseButton';
 import { accent, dark, withAlpha } from '../../lib/tokens';
 import { goto } from '../../lib/nav';
 import { t } from '../../../src/i18n/index.js';
@@ -286,32 +287,15 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
         </View>
       ) : (
         <>
-          <PressScale
+          <PulseButton
+            label={t('coachToday.startCta')}
+            trailingIcon={<ArrowRight size={18} color={dark.onAccent} />}
             onPress={() => {
               haptic(12);
               onStart();
             }}
-            style={{ marginTop: 16, borderRadius: 999, overflow: 'hidden' }}
-          >
-            <Ripple color="rgba(255,255,255,0.55)" />
-            <LinearGradient
-              colors={[accent.volt, accent.aqua]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{
-                paddingVertical: 15,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-              }}
-            >
-              <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
-                {t('coachToday.startCta')}
-              </Text>
-              <ArrowRight size={18} color={dark.onAccent} />
-            </LinearGradient>
-          </PressScale>
+            style={{ marginTop: 16, borderRadius: 999 }}
+          />
           <PressScale testID="coach-today-override" onPress={handleOverride} style={{ marginTop: 10, alignItems: 'center' }}>
             <Text style={{ fontSize: 14, color: dark.ink3, textDecorationLine: 'underline' }}>
               {t('coachToday.overrideCta')}

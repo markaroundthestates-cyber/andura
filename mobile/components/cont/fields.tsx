@@ -170,12 +170,12 @@ export function SegmentedField<V extends string>({
 // A rounded translucent surface used for grouped rows. Matches the web
 // `.pulse-card` / `.pulse-card-tight` look with the dark tokens.
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   return (
     <View
       style={[
         {
-          backgroundColor: withAlpha(colors.paper2, 0.9),
+          backgroundColor: isDark ? 'rgba(18, 22, 36, 0.80)' : 'rgba(255, 255, 255, 0.86)',
           borderWidth: 1,
           borderColor: colors.line,
           borderRadius: 18,

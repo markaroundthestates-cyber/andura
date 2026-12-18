@@ -13,7 +13,7 @@ import { dark } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
 function fmtKg(n: number): string {
-  return n.toLocaleString('ro-RO', { maximumFractionDigits: 1 }).replace(/,/g, ' ');
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
 function horizonWeeksLabel(days: number): string {
@@ -39,31 +39,7 @@ export function ProjectionStrip(): React.JSX.Element | null {
     };
   }, [dailyLog]);
 
-  if (!loaded) return null;
-
-  if (proj === null) {
-    return (
-      <View
-        testID="projection-strip-empty"
-        className="bg-paper-2 border border-line p-4 mb-4 flex-row items-center"
-        style={{ borderRadius: 22, gap: 16 }}
-        accessibilityLabel={t('bodyComp.projectionStrip.ariaLabel')}
-      >
-        <TrendingUp size={24} color={dark.ink2} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            className="uppercase font-semibold text-ink2"
-            style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
-          >
-            {t('bodyComp.projectionStrip.label')}
-          </Text>
-          <Text className="text-ink2" style={{ fontSize: 14 }}>
-            {t('bodyComp.projectionStrip.emptyHint')}
-          </Text>
-        </View>
-      </View>
-    );
-  }
+  if (!loaded || proj === null) return null;
 
   const weeks = horizonWeeksLabel(proj.horizonDays);
 

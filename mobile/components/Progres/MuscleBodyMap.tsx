@@ -29,6 +29,7 @@ import { useMuscleRecoveryGroups } from './MuscleRecoveryGrid';
 import { getBodyImage, getGlowRegions, type Sex, type View as BodyView } from './muscleBodyAnatomy';
 import type { RecoveryState } from '../../../src/engine/muscleRecovery.js';
 import { getFatigue } from '../../../src/react/lib/engineWrappers';
+import { PulseCard } from '../pulse/PulseCard';
 import { dark, accent, withAlpha } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
@@ -71,7 +72,10 @@ export function MuscleBodyMap(): React.JSX.Element | null {
 
   // Cold state: no real session data → engine baselines everything to
   // 'recovered', which would over-claim recovery. Render neutral instead.
-  const isCold = !Array.isArray(sessionsHistory) || sessionsHistory.length === 0;
+  const isCold =
+    !Array.isArray(sessionsHistory) ||
+    sessionsHistory.length === 0 ||
+    !groups.some((g) => g.state !== 'recovered');
 
   // Quick lookup: group → state.
   const stateByGroup = useMemo(() => {
@@ -94,7 +98,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
   const labelFor = (group: string): string =>
     groups.find((g) => g.group === group)?.label ?? group;
 
-  const glows = getGlowRegions(view);
+  const glows = getGlowRegions(sex, view);
   const imageSrc = getBodyImage(sex, view);
   const paintedGroups = new Set(glows.map((g) => g.group));
 
@@ -110,10 +114,10 @@ export function MuscleBodyMap(): React.JSX.Element | null {
       : null;
 
   return (
-    <View
+    <PulseCard
+      glow
       testID="muscle-body-map"
-      className="bg-paper-2 border border-line p-4 mb-4"
-      style={{ borderRadius: 22 }}
+      style={{ padding: 16, marginBottom: 16 }}
       accessibilityLabel={t('progres.recovery.bodyMap.ariaLabel')}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
@@ -216,7 +220,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                 // mapped from normalized 0-1 to the box.
                 const cx = glow.cx * BOX_W;
                 const cy = glow.cy * BOX_H;
-                const r = glow.r * BOX_W;
+                const r = glow.r * BOX_W * 1.21;
                 return (
                   <Circle
                     key={`${glow.group}-${i}`}
@@ -329,6 +333,6 @@ export function MuscleBodyMap(): React.JSX.Element | null {
           )}
         </View>
       </View>
-    </View>
+    </PulseCard>
   );
 }
