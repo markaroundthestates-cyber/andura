@@ -26,6 +26,32 @@ function _hash(s: string, h: number): number {
   return h;
 }
 
+// The persisted workout store also holds the LIVE session (sessionStart, phase, rest
+// timer, warm-up, exercise cursor), which churns on every tap. The plan reads only
+// sessionsHistory + the hints listed in the fingerprint below, so that key is
+// represented by its history instead of its raw JSON: starting a session no longer
+// throws away the plan the preview just composed (5-10 s on a low-end phone).
+const WORKOUT_STORE_KEY = 'wv2-workout-store';
+
+// Keys no plan reads that churn on their own (auth refresh, sync guard, debug mirror
+// ~8 s after every set, plan OUTPUTS written back as snapshots/feeds). Hashing them
+// recomposed the plan mid-workout for nothing.
+const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
+  'firebase-id-token',
+  'firebase-id-token-expiry',
+  'firebase-refresh-token',
+  '__suppressFirebaseSyncUntil',
+  'debug-recent',
+  'wv2-rn-coach-snapshot-v1',
+  'andura-desktop-feed',
+  'andura-desktop-feed-metabolic',
+]);
+
+// Per-key value hash, reused while the stored string is unchanged.
+const _keyHash = new Map<string, { raw: string; h: number }>();
+let _histRaw: string | null = null;
+let _histHash = 0;
+
 /** Fingerprint of everything a plan reads. Null when storage is unreadable (never reuse). */
 export function planFingerprint(): string | null {
   let h = 5381;
@@ -35,21 +61,48 @@ export function planFingerprint(): string | null {
       const k = localStorage.key(i);
       if (k == null) continue;
       h = _hash(k, h);
-      h = _hash(localStorage.getItem(k) ?? '', h);
+      if (k === WORKOUT_STORE_KEY || NON_PLAN_KEYS.has(k)) continue;
+      const raw = localStorage.getItem(k) ?? '';
+      let e = _keyHash.get(k);
+      if (!e || e.raw !== raw) {
+        e = { raw, h: _hash(raw, 5381) };
+        _keyHash.set(k, e);
+      }
+      h = (((h << 5) + h) ^ e.h) | 0;
     }
   } catch {
     return null;
   }
   const w = useWorkoutStore.getState();
-  return `${h >>> 0}|${w.sessionTimeBudgetMin ?? ''}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
+  const histRaw = JSON.stringify(w.sessionsHistory ?? null);
+  if (histRaw !== _histRaw) {
+    _histRaw = histRaw;
+    _histHash = _hash(histRaw, 5381);
+  }
+  return `${h >>> 0}|${_histHash >>> 0}|${w.sessionTimeBudgetMin ?? ''}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
 }
 
 function _localDay(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
+// Hermes (native) has no structuredClone: without this fallback every caller got the
+// SAME cached object and one screen's edit leaked into the next reader's plan.
+function _deepCopy(v: unknown): unknown {
+  if (v === null || typeof v !== 'object') return v;
+  if (v instanceof Date) return new Date(v.getTime());
+  if (Array.isArray(v)) return v.map(_deepCopy);
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(v)) out[k] = _deepCopy((v as Record<string, unknown>)[k]);
+  return out;
+}
+
 function _copy<T>(v: T): T {
-  try { return v == null ? v : structuredClone(v); } catch { return v; }
+  if (v == null) return v;
+  if (typeof structuredClone === 'function') {
+    try { return structuredClone(v); } catch { /* non-cloneable member → manual copy */ }
+  }
+  return _deepCopy(v) as T;
 }
 
 /**

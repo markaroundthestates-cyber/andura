@@ -72,6 +72,53 @@ describe('planCache', () => {
     expect(compose).toHaveBeenCalledTimes(2);
   });
 
+  it('starting a session (live-session fields churn) keeps the plan the preview composed', async () => {
+    useWorkoutStore.setState({ sessionsHistory: [] });
+    await cachedPlan('today|{}', compose);
+    useWorkoutStore.setState({ sessionStart: Date.now(), phase: 'logging', exIdx: 0 });
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(1);
+    useWorkoutStore.setState({ sessionStart: null, phase: 'idle' });
+  });
+
+  it('writes no plan reads (debug mirror, auth refresh, sync guard) keep the plan', async () => {
+    localStorage.setItem('debug-recent', '{"a":1}');
+    localStorage.setItem('firebase-id-token', 't1');
+    await cachedPlan('today|{}', compose);
+    localStorage.setItem('debug-recent', '{"a":1,"b":2}');
+    localStorage.setItem('firebase-id-token', 't2');
+    localStorage.setItem('__suppressFirebaseSyncUntil', String(Date.now() + 5000));
+    localStorage.removeItem('__suppressFirebaseSyncUntil');
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new logged session in history recomposes', async () => {
+    useWorkoutStore.setState({ sessionsHistory: [] });
+    await cachedPlan('today|{}', compose);
+    useWorkoutStore.setState({ sessionsHistory: [{ ts: 1, exercises: [] } as never] });
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(2);
+    useWorkoutStore.setState({ sessionsHistory: [] });
+  });
+
+  it('without structuredClone (Hermes) every caller still gets its own copy', async () => {
+    const sc = globalThis.structuredClone;
+    // @ts-expect-error simulate an engine without structuredClone
+    delete globalThis.structuredClone;
+    try {
+      const a = await cachedPlan('today|{}', compose);
+      a.exercises[0]!.name = 'mutated';
+      const b = await cachedPlan('today|{}', compose);
+      const c = await cachedPlan('today|{}', compose);
+      expect(b.exercises[0]!.name).toBe('Machine Shoulder Press');
+      b.exercises[0]!.name = 'again';
+      expect(c.exercises[0]!.name).toBe('Machine Shoulder Press');
+    } finally {
+      globalThis.structuredClone = sc;
+    }
+  });
+
   it('a failed compose is not kept', async () => {
     const boom = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue({ ok: 1 });
     await expect(cachedPlan('today|{}', boom)).rejects.toThrow('x');

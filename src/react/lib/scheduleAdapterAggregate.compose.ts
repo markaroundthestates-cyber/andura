@@ -31,6 +31,7 @@ import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweigh
 import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
+import { cachedPlan } from './planCache';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import {
   emphasizedGroups as resolveEmphasizedGroups,
@@ -1952,10 +1953,16 @@ export async function composePlannedWorkoutToday(
           if (dIdx === planDayIdx) return { exercises: trimmedExercises };
           const d = new Date(monday);
           d.setDate(monday.getDate() + dIdx);
-          const sib = await composePlannedWorkoutToday(d, {
-            ...baseOpts,
-            _mrvRecompute: true,
-          });
+          // Siblings are the same for every caller this week (today's card, each
+          // day preview, the workout screen): share them through the plan cache,
+          // which recomposes on any stored change, a new day or after 15 min.
+          const sibKey = `mrvsib|${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}|${JSON.stringify(baseOpts)}`;
+          const sib = await cachedPlan(sibKey, () =>
+            composePlannedWorkoutToday(d, {
+              ...baseOpts,
+              _mrvRecompute: true,
+            }),
+          );
           return sib ? { exercises: sib.exercises } : null;
         };
         const weekDelivered = await recomputeWeeklyDelivered({
