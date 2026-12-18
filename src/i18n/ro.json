@@ -2706,7 +2706,8 @@
     "offline": "Esti offline — datele se salveaza local. Sync reluat la conexiune."
   },
   "swUpdate": {
-    "updating": "Se actualizeaza..."
+    "updating": "Se actualizeaza...",
+    "upToDate": "Ai deja ultima versiune."
   },
   "toast": {
     "dismissAria": "Inchide notificare"

@@ -154,7 +154,9 @@ export function startLiveSync(): () => void {
   if (typeof window === 'undefined') return () => {};
   if (!isEnabled('live_sync_poll_v1')) return () => {};
   _started = true;
-  document.addEventListener('visibilitychange', _onVisibilityChange);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', _onVisibilityChange);
+  }
   window.addEventListener('online', _onOnline);
   window.addEventListener('focus', _onFocus);
   window.addEventListener('pageshow', _onPageShow);
@@ -171,7 +173,9 @@ export function startLiveSync(): () => void {
 /** Tear down all live-sync listeners + the interval timer. */
 export function stopLiveSync(): void {
   if (typeof window !== 'undefined') {
-    document.removeEventListener('visibilitychange', _onVisibilityChange);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', _onVisibilityChange);
+    }
     window.removeEventListener('online', _onOnline);
     window.removeEventListener('focus', _onFocus);
     window.removeEventListener('pageshow', _onPageShow);

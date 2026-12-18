@@ -2706,7 +2706,8 @@
     "offline": "You're offline — data is saved locally. Sync resumes when reconnected."
   },
   "swUpdate": {
-    "updating": "Updating..."
+    "updating": "Updating...",
+    "upToDate": "You have the latest version."
   },
   "toast": {
     "dismissAria": "Close notification"
