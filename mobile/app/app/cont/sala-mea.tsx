@@ -233,7 +233,7 @@ export default function SalaMea(): React.JSX.Element {
         ) : (
           <PulseButton
             testID="sala-mea-add"
-            label={t('gymProfile.addCta')}
+            label={t('gymProfile.addGym')}
             icon={<Plus size={16} color={colors.onAccent} />}
             onPress={() => setAdding(true)}
           />
@@ -254,7 +254,7 @@ export default function SalaMea(): React.JSX.Element {
                   value={stackText(st)}
                   onChangeText={(val) => setDrafts((d) => ({ ...d, [st]: val }))}
                   onBlur={() => commitStack(st)}
-                  placeholder={t('gymProfile.stackPlaceholder')}
+                  placeholder="4.5, 11, 18, 25, ..."
                   placeholderTextColor={colors.ink3}
                   style={inputStyle}
                 />

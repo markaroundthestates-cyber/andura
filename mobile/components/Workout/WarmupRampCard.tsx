@@ -183,10 +183,13 @@ export function WarmupRampCard({
           }}
         >
           <Text style={{ fontSize: 13, fontWeight: '600', color: colors.onAccent }}>
-            {t('workout.warmupCard.doneStep', { kg: step.kg, reps: step.reps })}
+            {t('workout.warmupCard.stepDone', { kg: step.kg, reps: step.reps })}
           </Text>
         </PressScale>
       )}
+      <Text testID="warmup-proceed-hint" style={{ fontSize: 11, color: colors.ink3, textAlign: 'center', marginTop: 8 }}>
+        {t('workout.warmupCard.proceedHint')}
+      </Text>
     </PulseCard>
   );
 }

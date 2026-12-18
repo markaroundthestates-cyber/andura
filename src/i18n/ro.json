@@ -366,7 +366,9 @@
     "nextSet": "Urmeaza: {set}",
     "nextSetLoad": "{kg} × {reps}",
     "nextSetBodyweight": "{reps} repetari",
-    "upNextWithSet": "Urmeaza: {name} — {set}"
+    "upNextWithSet": "Urmeaza: {name} — {set}",
+    "notifTitle": "Pauza s-a terminat",
+    "notifBody": "E timpul pentru urmatorul set."
   },
   "coachRest": {
     "ariaLabel": "Coach-ul recomanda azi - recuperare",
@@ -2711,7 +2713,9 @@
   },
   "swUpdate": {
     "updating": "Se actualizeaza...",
-    "upToDate": "Ai deja ultima versiune."
+    "upToDate": "Ai deja ultima versiune.",
+    "deferred": "Actualizarea e descarcata. Se aplica dupa antrenament.",
+    "checkFailed": "Nu am putut verifica actualizarile. Verifica conexiunea."
   },
   "toast": {
     "dismissAria": "Inchide notificare"

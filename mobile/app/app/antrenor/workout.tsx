@@ -511,9 +511,9 @@ function WorkoutScreen(): React.JSX.Element {
     const breakdown = platesPerSide(kgInput) as { exact?: boolean; barKg?: number; perSide?: number[] } | null;
     if (!breakdown || !breakdown.exact || !Array.isArray(breakdown.perSide)) return null;
     if (breakdown.perSide.length === 0) {
-      return t('setLog.plateBarOnly', { bar: breakdown.barKg ?? 20 });
+      return t('workout.plateBarOnly', { bar: breakdown.barKg ?? 20 });
     }
-    return t('setLog.plateHint', {
+    return t('workout.plateHint', {
       bar: breakdown.barKg ?? 20,
       plates: breakdown.perSide.join('+'),
     });

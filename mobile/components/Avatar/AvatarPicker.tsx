@@ -22,7 +22,7 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
   return (
     <PulseCard glow style={{ padding: 16, marginTop: 12 }} testID="avatar-picker">
       <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.4, color: colors.ink3, marginBottom: 12 }}>
-        {t('cont.avatar.pickerTitle')}
+        {t('cont.avatar.pickerLabel')}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' }}>
         <Pressable

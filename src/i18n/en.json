@@ -366,7 +366,9 @@
     "nextSet": "Next: {set}",
     "nextSetLoad": "{kg} × {reps}",
     "nextSetBodyweight": "{reps} reps",
-    "upNextWithSet": "Up next: {name} — {set}"
+    "upNextWithSet": "Up next: {name} — {set}",
+    "notifTitle": "Rest is over",
+    "notifBody": "Time for your next set."
   },
   "coachRest": {
     "ariaLabel": "Coach recommendation today — recovery",
@@ -2711,7 +2713,9 @@
   },
   "swUpdate": {
     "updating": "Updating...",
-    "upToDate": "You have the latest version."
+    "upToDate": "You have the latest version.",
+    "deferred": "Update downloaded. It applies after your session.",
+    "checkFailed": "Could not check for updates. Check your connection."
   },
   "toast": {
     "dismissAria": "Close notification"

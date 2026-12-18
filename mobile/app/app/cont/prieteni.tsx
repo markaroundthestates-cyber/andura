@@ -242,7 +242,7 @@ export default function Prieteni(): React.JSX.Element {
           )}
           <PulseButton
             testID="prieteni-send"
-            label={t('partner.addCta')}
+            label={t('partner.sendRequestCta')}
             disabled={!nameOk || email.trim() === '' || busy}
             onPress={() => void handleSend()}
           />

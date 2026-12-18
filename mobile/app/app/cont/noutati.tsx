@@ -98,10 +98,10 @@ export default function Noutati(): React.JSX.Element {
           <PulseCard testID="announcements-empty" style={{ padding: 24, alignItems: 'center', gap: 8 }}>
             <Megaphone size={24} color={colors.ink3} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
-              {t('announcements.empty.title')}
+              {t('announcements.emptyTitle')}
             </Text>
             <Text style={{ fontSize: 12, color: colors.ink2, textAlign: 'center' }}>
-              {t('announcements.empty.body')}
+              {t('announcements.emptyBody')}
             </Text>
           </PulseCard>
         )}

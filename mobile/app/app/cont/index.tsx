@@ -176,7 +176,7 @@ export default function Cont() {
             onPress={() => setPickerOpen((v) => !v)}
             testID="cont-account-initial"
             accessibilityRole="button"
-            accessibilityLabel={t('cont.avatar.editAriaLabel')}
+            accessibilityLabel={t('cont.avatar.change')}
             style={{ position: 'relative' }}
           >
             <UserAvatar avatarId={avatarId} initial={profile.initial} size={54} halo />
