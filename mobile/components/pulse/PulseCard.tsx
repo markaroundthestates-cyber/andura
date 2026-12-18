@@ -3,8 +3,8 @@
 // translucent glass fill over AuroraBackground, crisp hairline border, subtle
 // top-edge glass sheen, and optional volt/aqua corner ambient glow.
 import type { ReactNode } from 'react';
-import { useId } from 'react';
-import { View, StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
+import { useId, useState } from 'react';
+import { View, StyleSheet, type ViewStyle, type StyleProp, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { accent, radius } from '../../lib/tokens';
@@ -51,12 +51,20 @@ export function PulseCard({
           : accent.aqua;
   const washPeak = isDark ? (glow === 'volt' ? 0.24 : 0.22) : 0.14;
   const gradId = `pulse-card-wash-${uid}`;
+  // Measured card size for the wash: Svg width/height '100%' did not track the card on
+  // Android (it stopped short as a hard-edged strip on the right, A13 2026-12-18).
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const onLayout = (e: LayoutChangeEvent): void => {
+    const { width, height } = e.nativeEvent.layout;
+    if (!box || box.w !== width || box.h !== height) setBox({ w: width, h: height });
+  };
 
   return (
     <View
       testID={testID}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
+      onLayout={washColor ? onLayout : undefined}
       style={[
         {
           position: 'relative',
@@ -69,7 +77,9 @@ export function PulseCard({
           shadowOffset: { width: 0, height: 10 },
           shadowOpacity: isDark ? 0.42 : 0.14,
           shadowRadius: 18,
-          elevation: 4,
+          // No Android elevation: its native shadow is drawn UNDER the translucent glass
+          // fill and showed through as a hard dark frame inside every card (A13 2026-12-19).
+          // The iOS shadow props above keep the web depth there.
         },
         style,
       ]}
@@ -97,14 +107,14 @@ export function PulseCard({
         />
       )}
       {/* Optional Pulse radial corner wash (web .pulse-card-glow::after: circle at 82% 6%, 22% -> transparent 64%). */}
-      {washColor && (
+      {washColor && box && (
         <Svg
           pointerEvents="none"
-          width="100%"
-          height="100%"
+          width={box.w}
+          height={box.h}
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          style={StyleSheet.absoluteFill}
+          style={{ position: 'absolute', top: 0, left: 0 }}
         >
           <Defs>
             <RadialGradient id={gradId} cx="82%" cy="6%" rx="64%" ry="64%">

@@ -129,7 +129,8 @@ export function ObiectivGoalCard(): React.JSX.Element {
                 shadowOffset: { width: 0, height: 0 },
                 shadowOpacity: selected ? 0.42 : 0,
                 shadowRadius: selected ? 10 : 0,
-                elevation: selected ? 4 : 0,
+                // No Android elevation on the translucent tile: its shadow showed through
+                // as a dark frame inside the selected card (A13 2026-12-19).
                 opacity: disabled ? 0.4 : 1,
               }}
             >
