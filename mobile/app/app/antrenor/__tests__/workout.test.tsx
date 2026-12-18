@@ -130,6 +130,12 @@ describe('Workout — gym gate (W3b)', () => {
     });
     spy.mockRestore();
   });
+
+  it('starts a new session for a returning user whose last session is finished', () => {
+    useWorkoutStore.setState({ lastSession: { title: 'Pull', ts: 1700000000000 } as never, sessionStart: null });
+    render(<Workout />);
+    expect(useWorkoutStore.getState().sessionStart).not.toBeNull();
+  });
 });
 
 describe('PostRpe (W3b)', () => {

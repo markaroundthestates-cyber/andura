@@ -360,7 +360,10 @@ function WorkoutScreen(): React.JSX.Element {
     setEditingSet(null);
   }, [safeExIdx]);
 
-  // Init session on mount when idle.
+  // Init session on mount unless a genuinely-live session continues (web parity):
+  // a returning user is 'finished' (prior lastSession) and a lingering pause is
+  // 'paused' — starting only on 'idle' left sessionStart null, so no set was ever
+  // persisted to the engine logs (web fix 981c48e4).
   useEffect(() => {
     const mountMode = getCurrentMode({
       phase,
@@ -369,7 +372,9 @@ function WorkoutScreen(): React.JSX.Element {
       lastSession,
       exIdx,
     });
-    if (mountMode.kind === 'idle') startSession(Date.now());
+    if (mountMode.kind === 'idle' || mountMode.kind === 'finished' || mountMode.kind === 'paused') {
+      startSession(Date.now());
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
