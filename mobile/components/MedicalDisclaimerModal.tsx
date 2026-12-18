@@ -55,7 +55,7 @@ export function MedicalDisclaimerModal({
             </Text>
           </View>
 
-          <ScrollView style={{ marginBottom: 24 }}>
+          <ScrollView style={{ flexShrink: 1, marginBottom: 24 }}>
             <View style={{ gap: 12 }}>
               <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('medicalDisclaimer.p1')}</Text>
               <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('medicalDisclaimer.p2')}</Text>

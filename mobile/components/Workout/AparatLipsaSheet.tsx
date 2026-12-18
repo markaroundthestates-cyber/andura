@@ -9,9 +9,8 @@
 // sheet-backdrop / -sheet / -item-{id} / -save / -close).
 
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { OverlayModal } from '../OverlayModal';
-import Animated from 'react-native-reanimated';
 import { Check } from 'lucide-react-native';
 import {
   getMissingEquipment,
@@ -75,22 +74,24 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
 
   return (
     <OverlayModal onRequestClose={onClose}>
-      <Pressable
-        testID="aparat-lipsa-sheet-backdrop"
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}
-      >
-        <Animated.View style={{ maxHeight: '80%' }}>
+      {/* Backdrop is a sibling behind the sheet (not its parent) so the list scrolls
+          natively even while the JS thread is busy (A13 2026-12-19). */}
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
+          testID="aparat-lipsa-sheet-backdrop"
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }]}
+        />
+        <View style={{ maxHeight: '80%' }}>
+        <View
           testID="aparat-lipsa-sheet"
           accessibilityViewIsModal
           accessibilityLabel={t('workout.aparatLipsaSheet.title')}
-          onPress={() => {}}
           style={{ backgroundColor: dark.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, flexShrink: 1 }}
         >
           <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4 }}>{t('workout.aparatLipsaSheet.title')}</Text>
           <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 16 }}>{t('workout.aparatLipsaSheet.subtitle')}</Text>
-          <ScrollView style={{ marginBottom: 16 }}>
+          <ScrollView style={{ flexShrink: 1, marginBottom: 16 }}>
             <View style={{ gap: 8 }}>
               {APARAT_LIPSA_ITEMS.map((item) => {
                 const selected = missing.has(item.id);
@@ -145,9 +146,9 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
           <PressScale testID="aparat-lipsa-sheet-close" accessibilityRole="button" onPress={onClose} style={{ paddingVertical: 10, marginTop: 8 }}>
             <Text style={{ textAlign: 'center', fontSize: 14, color: dark.ink2 }}>{t('workout.aparatLipsaSheet.closeCta')}</Text>
           </PressScale>
-        </Pressable>
-        </Animated.View>
-      </Pressable>
+        </View>
+        </View>
+      </View>
     </OverlayModal>
   );
 }

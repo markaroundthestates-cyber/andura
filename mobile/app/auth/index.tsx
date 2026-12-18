@@ -12,6 +12,7 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { OverlayModal } from '../../components/OverlayModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -325,15 +326,16 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
   const bullets = tArray(isTerms ? 'auth.legal.terms.bullets' : 'auth.legal.privacy.bullets');
   return (
     <OverlayModal onRequestClose={onClose}>
-      <Pressable
-        testID="auth-legal-backdrop"
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 }}
-      >
+      {/* Backdrop behind the card, not its parent: the text scrolls natively (A13 2026-12-19). */}
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Pressable
+          testID="auth-legal-backdrop"
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]}
+        />
+        <View
           testID="auth-legal-modal"
           accessibilityViewIsModal
-          onPress={(e) => e.stopPropagation()}
           className="bg-paper"
           style={{ width: '100%', maxWidth: 448, maxHeight: '80%', borderRadius: 22, padding: 24 }}
         >
@@ -346,7 +348,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
             </Pressable>
           </View>
 
-          <ScrollView>
+          <ScrollView style={{ flexShrink: 1 }}>
             <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 22, marginBottom: 10 }}>
               {isTerms ? t('auth.legal.terms.intro') : t('auth.legal.privacy.intro')}
             </Text>
@@ -376,8 +378,8 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
               )}
             </Text>
           </ScrollView>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </OverlayModal>
   );
 }

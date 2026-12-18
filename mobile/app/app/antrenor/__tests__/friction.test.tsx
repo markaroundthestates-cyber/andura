@@ -158,6 +158,20 @@ describe('ScheduleOverride (W3c)', () => {
 });
 
 describe('ScheduleDayPreviewSheet (W3c)', () => {
+  // Saturday 2026-12-19 (weekday idx 5): Mon..Fri are PAST, Sat is TODAY, Sun FUTURE.
+  // Only Date is faked — the engine's async work keeps real timers.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date(2026, 11, 19, 10, 0),
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'],
+    });
+    useWorkoutStore.setState({ sessionsHistory: [] });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    useWorkoutStore.setState({ sessionsHistory: [] });
+  });
+
   it('renders nothing when closed', () => {
     render(
       <ScheduleDayPreviewSheet open={false} dayIdx={null} dayKind="rest" dayLabel="L" onClose={() => {}} />,
@@ -177,7 +191,7 @@ describe('ScheduleDayPreviewSheet (W3c)', () => {
   it('reaches an honest state on a training day (loading → empty/list, engine-null safe)', async () => {
     const onClose = jest.fn();
     render(
-      <ScheduleDayPreviewSheet open dayIdx={0} dayKind="training" dayLabel="L" onClose={onClose} />,
+      <ScheduleDayPreviewSheet open dayIdx={5} dayKind="training" dayLabel="S" onClose={onClose} />,
     );
     expect(screen.getByTestId('schedule-day-preview-sheet')).toBeTruthy();
     // Engine resolves async; under jest with no seeded data it settles to the
@@ -193,4 +207,28 @@ describe('ScheduleDayPreviewSheet (W3c)', () => {
     fireEvent.press(screen.getByTestId('schedule-day-preview-close'));
     expect(onClose).toHaveBeenCalled();
   });
+it('a past day with a logged session shows what was done (no engine proposal)', () => {
+    useWorkoutStore.setState({
+      sessionsHistory: [
+        {
+          ts: new Date(2026, 11, 14, 19, 30).getTime(),
+          title: 'Pull',
+          exercises: [{ exerciseId: 'row', exerciseName: 'Chest-Supported Row', sets: [{ kg: 80, reps: 8 }, { kg: 70, reps: 7 }] }],
+        } as never,
+      ],
+    });
+    render(<ScheduleDayPreviewSheet open dayIdx={0} dayKind="training" dayLabel="L" onClose={() => {}} />);
+    expect(screen.getByTestId('schedule-day-preview-done-title')).toBeTruthy();
+    expect(screen.getByText('Pull')).toBeTruthy();
+    expect(screen.getAllByTestId('schedule-day-preview-logged-set')).toHaveLength(2);
+    expect(screen.queryByTestId('schedule-day-preview-loading')).toBeNull();
+    expect(screen.queryByTestId('schedule-day-preview-list')).toBeNull();
+  });
+
+  it('a past training day without a session is honestly missed', () => {
+    render(<ScheduleDayPreviewSheet open dayIdx={1} dayKind="training" dayLabel="Ma" onClose={() => {}} />);
+    expect(screen.getByTestId('schedule-day-preview-missed')).toBeTruthy();
+    expect(screen.queryByTestId('schedule-day-preview-loading')).toBeNull();
+  });
 });
+
