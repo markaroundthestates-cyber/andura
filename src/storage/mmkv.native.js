@@ -24,28 +24,30 @@ function makeMemoryStore() {
 
 function makeSqliteStore() {
   const db = open({ name: 'andura_tier0_kv.db' });
-  db.execute('CREATE TABLE IF NOT EXISTS kv (id TEXT PRIMARY KEY, doc TEXT NOT NULL)');
+  const exec = (sql, params) =>
+    typeof db.executeSync === 'function' ? db.executeSync(sql, params) : db.execute(sql, params);
+  exec('CREATE TABLE IF NOT EXISTS kv (id TEXT PRIMARY KEY, doc TEXT NOT NULL)');
   return {
     getString: (k) => {
-      const { rows } = db.execute('SELECT doc FROM kv WHERE id = ?', [String(k)]);
+      const { rows } = exec('SELECT doc FROM kv WHERE id = ?', [String(k)]);
       return rows && rows.length > 0 ? String(rows[0].doc) : undefined;
     },
     set: (k, v) => {
-      db.execute('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [String(k), String(v)]);
+      exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [String(k), String(v)]);
     },
     delete: (k) => {
-      db.execute('DELETE FROM kv WHERE id = ?', [String(k)]);
+      exec('DELETE FROM kv WHERE id = ?', [String(k)]);
     },
     contains: (k) => {
-      const { rows } = db.execute('SELECT id FROM kv WHERE id = ?', [String(k)]);
+      const { rows } = exec('SELECT id FROM kv WHERE id = ?', [String(k)]);
       return Boolean(rows && rows.length > 0);
     },
     getAllKeys: () => {
-      const { rows } = db.execute('SELECT id FROM kv');
+      const { rows } = exec('SELECT id FROM kv');
       return (rows ?? []).map((r) => String(r.id));
     },
     clearAll: () => {
-      db.execute('DELETE FROM kv');
+      exec('DELETE FROM kv');
     },
   };
 }
