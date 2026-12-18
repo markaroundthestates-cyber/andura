@@ -1,30 +1,29 @@
 // ══ PULSE · READINESS ORB (RN port) — hero readiness indicator ════════════
 // RN twin of src/react/components/pulse/ReadinessOrb.tsx. A living hero gauge:
-// the volt→aqua `Ring` wraps counter-rotating auras + a breathing core, with an
-// animated count-up score + centered label. Same props (score / label / canPR)
-// + testIDs (readiness-orb / -score / -label). Honest empty state preserved:
-// null/undefined score → em-dash, ring 0, dimmed, neutral canPR.
+// the volt→aqua `Ring` wraps two counter-rotating blurred conic auras + a
+// breathing core, with an animated count-up score + centered label. Same props
+// (score / label / canPR) + testIDs (readiness-orb / -score / -label). Honest
+// empty state preserved: null/undefined score → em-dash, ring 0, dimmed.
 //
-// FIDELITY FLAG: the web auras are blurred CONIC gradients (impossible in RN
-// SVG / linear-gradient). They are approximated here as two counter-rotating
-// translucent radial-gradient discs (expo-linear-gradient can't do conic, so a
-// soft circular tint that rotates reads as the same "living halo" without the
-// hard conic sweep). The breathing core is a pure-opacity loop (faithful).
-// Reduced motion freezes rotation + breath (Maria 65 vestibular safety).
+// The web conic gradients are drawn as thin SVG pie sectors whose alpha follows
+// the same stops, softened with FeGaussianBlur. Each aura layer is rasterized
+// once (hardware texture) and only its rotation animates on the UI thread.
 
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { View, Text } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Stop, Circle, Path, Filter, FeGaussianBlur, G } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
   Easing,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useCountUp } from '../../lib/useCountUp';
+import { accent } from '../../lib/tokens';
 import { Ring } from './Ring';
 
 interface ReadinessOrbProps {
@@ -36,64 +35,147 @@ interface ReadinessOrbProps {
   canPR?: boolean;
 }
 
-export function ReadinessOrb({ score = 80, label = '', canPR = false }: ReadinessOrbProps) {
+const STEP_DEG = 4;
+
+/** Conic stops as (deg, alpha); alpha is linearly interpolated, 0 outside. */
+type ConicStop = readonly [number, number];
+
+function sectorPath(c: number, r: number, a0: number, a1: number): string {
+  const rad = (d: number): number => (d * Math.PI) / 180;
+  const x0 = c + r * Math.sin(rad(a0));
+  const y0 = c - r * Math.cos(rad(a0));
+  const x1 = c + r * Math.sin(rad(a1));
+  const y1 = c - r * Math.cos(rad(a1));
+  return `M${c} ${c} L${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+}
+
+function alphaAt(stops: ReadonlyArray<ConicStop>, deg: number): number {
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [d0, a0] = stops[i]!;
+    const [d1, a1] = stops[i + 1]!;
+    if (deg >= d0 && deg <= d1) return a0 + ((a1 - a0) * (deg - d0)) / (d1 - d0);
+  }
+  return 0;
+}
+
+/** One blurred conic aura (web `.orb-aura` / `.orb-aura2`) as a static SVG. */
+function ConicAura({ size, blur, color, stops, id }: {
+  size: number;
+  blur: number;
+  color: string;
+  stops: ReadonlyArray<ConicStop>;
+  id: string;
+}) {
+  const pad = blur * 3;
+  const box = size + pad * 2;
+  const c = box / 2;
+  const r = size / 2;
+  const sectors = useMemo(() => {
+    const out: { d: string; a: number }[] = [];
+    const from = stops[0]![0];
+    const to = stops[stops.length - 1]![0];
+    for (let a = from; a < to; a += STEP_DEG) {
+      const alpha = alphaAt(stops, a + STEP_DEG / 2);
+      // +0.6deg overlap hides hairline seams between adjacent sectors.
+      if (alpha > 0.004) out.push({ d: sectorPath(c, r, a, Math.min(a + STEP_DEG + 0.6, to)), a: alpha });
+    }
+    return out;
+  }, [c, r, stops]);
+  return (
+    <Svg width={box} height={box} viewBox={`0 0 ${box} ${box}`}>
+      <Defs>
+        <Filter id={id} x="0" y="0" width={box} height={box} filterUnits="userSpaceOnUse">
+          <FeGaussianBlur stdDeviation={blur} />
+        </Filter>
+      </Defs>
+      <G filter={`url(#${id})`}>
+        {sectors.map((s, i) => (
+          <Path key={i} d={s.d} fill={color} fillOpacity={s.a} />
+        ))}
+      </G>
+    </Svg>
+  );
+}
+
+// conic-gradient(from 0deg, transparent 0, aqua 45% 90deg, transparent 200deg)
+const AURA1_STOPS: ReadonlyArray<ConicStop> = [[0, 0], [90, 0.45], [200, 0]];
+// conic-gradient(from 180deg, transparent 0, volt 40% 70deg, transparent 160deg)
+const AURA2_STOPS: ReadonlyArray<ConicStop> = [[180, 0], [250, 0.4], [340, 0]];
+
+export function ReadinessOrb({ score = 80, label = '' }: ReadinessOrbProps) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const isEmpty = score === null || score === undefined;
   const display = useCountUp(isEmpty ? 0 : score);
   const pct = isEmpty ? 0 : Math.min(100, Math.max(0, score));
 
-  const breath = useSharedValue(0.65);
+  const spin = useSharedValue(0);
+  const spinRev = useSharedValue(0);
+  const breath = useSharedValue(0.45);
 
   useEffect(() => {
     if (reduced) {
+      cancelAnimation(spin);
+      cancelAnimation(spinRev);
+      cancelAnimation(breath);
       breath.value = 0.8;
       return;
     }
-    breath.value = withRepeat(
-      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [reduced, breath]);
+    spin.value = withRepeat(withTiming(360, { duration: 8000, easing: Easing.linear }), -1, false);
+    spinRev.value = withRepeat(withTiming(-360, { duration: 11000, easing: Easing.linear }), -1, false);
+    breath.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [reduced, spin, spinRev, breath]);
 
-  const auraStyle = useAnimatedStyle(() => ({
-    opacity: breath.value,
-    transform: [{ scale: 0.96 + breath.value * 0.06 }],
-  }));
+  const aura1Style = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));
+  const aura2Style = useAnimatedStyle(() => ({ transform: [{ rotate: `${spinRev.value}deg` }] }));
+  const coreStyle = useAnimatedStyle(() => ({ opacity: breath.value }));
+
+  // Aura boxes include the blur padding (blur*3 each side) so the glow is not clipped.
+  const a1Box = 182 + 7 * 6;
+  const a2Box = 160 + 6 * 6;
 
   return (
     <View
       testID="readiness-orb"
       style={{
         position: 'relative',
-        width: 166,
-        height: 166,
+        width: 168,
+        height: 168,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: isEmpty ? 0.78 : 1,
+        opacity: isEmpty ? 0.7 : 1,
       }}
     >
-      {/* Smooth feathered SVG radial aura (no hard concentric disc edges — PWA 1:1). */}
       <Animated.View
         pointerEvents="none"
         renderToHardwareTextureAndroid
         shouldRasterizeIOS
-        style={[
-          { position: 'absolute', width: 176, height: 176 },
-          auraStyle,
-        ]}
+        style={[{ position: 'absolute', width: a1Box, height: a1Box, opacity: 0.55 }, aura1Style]}
       >
-        <Svg width={176} height={176} viewBox="0 0 176 176">
+        <ConicAura size={182} blur={7} color={accent.aqua} stops={AURA1_STOPS} id="orb-aura1-blur" />
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        renderToHardwareTextureAndroid
+        shouldRasterizeIOS
+        style={[{ position: 'absolute', width: a2Box, height: a2Box, opacity: 0.4 }, aura2Style]}
+      >
+        <ConicAura size={160} blur={6} color={accent.volt} stops={AURA2_STOPS} id="orb-aura2-blur" />
+      </Animated.View>
+      {/* Breathing core: radial-gradient(circle, aqua 24%, transparent 70%), opacity .45↔1. */}
+      <Animated.View
+        pointerEvents="none"
+        renderToHardwareTextureAndroid
+        style={[{ position: 'absolute', width: 118, height: 118 }, coreStyle]}
+      >
+        <Svg width={118} height={118} viewBox="0 0 118 118">
           <Defs>
-            <RadialGradient id="orb-aura" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={canPR ? colors.olive : colors.aquaInk} stopOpacity={isEmpty ? 0.24 : 0.34} />
-              <Stop offset="62%" stopColor={colors.olive} stopOpacity={isEmpty ? 0.08 : 0.12} />
-              <Stop offset="80%" stopColor={colors.aquaInk} stopOpacity={isEmpty ? 0.06 : 0.32} />
-              <Stop offset="100%" stopColor={colors.aquaInk} stopOpacity={0} />
+            <RadialGradient id="orb-core" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={accent.aqua} stopOpacity={0.24} />
+              <Stop offset="70%" stopColor={accent.aqua} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Circle cx={88} cy={88} r={88} fill="url(#orb-aura)" />
+          <Circle cx={59} cy={59} r={59} fill="url(#orb-core)" />
         </Svg>
       </Animated.View>
 
