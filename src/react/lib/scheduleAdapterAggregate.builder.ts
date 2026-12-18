@@ -591,7 +591,13 @@ export function buildUserStateForPipeline(): {
         DP.e1RMForSet(w, Number(reps), rpe, ex),
     });
     profileTier = res.tier;
-    if (res.changed && res.lastChangeTs !== null) DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
+    // `changed` is measured against the SEED, so it stays true on every run once the
+    // behavioral tier differs from the self-report — re-stamping "now" each plan.
+    // Only the stamp's presence gates the hysteresis, so write it once: the churn
+    // rewrote storage mid-compose and threw away every cached plan (A13 2026-12-18).
+    if (res.changed && res.lastChangeTs !== null && lastChangeTs === null) {
+      DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
+    }
   }
   // F1 T1 — Specialization weakness-detector inputs (lifetimeLogs + recentLogs).
   // Same persisted `logs` channel, native shape, passed through unchanged.
