@@ -1,41 +1,52 @@
-// ══ WORKOUT (RN port, route '/app/antrenor/workout') — the live gym FSM ════
-// RN twin of src/react/routes/screens/antrenor/Workout.tsx. The live workout
-// state machine: 5 sub-zones conditional on workoutStore.phase (logging /
-// rating / rest / transition / idle). ALL hooks, effects, timer logic,
-// store-calls (workoutStore + actions), engine calls (DP / getTodayWorkout /
-// getPRDelta / checkInSessionAdjust / detectAggressiveLoad / resolve*Swap),
-// i18n keys, and testIDs are kept 1:1 with the web. Only markup + navigation
-// are rewritten (View/Text/Pressable + expo-router).
-//
-// GYM-ONLY gate (web router.tsx L144 GymOnlyRoute): a pure-aerobic user must
-// never reach the gym session. trainingType==='aerobic' → Redirect to the hub.
-//
-// IN-APP rest timer (SVGCountdownRing + RestOverlay + SessionTimer) ports
-// faithfully via react-native-svg + JS intervals. The OS-level BACKGROUND
-// rest-timer (expo-notifications firing over a backgrounded app — Daniel's
-// flagship) is W-Final, marked at the in-app setRestCountdown sites below.
-//
-// W-Final native stubs (clearly marked inline):
-//   - expo-keep-awake: the web wakeLock effect is REMOVED here (no DOM
-//     navigator.wakeLock on RN); the keep-awake hook lands at W-Final.
-//   - expo-haptics: haptic() in the ported components is the web-guarded no-op
-//     shim (mobile/lib/motion.ts).
-//   - expo-notifications: the OS background rest notification (marked at every
-//     setRestCountdown site).
+// ══ WORKOUT (RN port, route '/app/antrenor/workout') — V2 Coach Rail + Dock ══
+// 1:1 RN twin of src/react/routes/screens/antrenor/Workout.tsx:
+//   - Transparent glass layout over AuroraBackground + dynamic theme accent
+//   - WarmupRampCard primer stepper (50/70/90% with short 30/45/60s rests)
+//   - LiveStrip + useLiveTraining (real-time gym partner rotation & machine sync)
+//   - Big Exercise Hero + SET X/Y accent pill + bundled dual-frame ExerciseMedia
+//   - useWorkoutSwap (muscle-safe defer on Busy, SwapPickSheet on Refuse,
+//     MissingEquipmentConfirmSheet on Missing, restore/bring-forward chips)
+//   - Fixed Bottom Logging Dock (auto-yields to overlays/warmup/rest) with
+//     decoupled recKg/recReps, setShape opener/top/backoff, machine ladder
+//     stepping, barbell plateHint, perHandLoad, metric seconds, inline done-set
+//     editing, and AnomalyConfirmModal fat-finger guard
+//   - Wall-clock persisted RestOverlay (114px ring + next-set load preview)
+//   - Android BackHandler -> ExitConfirmSheet + rock-solid Cancel Session
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Redirect, router } from 'expo-router';
-import { HelpCircle, Play, ChevronDown } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { HelpCircle, Images, ChevronDown } from 'lucide-react-native';
 
-import { AparatLipsaSheet } from '../../../components/Workout/AparatLipsaSheet';
-import { useWorkoutStore, getCurrentMode } from '../../../../src/react/stores/workoutStore';
+import { MissingEquipmentConfirmSheet } from '../../../components/Workout/MissingEquipmentConfirmSheet';
+import { SwapPickSheet } from '../../../components/Workout/SwapPickSheet';
+import { AnomalyConfirmModal } from '../../../components/Workout/AnomalyConfirmModal';
+import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../components/Workout/WarmupRampCard';
+import { LiveStrip } from '../../../components/Workout/LiveStrip';
+import { useWorkoutStore, getCurrentMode, RETIRED_SLOT_BASE } from '../../../../src/react/stores/workoutStore';
 import type { ExerciseHistoryEntry } from '../../../../src/react/stores/workoutStore';
+import { INSESSION_RATING_TO_RPE } from '../../../../src/react/stores/workoutStore.logic';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
-import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../../src/react/lib/engineWrappers';
+import { isPerHandLoad } from '../../../../src/react/lib/exerciseDisplay';
+import {
+  getTodayWorkout,
+  getPRDelta,
+  getWhyExerciseSummary,
+  resolveSessionTitle,
+} from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -45,6 +56,9 @@ import { ExitConfirmSheet } from '../../../components/Workout/ExitConfirmSheet';
 import { AaFrictionModal } from '../../../components/AaFrictionModal';
 import { detectAggressiveLoad, deriveThresholds } from '../../../../src/react/lib/aaFrictionDetect';
 import type { AggressiveReason } from '../../../../src/react/lib/aaFrictionDetect';
+import { sanityCheckSet, ownLoadsForGuard } from '../../../../src/engine/dp/anomalyGuard.js';
+import type { SanityResult } from '../../../../src/engine/dp/anomalyGuard.js';
+import { recordExerciseSkip } from '../../../../src/engine/dp/exercisePain.js';
 import { getEngineSignals } from '../../../../src/react/lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
@@ -57,15 +71,32 @@ import { PressScale } from '../../../components/Press';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../../src/react/lib/exerciseCues';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import { useCountUp } from '../../../lib/useCountUp';
 import { DP } from '../../../../src/engine/dp.js';
+import { platesPerSide } from '../../../../src/engine/plateMath.js';
+import { getExerciseMetadata } from '../../../../src/engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
-import { roundToEquipmentWeight } from '../../../../src/config/weights.js';
-import { resolveBusySwap, resolveMissingSwap, resolveRefusalSwap } from '../../../../src/react/lib/substitution';
-import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
+import {
+  roundToEquipmentWeight,
+  getPrevWeightGym,
+  getNextWeightGym,
+} from '../../../../src/config/weights.js';
+import {
+  ENGINE_WORKOUT_TITLE_FALLBACK,
+  resolveIntensityFactors,
+} from '../../../../src/react/lib/scheduleAdapterAggregate';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
+import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coachConfidence';
+import { whyForStatus, whyForStatusMetric } from '../../../../src/react/lib/whyReason';
+import { useWorkoutSwap } from '../../../../src/react/routes/screens/antrenor/workout/useWorkoutSwap';
+import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
+import { BUSY_SYNC_MS, endLive } from '../../../../src/react/lib/liveSession';
 import { toast } from '../../../../src/react/lib/toast';
-import { incrementRefusal } from '../../../../src/engine/schedule/scheduleAdapter.js';
-import { accent, dark, surface, withAlpha } from '../../../lib/tokens';
+import { debugLog } from '../../../../src/react/lib/debugLog';
+import { accent, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { scheduleRestEndNotification, cancelRestEndNotification } from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -74,42 +105,89 @@ const INACTIVITY_CHECK_INTERVAL_MS = 30_000;
 
 type SetRating = ExerciseHistoryEntry['rating'];
 
-// In-session coarse rating → RPE for DP.checkInSessionAdjust (responsive per-set
-// autoregulation). DISTINCT from workoutStore.RATING_TO_RPE — verbatim from web.
-const INSESSION_RATING_TO_RPE: Readonly<Record<SetRating, number>> = {
-  usor: 6.5,
-  potrivit: 7.5,
-  greu: 10,
-};
+function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
+  const n = Math.max(1, sets);
+  const last = shape.length - 1;
+  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
+}
+
+function routeToCoachHub(): void {
+  const navFn = (router as unknown as { navigate?: (href: string) => void }).navigate;
+  if (typeof navFn === 'function') {
+    navFn(gotoPath('antrenor'));
+  } else if (typeof router.replace === 'function') {
+    router.replace(gotoPath('antrenor') as never);
+  } else {
+    router.push(gotoPath('antrenor') as never);
+  }
+}
 
 function WorkoutScreen(): React.JSX.Element {
-  // §44-C1 — primitive subscriptions feed getCurrentMode tagged FSM view.
+  const { colors, isDark } = useTheme();
   const exIdx = useWorkoutStore((s) => s.exIdx);
   const phase = useWorkoutStore((s) => s.phase);
   const history = useWorkoutStore((s) => s.history);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const pausedSnapshot = useWorkoutStore((s) => s.pausedSnapshot);
   const lastSession = useWorkoutStore((s) => s.lastSession);
+  const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const startSession = useWorkoutStore((s) => s.startSession);
   const logSet = useWorkoutStore((s) => s.logSet);
   const setPhase = useWorkoutStore((s) => s.setPhase);
+  const setRestState = useWorkoutStore((s) => s.setRestState);
   const advanceExercise = useWorkoutStore((s) => s.advanceExercise);
   const pauseSession = useWorkoutStore((s) => s.pauseSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
   const markPRHit = useWorkoutStore((s) => s.markPRHit);
   const swapExercise = useWorkoutStore((s) => s.swapExercise);
+  const editSessionSet = useWorkoutStore((s) => s.editSessionSet);
+  const dropExercise = useWorkoutStore((s) => s.dropExercise);
+  const restoreExercise = useWorkoutStore((s) => s.restoreExercise);
+  const droppedExercises = useWorkoutStore((s) => s.droppedExercises);
+  const deferExercise = useWorkoutStore((s) => s.deferExercise);
+  const deferredExercises = useWorkoutStore((s) => s.deferredExercises);
+  const bringExerciseForward = useWorkoutStore((s) => s.bringExerciseForward);
   const refusalTriedByEx = useWorkoutStore((s) => s.refusalTriedByEx);
   const markRefusalTried = useWorkoutStore((s) => s.markRefusalTried);
   const sessionContext = useWorkoutStore((s) => s.sessionContext);
 
-  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(null);
+  const [busyMarks, setBusyMarks] = useState<Array<{ engineName: string; at: number }>>([]);
+  const handleBusyDeferred = useCallback((engineName: string): void => {
+    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
+  }, []);
+
+  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(() => {
+    const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
+    return kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
+      ? kept.list
+      : null;
+  });
   const [workoutTitle, setWorkoutTitle] = useState<string>('');
   const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>('normal');
+  const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(null);
+  const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(null);
+  const [warmupSets, setWarmupSets] = useState<ReadonlyArray<WarmupStep>>([]);
+  const [warmupResolved, setWarmupResolved] = useState<boolean>(() =>
+    isWarmupResolved(useWorkoutStore.getState().sessionStart),
+  );
+
+  const [editingSet, setEditingSet] = useState<number | null>(null);
+  const [editSetKg, setEditSetKg] = useState<string>('');
+  const [editSetReps, setEditSetReps] = useState<string>('');
+  const [dockH, setDockH] = useState<number>(270);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState<boolean>(false);
+
   useEffect(() => {
     let cancelled = false;
-    getTodayWorkout().then((planned) => {
+    getTodayWorkout(currentSessionPlanOptions()).then((planned) => {
       if (!cancelled) {
-        setExercises(planned?.exercises ?? []);
+        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
+        setExercises(
+          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
+            ? kept.list
+            : planned?.exercises ?? [],
+        );
+        setWarmupSets(planned?.warmup?.warmupSets ?? []);
         const rawTitle = planned?.workoutTitle;
         setWorkoutTitle(
           rawTitle && rawTitle !== ENGINE_WORKOUT_TITLE_FALLBACK
@@ -117,70 +195,172 @@ function WorkoutScreen(): React.JSX.Element {
             : resolveSessionTitle(planned?.sessionType),
         );
         setEngineIntensityMod(planned?.intensityMod ?? 'normal');
+        setEnergyAdjustment(planned?.energyAdjustment ?? null);
+        setDeloadPctDecrement(planned?.deloadPctDecrement ?? null);
       }
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const hasWorkout = exercises !== null && exercises.length > 0;
 
+  useEffect(() => {
+    const start = useWorkoutStore.getState().sessionStart;
+    if (exercises !== null && exercises.length > 0 && start !== null) {
+      useWorkoutStore.getState().setSessionExercises(start, exercises);
+    }
+  }, [exercises, sessionStart]);
+
+  useEffect(() => {
+    setWarmupResolved(isWarmupResolved(sessionStart));
+  }, [sessionStart]);
+
   const safeExIdx = hasWorkout && exercises !== null ? Math.min(exIdx, exercises.length - 1) : 0;
   const defaultExercise: PlannedExercise = { id: '', name: '', sets: 0, targetReps: 0, targetKg: 0, restSec: 0 };
-  const currentExercise: PlannedExercise = (hasWorkout && exercises !== null
-    ? exercises[safeExIdx]
-    : undefined) ?? defaultExercise;
+  const currentExercise: PlannedExercise =
+    (hasWorkout && exercises !== null ? exercises[safeExIdx] : undefined) ?? defaultExercise;
+
   const noExerciseHistory =
     hasWorkout &&
+    sessionsHistory.length === 0 &&
     !currentExercise.isBodyweight &&
     currentExercise.name !== '' &&
-    DP.getState(currentExercise.name).lastW === 0;
+    DP.getState(currentExercise.engineName ?? currentExercise.name).lastW === 0;
+
+  const currentMetricType = currentExercise.metricType ?? 'reps';
+  const isMetricExercise =
+    currentMetricType === 'time' || currentMetricType === 'distance' || currentMetricType === 'carry';
+
+  const confidenceLine: string | null = useMemo(() => {
+    if (!hasWorkout || !isEnabled('dp_coach_confidence_v1')) return null;
+    const conf = currentExercise.confidence;
+    if (!conf) return null;
+    const tier = confidenceTier(conf.sigma, conf.n);
+    return t(confidenceTierKey(tier), { exercise: currentExercise.name });
+  }, [hasWorkout, currentExercise.confidence, currentExercise.name]);
+
   const intensityMod =
     sessionContext?.painContext !== null && sessionContext?.painContext !== undefined
       ? 'minus'
-      : engineIntensityMod;
-  const targetKg =
-    currentExercise.isBodyweight
-      ? currentExercise.targetKg
-      : intensityMod === 'minus'
-      ? roundToEquipmentWeight(currentExercise.targetKg * 0.8, currentExercise.engineName ?? currentExercise.name)
-      : intensityMod === 'plus'
-      ? roundToEquipmentWeight(currentExercise.targetKg * 1.15, currentExercise.engineName ?? currentExercise.name)
-      : currentExercise.targetKg;
-  const currentSetIdx = hasWorkout ? history[safeExIdx]?.length ?? 0 : 0;
-  const isLastSetOfExercise =
-    hasWorkout && currentSetIdx + 1 >= currentExercise.sets;
-  const isLastExercise = hasWorkout && exercises !== null && safeExIdx + 1 >= exercises.length;
+      : sessionContext?.userIntensity ?? engineIntensityMod;
 
-  const [kgInput, setKgInput] = useState<number>(targetKg);
-  const [repsInput, setRepsInput] = useState<number>(currentExercise.targetReps);
-  const [recKg, setRecKg] = useState<number>(targetKg);
-  const [recReps, setRecReps] = useState<number>(currentExercise.targetReps);
+  const { minus: minusFactor, plus: plusFactor } = resolveIntensityFactors(
+    energyAdjustment ?? null,
+    deloadPctDecrement,
+  );
+
+  const minusFlooredKg = (raw: number, ex: string = currentExercise.engineName ?? currentExercise.name): number => {
+    const scaled = roundToEquipmentWeight(raw * minusFactor, ex);
+    if (!isEnabled('deload_minus_history_floor_v1')) return scaled;
+    try {
+      const lastW = DP.getState(ex).lastW || 0;
+      if (!(lastW > 0)) return scaled;
+      const floorKg = Number(getPrevWeightGym(lastW, ex));
+      if (!Number.isFinite(floorKg) || floorKg <= 0) return scaled;
+      return Math.min(Math.max(scaled, floorKg), Math.max(raw, scaled));
+    } catch {
+      return scaled;
+    }
+  };
+
+  const targetKg = currentExercise.isBodyweight
+    ? currentExercise.targetKg
+    : intensityMod === 'minus'
+      ? minusFlooredKg(currentExercise.targetKg)
+      : intensityMod === 'plus'
+        ? roundToEquipmentWeight(
+            currentExercise.targetKg * plusFactor,
+            currentExercise.engineName ?? currentExercise.name,
+          )
+        : currentExercise.targetKg;
+
+  const currentSetIdx = hasWorkout ? history[safeExIdx]?.length ?? 0 : 0;
+
+  const shapeAllowed = !currentExercise.isBodyweight && intensityMod !== 'minus' && intensityMod !== 'plus';
+  const setShape: ReadonlyArray<{ kg: number; reps: number }> | null =
+    shapeAllowed && Array.isArray(currentExercise.setTargets) && currentExercise.setTargets.length >= 2
+      ? currentExercise.setTargets
+      : shapeAllowed &&
+          typeof currentExercise.openKg === 'number' &&
+          currentExercise.openKg > 0 &&
+          currentExercise.openKg < targetKg
+        ? [
+            { kg: currentExercise.openKg, reps: currentExercise.openReps ?? currentExercise.targetReps },
+            ...Array.from({ length: Math.max(1, currentExercise.sets - 1) }, () => ({
+              kg: targetKg,
+              reps: currentExercise.targetReps,
+            })),
+          ]
+        : null;
+
+  const slotAt = (k: number): { kg: number; reps: number } => {
+    const fallback = { kg: targetKg, reps: currentExercise.targetReps };
+    if (!setShape) return fallback;
+    return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
+  };
+
+  const slotTarget = slotAt(currentSetIdx);
+
+  // Next active (non-dropped, sets remaining) slot index after safeExIdx.
+  const nextActiveIdx = useMemo(() => {
+    if (!exercises) return -1;
+    for (let i = safeExIdx + 1; i < exercises.length; i++) {
+      const ex = exercises[i];
+      if (!ex || droppedExercises[i]) continue;
+      if ((history[i]?.length ?? 0) < ex.sets) return i;
+    }
+    return -1;
+  }, [exercises, safeExIdx, droppedExercises, history]);
+
+  const isLastSetOfExercise = hasWorkout && currentSetIdx + 1 >= currentExercise.sets;
+  const isLastExercise = hasWorkout && nextActiveIdx < 0;
+
+  const [kgInput, setKgInput] = useState<number>(slotTarget.kg);
+  const [repsInput, setRepsInput] = useState<number>(slotTarget.reps);
+  const [durationInput, setDurationInput] = useState<number>(currentExercise.targetSec ?? 30);
+  const [recKg, setRecKg] = useState<number>(slotTarget.kg);
+  const [recReps, setRecReps] = useState<number>(slotTarget.reps);
   const [inputDirty, setInputDirty] = useState(false);
-  const [restCountdown, setRestCountdown] = useState(0);
-  const pendingAdvanceRef = useRef(false);
-  // LO-04 — hold the next-exercise reveal timeout id so unmount (exit / nav) can
-  // cancel it; otherwise advanceExercise() fires on an unmounted screen.
+
+  // Seed persisted rest state on mount (survives app switch / backgrounding).
+  const initialStore = useWorkoutStore.getState();
+  const initialRemaining =
+    initialStore.phase === 'rest' && initialStore.restEndsAt != null
+      ? Math.max(0, Math.ceil((initialStore.restEndsAt - Date.now()) / 1000))
+      : 0;
+  const [restCountdown, setRestCountdown] = useState<number>(initialRemaining);
+  const [restInitialSec, setRestInitialSec] = useState<number>(
+    initialRemaining > 0 ? (initialStore.restInitialSec ?? initialRemaining) : 0,
+  );
+  const pendingAdvanceRef = useRef<boolean>(initialRemaining > 0 ? initialStore.pendingAdvance : false);
+  const nextActiveIdxRef = useRef<number>(nextActiveIdx);
+  nextActiveIdxRef.current = nextActiveIdx;
   const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [restInitialSec, setRestInitialSec] = useState(0);
+
   const [exitSheetOpen, setExitSheetOpen] = useState(false);
   const [aaModalOpen, setAaModalOpen] = useState(false);
   const [aaReason, setAaReason] = useState<AggressiveReason | null>(null);
   const [aaPendingRating, setAaPendingRating] = useState<SetRating | null>(null);
+  const aaConfirmedRef = useRef<boolean>(false);
+  const [anomalyResult, setAnomalyResult] = useState<SanityResult | null>(null);
+  const [anomalyPendingRating, setAnomalyPendingRating] = useState<SetRating | null>(null);
   const [lastActivityAt, setLastActivityAt] = useState<number>(Date.now());
   const [inactivityPromptOpen, setInactivityPromptOpen] = useState(false);
   const [setLogged, setSetLogged] = useState(false);
   const [editing, setEditing] = useState(false);
   const [whyText, setWhyText] = useState<string | null>(null);
-  const [aparatLipsaSheetOpen, setAparatLipsaSheetOpen] = useState(false);
   const [adjustNotice, setAdjustNotice] = useState<string | null>(null);
   const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number } | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
-  // Collapse the demo accordion when the exercise changes (audit MED-01).
+
   useEffect(() => {
     setDemoOpen(false);
+    setEditingSet(null);
   }, [safeExIdx]);
 
-  // Init session on mount when idle (no paused snapshot resumed via Antrenor).
+  // Init session on mount when idle.
   useEffect(() => {
     const mountMode = getCurrentMode({
       phase,
@@ -193,50 +373,73 @@ function WorkoutScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Bug 1 — run the next-exercise reveal then advance.
+  // Android hardware back button -> open ExitConfirmSheet instead of accidental pop.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (exitSheetOpen) {
+        setExitSheetOpen(false);
+        return true;
+      }
+      setExitSheetOpen(true);
+      return true;
+    });
+    return () => sub.remove();
+  }, [exitSheetOpen]);
+
+  const clearRestState = useCallback((): void => {
+    setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false });
+  }, [setRestState]);
+
   const runTransitionToNext = useCallback((): void => {
     pendingAdvanceRef.current = false;
+    clearRestState();
     setPhase('transition');
     transitionTimeoutRef.current = setTimeout(() => {
       transitionTimeoutRef.current = null;
-      advanceExercise();
-    }, 1500);
-  }, [setPhase, advanceExercise]);
+      const targetSlot = nextActiveIdxRef.current;
+      if (targetSlot >= 0) {
+        advanceExercise(targetSlot);
+      } else {
+        router.push(gotoPath('post-rpe') as never);
+      }
+    }, 1400);
+  }, [setPhase, advanceExercise, clearRestState]);
 
-  // Rest countdown — reaches 0 → advance (inter-exercise) or back to logging.
+  // Wall-clock rest countdown (§D175 — immune to OS background timer throttling).
   useEffect(() => {
-    if (phase !== 'rest') return;
-    const interval = setInterval(() => {
-      setRestCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(interval);
-          if (pendingAdvanceRef.current) {
-            runTransitionToNext();
-          } else {
-            setPhase('logging');
+    if (phase !== 'rest') return undefined;
+    const tick = (): void => {
+      const endsAt = useWorkoutStore.getState().restEndsAt;
+      if (endsAt == null) {
+        setRestCountdown((prev) => {
+          if (prev <= 1) {
+            if (pendingAdvanceRef.current) runTransitionToNext();
+            else setPhase('logging');
+            return 0;
           }
-          return 0;
+          return prev - 1;
+        });
+        return;
+      }
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      setRestCountdown(left);
+      if (left <= 0) {
+        if (pendingAdvanceRef.current) runTransitionToNext();
+        else {
+          clearRestState();
+          setPhase('logging');
         }
-        return prev - 1;
-      });
-    }, 1000);
+      }
+    };
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [phase, setPhase, runTransitionToNext]);
+  }, [phase, setPhase, runTransitionToNext, clearRestState]);
 
-  // Keep the screen awake for the whole live session (RN twin of the web
-  // wakeLock effect, which couldn't port — RN has no DOM navigator.wakeLock).
-  // This hook activates on mount and releases on unmount (exit / pause / done),
-  // so a lifter mid-rest never has the screen sleep on them. Web/jest = no-op.
   useKeepAwake();
 
-  // Defensive cleanup — if the screen unmounts while a rest is pending (exit,
-  // navigation), cancel the scheduled background notification so a stale buzz
-  // never fires after the session is gone.
   useEffect(() => {
     return () => {
       void cancelRestEndNotification();
-      // LO-04 — cancel a pending next-exercise reveal so advanceExercise() never
-      // fires after the screen has unmounted.
       if (transitionTimeoutRef.current !== null) {
         clearTimeout(transitionTimeoutRef.current);
         transitionTimeoutRef.current = null;
@@ -244,23 +447,33 @@ function WorkoutScreen(): React.JSX.Element {
     };
   }, []);
 
-  // Reset kg/reps inputs when advancing exercise (+ clear adjust notice).
+  // Reset kg/reps when exercise changes.
   useEffect(() => {
-    setKgInput(targetKg);
-    setRepsInput(currentExercise.targetReps);
-    setRecKg(targetKg);
-    setRecReps(currentExercise.targetReps);
+    const openSlot = slotAt(history[safeExIdx]?.length ?? 0);
+    setKgInput(openSlot.kg);
+    setRepsInput(openSlot.reps);
+    setDurationInput(currentExercise.targetSec ?? 30);
+    setRecKg(openSlot.kg);
+    setRecReps(openSlot.reps);
     setAdjustNotice(null);
-  }, [safeExIdx, targetKg, currentExercise.targetReps]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeExIdx, currentExercise.id, targetKg, currentExercise.targetReps, currentExercise.targetSec]);
 
-  // Each new set begins at pre-log `tinta`.
+  // Advance setShape target on new set when no in-session autoreg overrode it.
   useEffect(() => {
     setSetLogged(false);
     setEditing(false);
     setInputDirty(false);
+    if (setShape && currentSetIdx > 0 && adjustNotice === null) {
+      const nextSlot = slotAt(currentSetIdx);
+      setRecKg(nextSlot.kg);
+      setRecReps(nextSlot.reps);
+      setKgInput(nextSlot.kg);
+      setRepsInput(nextSlot.reps);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeExIdx, currentSetIdx]);
 
-  // Inactivity watch — 30s interval checks idle minutes vs lastActivityAt.
   useEffect(() => {
     const interval = setInterval(() => {
       const idleMin = (Date.now() - lastActivityAt) / 60_000;
@@ -276,72 +489,110 @@ function WorkoutScreen(): React.JSX.Element {
     setInactivityPromptOpen(false);
   }, []);
 
-  // Live session volume = Σ kg×reps across logged sets (count-up header stat).
   const liveVolumeKg = Object.values(history).reduce(
     (acc, sets) => acc + sets.reduce((s, set) => s + set.kg * set.reps, 0),
     0,
   );
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
 
-  function performLogSet(rating: SetRating): void {
-    const effKg = currentExercise.isBodyweight
-      ? Math.max(
-          0,
-          Math.round(
-            ((Number(getCurrentWeightKg()) > 0
-              ? Number(getCurrentWeightKg()) * (currentExercise.bwFraction ?? 0)
-              : 0) +
-              (Number.isFinite(kgInput) ? kgInput : 0)) * 2,
-          ) / 2,
-        )
-      : kgInput;
+  const perHandLoad =
+    !currentExercise.isBodyweight && isPerHandLoad(currentExercise.engineName ?? currentExercise.name);
+
+  const plateHint: string | null = useMemo(() => {
+    if (!hasWorkout || currentExercise.isBodyweight || isMetricExercise) return null;
+    const key = currentExercise.engineName ?? currentExercise.name;
+    const meta = getExerciseMetadata(key) as { equipment_type?: string } | null;
+    if (meta?.equipment_type !== 'barbell') return null;
+    const breakdown = platesPerSide(kgInput) as { exact?: boolean; barKg?: number; perSide?: number[] } | null;
+    if (!breakdown || !breakdown.exact || !Array.isArray(breakdown.perSide)) return null;
+    if (breakdown.perSide.length === 0) {
+      return t('setLog.plateBarOnly', { bar: breakdown.barKg ?? 20 });
+    }
+    return t('setLog.plateHint', {
+      bar: breakdown.barKg ?? 20,
+      plates: breakdown.perSide.join('+'),
+    });
+  }, [hasWorkout, currentExercise.isBodyweight, currentExercise.engineName, currentExercise.name, isMetricExercise, kgInput]);
+
+  function enterRest(sec: number, pendingAdvance: boolean): void {
+    pendingAdvanceRef.current = pendingAdvance;
+    const safeSec = Math.max(1, sec || 60);
+    void scheduleRestEndNotification(safeSec);
+    setRestCountdown(safeSec);
+    setRestInitialSec(safeSec);
+    setRestState({
+      restEndsAt: Date.now() + safeSec * 1000,
+      restInitialSec: safeSec,
+      pendingAdvance,
+    });
+    setPhase('rest');
+  }
+
+  function performLogSet(rating: SetRating, userConfirmed = false): void {
+    const engineKey = currentExercise.engineName ?? currentExercise.name;
+    const effKg =
+      currentMetricType === 'time' || currentMetricType === 'distance'
+        ? 0
+        : currentExercise.isBodyweight
+          ? Math.max(
+              0,
+              Math.round(
+                ((Number(getCurrentWeightKg()) > 0
+                  ? Number(getCurrentWeightKg()) * (currentExercise.bwFraction ?? 0)
+                  : 0) +
+                  (Number.isFinite(kgInput) ? kgInput : 0)) *
+                  2,
+              ) / 2,
+            )
+          : kgInput;
+
     logSet(safeExIdx, {
       kg: effKg,
-      reps: repsInput,
+      reps: isMetricExercise ? 0 : repsInput,
       rating,
+      engineName: engineKey,
+      exerciseName: currentExercise.name,
+      recKg,
       ...(currentExercise.isBodyweight ? { addedKg: kgInput } : {}),
+      ...(isMetricExercise ? { durationSec: durationInput } : {}),
+      ...(userConfirmed ? { userConfirmed: true } : {}),
     });
 
-    const exerciseName = currentExercise.name;
-    const exerciseHistory =
-      history[safeExIdx]?.map((h) => ({
-        ex: exerciseName,
-        w: h.kg,
-        reps: h.reps,
-      })) ?? [];
-    const delta = getPRDelta(
-      exerciseName,
-      { w: effKg, reps: repsInput },
-      exerciseHistory
-    );
-    if (delta) {
-      markPRHit({
-        exercise: exerciseName,
-        deltaKg: delta.deltaKg,
-        type: delta.type,
-        deltaPct: delta.deltaPct,
-        oneRMEstimate: delta.oneRMEstimate,
-      });
-      if (delta.deltaKg > 0) {
-        setPrFlash({ exercise: exerciseName, deltaKg: delta.deltaKg });
+    if (!isMetricExercise) {
+      const exerciseHistory =
+        history[safeExIdx]?.map((h) => ({
+          ex: engineKey,
+          w: h.kg,
+          reps: h.reps,
+        })) ?? [];
+      const delta = getPRDelta(engineKey, { w: effKg, reps: repsInput }, exerciseHistory);
+      if (delta) {
+        markPRHit({
+          exercise: currentExercise.name,
+          deltaKg: delta.deltaKg,
+          type: delta.type,
+          deltaPct: delta.deltaPct,
+          oneRMEstimate: delta.oneRMEstimate,
+        });
+        if (delta.deltaKg > 0) {
+          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg });
+        }
       }
     }
 
-    if (!isLastSetOfExercise && !currentExercise.isBodyweight) {
+    if (!isLastSetOfExercise && !currentExercise.isBodyweight && !isMetricExercise) {
       const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
-      const adjust = DP.checkInSessionAdjust(exerciseName, recentRPEs, recentReps, {
+      const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
         recKg,
         recReps,
         loggedKg: effKg,
         setIdx: currentSetIdx + 1,
       }) as {
         adjust: boolean;
-        dir?: 'down' | 'up';
         newKg?: number;
         newReps?: number;
-        holdKg?: number;
         msg?: string;
       };
       if (adjust.adjust) {
@@ -359,57 +610,98 @@ function WorkoutScreen(): React.JSX.Element {
 
     if (isLastSetOfExercise) {
       if (isLastExercise) {
-        // Session done — straight to post-rpe, NO trailing rest.
+        clearRestState();
         router.push(gotoPath('post-rpe') as never);
         return;
       }
-      // Bug 1 — last set of a non-final exercise earns a real rest then advance.
-      pendingAdvanceRef.current = true;
-      // Background rest-timer: alert at rest-end even if the app is backgrounded.
-      void scheduleRestEndNotification(currentExercise.restSec);
-      setRestCountdown(currentExercise.restSec);
-      setRestInitialSec(currentExercise.restSec);
-      setPhase('rest');
+      enterRest(currentExercise.restSec, true);
       return;
     }
-    pendingAdvanceRef.current = false;
-    // Background rest-timer: alert at rest-end even if the app is backgrounded.
-    void scheduleRestEndNotification(currentExercise.restSec);
-    setRestCountdown(currentExercise.restSec);
-    setRestInitialSec(currentExercise.restSec);
-    setPhase('rest');
+    enterRest(currentExercise.restSec, false);
+  }
+
+  function proceedAfterAnomaly(rating: SetRating, userConfirmed = false): void {
+    aaConfirmedRef.current = userConfirmed;
+    if (isMetricExercise) {
+      performLogSet(rating, userConfirmed);
+      return;
+    }
+    if (!(isLastSetOfExercise && isLastExercise)) {
+      const samples = (history[safeExIdx] ?? []).map((h) => ({
+        kg: h.kg,
+        reps: h.reps,
+        timestamp: h.timestamp ?? 0,
+      }));
+      const signals = getEngineSignals();
+      const thresholds = deriveThresholds({
+        vitalityScore: signals.vitalityScore,
+        adherenceScore: signals.adherenceScore,
+      });
+      const check = detectAggressiveLoad(
+        samples,
+        { kg: kgInput, reps: repsInput, timestamp: Date.now() },
+        thresholds,
+        recKg,
+      );
+      if (check.trigger && check.reason) {
+        setAaReason(check.reason);
+        setAaPendingRating(rating);
+        setAaModalOpen(true);
+        return;
+      }
+    }
+    performLogSet(rating, userConfirmed);
   }
 
   function handleLogSet(rating: SetRating): void {
     bumpActivity();
-    const samples = (history[safeExIdx] ?? []).map((h) => ({
-      kg: h.kg,
-      reps: h.reps,
-      timestamp: h.timestamp ?? 0,
-    }));
-    const signals = getEngineSignals();
-    const thresholds = deriveThresholds({
-      vitalityScore: signals.vitalityScore,
-      adherenceScore: signals.adherenceScore,
-    });
-    const check = detectAggressiveLoad(samples, {
-      kg: kgInput,
-      reps: repsInput,
-      timestamp: Date.now(),
-    }, thresholds, recKg);
-    if (check.trigger && check.reason) {
-      setAaReason(check.reason);
-      setAaPendingRating(rating);
-      setAaModalOpen(true);
+    if (isMetricExercise) {
+      proceedAfterAnomaly(rating);
       return;
     }
-    performLogSet(rating);
+    const engineKeyForGuard = currentExercise.engineName ?? currentExercise.name;
+    const priorLogs = DP.getLogs(engineKeyForGuard, 1) as Array<{ w?: number }>;
+    const sanity = sanityCheckSet({
+      ex: engineKeyForGuard,
+      w: currentExercise.isBodyweight ? 0 : kgInput,
+      reps: repsInput,
+      lastLoggedW: priorLogs[0]?.w ?? null,
+      ownLoads: ownLoadsForGuard(engineKeyForGuard),
+      maxKg: (DP.MAX_KG as Record<string, number>)[engineKeyForGuard] ?? null,
+      bwKg: Number(getCurrentWeightKg()) || null,
+      sex: 'm',
+    });
+    if (!sanity.ok) {
+      setAnomalyResult(sanity);
+      setAnomalyPendingRating(rating);
+      return;
+    }
+    proceedAfterAnomaly(rating);
+  }
+
+  function handleAnomalyConfirm(): void {
+    setAnomalyResult(null);
+    if (anomalyPendingRating !== null) {
+      const r = anomalyPendingRating;
+      setAnomalyPendingRating(null);
+      proceedAfterAnomaly(r, true);
+    }
+  }
+
+  function handleAnomalyFix(suggested: number | null): void {
+    const res = anomalyResult;
+    setAnomalyResult(null);
+    setAnomalyPendingRating(null);
+    if (suggested == null || res == null) return;
+    if (res.field === 'reps') setRepsInput(suggested);
+    else setKgInput(suggested);
+    setInputDirty(true);
   }
 
   function handleAaForceContinue(): void {
     setAaModalOpen(false);
     if (aaPendingRating !== null) {
-      performLogSet(aaPendingRating);
+      performLogSet(aaPendingRating, aaConfirmedRef.current);
       setAaPendingRating(null);
       setAaReason(null);
     }
@@ -418,169 +710,222 @@ function WorkoutScreen(): React.JSX.Element {
   function handleAaAcknowledge(): void {
     setAaModalOpen(false);
     if (aaPendingRating !== null) {
-      performLogSet(aaPendingRating);
+      performLogSet(aaPendingRating, aaConfirmedRef.current);
       setAaPendingRating(null);
       setAaReason(null);
-      // "Pauza +30s" — normal recovery + 30s extra (NOT a flat 30s replace).
-      // performLogSet already scheduled for restSec; reschedule for the longer rest.
-      const extendedRest = currentExercise.restSec + 30;
-      void scheduleRestEndNotification(extendedRest);
-      setRestCountdown(extendedRest);
-      setRestInitialSec(extendedRest);
+      const restNow = useWorkoutStore.getState();
+      if (restNow.restEndsAt != null) {
+        const extendedRest = currentExercise.restSec + 30;
+        void scheduleRestEndNotification(extendedRest);
+        setRestCountdown(extendedRest);
+        setRestInitialSec(extendedRest);
+        setRestState({
+          restEndsAt: Date.now() + extendedRest * 1000,
+          restInitialSec: extendedRest,
+          pendingAdvance: restNow.pendingAdvance,
+        });
+      }
     }
   }
 
   function handleSkipRest(): void {
     bumpActivity();
-    // Early skip — kill the pending background rest notification.
     void cancelRestEndNotification();
     setRestCountdown(0);
     if (pendingAdvanceRef.current) {
       runTransitionToNext();
       return;
     }
+    clearRestState();
     setPhase('logging');
   }
 
-  const handleSkipExercise = useCallback((): void => {
-    bumpActivity();
-    // Moving on — kill any pending background rest notification.
+  const advanceOrFinish = useCallback((): void => {
     void cancelRestEndNotification();
     if (isLastExercise) {
       router.push(gotoPath('post-rpe') as never);
       return;
     }
-    advanceExercise();
-  }, [bumpActivity, isLastExercise, advanceExercise]);
+    advanceExercise(nextActiveIdxRef.current >= 0 ? nextActiveIdxRef.current : undefined);
+  }, [isLastExercise, advanceExercise]);
 
-  const applySwap = useCallback(
-    (engineName: string, kind: 'busy' | 'refusal'): void => {
-      bumpActivity();
-      let res;
-      if (kind === 'busy') {
-        const otherNames = (exercises ?? [])
-          .filter((_, i) => i !== safeExIdx)
-          .map((ex) => ex.engineName ?? ex.name)
-          .filter((n): n is string => typeof n === 'string' && n.length > 0);
-        res = resolveBusySwap(engineName, safeExIdx, otherNames);
-      } else {
-        const triedNames = [
-          engineName,
-          ...(refusalTriedByEx[safeExIdx] ?? []),
-        ];
-        res = resolveRefusalSwap(engineName, safeExIdx, triedNames);
-      }
-      if (kind === 'refusal') {
-        incrementRefusal(engineName);
-        markRefusalTried(safeExIdx, engineName);
-      }
-      if (kind === 'refusal' && res.poolExhausted) {
-        const groupLabel = res.muscleGroup ?? t('workout.swap.exhaustedFallbackGroup');
-        toast.show({
-          message: t('workout.swap.exhaustedPool', { group: groupLabel }),
-          variant: 'info',
-        });
-        return;
-      }
-      if (!res.swapped || res.exercise === null) {
-        toast.show({
-          message: t('workout.swap.noAlternative', { name: res.originalName }),
-          variant: 'info',
-        });
-        return;
-      }
-      const swapped = res.exercise;
-      setExercises((prev) => {
-        if (prev === null) return prev;
-        const next = prev.slice();
-        next[safeExIdx] = swapped;
-        return next;
-      });
-      swapExercise(safeExIdx);
-      if (kind === 'refusal' && typeof res.alternativeEngineName === 'string') {
-        markRefusalTried(safeExIdx, res.alternativeEngineName);
-      }
-      toast.show({
-        message:
-          kind === 'busy'
-            ? t('workout.swap.swappedBusy', { original: res.originalName, alt: res.alternativeName })
-            : t('workout.swap.swappedRefusal', { original: res.originalName, alt: res.alternativeName }),
-        variant: 'success',
-      });
-    },
-    [bumpActivity, safeExIdx, swapExercise, refusalTriedByEx, markRefusalTried, exercises]
-  );
-
-  const handleAparatLipsaConfirm = useCallback(
-    (_missing: readonly string[]): void => {
-      setAparatLipsaSheetOpen(false);
-      bumpActivity();
-      const engineName = currentExercise.engineName;
-      if (typeof engineName !== 'string' || engineName.length === 0) return;
-      const otherNames = (exercises ?? [])
-        .filter((_, i) => i !== safeExIdx)
-        .map((ex) => ex.engineName ?? ex.name)
-        .filter((n): n is string => typeof n === 'string' && n.length > 0);
-      const res = resolveMissingSwap(engineName, safeExIdx, otherNames);
-      if (!res.swapped || res.exercise === null) {
-        if (res.noAlt) {
-          toast.show({
-            message: t('workout.swap.missingNoAlt', { name: res.originalName }),
-            variant: 'info',
-          });
-        } else {
-          toast.show({
-            message: t('workout.swap.missingPreserved'),
-            variant: 'success',
-          });
-        }
-        return;
-      }
-      const swapped = res.exercise;
-      setExercises((prev) => {
-        if (prev === null) return prev;
-        const next = prev.slice();
-        next[safeExIdx] = swapped;
-        return next;
-      });
-      swapExercise(safeExIdx);
-      toast.show({
-        message: t('workout.swap.swappedMissing', { original: res.originalName, alt: res.alternativeName }),
-        variant: 'success',
-      });
-    },
-    [bumpActivity, currentExercise.engineName, safeExIdx, swapExercise, exercises]
-  );
-
-  const handleOpenAparatLipsa = useCallback((): void => {
+  const handleSkipExercise = useCallback((): void => {
     bumpActivity();
-    setAparatLipsaSheetOpen(true);
-  }, [bumpActivity]);
+    debugLog.event(
+      'skip',
+      { from: currentExercise.name },
+      undefined,
+      sessionStart ?? undefined,
+      currentExercise.engineName ?? currentExercise.name,
+    );
+    recordExerciseSkip(currentExercise.engineName ?? currentExercise.name);
+    advanceOrFinish();
+  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart]);
 
-  const handleCloseAparatLipsa = useCallback((): void => {
-    setAparatLipsaSheetOpen(false);
+  const navAdapter = useCallback((to: string | number): void => {
+    if (typeof to === 'string') {
+      router.push(to as never);
+    } else if (to === -1) {
+      router.back();
+    }
   }, []);
 
-  const handleOcupat = useCallback((): void => {
-    const engineName = currentExercise.engineName;
-    if (typeof engineName !== 'string' || engineName.length === 0) {
-      router.push(gotoPath('equipment-swap') as never);
-      return;
-    }
-    applySwap(engineName, 'busy');
-  }, [currentExercise.engineName, applySwap]);
+  const {
+    missingConfirmOpen,
+    pickSheet,
+    handleOcupat,
+    deferCurrentForPartner,
+    handleNuVreau: handleRefusalSwap,
+    handlePickRow,
+    handleDropExercise,
+    handleClosePick,
+    handleOpenMissingConfirm,
+    handleCancelMissing,
+    handleConfirmMissing,
+    permanentPrompt,
+    backToOriginal,
+    handleBackToOriginal,
+    handleConfirmPermanent,
+    handleCancelPermanent,
+  } = useWorkoutSwap({
+    exercises,
+    safeExIdx,
+    currentExercise,
+    refusalTriedByEx,
+    markRefusalTried,
+    swapExercise,
+    dropExercise,
+    deferExercise,
+    setExercises,
+    currentSetIdx,
+    bumpActivity,
+    advanceOrFinish,
+    navigate: navAdapter as never,
+    onBusyDeferred: handleBusyDeferred,
+  });
 
   const handleNuVreau = useCallback((): void => {
-    const engineName = currentExercise.engineName;
-    if (typeof engineName !== 'string' || engineName.length === 0) {
-      router.push(gotoPath('ceva-nu-merge') as never);
+    bumpActivity();
+    const prescribed = hasWorkout ? currentExercise.sets : 0;
+    const mostlyDone =
+      currentSetIdx >= Math.ceil(prescribed / 2) || currentSetIdx + 1 >= prescribed;
+    if (currentSetIdx >= 1 && mostlyDone) {
+      advanceOrFinish();
+      toast.show({
+        message: t('workout.swap.finishedEarly'),
+        variant: 'success',
+      });
       return;
     }
-    applySwap(engineName, 'refusal');
-  }, [currentExercise.engineName, applySwap]);
+    handleRefusalSwap();
+  }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
+
+  const handleRestoreExercise = useCallback(
+    (slotIdx: number, name: string): void => {
+      bumpActivity();
+      restoreExercise(slotIdx);
+      toast.show({ message: t('workout.swap.restored', { name }), variant: 'success' });
+    },
+    [bumpActivity, restoreExercise],
+  );
+
+  const deferredSlots = useMemo(
+    () =>
+      exercises === null
+        ? []
+        : Object.entries(deferredExercises)
+            .map(([k, v]) => ({ slotIdx: Number(k), ...v }))
+            .filter(({ slotIdx }) => {
+              const ex = exercises[slotIdx];
+              return (
+                slotIdx > safeExIdx &&
+                ex !== undefined &&
+                !droppedExercises[slotIdx] &&
+                (history[slotIdx]?.length ?? 0) < ex.sets
+              );
+            })
+            .sort((a, b) => a.slotIdx - b.slotIdx),
+    [deferredExercises, exercises, safeExIdx, droppedExercises, history],
+  );
+
+  const handleDoDeferredNow = useCallback(
+    (slotIdx: number, name: string): void => {
+      bumpActivity();
+      const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
+      if (to < slotIdx) {
+        setExercises((prev) => {
+          if (prev === null) return prev;
+          const next = prev.slice();
+          const [moved] = next.splice(slotIdx, 1);
+          next.splice(to, 0, moved!);
+          return next;
+        });
+        bringExerciseForward(slotIdx, to);
+      }
+      toast.show({
+        message: t(to === safeExIdx ? 'workout.swap.deferredNowToast' : 'workout.swap.deferredNextToast', { name }),
+        variant: 'success',
+      });
+    },
+    [bumpActivity, currentSetIdx, safeExIdx, bringExerciseForward],
+  );
+
+  const liveTraining = useLiveTraining(
+    hasWorkout
+      ? {
+          exName: currentExercise.name,
+          engineName: currentExercise.engineName ?? currentExercise.name,
+          setIdx: currentSetIdx,
+          sets: currentExercise.sets,
+        }
+      : null,
+    {
+      busy: busyMarks,
+      onPartnerBusy: (who) => (setLogged || editing ? false : deferCurrentForPartner(who)),
+    },
+  );
+
+  const liveSlotFor = useCallback(
+    (engineName: string): number =>
+      exercises === null
+        ? -1
+        : exercises.findIndex(
+            (e, i) =>
+              i > safeExIdx &&
+              (e.engineName ?? e.name) === engineName &&
+              !droppedExercises[i] &&
+              (history[i]?.length ?? 0) < e.sets,
+          ),
+    [exercises, safeExIdx, droppedExercises, history],
+  );
+
+  const handleFollowLive = useCallback(
+    (engineName: string, name: string): void => {
+      const slot = liveSlotFor(engineName);
+      if (slot > safeExIdx) handleDoDeferredNow(slot, exercises?.[slot]?.name ?? name);
+    },
+    [liveSlotFor, safeExIdx, handleDoDeferredNow, exercises],
+  );
+
+  const droppedSlots = useMemo(
+    () =>
+      Object.entries(droppedExercises)
+        .map(([k, v]) => ({ slotIdx: Number(k), ...v }))
+        .sort((a, b) => a.slotIdx - b.slotIdx),
+    [droppedExercises],
+  );
 
   function handleOpenWhy(): void {
     bumpActivity();
+    if (isEnabled('dp_moat_why_v1')) {
+      const reasonKey = isMetricExercise
+        ? whyForStatusMetric(currentExercise.recReason?.status)
+        : whyForStatus(currentExercise.recReason?.status);
+      if (reasonKey !== null) {
+        setWhyText(t(reasonKey, { exercise: currentExercise.name }));
+        return;
+      }
+    }
     const sets = history[safeExIdx] ?? [];
     const lastWeightKg = sets.length > 0 ? sets[sets.length - 1]!.kg : null;
     const summary = getWhyExerciseSummary({
@@ -591,84 +936,160 @@ function WorkoutScreen(): React.JSX.Element {
     setWhyText(summary ?? t('why.unavailable'));
   }
 
-  const handleExit = useCallback((action: 'continue' | 'pause' | 'discard' | 'finish-early'): void => {
-    if (action === 'continue') {
+  function startEditLoggedSet(idx: number): void {
+    const entry = history[safeExIdx]?.[idx];
+    if (!entry) return;
+    setEditingSet(idx);
+    setEditSetKg(String(entry.kg));
+    setEditSetReps(String(entry.reps));
+  }
+
+  function saveEditLoggedSet(): void {
+    if (editingSet === null) return;
+    const nextKg = Number(editSetKg.replace(',', '.'));
+    const nextReps = Math.round(Number(editSetReps));
+    if (Number.isFinite(nextKg) && nextKg >= 0 && Number.isFinite(nextReps) && nextReps >= 1) {
+      editSessionSet(safeExIdx, editingSet, { kg: nextKg, reps: nextReps });
+    }
+    setEditingSet(null);
+  }
+
+  const handleExit = useCallback(
+    (action: 'continue' | 'pause' | 'discard' | 'finish-early'): void => {
+      if (action === 'continue') {
+        setExitSheetOpen(false);
+        return;
+      }
       setExitSheetOpen(false);
-      return;
-    }
-    // Leaving the session in any non-continue way — kill the pending rest buzz.
-    void cancelRestEndNotification();
-    if (action === 'pause') {
-      pauseSession(workoutTitle);
-      router.push(gotoPath('antrenor') as never);
-      return;
-    }
-    if (action === 'finish-early') {
-      setExitSheetOpen(false);
-      router.push(gotoPath('finish-early-confirm') as never);
-      return;
-    }
-    // Readiness survives cancel (PWA parity, Workout.tsx): the energy check is a
-    // day-keyed fact, so clearing it here re-prompted the user the same day.
-    discardSession();
-    router.push(gotoPath('antrenor') as never);
-  }, [pauseSession, workoutTitle, discardSession]);
+      void cancelRestEndNotification();
+      if (transitionTimeoutRef.current !== null) {
+        clearTimeout(transitionTimeoutRef.current);
+        transitionTimeoutRef.current = null;
+      }
+      if (action === 'pause') {
+        pauseSession(workoutTitle);
+        routeToCoachHub();
+        return;
+      }
+      if (action === 'finish-early') {
+        router.push(gotoPath('finish-early-confirm') as never);
+        return;
+      }
+      const live = useWorkoutStore.getState().liveSession;
+      if (live) {
+        void endLive(live, {
+          exName: '',
+          engineName: '',
+          setIdx: 0,
+          sets: 0,
+          restEndsAt: null,
+          joinedAt: live.startedAt,
+        });
+      }
+      discardSession();
+      routeToCoachHub();
+    },
+    [pauseSession, workoutTitle, discardSession],
+  );
 
   const handleOpenExitSheet = useCallback((): void => setExitSheetOpen(true), []);
   const handleGoPain = useCallback(
-    (): void => router.push({ pathname: gotoPath('pain-button'), params: { from: 'workout' } } as never),
-    [],
+    (): void =>
+      router.push({
+        pathname: gotoPath('pain-button'),
+        params: {
+          from: 'workout',
+          activeExercise: currentExercise.engineName ?? currentExercise.name,
+        },
+      } as never),
+    [currentExercise.engineName, currentExercise.name],
   );
   const handleGoFinishEarly = useCallback(
     (): void => router.push(gotoPath('finish-early-confirm') as never),
-    []
+    [],
   );
   const handleCancelSession = useCallback((): void => handleExit('discard'), [handleExit]);
 
-  // Loading state — async pipeline resolve (exercises===null).
   if (exercises === null) {
     return (
       <View
         testID="workout"
         accessibilityValue={{ text: 'loading' }}
-        style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dark.paper }}
+        style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: 'transparent' }}
       >
-        <Text testID="workout-loading" style={{ fontSize: 14, color: dark.ink2, textAlign: 'center' }}>
+        <ActivityIndicator size="small" color={colors.brick} />
+        <Text testID="workout-loading" style={{ fontSize: 14, color: colors.ink2, textAlign: 'center' }}>
           {t('workout.loading')}
         </Text>
       </View>
     );
   }
 
-  // Empty state — getTodayWorkout returned null (rest day / pipeline halt).
   if (!hasWorkout) {
     return (
       <View
         testID="workout"
         accessibilityValue={{ text: 'empty' }}
-        style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: dark.paper }}
+        style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}
       >
-        <Text style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginBottom: 8, textAlign: 'center' }}>
+        <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 8, textAlign: 'center' }}>
           {t('workout.empty.title')}
         </Text>
-        <Text testID="workout-empty-body" style={{ fontSize: 14, color: dark.ink2, marginBottom: 24, textAlign: 'center' }}>
+        <Text testID="workout-empty-body" style={{ fontSize: 14, color: colors.ink2, marginBottom: 24, textAlign: 'center' }}>
           {t('workout.empty.body')}
         </Text>
-        <PressScale
+        <PulseButton
           testID="workout-empty-back"
-          accessibilityRole="button"
-          onPress={() => router.push(gotoPath('antrenor') as never)}
-          style={{ paddingHorizontal: 24, paddingVertical: 12, backgroundColor: accent.volt, borderRadius: 14 }}
-        >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('workout.empty.backCta')}</Text>
-        </PressScale>
+          label={t('workout.empty.backCta')}
+          onPress={routeToCoachHub}
+        />
       </View>
     );
   }
 
-  const nextExercise = exercises[safeExIdx + 1];
+  const nextExercise = nextActiveIdx >= 0 ? exercises[nextActiveIdx] : undefined;
 
-  const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0);
+  const nextOpener = ((): { kg: number; reps: number } | null => {
+    if (!nextExercise || nextExercise.isBodyweight || intensityMod === 'minus' || intensityMod === 'plus') return null;
+    const shape: ReadonlyArray<{ kg: number; reps: number }> | null =
+      Array.isArray(nextExercise.setTargets) && nextExercise.setTargets.length >= 2
+        ? nextExercise.setTargets
+        : typeof nextExercise.openKg === 'number' &&
+            nextExercise.openKg > 0 &&
+            nextExercise.openKg < nextExercise.targetKg
+          ? [
+              { kg: nextExercise.openKg, reps: nextExercise.openReps ?? nextExercise.targetReps },
+              ...Array.from({ length: Math.max(1, nextExercise.sets - 1) }, () => ({
+                kg: nextExercise.targetKg,
+                reps: nextExercise.targetReps,
+              })),
+            ]
+          : null;
+    if (!shape) return null;
+    return shapeSlot(shape, nextExercise.sets, history[nextActiveIdx]?.length ?? 0) ?? null;
+  })();
+
+  const nextExerciseOpenKg = nextExercise
+    ? nextExercise.isBodyweight
+      ? nextExercise.targetKg
+      : intensityMod === 'minus'
+        ? minusFlooredKg(nextExercise.targetKg, nextExercise.engineName ?? nextExercise.name)
+        : intensityMod === 'plus'
+          ? roundToEquipmentWeight(
+              nextExercise.targetKg * plusFactor,
+              nextExercise.engineName ?? nextExercise.name,
+            )
+          : nextOpener?.kg ?? nextExercise.targetKg
+    : undefined;
+  const nextExercisePerHand =
+    !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
+
+  const setsTotal =
+    exercises.reduce((acc, ex) => acc + ex.sets, 0) +
+    Object.entries(history).reduce(
+      (acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc),
+      0,
+    );
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
   const isMidSet = phase === 'logging' || phase === 'idle' || phase === 'rating';
   const setsDone = Math.min(setsTotal, loggedSoFar + (isMidSet ? 1 : 0));
@@ -676,10 +1097,36 @@ function WorkoutScreen(): React.JSX.Element {
   const showLogZone = phase === 'logging' || phase === 'idle' || phase === 'rating';
   const cueKey = getExerciseCueKey(currentExercise.engineName ?? currentExercise.name);
 
+  const overlayOpen =
+    headerMenuOpen ||
+    exitSheetOpen ||
+    aaModalOpen ||
+    anomalyResult !== null ||
+    missingConfirmOpen ||
+    permanentPrompt.open ||
+    pickSheet.open ||
+    whyText !== null ||
+    prFlash !== null;
+
+  const warmupCardShown =
+    showLogZone &&
+    safeExIdx === 0 &&
+    (history[safeExIdx]?.length ?? 0) === 0 &&
+    warmupSets.length > 0 &&
+    sessionStart !== null;
+  const warmupActive = warmupCardShown && !warmupResolved;
+  const dockVisible = showLogZone && !overlayOpen && !warmupActive;
+
+  function handleDockLayout(e: LayoutChangeEvent): void {
+    const h = Math.round(e.nativeEvent.layout.height);
+    if (h > 40 && Math.abs(h - dockH) > 4) setDockH(h);
+  }
+
   return (
-    <View testID="workout" accessibilityValue={{ text: phase }} style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="workout" accessibilityValue={{ text: phase }} style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SessionTimer
         exerciseName={currentExercise.name}
+        workoutTitle={workoutTitle}
         exIdx={safeExIdx}
         totalExercises={exercises.length}
         sessionStart={sessionStart}
@@ -688,171 +1135,418 @@ function WorkoutScreen(): React.JSX.Element {
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
         onCancelSession={handleCancelSession}
+        onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}
         setsTotal={setsTotal}
         exerciseCount={safeExIdx + 1}
         exerciseTotal={exercises.length}
       />
 
-      {/* Log zone */}
       {showLogZone && (
-        <ScrollView testID="log-zone" contentContainerStyle={{ padding: 24 }}>
-          {/* Live volume count-up chip + exercises label. */}
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}
+        <View testID="log-zone" style={{ flex: 1 }}>
+          <ScrollView
+            contentContainerStyle={{
+              paddingTop: 20,
+              paddingHorizontal: 20,
+              paddingBottom: dockVisible ? dockH + 24 : 28,
+            }}
+            keyboardShouldPersistTaps="handled"
           >
-            <Kicker color={accent.aqua}>
-              {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
-            </Kicker>
-            <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: dark.ink3 }}>
-              <Text style={{ fontWeight: '600', color: accent.aqua }}>{liveVolumeDisplay.toLocaleString('en-US')}</Text>
-              {' '}
-              {t('workout.liveVolumeLabel')}
-            </Text>
-          </View>
+            {warmupCardShown && sessionStart !== null && (
+              <WarmupRampCard
+                steps={warmupSets}
+                sessionKey={sessionStart}
+                onResolved={() => setWarmupResolved(true)}
+              />
+            )}
 
-          {/* Current exercise name + "why this exercise?" trigger. */}
-          <View testID="wv2-exname" style={{ marginBottom: 16 }}>
-            <Kicker color={accent.aqua}>{t('workout.currentExercise')}</Kicker>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink }}>{currentExercise.name}</Text>
-              <PressScale
-                testID="wv2-why-trigger"
-                accessibilityRole="button"
-                accessibilityLabel={t('workout.whyAriaLabel')}
-                onPress={handleOpenWhy}
-                style={{
-                  width: 24,
-                  height: 24,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 12,
-                  backgroundColor: withAlpha(accent.aqua, 0.16),
-                  borderWidth: 1,
-                  borderColor: withAlpha(accent.aqua, 0.4),
-                }}
-              >
-                <HelpCircle size={14} color={accent.aqua} />
-              </PressScale>
-            </View>
-            {currentExercise.sub ? (
-              <Text testID="wv2-ex-sub" style={{ fontSize: 14, color: dark.ink2, marginTop: 2 }}>
-                {currentExercise.sub}
-              </Text>
-            ) : null}
-          </View>
-
-          {/* Exercise demo accordion. */}
-          <View style={{ marginBottom: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: surface.base, borderWidth: 1, borderColor: dark.line }}>
-            <PressScale
-              testID="workout-demo-toggle"
-              accessibilityRole="button"
-              accessibilityState={{ expanded: demoOpen }}
-              onPress={() => setDemoOpen((v) => !v)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}
             >
+              <Kicker color={accent.aqua}>
+                {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
+              </Kicker>
+              <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: colors.ink3 }}>
+                <Text style={{ fontWeight: '600', color: accent.aqua }}>
+                  {liveVolumeDisplay.toLocaleString('en-US')}
+                </Text>{' '}
+                {t('workout.liveVolumeLabel')}
+              </Text>
+            </View>
+
+            <LiveStrip
+              live={liveTraining}
+              myEngineName={currentExercise.engineName ?? currentExercise.name}
+              canFollow={(n) => liveSlotFor(n) > safeExIdx}
+              onFollow={handleFollowLive}
+            />
+
+            {/* Exercise Hero + SET X/Y accent pill (1:1 PWA Coach Rail). */}
+            <View testID="wv2-exname" style={{ marginBottom: 18 }}>
+              <Kicker color={accent.aqua}>{t('workout.currentExercise')}</Kicker>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 6 }}>
+                <Text
+                  className="font-display"
+                  style={{
+                    flex: 1,
+                    fontSize: 27,
+                    lineHeight: 31,
+                    fontFamily: 'SpaceGrotesk-Bold',
+                    color: colors.ink,
+                  }}
+                >
+                  {currentExercise.name}
+                </Text>
+                <PressScale
+                  testID="wv2-why-trigger"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('workout.whyAriaLabel')}
+                  onPress={handleOpenWhy}
+                  style={{
+                    marginTop: 2,
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 18,
+                    backgroundColor: withAlpha(accent.aqua, 0.16),
+                    borderWidth: 1,
+                    borderColor: withAlpha(accent.aqua, 0.4),
+                  }}
+                >
+                  <HelpCircle size={16} color={accent.aqua} />
+                </PressScale>
+              </View>
+              {currentExercise.sub ? (
+                <Text testID="wv2-ex-sub" style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>
+                  {currentExercise.sub}
+                </Text>
+              ) : null}
               <View
                 style={{
-                  width: 36,
-                  height: 36,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: 18,
-                  backgroundColor: withAlpha(accent.volt, 0.14),
+                  alignSelf: 'flex-start',
+                  marginTop: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: withAlpha(colors.brick, 0.12),
                   borderWidth: 1,
-                  borderColor: withAlpha(accent.volt, 0.36),
+                  borderColor: withAlpha(colors.brick, 0.28),
                 }}
               >
-                <Play size={16} color={accent.volt} fill={accent.volt} />
+                <Text
+                  className="font-mono uppercase"
+                  style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: colors.brick }}
+                >
+                  {t('workout.setLabel', { current: currentSetIdx + 1, total: currentExercise.sets })}
+                </Text>
               </View>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Kicker color={accent.volt}>{t('workout.demo.eyebrow')}</Kicker>
-                <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 2 }}>{t('workout.demo.tapToWatch')}</Text>
-              </View>
-              <ChevronDown size={20} strokeWidth={1.8} color={dark.ink2} style={{ transform: [{ rotate: demoOpen ? '180deg' : '0deg' }] }} />
-            </PressScale>
-            {demoOpen && (
-              <View testID="workout-demo-panel" style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
-                <ExerciseMedia
-                  engineName={currentExercise.engineName ?? currentExercise.name}
-                  variant="card"
-                  testId="workout-exercise-media"
-                />
-                {cueKey ? (
-                  <Text testID="exercise-form-cue" style={{ marginTop: 12, fontSize: 12, lineHeight: 16, color: dark.ink3 }}>
-                    {t(cueKey)}
+            </View>
+
+            {/* Translucent glass Exercise Demo accordion with bundled dual-frame photos. */}
+            <PulseCard style={{ marginBottom: 14 }}>
+              <PressScale
+                testID="workout-demo-toggle"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: demoOpen }}
+                onPress={() => setDemoOpen((v) => !v)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 18,
+                    backgroundColor: withAlpha(colors.brick, 0.14),
+                    borderWidth: 1,
+                    borderColor: withAlpha(colors.brick, 0.36),
+                  }}
+                >
+                  <Images size={16} color={colors.brick} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Kicker color={colors.brick}>{t('workout.demo.eyebrow')}</Kicker>
+                  <Text style={{ fontSize: 13.5, color: colors.ink2, marginTop: 2 }}>
+                    {t('workout.demo.tapToWatch')}
                   </Text>
-                ) : null}
+                </View>
+                <ChevronDown
+                  size={20}
+                  strokeWidth={1.8}
+                  color={colors.ink2}
+                  style={{ transform: [{ rotate: demoOpen ? '180deg' : '0deg' }] }}
+                />
+              </PressScale>
+              {demoOpen && (
+                <View testID="workout-demo-panel" style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+                  <ExerciseMedia
+                    engineName={currentExercise.engineName ?? currentExercise.name}
+                    variant="card"
+                    testId="workout-exercise-media"
+                  />
+                  {cueKey ? (
+                    <Text
+                      testID="exercise-form-cue"
+                      style={{ marginTop: 10, fontSize: 12, lineHeight: 17, color: colors.ink3 }}
+                    >
+                      {t(cueKey)}
+                    </Text>
+                  ) : null}
+                </View>
+              )}
+            </PulseCard>
+
+            <ExerciseActionsRow
+              onOcupat={handleOcupat}
+              onLipsa={handleOpenMissingConfirm}
+              onNuVreau={handleNuVreau}
+              disabled={setLogged || editing}
+            />
+
+            {backToOriginal && (
+              <PressScale
+                testID="swap-back-to-original"
+                accessibilityRole="button"
+                disabled={setLogged || editing}
+                onPress={handleBackToOriginal}
+                style={{ marginBottom: 14, opacity: setLogged || editing ? 0.5 : 1 }}
+              >
+                <PulseCard tight style={{ paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 13.5, color: colors.ink2 }}>
+                    {t('workout.swap.backToOriginal', { name: backToOriginal.name })}
+                  </Text>
+                </PulseCard>
+              </PressScale>
+            )}
+
+            {deferredSlots.length > 0 && (
+              <View testID="deferred-strip" style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: colors.ink3, marginBottom: 6 }}>
+                  {t('workout.swap.deferredTitle')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {deferredSlots.map((slot) => (
+                    <PressScale
+                      key={slot.slotIdx}
+                      testID={`deferred-now-${slot.slotIdx}`}
+                      accessibilityRole="button"
+                      disabled={setLogged || editing}
+                      onPress={() => handleDoDeferredNow(slot.slotIdx, slot.name)}
+                      style={{ opacity: setLogged || editing ? 0.5 : 1 }}
+                    >
+                      <PulseCard tight style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}>
+                        <Text numberOfLines={1} style={{ maxWidth: 160, fontSize: 12, fontWeight: '600', color: colors.ink }}>
+                          {slot.name}
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
+                          {t('workout.swap.deferredNow')}
+                        </Text>
+                      </PulseCard>
+                    </PressScale>
+                  ))}
+                </View>
               </View>
             )}
-          </View>
 
-          {/* In-workout substitution row. */}
-          <ExerciseActionsRow
-            onOcupat={handleOcupat}
-            onLipsa={handleOpenAparatLipsa}
-            onNuVreau={handleNuVreau}
-          />
+            {droppedSlots.length > 0 && (
+              <View testID="skipped-strip" style={{ marginBottom: 14 }}>
+                <Text style={{ fontSize: 12, fontWeight: '500', color: colors.ink3, marginBottom: 6 }}>
+                  {t('workout.swap.skippedTitle')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  {droppedSlots.map((slot) => (
+                    <PressScale
+                      key={slot.slotIdx}
+                      testID={`skipped-restore-${slot.slotIdx}`}
+                      accessibilityRole="button"
+                      disabled={setLogged || editing}
+                      onPress={() => handleRestoreExercise(slot.slotIdx, slot.name)}
+                      style={{ opacity: setLogged || editing ? 0.5 : 1 }}
+                    >
+                      <PulseCard tight style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}>
+                        <Text numberOfLines={1} style={{ maxWidth: 160, fontSize: 12, fontWeight: '600', color: colors.ink }}>
+                          {slot.name}
+                        </Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
+                          {t('workout.swap.skippedRestore')}
+                        </Text>
+                      </PulseCard>
+                    </PressScale>
+                  ))}
+                </View>
+              </View>
+            )}
 
-          <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 8 }}>
-            {t('workout.setLabel', { current: currentSetIdx + 1, total: currentExercise.sets })}
-          </Text>
+            {isLastSetOfExercise && !isLastExercise && nextExercise && (
+              <Text testID="workout-up-next" style={{ fontSize: 12, fontWeight: '600', color: colors.aquaInk, marginBottom: 8 }}>
+                {t('workout.upNext', { name: nextExercise.name })}
+              </Text>
+            )}
 
-          {/* "Up next" hint on the last set of a non-final exercise. */}
-          {isLastSetOfExercise && !isLastExercise && nextExercise && (
-            <Text testID="workout-up-next" style={{ fontSize: 12, fontWeight: '500', color: dark.aquaInk, marginBottom: 8 }}>
-              {t('workout.upNext', { name: nextExercise.name })}
-            </Text>
+            {adjustNotice !== null && <CoachNote testID="insession-adjust-notice" message={adjustNotice} />}
+
+            {noExerciseHistory && adjustNotice === null && (
+              <CoachNote testID="baseline-note" message={t('workout.adjust.baselineNote')} />
+            )}
+
+            {confidenceLine !== null && <CoachNote testID="coach-confidence-note" message={confidenceLine} />}
+
+            <SetHistoryChips
+              totalSets={currentExercise.sets}
+              loggedSets={history[safeExIdx] ?? []}
+              currentSetIdx={currentSetIdx}
+              isBodyweight={currentExercise.isBodyweight ?? false}
+              {...(isMetricExercise || currentExercise.isBodyweight ? {} : { onEditDone: startEditLoggedSet })}
+            />
+
+            {editingSet !== null && (
+              <PulseCard tight testID="edit-logged-set" style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
+                  {t('workout.editSet.title', { n: editingSet + 1 })}
+                </Text>
+                <TextInput
+                  testID="edit-logged-set-kg"
+                  value={editSetKg}
+                  onChangeText={setEditSetKg}
+                  keyboardType="decimal-pad"
+                  accessibilityLabel={t('workout.editSet.kgAria')}
+                  style={{
+                    width: 62,
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: colors.lineStrong,
+                    backgroundColor: colors.paper,
+                    color: colors.ink,
+                    fontSize: 13,
+                    textAlign: 'center',
+                  }}
+                />
+                <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.kg')}</Text>
+                <TextInput
+                  testID="edit-logged-set-reps"
+                  value={editSetReps}
+                  onChangeText={setEditSetReps}
+                  keyboardType="number-pad"
+                  accessibilityLabel={t('workout.editSet.repsAria')}
+                  style={{
+                    width: 52,
+                    paddingHorizontal: 8,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: colors.lineStrong,
+                    backgroundColor: colors.paper,
+                    color: colors.ink,
+                    fontSize: 13,
+                    textAlign: 'center',
+                  }}
+                />
+                <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.reps')}</Text>
+                <PressScale
+                  testID="edit-logged-set-save"
+                  accessibilityRole="button"
+                  onPress={saveEditLoggedSet}
+                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onAccent }}>
+                    {t('workout.editSet.save')}
+                  </Text>
+                </PressScale>
+                <PressScale
+                  testID="edit-logged-set-cancel"
+                  accessibilityRole="button"
+                  onPress={() => setEditingSet(null)}
+                  style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
+                >
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
+                </PressScale>
+              </PulseCard>
+            )}
+          </ScrollView>
+
+          {/* Fixed Bottom Logging Dock (1:1 PWA V2 Coach Rail). */}
+          {dockVisible && (
+            <View
+              testID="log-dock"
+              onLayout={handleDockLayout}
+              pointerEvents="box-none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 10,
+                paddingHorizontal: 12,
+                paddingTop: 18,
+                paddingBottom: 8,
+              }}
+            >
+              <LinearGradient
+                pointerEvents="none"
+                colors={[
+                  'transparent',
+                  isDark ? 'rgba(9, 11, 19, 0.90)' : 'rgba(238, 240, 246, 0.94)',
+                  isDark ? 'rgba(9, 11, 19, 0.98)' : 'rgba(238, 240, 246, 0.99)',
+                ]}
+                locations={[0, 0.28, 1]}
+                style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+              />
+              <SetLogInput
+                kg={kgInput}
+                reps={repsInput}
+                {...(currentExercise.isBodyweight
+                  ? {}
+                  : {
+                      kgStep: (cur: number, dir: 1 | -1) =>
+                        Number(
+                          dir > 0
+                            ? getNextWeightGym(cur, currentExercise.engineName ?? currentExercise.name)
+                            : getPrevWeightGym(cur, currentExercise.engineName ?? currentExercise.name),
+                        ),
+                    })}
+                targetKg={recKg}
+                targetReps={recReps}
+                perHandLoad={perHandLoad}
+                isBodyweight={currentExercise.isBodyweight ?? false}
+                plateHint={plateHint}
+                metricType={currentMetricType}
+                durationSec={durationInput}
+                onDurationChange={(n) => {
+                  bumpActivity();
+                  setInputDirty(true);
+                  setDurationInput(n);
+                }}
+                {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
+                mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
+                onLog={() => {
+                  bumpActivity();
+                  setSetLogged(true);
+                }}
+                onEdit={() => {
+                  bumpActivity();
+                  setEditing(true);
+                }}
+                onKgChange={(n) => {
+                  bumpActivity();
+                  setInputDirty(true);
+                  setKgInput(n);
+                }}
+                onRepsChange={(n) => {
+                  bumpActivity();
+                  setInputDirty(true);
+                  setRepsInput(n);
+                }}
+              />
+              {(setLogged || editing) && <SetRatingButtons onRate={handleLogSet} />}
+            </View>
           )}
-
-          {/* In-session autoregulation notice. */}
-          {adjustNotice !== null && (
-            <CoachNote testID="insession-adjust-notice" message={adjustNotice} />
-          )}
-
-          {/* First-session baseline note. */}
-          {noExerciseHistory && adjustNotice === null && (
-            <CoachNote testID="baseline-note" message={t('workout.adjust.baselineNote')} />
-          )}
-
-          {/* Set history progress row. */}
-          <SetHistoryChips
-            totalSets={currentExercise.sets}
-            loggedSets={history[safeExIdx] ?? []}
-            currentSetIdx={currentSetIdx}
-            isBodyweight={currentExercise.isBodyweight ?? false}
-          />
-
-          {/* Two-step set log: tinta → post-log + pencil revise. */}
-          <SetLogInput
-            kg={kgInput}
-            reps={repsInput}
-            isBodyweight={currentExercise.isBodyweight ?? false}
-            mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
-            onLog={() => {
-              bumpActivity();
-              setSetLogged(true);
-            }}
-            onEdit={() => {
-              bumpActivity();
-              setEditing(true);
-            }}
-            onKgChange={(n) => {
-              bumpActivity();
-              setInputDirty(true);
-              setKgInput(n);
-            }}
-            onRepsChange={(n) => {
-              bumpActivity();
-              setInputDirty(true);
-              setRepsInput(n);
-            }}
-          />
-
-          {(setLogged || editing) && <SetRatingButtons onRate={handleLogSet} />}
-        </ScrollView>
+        </View>
       )}
 
       {phase === 'rest' && (
@@ -861,6 +1555,13 @@ function WorkoutScreen(): React.JSX.Element {
           initialRestSec={restInitialSec}
           onSkip={handleSkipRest}
           currentExerciseName={currentExercise.name}
+          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : undefined}
+          nextSetKg={pendingAdvanceRef.current ? nextExerciseOpenKg : recKg}
+          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? nextExercise?.targetReps : recReps}
+          nextSetIsBodyweight={
+            pendingAdvanceRef.current ? nextExercise?.isBodyweight : currentExercise.isBodyweight
+          }
+          nextSetPerHand={pendingAdvanceRef.current ? nextExercisePerHand : perHandLoad}
         />
       )}
 
@@ -885,6 +1586,14 @@ function WorkoutScreen(): React.JSX.Element {
         onForceContinue={handleAaForceContinue}
       />
 
+      <AnomalyConfirmModal
+        open={anomalyResult !== null}
+        result={anomalyResult}
+        value={anomalyResult?.field === 'reps' ? repsInput : kgInput}
+        onConfirm={handleAnomalyConfirm}
+        onFix={handleAnomalyFix}
+      />
+
       {prFlash && (
         <PrFlash
           key={prFlash.exercise}
@@ -899,14 +1608,33 @@ function WorkoutScreen(): React.JSX.Element {
         onContinue={bumpActivity}
         onSaveExit={() => {
           pauseSession(workoutTitle);
-          router.push(gotoPath('antrenor') as never);
+          routeToCoachHub();
         }}
       />
 
-      <AparatLipsaSheet
-        open={aparatLipsaSheetOpen}
-        onConfirm={handleAparatLipsaConfirm}
-        onClose={handleCloseAparatLipsa}
+      <MissingEquipmentConfirmSheet
+        open={missingConfirmOpen}
+        exerciseName={currentExercise.name}
+        onConfirm={handleConfirmMissing}
+        onCancel={handleCancelMissing}
+      />
+
+      <MissingEquipmentConfirmSheet
+        open={permanentPrompt.open}
+        variant="refusal"
+        exerciseName={permanentPrompt.displayName}
+        onConfirm={handleConfirmPermanent}
+        onCancel={handleCancelPermanent}
+      />
+
+      <SwapPickSheet
+        open={pickSheet.open}
+        muscleGroup={pickSheet.muscleGroup}
+        originalName={pickSheet.originalName}
+        rows={pickSheet.rows}
+        onPick={handlePickRow}
+        onDrop={handleDropExercise}
+        onClose={handleClosePick}
       />
 
       {whyText !== null && (
@@ -920,10 +1648,6 @@ function WorkoutScreen(): React.JSX.Element {
   );
 }
 
-// GYM-ONLY gate (web GymOnlyRoute): aerobic-only users never reach the gym FSM.
-// Read trainingType from the EXISTING onboarding store; 'aerobic' → redirect to
-// the hub. 'gym'/'both' keep full access. Gate wraps the screen so the FSM
-// hooks only mount for gym users (no fabricated cold-start session for aerobic).
 export default function Workout(): React.JSX.Element {
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   if (trainingType === 'aerobic') return <Redirect href="/app/antrenor" />;

@@ -20,7 +20,10 @@ import { PressScale } from '../../../components/Press';
 import { getTodayWorkout } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise } from '../../../../src/react/lib/engineWrappers';
 import { recomposeWithBusyTypes } from '../../../../src/react/lib/substitution';
-import { accent, dark, radius, surface, withAlpha } from '../../../lib/tokens';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
+import { accent, radius, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export type EquipmentStatus = 'available' | 'busy';
@@ -41,6 +44,7 @@ const INITIAL_EQUIPMENT: readonly EquipmentItem[] = [
 ];
 
 export default function EquipmentSwap(): React.JSX.Element {
+  const { colors } = useTheme();
   const [equipment, setEquipment] = useState<readonly EquipmentItem[]>(INITIAL_EQUIPMENT);
   // Today's planned exercises — so the inline preview shows REAL named
   // alternatives for the user's actual session (null while loading / no session).
@@ -108,13 +112,13 @@ export default function EquipmentSwap(): React.JSX.Element {
   }
 
   return (
-    <View testID="equipment-swap" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="equipment-swap" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('equipmentSwap.subHeaderTitle')} onBack={handleBack} testIdBack="equipment-swap-back" />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+        <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 8 }}>
           {t('equipmentSwap.heading')}
         </Text>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('equipmentSwap.body')}</Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>{t('equipmentSwap.body')}</Text>
 
         <View style={{ gap: 8, marginBottom: 24 }}>
           {equipment.map((e) => {
@@ -127,29 +131,32 @@ export default function EquipmentSwap(): React.JSX.Element {
                   accessibilityRole="button"
                   accessibilityState={{ selected: isBusy }}
                   onPress={() => toggleStatus(e.id)}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: 16,
-                    borderRadius: radius.sm,
-                    borderWidth: 1,
-                    backgroundColor: isBusy ? withAlpha(accent.ember, 0.1) : surface.base,
-                    borderColor: isBusy ? accent.ember : dark.line,
-                  }}
                 >
-                  <Text style={{ fontSize: 16, fontWeight: '500', color: dark.ink }}>{e.name}</Text>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: isBusy ? accent.ember : dark.ink2 }}>
-                    {isBusy ? t('equipmentSwap.statusBusy') : t('equipmentSwap.statusFree')}
-                  </Text>
+                  <PulseCard
+                    tight
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: 16,
+                      borderRadius: radius.sm,
+                      backgroundColor: isBusy ? withAlpha(accent.ember, 0.12) : undefined,
+                      borderColor: isBusy ? accent.ember : colors.line,
+                    }}
+                  >
+                    <Text style={{ fontSize: 16, fontWeight: '500', color: colors.ink }}>{e.name}</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: isBusy ? accent.ember : colors.ink2 }}>
+                      {isBusy ? t('equipmentSwap.statusBusy') : t('equipmentSwap.statusFree')}
+                    </Text>
+                  </PulseCard>
                 </PressScale>
                 {/* WP-5 moat — inline NAMED alternative under the busy item. */}
                 {itemSwaps.length > 0 && (
                   <View testID={`swap-preview-${e.id}`} style={{ paddingLeft: 8, gap: 2 }}>
                     {itemSwaps.map((s, i) => (
-                      <Text key={i} testID="swap-preview-row" style={{ fontSize: 14, color: dark.ink2, paddingVertical: 2 }}>
+                      <Text key={i} testID="swap-preview-row" style={{ fontSize: 14, color: colors.ink2, paddingVertical: 2 }}>
                         {t('equipmentSwap.swapPreviewPrefix')}{' '}
-                        <Text style={{ fontWeight: '500', color: dark.ink }}>{s.alternative}</Text>{' '}
+                        <Text style={{ fontWeight: '500', color: colors.ink }}>{s.alternative}</Text>{' '}
                         {t('equipmentSwap.swapPreviewSuffix', { original: s.original })}
                       </Text>
                     ))}
@@ -160,16 +167,11 @@ export default function EquipmentSwap(): React.JSX.Element {
           })}
         </View>
 
-        <PressScale
+        <PulseButton
           testID="equipment-continue"
-          accessibilityRole="button"
+          label={t('equipmentSwap.continueCta')}
           onPress={handleContinue}
-          style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 14 }}
-        >
-          <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
-            {t('equipmentSwap.continueCta')}
-          </Text>
-        </PressScale>
+        />
       </ScrollView>
     </View>
   );

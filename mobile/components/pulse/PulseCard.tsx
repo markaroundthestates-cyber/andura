@@ -3,10 +3,11 @@
 // translucent glass fill over AuroraBackground, crisp hairline border, subtle
 // top-edge glass sheen, and optional volt/aqua corner ambient glow.
 import type { ReactNode } from 'react';
+import { useId } from 'react';
 import { View, StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { accent, radius, withAlpha } from '../../lib/tokens';
+import { accent, radius } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 
 export type PulseGlowVariant = boolean | 'volt' | 'aqua' | 'ember';
@@ -33,33 +34,23 @@ export function PulseCard({
   accessibilityRole,
 }: PulseCardProps) {
   const { colors, isDark } = useTheme();
-  const cardBg = isDark ? 'rgba(24, 29, 46, 0.72)' : 'rgba(255, 255, 255, 0.86)';
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const cardBg = isDark ? 'rgba(24, 29, 46, 0.74)' : 'rgba(255, 255, 255, 0.88)';
   const topSheen = isDark
-    ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.0)']
-    : ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.0)'];
+    ? ['rgba(255,255,255,0.055)', 'rgba(255,255,255,0.0)']
+    : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.0)'];
 
-  const glowColors: [string, string, string] | null = (() => {
-    if (!glow) return null;
-    if (glow === 'aqua') {
-      return [
-        withAlpha(accent.aqua, isDark ? 0.22 : 0.14),
-        withAlpha(colors.brick, isDark ? 0.05 : 0.03),
-        'transparent',
-      ];
-    }
-    if (glow === 'ember') {
-      return [
-        withAlpha(accent.ember, isDark ? 0.22 : 0.14),
-        withAlpha(accent.ember, isDark ? 0.06 : 0.03),
-        'transparent',
-      ];
-    }
-    return [
-      withAlpha(accent.volt, isDark ? 0.22 : 0.12),
-      withAlpha(accent.aqua, isDark ? 0.07 : 0.04),
-      'transparent',
-    ];
-  })();
+  const washColor: string | null = !glow
+    ? null
+    : glow === 'volt'
+      ? accent.volt
+      : glow === 'ember'
+        ? accent.ember
+        : glow === 'aqua'
+          ? accent.aqua
+          : accent.aqua;
+  const washPeak = isDark ? (glow === 'volt' ? 0.24 : 0.22) : 0.14;
+  const gradId = `pulse-card-wash-${uid}`;
 
   return (
     <View
@@ -74,11 +65,16 @@ export function PulseCard({
           borderWidth: 1,
           borderColor: colors.line,
           borderRadius: tight ? radius.sm : radius.DEFAULT,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 10 },
+          shadowOpacity: isDark ? 0.42 : 0.14,
+          shadowRadius: 18,
+          elevation: 4,
         },
         style,
       ]}
     >
-      {/* Top glass sheen highlight (web ::before twin). */}
+      {/* Top glass sheen highlight (web .pulse-card::before twin: 180deg rgba(255,255,255,0.05) -> transparent 30%). */}
       <LinearGradient
         pointerEvents="none"
         colors={topSheen as [string, string]}
@@ -86,25 +82,38 @@ export function PulseCard({
         end={{ x: 0.5, y: 0.30 }}
         style={StyleSheet.absoluteFill}
       />
-      {/* Optional Pulse corner wash (web .pulse-card-glow / .coach-today-gradient twin). */}
-      {glowColors && (
-        <LinearGradient
+      {/* Inset top 1px specular rim (--shadow-card: 0 1px 0 rgba(255,255,255,0.04) inset). */}
+      {isDark && (
+        <View
           pointerEvents="none"
-          colors={glowColors}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0.15, y: 0.85 }}
-          style={StyleSheet.absoluteFill}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 1,
+            right: 1,
+            height: 1,
+            backgroundColor: 'rgba(255,255,255,0.045)',
+          }}
         />
       )}
-      {glow === 'volt' && (
-        <Svg pointerEvents="none" width={180} height={180} style={{ position: 'absolute', top: -50, right: -50 }}>
+      {/* Optional Pulse radial corner wash (web .pulse-card-glow::after: circle at 82% 6%, 22% -> transparent 64%). */}
+      {washColor && (
+        <Svg
+          pointerEvents="none"
+          width="100%"
+          height="100%"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+        >
           <Defs>
-            <RadialGradient id="coach-wash">
-              <Stop offset="0" stopColor={accent.volt} stopOpacity={0.26} />
-              <Stop offset="1" stopColor={accent.volt} stopOpacity={0} />
+            <RadialGradient id={gradId} cx="82%" cy="6%" rx="64%" ry="64%">
+              <Stop offset="0%" stopColor={washColor} stopOpacity={washPeak} />
+              <Stop offset="52%" stopColor={washColor} stopOpacity={washPeak * 0.36} />
+              <Stop offset="100%" stopColor={washColor} stopOpacity={0} />
             </RadialGradient>
           </Defs>
-          <Circle cx={90} cy={90} r={90} fill="url(#coach-wash)" />
+          <Rect x="0" y="0" width="100" height="100" fill={`url(#${gradId})`} />
         </Svg>
       )}
       {children}

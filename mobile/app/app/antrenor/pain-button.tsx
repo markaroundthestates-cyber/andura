@@ -19,12 +19,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { gotoPath } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import { toast } from '../../../../src/react/lib/toast';
 import { DB } from '../../../../src/db.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { edgeFlash } from '../../../../src/react/lib/motion';
 import { haptic } from '../../../lib/motion';
-import { accent, dark, radius, surface } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
+import { accent, radius, withAlpha } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
 export type BodyRegion =
@@ -93,6 +96,7 @@ export function persistPainCdl(region: BodyRegion, intensity: PainIntensity): vo
 }
 
 export default function PainButton(): React.JSX.Element {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ from?: string }>();
   const setSessionContext = useWorkoutStore((s) => s.setSessionContext);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
@@ -149,15 +153,15 @@ export default function PainButton(): React.JSX.Element {
   const continueDisabled = region === null;
 
   return (
-    <View testID="pain-button" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="pain-button" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('painButton.subHeaderTitle')} onBack={handleBack} testIdBack="pain-button-back" />
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 36 }}>
+        <Text className="font-display font-bold" style={{ fontSize: 24, color: colors.ink, marginBottom: 8 }}>
           {t('painButton.heading')}
         </Text>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('painButton.subtitle')}</Text>
+        <Text style={{ fontSize: 15, lineHeight: 22, color: colors.ink2, marginBottom: 20 }}>{t('painButton.subtitle')}</Text>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
           {REGION_IDS.map((id) => {
             const selected = region === id;
             return (
@@ -168,15 +172,19 @@ export default function PainButton(): React.JSX.Element {
                 accessibilityState={{ selected }}
                 onPress={() => setRegion(id)}
                 style={{
-                  width: '47%',
-                  padding: 12,
+                  width: '48%',
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
                   borderRadius: radius.sm,
                   borderWidth: 1,
-                  backgroundColor: selected ? accent.ember : surface.base,
-                  borderColor: selected ? accent.ember : dark.line,
+                  backgroundColor: selected ? withAlpha(accent.ember, 0.22) : colors.surface.base,
+                  borderColor: selected ? accent.ember : colors.line,
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '500', color: selected ? dark.onAccent : dark.ink }}>
+                <Text
+                  className="font-sans font-semibold"
+                  style={{ fontSize: 14, color: selected ? colors.ink : colors.ink2 }}
+                >
                   {t(`painButton.regions.${id}`)}
                 </Text>
               </PressScale>
@@ -184,9 +192,11 @@ export default function PainButton(): React.JSX.Element {
           })}
         </View>
 
-        <View style={{ marginBottom: 24 }}>
-          <Text style={{ fontSize: 16, color: dark.ink, marginBottom: 12 }}>{t('painButton.intensityPrompt')}</Text>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+        <PulseCard tight style={{ padding: 14, marginBottom: 24 }}>
+          <Text className="font-sans font-semibold" style={{ fontSize: 15, color: colors.ink, marginBottom: 12 }}>
+            {t('painButton.intensityPrompt')}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
             {([1, 2, 3] as const).map((lvl) => {
               const selected = intensity === lvl;
               return (
@@ -202,45 +212,39 @@ export default function PainButton(): React.JSX.Element {
                     borderRadius: radius.sm,
                     borderWidth: 1,
                     alignItems: 'center',
-                    backgroundColor: selected ? accent.ember : surface.base,
-                    borderColor: selected ? accent.ember : dark.line,
+                    backgroundColor: selected ? accent.ember : colors.surface.base,
+                    borderColor: selected ? accent.ember : colors.line,
                   }}
                 >
-                  <Text style={{ fontSize: 16, fontWeight: '500', color: selected ? dark.onAccent : dark.ink }}>
+                  <Text
+                    className="font-sans font-bold"
+                    style={{ fontSize: 15, color: selected ? colors.onAccent : colors.ink }}
+                  >
                     {intensityLabel(lvl)}
                   </Text>
                 </PressScale>
               );
             })}
           </View>
-        </View>
+        </PulseCard>
 
-        <PressScale
+        <PulseButton
           testID="pain-continue"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: continueDisabled }}
           disabled={continueDisabled}
+          label={t('painButton.continueCta')}
           onPress={handleContinue}
-          style={{
-            paddingVertical: 16,
-            backgroundColor: accent.volt,
-            borderRadius: 14,
-            opacity: continueDisabled ? 0.5 : 1,
-          }}
-        >
-          <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
-            {t('painButton.continueCta')}
+        />
+        <PressScale testID="pain-exit" accessibilityRole="button" onPress={handleExit} style={{ paddingVertical: 14, marginTop: 8 }}>
+          <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: colors.ink2 }}>
+            {t('painButton.exitCta')}
           </Text>
-        </PressScale>
-        <PressScale testID="pain-exit" accessibilityRole="button" onPress={handleExit} style={{ paddingVertical: 12, marginTop: 12 }}>
-          <Text style={{ textAlign: 'center', fontSize: 14, color: dark.ink2 }}>{t('painButton.exitCta')}</Text>
         </PressScale>
 
         {/* Closing safety cue — informative, NU paternalistic (D-LEGACY-061). */}
         <Text
           testID="pain-medical-cue"
           className="font-serif"
-          style={{ marginTop: 24, fontSize: 14, fontStyle: 'italic', lineHeight: 22, color: dark.ink3 }}
+          style={{ marginTop: 20, fontSize: 14, fontStyle: 'italic', lineHeight: 22, color: colors.ink3 }}
         >
           {t('painButton.medicalCue')}
         </Text>

@@ -127,8 +127,11 @@ export function CalendarHeatmap() {
       : null;
     cells.push({ day: d, rating: sessions ? rating : null, key });
   }
+  while (cells.length % 7 !== 0) {
+    cells.push({ day: null, rating: null, key: null });
+  }
 
-  // Chunk into weeks of 7 (each week = a row View).
+  // Chunk into weeks of 7 (each week = a row View with exactly 7 flex:1 columns — mirrors CSS grid-cols-7).
   const weeks: Array<typeof cells> = [];
   for (let i = 0; i < cells.length; i += 7) {
     weeks.push(cells.slice(i, i + 7));
@@ -300,12 +303,11 @@ export function CalendarHeatmap() {
                     <View
                       accessibilityElementsHidden
                       style={{
-                        width: 5,
-                        height: 5,
-                        borderRadius: 2.5,
+                        width: 4,
+                        height: 4,
+                        borderRadius: 2,
                         marginTop: 3,
-                        borderWidth: 1,
-                        borderColor: dark.lineStrong,
+                        backgroundColor: 'rgba(255, 255, 255, 0.22)',
                       }}
                     />
                   ) : null}

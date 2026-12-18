@@ -1,15 +1,7 @@
-// ══ REST OVERLAY (RN port) — phase=rest bottom card ═══════════════════════
-// RN twin of src/react/components/Workout/RestOverlay.tsx. A NON-modal card
-// pinned to the bottom band (web BUG #7+#8: it must NOT cover the header X / ⋯
-// so they stay tappable during rest). SVGCountdownRing + contextual cue +
-// "Sari pauza" skip. The web card is a DARK surface in both themes (Pulse dark
-// is the app default) — here it is the dark surface token with the brick accent
-// border. testIDs kept: rest-overlay / rest-skip / rest-context-line; the ring
-// carries rest-countdown internally.
-//
-// NOTE (W-Final): the parent owns the in-app JS countdown that feeds
-// countdownSec; the OS-level background rest notification (expo-notifications
-// firing over a backgrounded app) is W-Final, NOT here.
+// ══ REST OVERLAY (RN port) — V2 Coach Rail 120px ring + next-set load ═════
+// RN twin of src/react/components/Workout/RestOverlay.tsx. Pinned cleanly to
+// bottom (12px — BottomNav is hidden in-session), 120px SVGCountdownRing,
+// dynamic accent border, and next-set / next-exercise opening load preview.
 
 import { View, Text } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -17,16 +9,19 @@ import { SkipForward } from 'lucide-react-native';
 import { SVGCountdownRing } from './SVGCountdownRing';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
-import { accent, dark, surface } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface RestOverlayProps {
   countdownSec: number;
   initialRestSec: number;
   onSkip: () => void;
-  /** Optional current-exercise context — renders the "{name} recupereaza" cue
-   *  when non-empty. */
   currentExerciseName?: string;
+  nextExerciseName?: string | undefined;
+  nextSetKg?: number | undefined;
+  nextSetReps?: number | undefined;
+  nextSetIsBodyweight?: boolean | undefined;
+  nextSetPerHand?: boolean | undefined;
 }
 
 export function RestOverlay({
@@ -34,81 +29,122 @@ export function RestOverlay({
   initialRestSec,
   onSkip,
   currentExerciseName,
+  nextExerciseName,
+  nextSetKg,
+  nextSetReps,
+  nextSetIsBodyweight,
+  nextSetPerHand,
 }: RestOverlayProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
+
+  const hasNextSet =
+    Number.isFinite(nextSetKg) && Number.isFinite(nextSetReps) && (nextSetReps as number) > 0;
+  const nextSetLoad = hasNextSet
+    ? nextSetIsBodyweight
+      ? t('restOverlay.nextSetBodyweight', { reps: nextSetReps as number })
+      : t('restOverlay.nextSetLoad', {
+          kg: nextSetPerHand
+            ? t('setLog.kgPerHand', { kg: nextSetKg as number })
+            : `${nextSetKg as number} kg`,
+          reps: nextSetReps as number,
+        })
+    : null;
+
+  const textInk = isDark ? colors.ink : '#f3f5fc';
+
   return (
     <Animated.View
-      entering={reduced ? undefined : SlideInDown.duration(300)}
+      entering={reduced ? undefined : SlideInDown.duration(280)}
       testID="rest-overlay"
       accessibilityRole="alert"
       accessibilityLabel={t('restOverlay.ariaLabel')}
       style={{
         position: 'absolute',
-        left: 14,
-        right: 14,
-        bottom: 78,
+        left: 12,
+        right: 12,
+        bottom: 12,
         zIndex: 40,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
-        borderRadius: 18,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        backgroundColor: surface.s2,
-        borderWidth: 1,
-        borderColor: accent.volt,
+        gap: 18,
+        borderRadius: 24,
+        paddingHorizontal: 18,
+        paddingVertical: 20,
+        backgroundColor: isDark ? 'rgba(15, 19, 32, 0.96)' : '#12141f',
+        borderWidth: 1.5,
+        borderColor: colors.brick,
         shadowColor: '#000',
-        shadowOpacity: 0.22,
+        shadowOpacity: 0.35,
         shadowRadius: 24,
         shadowOffset: { width: 0, height: 8 },
-        elevation: 8,
+        elevation: 10,
       }}
     >
       <SVGCountdownRing
         totalSec={initialRestSec}
         remainingSec={countdownSec}
-        diameter={84}
-        strokeWidth={6}
-        timeColor={dark.ink}
+        diameter={114}
+        strokeWidth={8}
+        timeColor={textInk}
       />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           className="font-mono uppercase"
-          style={{ fontSize: 10, fontWeight: '700', letterSpacing: 1, color: accent.volt }}
+          style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.brick }}
         >
           {t('restOverlay.kicker')}
         </Text>
         {currentExerciseName ? (
           <Text
             testID="rest-context-line"
-            className="font-serif"
-            style={{ fontStyle: 'italic', fontSize: 13, lineHeight: 18, marginTop: 2, color: dark.ink }}
+            style={{ fontStyle: 'italic', fontSize: 14.5, lineHeight: 20, marginTop: 3, color: textInk }}
           >
             {t('restOverlay.recovering', { name: currentExerciseName })}
           </Text>
         ) : null}
+        {nextExerciseName ? (
+          <Text
+            testID="rest-up-next"
+            style={{ fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 5, color: textInk }}
+          >
+            {nextSetLoad
+              ? t('restOverlay.upNextWithSet', { name: nextExerciseName, set: nextSetLoad })
+              : t('workout.upNext', { name: nextExerciseName })}
+          </Text>
+        ) : null}
+        {!nextExerciseName && nextSetLoad ? (
+          <Text
+            testID="rest-next-set"
+            style={{ fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 5, color: textInk }}
+          >
+            {t('restOverlay.nextSet', { set: nextSetLoad })}
+          </Text>
+        ) : null}
+        <PressScale
+          testID="rest-skip"
+          accessibilityRole="button"
+          onPress={onSkip}
+          style={{
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 7,
+            marginTop: 12,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            backgroundColor: 'rgba(255,255,255,0.12)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.35)',
+          }}
+        >
+          <SkipForward size={15} color={textInk} />
+          <Text style={{ fontSize: 13, fontWeight: '600', color: textInk }}>
+            {t('restOverlay.skipCta')}
+          </Text>
+        </PressScale>
       </View>
-      <PressScale
-        testID="rest-skip"
-        accessibilityRole="button"
-        onPress={onSkip}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          borderRadius: 10,
-          paddingHorizontal: 12,
-          paddingVertical: 10,
-          backgroundColor: 'rgba(255,255,255,0.12)',
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.35)',
-        }}
-      >
-        <SkipForward size={14} color={dark.ink} />
-        <Text style={{ fontSize: 12, fontWeight: '600', color: dark.ink }}>
-          {t('restOverlay.skipCta')}
-        </Text>
-      </PressScale>
     </Animated.View>
   );
 }

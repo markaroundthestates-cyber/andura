@@ -66,11 +66,11 @@ export function BottomNav() {
 
   return (
     <View style={{ position: 'relative' }}>
-      {/* Upward gradient bridge fade (PWA nav[data-nav-style]::before twin). */}
+      {/* Upward gradient bridge fade (PWA nav[data-nav-style]::before twin — 2.25rem = 36px). */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', isDark ? 'rgba(9,11,19,0.88)' : 'rgba(238,240,246,0.92)']}
-        style={{ position: 'absolute', left: 0, right: 0, top: -18, height: 18 }}
+        colors={['transparent', isDark ? 'rgba(9,11,19,0.94)' : 'rgba(238,240,246,0.95)']}
+        style={{ position: 'absolute', left: 0, right: 0, top: -32, height: 32 }}
       />
       <View
         testID="bottom-nav"
@@ -78,23 +78,23 @@ export function BottomNav() {
         accessibilityLabel={t('nav.ariaLabel')}
         onLayout={handleLayout}
         style={{
-          height: compact ? 52 : 62,
+          height: compact ? 50 : 64,
           paddingHorizontal: 8,
           flexDirection: 'row',
           alignItems: 'center',
           borderTopWidth: 1,
           borderTopColor: colors.line,
-          backgroundColor: isDark ? 'rgba(11, 14, 24, 0.90)' : 'rgba(238, 240, 246, 0.94)',
+          backgroundColor: isDark ? 'rgba(9, 11, 19, 0.94)' : 'rgba(238, 240, 246, 0.96)',
         }}
       >
-        {/* Spring-animated borderless soft glow tile + centered 2px top accent bar (PWA 1:1). */}
+        {/* Spring-animated borderless soft glow tile + centered 2px top accent bar (PWA 1:1 — single soft wash, no double box). */}
         <Animated.View
           pointerEvents="none"
           style={[
             {
               position: 'absolute',
               top: 0,
-              bottom: 6,
+              bottom: 5,
               left: 0,
               width: tileW,
               alignItems: 'center',
@@ -106,17 +106,24 @@ export function BottomNav() {
             style={{
               width: barW,
               height: 2,
-              borderRadius: 2,
+              borderBottomLeftRadius: 2,
+              borderBottomRightRadius: 2,
               backgroundColor: colors.brick,
             }}
           />
-          <View
+          <LinearGradient
+            colors={[
+              withAlpha(colors.brick, 0.22),
+              withAlpha(colors.brick, 0.12),
+              withAlpha(colors.brick, 0.04),
+            ]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
             style={{
-              backgroundColor: withAlpha(colors.brick, 0.16),
               marginTop: 2,
               width: '100%',
               flex: 1,
-              borderRadius: 14,
+              borderRadius: 12,
             }}
           />
         </Animated.View>
@@ -146,9 +153,8 @@ export function BottomNav() {
             >
               <View
                 style={{
-                  width: compact ? 28 : 48,
-                  backgroundColor: active ? withAlpha(colors.brick, 0.16) : 'transparent',
-                  height: 30,
+                  width: compact ? 28 : 46,
+                  height: compact ? 26 : 30,
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',

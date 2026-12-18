@@ -18,12 +18,14 @@ import { Check } from 'lucide-react-native';
 import { gotoPath } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
+import { PulseButton } from '../../../components/pulse/PulseButton';
 import {
   getMissingEquipment,
   setMissingEquipment,
 } from '../../../../src/engine/schedule/scheduleAdapter.js';
 import { translateMissingToCoarse } from '../../../../src/engine/equipmentMap.js';
-import { accent, dark, radius, surface, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
+import { radius, withAlpha } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
 interface EquipmentItem {
@@ -45,6 +47,7 @@ const EQUIPMENT_ITEMS: readonly EquipmentItem[] = [
 ];
 
 export default function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}): React.JSX.Element {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ from?: string }>();
   // Origin discriminator: workout flow (CevaNuMerge) passes from:'workout' →
   // save returns to workout-preview for immediate session adapt. Cont/settings
@@ -90,13 +93,13 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
   return (
     <View testID="aparate-lipsa" style={{ flex: 1, backgroundColor: 'transparent' }}>
       {!embedded && <SubHeader title={t('aparatLipsa.subHeaderTitle')} onBack={handleBack} testIdBack="aparate-lipsa-back" />}
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 16, color: dark.ink2, marginBottom: 12 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 36 }}>
+        <Text className="font-display" style={{ fontSize: 16, color: colors.ink2, marginBottom: 12 }}>
           {t('aparatLipsa.introPre')}
-          <Text style={{ fontWeight: '700', color: dark.ink }}>{t('aparatLipsa.introBold')}</Text>
+          <Text className="font-display font-bold" style={{ color: colors.ink }}>{t('aparatLipsa.introBold')}</Text>
           {t('aparatLipsa.introPost')}
         </Text>
-        <Text style={{ fontSize: 14, color: dark.ink3, marginBottom: 24 }}>{t('aparatLipsa.intro2')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink3, marginBottom: 20 }}>{t('aparatLipsa.intro2')}</Text>
 
         <View style={{ gap: 8, marginBottom: 24 }}>
           {EQUIPMENT_ITEMS.map((item) => {
@@ -117,8 +120,8 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
                   padding: 14,
                   borderRadius: radius.sm,
                   borderWidth: 1,
-                  backgroundColor: selected ? withAlpha(accent.volt, 0.16) : surface.base,
-                  borderColor: selected ? accent.volt : dark.line,
+                  backgroundColor: selected ? withAlpha(colors.brick, 0.16) : colors.surface.base,
+                  borderColor: selected ? colors.brick : colors.line,
                 }}
               >
                 <View
@@ -128,32 +131,29 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
                     borderRadius: 7,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: selected ? accent.volt : 'transparent',
+                    backgroundColor: selected ? colors.brick : 'transparent',
                     borderWidth: selected ? 0 : 1,
-                    borderColor: dark.lineStrong,
+                    borderColor: colors.lineStrong,
                   }}
                 >
-                  {selected && <Check size={15} color={dark.onAccent} strokeWidth={3} />}
+                  {selected && <Check size={15} color={colors.onAccent} strokeWidth={3} />}
                 </View>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? dark.ink : dark.ink2 }}>{label}</Text>
+                <Text className="font-sans font-semibold" style={{ fontSize: 14, color: selected ? colors.ink : colors.ink2 }}>
+                  {label}
+                </Text>
               </PressScale>
             );
           })}
         </View>
 
-        <Text className="font-serif" style={{ fontSize: 14, fontStyle: 'italic', lineHeight: 22, color: dark.ink3, marginBottom: 24 }}>
+        <Text className="font-serif" style={{ fontSize: 14, fontStyle: 'italic', lineHeight: 22, color: colors.ink3, marginBottom: 24 }}>
           {t('aparatLipsa.learnNote')}
         </Text>
-        <PressScale
+        <PulseButton
           testID="aparate-save"
-          accessibilityRole="button"
+          label={t('aparatLipsa.saveCta')}
           onPress={handleSave}
-          style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 14 }}
-        >
-          <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '700', color: dark.onAccent }}>
-            {t('aparatLipsa.saveCta')}
-          </Text>
-        </PressScale>
+        />
       </ScrollView>
     </View>
   );

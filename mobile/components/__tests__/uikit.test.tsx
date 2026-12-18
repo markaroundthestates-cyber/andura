@@ -106,8 +106,14 @@ describe('LoadingSkeleton', () => {
 });
 
 describe('ExerciseMedia', () => {
-  it('renders the placeholder when no media is sourced (V1 state)', () => {
-    render(<ExerciseMedia engineName="Barbell Bench Press" variant="card" />);
+  it('renders bundled dual-frame exercise photos for a known exercise and placeholder for unknown', () => {
+    const { unmount } = render(<ExerciseMedia engineName="Flat Barbell Bench" variant="card" />);
+    expect(screen.getByTestId('exercise-media')).toBeTruthy();
+    expect(screen.getByTestId('exercise-media-img')).toBeTruthy();
+    expect(screen.getByTestId('exercise-media-img-2')).toBeTruthy();
+    unmount();
+
+    render(<ExerciseMedia engineName="Unknown Nonexistent Exercise XYZ" variant="card" />);
     expect(screen.getByTestId('exercise-media-placeholder')).toBeTruthy();
   });
 });

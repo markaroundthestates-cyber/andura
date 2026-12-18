@@ -1,15 +1,11 @@
 // ══ POST-SUMMARY (RN port, route '/app/antrenor/post-summary') ════════════
-// RN twin of src/react/routes/screens/antrenor/PostSummary.tsx. Session closure
-// summary: closure header + conditional PR banner + 4-cell stats grid + muscle
-// pills + persona-gated Marius detail + streak row + Done CTA (reset + route to
-// hub). ALL store reads + derivations kept 1:1 (parseMeta fallback, count-ups,
-// coachPick endSession, deriveMuscleGroups, kcal estimate). testIDs verbatim.
+// RN twin of src/react/routes/screens/antrenor/PostSummary.tsx — translucent
+// glass over AuroraBackground + dynamic theme accent + PulseButton Done CTA.
 
 import { ScrollView, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { Trophy, Check } from 'lucide-react-native';
-import { PressScale } from '../../../components/Press';
+import { Trophy, Check, Flame } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
@@ -20,7 +16,9 @@ import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { accent, dark, varColor, withAlpha } from '../../../lib/tokens';
+import { PulseButton } from '../../../components/pulse/PulseButton';
+import { accent, withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import type { SessionRating } from './post-rpe';
 
 function mapRatingToCoachKey(rating: SessionRating): CoachVoiceEndSessionRating {
@@ -37,7 +35,7 @@ interface ParsedMeta {
 
 function parseMeta(meta: string | undefined): ParsedMeta {
   if (!meta) return { sets: 0, dur: 0, volume: 0 };
-  const setsMatch = meta.match(/(\d+) (?:seturi|set)/);
+  const setsMatch = meta.match(/(\d+) (?:seturi|set|sets)/);
   const durMatch = meta.match(/(\d+) min/);
   const volMatch = meta.match(/([\d\s]+) kg$/);
   return {
@@ -88,22 +86,20 @@ function deriveMuscleGroups(title: string | undefined): MuscleGroup[] {
   return [];
 }
 
-interface StatCellProps {
-  label: string;
-  value: string;
-  testID: string;
-}
-
-function StatCell({ label, value, testID }: StatCellProps): React.JSX.Element {
+function StatCell({ label, value, testID }: { label: string; value: string; testID: string }): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <PulseCard tight testID={testID} style={{ flex: 1, padding: 16 }}>
-      <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 4 }}>{label}</Text>
-      <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>{value}</Text>
+      <Text style={{ fontSize: 13, color: colors.ink2, marginBottom: 4 }}>{label}</Text>
+      <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+        {value}
+      </Text>
     </PulseCard>
   );
 }
 
 export default function PostSummary(): React.JSX.Element {
+  const { colors } = useTheme();
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const lastRating = useWorkoutStore((s) => s.lastRating);
   const streak = useWorkoutStore((s) => s.streak);
@@ -131,15 +127,12 @@ export default function PostSummary(): React.JSX.Element {
   }
 
   const muscleGroups = deriveMuscleGroups(lastSession?.title);
-
-  // Staggered closure entrance (reduced-motion-safe, web-visible).
   const enterHeader = useEntrance(0);
   const enterStats = useEntrance(1);
 
   return (
-    <View testID="post-summary" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="post-summary" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
-        {/* Closure header. */}
         <Animated.View entering={enterHeader} style={{ alignItems: 'center', marginBottom: 24 }}>
           <View
             style={{
@@ -149,29 +142,28 @@ export default function PostSummary(): React.JSX.Element {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 12,
-              backgroundColor: accent.volt,
-              shadowColor: accent.volt,
+              backgroundColor: colors.brick,
+              shadowColor: colors.brick,
               shadowOpacity: 0.6,
-              shadowRadius: 44,
+              shadowRadius: 32,
               elevation: 12,
             }}
           >
-            <Check size={32} color={varColor('--on-accent')} strokeWidth={2.6} />
+            <Check size={32} color={colors.onAccent} strokeWidth={2.6} />
           </View>
-          <Text testID="summary-heading" className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink, marginTop: 4, marginBottom: 4 }}>
+          <Text testID="summary-heading" className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 4, marginBottom: 4 }}>
             {t('postSummary.heading')}
           </Text>
-          <Text testID="summary-title" style={{ fontSize: 16, color: dark.ink2 }}>
+          <Text testID="summary-title" style={{ fontSize: 16, color: colors.ink2 }}>
             {lastSession?.title ?? t('postSummary.fallbackTitle')}
           </Text>
           {coachLine ? (
-            <Text testID="summary-coach-line" className="font-serif" style={{ fontSize: 16, color: dark.ink2, fontStyle: 'italic', marginTop: 8, textAlign: 'center' }}>
+            <Text testID="summary-coach-line" style={{ fontSize: 15.5, color: colors.ink2, fontStyle: 'italic', marginTop: 8, textAlign: 'center' }}>
               {`“${coachLine}”`}
             </Text>
           ) : null}
         </Animated.View>
 
-        {/* PR banner. */}
         {prHit && (
           <View
             testID="summary-pr-banner"
@@ -181,8 +173,8 @@ export default function PostSummary(): React.JSX.Element {
               gap: 8,
               padding: 16,
               marginBottom: 16,
-              borderRadius: 12,
-              backgroundColor: withAlpha(accent.ember, 0.1),
+              borderRadius: 16,
+              backgroundColor: withAlpha(accent.ember, 0.12),
               borderWidth: 1,
               borderColor: withAlpha(accent.ember, 0.45),
             }}
@@ -194,7 +186,7 @@ export default function PostSummary(): React.JSX.Element {
               <Trophy size={24} color={accent.ember} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ fontSize: 16, fontWeight: '600', color: accent.ember }}>{t('postSummary.prNew')}</Text>
-                <Text testID="summary-pr-detail" style={{ fontSize: 14, color: dark.ink2 }}>
+                <Text testID="summary-pr-detail" style={{ fontSize: 14, color: colors.ink2 }}>
                   {prData
                     ? t('postSummary.prSummaryDetail', {
                         exercise: prData.exercise,
@@ -216,16 +208,17 @@ export default function PostSummary(): React.JSX.Element {
                   {prData.type === 'weight'
                     ? t('postSummary.prTypeLabel.weight')
                     : prData.type === 'volume'
-                    ? t('postSummary.prTypeLabel.volume')
-                    : t('postSummary.prTypeLabel.reps')}
+                      ? t('postSummary.prTypeLabel.volume')
+                      : t('postSummary.prTypeLabel.reps')}
                 </Text>
                 {prData.deltaPct !== undefined && prData.deltaPct !== 0 && (
-                  <Text testID="summary-pr-delta-pct" style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: dark.paper2, color: dark.ink }}>
-                    {prData.deltaPct > 0 ? '+' : ''}{prData.deltaPct}%
+                  <Text testID="summary-pr-delta-pct" style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: colors.paper2, color: colors.ink }}>
+                    {prData.deltaPct > 0 ? '+' : ''}
+                    {prData.deltaPct}%
                   </Text>
                 )}
                 {prData.oneRMEstimate !== undefined && prData.oneRMEstimate > 0 && (
-                  <Text testID="summary-pr-1rm" style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: dark.paper2, color: dark.ink }}>
+                  <Text testID="summary-pr-1rm" style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: colors.paper2, color: colors.ink }}>
                     {t('postSummary.prOneRMEstimate', { kg: prData.oneRMEstimate })}
                   </Text>
                 )}
@@ -234,7 +227,6 @@ export default function PostSummary(): React.JSX.Element {
           </View>
         )}
 
-        {/* Stats grid 4-cell (2x2). */}
         <Animated.View entering={enterStats} testID="summary-stats-grid" style={{ gap: 12, marginBottom: 24 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <StatCell label={t('postSummary.statsLabels.duration')} value={t('postSummary.statsLabels.durationValue', { min: dur })} testID="summary-duration" />
@@ -246,7 +238,6 @@ export default function PostSummary(): React.JSX.Element {
           </View>
         </Animated.View>
 
-        {/* Muscle group pills. */}
         {muscleGroups.length > 0 && (
           <View testID="summary-muscles" style={{ marginBottom: 24 }}>
             <View style={{ marginBottom: 12 }}>
@@ -254,44 +245,50 @@ export default function PostSummary(): React.JSX.Element {
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {muscleGroups.map((m) => (
-                <View
+                <PulseCard
                   key={m.label}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 999 }}
+                  tight
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 }}
                 >
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: m.primary ? accent.volt : dark.ink3 }} />
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t(`postSummary.muscles.${m.label}`)}</Text>
-                </View>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: m.primary ? colors.brick : colors.ink3 }} />
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t(`postSummary.muscles.${m.label}`)}</Text>
+                </PulseCard>
               ))}
             </View>
           </View>
         )}
 
-        {/* Marius detail (persona-gated). */}
         {persona === 'marius' && (
           <PulseCard testID="summary-marius-detail" style={{ padding: 16, marginBottom: 24 }}>
-            <Text className="uppercase" style={{ fontSize: 14, fontWeight: '600', color: dark.ink2, marginBottom: 12 }}>
+            <Text className="uppercase" style={{ fontSize: 14, fontWeight: '600', color: colors.ink2, marginBottom: 12 }}>
               {t('postSummary.mariusDetail.heading')}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
               <View testID="marius-tonaj" style={{ minWidth: '45%' }}>
-                <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 4 }}>{t('postSummary.mariusDetail.tonnage')}</Text>
-                <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>{formatKg(volume)} kg</Text>
+                <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 4 }}>{t('postSummary.mariusDetail.tonnage')}</Text>
+                <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>{formatKg(volume)} kg</Text>
               </View>
               {dur > 0 && (
                 <View testID="marius-densitate" style={{ minWidth: '45%' }}>
-                  <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 4 }}>{t('postSummary.mariusDetail.density')}</Text>
-                  <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>
+                  <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 4 }}>{t('postSummary.mariusDetail.density')}</Text>
+                  <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
                     {t('postSummary.mariusDetail.densityValue', { kg: Math.round(volume / dur) })}
                   </Text>
                 </View>
               )}
               {prData?.oneRMEstimate !== undefined && prData.oneRMEstimate > 0 && (
                 <View testID="marius-1rm" style={{ minWidth: '45%' }}>
-                  <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 4 }}>{t('postSummary.mariusDetail.oneRMLabel', { exercise: prData.exercise })}</Text>
-                  <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>
+                  <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 4 }}>
+                    {t('postSummary.mariusDetail.oneRMLabel', { exercise: prData.exercise })}
+                  </Text>
+                  <Text className="font-mono" style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
                     {prData.oneRMEstimate} kg
                     {prData.deltaKg !== 0 && (
-                      <Text style={{ fontSize: 12, color: accent.volt }}> {prData.deltaKg > 0 ? '+' : ''}{prData.deltaKg}</Text>
+                      <Text style={{ fontSize: 12, color: colors.brick }}>
+                        {' '}
+                        {prData.deltaKg > 0 ? '+' : ''}
+                        {prData.deltaKg}
+                      </Text>
                     )}
                   </Text>
                 </View>
@@ -300,26 +297,17 @@ export default function PostSummary(): React.JSX.Element {
           </PulseCard>
         )}
 
-        {/* Streak row. */}
         <View testID="summary-streak" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}>
-          <Text style={{ fontSize: 20 }}>🔥</Text>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>
+          <Flame size={20} color={colors.brick} />
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
             {t(streak === 1 ? 'postSummary.streakLabel_one' : 'postSummary.streakLabel_other', { n: streak })}
           </Text>
-          <Text style={{ fontSize: 16, color: dark.ink2 }}>{t('postSummary.streakLine')}</Text>
+          <Text style={{ fontSize: 16, color: colors.ink2 }}>{t('postSummary.streakLine')}</Text>
         </View>
       </ScrollView>
 
-      {/* Footer CTA (pinned). */}
-      <View testID="summary-finish-footer" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: dark.paper }}>
-        <PressScale
-          testID="summary-finish"
-          accessibilityRole="button"
-          onPress={handleFinish}
-          style={{ paddingVertical: 16, backgroundColor: accent.volt, borderRadius: 14 }}
-        >
-          <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('postSummary.finishCta')}</Text>
-        </PressScale>
+      <View testID="summary-finish-footer" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
+        <PulseButton testID="summary-finish" label={t('postSummary.finishCta')} onPress={handleFinish} />
       </View>
     </View>
   );

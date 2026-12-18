@@ -90,8 +90,9 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
         <Defs>
           <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
             <Stop offset="0%" stopColor={spec.color} stopOpacity={peakOpacity} />
-            <Stop offset="45%" stopColor={spec.color} stopOpacity={peakOpacity * 0.45} />
-            <Stop offset="78%" stopColor={spec.color} stopOpacity={peakOpacity * 0.1} />
+            <Stop offset="26%" stopColor={spec.color} stopOpacity={peakOpacity * 0.72} />
+            <Stop offset="54%" stopColor={spec.color} stopOpacity={peakOpacity * 0.34} />
+            <Stop offset="78%" stopColor={spec.color} stopOpacity={peakOpacity * 0.09} />
             <Stop offset="100%" stopColor={spec.color} stopOpacity={0} />
           </RadialGradient>
         </Defs>
@@ -114,6 +115,14 @@ export function AuroraBackground() {
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, overflow: 'hidden' }]}
     >
+      {/* Top radial page depth (--bg-grad: radial-gradient(120% 80% at 50% -10%, #131830 0%, #090b13 60%)). */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={isDark ? ['#131830', colors.paper] : ['#ffffff', colors.paper]}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.62 }}
+        style={StyleSheet.absoluteFill}
+      />
       {/* Signature 48x48px aqua grid texture (PWA .t-grid twin), GPU-cached once. */}
       <View
         pointerEvents="none"

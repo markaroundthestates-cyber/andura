@@ -29,18 +29,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import { formatMMSS } from '../../../src/react/lib/format';
 import { accent, dark, varColor } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
 // Audit-spec urgent hex (#ff4757) — component-scoped, mirrors the web const.
 const RING_URGENT_COLOR = '#ff4757';
 
-// Pure-function color state — exported for an independent test fixture. Returns
-// a static Pulse-dark hex (RN has no CSS vars). progressRatio in [0,1] = elapsed
-// fraction (0 full ring at start, 1 empty ring at end). Thresholds verbatim.
-export function getRingColor(progressRatio: number): string {
+// Pure-function color state — exported for an independent test fixture.
+export function getRingColor(progressRatio: number, normalColor: string = accent.volt): string {
   if (progressRatio >= 0.9) return RING_URGENT_COLOR;
   if (progressRatio >= 0.7) return varColor('--warn');
-  return accent.volt; // --brick (dark) === volt
+  return normalColor;
 }
 
 interface SVGCountdownRingProps {
@@ -60,6 +59,7 @@ export function SVGCountdownRing({
   strokeWidth = 4,
   timeColor = dark.ink,
 }: SVGCountdownRingProps): React.JSX.Element {
+  const { colors } = useTheme();
   const reduced = useReducedMotion();
   const center = diameter / 2;
   const radius = center - strokeWidth;
@@ -69,7 +69,7 @@ export function SVGCountdownRing({
     totalSec > 0 ? Math.min(1, Math.max(0, 1 - remainingSec / totalSec)) : 0;
   const dashOffset = progressRatio * circumference;
   const mmss = formatMMSS(remainingSec);
-  const ringColor = getRingColor(progressRatio);
+  const ringColor = getRingColor(progressRatio, colors.brick);
   const isUrgent = progressRatio >= 0.9;
 
   // Urgent pulse (web @keyframes pulse-urgent) — opacity 1 → 0.55 loop. Reduced
@@ -153,10 +153,10 @@ export function SVGCountdownRing({
       <Text
         style={{
           position: 'absolute',
-          fontSize: 18,
+          fontSize: diameter >= 100 ? 24 : 18,
           fontWeight: '700',
           color: timeColor,
-          fontFamily: 'SpaceMono',
+          fontFamily: 'SpaceGrotesk-Bold',
         }}
         testID="rest-ring-time"
       >

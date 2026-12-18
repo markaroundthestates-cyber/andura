@@ -1,22 +1,18 @@
 // ══ SCHEDULE OVERRIDE (RN port, route '/app/antrenor/schedule-override') ══
-// RN twin of src/react/routes/screens/antrenor/ScheduleOverride.tsx. Ephemeral
-// today-only override picker (D-LEGACY-076 — next session resets to the preset).
-// NO DEAD BUTTONS: every option drives a real WorkoutPreview adaptation —
-// easier → intensityMod 'minus', harder → 'plus', different-muscle → the engine
-// picks the most-recovered alternative cluster (getTodayWorkout differentMuscle).
-// Web passed react-router location.state → RN passes expo-router params
-// (overrideKind + intensityMod) that WorkoutPreview already parses. ALL routing
-// logic kept 1:1. testIDs kept (schedule-override / -back + data-override-kind →
-// per-option testID).
+// 1:1 RN twin of src/react/routes/screens/antrenor/ScheduleOverride.tsx:
+// ranked alternative muscle-group picker + glass cards over AuroraBackground.
 
+import { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { router } from 'expo-router';
-import { gotoPath } from '../../../lib/nav';
+import { router, useLocalSearchParams } from 'expo-router';
+import { gotoPath, goBack } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
+import { PulseCard } from '../../../components/pulse/PulseCard';
 import { useEntrance } from '../../../lib/motion';
-import { surface, dark, radius } from '../../../lib/tokens';
+import { getAlternativeClusterOptions } from '../../../../src/react/lib/engineWrappers';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export type OverrideKind = 'easier' | 'harder' | 'different-muscle';
@@ -40,74 +36,123 @@ function intensityFor(kind: OverrideKind): IntensityMod {
   return 'normal';
 }
 
-// Override option card — staggered entrance + press-scale feedback.
-function OverrideRow({
-  index,
-  testID,
-  label,
-  description,
-  onPress,
-}: {
-  index: number;
-  testID: string;
-  label: string;
-  description: string;
-  onPress: () => void;
-}): React.JSX.Element {
-  const entering = useEntrance(index);
-  return (
-    <Animated.View entering={entering}>
-      <PressScale
-        testID={testID}
-        accessibilityRole="button"
-        onPress={onPress}
-        style={{
-          gap: 4,
-          padding: 16,
-          backgroundColor: surface.base,
-          borderWidth: 1,
-          borderColor: dark.line,
-          borderRadius: radius.DEFAULT,
-        }}
-      >
-        <Text style={{ fontSize: 16, fontWeight: '500', color: dark.ink }}>{label}</Text>
-        <Text style={{ fontSize: 14, color: dark.ink2 }}>{description}</Text>
-      </PressScale>
-    </Animated.View>
-  );
-}
-
 export default function ScheduleOverride(): React.JSX.Element {
+  const { colors } = useTheme();
+  const params = useLocalSearchParams<{ scheduledSessionType?: string }>();
+  const scheduledHint = typeof params.scheduledSessionType === 'string' ? params.scheduledSessionType : undefined;
+
+  const [groupOptions, setGroupOptions] = useState<
+    ReadonlyArray<{ cluster: string; label: string; recommended: boolean }>
+  >([]);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAlternativeClusterOptions(undefined, scheduledHint)
+      .then((opts) => {
+        if (!cancelled) {
+          setGroupOptions(opts);
+          setGroupsLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setGroupOptions([]);
+          setGroupsLoaded(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduledHint]);
+
+  const hasGroupPicker = !groupsLoaded || groupOptions.length > 0;
+
   function handleSelect(kind: OverrideKind): void {
+    if (kind === 'different-muscle' && hasGroupPicker) {
+      setGroupsOpen((open) => !open);
+      return;
+    }
     router.push({
       pathname: gotoPath('workout-preview'),
       params: { overrideKind: kind, intensityMod: intensityFor(kind) },
     } as never);
   }
 
-  function handleBack(): void {
-    router.back();
+  function handlePickGroup(cluster: string): void {
+    router.push({
+      pathname: gotoPath('workout-preview'),
+      params: {
+        overrideKind: 'different-muscle',
+        intensityMod: intensityFor('different-muscle'),
+        differentMuscleCluster: cluster,
+      },
+    } as never);
   }
 
+  const enter0 = useEntrance(0);
+  const enter1 = useEntrance(1);
+  const enter2 = useEntrance(2);
+  const enters = [enter0, enter1, enter2];
+
   return (
-    <View testID="schedule-override" style={{ flex: 1, backgroundColor: dark.paper }}>
-      <SubHeader title={t('scheduleOverride.subHeaderTitle')} onBack={handleBack} testIdBack="schedule-override-back" />
+    <View testID="schedule-override" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <SubHeader title={t('scheduleOverride.subHeaderTitle')} onBack={goBack} testIdBack="schedule-override-back" />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+        <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 8 }}>
           {t('scheduleOverride.heading')}
         </Text>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('scheduleOverride.body')}</Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>{t('scheduleOverride.body')}</Text>
         <View style={{ gap: 12 }}>
-          {OVERRIDE_OPTIONS.map((opt, i) => (
-            <OverrideRow
-              key={opt.kind}
-              index={i}
-              testID={`schedule-override-option-${opt.kind}`}
-              label={t(opt.labelKey)}
-              description={t(opt.descriptionKey)}
-              onPress={() => handleSelect(opt.kind)}
-            />
-          ))}
+          {OVERRIDE_OPTIONS.map((opt, i) => {
+            const isGroupRow = opt.kind === 'different-muscle';
+            const expanded = isGroupRow && groupsOpen && hasGroupPicker;
+            return (
+              <Animated.View key={opt.kind} entering={enters[i]} style={{ gap: 8 }}>
+                <PressScale
+                  testID={`schedule-override-option-${opt.kind}`}
+                  accessibilityRole="button"
+                  accessibilityState={isGroupRow && hasGroupPicker ? { expanded } : undefined}
+                  onPress={() => handleSelect(opt.kind)}
+                >
+                  <PulseCard style={{ padding: 16, gap: 4 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>{t(opt.labelKey)}</Text>
+                    <Text style={{ fontSize: 14, color: colors.ink2 }}>{t(opt.descriptionKey)}</Text>
+                  </PulseCard>
+                </PressScale>
+                {expanded && (
+                  <View testID="override-group-picker" style={{ paddingLeft: 14, gap: 8 }}>
+                    <Text className="uppercase" style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.6, color: colors.ink2 }}>
+                      {t('scheduleOverride.pickGroupHeading')}
+                    </Text>
+                    {!groupsLoaded && (
+                      <Text testID="override-group-loading" style={{ fontSize: 14, color: colors.ink2 }}>
+                        {t('scheduleOverride.loadingGroups')}
+                      </Text>
+                    )}
+                    {groupOptions.map((g) => (
+                      <PressScale
+                        key={g.cluster}
+                        testID={`override-group-${g.cluster}`}
+                        accessibilityRole="button"
+                        onPress={() => handlePickGroup(g.cluster)}
+                      >
+                        <PulseCard tight style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 13 }}>
+                          <Text style={{ fontSize: 15, color: colors.ink }}>{g.label}</Text>
+                          {g.recommended && (
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
+                              {t('scheduleOverride.groupRecommended')}
+                            </Text>
+                          )}
+                        </PulseCard>
+                      </PressScale>
+                    ))}
+                  </View>
+                )}
+              </Animated.View>
+            );
+          })}
         </View>
       </ScrollView>
     </View>

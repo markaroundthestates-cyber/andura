@@ -1,30 +1,43 @@
-// ══ SET LOG INPUT (RN port) — kg/reps NumDial + 3-mode state machine ══════
-// RN twin of src/react/components/Workout/SetLogInput.tsx. Three modes kept 1:1:
-//   - 'tinta'   pre-log confirmation: target reference + editable kg/reps tiles
-//               pre-filled with the recommendation + "Confirma setul" CTA.
-//   - 'post-log' readonly "Tu ai facut X repetari cu Y kg" + pencil edit.
-//   - 'editable' default — visible kg/reps tiles (backward-compat callsite).
-// Each tile = the big free-type value (TextInput, keyboardType numeric) on its
-// own row + the − / + stepper buttons below (web "option B" layout, never
-// clips). Leading-0 fix: an empty field shows the placeholder, not "0"; a typed
-// value replaces it. stepValue rounds to the grid (kg 0.5, reps 1) + clamps.
-// testIDs + bodyweight branches kept verbatim (kg-input / reps-input /
-// setlog-tinta* / setlog-postlog*). haptic() is the W3b web-guarded no-op shim.
+// ══ SET LOG INPUT (RN port) — V2 compact dock + decoupled target + metric ══
+// RN twin of src/react/components/Workout/SetLogInput.tsx. Full parity:
+//   - Decoupled prescribed target (`targetKg`/`targetReps`) vs editable user entry
+//   - Machine ladder stepping (`kgStep`) + barbell `plateHint` + `perHandLoad`
+//   - Metric (`time` / `carry`) seconds logging
+//   - Decimal-safe local text buffer (typing "72." survives store re-renders)
+//   - Translucent glass `PulseCard` + `PulseButton` confirm CTA in user's accent
 
+import { useEffect, useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { Check, Pencil, Minus, Plus } from 'lucide-react-native';
+import { PulseCard } from '../pulse/PulseCard';
+import { PulseButton } from '../pulse/PulseButton';
 import { PressScale } from '../Press';
-import { accent, dark, surface, withAlpha } from '../../lib/tokens';
+import { accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
 
 export type SetLogInputMode = 'editable' | 'tinta' | 'post-log';
 
-// Round to the step grid so a 0.5 nudge off a typed 22.3 lands on 22.5/22.0.
 function stepValue(current: number, delta: number, min: number, max: number): number {
   const base = Number.isFinite(current) ? current : 0;
   const next = Math.round((base + delta) * 2) / 2;
   return Math.min(max, Math.max(min, next));
+}
+
+function sanitizeNumericInput(raw: string, allowDecimal: boolean): string {
+  const normalized = raw.replace(/,/g, '.');
+  let out = '';
+  let hasDot = false;
+  for (const ch of normalized) {
+    if (ch >= '0' && ch <= '9') {
+      out += ch;
+    } else if (allowDecimal && ch === '.' && !hasDot) {
+      out += '.';
+      hasDot = true;
+    }
+  }
+  return out;
 }
 
 interface DialButtonProps {
@@ -35,6 +48,7 @@ interface DialButtonProps {
 }
 
 function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
   return (
     <PressScale
       testID={testID}
@@ -45,31 +59,29 @@ function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React
         onPress();
       }}
       style={{
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 36,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 10,
-        backgroundColor: surface.base,
+        borderRadius: 9,
+        backgroundColor: isDark ? 'rgba(24, 29, 46, 0.85)' : colors.surface.base,
         borderWidth: 1,
-        borderColor: dark.line,
+        borderColor: colors.line,
       }}
     >
-      {dir === 'down' ? <Minus size={16} color={dark.ink} /> : <Plus size={16} color={dark.ink} />}
+      {dir === 'down' ? <Minus size={15} color={colors.ink} /> : <Plus size={15} color={colors.ink} />}
     </PressScale>
   );
 }
 
-// Shared numeric tile (label + big TextInput value + ± steppers). One tile
-// renders for kg, one for reps; both reuse this so the layout stays single-source.
 interface DialTileProps {
   label: string;
   value: number;
   onChange: (n: number) => void;
+  onMinus: () => void;
+  onPlus: () => void;
   testID: string;
-  min: number;
-  max: number;
-  step: number;
+  allowDecimal: boolean;
   decreaseLabel: string;
   increaseLabel: string;
   minusTestID: string;
@@ -80,33 +92,74 @@ function DialTile({
   label,
   value,
   onChange,
+  onMinus,
+  onPlus,
   testID,
-  min,
-  max,
-  step,
+  allowDecimal,
   decreaseLabel,
   increaseLabel,
   minusTestID,
   plusTestID,
 }: DialTileProps): React.JSX.Element {
-  const display = Number.isFinite(value) && value > 0 ? String(value) : '';
+  const { colors, isDark } = useTheme();
+  const [buf, setBuf] = useState<string>(() =>
+    Number.isFinite(value) && value > 0 ? String(value) : '',
+  );
+
+  useEffect(() => {
+    const parsed = buf === '' || buf === '.' ? 0 : Number(buf);
+    const norm = Number.isFinite(value) && value > 0 ? value : 0;
+    if (parsed !== norm) {
+      setBuf(norm > 0 ? String(norm) : '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
   return (
-    <View style={{ flex: 1, borderRadius: 16, padding: 12, backgroundColor: surface.s2, borderWidth: 1, borderColor: dark.line }}>
-      <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.9, color: dark.ink2, textAlign: 'center' }}>
+    <View
+      style={{
+        flex: 1,
+        borderRadius: 16,
+        paddingHorizontal: 10,
+        paddingVertical: 10,
+        backgroundColor: isDark ? 'rgba(33, 39, 60, 0.78)' : colors.surface.s2,
+        borderWidth: 1,
+        borderColor: colors.line,
+      }}
+    >
+      <Text
+        className="font-mono uppercase"
+        numberOfLines={1}
+        style={{ fontSize: 10, letterSpacing: 1.5, color: colors.ink2, textAlign: 'center' }}
+      >
         {label}
       </Text>
       <TextInput
         testID={testID}
-        value={display}
-        onChangeText={(text) => onChange(text === '' ? 0 : Number(text))}
-        keyboardType={step < 1 ? 'decimal-pad' : 'number-pad'}
+        value={buf}
+        onChangeText={(raw) => {
+          const clean = sanitizeNumericInput(raw, allowDecimal);
+          setBuf(clean);
+          onChange(clean === '' || clean === '.' ? 0 : Number(clean));
+        }}
+        keyboardType={allowDecimal ? 'decimal-pad' : 'number-pad'}
         selectTextOnFocus
+        placeholder="0"
+        placeholderTextColor={colors.ink3}
         className="font-display"
-        style={{ fontSize: 22, lineHeight: 30, fontWeight: '700', color: dark.ink, textAlign: 'center', paddingVertical: 4, marginTop: 8 }}
+        style={{
+          fontSize: 22,
+          lineHeight: 28,
+          fontFamily: 'SpaceGrotesk-Bold',
+          color: colors.ink,
+          textAlign: 'center',
+          paddingVertical: 2,
+          marginTop: 4,
+        }}
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-        <DialButton dir="down" onPress={() => onChange(stepValue(value, -step, min, max))} ariaLabel={decreaseLabel} testID={minusTestID} />
-        <DialButton dir="up" onPress={() => onChange(stepValue(value, step, min, max))} ariaLabel={increaseLabel} testID={plusTestID} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+        <DialButton dir="down" onPress={onMinus} ariaLabel={decreaseLabel} testID={minusTestID} />
+        <DialButton dir="up" onPress={onPlus} ariaLabel={increaseLabel} testID={plusTestID} />
       </View>
     </View>
   );
@@ -117,10 +170,19 @@ interface SetLogInputProps {
   reps: number;
   onKgChange: (n: number) => void;
   onRepsChange: (n: number) => void;
+  targetKg?: number;
+  targetReps?: number;
   mode?: SetLogInputMode;
   onLog?: () => void;
   onEdit?: () => void;
   isBodyweight?: boolean;
+  plateHint?: string | null;
+  metricType?: 'reps' | 'time' | 'distance' | 'carry';
+  durationSec?: number;
+  onDurationChange?: (n: number) => void;
+  targetSec?: number;
+  perHandLoad?: boolean;
+  kgStep?: (current: number, dir: 1 | -1) => number;
 }
 
 export function SetLogInput({
@@ -128,47 +190,180 @@ export function SetLogInput({
   reps,
   onKgChange,
   onRepsChange,
+  targetKg,
+  targetReps,
   mode = 'editable',
   onLog,
   onEdit,
   isBodyweight = false,
+  plateHint = null,
+  metricType = 'reps',
+  durationSec = 0,
+  onDurationChange,
+  targetSec,
+  perHandLoad = false,
+  kgStep,
 }: SetLogInputProps): React.JSX.Element {
-  if (mode === 'tinta') {
+  const { colors } = useTheme();
+
+  const stepKg = (dir: 1 | -1, min: number): number => {
+    if (kgStep) {
+      const next = Number(kgStep(Number.isFinite(kg) ? kg : 0, dir));
+      if (Number.isFinite(next) && (dir > 0 ? next > kg : next < kg)) {
+        return Math.min(500, Math.max(min, next));
+      }
+    }
+    return stepValue(kg, dir * 0.5, min, 500);
+  };
+
+  const isTimeMetric = metricType === 'time' || metricType === 'distance';
+  const isCarryMetric = metricType === 'carry';
+  const isMetricSet = isTimeMetric || isCarryMetric;
+  const displayTargetSec = targetSec ?? durationSec;
+  const displayTargetKg = targetReps !== undefined || targetKg !== undefined ? (targetKg ?? kg) : kg;
+  const displayTargetReps = targetReps !== undefined || targetKg !== undefined ? (targetReps ?? reps) : reps;
+
+  if (isMetricSet) {
+    const askLabel = isCarryMetric ? t('setLog.askCarriedLabel') : t('setLog.askHeldLabel');
+    if (mode === 'post-log') {
+      return (
+        <PulseCard testID="setlog-postlog" style={{ padding: 16, marginBottom: 10 }}>
+          <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, color: colors.ink2, marginBottom: 6 }}>
+            {t('setLog.youDidLabel')}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text testID="setlog-postlog-text" style={{ flex: 1, fontSize: 16, color: colors.ink }}>
+              <Text className="font-display" style={{ fontSize: 28, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+                {durationSec}
+              </Text>
+              <Text style={{ fontSize: 14, color: colors.ink2 }}> {t('setLog.secondsLabel')} </Text>
+              {isCarryMetric && Number.isFinite(kg) && kg > 0 && (
+                <Text className="font-display" style={{ fontSize: 28, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+                  · {kg} kg
+                </Text>
+              )}
+            </Text>
+            <PressScale
+              testID="setlog-postlog-edit"
+              accessibilityRole="button"
+              accessibilityLabel={t('setLog.editAriaLabel')}
+              onPress={onEdit}
+              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
+            >
+              <Pencil size={16} color={colors.ink2} />
+            </PressScale>
+          </View>
+        </PulseCard>
+      );
+    }
+
+    const isTinta = mode === 'tinta';
     return (
-      <View testID="setlog-tinta" style={{ borderRadius: 22, padding: 18, marginBottom: 24, backgroundColor: surface.base, borderWidth: 1, borderColor: dark.line }}>
-        <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.9, textAlign: 'center', color: accent.aqua }}>
-          {t('setLog.targetLabel')}
+      <PulseCard testID={isTinta ? 'setlog-tinta' : 'setlog-metric'} style={{ padding: 16, marginBottom: 10 }}>
+        {isTinta && (
+          <>
+            <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, textAlign: 'center', color: colors.aquaInk }}>
+              {t('setLog.targetLabel')}
+            </Text>
+            <View testID="setlog-metric-target" style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, marginTop: 6, marginBottom: 12 }}>
+              <Text testID="setlog-metric-target-sec" className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+                {displayTargetSec}
+              </Text>
+              <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('setLog.targetSeconds')}</Text>
+              {isCarryMetric && (
+                <Text testID="setlog-metric-target-kg" className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginLeft: 6 }}>
+                  {displayTargetKg} kg
+                </Text>
+              )}
+            </View>
+          </>
+        )}
+        <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, color: colors.ink2, marginBottom: 8, textAlign: 'center' }}>
+          {askLabel}
         </Text>
-        <View testID="setlog-tinta-target-display" style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, marginTop: 8, marginBottom: 16 }}>
-          <Text testID="setlog-tinta-reps" className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink }}>
-            {reps}
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: isTinta ? 12 : 0 }}>
+          {isCarryMetric && (
+            <DialTile
+              label={t('setLog.kgLabel')}
+              value={kg}
+              onChange={onKgChange}
+              onMinus={() => onKgChange(stepKg(-1, 0))}
+              onPlus={() => onKgChange(stepKg(1, 0))}
+              testID="setlog-tinta-kg-input"
+              allowDecimal
+              decreaseLabel={t('setLog.kgDecrease')}
+              increaseLabel={t('setLog.kgIncrease')}
+              minusTestID="setlog-tinta-kg-minus"
+              plusTestID="setlog-tinta-kg-plus"
+            />
+          )}
+          <DialTile
+            label={t('setLog.secondsLabelRequired')}
+            value={durationSec}
+            onChange={(n) => onDurationChange?.(n)}
+            onMinus={() => onDurationChange?.(stepValue(durationSec, -5, 1, 3600))}
+            onPlus={() => onDurationChange?.(stepValue(durationSec, 5, 1, 3600))}
+            testID="setlog-seconds-input"
+            allowDecimal={false}
+            decreaseLabel={t('setLog.secondsDecrease')}
+            increaseLabel={t('setLog.secondsIncrease')}
+            minusTestID="setlog-seconds-minus"
+            plusTestID="setlog-seconds-plus"
+          />
+        </View>
+        {isTinta && (
+          <PulseButton
+            testID="setlog-tinta-log-btn"
+            label={t('setLog.confirmSetCta')}
+            disabled={!Number.isFinite(durationSec) || durationSec < 1}
+            icon={<Check size={18} color={colors.onAccent} />}
+            onPress={() => onLog?.()}
+          />
+        )}
+      </PulseCard>
+    );
+  }
+
+  if (mode === 'tinta') {
+    const kgLabelText = perHandLoad
+      ? t('setLog.kgPerHand', { kg: displayTargetKg })
+      : `${displayTargetKg} kg`;
+    return (
+      <PulseCard testID="setlog-tinta" style={{ padding: 14, marginBottom: 10 }}>
+        <View
+          testID="setlog-tinta-target-display"
+          style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}
+        >
+          <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1.6, color: colors.aquaInk, marginRight: 4 }}>
+            {t('setLog.targetLabel')}
+          </Text>
+          <Text testID="setlog-tinta-reps" className="font-display" style={{ fontSize: 20, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+            {displayTargetReps}
           </Text>
           {isBodyweight ? (
-            <Text testID="setlog-tinta-bw" style={{ fontSize: 14, color: dark.ink2 }}>
+            <Text testID="setlog-tinta-bw" style={{ fontSize: 13, color: colors.ink2 }}>
               {t('setLog.bodyweightTargetReps')}
+              {displayTargetKg > 0 ? ` +${displayTargetKg} kg` : ''}
             </Text>
           ) : (
             <>
-              <Text style={{ fontSize: 14, color: dark.ink2 }}>{t('setLog.targetReps')}</Text>
-              <Text testID="setlog-tinta-kg" className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginLeft: 8 }}>
-                {kg} kg
+              <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('setLog.targetReps')}</Text>
+              <Text testID="setlog-tinta-kg" className="font-display" style={{ fontSize: 20, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginLeft: 4 }}>
+                {kgLabelText}
               </Text>
             </>
           )}
         </View>
 
-        <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.9, color: dark.ink2, marginBottom: 8, textAlign: 'center' }}>
-          {t('setLog.askDoneLabel')}
-        </Text>
-        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: plateHint ? 6 : 12 }}>
           <DialTile
             label={isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabel')}
             value={kg}
             onChange={onKgChange}
+            onMinus={() => onKgChange(stepKg(-1, 0))}
+            onPlus={() => onKgChange(stepKg(1, 0))}
             testID="setlog-tinta-kg-input"
-            min={0}
-            max={500}
-            step={0.5}
+            allowDecimal
             decreaseLabel={t('setLog.kgDecrease')}
             increaseLabel={t('setLog.kgIncrease')}
             minusTestID="setlog-tinta-kg-minus"
@@ -178,10 +373,10 @@ export function SetLogInput({
             label={t('setLog.repsLabel')}
             value={reps}
             onChange={onRepsChange}
+            onMinus={() => onRepsChange(stepValue(reps, -1, 0, 100))}
+            onPlus={() => onRepsChange(stepValue(reps, 1, 0, 100))}
             testID="setlog-tinta-reps-input"
-            min={0}
-            max={100}
-            step={1}
+            allowDecimal={false}
             decreaseLabel={t('setLog.repsDecrease')}
             increaseLabel={t('setLog.repsIncrease')}
             minusTestID="setlog-tinta-reps-minus"
@@ -189,57 +384,47 @@ export function SetLogInput({
           />
         </View>
 
-        <PressScale
+        {plateHint ? (
+          <Text testID="setlog-plate-hint" className="font-mono" style={{ fontSize: 11, color: colors.ink3, textAlign: 'center', marginBottom: 10 }}>
+            {plateHint}
+          </Text>
+        ) : null}
+
+        <PulseButton
           testID="setlog-tinta-log-btn"
-          accessibilityRole="button"
+          label={t('setLog.confirmSetCta')}
           disabled={!Number.isFinite(reps) || reps < 1}
-          onPress={() => {
-            haptic(12);
-            onLog?.();
-          }}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            padding: 12,
-            borderRadius: 999,
-            minHeight: 44,
-            backgroundColor: accent.volt,
-            opacity: !Number.isFinite(reps) || reps < 1 ? 0.5 : 1,
-          }}
-        >
-          <Check size={20} color={dark.onAccent} />
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('setLog.confirmSetCta')}</Text>
-        </PressScale>
-      </View>
+          icon={<Check size={18} color={colors.onAccent} />}
+          onPress={() => onLog?.()}
+        />
+      </PulseCard>
     );
   }
 
   if (mode === 'post-log') {
     return (
-      <View testID="setlog-postlog" style={{ borderRadius: 22, padding: 18, marginBottom: 24, backgroundColor: surface.base, borderWidth: 1, borderColor: dark.line }}>
-        <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.9, color: dark.ink2, marginBottom: 8 }}>
+      <PulseCard testID="setlog-postlog" style={{ padding: 14, marginBottom: 10 }}>
+        <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1.8, color: colors.ink2, marginBottom: 4 }}>
           {t('setLog.youDidLabel')}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text testID="setlog-postlog-text" style={{ flex: 1, fontSize: 16, color: dark.ink }}>
-            <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
+          <Text testID="setlog-postlog-text" style={{ flex: 1, fontSize: 15, color: colors.ink }}>
+            <Text className="font-display" style={{ fontSize: 26, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
               {reps}
             </Text>
             {isBodyweight ? (
               <>
-                <Text style={{ fontSize: 14, color: dark.ink2 }}> {t('setLog.youDidBodyweight')} </Text>
+                <Text style={{ fontSize: 13, color: colors.ink2 }}> {t('setLog.youDidBodyweight')} </Text>
                 {Number.isFinite(kg) && kg > 0 && (
-                  <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
+                  <Text className="font-display" style={{ fontSize: 26, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
                     +{kg} kg
                   </Text>
                 )}
               </>
             ) : (
               <>
-                <Text style={{ fontSize: 14, color: dark.ink2 }}> {t('setLog.youDidRepsWith')} </Text>
-                <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
+                <Text style={{ fontSize: 13, color: colors.ink2 }}> {t('setLog.youDidRepsWith')} </Text>
+                <Text className="font-display" style={{ fontSize: 26, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
                   {kg} kg
                 </Text>
               </>
@@ -250,61 +435,61 @@ export function SetLogInput({
             accessibilityRole="button"
             accessibilityLabel={t('setLog.editAriaLabel')}
             onPress={onEdit}
-            style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
+            style={{ minWidth: 42, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
           >
-            <Pencil size={16} color={dark.ink2} />
+            <Pencil size={16} color={colors.ink2} />
           </PressScale>
         </View>
-      </View>
+      </PulseCard>
     );
   }
 
-  // Default 'editable' — visible kg/reps tiles. kg bounds 1-500 loaded / 0-500
-  // bodyweight (added). Inline error text mirrors the web a11y spec.
   const kgInvalid = !Number.isFinite(kg) || kg < (isBodyweight ? 0 : 1) || kg > 500;
   const repsInvalid = !Number.isFinite(reps) || reps < 1 || reps > 100;
   return (
-    <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
-      <View style={{ flex: 1 }}>
-        <DialTile
-          label={isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabelRequired')}
-          value={kg}
-          onChange={onKgChange}
-          testID="kg-input"
-          min={isBodyweight ? 0 : 1}
-          max={500}
-          step={0.5}
-          decreaseLabel={isBodyweight ? t('setLog.addedWeightDecrease') : t('setLog.kgDecrease')}
-          increaseLabel={isBodyweight ? t('setLog.addedWeightIncrease') : t('setLog.kgIncrease')}
-          minusTestID="kg-minus"
-          plusTestID="kg-plus"
-        />
-        {kgInvalid && (
-          <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: withAlpha(accent.emberRed, 1) }}>
-            {t('setLog.kgError')}
-          </Text>
-        )}
+    <PulseCard style={{ padding: 14, marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <DialTile
+            label={isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabelRequired')}
+            value={kg}
+            onChange={onKgChange}
+            onMinus={() => onKgChange(stepKg(-1, isBodyweight ? 0 : 1))}
+            onPlus={() => onKgChange(stepKg(1, isBodyweight ? 0 : 1))}
+            testID="kg-input"
+            allowDecimal
+            decreaseLabel={isBodyweight ? t('setLog.addedWeightDecrease') : t('setLog.kgDecrease')}
+            increaseLabel={isBodyweight ? t('setLog.addedWeightIncrease') : t('setLog.kgIncrease')}
+            minusTestID="kg-minus"
+            plusTestID="kg-plus"
+          />
+          {kgInvalid && (
+            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: accent.emberRed }}>
+              {t('setLog.kgError')}
+            </Text>
+          )}
+        </View>
+        <View style={{ flex: 1 }}>
+          <DialTile
+            label={t('setLog.repsLabelRequired')}
+            value={reps}
+            onChange={onRepsChange}
+            onMinus={() => onRepsChange(stepValue(reps, -1, 1, 100))}
+            onPlus={() => onRepsChange(stepValue(reps, 1, 1, 100))}
+            testID="reps-input"
+            allowDecimal={false}
+            decreaseLabel={t('setLog.repsDecrease')}
+            increaseLabel={t('setLog.repsIncrease')}
+            minusTestID="reps-minus"
+            plusTestID="reps-plus"
+          />
+          {repsInvalid && (
+            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: accent.emberRed }}>
+              {t('setLog.repsError')}
+            </Text>
+          )}
+        </View>
       </View>
-      <View style={{ flex: 1 }}>
-        <DialTile
-          label={t('setLog.repsLabelRequired')}
-          value={reps}
-          onChange={onRepsChange}
-          testID="reps-input"
-          min={1}
-          max={100}
-          step={1}
-          decreaseLabel={t('setLog.repsDecrease')}
-          increaseLabel={t('setLog.repsIncrease')}
-          minusTestID="reps-minus"
-          plusTestID="reps-plus"
-        />
-        {repsInvalid && (
-          <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: withAlpha(accent.emberRed, 1) }}>
-            {t('setLog.repsError')}
-          </Text>
-        )}
-      </View>
-    </View>
+    </PulseCard>
   );
 }

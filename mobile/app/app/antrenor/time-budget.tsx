@@ -1,7 +1,10 @@
 // ══ TIME BUDGET (RN port, route '/app/antrenor/time-budget') ════════════════
 // RN twin of src/react/routes/screens/antrenor/TimeBudget.tsx: pre-session
 // duration chips (30/45/60/90/No limit) + optional vacation/bodyweight toggle
-// + training friends chips, routing to workout-preview.
+// + live-refreshed training friends ("Who's training with you today?"), routing
+// to workout-preview.
+
+import { useEffect, useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import { router } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
@@ -11,15 +14,20 @@ import { PressScale } from '../../../components/Press';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
-import { cachedFriends, partnerEnabled } from '../../../../src/react/lib/partner';
-import { dark, withAlpha } from '../../../lib/tokens';
+import {
+  cachedFriends,
+  checkPartnerInbox,
+  partnerEnabled,
+  type Friend,
+} from '../../../../src/react/lib/partner';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 export default function TimeBudget(): React.JSX.Element {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
   const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
   const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);
@@ -27,7 +35,36 @@ export default function TimeBudget(): React.JSX.Element {
   const showWhere = isEnabled('dp_vacation_no_station_v1');
   const trainWith = useWorkoutStore((s) => s.sessionTrainWith);
   const setTrainWith = useWorkoutStore((s) => s.setSessionTrainWith);
-  const friends = partnerEnabled() ? cachedFriends() : [];
+
+  const [friends, setFriends] = useState<Friend[]>(() =>
+    partnerEnabled() ? cachedFriends() : [],
+  );
+
+  useEffect(() => {
+    if (!partnerEnabled()) return undefined;
+    let cancelled = false;
+    const syncLocal = (): void => {
+      if (!cancelled) setFriends(cachedFriends());
+    };
+    syncLocal();
+    void checkPartnerInbox()
+      .then(() => {
+        if (!cancelled) setFriends(cachedFriends());
+      })
+      .catch(() => {});
+    if (typeof globalThis.addEventListener === 'function') {
+      globalThis.addEventListener('andura:partners', syncLocal);
+      globalThis.addEventListener('andura:synced', syncLocal);
+    }
+    return () => {
+      cancelled = true;
+      if (typeof globalThis.removeEventListener === 'function') {
+        globalThis.removeEventListener('andura:partners', syncLocal);
+        globalThis.removeEventListener('andura:synced', syncLocal);
+      }
+    };
+  }, []);
+
   const together = friends.filter((f) => trainWith.includes(f.uid));
 
   function chipStyle(selected: boolean) {
@@ -36,8 +73,12 @@ export default function TimeBudget(): React.JSX.Element {
       paddingHorizontal: 16,
       paddingVertical: 9,
       borderWidth: 1,
-      borderColor: selected ? colors.brick : dark.lineStrong,
-      backgroundColor: selected ? withAlpha(colors.brick, 0.14) : 'rgba(16, 20, 34, 0.65)',
+      borderColor: selected ? colors.brick : colors.lineStrong,
+      backgroundColor: selected
+        ? withAlpha(colors.brick, 0.14)
+        : isDark
+          ? 'rgba(18, 23, 38, 0.66)'
+          : 'rgba(255, 255, 255, 0.78)',
     } as const;
   }
 
@@ -49,7 +90,7 @@ export default function TimeBudget(): React.JSX.Element {
         testIdBack="time-budget-back"
       />
       <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
+        <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 8 }}>
           {t('energyCheck.timeBudget.label')}
         </Text>
         <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>
@@ -144,7 +185,9 @@ export default function TimeBudget(): React.JSX.Element {
                     testID={`with-chip-${f.uid}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
-                    onPress={() => setTrainWith(on ? trainWith.filter((u) => u !== f.uid) : [...trainWith, f.uid])}
+                    onPress={() =>
+                      setTrainWith(on ? trainWith.filter((u) => u !== f.uid) : [...trainWith, f.uid])
+                    }
                     style={chipStyle(on)}
                   >
                     <Text style={{ fontSize: 14, fontWeight: '600', color: on ? colors.brick : colors.ink2 }}>
@@ -156,7 +199,9 @@ export default function TimeBudget(): React.JSX.Element {
             </View>
             {together.length > 0 && (
               <Text testID="with-hint" style={{ fontSize: 14, color: colors.ink2, marginTop: 12 }}>
-                {t('timeBudget.with.hint', { names: together.map((f) => f.name || t('partner.fallbackName')).join(', ') })}
+                {t('timeBudget.with.hint', {
+                  names: together.map((f) => f.name || t('partner.fallbackName')).join(', '),
+                })}
               </Text>
             )}
           </View>

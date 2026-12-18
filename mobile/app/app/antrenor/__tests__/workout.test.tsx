@@ -8,7 +8,7 @@
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
   usePathname: () => '/app/antrenor/workout',
   useLocalSearchParams: () => ({}),
   Redirect: ({ href }: { href: string }) => {
@@ -19,6 +19,7 @@ jest.mock('expo-router', () => ({
 
 import { router } from 'expo-router';
 const pushMock = router.push as jest.Mock;
+const navigateMock = router.navigate as jest.Mock;
 
 import Workout from '../workout';
 import PostRpe from '../post-rpe';
@@ -28,6 +29,7 @@ import ProgramChangeConfirm from '../program-change-confirm';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useCoachStore } from '../../../../../src/react/stores/coachStore';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
 import { t } from '../../../../../src/i18n/index.js';
 
 function resetStores(trainingType: 'gym' | 'aerobic' | 'both' = 'gym'): void {
@@ -88,6 +90,45 @@ describe('Workout — gym gate (W3b)', () => {
       expect(screen.getByTestId('workout-title')).toBeTruthy();
       expect(useWorkoutStore.getState().sessionStart).not.toBeNull();
     }
+  });
+
+  it('cancels the active session cleanly via overflow menu without saving to sessionsHistory', async () => {
+    navigateMock.mockClear();
+    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce({
+      workoutTitle: 'Pull',
+      sessionType: 'PULL',
+      estimatedDuration: 45,
+      exerciseCount: 1,
+      volumeKg: 2400,
+      intensityMod: 'normal',
+      exercises: [
+        {
+          id: 'ex-1',
+          name: 'Lat Pulldown',
+          engineName: 'Wide-Grip Lat Pulldown',
+          sub: 'Back',
+          sets: 3,
+          targetKg: 60,
+          targetReps: 10,
+          restSec: 90,
+        },
+      ],
+    } as never);
+    render(<Workout />);
+    await waitFor(() => expect(screen.getByTestId('workout-menu-trigger')).toBeTruthy());
+    expect(useWorkoutStore.getState().sessionStart).not.toBeNull();
+
+    fireEvent.press(screen.getByTestId('workout-menu-trigger'));
+    await waitFor(() => expect(screen.getByTestId('workout-menu-cancel')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('workout-menu-cancel'));
+
+    await waitFor(() => {
+      expect(useWorkoutStore.getState().sessionStart).toBeNull();
+      expect(useWorkoutStore.getState().phase).toBe('idle');
+      expect(useWorkoutStore.getState().sessionsHistory).toHaveLength(0);
+      expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
+    });
+    spy.mockRestore();
   });
 });
 

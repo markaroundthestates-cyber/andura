@@ -26,9 +26,12 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
 import { getTodayReadiness } from '../../../../src/engine/readiness.js';
+import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
 import { goto } from '../../../lib/nav';
-import { accent, dark, status } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
+import { accent, status } from '../../../lib/tokens';
+import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCard';
@@ -48,7 +51,41 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 
 const FOURTEEN_DAYS_MS = 14 * 86400000;
+const COACH_SNAPSHOT_KEY = 'wv2-rn-coach-snapshot-v1';
+const IS_JEST = typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
 let _cachedCoach: CoachTodayOutput | null = null;
+
+function todayLocalKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function readPersistedCoachSnapshot(): CoachTodayOutput | null {
+  if (_cachedCoach) return _cachedCoach;
+  if (IS_JEST) return null;
+  try {
+    const raw = kv.getItem(COACH_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { day?: string; data?: CoachTodayOutput };
+    if (parsed?.day === todayLocalKey() && parsed.data) {
+      _cachedCoach = parsed.data;
+      return parsed.data;
+    }
+  } catch {
+    // Ignore malformed snapshot and fall back to fresh engine compute.
+  }
+  return null;
+}
+
+function writePersistedCoachSnapshot(data: CoachTodayOutput): void {
+  _cachedCoach = data;
+  if (IS_JEST) return;
+  try {
+    kv.setItem(COACH_SNAPSHOT_KEY, JSON.stringify({ day: todayLocalKey(), data }));
+  } catch {
+    // Soft-fail snapshot persistence.
+  }
+}
 
 function formatHeaderDate(now: Date): string {
   if (Number.isNaN(now.getTime())) return '—';
@@ -62,6 +99,7 @@ function formatHeaderDate(now: Date): string {
 }
 
 export default function Antrenor(): React.JSX.Element {
+  const { colors } = useTheme();
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const phase = useWorkoutStore((s) => s.phase);
   const exIdx = useWorkoutStore((s) => s.exIdx);
@@ -80,28 +118,39 @@ export default function Antrenor(): React.JSX.Element {
   const scheduleDays = useScheduleStore((s) => s.days);
   const scheduleEditMode = useScheduleStore((s) => s.editMode);
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
+  const profileInitial = getUserProfileDisplay().initial;
 
-  const [coach, setCoach] = useState<CoachTodayOutput | null>(() => _cachedCoach);
+  const [coach, setCoach] = useState<CoachTodayOutput | null>(() => readPersistedCoachSnapshot());
   const [coachError, setCoachError] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
   const refreshCoach = useCallback(() => {
     if (scheduleEditMode) return () => {};
     let cancelled = false;
-    getCoachToday()
-      .then((c) => {
-        if (!cancelled) {
-          _cachedCoach = c;
-          setCoach(c);
-          setCoachError(false);
-          setReadinessTick((n) => n + 1);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setCoachError(true);
-      });
+    const run = () => {
+      getCoachToday()
+        .then((c) => {
+          if (!cancelled) {
+            writePersistedCoachSnapshot(c);
+            setCoach(c);
+            setCoachError(false);
+            setReadinessTick((n) => n + 1);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setCoachError(true);
+        });
+    };
+    if (IS_JEST) {
+      run();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const timer = setTimeout(run, _cachedCoach ? 32 : 16);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [scheduleEditMode]);
 
@@ -182,12 +231,12 @@ export default function Antrenor(): React.JSX.Element {
         <Text
           testID="antrenor-header-date"
           className="font-mono"
-          style={{ fontSize: 11, letterSpacing: 0.6, color: dark.ink3 }}
+          style={{ fontSize: 11, letterSpacing: 0.6, color: colors.ink3 }}
         >
           {formatHeaderDate(new Date())}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-          <Text className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink }}>
+          <Text className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
             {t('tabs.antrenor.title')}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -198,11 +247,11 @@ export default function Antrenor(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityLabel={t('tabs.cont.title')}
             >
-              <UserAvatar avatarId={avatarId} initial="A" size={38} halo />
+              <UserAvatar avatarId={avatarId} initial={profileInitial} size={34} />
             </Pressable>
           </View>
         </View>
-        <Text className="font-body" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
+        <Text className="font-serif" style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 2 }}>
           {t('antrenor.subtitle')}
         </Text>
       </Animated.View>
@@ -221,7 +270,7 @@ export default function Antrenor(): React.JSX.Element {
             borderColor: status.dangerBorder,
           }}
         >
-          <Text style={{ fontSize: 16, color: dark.ink }}>{t('antrenor.errorBanner')}</Text>
+          <Text style={{ fontSize: 16, color: colors.ink }}>{t('antrenor.errorBanner')}</Text>
         </View>
       )}
 
@@ -287,10 +336,10 @@ export default function Antrenor(): React.JSX.Element {
                       backgroundColor: accent.volt,
                     }}
                   >
-                    <Zap size={12} color={dark.onAccent} fill={dark.onAccent} />
+                    <Zap size={12} color={colors.onAccent} fill={colors.onAccent} />
                     <Text
                       className="font-mono uppercase"
-                      style={{ flexShrink: 1, fontFamily: 'SpaceMono-Bold', fontSize: 11, lineHeight: 16, letterSpacing: 0.6, color: dark.onAccent }}
+                      style={{ flexShrink: 1, fontFamily: 'SpaceMono-Bold', fontSize: 11, lineHeight: 16, letterSpacing: 0.6, color: colors.onAccent }}
                     >
                       {t('antrenor.primedForPr')}
                     </Text>
@@ -300,8 +349,8 @@ export default function Antrenor(): React.JSX.Element {
             ) : (
               <Text
                 testID="readiness-empty-microcopy"
-                className="font-body"
-                style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 6 }}
+                className="font-serif"
+                style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 6 }}
               >
                 {t(hasTrainedBefore ? 'antrenor.readinessEmptyReturning' : 'antrenor.readinessEmpty')}
               </Text>
@@ -312,7 +361,7 @@ export default function Antrenor(): React.JSX.Element {
                 testID="readiness-energy-check-cta"
                 label={t('antrenor.energyCheckCta')}
                 onPress={() => goto('energy-check')}
-                trailingIcon={<ArrowRight size={14} color={dark.onAccent} />}
+                trailingIcon={<ArrowRight size={14} color={colors.onAccent} />}
                 style={{ marginTop: 12 }}
               />
             )}

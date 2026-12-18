@@ -164,7 +164,7 @@ export default function Cont() {
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
       {/* Pulse header — display wordmark (tabs.cont.title). */}
-      <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginBottom: 16 }}>
+      <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}>
         {t('tabs.cont.title')}
       </Text>
 
@@ -179,9 +179,9 @@ export default function Cont() {
             accessibilityLabel={t('cont.avatar.editAriaLabel')}
             style={{ position: 'relative' }}
           >
-            <UserAvatar avatarId={avatarId} initial={profile.initial} size={56} halo />
+            <UserAvatar avatarId={avatarId} initial={profile.initial} size={54} halo />
             <LinearGradient
-              colors={[accent.volt, accent.aqua]}
+              colors={[colors.brick, accent.aqua]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -191,13 +191,13 @@ export default function Cont() {
                 width: 22,
                 height: 22,
                 borderRadius: 11,
-                borderWidth: 2,
-                borderColor: dark.paper,
+                borderWidth: 2.5,
+                borderColor: colors.paper,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Pencil size={10} color={dark.onAccent} />
+              <Pencil size={10} color={colors.onAccent} strokeWidth={2.4} />
             </LinearGradient>
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -205,19 +205,19 @@ export default function Cont() {
               testID="cont-account-name"
               className="font-display"
               numberOfLines={1}
-              style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 16, color: dark.ink }}
+              style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 16, color: colors.ink }}
             >
               {primaryLine}
             </Text>
             {subtitle ? (
-              <Text testID="cont-account-email" numberOfLines={1} style={{ fontSize: 14, color: dark.ink2 }}>
+              <Text testID="cont-account-email" numberOfLines={1} style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink2 }}>
                 {subtitle}
               </Text>
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(159,216,74,0.16)', borderWidth: 1, borderColor: 'rgba(159,216,74,0.45)' }}>
             <Flame size={13} color={accent.volt} />
-            <Text className="font-mono uppercase" style={{ fontSize: 11, fontWeight: '700', color: accent.volt }}>
+            <Text style={{ fontFamily: 'SpaceMono-Bold', textTransform: 'uppercase', fontSize: 11, color: accent.volt }}>
               {`${streak} ${streakUnit}`}
             </Text>
           </View>
@@ -252,7 +252,7 @@ export default function Cont() {
             {section.rows.map((row, idx) => {
               const Icon = row.Icon;
               const isLast = idx === section.rows.length - 1;
-              const color = row.danger ? dark.brickDark : dark.ink;
+              const color = row.danger ? colors.brickDark : colors.ink;
               return (
                 <PressableScale
                   key={row.id}
@@ -267,7 +267,7 @@ export default function Cont() {
                     paddingHorizontal: 16,
                     paddingVertical: 14,
                     borderBottomWidth: isLast ? 0 : 1,
-                    borderBottomColor: dark.line,
+                    borderBottomColor: colors.line,
                     opacity: row.target ? 1 : 0.5,
                   }}
                 >
@@ -278,7 +278,7 @@ export default function Cont() {
                       borderRadius: 11,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: dark.paper,
+                      backgroundColor: colors.paper,
                     }}
                   >
                     <Icon size={20} color={color} />
@@ -296,7 +296,7 @@ export default function Cont() {
                       }}
                     />
                   ) : null}
-                  <ChevronRight size={20} color={dark.ink3} strokeWidth={1.6} />
+                  <ChevronRight size={20} color={colors.ink3} strokeWidth={1.6} />
                 </PressableScale>
               );
             })}
@@ -307,13 +307,13 @@ export default function Cont() {
 
       {/* Version footer — terse version + soft serif tagline. */}
       <View style={{ alignItems: 'center', marginTop: 24, marginBottom: 8 }}>
-        <Text testID="cont-version" style={{ fontSize: 12, color: dark.ink3 }}>
+        <Text testID="cont-version" style={{ fontFamily: 'Manrope', fontSize: 12, color: colors.ink3 }}>
           {t('cont.version')}
         </Text>
         <Text
           testID="cont-version-tagline"
           className="font-serif"
-          style={{ fontStyle: 'italic', fontSize: 12, color: dark.ink3, marginTop: 4 }}
+          style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 12, color: colors.ink3, marginTop: 4 }}
         >
           {t('cont.versionTagline')}
         </Text>

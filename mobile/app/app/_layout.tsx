@@ -24,7 +24,9 @@ import { isAuthenticated as readAuthFromStorage } from '../../../src/auth.js';
 import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
 import { BottomNav } from '../../components/BottomNav';
 import { SessionPill } from '../../components/SessionPill';
+import { PartnerInbox } from '../../components/PartnerInbox';
 import { AuroraBackground } from '../../components/pulse/AuroraBackground';
+import { isEnabled } from '../../../src/util/featureFlags.js';
 import { useTheme } from '../../lib/theme';
 
 const IN_SESSION_ROUTES = new Set([
@@ -105,6 +107,7 @@ export default function AppShellLayout() {
         </View>
         {!inSession && <SessionPill />}
         {!inSession && <BottomNav />}
+        {!inSession && isEnabled('partner_sync_v1') && <PartnerInbox />}
       </SafeAreaView>
     </View>
   );

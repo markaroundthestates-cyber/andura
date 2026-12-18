@@ -92,28 +92,28 @@ export function BodyFatStrip(): React.JSX.Element {
       <Percent size={24} color={colors.brick} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          className="uppercase font-semibold text-ink2"
-          style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+          className="uppercase"
+          style={{ fontFamily: 'Manrope-SemiBold', fontSize: 12, letterSpacing: 0.4, marginBottom: 4, color: colors.ink2 }}
         >
           {t('progres.bodyFat.label')}
         </Text>
         {bf != null ? (
           <>
-            <Text testID="bodyfat-value" className="font-bold text-ink font-mono" style={{ fontSize: 20 }}>
+            <Text testID="bodyfat-value" style={{ fontFamily: 'SpaceMono-Bold', fontSize: 20, color: colors.ink }}>
               {bf}%{' '}
-              <Text testID="bodyfat-source" className="font-normal text-ink2" style={{ fontSize: 14 }}>
+              <Text testID="bodyfat-source" style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink2 }}>
                 {sourceLabel}
               </Text>
             </Text>
             {isUsingDeurenberg && (
-              <Text testID="bodyfat-cta" className="text-ink3" style={{ fontSize: 12, marginTop: 4, lineHeight: 16 }}>
+              <Text testID="bodyfat-cta" style={{ fontFamily: 'Manrope', fontSize: 12, marginTop: 4, lineHeight: 16, color: colors.ink3 }}>
                 {capped ? t('progres.bodyFat.captionApprox') : t('progres.bodyFat.captionFromBmi')}
                 {t('progres.bodyFat.nudge')}
               </Text>
             )}
           </>
         ) : (
-          <Text testID="bodyfat-empty" className="text-ink2" style={{ fontSize: 14 }}>
+          <Text testID="bodyfat-empty" style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink2 }}>
             {t('progres.bodyFat.emptyHint')}
           </Text>
         )}

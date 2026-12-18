@@ -1,9 +1,6 @@
 // ══ RESUME SESSION CARD (RN port) — Mid-Session Recovery ══════════════════
-// RN twin of src/react/components/Antrenor/ResumeSessionCard.tsx. Rendered when
-// workoutStore.pausedSnapshot !== null. Tapping the card resumes; the two
-// buttons stop-propagate to resume/discard explicitly. Same testIDs
-// (resume-session-card / resume-session-icon) + i18n keys + brick accent border.
-// The web radial-gradient corner glow is dropped (FIDELITY FLAG — decorative).
+// RN twin of src/react/components/Antrenor/ResumeSessionCard.tsx. Avoids nested
+// Pressables so Android taps on Discard never bubble into Resume.
 
 import { View, Text, Pressable } from 'react-native';
 import { PlayCircle } from 'lucide-react-native';
@@ -11,7 +8,7 @@ import type { PausedSession } from '../../../src/react/stores/workoutStore';
 import { PAUSED_SESSION_UNTITLED } from '../../../src/react/stores/workoutStore';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -21,76 +18,82 @@ interface Props {
 }
 
 export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): React.JSX.Element {
+  const { colors } = useTheme();
   const minutesAgo = Math.max(1, Math.floor((Date.now() - snapshot.sessionStart) / 60000));
   const displayTitle =
     snapshot.title === PAUSED_SESSION_UNTITLED ? t('resumeSession.untitledMarker') : snapshot.title;
   return (
-    <Pressable
-      onPress={onResume}
-      accessibilityRole="button"
-      accessibilityLabel={t('resumeSession.title')}
+    <PulseCard
       testID="resume-session-card"
+      style={{ padding: 16, marginBottom: 16, borderWidth: 1.5, borderColor: colors.brick }}
     >
-      <PulseCard style={{ padding: 16, marginBottom: 16, borderWidth: 1.5, borderColor: dark.brick }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <PlayCircle size={24} color={dark.brick} testID="resume-session-icon" />
-          <View style={{ flex: 1 }}>
-            <Text
-              className="font-mono uppercase"
-              style={{ fontSize: 11, letterSpacing: 1, color: dark.brick }}
-            >
-              {t('resumeSession.title')}
-            </Text>
-            <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: dark.ink, marginTop: 2 }}>
-              {displayTitle}
-            </Text>
-            <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 2 }}>
-              {t('resumeSession.metaLine', { n: snapshot.exIdx + 1, min: minutesAgo })}
-            </Text>
-          </View>
+      <Pressable
+        onPress={onResume}
+        accessibilityRole="button"
+        accessibilityLabel={t('resumeSession.title')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      >
+        <PlayCircle size={24} color={colors.brick} testID="resume-session-icon" />
+        <View style={{ flex: 1 }}>
+          <Text
+            className="font-mono uppercase"
+            style={{ fontSize: 11, letterSpacing: 1, color: colors.brick }}
+          >
+            {t('resumeSession.title')}
+          </Text>
+          <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: colors.ink, marginTop: 2 }}>
+            {displayTitle}
+          </Text>
+          <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 2 }}>
+            {t('resumeSession.metaLine', { n: snapshot.exIdx + 1, min: minutesAgo })}
+          </Text>
         </View>
-        <View
+      </Pressable>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 8,
+          marginTop: 10,
+          paddingTop: 10,
+          borderTopWidth: 1,
+          borderTopColor: colors.line,
+        }}
+      >
+        <PressScale
+          testID="resume-session-resume"
+          accessibilityRole="button"
+          onPress={onResume}
           style={{
-            flexDirection: 'row',
-            gap: 8,
-            marginTop: 10,
-            paddingTop: 10,
-            borderTopWidth: 1,
-            borderTopColor: dark.line,
+            flex: 1,
+            backgroundColor: colors.brick,
+            borderRadius: 10,
+            paddingHorizontal: 12,
+            paddingVertical: 9,
+            alignItems: 'center',
           }}
         >
-          <PressScale
-            onPress={onResume}
-            style={{
-              flex: 1,
-              backgroundColor: dark.brick,
-              borderRadius: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              alignItems: 'center',
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '600', color: dark.paper }}>
-              {t('resumeSession.resumeCta')}
-            </Text>
-          </PressScale>
-          <PressScale
-            onPress={onDiscard}
-            style={{
-              borderWidth: 1,
-              borderColor: dark.line,
-              borderRadius: 6,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              alignItems: 'center',
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink2 }}>
-              {t('resumeSession.discardCta')}
-            </Text>
-          </PressScale>
-        </View>
-      </PulseCard>
-    </Pressable>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>
+            {t('resumeSession.resumeCta')}
+          </Text>
+        </PressScale>
+        <PressScale
+          testID="resume-session-discard"
+          accessibilityRole="button"
+          onPress={onDiscard}
+          style={{
+            borderWidth: 1,
+            borderColor: colors.lineStrong,
+            borderRadius: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            alignItems: 'center',
+          }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink2 }}>
+            {t('resumeSession.discardCta')}
+          </Text>
+        </PressScale>
+      </View>
+    </PulseCard>
   );
 }

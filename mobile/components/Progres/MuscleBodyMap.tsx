@@ -215,8 +215,8 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                   const gid = `bodymap-glow-${i}`;
                   return (
                     <RadialGradient key={gid} id={gid} cx="50%" cy="50%" r="50%">
-                      <Stop offset="0%" stopColor={color} stopOpacity={drawCold ? 0.35 : 0.85} />
-                      <Stop offset="55%" stopColor={color} stopOpacity={drawCold ? 0.18 : 0.4} />
+                      <Stop offset="0%" stopColor={color} stopOpacity={drawCold ? 0.30 : 0.68} />
+                      <Stop offset="52%" stopColor={color} stopOpacity={drawCold ? 0.14 : 0.34} />
                       <Stop offset="100%" stopColor={color} stopOpacity={0} />
                     </RadialGradient>
                   );
@@ -254,25 +254,26 @@ export function MuscleBodyMap(): React.JSX.Element | null {
           <View
             style={{
               flexDirection: 'row',
-              flexWrap: 'wrap',
+              flexWrap: 'nowrap',
               alignItems: 'baseline',
               justifyContent: 'space-between',
-              columnGap: 8,
-              rowGap: 2,
+              gap: 6,
               marginBottom: 8,
             }}
           >
             <Text
+              numberOfLines={1}
               className="uppercase text-ink3 font-semibold"
-              style={{ fontSize: 10, letterSpacing: 0.6 }}
+              style={{ fontSize: 9.5, letterSpacing: 0.5, color: colors.ink3, flexShrink: 0 }}
             >
               {t('progres.recovery.bodyMap.legendTitle')}
             </Text>
             {fatigueLine && (
               <Text
                 testID="recovery-fatigue-line"
+                numberOfLines={1}
                 className="text-ink2 font-semibold"
-                style={{ fontSize: 10 }}
+                style={{ fontSize: 9.5, color: colors.ink2, flexShrink: 1, textAlign: 'right' }}
               >
                 {t('progres.recovery.fatigueLine', {
                   score: String(fatigueLine.score),

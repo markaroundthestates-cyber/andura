@@ -7,6 +7,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { useEffect, useState } from 'react';
 import { CalendarClock, Dumbbell } from 'lucide-react-native';
 import { View, Text } from 'react-native';
+import Svg, { Line } from 'react-native-svg';
 import { readGoalForecast } from '../../../src/react/lib/goalForecast';
 import type { GoalForecastResult } from '../../../src/react/lib/goalForecast';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
@@ -75,13 +76,13 @@ export function GoalForecastBlock(): React.JSX.Element | null {
           <CalendarClock size={24} color={colors.brick} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
-              className="uppercase font-semibold text-ink2"
-              style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+              className="uppercase"
+              style={{ fontFamily: 'Manrope-SemiBold', fontSize: 12, letterSpacing: 0.4, marginBottom: 4, color: colors.ink2 }}
             >
               {t('bodyComp.projectionStrip.label')}
             </Text>
             {weightEta.kind === 'eta' && (
-              <Text testID="goal-forecast-eta-line" className="font-semibold text-ink" style={{ fontSize: 16 }}>
+              <Text testID="goal-forecast-eta-line" style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.ink }}>
                 {t('bodyComp.goalForecast.etaLine', {
                   kg: fmtKg(weightEta.goalKg),
                   date: fmtEtaDate(weightEta.etaMs),
@@ -89,16 +90,23 @@ export function GoalForecastBlock(): React.JSX.Element | null {
               </Text>
             )}
             {weightEta.kind === 'off-track' && (
-              <Text testID="goal-forecast-offtrack" className="text-ink2" style={{ fontSize: 14 }}>
+              <Text testID="goal-forecast-offtrack" style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink2 }}>
                 {t('bodyComp.goalForecast.offTrack')}
               </Text>
             )}
             {weightEta.kind === 'reached' && (
-              <Text testID="goal-forecast-reached" className="text-ink2" style={{ fontSize: 14 }}>
+              <Text testID="goal-forecast-reached" style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink2 }}>
                 {t('bodyComp.goalForecast.reached')}
               </Text>
             )}
           </View>
+        </View>
+      )}
+      {hasEta && hasStrength && (
+        <View style={{ marginVertical: 12 }} pointerEvents="none">
+          <Svg height={1} width="100%" viewBox="0 0 300 1" preserveAspectRatio="none">
+            <Line x1="0" y1="0.5" x2="300" y2="0.5" stroke={colors.line} strokeWidth="1" strokeDasharray="4,4" />
+          </Svg>
         </View>
       )}
       {hasStrength && (
@@ -108,22 +116,13 @@ export function GoalForecastBlock(): React.JSX.Element | null {
             flexDirection: 'row',
             alignItems: 'flex-start',
             gap: 16,
-            ...(hasEta
-              ? {
-                  marginTop: 12,
-                  paddingTop: 12,
-                  borderTopWidth: 1,
-                  borderStyle: 'dashed',
-                  borderColor: colors.line,
-                }
-              : {}),
           }}
         >
           <Dumbbell size={24} color={colors.brick} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
-              className="uppercase font-semibold text-ink2"
-              style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+              className="uppercase"
+              style={{ fontFamily: 'Manrope-SemiBold', fontSize: 12, letterSpacing: 0.4, marginBottom: 4, color: colors.ink2 }}
             >
               {t('bodyComp.goalForecast.strengthHeading')}
             </Text>
@@ -131,8 +130,7 @@ export function GoalForecastBlock(): React.JSX.Element | null {
               <Text
                 key={s.name}
                 testID="goal-forecast-strength-line"
-                className="font-semibold text-ink"
-                style={{ fontSize: 14, lineHeight: 20 }}
+                style={{ fontFamily: 'Manrope-SemiBold', fontSize: 14, lineHeight: 20, color: colors.ink }}
               >
                 {t(s.framing === 'cut-hold' ? 'bodyComp.goalForecast.strengthLineCut' : 'bodyComp.goalForecast.strengthLine', {
                   lift: s.name,
@@ -142,7 +140,7 @@ export function GoalForecastBlock(): React.JSX.Element | null {
               </Text>
             ))}
             {decline && (
-              <Text testID="goal-forecast-strength-decline" style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
+              <Text testID="goal-forecast-strength-decline" style={{ fontFamily: 'Manrope', fontSize: 12, color: colors.ink2, marginTop: 4 }}>
                 {t('bodyComp.goalForecast.cutDecline', decline)}
               </Text>
             )}
@@ -151,8 +149,7 @@ export function GoalForecastBlock(): React.JSX.Element | null {
       )}
       <Text
         testID="goal-forecast-disclaimer"
-        className="text-ink3"
-        style={{ fontSize: 12, marginTop: 8, fontStyle: 'italic' }}
+        style={{ fontFamily: 'Manrope', fontSize: 12, marginTop: 8, fontStyle: 'italic', color: colors.ink3 }}
       >
         {t('bodyComp.projectionStrip.disclaimer')}
       </Text>

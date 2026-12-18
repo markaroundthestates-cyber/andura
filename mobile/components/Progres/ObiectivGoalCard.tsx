@@ -24,6 +24,7 @@ import { SYS } from '../../../src/engine/sys.js';
 import { gotoPath } from '../../lib/nav';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
 interface ObiectivOption {
@@ -123,7 +124,12 @@ export function ObiectivGoalCard(): React.JSX.Element {
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: selected ? colors.brick : colors.line,
-                backgroundColor: selected ? colors.paper : 'rgba(24, 29, 46, 0.72)',
+                backgroundColor: selected ? withAlpha(colors.brick, 0.12) : 'rgba(24, 29, 46, 0.72)',
+                shadowColor: selected ? colors.brick : 'transparent',
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: selected ? 0.42 : 0,
+                shadowRadius: selected ? 10 : 0,
+                elevation: selected ? 4 : 0,
                 opacity: disabled ? 0.4 : 1,
               }}
             >

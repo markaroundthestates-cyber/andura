@@ -56,12 +56,12 @@ export function ProjectionStrip(): React.JSX.Element | null {
         <TrendingUp size={24} color={colors.brick} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
-            className="uppercase font-semibold text-ink2"
-            style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+            className="uppercase"
+            style={{ fontFamily: 'Manrope-SemiBold', fontSize: 12, letterSpacing: 0.4, marginBottom: 4, color: colors.ink2 }}
           >
             {t('bodyComp.projectionStrip.label')}
           </Text>
-          <Text testID="projection-maintain" className="font-semibold text-ink" style={{ fontSize: 16 }}>
+          <Text testID="projection-maintain" style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.ink }}>
             {t('bodyComp.projectionStrip.maintain', { kg: fmtKg(proj.projectedWeightKg) })}
           </Text>
         </View>
@@ -79,25 +79,25 @@ export function ProjectionStrip(): React.JSX.Element | null {
       <TrendingUp size={24} color={colors.brick} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          className="uppercase font-semibold text-ink2"
-          style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+          className="uppercase"
+          style={{ fontFamily: 'Manrope-SemiBold', fontSize: 12, letterSpacing: 0.4, marginBottom: 4, color: colors.ink2 }}
         >
           {t('bodyComp.projectionStrip.label')}
         </Text>
-        <Text testID="projection-line" className="font-semibold text-ink" style={{ fontSize: 16 }}>
+        <Text testID="projection-line" style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, lineHeight: 22, color: colors.ink }}>
           {t('bodyComp.projectionStrip.projectedLine', { weeks })}{' '}
-          <Text className="font-mono">
+          <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 15, color: colors.ink }}>
             ~{t('bodyComp.projectionStrip.weightSuffix', { kg: fmtKg(proj.projectedWeightKg) })}
           </Text>
           {proj.projectedBfPct !== null && (
-            <Text className="font-mono">
+            <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 15, color: colors.ink }}>
               {' '}
               {t('bodyComp.projectionStrip.projectedBfSuffix', { pct: fmtKg(proj.projectedBfPct) })}
             </Text>
           )}
           .
         </Text>
-        <Text testID="projection-disclaimer" className="text-ink3" style={{ fontSize: 12, marginTop: 2, fontStyle: 'italic' }}>
+        <Text testID="projection-disclaimer" style={{ fontFamily: 'Manrope', fontSize: 12, marginTop: 3, fontStyle: 'italic', color: colors.ink3 }}>
           {t('bodyComp.projectionStrip.disclaimer')}
         </Text>
       </View>

@@ -14,8 +14,9 @@ import { Activity, Users, PackageX, Shuffle, CircleX } from 'lucide-react-native
 import { gotoPath, type GotoScreen } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
+import { PulseCard } from '../../../components/pulse/PulseCard';
 import { useEntrance } from '../../../lib/motion';
-import { surface, dark, radius } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 export type ProblemKind = 'pain' | 'equipment-busy' | 'equipment-missing' | 'override' | 'cancel';
@@ -49,6 +50,7 @@ function ProblemRow({
   Icon: typeof Activity;
   onPress: () => void;
 }): React.JSX.Element {
+  const { colors } = useTheme();
   const entering = useEntrance(index);
   return (
     <Animated.View entering={entering}>
@@ -56,25 +58,28 @@ function ProblemRow({
         testID={testID}
         accessibilityRole="button"
         onPress={onPress}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 16,
-          padding: 16,
-          backgroundColor: surface.base,
-          borderWidth: 1,
-          borderColor: dark.line,
-          borderRadius: radius.sm,
-        }}
       >
-        <Icon size={20} color={dark.ink2} />
-        <Text style={{ fontSize: 16, fontWeight: '500', color: dark.ink }}>{label}</Text>
+        <PulseCard
+          tight
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+            padding: 16,
+          }}
+        >
+          <Icon size={20} color={colors.brick} />
+          <Text className="font-sans font-semibold" style={{ fontSize: 16, color: colors.ink }}>
+            {label}
+          </Text>
+        </PulseCard>
       </PressScale>
     </Animated.View>
   );
 }
 
 export default function CevaNuMerge(): React.JSX.Element {
+  const { colors } = useTheme();
   function handleSelect(option: ProblemOption): void {
     // aparate-lipsa reached from the workout flow → tag origin so the save
     // returns to workout-preview (adapts the session immediately). From Cont no
@@ -91,10 +96,10 @@ export default function CevaNuMerge(): React.JSX.Element {
   }
 
   return (
-    <View testID="ceva-nu-merge" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="ceva-nu-merge" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('cevaNuMerge.subHeaderTitle')} onBack={handleBack} testIdBack="ceva-nu-merge-back" />
-      <View style={{ flex: 1, padding: 24 }}>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('cevaNuMerge.body')}</Text>
+      <View style={{ flex: 1, padding: 20 }}>
+        <Text style={{ fontSize: 15, lineHeight: 22, color: colors.ink2, marginBottom: 20 }}>{t('cevaNuMerge.body')}</Text>
         <View style={{ gap: 12 }}>
           {PROBLEM_OPTIONS.map((opt, i) => (
             <ProblemRow

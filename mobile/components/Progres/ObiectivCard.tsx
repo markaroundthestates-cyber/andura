@@ -16,10 +16,12 @@ import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
 import { computeTargetEta, fmtKg } from '../../../src/react/lib/targetEta';
 import { evaluateTargetRate, MAX_SAFE_KG_PER_WEEK } from '../../../src/react/lib/targetSafety';
+import { formatDateDMY } from '../../../src/react/lib/format';
 import { dangerousFloorWeightKg } from '../../../src/engine/bodyComposition.js';
 import { PulseCard } from '../pulse/PulseCard';
-import { dark, accent } from '../../lib/tokens';
-import { t } from '../../../src/i18n/index.js';
+import { useTheme } from '../../lib/theme';
+import { accent } from '../../lib/tokens';
+import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function localizeEta(weeks: number): string {
   if (weeks < 8) {
@@ -32,17 +34,21 @@ function localizeEta(weeks: number): string {
 }
 
 export function ObiectivCard(): React.JSX.Element {
+  const { colors } = useTheme();
   const target = useProgresStore((s) => s.targetObiectiv);
   const setTarget = useProgresStore((s) => s.setTargetObiectiv);
   const height = useOnboardingStore((s) => s.data.height);
   const currentWeightKg = getCurrentWeightKg();
   const [clampedFromKg, setClampedFromKg] = useState<number | null>(null);
+  const [deadlineFocused, setDeadlineFocused] = useState(false);
+  const [deadlineDraft, setDeadlineDraft] = useState('');
 
   const eta = computeTargetEta(target.weightKg, currentWeightKg, height ?? null);
   const rateVerdict = evaluateTargetRate(currentWeightKg, target.weightKg, target.month);
 
   const deadlineInputValue =
     target.month && /^\d{4}-\d{2}$/.test(target.month) ? `${target.month}-01` : target.month ?? '';
+  const deadlineDisplayValue = deadlineInputValue ? formatDateDMY(deadlineInputValue) : '';
 
   function handleWeightChange(value: string): void {
     if (value === '') {
@@ -67,7 +73,18 @@ export function ObiectivCard(): React.JSX.Element {
   }
 
   function handleDeadlineChange(value: string): void {
-    setTarget({ month: value === '' ? null : value });
+    setDeadlineDraft(value);
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      setTarget({ month: null });
+      return;
+    }
+    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+    if (dmy) {
+      setTarget({ month: `${dmy[3]}-${dmy[2]}-${dmy[1]}` });
+      return;
+    }
+    setTarget({ month: trimmed });
   }
 
   return (
@@ -81,10 +98,10 @@ export function ObiectivCard(): React.JSX.Element {
             paddingHorizontal: 16,
             paddingVertical: 12,
             borderBottomWidth: 1,
-            borderColor: dark.line,
+            borderColor: colors.line,
           }}
         >
-          <Text className="text-ink" style={{ fontSize: 14 }}>
+          <Text style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink }}>
             {t('obiectiv.targetWeightLabel')}
           </Text>
           <TextInput
@@ -93,18 +110,18 @@ export function ObiectivCard(): React.JSX.Element {
             onChangeText={handleWeightChange}
             testID="obiectiv-target-weight-input"
             placeholder="—"
-            placeholderTextColor={dark.ink3}
-            className="font-mono text-ink"
+            placeholderTextColor={colors.ink3}
             style={{
               width: 84,
               paddingHorizontal: 10,
               paddingVertical: 6,
               textAlign: 'right',
-              backgroundColor: 'rgba(9, 11, 19, 0.72)',
+              backgroundColor: colors.paper,
               borderWidth: 1,
-              borderColor: dark.lineStrong,
-              borderRadius: 14,
-              color: dark.ink,
+              borderColor: colors.lineStrong,
+              borderRadius: 12,
+              color: colors.ink,
+              fontFamily: 'SpaceMono',
               fontSize: 14,
             }}
           />
@@ -118,25 +135,31 @@ export function ObiectivCard(): React.JSX.Element {
             paddingVertical: 12,
           }}
         >
-          <Text className="text-ink" style={{ fontSize: 14 }}>
+          <Text style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink }}>
             {t('obiectiv.targetMonthLabel')}
           </Text>
           <TextInput
-            value={deadlineInputValue}
+            value={deadlineFocused ? deadlineDraft : deadlineDisplayValue}
+            onFocus={() => {
+              setDeadlineDraft(deadlineDisplayValue || deadlineInputValue);
+              setDeadlineFocused(true);
+            }}
+            onBlur={() => setDeadlineFocused(false)}
             onChangeText={handleDeadlineChange}
             testID="obiectiv-target-month-input"
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={dark.ink3}
-            className="font-mono text-ink"
+            placeholder="DD/MM/YYYY"
+            placeholderTextColor={colors.ink3}
             style={{
               width: 144,
               paddingHorizontal: 10,
               paddingVertical: 6,
               textAlign: 'right',
+              backgroundColor: colors.paper,
               borderWidth: 1,
-              borderColor: dark.lineStrong,
-              borderRadius: 14,
-              color: dark.ink,
+              borderColor: colors.lineStrong,
+              borderRadius: 12,
+              color: colors.ink,
+              fontFamily: 'SpaceMono',
               fontSize: 13,
             }}
           />
@@ -146,8 +169,7 @@ export function ObiectivCard(): React.JSX.Element {
         <Text
           testID="obiectiv-clamped-warning"
           accessibilityRole="alert"
-          className="text-brick"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500' }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: colors.brick }}
         >
           {t('obiectiv.targetClampedWarning', {
             entered: fmtKg(clampedFromKg),
@@ -159,8 +181,7 @@ export function ObiectivCard(): React.JSX.Element {
         <Text
           testID="obiectiv-warning"
           accessibilityRole="alert"
-          className="text-brick"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500' }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: colors.brick }}
         >
           {t('obiectiv.subhealthyWarning', { minKg: fmtKg(eta.minKg) })}
         </Text>
@@ -169,8 +190,7 @@ export function ObiectivCard(): React.JSX.Element {
         <Text
           testID="obiectiv-rate-warning"
           accessibilityRole="alert"
-          className="text-brick"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500' }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: colors.brick }}
         >
           {t('obiectiv.unsafeRateWarning', {
             rate: fmtKg(rateVerdict.requiredKgPerWeek),
@@ -180,21 +200,28 @@ export function ObiectivCard(): React.JSX.Element {
                 : 'obiectiv.unsafeDirectionGain',
             ),
             cap: String(MAX_SAFE_KG_PER_WEEK),
-            safeDate: rateVerdict.safeDeadlineDate,
+            safeDate: formatDateDMY(rateVerdict.safeDeadlineDate),
           })}
         </Text>
       )}
       {eta?.kind === 'at-target' && (
         <Text
           testID="obiectiv-at-target"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontWeight: '500', color: accent.volt }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: accent.volt }}
         >
           {t('obiectiv.atTarget')}
         </Text>
       )}
       {eta?.kind === 'eta' && (
-        <Text testID="obiectiv-eta" className="text-ink3" style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16 }}>
-          {t('obiectiv.etaPrefix')} {localizeEta(eta.weeks)} {t('obiectiv.etaSuffix')}
+        <Text testID="obiectiv-eta" style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope', color: colors.ink3 }}>
+          {t('obiectiv.etaPrefix')} {localizeEta(eta.weeks)}{' '}
+          {t('obiectiv.etaByDate', {
+            date: new Date(Date.now() + eta.weeks * 7 * 86_400_000).toLocaleDateString(
+              getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US',
+              { month: 'short', year: 'numeric' },
+            ),
+          })}{' '}
+          {t('obiectiv.etaSuffix')}
         </Text>
       )}
     </View>

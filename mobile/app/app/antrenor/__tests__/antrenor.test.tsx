@@ -35,6 +35,8 @@ import WorkoutPreview from '../workout-preview';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useCoachStore } from '../../../../../src/react/stores/coachStore';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
+import { kv } from '../../../../../src/storage/kv';
 import { t } from '../../../../../src/i18n/index.js';
 
 function resetStores(trainingType: 'gym' | 'aerobic' | 'both' = 'gym'): void {
@@ -108,13 +110,22 @@ describe('EnergyCheck (W3a)', () => {
     expect(screen.getByTestId('energy-check-continue')).toBeTruthy();
   });
 
-  it('TimeBudget toggles a time-budget chip into the store', () => {
+  it('TimeBudget toggles a time-budget chip into the store and renders Gym Partner chips when friends exist', () => {
+    kv.setItem(
+      'wv2-partner',
+      JSON.stringify([{ uid: 'partner-1', name: 'Alex', addedAt: 1700000000000 }]),
+    );
     render(<TimeBudget />);
     expect(screen.getByTestId('time-budget')).toBeTruthy();
     expect(screen.getByTestId('time-chip-30')).toBeTruthy();
     expect(screen.getByTestId('time-chip-nolimit')).toBeTruthy();
+    expect(screen.getByTestId('with-chips')).toBeTruthy();
+    expect(screen.getByTestId('with-chip-partner-1')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('with-chip-partner-1'));
+    expect(useWorkoutStore.getState().sessionTrainWith).toEqual(['partner-1']);
     fireEvent.press(screen.getByTestId('time-chip-45'));
     expect(useWorkoutStore.getState().sessionTimeBudgetMin).toBe(45);
+    kv.removeItem('wv2-partner');
   });
 
   it('routes a "minus" pick to energy-cause and a "normal" pick back to antrenor (#69)', () => {
@@ -169,18 +180,52 @@ describe('WorkoutPreview (W3a)', () => {
     resetStores('gym');
   });
 
-  it('renders the preview hero + exercise list (engine-null → demo fallback)', async () => {
+  it('renders honest preview-empty when engine returns null (no fake Push demo)', async () => {
+    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce(null);
     render(<WorkoutPreview />);
     expect(screen.getByTestId('workout-preview')).toBeTruthy();
     expect(screen.getByTestId('preview-hero')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('preview-exercise-list')).toBeTruthy());
-    expect(screen.getAllByTestId('preview-exercise-row').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByTestId('preview-empty-plan')).toBeTruthy());
+    spy.mockRestore();
   });
 
-  it('starts the session (sets context + routes to workout)', async () => {
+  it('renders real exercises + starts the session (sets context + routes to workout)', async () => {
+    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce({
+      workoutTitle: 'Pull',
+      sessionType: 'PULL',
+      estimatedDuration: 52,
+      exerciseCount: 2,
+      volumeKg: 4800,
+      intensityMod: 'normal',
+      exercises: [
+        {
+          id: 'ex-1',
+          name: 'Lat Pulldown',
+          engineName: 'Wide-Grip Lat Pulldown',
+          sub: 'Back',
+          sets: 3,
+          targetKg: 60,
+          targetReps: 10,
+          restSec: 90,
+        },
+        {
+          id: 'ex-2',
+          name: 'Barbell Curl',
+          engineName: 'Barbell Curl',
+          sub: 'Biceps',
+          sets: 3,
+          targetKg: 30,
+          targetReps: 12,
+          restSec: 60,
+        },
+      ],
+    } as never);
     render(<WorkoutPreview />);
-    await waitFor(() => expect(screen.getByTestId('preview-start-cta')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('preview-exercise-list')).toBeTruthy());
+    expect(screen.getAllByTestId('preview-exercise-row').length).toBe(2);
+    expect(screen.getByTestId('preview-start-cta')).toBeTruthy();
     fireEvent.press(screen.getByTestId('preview-start-cta'));
     expect(pushMock).toHaveBeenCalledWith('/app/antrenor/workout');
+    spy.mockRestore();
   });
 });

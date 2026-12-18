@@ -35,7 +35,9 @@ module.exports = {
         violet: '#a98bff',
       },
       fontFamily: {
+        sans: ['Manrope'],
         display: ['SpaceGrotesk'],
+        serif: ['SpaceGrotesk'],
         body: ['Manrope'],
         mono: ['SpaceMono'],
       },

@@ -19,6 +19,7 @@ const path = require('path');
 
 const projectRoot = __dirname;                           // .../salafull/mobile
 const srcRoot = path.resolve(projectRoot, '..', 'src');  // .../salafull/src
+const exerciseMediaRoot = path.resolve(projectRoot, '..', 'public', 'exercise-media');
 
 const config = getDefaultConfig(projectRoot);
 
@@ -33,8 +34,8 @@ config.cacheStores = [
   new FileStore({ root: path.join(projectRoot, '.metro-cache') }),
 ];
 
-// Let Metro read the engine source above mobile/ — scoped to src/ only.
-config.watchFolders = [srcRoot];
+// Let Metro read the engine source + exercise media above mobile/ — bounded folders only.
+config.watchFolders = [srcRoot, exerciseMediaRoot];
 
 // Resolve deps from the mobile package ONLY (never the web app's node_modules,
 // which would pull conflicting react/react-native versions).

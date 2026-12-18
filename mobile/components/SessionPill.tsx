@@ -30,6 +30,7 @@ import { Play, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../lib/theme';
 import { gotoPath } from '../lib/nav';
 import { useWorkoutStore, getCurrentMode } from '../../src/react/stores/workoutStore';
+import { currentSessionPlanOptions } from '../../src/react/lib/sessionPlan';
 import { useOnboardingStore } from '../../src/react/stores/onboardingStore';
 import { getTodayWorkout } from '../../src/react/lib/engineWrappers';
 import type { PlannedWorkoutOutput } from '../../src/react/lib/engineWrappers';
@@ -87,15 +88,20 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
     return () => clearInterval(interval);
   }, [liveSessionStart]);
 
+  const needsPlan = mode.kind === 'active' || mode.kind === 'resting' || mode.kind === 'paused';
   useEffect(() => {
+    if (!needsPlan) {
+      setPlanned(null);
+      return;
+    }
     let cancelled = false;
-    getTodayWorkout().then((p) => {
+    getTodayWorkout(currentSessionPlanOptions()).then((p) => {
       if (!cancelled) setPlanned(p);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [needsPlan]);
 
   // Aerobic mode-gate — never surface the gym resume pill for a pure aerobic user.
   if (trainingType === 'aerobic') return null;

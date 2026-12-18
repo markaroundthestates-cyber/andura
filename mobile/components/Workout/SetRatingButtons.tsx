@@ -1,16 +1,14 @@
 // ══ SET RATING BUTTONS (RN port) — "how did it feel?" card ════════════════
-// RN twin of src/react/components/Workout/SetRatingButtons.tsx. A "HOW DID IT
-// FEEL?" Kicker over three big token-tinted buttons (Easy=volt, Right=aqua,
-// Hard=ember). Single tap → onRate(rating). Rating ids stay the canonical
-// engine keys (usor/potrivit/greu). The web exposed `data-rating`; RN keeps it
-// reachable via testID `setrating-<rating>` + the accessible label (button text).
+// RN twin of src/react/components/Workout/SetRatingButtons.tsx.
 
 import { View, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { PulseCard } from '../pulse/PulseCard';
 import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
-import { accent, dark, varColor } from '../../lib/tokens';
+import { accent, withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 type SetRating = 'usor' | 'potrivit' | 'greu';
@@ -32,43 +30,42 @@ const RATING_META: readonly RatingMeta[] = [
 ];
 
 export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   return (
-    <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(260)}
-      testID="setrating-feel-card"
-      style={{ borderRadius: 22, padding: 16, marginBottom: 8, backgroundColor: varColor('--surface'), borderWidth: 1, borderColor: dark.line }}
-    >
-      <View style={{ alignItems: 'center', marginBottom: 12 }}>
-        <Kicker>{t('setRating.prompt')}</Kicker>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {RATING_META.map((opt) => (
-          <PressScale
-            key={opt.rating}
-            testID={`setrating-${opt.rating}`}
-            accessibilityRole="button"
-            accessibilityLabel={t(opt.labelKey)}
-            onPress={() => onRate(opt.rating)}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              gap: 6,
-              paddingVertical: 16,
-              minHeight: 44,
-              borderRadius: 16,
-              backgroundColor: dark.paper,
-              borderWidth: 1,
-              borderColor: dark.line,
-            }}
-          >
-            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: opt.accent }} />
-            <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: opt.accent }}>
-              {t(opt.labelKey)}
-            </Text>
-          </PressScale>
-        ))}
-      </View>
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(220)}>
+      <PulseCard testID="setrating-feel-card" style={{ padding: 14, marginBottom: 4 }}>
+        <View style={{ alignItems: 'center', marginBottom: 10 }}>
+          <Kicker>{t('setRating.prompt')}</Kicker>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {RATING_META.map((opt) => (
+            <PressScale
+              key={opt.rating}
+              testID={`setrating-${opt.rating}`}
+              accessibilityRole="button"
+              accessibilityLabel={t(opt.labelKey)}
+              onPress={() => onRate(opt.rating)}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                gap: 5,
+                paddingVertical: 13,
+                minHeight: 44,
+                borderRadius: 15,
+                backgroundColor: isDark ? withAlpha(opt.accent, 0.10) : colors.paper,
+                borderWidth: 1,
+                borderColor: withAlpha(opt.accent, 0.35),
+              }}
+            >
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: opt.accent }} />
+              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: opt.accent }}>
+                {t(opt.labelKey)}
+              </Text>
+            </PressScale>
+          ))}
+        </View>
+      </PulseCard>
     </Animated.View>
   );
 }
