@@ -70,12 +70,9 @@ export function MuscleBodyMap(): React.JSX.Element | null {
   // Fata / Spate — UI-local only. Default front.
   const [view, setView] = useState<BodyView>('front');
 
-  // Cold state: no real session data → engine baselines everything to
-  // 'recovered', which would over-claim recovery. Render neutral instead.
-  const isCold =
-    !Array.isArray(sessionsHistory) ||
-    sessionsHistory.length === 0 ||
-    !groups.some((g) => g.state !== 'recovered');
+  // Cold state: no real session data → render neutral silhouette.
+  // Once the user has logged sessions, all recovered muscles glow green (1:1 PWA).
+  const isCold = !Array.isArray(sessionsHistory) || sessionsHistory.length === 0;
 
   // Quick lookup: group → state.
   const stateByGroup = useMemo(() => {
@@ -123,13 +120,17 @@ export function MuscleBodyMap(): React.JSX.Element | null {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 16 }}>
         {/* ── Figure column (toggle + photoreal body + glow overlay) ──────── */}
         <View style={{ alignItems: 'center', gap: 8 }}>
-          {/* Fata / Spate segmented toggle. */}
+          {/* Fata / Spate segmented toggle — solid volt active pill (PWA 1:1). */}
           <View
             testID="body-map-view-toggle"
             accessibilityRole="radiogroup"
             accessibilityLabel={t('progres.recovery.bodyMap.viewToggleAriaLabel')}
             className="flex-row border border-line"
-            style={{ borderRadius: 999, padding: 2 }}
+            style={{
+              borderRadius: 999,
+              padding: 3,
+              backgroundColor: 'rgba(9, 11, 19, 0.55)',
+            }}
           >
             {(['front', 'back'] as const).map((v) => {
               const active = view === v;
@@ -141,13 +142,13 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                   accessibilityState={{ selected: active }}
                   onPress={() => setView(v)}
                   style={({ pressed }) => ({
-                    paddingHorizontal: 12,
-                    paddingVertical: 4,
+                    paddingHorizontal: 13,
+                    paddingVertical: 5,
                     borderRadius: 999,
                     backgroundColor: active
-                      ? withAlpha(dark.brick, 0.16)
+                      ? dark.brick
                       : pressed
-                        ? withAlpha(dark.brick, 0.08)
+                        ? withAlpha(dark.brick, 0.12)
                         : 'transparent',
                     opacity: pressed ? 0.85 : 1,
                   })}
@@ -156,8 +157,9 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                     className="font-mono uppercase"
                     style={{
                       fontSize: 10,
+                      fontWeight: active ? '700' : '500',
                       letterSpacing: 0.6,
-                      color: active ? dark.brick : dark.ink2,
+                      color: active ? dark.onAccent : dark.ink2,
                     }}
                   >
                     {v === 'front'
@@ -173,7 +175,13 @@ export function MuscleBodyMap(): React.JSX.Element | null {
             testID="body-map-figure"
             accessibilityRole="image"
             accessibilityLabel={figureAlt}
-            style={{ width: BOX_W, height: BOX_H }}
+            style={{
+              width: BOX_W,
+              height: BOX_H,
+              borderRadius: 16,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(8, 10, 18, 0.52)',
+            }}
           >
             {/* Photoreal grey-anatomy base render (sex + view). Cold-state dim
                 lives on the body image (not the container). */}

@@ -22,7 +22,8 @@ import { ScheduleDayPreviewSheet } from './Calendar/ScheduleDayPreviewSheet';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PulseCard } from './pulse/PulseCard';
 import { PressScale } from './Press';
-import { accent, dark, surface, withAlpha } from '../lib/tokens';
+import { accent, surface, withAlpha } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
 
 function dayLabel(idx: number): string {
@@ -30,6 +31,7 @@ function dayLabel(idx: number): string {
 }
 
 export function Calendar7Day(): React.JSX.Element {
+  const { colors } = useTheme();
   const days = useScheduleStore((s) => s.days);
   const editMode = useScheduleStore((s) => s.editMode);
   const weekStartISO = useScheduleStore((s) => s.weekStartISO);
@@ -76,7 +78,7 @@ export function Calendar7Day(): React.JSX.Element {
           <Text
             testID="calendar-title"
             className="font-display"
-            style={{ fontSize: 16, fontWeight: '700', color: dark.ink, textAlign: 'center' }}
+            style={{ fontSize: 16, fontWeight: '700', color: colors.ink, textAlign: 'center' }}
           >
             {t('calendar.day7.title')}
           </Text>
@@ -94,13 +96,13 @@ export function Calendar7Day(): React.JSX.Element {
               borderRadius: 12,
               backgroundColor: surface.s2,
               borderWidth: 1,
-              borderColor: dark.line,
+              borderColor: colors.line,
             }}
           >
             {editMode ? (
-              <Check size={16} color={dark.brick} />
+              <Check size={16} color={colors.brick} />
             ) : (
-              <Pencil size={16} color={dark.ink3} />
+              <Pencil size={16} color={colors.ink3} />
             )}
           </PressScale>
         </View>
@@ -122,20 +124,20 @@ export function Calendar7Day(): React.JSX.Element {
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: trainingDay ? dark.brick : surface.s2,
+                  backgroundColor: trainingDay ? colors.brick : surface.s2,
                   borderWidth: isToday ? 2 : 1,
                   borderColor: isToday
-                    ? withAlpha(accent.aqua, 0.75)
+                    ? withAlpha(accent.aqua, 0.8)
                     : trainingDay
-                      ? dark.brick
-                      : dark.line,
+                      ? colors.brick
+                      : colors.line,
                 }}
               >
                 <Text
                   style={{
                     fontSize: 12,
                     fontWeight: '700',
-                    color: trainingDay ? dark.onAccent : dark.ink3,
+                    color: trainingDay ? colors.onAccent : colors.ink3,
                   }}
                 >
                   {label}
@@ -148,18 +150,18 @@ export function Calendar7Day(): React.JSX.Element {
           <>
             <Text
               testID="calendar-edit-hint"
-              style={{ marginTop: 12, fontSize: 12, color: dark.ink2, textAlign: 'center' }}
+              style={{ marginTop: 12, fontSize: 12, color: colors.ink2, textAlign: 'center' }}
             >
               {t('calendar.day7.editHint')}
             </Text>
-            <PressScale testID="calendar-save" onPress={handleSave} style={{ marginTop: 12, borderRadius: 8, overflow: 'hidden' }}>
+            <PressScale testID="calendar-save" onPress={handleSave} style={{ marginTop: 12, borderRadius: 12, overflow: 'hidden' }}>
               <LinearGradient
-                colors={[accent.volt, accent.aqua]}
+                colors={[colors.brick, accent.aqua]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{ paddingVertical: 10, alignItems: 'center' }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>
                   {t('calendar.day7.saveCta')}
                 </Text>
               </LinearGradient>

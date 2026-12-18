@@ -17,6 +17,7 @@ import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
 import { computeTargetEta, fmtKg } from '../../../src/react/lib/targetEta';
 import { evaluateTargetRate, MAX_SAFE_KG_PER_WEEK } from '../../../src/react/lib/targetSafety';
 import { dangerousFloorWeightKg } from '../../../src/engine/bodyComposition.js';
+import { PulseCard } from '../pulse/PulseCard';
 import { dark, accent } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
@@ -71,10 +72,7 @@ export function ObiectivCard(): React.JSX.Element {
 
   return (
     <View testID="obiectiv-card" style={{ marginBottom: 20 }} accessibilityLabel={t('obiectiv.heading')}>
-      <View
-        className="bg-paper-2 border border-line"
-        style={{ borderRadius: 22, overflow: 'hidden' }}
-      >
+      <PulseCard>
         <View
           style={{
             flexDirection: 'row',
@@ -142,7 +140,7 @@ export function ObiectivCard(): React.JSX.Element {
             }}
           />
         </View>
-      </View>
+      </PulseCard>
       {clampedFromKg !== null && (
         <Text
           testID="obiectiv-clamped-warning"

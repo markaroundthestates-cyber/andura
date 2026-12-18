@@ -54,6 +54,27 @@ export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
     return { transform: [{ scale }], opacity };
   });
 
+  if (typeof style === 'function') {
+    return (
+      <Animated.View style={animatedStyle}>
+        <Pressable
+          ref={ref}
+          disabled={disabled}
+          onPressIn={(e) => {
+            if (!reduced) progress.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.quad) });
+            onPressIn?.(e);
+          }}
+          onPressOut={(e) => {
+            if (!reduced) progress.value = withTiming(0, { duration: 150, easing: Easing.out(Easing.quad) });
+            onPressOut?.(e);
+          }}
+          style={style}
+          {...rest}
+        />
+      </Animated.View>
+    );
+  }
+
   return (
     <AnimatedPressable
       ref={ref}
@@ -66,10 +87,7 @@ export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
         if (!reduced) progress.value = withTiming(0, { duration: 150, easing: Easing.out(Easing.quad) });
         onPressOut?.(e);
       }}
-      style={(state: PressableStateCallbackType): StyleProp<ViewStyle> => [
-        typeof style === 'function' ? style(state) : style,
-        animatedStyle,
-      ]}
+      style={[style, animatedStyle]}
       {...rest}
     />
   );

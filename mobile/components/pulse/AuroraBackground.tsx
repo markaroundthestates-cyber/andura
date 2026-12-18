@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Stop, Circle, Pattern, Path, Rect } from 'react-native-svg';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -34,10 +34,11 @@ interface BlobSpec {
 }
 
 const BLOBS: readonly BlobSpec[] = [
-  { id: 'volt', color: accent.volt, opacity: 0.34, size: 0.85, top: -0.22, left: -0.22, dx: 64, dy: 52, scaleTo: 1.08, durationMs: 9500 },
-  { id: 'aqua', color: accent.aqua, opacity: 0.30, size: 0.92, bottom: -0.26, right: -0.24, dx: -70, dy: -48, scaleTo: 1.06, durationMs: 11500 },
-  { id: 'ember', color: accent.ember, opacity: 0.22, size: 0.68, top: 0.22, left: 0.28, dx: 52, dy: -60, scaleTo: 1.05, durationMs: 8500 },
-  { id: 'violet', color: accent.violet, opacity: 0.24, size: 0.66, top: -0.10, right: -0.14, dx: -56, dy: 62, scaleTo: 1.07, durationMs: 10800 },
+  { id: 'volt', color: accent.volt, opacity: 0.56, size: 0.94, top: -0.20, left: -0.20, dx: 64, dy: 52, scaleTo: 1.08, durationMs: 9500 },
+  { id: 'aqua', color: accent.aqua, opacity: 0.48, size: 0.98, bottom: -0.22, right: -0.22, dx: -70, dy: -48, scaleTo: 1.06, durationMs: 11500 },
+  { id: 'ember', color: accent.ember, opacity: 0.30, size: 0.72, top: 0.24, left: 0.24, dx: 52, dy: -60, scaleTo: 1.05, durationMs: 8500 },
+  { id: 'violet', color: accent.violet, opacity: 0.32, size: 0.70, top: -0.08, right: -0.14, dx: -56, dy: 62, scaleTo: 1.07, durationMs: 10800 },
+  { id: 'aqua-mid', color: accent.aqua, opacity: 0.34, size: 0.66, top: 0.14, left: -0.18, dx: 48, dy: 40, scaleTo: 1.05, durationMs: 12200 },
 ];
 
 function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
@@ -98,6 +99,7 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
 export function AuroraBackground() {
   const reduced = useReducedMotion();
   const { colors, isDark } = useTheme();
+  const { width, height } = useWindowDimensions();
 
   return (
     <View
@@ -107,21 +109,55 @@ export function AuroraBackground() {
       pointerEvents="none"
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, overflow: 'hidden' }]}
     >
+      {/* Signature 48x48px aqua grid texture (PWA .t-grid twin). */}
+      <Svg
+        pointerEvents="none"
+        width={width}
+        height={height}
+        style={StyleSheet.absoluteFill}
+      >
+        <Defs>
+          <Pattern id="pulse-grid" width={48} height={48} patternUnits="userSpaceOnUse">
+            <Path
+              d="M 48 0 L 0 0 0 48"
+              fill="none"
+              stroke={accent.aqua}
+              strokeWidth={1}
+              strokeOpacity={isDark ? 0.14 : 0.08}
+            />
+          </Pattern>
+        </Defs>
+        <Rect x={0} y={0} width={width} height={height} fill="url(#pulse-grid)" />
+      </Svg>
+
       {BLOBS.map((spec) => (
         <Blob key={spec.id} spec={spec} reduced={reduced} isDark={isDark} />
       ))}
 
-      {/* Readability scrim — keeps cards and typography crisp over the aurora. */}
+      {/* Corona diagonal accent wash (volt top-left -> aqua bottom-right). */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', withAlpha(colors.paper, isDark ? 0.35 : 0.2)]}
+        colors={[
+          withAlpha(colors.brick, isDark ? 0.16 : 0.08),
+          'transparent',
+          withAlpha(accent.aqua, isDark ? 0.14 : 0.07),
+        ]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-      {/* Subtle bottom vignette — frames the aurora without muddying the top. */}
+
+      {/* Light readability scrim — preserves aurora vibrancy behind translucent glass cards. */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', isDark ? 'rgba(5,7,14,0.52)' : 'rgba(238,240,246,0.35)']}
-        start={{ x: 0.5, y: 0.4 }}
+        colors={['transparent', withAlpha(colors.paper, isDark ? 0.22 : 0.15)]}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Subtle bottom vignette — frames the aurora near the bottom nav. */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['transparent', isDark ? 'rgba(5,7,14,0.38)' : 'rgba(238,240,246,0.28)']}
+        start={{ x: 0.5, y: 0.55 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}
       />

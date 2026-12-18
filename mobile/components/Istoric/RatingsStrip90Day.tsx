@@ -20,6 +20,7 @@ import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { pluralRo } from '../../../src/react/lib/pluralRo';
 import { useCountUp } from '../../lib/useCountUp';
 import { Kicker } from '../pulse/Kicker';
+import { PulseCard } from '../pulse/PulseCard';
 import { dark, accent } from '../../lib/tokens';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
@@ -132,7 +133,7 @@ export function RatingsStrip90Day() {
         accessibilityLabel={t('istoric.ratingsStrip.ariaLabel')}
         style={{ marginBottom: 16 }}
       >
-        <View testID="ratings-empty" style={cardStyle}>
+        <PulseCard testID="ratings-empty" style={{ padding: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
             <Kicker color={accent.aqua}>{t('istoric.ratingsStrip.heading')}</Kicker>
             <Text className="font-mono" style={{ fontSize: 10, color: dark.ink3 }}>
@@ -145,7 +146,7 @@ export function RatingsStrip90Day() {
           <Text style={{ fontSize: 12.5, color: dark.ink2, marginTop: 4, lineHeight: 18 }}>
             {t('istoric.ratingsStrip.emptyHint')}
           </Text>
-        </View>
+        </PulseCard>
       </View>
     );
   }
@@ -156,7 +157,7 @@ export function RatingsStrip90Day() {
       accessibilityLabel={t('istoric.ratingsStrip.ariaLabel')}
       style={{ marginBottom: 16 }}
     >
-      <View style={cardStyle}>
+      <PulseCard style={{ padding: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
           <Kicker color={accent.aqua}>{t('istoric.ratingsStrip.heading')}</Kicker>
           <Text className="font-mono" style={{ fontSize: 10, color: dark.ink3 }}>
@@ -221,15 +222,7 @@ export function RatingsStrip90Day() {
           <Text style={{ color: dark.ink2, fontWeight: '700' }}>{formatSessionsCount(counts.total)}</Text>{' '}
           {t('istoric.ratingsStrip.footerCountSuffix')}
         </Text>
-      </View>
+      </PulseCard>
     </View>
   );
 }
-
-const cardStyle = {
-  backgroundColor: dark.paper2,
-  borderWidth: 1,
-  borderColor: dark.line,
-  borderRadius: 22,
-  padding: 18,
-} as const;

@@ -23,6 +23,7 @@ import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
 import { gotoPath } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
@@ -63,9 +64,9 @@ export default function Istoric() {
 
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-        <HistStat icon={Flame} color={accent.volt} value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
-        <HistStat icon={History} color={accent.aqua} value={stats.totalSessions} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
-        <HistStat icon={Trophy} color={accent.ember} value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
+        <HistStat icon={Flame} color={accent.volt} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
+        <HistStat icon={History} color={accent.aqua} glow="aqua" value={stats.totalSessions} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
+        <HistStat icon={Trophy} color={accent.ember} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
       </View>
 
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
@@ -174,6 +175,7 @@ export default function Istoric() {
 function HistStat({
   icon: Icon,
   color,
+  glow,
   value,
   label,
   testId,
@@ -181,6 +183,7 @@ function HistStat({
 }: {
   icon: LucideIcon;
   color: string;
+  glow: PulseGlowVariant;
   value: number;
   label: string;
   testId: string;
@@ -188,25 +191,21 @@ function HistStat({
 }) {
   const display = useCountUp(value);
   return (
-    <Animated.View
-      entering={FadeInUp.duration(440).delay(delayMs)}
-      style={{
-        flex: 1,
-        backgroundColor: dark.paper2,
-        borderWidth: 1,
-        borderColor: dark.line,
-        borderRadius: 22,
-        paddingHorizontal: 8,
-        paddingVertical: 16,
-        alignItems: 'center',
-        overflow: 'hidden',
-      }}
-    >
-      <Icon size={18} color={color} />
-      <Text testID={testId} className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginTop: 6 }}>
-        {display}
-      </Text>
-      <Text style={{ fontSize: 11, color: dark.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+    <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
+      <PulseCard
+        glow={glow}
+        style={{
+          paddingHorizontal: 8,
+          paddingVertical: 16,
+          alignItems: 'center',
+        }}
+      >
+        <Icon size={18} color={color} />
+        <Text testID={testId} className="font-display" style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginTop: 6 }}>
+          {display}
+        </Text>
+        <Text style={{ fontSize: 11, color: dark.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+      </PulseCard>
     </Animated.View>
   );
 }

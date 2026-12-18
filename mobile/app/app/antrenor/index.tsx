@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { Zap } from 'lucide-react-native';
+import { Zap, ArrowRight } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore, getCurrentMode } from '../../../../src/react/stores/workoutStore';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
@@ -24,6 +24,7 @@ import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
+import { getTodayReadiness } from '../../../../src/engine/readiness.js';
 import { t } from '../../../../src/i18n/index.js';
 import { goto } from '../../../lib/nav';
 import { accent, dark, status } from '../../../lib/tokens';
@@ -40,6 +41,8 @@ import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
 import { Calendar7Day } from '../../../components/Calendar7Day';
 import { ReadinessOrb } from '../../../components/pulse/ReadinessOrb';
 import { PulseCard } from '../../../components/pulse/PulseCard';
+import { PulseButton } from '../../../components/pulse/PulseButton';
+import { PulseMark } from '../../../components/pulse/PulseMark';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 
@@ -93,6 +96,7 @@ export default function Antrenor(): React.JSX.Element {
   }, [scheduleDays, scheduleEditMode]);
 
   const readiness = coach?.readiness ?? null;
+  const energyCheckDoneToday = getTodayReadiness() != null;
 
   const enterHeader = useEntrance(0);
   const enterHero = useEntrance(1);
@@ -150,14 +154,17 @@ export default function Antrenor(): React.JSX.Element {
           <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
             {t('tabs.antrenor.title')}
           </Text>
-          <Pressable
-            onPress={() => goto('cont')}
-            testID="antrenor-header-avatar"
-            accessibilityRole="button"
-            accessibilityLabel={t('tabs.cont.title')}
-          >
-            <UserAvatar avatarId={avatarId} initial="A" size={38} halo />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PulseMark size={34} animated={false} />
+            <Pressable
+              onPress={() => goto('cont')}
+              testID="antrenor-header-avatar"
+              accessibilityRole="button"
+              accessibilityLabel={t('tabs.cont.title')}
+            >
+              <UserAvatar avatarId={avatarId} initial="A" size={38} halo />
+            </Pressable>
+          </View>
         </View>
         <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
           {t('antrenor.subtitle')}
@@ -197,10 +204,10 @@ export default function Antrenor(): React.JSX.Element {
       <PatternsBanner banners={coach?.patternsBanner ?? []} />
       <AlertsBanner alerts={coach?.alerts ?? []} />
 
-      {/* Pulse readiness HERO — translucent glass card + tappable orb. */}
+      {/* Pulse readiness HERO — translucent glass card + aqua wash + tappable orb + energy-check CTA. */}
       <Animated.View entering={enterHero}>
         <PulseCard
-          glow
+          glow="aqua"
           testID="readiness-hero"
           style={{
             padding: 16,
@@ -262,6 +269,16 @@ export default function Antrenor(): React.JSX.Element {
               >
                 {t('antrenor.readinessEmpty')}
               </Text>
+            )}
+            {!energyCheckDoneToday && (
+              <PulseButton
+                compact
+                testID="readiness-energy-check-cta"
+                label={t('antrenor.energyCheckCta')}
+                onPress={() => goto('energy-check')}
+                trailingIcon={<ArrowRight size={14} color={dark.onAccent} />}
+                style={{ marginTop: 12 }}
+              />
             )}
           </View>
         </PulseCard>

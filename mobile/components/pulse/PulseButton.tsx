@@ -29,6 +29,8 @@ interface PulseButtonProps {
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   shine?: boolean;
+  /** Compact size for secondary/inline CTAs (e.g. readiness hero). */
+  compact?: boolean;
 }
 
 export function PulseButton({
@@ -41,6 +43,7 @@ export function PulseButton({
   accessibilityLabel,
   style,
   shine = true,
+  compact = false,
 }: PulseButtonProps) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -78,62 +81,70 @@ export function PulseButton({
       }}
       style={[
         {
-          borderRadius: 16,
-          overflow: 'hidden',
+          borderRadius: 999,
           opacity: disabled ? 0.5 : 1,
           shadowColor: colors.brick,
           shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.32,
-          shadowRadius: 14,
+          shadowOpacity: 0.38,
+          shadowRadius: 18,
           elevation: 6,
         },
         style,
       ]}
     >
-      <LinearGradient
-        colors={[colors.brick, colors.accent.aqua]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          minHeight: 52,
-          paddingHorizontal: 20,
-          paddingVertical: 14,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 10,
-        }}
-      >
-        {shine && !reduced && !disabled && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                position: 'absolute',
-                top: -10,
-                bottom: -10,
-                width: 72,
-              },
-              shineStyle,
-            ]}
-          >
-            <LinearGradient
-              colors={['transparent', 'rgba(255,255,255,0.34)', 'transparent']}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={StyleSheet.absoluteFill}
-            />
-          </Animated.View>
-        )}
-        {icon}
-        <Text
-          className="font-display font-bold"
-          style={{ fontSize: 16, color: colors.onAccent, letterSpacing: 0.2 }}
+      <View style={{ borderRadius: 999, overflow: 'hidden' }}>
+        <LinearGradient
+          colors={[colors.brick, colors.accent.aqua]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            minHeight: compact ? 40 : 50,
+            paddingHorizontal: compact ? 14 : 22,
+            paddingVertical: compact ? 9 : 13,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: compact ? 6 : 10,
+          }}
         >
-          {label}
-        </Text>
-        {trailingIcon}
-      </LinearGradient>
+          {shine && !reduced && !disabled && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: 'absolute',
+                  top: -10,
+                  bottom: -10,
+                  left: 0,
+                  width: 72,
+                },
+                shineStyle,
+              ]}
+            >
+              <LinearGradient
+                colors={['transparent', 'rgba(255,255,255,0.34)', 'transparent']}
+                start={{ x: 0, y: 0.5 }}
+                end={{ x: 1, y: 0.5 }}
+                style={StyleSheet.absoluteFill}
+              />
+            </Animated.View>
+          )}
+          {icon}
+          <Text
+            className="font-display font-bold"
+            style={{
+              fontSize: compact ? 13 : 15,
+              color: colors.onAccent,
+              letterSpacing: 0.2,
+              flexShrink: 1,
+              textAlign: 'center',
+            }}
+          >
+            {label}
+          </Text>
+          {trailingIcon}
+        </LinearGradient>
+      </View>
     </PressScale>
   );
 }

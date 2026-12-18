@@ -92,7 +92,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
         className="uppercase font-semibold text-ink2"
         style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
       >
-        {t('obiectiv.heading')}
+        {t('obiectiv.goalTypeHeading')}
       </Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {OPTIONS.map((opt) => {

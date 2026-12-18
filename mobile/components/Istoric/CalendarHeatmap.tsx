@@ -27,6 +27,7 @@ import {
 } from '../../../src/react/lib/useSessionsByDate';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
+import { PulseCard } from '../pulse/PulseCard';
 import { dark, accent } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
@@ -133,15 +134,10 @@ export function CalendarHeatmap() {
   const monthLabel = monthFull(calM);
 
   return (
-    <View
+    <PulseCard
       testID="calendar-heatmap"
       accessibilityLabel={t('calendar.heatmap.ariaLabel')}
-      className="pulse-card"
       style={{
-        backgroundColor: dark.paper2,
-        borderWidth: 1,
-        borderColor: dark.line,
-        borderRadius: 22,
         padding: 16,
         marginBottom: 16,
       }}
@@ -287,7 +283,7 @@ export function CalendarHeatmap() {
                   >
                     {cell.day}
                   </Text>
-                  {(dotColor || hasAerobic) && (
+                  {(dotColor || hasAerobic) ? (
                     <View
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3 }}
                       accessibilityElementsHidden
@@ -296,10 +292,22 @@ export function CalendarHeatmap() {
                         <View testID={`cal-dot-${cell.day}`} style={glowDot(dotColor)} />
                       )}
                       {hasAerobic && (
-                        <View testID={`cal-aerobic-${cell.day}`} style={glowDot(accent.aqua, true)} />
+                        <View testID={`cal-aerobic-${cell.day}`} style={glowDot(accent.violet, true)} />
                       )}
                     </View>
-                  )}
+                  ) : !isFuture ? (
+                    <View
+                      accessibilityElementsHidden
+                      style={{
+                        width: 5,
+                        height: 5,
+                        borderRadius: 2.5,
+                        marginTop: 3,
+                        borderWidth: 1,
+                        borderColor: dark.lineStrong,
+                      }}
+                    />
+                  ) : null}
                 </View>
               );
             })}
@@ -336,7 +344,7 @@ export function CalendarHeatmap() {
         <LegendItem testID="cal-legend-aerobic" color={accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={dark.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={dark.lineStrong} />
       </View>
-    </View>
+    </PulseCard>
   );
 }
 
@@ -364,7 +372,7 @@ function LegendItem({
           borderRadius: round ? 5 : 3,
           backgroundColor: hollow ? 'transparent' : color,
           borderWidth: hollow ? 1.5 : borderColor ? 1 : 0,
-          borderColor: hollow ? accent.aqua : borderColor ?? 'transparent',
+          borderColor: hollow ? color : borderColor ?? 'transparent',
           shadowColor: color,
           shadowOpacity: borderColor ? 0 : 0.6,
           shadowRadius: 3,

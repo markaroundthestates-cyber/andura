@@ -11,6 +11,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { Dumbbell, Activity, CalendarDays, User } from 'lucide-react-native';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import { useTheme } from '../lib/theme';
+import { withAlpha } from '../lib/tokens';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { t } from '../../src/i18n/index.js';
 
@@ -36,18 +37,19 @@ export function BottomNav() {
   const activeIdx = Math.max(0, TABS.findIndex((x) => isActive(x.id)));
 
   const pillX = useSharedValue(0);
-  const tabWidth = barWidth > 0 ? (barWidth - 24) / TABS.length : 0;
-  const pillW = compact ? 36 : 48;
+  const tabWidth = barWidth > 0 ? (barWidth - 16) / TABS.length : 0;
+  const tileW = tabWidth > 0 ? Math.min(compact ? 64 : 84, tabWidth - 6) : 0;
+  const barW = compact ? 32 : 44;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
-    const target = 12 + activeIdx * tabWidth + (tabWidth - pillW) / 2;
+    const target = 8 + activeIdx * tabWidth + (tabWidth - tileW) / 2;
     pillX.value = reduced
       ? target
       : withSpring(target, { damping: 20, stiffness: 260, mass: 0.7 });
-  }, [activeIdx, tabWidth, pillW, reduced, pillX]);
+  }, [activeIdx, tabWidth, tileW, reduced, pillX]);
 
-  const pillStyle = useAnimatedStyle(() => ({
+  const tileStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.value }],
     opacity: tabWidth > 0 ? 1 : 0,
   }));
@@ -56,8 +58,9 @@ export function BottomNav() {
     const w = e.nativeEvent.layout.width;
     if (w > 0 && Math.abs(w - barWidth) > 1) {
       setBarWidth(w);
-      const tw = (w - 24) / TABS.length;
-      pillX.value = 12 + activeIdx * tw + (tw - pillW) / 2;
+      const tw = (w - 16) / TABS.length;
+      const cw = Math.min(compact ? 64 : 84, tw - 6);
+      pillX.value = 8 + activeIdx * tw + (tw - cw) / 2;
     }
   }
 
@@ -66,7 +69,7 @@ export function BottomNav() {
       {/* Upward gradient bridge fade (PWA nav[data-nav-style]::before twin). */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', isDark ? 'rgba(9,11,19,0.86)' : 'rgba(238,240,246,0.9)']}
+        colors={['transparent', isDark ? 'rgba(9,11,19,0.88)' : 'rgba(238,240,246,0.92)']}
         style={{ position: 'absolute', left: 0, right: 0, top: -18, height: 18 }}
       />
       <View
@@ -75,49 +78,53 @@ export function BottomNav() {
         accessibilityLabel={t('nav.ariaLabel')}
         onLayout={handleLayout}
         style={{
-          height: compact ? 50 : 66,
-          paddingHorizontal: 12,
+          height: compact ? 52 : 66,
+          paddingHorizontal: 8,
           flexDirection: 'row',
           alignItems: 'center',
           borderTopWidth: 1,
           borderTopColor: colors.line,
-          backgroundColor: isDark ? 'rgba(13, 16, 28, 0.90)' : 'rgba(238, 240, 246, 0.94)',
+          backgroundColor: isDark ? 'rgba(11, 14, 24, 0.90)' : 'rgba(238, 240, 246, 0.94)',
         }}
       >
-        {/* 2px top accent hairline sliding with the active tab. */}
+        {/* Spring-animated borderless soft glow tile + centered 2px top accent bar (PWA 1:1). */}
         <Animated.View
           pointerEvents="none"
           style={[
             {
               position: 'absolute',
               top: 0,
+              bottom: 6,
               left: 0,
-              width: pillW,
+              width: tileW,
+              alignItems: 'center',
+            },
+            tileStyle,
+          ]}
+        >
+          <View
+            style={{
+              width: barW,
               height: 2,
               borderRadius: 2,
               backgroundColor: colors.brick,
-            },
-            pillStyle,
-          ]}
-        />
-        {/* Spring-animated sliding glow pill behind the active tab icon. */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              top: compact ? 9 : 10,
-              left: 0,
-              width: pillW,
-              height: compact ? 32 : 30,
-              borderRadius: 12,
-              backgroundColor: colors.mix.brick16,
-              borderWidth: 1,
-              borderColor: colors.mix.brick55,
-            },
-            pillStyle,
-          ]}
-        />
+            }}
+          />
+          <LinearGradient
+            colors={[
+              withAlpha(colors.brick, isDark ? 0.22 : 0.16),
+              withAlpha(colors.brick, isDark ? 0.04 : 0.02),
+            ]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={{
+              marginTop: 4,
+              width: '100%',
+              flex: 1,
+              borderRadius: 14,
+            }}
+          />
+        </Animated.View>
 
         {TABS.map(({ id, Icon }) => {
           const active = isActive(id);
