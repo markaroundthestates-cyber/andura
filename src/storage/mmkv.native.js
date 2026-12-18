@@ -27,39 +27,50 @@ function makeSqliteStore() {
   const exec = (sql, params) =>
     typeof db.executeSync === 'function' ? db.executeSync(sql, params) : db.execute(sql, params);
   exec('CREATE TABLE IF NOT EXISTS kv (id TEXT PRIMARY KEY, doc TEXT NOT NULL)');
-  // Read-through cache (hits AND misses). On web localStorage.getItem is nearly
-  // free; here every read is a SQLite query, and engine hot loops read the same
-  // keys tens of thousands of times per plan (isEnabled -> `_devFlags`), which
-  // froze the JS thread ~20 s on cold start (A13, 2026-12-18). This object is the
-  // only writer of the keyspace, so the cache stays coherent; a failed write
-  // throws before the cache is touched.
-  const cache = new Map();
-  const getString = (k) => {
-    const key = String(k);
-    if (cache.has(key)) return cache.get(key);
-    const { rows } = exec('SELECT doc FROM kv WHERE id = ?', [key]);
-    const v = rows && rows.length > 0 ? String(rows[0].doc) : undefined;
-    cache.set(key, v);
-    return v;
-  };
+  // Bulk preload the entire Tier-0 keyspace in ONE SQLite query at startup and
+  // keep an exact in-memory mirror + cached key list. Engine hot paths
+  // (`isEnabled` -> `_devFlags` 88k+/boot, `planFingerprint` -> `localStorage.length`
+  // + `localStorage.key(i)` O(N^2)) previously issued hundreds of full-table
+  // `SELECT id FROM kv` queries per screen, freezing Galaxy A13 for 16-25s.
+  // Because this singleton is the sole writer to `andura_tier0_kv.db`, `data`
+  // and `keysCache` remain 100% coherent; failed SQLite writes throw before
+  // mutating RAM.
+  const data = new Map();
+  const initial = exec('SELECT id, doc FROM kv');
+  for (const row of initial?.rows ?? []) {
+    if (row && row.id !== undefined && row.doc !== undefined) {
+      data.set(String(row.id), String(row.doc));
+    }
+  }
+  let keysCache = null;
+
+  const getString = (k) => data.get(String(k));
   return {
     getString,
     set: (k, v) => {
-      exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [String(k), String(v)]);
-      cache.set(String(k), String(v));
+      const key = String(k);
+      const val = String(v);
+      exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [key, val]);
+      const had = data.has(key);
+      data.set(key, val);
+      if (!had) keysCache = null;
     },
     delete: (k) => {
-      exec('DELETE FROM kv WHERE id = ?', [String(k)]);
-      cache.set(String(k), undefined);
+      const key = String(k);
+      exec('DELETE FROM kv WHERE id = ?', [key]);
+      if (data.delete(key)) keysCache = null;
     },
-    contains: (k) => getString(k) !== undefined,
+    contains: (k) => data.has(String(k)),
     getAllKeys: () => {
-      const { rows } = exec('SELECT id FROM kv');
-      return (rows ?? []).map((r) => String(r.id));
+      if (keysCache === null) {
+        keysCache = Array.from(data.keys());
+      }
+      return keysCache.slice();
     },
     clearAll: () => {
       exec('DELETE FROM kv');
-      cache.clear();
+      data.clear();
+      keysCache = [];
     },
   };
 }
