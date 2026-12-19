@@ -19,12 +19,21 @@ jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: (fn: (r: unknown) => void) => { mockResponseListener = fn; return { remove() {} }; },
   getLastNotificationResponseAsync: async () => null,
   addPushTokenListener: () => ({ remove() {} }),
+  unregisterForNotificationsAsync: (...a: unknown[]) => mockUnregister(...a),
 }));
+const mockUnregister = jest.fn(async (..._a: unknown[]) => {});
 
 import { enableNativePush, disableNativePush, installNativePush } from '../nativePush';
 import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 
 const fetchMock = jest.fn(async () => ({ ok: true }));
+const dispatch = (type: string): void => {
+  (globalThis as unknown as { dispatchEvent: (e: { type: string }) => void }).dispatchEvent({ type });
+};
+const flush = async (): Promise<void> => {
+  await new Promise((r) => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
+};
 
 beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'android');
@@ -87,14 +96,41 @@ describe('installNativePush', () => {
   });
 
   it('registers again after a cloud sync (a fresh sign-in has no account at boot)', async () => {
+    mockUserPath.value = 'users/u2';
     useSettingsStore.setState({ notificationsEnabled: true } as never);
     (globalThis as unknown as { dispatchEvent: (e: { type: string }) => void }).dispatchEvent({ type: 'andura:synced' });
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://rtdb.example/users/u1/fcmTokens/fcm-token-1.json?auth=id-token',
+      'https://rtdb.example/users/u2/fcmTokens/fcm-token-1.json?auth=id-token',
       expect.objectContaining({ method: 'PUT' }),
     );
+  });
+
+  it('the same token for the same account is not PUT again on every sync', async () => {
+    mockUserPath.value = 'users/u2'; // registered by the previous test
+    useSettingsStore.setState({ notificationsEnabled: true } as never);
+    dispatch('andura:synced');
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sign-out retires the device token (old account stops getting reminders), next sync registers anew', async () => {
+    mockUserPath.value = 'users/u2';
+    useSettingsStore.setState({ notificationsEnabled: true } as never);
+    dispatch('andura:signedout');
+    expect(mockUnregister).toHaveBeenCalledTimes(1);
+    dispatch('andura:synced');
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tap only opens a tab root, never a screen that acts on mount', () => {
+    mockPush.mockClear();
+    mockResponseListener?.({ notification: { request: { content: { data: { link: '/app/antrenor/workout' } } } } });
+    mockResponseListener?.({ notification: { request: { content: { data: { link: '/app/progres' } } } } });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith('/app/progres');
   });
 
   it('notifications switched off → a sync writes nothing', async () => {

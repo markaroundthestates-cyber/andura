@@ -14,6 +14,10 @@ import { ensureRestNotifPermission } from './restNotification';
 
 export type NativePushResult = 'granted' | 'denied' | 'unsupported' | 'no-account' | 'error';
 
+// "<userPath>|<token>" this process already registered: a sync every ~45 s must not
+// re-PUT the same token.
+let _registered: string | null = null;
+
 async function writeToken(userPath: string, token: string, method: 'PUT' | 'DELETE'): Promise<boolean> {
   const idToken = await getIdToken().catch(() => null);
   const url = `${FIREBASE_URL}/${userPath}/fcmTokens/${encodeURIComponent(token)}.json`
@@ -51,6 +55,7 @@ export async function enableNativePush(): Promise<NativePushResult> {
 /** Remove this device's token from the signed-in account (switch off / sign out). */
 export async function disableNativePush(): Promise<void> {
   if (Platform.OS !== 'android') return;
+  _registered = null; // switched back on later (even from another device's sync) → PUT again
   try {
     const userPath = getUserPath();
     const token = await deviceToken();
@@ -61,6 +66,9 @@ export async function disableNativePush(): Promise<void> {
 }
 
 let _installed = false;
+// A notification may only open a tab root (the server sends /app/antrenor); never a
+// screen that acts on mount, like the workout (it starts a session).
+const SAFE_LINK = /^\/app\/(antrenor|progres|istoric|cont)\/?$/;
 
 /** While notifications are on (and permitted), make sure this device's token is on the account. */
 async function registerIfEnabled(): Promise<void> {
@@ -69,8 +77,10 @@ async function registerIfEnabled(): Promise<void> {
     const userPath = getUserPath();
     if (!userPath || !(await Notifications.getPermissionsAsync()).granted) return;
     const token = await deviceToken();
-    if (token) await writeToken(userPath, token, 'PUT');
-    else console.warn('[push] no device token');
+    if (!token) { console.warn('[push] no device token'); return; }
+    const key = `${userPath}|${token}`;
+    if (key === _registered) return;
+    if (await writeToken(userPath, token, 'PUT')) _registered = key;
   } catch (e) {
     // the next boot / sync retries
     console.warn('[push] registration failed:', String(e));
@@ -88,7 +98,7 @@ export function installNativePush(): void {
   _installed = true;
   const linkOf = (r: Notifications.NotificationResponse | null): string | null => {
     const link = r?.notification?.request?.content?.data?.link;
-    return typeof link === 'string' && link.startsWith('/app/') ? link : null;
+    return typeof link === 'string' && SAFE_LINK.test(link) ? link : null;
   };
   try {
     Notifications.addNotificationResponseReceivedListener((r) => {
@@ -102,7 +112,7 @@ export function installNativePush(): void {
     Notifications.addPushTokenListener(({ data }) => {
       const userPath = getUserPath();
       if (useSettingsStore.getState().notificationsEnabled && userPath && typeof data === 'string' && data) {
-        void writeToken(userPath, data, 'PUT').catch(() => false);
+        void writeToken(userPath, data, 'PUT').then((ok) => { if (ok) _registered = `${userPath}|${data}`; }).catch(() => false);
       }
     });
   } catch {
@@ -111,5 +121,13 @@ export function installNativePush(): void {
   void registerIfEnabled();
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('andura:synced', () => { void registerIfEnabled(); });
+    // Every sign-out path (menu, forced, restore, delete): retire this device's token so
+    // the old account's reminders stop even if its DELETE never reached the server
+    // (offline, or a registration still in flight); the server prunes the dead entry
+    // and the next sign-in gets a fresh token.
+    window.addEventListener('andura:signedout', () => {
+      _registered = null;
+      void Notifications.unregisterForNotificationsAsync().catch(() => {});
+    });
   }
 }
