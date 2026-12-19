@@ -499,6 +499,9 @@ function WorkoutScreen(): React.JSX.Element {
       }
     };
     const interval = setInterval(tick, 1000);
+    // A rest already over (restSec 0, or expired while the app was away) resolves
+    // now instead of a second later.
+    tick();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') tick();
     });
@@ -631,7 +634,9 @@ function WorkoutScreen(): React.JSX.Element {
 
   function enterRest(sec: number, pendingAdvance: boolean): void {
     pendingAdvanceRef.current = pendingAdvance;
-    const safeSec = Math.max(1, sec || 60);
+    // restSec 0 = no rest (web parity): the rest ends as it starts and the tick
+    // advances at once. Only a missing value falls back to 60 s.
+    const safeSec = Number.isFinite(sec) ? Math.max(0, sec) : 60;
     setRestCountdown(safeSec);
     setRestInitialSec(safeSec);
     setRestState({

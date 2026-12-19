@@ -209,6 +209,46 @@ describe('Workout — rest + transition across remounts / app kill', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/app/antrenor/post-rpe'));
   });
 
+  it('restSec 0 skips the rest like the web: a mid-exercise set returns straight to logging', async () => {
+    const zero = EXERCISES.map((e) => ({ ...e, restSec: 0 }));
+    planSpy.mockResolvedValue({ ...PLAN, exercises: zero } as never);
+    const start = seedLiveSession({ phase: 'logging', exIdx: 1, history: { 0: [SET] } });
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: zero as never } });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    await act(async () => {});
+
+    const st = useWorkoutStore.getState();
+    expect(st.phase).toBe('logging');
+    expect(st.restEndsAt).toBeNull();
+    expect(st.history[1]).toHaveLength(1);
+    expect(screen.queryByTestId('rest-overlay')).toBeNull();
+    expect(scheduleRestEndNotification).not.toHaveBeenCalled();
+  });
+
+  it('restSec 0 on the last set of a lift goes straight to the next-lift reveal', async () => {
+    const zero = EXERCISES.map((e) => ({ ...e, restSec: 0 }));
+    planSpy.mockResolvedValue({ ...PLAN, exercises: zero } as never);
+    const start = seedLiveSession({ phase: 'logging', exIdx: 0, history: {} });
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: zero as never } });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    await act(async () => {});
+
+    expect(useWorkoutStore.getState().phase).toBe('transition');
+    expect(useWorkoutStore.getState().restEndsAt).toBeNull();
+  });
+
   it('logging a set schedules the OS rest alert; skipping the rest cancels it', async () => {
     seedLiveSession({ phase: 'logging', exIdx: 1, history: { 0: [SET] } });
     render(<Workout />);
