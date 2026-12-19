@@ -204,6 +204,25 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     expect(st.prHit).toBe(true);
     expect(st.prData).toMatchObject({ exercise: DISPLAY, kg: 60 });
   });
+
+  // Galaxy A13 (2026-12-19): every set re-parsed the whole stored log (0.23 MB on the
+  // founder's account) for the PR check and the engine signals. Unchanged log → no parse.
+  it('a set logged after the first never re-parses the unchanged stored log', async () => {
+    const old = Date.now() - 3 * 86_400_000;
+    seedPriorLogs([{ ex: ENGINE, w: 80, reps: '10', ts: old }, { ex: 'Leg Press', w: 120, reps: '12', ts: old - 1 }]);
+    // 3 sets: set 2 is a mid-exercise set (the engine-signals + in-session path runs).
+    planForCall = () => ({ ...PLAN, exercises: [{ ...PLAN.exercises[0]!, sets: 3 }] });
+    render(<Workout />);
+    await logOneSet('potrivit');
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    const raw = localStorage.getItem('logs');
+    const parse = jest.spyOn(JSON, 'parse');
+    await logOneSet('greu');
+    const logParses = parse.mock.calls.filter(([s]) => s === raw).length;
+    parse.mockRestore();
+    expect(useWorkoutStore.getState().history[0]).toHaveLength(2);
+    expect(logParses).toBe(0);
+  });
 });
 
 describe('Workout flow — cancel / pause / resume', () => {

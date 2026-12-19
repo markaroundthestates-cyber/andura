@@ -35,7 +35,7 @@ import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
 import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
-import { temperamentBias, temperamentBiasFromLogs, saveTemperament, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
+import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
 import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
@@ -838,6 +838,7 @@ export const DP = {
       (byEx[ex] ??= []).push(l);
     }
     const globalObs = [];
+    const learned = /** @type {Array<[string, {bias:number, n:number}]>} */ ([]); // one write after the loop (saveTemperaments)
     for (const ex of Object.keys(byEx)) {
       const rMin = this.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
       const demoKg = this._demonstratedWorkingW_e1rm(ex, rMin) || this._demonstratedWorkingW(ex, rMin);
@@ -846,13 +847,12 @@ export const DP = {
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)) // oldest-first
         .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
       const perEx = temperamentBiasFromLogs(sets);
-      if (perEx) saveTemperament(ex, perEx); // quota-guarded; never throws
+      if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);
     }
-    if (globalObs.length) {
-      const g = temperamentBiasFromLogs(globalObs);
-      if (g) saveTemperament(TEMPERAMENT_GLOBAL_KEY, g);
-    }
+    const g = globalObs.length ? temperamentBiasFromLogs(globalObs) : null;
+    if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
+    if (learned.length) saveTemperaments(learned); // quota-guarded; never throws
   },
 
   // ══ BUILD #2 — Kalman strength posterior demoW (F3 spec §2) ══════════════════

@@ -21,6 +21,7 @@ import {
   EQUIPMENT_OBS_KEY,
   learnUserLadderFromLogs,
   saveUserLadder,
+  saveLaddersFromLoads,
   learnedUserLadder,
   USER_LADDER_MIN_DISTINCT,
 } from '../dp/equipmentLadder.js';
@@ -444,5 +445,76 @@ describe('observeLoggedWeights — one write, same state as row by row', () => {
     expect(observeLoggedWeights([{ ex: 'Leg Press', w: 0 }, { ex: '', w: 10 }])).toEqual({ ok: true });
     expect(setSpy.mock.calls.filter(([k]) => k === EQUIPMENT_OBS_KEY)).toHaveLength(0);
     setSpy.mockRestore();
+  });
+});
+
+// Same Save (A13, 2026-12-19): the ladder learn wrote dp-equipment-ladder once per
+// exercise. The batch must leave exactly the state the per-exercise calls leave.
+describe('saveLaddersFromLoads — one write, same state as per exercise', () => {
+  beforeEach(() => localStorage.clear());
+
+  // The per-exercise path it replaces (persistSessionLogs before the batch).
+  function perExercise(loadsByEx, on) {
+    for (const [ex, loads] of Object.entries(loadsByEx)) {
+      let userLadderWritten = false;
+      if (on.user) userLadderWritten = saveUserLadder(ex, loads).learned;
+      if (on.legacy && !userLadderWritten) {
+        const step = learnedStepFromLogs(loads);
+        if (step > 0) saveLearnedStep(ex, step, new Set(loads).size);
+      }
+    }
+  }
+
+  function loadsByEx(seed) {
+    let x = seed;
+    const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+    const names = ['Leg Press', 'Lat Pulldown', 'DB Bench Press', 'Cable Fly', 'Leg Curl', 'Calf Raise', 'Hip Thrust'];
+    const out = {};
+    for (const ex of names) {
+      const n = Math.floor(rnd() * 14); // 0..13 rows: below and above both trust gates
+      const step = [1, 2.5, 5, 7][Math.floor(rnd() * 4)];
+      const base = 10 + Math.floor(rnd() * 8) * 5;
+      out[ex] = Array.from({ length: n }, () => (rnd() < 0.1 ? base + 3.3 : base + Math.floor(rnd() * 6) * step));
+    }
+    out['Same Weight'] = [50, 50, 50, 50];
+    return out;
+  }
+
+  const prior = { 'Leg Press': { step: 10, n: 2 }, 'Old Lift': { step: 2.5, n: 4, min: 10, max: 20, nDistinct: 5, modalGaps: 4 } };
+  const FLAGS = [
+    { user: true, legacy: true },
+    { user: true, legacy: false },
+    { user: false, legacy: true },
+  ];
+
+  it.each(FLAGS.flatMap((on) => [1, 7, 42, 1234].map((seed) => [seed, on])))('seed %i %o: batch == per exercise', (seed, on) => {
+    const data = loadsByEx(seed);
+    localStorage.setItem(EQUIPMENT_LADDER_KEY, JSON.stringify(prior));
+    perExercise(data, on);
+    const sequential = localStorage.getItem(EQUIPMENT_LADDER_KEY);
+    localStorage.setItem(EQUIPMENT_LADDER_KEY, JSON.stringify(prior));
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    expect(saveLaddersFromLoads(data, on)).toEqual({ ok: true });
+    const writes = setSpy.mock.calls.filter(([k]) => k === EQUIPMENT_LADDER_KEY).length;
+    setSpy.mockRestore();
+    expect(localStorage.getItem(EQUIPMENT_LADDER_KEY)).toBe(sequential);
+    expect(writes).toBe(sequential === JSON.stringify(prior) ? 0 : 1);
+  });
+
+  it('from an empty store, and nothing trusted → no write at all', () => {
+    const data = { 'Leg Press': [50, 55], 'Lat Pulldown': [40, 40, 40] };
+    perExercise(data, { user: true, legacy: true });
+    expect(localStorage.getItem(EQUIPMENT_LADDER_KEY)).toBeNull();
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    expect(saveLaddersFromLoads(data, { user: true, legacy: true })).toEqual({ ok: true });
+    expect(setSpy.mock.calls.filter(([k]) => k === EQUIPMENT_LADDER_KEY)).toHaveLength(0);
+    setSpy.mockRestore();
+
+    const learnable = { 'Leg Press': [40, 45, 50, 55], 'Cable Fly': [5, 10, 15, 20, 30] };
+    perExercise(learnable, { user: true, legacy: true });
+    const sequential = localStorage.getItem(EQUIPMENT_LADDER_KEY);
+    localStorage.clear();
+    saveLaddersFromLoads(learnable, { user: true, legacy: true });
+    expect(localStorage.getItem(EQUIPMENT_LADDER_KEY)).toBe(sequential);
   });
 });

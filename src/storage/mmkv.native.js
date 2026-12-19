@@ -55,6 +55,10 @@ function makeSqliteStore() {
     set: (k, v) => {
       const key = String(k);
       const val = String(v);
+      // The exact value is already committed (the mirror is exact): no SQLite write,
+      // as Web Storage's setItem returns early on an unchanged value. A boot pull
+      // rewrote ~1.2 MB of unchanged keys this way (logs, debug-recent, stores).
+      if (data.get(key) === val) return;
       exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [key, val]);
       const had = data.has(key);
       data.set(key, val);

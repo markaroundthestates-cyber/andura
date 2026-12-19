@@ -197,6 +197,34 @@ describe('workoutStore — rest-countdown persistence', () => {
     expect(s.pendingAdvance).toBe(true);
   });
 
+  // Each store write persists the whole store (sessionsHistory included, ~0.2 MB on
+  // the founder's account): entering/leaving a rest with the phase is ONE write, with
+  // the same state and the same persisted JSON as the two calls it replaces.
+  it.each([
+    [{ restEndsAt: 1_900_000_090_000, restInitialSec: 90, pendingAdvance: false }, 'rest'],
+    [{ restEndsAt: null, restInitialSec: 0, pendingAdvance: false }, 'logging'],
+    [{ restEndsAt: null, restInitialSec: 0, pendingAdvance: false }, 'transition'],
+  ] as const)('setRestState(%o + phase %s) == setRestState + setPhase, one persisted write', (rest, phase) => {
+    const start = (): void => {
+      useWorkoutStore.getState().reset();
+      useWorkoutStore.getState().startSession(1_900_000_000_000);
+      useWorkoutStore.getState().logSet(0, { kg: 80, reps: 8, rating: 'potrivit', timestamp: 1_900_000_030_000 });
+    };
+    start();
+    useWorkoutStore.getState().setRestState(rest);
+    useWorkoutStore.getState().setPhase(phase);
+    const twoCalls = localStorage.getItem('wv2-workout-store');
+    const twoState = JSON.stringify(useWorkoutStore.getState());
+    start();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    useWorkoutStore.getState().setRestState({ ...rest, phase });
+    const writes = setItem.mock.calls.filter(([k]) => k === 'wv2-workout-store').length;
+    setItem.mockRestore();
+    expect(localStorage.getItem('wv2-workout-store')).toBe(twoCalls);
+    expect(JSON.stringify(useWorkoutStore.getState())).toBe(twoState);
+    expect(writes).toBe(1);
+  });
+
   it('pauseSession captures the live rest state into the snapshot', () => {
     useWorkoutStore.getState().startSession(Date.now());
     const ends = Date.now() + 60_000;

@@ -9,14 +9,14 @@ import { archiveSession } from '../lib/dexieMigration';
 import { isEnabled } from '../../util/featureFlags.js';
 import { learnRecovery, saveRecoveryConstants, RECOVERY_CONSTANTS_KEY, bodyweightTrendRecoveryFactor } from '../../engine/muscleMap.js';
 import { resolveActivePhase } from '../lib/phaseResolution';
-import { learnedStepFromLogs, saveLearnedStep, observeLoggedWeights, saveUserLadder } from '../../engine/dp/equipmentLadder.js';
+import { observeLoggedWeights, saveLaddersFromLoads } from '../../engine/dp/equipmentLadder.js';
 import { learnVolumeLandmarks, saveLearnedVolume, LEARNED_VOLUME_KEY } from '../../engine/periodization/learnedVolume.js';
 import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../engine/dp/fatigueCurve.js';
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
-import { markTombstone } from '../../util/tombstones.js';
+import { markTombstones } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
@@ -237,26 +237,19 @@ export function persistSessionLogs(
         if (typeof l.ex !== 'string' || !l.ex || !(Number(l.w) > 0)) continue;
         (loadsByEx[l.ex] ??= []).push(Number(l.w));
       }
-      for (const [ex, loads] of Object.entries(loadsByEx)) {
-        // Per-user STATION LADDER (founder goal 2026-06-12, flag dp_user_ladder_v1):
-        // learn THIS user's real rungs (step + observed range) from their distinct
-        // logged loads on THIS station, responsive after ~3 distinct logs, so the
-        // rec snaps to THEIR gym — never the founder's hard-coded stacks. Writes the
-        // range fields into the SAME synced dp-equipment-ladder record. When ON this
-        // SUPERSEDES the strict modal-step-only write below (it records {step,range}).
-        // OFF → only the legacy step-only write runs → byte-identical.
-        let userLadderWritten = false;
-        if (isEnabled('dp_user_ladder_v1')) {
-          userLadderWritten = saveUserLadder(ex, loads).learned;
-        }
-        // Legacy modal-step-only learn (dp_learned_ladder_v1) — only refines the step
-        // granularity. Skip when the user-ladder write already recorded this record
-        // (it carries the step too) to avoid clobbering the range fields.
-        if (isEnabled('dp_learned_ladder_v1') && !userLadderWritten) {
-          const step = learnedStepFromLogs(loads);
-          if (step > 0) saveLearnedStep(ex, step, new Set(loads).size);
-        }
-      }
+      // Per-user STATION LADDER (founder goal 2026-06-12, flag dp_user_ladder_v1):
+      // learn THIS user's real rungs (step + observed range) from their distinct
+      // logged loads on THIS station, responsive after ~3 distinct logs, so the
+      // rec snaps to THEIR gym — never the founder's hard-coded stacks. Writes the
+      // range fields into the SAME synced dp-equipment-ladder record. When ON this
+      // SUPERSEDES the strict modal-step-only write (it records {step,range}).
+      // Legacy modal-step-only learn (dp_learned_ladder_v1) — only refines the step
+      // granularity, skipped where the user ladder recorded the exercise (never
+      // clobbers the range fields). One read + one write for every exercise.
+      saveLaddersFromLoads(loadsByEx, {
+        user: isEnabled('dp_user_ladder_v1'),
+        legacy: isEnabled('dp_learned_ladder_v1'),
+      });
     }
     // Gym-log arc 2026-06-11 — equipment-ladder TEMPLATE observations (flag
     // dp_equipment_ladder_v1). Every logged weight feeds the per-exercise
@@ -395,7 +388,8 @@ export function purgeDeletedSessionLogs(
       // Tombstone every removed row (Codex audit 12-15, sync #7): when the session's
       // cloud push landed but the flat one did not, the summary was gone everywhere and
       // the cloud's `logs` brought the rows back — the engine learned a deleted workout.
-      for (const l of logs) if (setTimestamps.has(l.ts) || l.session === ts) markTombstone(l.ts, 'logs');
+      // One tombstone write for the whole session (was one per removed row).
+      markTombstones(logs.filter((l) => setTimestamps.has(l.ts) || l.session === ts).map((l) => l.ts), 'logs');
       DB.set('logs', surviving);
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR

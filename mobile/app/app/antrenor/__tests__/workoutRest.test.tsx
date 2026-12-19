@@ -270,4 +270,32 @@ describe('Workout — rest + transition across remounts / app kill', () => {
     expect(useWorkoutStore.getState().phase).toBe('logging');
     expect(useWorkoutStore.getState().restEndsAt).toBeNull();
   });
+
+  // Every store write persists the whole store (~0.2 MB with the founder's history):
+  // the rest and its phase go in ONE write each way — never a persisted 'rest' without
+  // its end time, or an end time while still 'logging'.
+  it('entering and leaving a rest persist the rest and the phase together', async () => {
+    seedLiveSession({ phase: 'logging', exIdx: 1, history: { 0: [SET] } });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    const persisted: Array<{ phase: string; restEndsAt: number | null }> = [];
+    const real = localStorage.setItem.bind(localStorage);
+    const spy = jest.spyOn(localStorage, 'setItem').mockImplementation((k: string, v: string) => {
+      if (k === 'wv2-workout-store') persisted.push(JSON.parse(v).state);
+      real(k, v);
+    });
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    expect(useWorkoutStore.getState().phase).toBe('rest');
+    const beforeSkip = persisted.length;
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    spy.mockRestore();
+    expect(persisted.length - beforeSkip).toBe(1);
+    expect(persisted.at(-1)).toMatchObject({ phase: 'logging', restEndsAt: null });
+    expect(persisted.some((s) => s.phase === 'rest')).toBe(true);
+    for (const s of persisted) expect(s.phase === 'rest').toBe(s.restEndsAt != null);
+  });
 });

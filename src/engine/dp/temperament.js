@@ -165,6 +165,30 @@ export function saveTemperament(key, state) {
 }
 
 /**
+ * saveTemperament over many keys with ONE read and ONE write: the stored JSON equals
+ * the key-by-key calls in the same order (an invalid entry is skipped, as there). The
+ * per-session learn saved each lift on its own — 37 dp-temperament writes plus 37
+ * LWW stamps per Save on the founder's account (Galaxy A13, 2026-12-19). DP.learnTemperament
+ * now saves after its loop; the reads are the same, since a lift's demoKg reads only ITS
+ * OWN bias (or the global one) through e1RMForSet, and both are saved after being read.
+ * @param {ReadonlyArray<[string, {bias:number, n:number}]>} entries
+ * @returns {{ok:boolean, error?:string}}
+ */
+export function saveTemperaments(entries) {
+  const all = _getAll();
+  let changed = false;
+  for (const [key, state] of entries) {
+    if (typeof key !== 'string' || !key) continue;
+    if (!state || !Number.isFinite(state.bias)) continue;
+    all[key] = { bias: clampBias(state.bias), n: Number(state.n) || 0 };
+    changed = true;
+  }
+  if (!changed) return { ok: true };
+  const res = DB.set(TEMPERAMENT_KEY, all);
+  return res && res.ok === false ? res : { ok: true };
+}
+
+/**
  * The trusted RIR bias for an exercise: the per-exercise entry when it has enough
  * of its own history, else the GLOBAL entry, else 0 (neutral → byte-identical to
  * the global RATING_TO_RIR). Reads the synced cache.

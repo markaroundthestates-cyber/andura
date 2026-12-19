@@ -76,6 +76,33 @@ export function markTombstone(entryId, key, opts = {}) {
 }
 
 /**
+ * markTombstone for many ids with ONE read and ONE write: the stored map equals the
+ * one-by-one calls (same skips, each entry stamped at its own Date.now()). Deleting a
+ * session tombstoned its log rows one write each, the map re-read and rewritten per row.
+ *
+ * @param {Iterable<string|number|null|undefined>} entryIds
+ * @param {string} key
+ * @param {{ source?: 'local'|'firebase', storage?: Storage, now?: number }} [opts]
+ */
+export function markTombstones(entryIds, key, opts = {}) {
+  const s = _resolve(opts.storage);
+  if (!s) return;
+  const map = getTombstones(s);
+  let changed = false;
+  for (const entryId of entryIds) {
+    if (entryId == null || entryId === '') continue;
+    map[String(entryId)] = {
+      deletedAt: typeof opts.now === 'number' ? opts.now : Date.now(),
+      key: key || '',
+      source: opts.source || 'local',
+    };
+    changed = true;
+  }
+  if (!changed) return;
+  try { s.setItem(TOMBSTONES_KEY, JSON.stringify(map)); } catch {}
+}
+
+/**
  * Remove a tombstone (e.g. when the user explicitly recreates the entry).
  *
  * @param {string|number} entryId

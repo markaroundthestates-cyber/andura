@@ -1,8 +1,9 @@
 // Tombstone soft-delete tests — Memory Paradox hotfix (Batch B Task 2).
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   getTombstones,
   markTombstone,
+  markTombstones,
   removeTombstone,
   isTombstoned,
   applyTombstoneFilter,
@@ -197,5 +198,54 @@ describe('tombstones — GC', () => {
   it('returns 0 when nothing expired', () => {
     markTombstone(1, 'logs');
     expect(gcTombstones()).toBe(0);
+  });
+});
+
+// Deleting a session tombstoned its log rows one read + write of the whole map each.
+describe('markTombstones — one write, same map as one by one', () => {
+  function ids(seed) {
+    let x = seed;
+    const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+    const out = [];
+    for (let i = 0; i < 40; i++) out.push(1_766_000_000_000 + Math.floor(rnd() * 60) * 1000);
+    out.push(null, undefined, '', 'abc', 0, 7); // skipped, string and small-integer ids
+    return out;
+  }
+  const prior = { '1766000005000': { deletedAt: 1, key: 'logs', source: 'firebase' }, 'x': { deletedAt: 2, key: 'pr-records', source: 'local' } };
+
+  it.each([[1, null], [7, prior], [42, prior], [1234, '{oops']])('seed %i from %o: batch == one by one', (seed, start) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const reset = () => (start === null ? localStorage.removeItem('tombstones')
+        : localStorage.setItem('tombstones', typeof start === 'string' ? start : JSON.stringify(start)));
+      const list = ids(seed);
+      reset();
+      vi.setSystemTime(1_767_000_000_000);
+      for (const id of list) markTombstone(id, 'logs');
+      const sequential = localStorage.getItem('tombstones');
+      reset();
+      vi.setSystemTime(1_767_000_000_000);
+      const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+      markTombstones(list, 'logs');
+      const writes = setSpy.mock.calls.filter(([k]) => k === 'tombstones').length;
+      setSpy.mockRestore();
+      expect(localStorage.getItem('tombstones')).toBe(sequential);
+      expect(writes).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('options carry over, and nothing to mark → no write', () => {
+    markTombstone(5, 'logs', { source: 'firebase', now: 99 });
+    const one = localStorage.getItem('tombstones');
+    localStorage.clear();
+    markTombstones([5], 'logs', { source: 'firebase', now: 99 });
+    expect(localStorage.getItem('tombstones')).toBe(one);
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    markTombstones([null, ''], 'logs');
+    markTombstones([], 'logs');
+    expect(setSpy).not.toHaveBeenCalled();
+    setSpy.mockRestore();
   });
 });
