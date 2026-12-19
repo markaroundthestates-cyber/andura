@@ -225,6 +225,10 @@ export function SetLogInput({
 
   if (isMetricSet) {
     const askLabel = isCarryMetric ? t('setLog.askCarriedLabel') : t('setLog.askHeldLabel');
+    const secError =
+      !Number.isFinite(durationSec) || durationSec < 1 || durationSec > 3600
+        ? t('setLog.secondsError')
+        : null;
     if (mode === 'post-log') {
       return (
         <PulseCard testID="setlog-postlog" style={{ padding: 16, marginBottom: 10 }}>
@@ -311,6 +315,11 @@ export function SetLogInput({
             plusTestID="setlog-seconds-plus"
           />
         </View>
+        {secError && (
+          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: accent.emberRed }}>
+            {secError}
+          </Text>
+        )}
         {isTinta && (
           <PulseButton
             testID="setlog-tinta-log-btn"
