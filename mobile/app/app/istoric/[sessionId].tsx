@@ -11,7 +11,7 @@
 // §F-istoric-08 — Romanian no-diacritics weekday/month via the i18n bundle,
 // cross-screen consistency with the Istoric list.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -80,6 +80,10 @@ export default function IstoricDetail() {
   const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The confirm opens at the very bottom, under the tab bar: scroll it into view once
+  // it has been laid out (founder test 2026-12-19, Keep/Delete half hidden).
+  const scrollRef = useRef<ScrollView>(null);
+  const revealConfirm = useRef(false);
   const [editing, setEditing] = useState<{ exerciseId: string; setIdx: number } | null>(null);
   const [editKg, setEditKg] = useState<string>('');
   const [editReps, setEditReps] = useState<string>('');
@@ -148,6 +152,12 @@ export default function IstoricDetail() {
 
   return (
     <ScrollView
+      ref={scrollRef}
+      onContentSizeChange={() => {
+        if (!revealConfirm.current) return;
+        revealConfirm.current = false;
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }}
       testID="istoric-detail"
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 24 }}
@@ -436,7 +446,10 @@ export default function IstoricDetail() {
           <Pressable
             testID="istoric-detail-delete-cta"
             accessibilityRole="button"
-            onPress={() => setConfirmDelete(true)}
+            onPress={() => {
+              revealConfirm.current = true;
+              setConfirmDelete(true);
+            }}
             style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' }}
           >
             <Trash2 size={16} color={dark.brickDark} />
