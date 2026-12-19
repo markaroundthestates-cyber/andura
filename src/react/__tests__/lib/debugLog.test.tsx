@@ -14,7 +14,7 @@
 // (awaiting snapshot() after a tick) so the async put settles before assertions.
 
 import type { JSX } from 'react';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import {
   debugLog,
@@ -350,5 +350,41 @@ describe('debugLog — cross-device recent slice', () => {
     // snapshot merges local IDB + synced slice, deduped by id → still one row.
     const seen = await debugLog.snapshot();
     expect(seen).toHaveLength(1);
+  });
+});
+
+// 2026-12-19 (A13): each set scheduled the mirror (re-read 45 days of events, rewrite the
+// ~0.7 MB slice, re-upload every synced key). While a session is under way it now waits
+// and runs once when the session ends.
+describe('debugLog — mirror waits for the end of the session', () => {
+  function mirrorTimers(spy: { mock: { calls: unknown[][] } }): number {
+    return spy.mock.calls.filter((c) => c[1] === 8000).length;
+  }
+
+  it('no per-set mirror while the gate says a session is under way; one after release', async () => {
+    setCollectEnabled(true);
+    let inSession = true;
+    debugLog.setMirrorGate(() => inSession);
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    const S = 1783245600000;
+    debugLog.event('log', { kg: 80, reps: 8 }, undefined, S, 'Barbell Back Squat (High Bar)');
+    debugLog.event('log', { kg: 80, reps: 7 }, undefined, S, 'Barbell Back Squat (High Bar)');
+    expect(mirrorTimers(spy)).toBe(0);
+    inSession = false;
+    debugLog.releaseMirror();
+    expect(mirrorTimers(spy)).toBe(1);
+    debugLog.releaseMirror(); // nothing pending any more
+    expect(mirrorTimers(spy)).toBe(1);
+    spy.mockRestore();
+    await flush();
+  });
+
+  it('without a gate the mirror is scheduled per event as before', async () => {
+    setCollectEnabled(true);
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    debugLog.event('log', { kg: 80, reps: 8 }, undefined, 1783245600000, 'Barbell Back Squat (High Bar)');
+    expect(mirrorTimers(spy)).toBe(1);
+    spy.mockRestore();
+    await flush();
   });
 });

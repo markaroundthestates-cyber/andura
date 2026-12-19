@@ -44,6 +44,12 @@ import { isEnabled } from '../../util/featureFlags.js';
 const RECENT_SYNC_KEY = 'debug-recent';
 const MIRROR_DEBOUNCE_MS = 8000;
 let _mirrorTimer: ReturnType<typeof setTimeout> | null = null;
+// While a workout is under way the mirror waits and runs once when it ends: on the APK
+// each set used to re-read 45 days of events, rewrite this ~0.7 MB key and so re-upload
+// every synced key (~1 MB) about 8 s after the set (2026-12-19). Events still land in
+// the durable local store per set; only their cross-device copy moves to session end.
+let _mirrorGate: (() => boolean) | null = null;
+let _mirrorPending = false;
 
 export const FLAG_KEY = 'andura-debug';
 // D107 collection gate — durable semantic-event capture. Distinct from the
@@ -332,11 +338,27 @@ export async function mirrorRecent(): Promise<void> {
  *  after the last event (≈ end of a set/session), so we snapshot once, not per tap. */
 function scheduleMirror(): void {
   if (typeof setTimeout === 'undefined') return;
+  if (_mirrorGate?.()) {
+    _mirrorPending = true;
+    return;
+  }
   if (_mirrorTimer) clearTimeout(_mirrorTimer);
   _mirrorTimer = setTimeout(() => {
     _mirrorTimer = null;
     void mirrorRecent();
   }, MIRROR_DEBOUNCE_MS);
+}
+
+/** The boot installs "a session is under way" here; while it is true the mirror waits. */
+function setMirrorGate(gate: (() => boolean) | null): void {
+  _mirrorGate = gate;
+}
+
+/** The session ended (saved, paused or discarded): run the mirror it held back. */
+function releaseMirror(): void {
+  if (!_mirrorPending) return;
+  _mirrorPending = false;
+  scheduleMirror();
 }
 
 /** Test-only: cancel any pending debounced mirror so a real 8s timer never fires
@@ -347,6 +369,8 @@ export function __resetMirrorForTest(): void {
     clearTimeout(_mirrorTimer);
     _mirrorTimer = null;
   }
+  _mirrorGate = null;
+  _mirrorPending = false;
 }
 
 /** Export scope (Daniel 2026-06-11 "sa nu citesc 100 antrenamente pana la bug"):
@@ -403,6 +427,8 @@ export const debugLog = {
   snapshot,
   exportJson,
   mirrorRecent,
+  setMirrorGate,
+  releaseMirror,
   clear,
   isEnabled: isDebugEnabled,
   setEnabled: setDebugEnabled,
