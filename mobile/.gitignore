@@ -9,6 +9,8 @@ web-build/
 /ios/
 modules/*/android/build/
 .env
+# Firebase Android config (local only, like .env: the repo is public)
+google-services.json
 .env.*
 *.orig.*
 *.jks

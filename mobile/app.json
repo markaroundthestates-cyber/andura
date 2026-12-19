@@ -33,6 +33,7 @@
         "backgroundColor": "#090b13"
       },
       "package": "app.andura.mobile",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_NUTRITION",
