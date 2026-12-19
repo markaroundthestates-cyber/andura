@@ -89,10 +89,8 @@ import {
   getNextWeightGym,
 } from '../../../../src/config/weights.js';
 import { DB } from '../../../../src/db.js';
-import {
-  ENGINE_WORKOUT_TITLE_FALLBACK,
-  resolveIntensityFactors,
-} from '../../../../src/react/lib/scheduleAdapterAggregate';
+import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
+import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coachConfidence';
 import { whyForStatus, whyForStatusMetric } from '../../../../src/react/lib/whyReason';
@@ -115,12 +113,6 @@ const INACTIVITY_THRESHOLD_MIN = 7;
 const INACTIVITY_CHECK_INTERVAL_MS = 30_000;
 
 type SetRating = ExerciseHistoryEntry['rating'];
-
-function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
-  const n = Math.max(1, sets);
-  const last = shape.length - 1;
-  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
-}
 
 function routeToCoachHub(): void {
   const navFn = (router as unknown as { navigate?: (href: string) => void }).navigate;
@@ -261,35 +253,11 @@ function WorkoutScreen(): React.JSX.Element {
       ? 'minus'
       : sessionContext?.userIntensity ?? engineIntensityMod;
 
-  const { minus: minusFactor, plus: plusFactor } = resolveIntensityFactors(
-    energyAdjustment ?? null,
-    deloadPctDecrement,
-  );
-
-  const minusFlooredKg = (raw: number, ex: string = currentExercise.engineName ?? currentExercise.name): number => {
-    const scaled = roundToEquipmentWeight(raw * minusFactor, ex);
-    if (!isEnabled('deload_minus_history_floor_v1')) return scaled;
-    try {
-      const lastW = DP.getState(ex).lastW || 0;
-      if (!(lastW > 0)) return scaled;
-      const floorKg = Number(getPrevWeightGym(lastW, ex));
-      if (!Number.isFinite(floorKg) || floorKg <= 0) return scaled;
-      return Math.min(Math.max(scaled, floorKg), Math.max(raw, scaled));
-    } catch {
-      return scaled;
-    }
-  };
-
-  const targetKg = currentExercise.isBodyweight
-    ? currentExercise.targetKg
-    : intensityMod === 'minus'
-      ? minusFlooredKg(currentExercise.targetKg)
-      : intensityMod === 'plus'
-        ? roundToEquipmentWeight(
-            currentExercise.targetKg * plusFactor,
-            currentExercise.engineName ?? currentExercise.name,
-          )
-        : currentExercise.targetKg;
+  // The scale itself (engine magnitude, history floor, equipment snap) lives in
+  // lib/sessionLoad: the preview and the day sheet show the same kg.
+  const loadContext = { energyAdjustment: energyAdjustment ?? null, deloadPctDecrement };
+  const targetKg = scaledTargetKg(currentExercise, intensityMod, loadContext);
+  const warmupSteps = warmupUnderLoad(warmupSets, exercises?.[0], intensityMod, loadContext);
 
   const currentSetIdx = hasWorkout ? history[safeExIdx]?.length ?? 0 : 0;
 
@@ -1358,16 +1326,9 @@ function WorkoutScreen(): React.JSX.Element {
   })();
 
   const nextExerciseOpenKg = nextExercise
-    ? nextExercise.isBodyweight
-      ? nextExercise.targetKg
-      : intensityMod === 'minus'
-        ? minusFlooredKg(nextExercise.targetKg, nextExercise.engineName ?? nextExercise.name)
-        : intensityMod === 'plus'
-          ? roundToEquipmentWeight(
-              nextExercise.targetKg * plusFactor,
-              nextExercise.engineName ?? nextExercise.name,
-            )
-          : nextOpener?.kg ?? nextExercise.targetKg
+    ? intensityMod === 'normal'
+      ? nextOpener?.kg ?? nextExercise.targetKg
+      : scaledTargetKg(nextExercise, intensityMod, loadContext)
     : undefined;
   const nextExercisePerHand =
     !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
@@ -1400,7 +1361,7 @@ function WorkoutScreen(): React.JSX.Element {
     showLogZone &&
     safeExIdx === 0 &&
     (history[safeExIdx]?.length ?? 0) === 0 &&
-    warmupSets.length > 0 &&
+    warmupSteps.length > 0 &&
     sessionStart !== null;
   const warmupActive = warmupCardShown && !warmupResolved;
   const dockVisible = showLogZone && !overlayOpen && !warmupActive;
@@ -1442,7 +1403,7 @@ function WorkoutScreen(): React.JSX.Element {
           >
             {warmupCardShown && sessionStart !== null && (
               <WarmupRampCard
-                steps={warmupSets}
+                steps={warmupSteps}
                 sessionKey={sessionStart}
                 onResolved={() => setWarmupResolved(true)}
               />

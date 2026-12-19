@@ -1,0 +1,47 @@
+// The native preview lists the kg the native session asks for (src/react/lib/sessionLoad)
+// and the banner says what really happens to today's weights.
+import { render, screen } from '@testing-library/react-native';
+
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  usePathname: () => '/app/antrenor/workout-preview',
+  useLocalSearchParams: () => mockParams,
+  Redirect: () => null,
+}));
+
+import WorkoutPreview from '../workout-preview';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
+
+function plan(extra: Record<string, unknown> = {}): never {
+  return {
+    workoutTitle: 'Pull',
+    sessionType: 'PULL',
+    estimatedDuration: 45,
+    exerciseCount: 1,
+    volumeKg: 1800,
+    intensityMod: 'normal',
+    exercises: [
+      { id: 'ex-1', name: 'Tractiuni', engineName: 'Wide-Grip Lat Pulldown', sets: 3, targetKg: 60, targetReps: 10, restSec: 90 },
+    ],
+    ...extra,
+  } as never;
+}
+
+async function show(params: Record<string, string>, extra?: Record<string, unknown>): Promise<boolean> {
+  mockParams = params;
+  jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue(plan(extra));
+  render(<WorkoutPreview />);
+  await screen.findByText(/45 min/);
+  return screen.queryAllByText(/60 kg/).length > 0;
+}
+
+it('deload week: lighter kg in the list', async () => {
+  expect(await show({}, { intensityMod: 'minus', deloadPctDecrement: 12.5 })).toBe(false);
+});
+
+it('"Mai usor" lists lighter kg, a low-energy check keeps the plan kg', async () => {
+  expect(await show({ overrideKind: 'easier', intensityMod: 'minus' })).toBe(false);
+  screen.unmount();
+  expect(await show({ intensityMod: 'minus' })).toBe(true);
+});

@@ -26,7 +26,8 @@ import { isPerHandLoad } from '../../../lib/exerciseDisplay';
 import { coachPick } from '../../../lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedWorkoutOutput } from '../../../lib/engineWrappers';
-import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
+import { ENGINE_WORKOUT_TITLE_FALLBACK, computePlannedVolumeKg } from '../../../lib/scheduleAdapterAggregate';
+import { exercisesUnderLoad, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { recomposeWithBusyTypes } from '../../../lib/substitution';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../stores/workoutStore';
@@ -76,18 +77,6 @@ function bannerFor(intensityMod: IntensityMod): IntensityBanner {
     return { accent: 'var(--ember)', msg: t('workout.preview.intensityBanner.minus') };
   }
   return { accent: 'var(--aqua)', msg: t('workout.preview.intensityBanner.normal') };
-}
-
-function durationFor(intensityMod: IntensityMod): number {
-  if (intensityMod === 'minus') return 35;
-  if (intensityMod === 'plus') return 60;
-  return 50;
-}
-
-function volumeFor(intensityMod: IntensityMod): number {
-  if (intensityMod === 'minus') return 10200;
-  if (intensityMod === 'plus') return 14500;
-  return 12450;
 }
 
 function formatVolume(kg: number): string {
@@ -251,30 +240,31 @@ export function WorkoutPreview(): JSX.Element {
     overrideKind === 'easier' ? 'minus' : overrideKind === 'harder' ? 'plus' : undefined;
   const engineIntensityMod: IntensityMod = userIntensity ?? workout?.intensityMod ?? 'normal';
   const banner = bannerFor(intensityMod);
-  const baseDuration = workout?.estimatedDuration ?? durationFor('normal');
-  const baseVolume = workout?.volumeKg ?? volumeFor('normal');
-  const duration =
-    engineIntensityMod === 'minus'
-      ? Math.round(baseDuration * 0.7)
-      : engineIntensityMod === 'plus'
-      ? Math.round(baseDuration * 1.2)
-      : baseDuration;
-  const volume =
-    engineIntensityMod === 'minus'
-      ? Math.round(baseVolume * 0.82)
-      : engineIntensityMod === 'plus'
-      ? Math.round(baseVolume * 1.16)
-      : baseVolume;
+  // The engine already sized the session (a deload cuts its sets), so the minutes are
+  // its own number, the same one the Coach card shows.
+  const duration = workout?.estimatedDuration ?? 0;
   const coachLine = coachPick('preview', undefined, 0);
 
   // WP-5 moat — when EquipmentSwap forwarded busy coarse types, recompose the
   // planned exercises with them unavailable so the affected rows show their
   // NAMED alternative (swapReason → "Inlocuit · {original} ocupat"). No busy
   // types → the original list passes through untouched.
-  const displayExercises =
+  const listed =
     workout?.exercises && busyCoarseTypes.length > 0
       ? recomposeWithBusyTypes(workout.exercises, busyCoarseTypes)
       : workout?.exercises;
+  // The kg the session will ask for, not the plan before the deload / "Mai usor" scale.
+  const displayExercises =
+    listed && workout ? exercisesUnderLoad(listed, engineIntensityMod, workout) : listed;
+  const warmupSteps = workout
+    ? warmupUnderLoad(workout.warmup?.warmupSets ?? [], listed?.[0], engineIntensityMod, workout)
+    : [];
+  // Tonnage moves with those kg (bodyweight rows do not change under the scale).
+  const volume = Math.round(
+    (workout?.volumeKg ?? 0) +
+      (computePlannedVolumeKg(displayExercises ?? []) ?? 0) -
+      (computePlannedVolumeKg(listed ?? []) ?? 0),
+  );
 
   function handleStart(): void {
     // U-03 (HIGH) — persist session intensity/pain in store inainte de navigate
@@ -584,7 +574,7 @@ export function WorkoutPreview(): JSX.Element {
                   50/70/90% sets on workout.warmup.warmupSets; renders ONLY when present
                   (flag OFF / no qualifying opener → omitted, nothing changes). Quiet
                   Pulse idiom: a Flame glyph + a thin arrow-joined mono line, NOT a card. */}
-              {item.idx === 0 && (workout?.warmup?.warmupSets?.length ?? 0) > 0 && (
+              {item.idx === 0 && warmupSteps.length > 0 && (
                 <div
                   className="flex items-center gap-1.5 mt-1 text-[11px] text-ink3"
                   data-testid="warmup-ramp"
@@ -593,7 +583,7 @@ export function WorkoutPreview(): JSX.Element {
                   <Flame className="w-3 h-3 text-brick flex-shrink-0" aria-hidden="true" />
                   <span className="font-semibold not-italic">{t('workout.preview.warmupRampLabel')}</span>
                   <span className="font-mono">
-                    {workout!.warmup!.warmupSets!
+                    {warmupSteps
                       .map((s) => t('workout.preview.warmupRampStep', { kg: s.kg, reps: s.reps }))
                       .join(' → ')}
                   </span>

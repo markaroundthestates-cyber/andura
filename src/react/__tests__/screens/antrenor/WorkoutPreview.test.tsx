@@ -182,21 +182,21 @@ describe('WorkoutPreview — intensity banner variants', () => {
 
 // C3 — duration/volume prescription tracks the ENGINE intensityMod baseline
 // (deload), NOT the EnergyCheck self-report (which now feeds the engine via
-// readiness, C2). Engine base 50 min / 12450 kg so the +/- multipliers land on
-// the same numbers the old self-report path produced. Async: await the
-// getTodayWorkout resolve so workout?.intensityMod is read.
+// readiness, C2). The minutes are the engine's own estimate on every intensity: the
+// sets are already the final ones, so a second x0.7 / x1.2 here only contradicted the
+// Coach card. Async: await the getTodayWorkout resolve so workout?.intensityMod is read.
 describe('WorkoutPreview — duration + volume estimates (C3 engine baseline)', () => {
   beforeEach(() => {
     vi.mocked(engineWrappers.getTodayWorkout).mockReset();
   });
 
-  it('duration ~35 min cand engine intensityMod=minus', async () => {
+  it('duration = estimarea motorului cand engine intensityMod=minus', async () => {
     vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValue(
       makeWorkout({ intensityMod: 'minus', estimatedDuration: 50, volumeKg: 12450 }),
     );
     renderPreview();
     await waitFor(() =>
-      expect(screen.getByTestId('preview-duration').textContent).toMatch(/35/),
+      expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/),
     );
   });
 
@@ -210,13 +210,13 @@ describe('WorkoutPreview — duration + volume estimates (C3 engine baseline)', 
     );
   });
 
-  it('duration ~60 min cand engine intensityMod=plus', async () => {
+  it('duration = estimarea motorului cand engine intensityMod=plus', async () => {
     vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValue(
       makeWorkout({ intensityMod: 'plus', estimatedDuration: 50, volumeKg: 12450 }),
     );
     renderPreview();
     await waitFor(() =>
-      expect(screen.getByTestId('preview-duration').textContent).toMatch(/60/),
+      expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/),
     );
   });
 
@@ -259,25 +259,25 @@ describe('WorkoutPreview — duration + volume estimates (C3 engine baseline)', 
 
   // Founder 2026-10-14 audit — "Mai usor / Mai greu azi" moved the banner only; the
   // explicit pick IS the prescription now (the energy self-report above still is not).
-  it('"Mai usor azi" → duration ~35 even when the engine baseline is normal', async () => {
+  it('"Mai usor azi" keeps the engine duration + the pick rides into the session', async () => {
     vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValue(
       makeWorkout({ intensityMod: 'normal', estimatedDuration: 50, volumeKg: 12450 }),
     );
     renderPreview({ overrideKind: 'easier', intensityMod: 'minus' });
     await waitFor(() =>
-      expect(screen.getByTestId('preview-duration').textContent).toMatch(/35/),
+      expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/),
     );
     fireEvent.click(screen.getByRole('button', { name: /Confirm, let's start/i }));
     expect(useWorkoutStore.getState().sessionContext?.userIntensity).toBe('minus');
   });
 
-  it('"Mai greu azi" → duration ~60 + the pick rides into the session', async () => {
+  it('"Mai greu azi" keeps the engine duration + the pick rides into the session', async () => {
     vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValue(
       makeWorkout({ intensityMod: 'normal', estimatedDuration: 50, volumeKg: 12450 }),
     );
     renderPreview({ overrideKind: 'harder', intensityMod: 'plus' });
     await waitFor(() =>
-      expect(screen.getByTestId('preview-duration').textContent).toMatch(/60/),
+      expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/),
     );
     fireEvent.click(screen.getByRole('button', { name: /Confirm, let's start/i }));
     expect(useWorkoutStore.getState().sessionContext?.userIntensity).toBe('plus');

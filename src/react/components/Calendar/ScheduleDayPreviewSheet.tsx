@@ -54,6 +54,8 @@ import type { LastSessionSummary } from '../../stores/workoutStore';
 import { localKey } from '../../lib/useSessionsByDate';
 import { ExerciseMedia } from '../ExerciseMedia';
 import { Kicker } from '../pulse/Kicker';
+import { exercisesUnderLoad, plannedSet } from '../../lib/sessionLoad';
+import { isPerHandLoad } from '../../lib/exerciseDisplay';
 import { t } from '../../../i18n/index.js';
 
 // Temporal classification of the previewed weekday relative to TODAY. The app
@@ -140,7 +142,10 @@ function exerciseDetail(ex: PlannedExercise): string {
           reps,
         });
   }
-  return t('workout.preview.exerciseDetail', {
+  const key = isPerHandLoad(ex.engineName ?? ex.name)
+    ? 'workout.preview.exerciseDetailPerHand'
+    : 'workout.preview.exerciseDetail';
+  return t(key, {
     sets: ex.sets,
     kg: ex.targetKg,
     reps,
@@ -161,9 +166,11 @@ function perSetLabel(ex: PlannedExercise, n: number): string {
       : t('calendar.dayPreview.plannedSetTime', { n, seconds: ex.targetSec });
   }
   const reps = ex.repsBand ?? ex.targetReps;
+  const slot = plannedSet(ex, n - 1);
+  const shaped = slot.kg !== ex.targetKg || slot.reps !== ex.targetReps;
   return ex.isBodyweight
     ? t('calendar.dayPreview.plannedSetBw', { n, reps })
-    : t('calendar.dayPreview.plannedSet', { n, kg: ex.targetKg, reps });
+    : t('calendar.dayPreview.plannedSet', { n, kg: slot.kg, reps: shaped ? slot.reps : reps });
 }
 
 // Resolve the localized session title the same way WorkoutPreview does — a real
@@ -300,7 +307,8 @@ export function ScheduleDayPreviewSheet({
   const kindLabel = isRest
     ? t('calendar.dayPreview.restKind')
     : t('calendar.dayPreview.trainingKind');
-  const exercises = workout?.exercises ?? [];
+  // The kg the session will ask for (a deload week runs lighter than the plan's target).
+  const exercises = workout ? exercisesUnderLoad(workout.exercises, workout.intensityMod, workout) : [];
   // Proposed (TODAY/FUTURE training only) — never for a past day.
   const hasSession = !isRest && !isPast && workout !== null && exercises.length > 0;
   // Logged (past or today, any day kind) — the real session the user performed.

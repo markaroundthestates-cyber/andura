@@ -5,7 +5,7 @@
 // so the preview wiring is verified without the full pipeline.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 // Mock engineWrappers — getWorkoutForDay is the seam the sheet calls. Keep the
 // real resolveSessionTitle + ENGINE_WORKOUT_TITLE_FALLBACK behavior simple.
@@ -129,6 +129,27 @@ describe('ScheduleDayPreviewSheet — non-edit tap opens preview', () => {
     expect(screen.getByTestId('schedule-day-preview-title')).toHaveTextContent(
       'Push (chest and shoulders)',
     );
+  });
+
+  it('lists the kg the session will ask for: per hand, the opener on set 1, lighter on a deload week', async () => {
+    const press = { ...SESSION.exercises[0]!, targetKg: 30, openKg: 20, openReps: 12 };
+    getWorkoutForDayMock.mockResolvedValue({ ...SESSION, exercises: [press] });
+    const { unmount } = render(<Calendar7Day />);
+    fireEvent.click(screen.getByTestId('calendar-day-0'));
+    const row = await screen.findByTestId('schedule-day-preview-exercise');
+    expect(row).toHaveTextContent('30 kg/hand');
+    fireEvent.click(within(row).getAllByRole('button')[0]!);
+    expect(row).toHaveTextContent('Set 1: 20 kg x 12');
+    expect(row).toHaveTextContent('Set 2: 30 kg x 10');
+    unmount();
+
+    getWorkoutForDayMock.mockResolvedValue({ ...SESSION, intensityMod: 'minus', deloadPctDecrement: 12.5, exercises: [press] });
+    render(<Calendar7Day />);
+    fireEvent.click(screen.getByTestId('calendar-day-0'));
+    const deload = await screen.findByTestId('schedule-day-preview-exercise');
+    expect(deload).not.toHaveTextContent('30 kg');
+    fireEvent.click(within(deload).getAllByRole('button')[0]!);
+    expect(deload).not.toHaveTextContent('Set 1: 20 kg');
   });
 
   it('preview is READ-ONLY — no start/confirm CTA, only a close button', async () => {
