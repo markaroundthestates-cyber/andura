@@ -97,6 +97,7 @@ import {
   persistSessionLogs,
   archiveOverflowSessions,
   purgeDeletedSessionLogs,
+  diffCalendarDays,
   nextStreak,
   resolveStreakActiveWeek,
   applySetEditToSummary,
@@ -653,7 +654,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // Mon/Wed/Fri) is UNBROKEN — only a missed scheduled session resets.
           const activeWeek = resolveStreakActiveWeek();
           const updated = nextStreak(s.streak, s.lastStreakDate, todayIso, activeWeek);
-          return { streak: updated, lastStreakDate: todayIso };
+          const dayBack = s.lastStreakDate !== null && diffCalendarDays(s.lastStreakDate, todayIso) === -1;
+          return { streak: updated, lastStreakDate: dayBack ? s.lastStreakDate : todayIso };
         }),
 
       // Training-partner import (founder 2026-10-23: he and his friend train

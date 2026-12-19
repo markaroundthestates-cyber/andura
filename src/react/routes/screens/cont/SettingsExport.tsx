@@ -18,6 +18,7 @@ import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { USER_DATA_KEYS, CDL_KEYS } from '../../../../util/dataRegistry.js';
+import { tod } from '../../../../db.js';
 import { t, tArray } from '../../../../i18n/index.js';
 
 // S-02 audit fix (AUDIT-3 §S-02 HIGH, GDPR Art. 20) — unprefixed legacy keys
@@ -148,7 +149,7 @@ export function SettingsExport({ embedded = false }: { embedded?: boolean } = {}
     try {
       const payload = await buildExportPayload();
       const json = JSON.stringify(payload, null, 2);
-      const filename = `andura-export-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `andura-export-${tod()}.json`;
       triggerDownload(filename, json);
       setSize(json.length);
       setStatus('success');

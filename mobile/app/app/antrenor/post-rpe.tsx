@@ -208,7 +208,9 @@ export default function PostRpe(): React.JSX.Element {
     };
 
     finishSession(summary);
-    incrementStreak();
+    // The day it was trained: finished past midnight, it still belongs to the evening it
+    // started, else that scheduled day counts as missed and the streak restarts.
+    incrementStreak(startTs ?? undefined);
     if (live) {
       void endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt });
     }

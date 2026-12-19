@@ -481,6 +481,8 @@ export function nextStreak(
 ): number {
   if (lastStreakDate === null) return 1;
   const delta = diffCalendarDays(lastStreakDate, todayIso);
+  // One day back = flying west, or a session started before midnight after one saved past it.
+  if (delta === -1) return prevStreak;
   if (!Number.isFinite(delta) || delta < 0) return 1; // corrupt/future date → reset
   if (delta === 0) return prevStreak; // aceeasi zi → no-op (U-05: 2 sesiuni/zi != 2 zile)
   if (delta === 1) return prevStreak + 1; // ziua urmatoare → +1

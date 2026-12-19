@@ -2825,6 +2825,11 @@ export const FLAGS = Object.freeze({
   //   template days this week and an earlier-scheduled cluster got none (recovered >= 72 h),
   //   today takes it (carryoverBalance.redundantDaySwap). Pinned OFF in fp + sims.
   dp_week_redundant_day_swap_v1: { rollout: 1, default: true },
+  // dp_week_start_local_v1 (audit 2026-12-20 sync-8) — the volume already done this week was
+  //   counted from Monday 00:00 UTC, not from the user's Monday: a session just after
+  //   midnight was left out (Romania), Sunday evening's counted as the new week (America).
+  //   scheduleAdapterAggregate.builder. Pinned OFF in fp + sims.
+  dp_week_start_local_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

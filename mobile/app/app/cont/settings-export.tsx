@@ -27,6 +27,7 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { USER_DATA_KEYS, CDL_KEYS } from '../../../../src/util/dataRegistry.js';
+import { tod } from '../../../../src/db.js';
 import { t, tArray } from '../../../../src/i18n/index.js';
 import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -146,7 +147,7 @@ export default function SettingsExport({ embedded = false }: { embedded?: boolea
     try {
       const payload = await buildExportPayload();
       const json = JSON.stringify(payload, null, 2);
-      const filename = `andura-export-${new Date().toISOString().slice(0, 10)}.json`;
+      const filename = `andura-export-${tod()}.json`;
       await saveExportFile(filename, json);
       setSize(json.length);
       setExportStatus('success');
