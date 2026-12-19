@@ -21,7 +21,8 @@ if [ -n "$WEB" ]; then
   npx vitest related --run --passWithNoTests --exclude '**/_engine_golden.harness.test.js' $WEB || exit 1
 fi
 
-if [ -n "$MOB" ] || [ -n "$SHARED" ]; then
+# Branches without the native app (main) have no mobile/.
+if [ -d mobile ] && { [ -n "$MOB" ] || [ -n "$SHARED" ]; }; then
   (
     cd mobile || exit 1
     npx tsc --noEmit || exit 1

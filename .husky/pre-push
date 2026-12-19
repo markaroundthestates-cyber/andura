@@ -4,8 +4,11 @@
 # engine suite and the whole native (mobile/, Jest) suite. CI repeats the web suite.
 npm run typecheck
 npm run test:run
-(
-  cd mobile || exit 1
-  npx tsc --noEmit || exit 1
-  npx jest --maxWorkers=4 --silent || exit 1
-) || exit 1
+# Branches without the native app (main) have no mobile/.
+if [ -d mobile ]; then
+  (
+    cd mobile || exit 1
+    npx tsc --noEmit || exit 1
+    npx jest --maxWorkers=4 --silent || exit 1
+  ) || exit 1
+fi
