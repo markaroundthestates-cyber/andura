@@ -50,7 +50,7 @@ export const DB = {
       const raw = _readItem(k);
       if (!raw) return null;
       const hit = _shared.get(k);
-      if (hit && hit.raw === raw) return hit.val;
+      if (hit && hit.raw === raw) { hit.raw = raw; return hit.val; } // newest reference: next check is a pointer compare
       const val = JSON.parse(raw);
       _shared.set(k, { raw, val });
       return val;

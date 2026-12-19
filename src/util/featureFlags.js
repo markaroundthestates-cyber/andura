@@ -2879,7 +2879,7 @@ export function readDevFlags() {
   try { raw = DB.readItem ? DB.readItem(DEV_FLAGS_KEY) : localStorage.getItem(DEV_FLAGS_KEY); }
   catch { return null; }
   if (!raw) return null;
-  if (raw === _devRaw) return _devParsed;
+  if (raw === _devRaw) { _devRaw = raw; return _devParsed; } // newest reference: pointer compare next time
   _devRaw = raw;
   _devParsed = null;
   try {

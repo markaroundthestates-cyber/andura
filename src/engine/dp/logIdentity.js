@@ -203,6 +203,10 @@ function _refreshRows() {
   if (raw !== _memoRaw || gyms !== _memoGyms || flags !== _memoFlags || _memoIdGen !== _idMemo) {
     _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags; _memoIdGen = _idMemo; _memoByEx = new Map();
     try { const p = JSON.parse(raw || 'null'); _memoRows = Array.isArray(p) ? p : []; } catch { _memoRows = []; }
+  } else {
+    // Equal content, maybe a fresh copy (native storage copies on every read): keep the
+    // newest reference so the next check is a pointer compare, not a 0.2 MB scan.
+    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags;
   }
   return true;
 }
@@ -252,6 +256,8 @@ export function loggedExerciseNames() {
     try { const p = JSON.parse(raw); rows = Array.isArray(p) ? p : []; } catch { rows = []; }
     for (const l of rows) { if (l && l.ex && l.w) names.add(canonicalLoggedName(l.ex)); }
     _names = [...names];
+  } else {
+    _namesKey = raw; // equal content: adopt the newest reference (see _refreshRows)
   }
   return [..._names];
 }

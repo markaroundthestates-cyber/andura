@@ -55,7 +55,7 @@ let _soleMemo = /** @type {string|null} */ (null);
 export function scopedGymId() {
   let raw = null;
   try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(GYMS_KEY) : localStorage.getItem(GYMS_KEY)) : null; } catch { raw = null; }
-  if (raw === _scopeRaw) return _scopeMemo;
+  if (raw === _scopeRaw) { _scopeRaw = raw; return _scopeMemo; } // newest reference: pointer compare next time
   _scopeRaw = raw;
   const { activeId, gyms } = getGymsState();
   _scopeMemo = activeId && Object.keys(gyms).length >= 2 ? activeId : null;
@@ -79,7 +79,7 @@ export function activeGym() {
   if (isEnabled('dp_read_memo_v1')) {
     let raw = null;
     try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(GYMS_KEY) : localStorage.getItem(GYMS_KEY)) : null; } catch { raw = null; }
-    if (raw !== null && raw === _activeRaw) return _activeMemo;
+    if (raw !== null && raw === _activeRaw) { _activeRaw = raw; return _activeMemo; } // newest reference
     _activeRaw = raw;
     const { activeId, gyms } = getGymsState();
     _activeMemo = activeId ? (gyms[activeId] || null) : null;
