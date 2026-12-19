@@ -106,3 +106,44 @@ if (
 }
 
 
+
+// 4. crypto.getRandomValues — Hermes has no Web Crypto, so the desktop-feed token
+//    (src/react/lib/desktopFeed.ts generateFeedToken) threw a ReferenceError and
+//    "turn the feed on" failed on a fresh account. Backed by a CSPRNG already in
+//    the APK: expo-modules-core's native uuidv4 (java.util.UUID.randomUUID →
+//    SecureRandom). A v4 UUID carries 122 random bits; the version nibble and the
+//    variant nibble are dropped, so each UUID yields 15 fully random bytes. No
+//    Math.random fallback: without the native source it throws (the feed reports
+//    the failure) rather than mint a guessable token.
+type RandomFill = <T extends ArrayBufferView | null>(array: T) => T;
+const _crypto = g.crypto as { getRandomValues?: RandomFill } | undefined;
+if (typeof g !== 'undefined' && typeof _crypto?.getRandomValues !== 'function') {
+  const getRandomValues: RandomFill = (array) => {
+    if (!array) throw new TypeError('getRandomValues: expected an integer typed array');
+    const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+    if (bytes.length > 65536) throw new RangeError('getRandomValues: quota exceeded (65536 bytes)');
+    const uuidv4 = (g.expo as { uuidv4?: () => string } | undefined)?.uuidv4;
+    if (typeof uuidv4 !== 'function') throw new Error('getRandomValues: no secure random source');
+    let i = 0;
+    while (i < bytes.length) {
+      const hex = String(uuidv4()).replace(/-/g, '');
+      if (!/^[0-9a-f]{32}$/i.test(hex)) throw new Error('getRandomValues: bad uuid from the native source');
+      const rnd = hex.slice(0, 12) + hex.slice(13, 16) + hex.slice(17);
+      for (let j = 0; j < rnd.length && i < bytes.length; j += 2) {
+        bytes[i] = parseInt(rnd.slice(j, j + 2), 16);
+        i += 1;
+      }
+    }
+    return array;
+  };
+  if (_crypto) {
+    _crypto.getRandomValues = getRandomValues;
+  } else {
+    Object.defineProperty(g, 'crypto', {
+      value: { getRandomValues },
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+  }
+}
