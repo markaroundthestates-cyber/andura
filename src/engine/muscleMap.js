@@ -438,8 +438,24 @@ export function getMuscleState(logs, now = Date.now(), learnedHours) {
   // drove ZERO core stress and the body-map read 'recovered'. Admit a performed set
   // with positive w OR positive durationSec; a loaded set is unchanged.
   const recentLogs = (logs || []).filter(l => !l.baseline && l.ex && (l.w || l.durationSec));
+  // Perf (2026-12-19): one muscle lookup per distinct exercise and one recovery window
+  // per head per call — they were re-resolved (flag read included) per row and per head
+  // on a ~1.5k-row log. Same values: both are fixed for the duration of this call.
+  /** @type {Map<string, ReturnType<typeof musclesForExercise>>} */
+  const musclesOf = new Map();
+  /** @type {Map<string, number>} */
+  const hoursOf = new Map();
+  const hoursFor = (/** @type {string} */ m) => {
+    let h = hoursOf.get(m);
+    if (h === undefined) { h = recovHoursFor(m); hoursOf.set(m, h); }
+    return h;
+  };
   recentLogs.forEach(l => {
-    const ms = musclesForExercise(l.ex); // QA-F8: curated OR metadata-derived (was: curated-only, ~630 names skipped)
+    let ms = musclesOf.get(l.ex);
+    if (ms === undefined) {
+      ms = musclesForExercise(l.ex); // QA-F8: curated OR metadata-derived (was: curated-only, ~630 names skipped)
+      musclesOf.set(l.ex, ms);
+    }
     if (!ms) return;
     const logTime = l.ts || new Date(l.date ?? '').getTime();
     // Skip a FUTURE-dated log (clock skew / timezone): hoursAgo < 0 → decay =
@@ -456,16 +472,13 @@ export function getMuscleState(logs, now = Date.now(), learnedHours) {
     const rpeContrib = l.rpe
       ? Math.min(l.rpe / 10, 1)
       : (durSec > 0 ? Math.min(durSec / 60, 1) : 0.7);
+    const hoursAgo = (now - logTime) / MS_PER_HOUR;
     ms.primary.forEach(/** @param {string} m */ (m) => {
-      const recovH = recovHoursFor(m);
-      const hoursAgo = (now - logTime) / MS_PER_HOUR;
-      const decay = Math.exp((-RECOVERY_DECAY_K * hoursAgo) / recovH);
+      const decay = Math.exp((-RECOVERY_DECAY_K * hoursAgo) / hoursFor(m));
       state[m] = Math.min(100, (state[m] ?? 0) + 15 * 1.5 * rpeContrib * decay);
     });
     ms.secondary.forEach(/** @param {string} m */ (m) => {
-      const recovH = recovHoursFor(m);
-      const hoursAgo = (now - logTime) / MS_PER_HOUR;
-      const decay = Math.exp((-RECOVERY_DECAY_K * hoursAgo) / recovH);
+      const decay = Math.exp((-RECOVERY_DECAY_K * hoursAgo) / hoursFor(m));
       state[m] = Math.min(100, (state[m] ?? 0) + 15 * 1.0 * rpeContrib * decay);
     });
   });
