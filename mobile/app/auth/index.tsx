@@ -132,7 +132,7 @@ export default function Auth(): React.JSX.Element {
             {mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
           </Text>
           <Text className="text-ink2" style={{ fontSize: 14, marginBottom: 24, textAlign: 'center', lineHeight: 20 }}>
-            {mode === 'signup' ? t('auth.signupSubtitle') : t('auth.loginSubtitle')}
+            {mode === 'signup' ? t('auth.googleSignupSubtitle') : t('auth.googleLoginSubtitle')}
           </Text>
 
           {mode === 'signup' && (
@@ -203,7 +203,7 @@ export default function Auth(): React.JSX.Element {
               <GoogleGlyph />
             )}
             <Text className="font-semibold" style={{ fontSize: 16, color: dark.onAccent }}>
-              {signingIn ? t('auth.sendingLabel') : t('auth.googleCta')}
+              {signingIn ? t('auth.googleSigningIn') : t('auth.googleCta')}
             </Text>
           </Pressable>
 

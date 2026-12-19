@@ -58,6 +58,7 @@ const isAuthenticated = authMod.isAuthenticated as jest.Mock;
 import Splash from '../index';
 import Auth from '../auth/index';
 import AuthCallback from '../auth-callback';
+import { t } from '../../../src/i18n/index.js';
 import Onboarding from '../onboarding/[step]';
 import Terms from '../terms';
 import Privacy from '../privacy';
@@ -115,6 +116,9 @@ describe('Auth', () => {
     expect(screen.getByTestId('auth')).toBeTruthy();
     expect(screen.getByTestId('auth-google')).toBeTruthy();
     expect(screen.queryByTestId('auth-email-input')).toBeNull();
+    // Google only: no promise of an email link.
+    expect(screen.getByText(t('auth.googleLoginSubtitle'))).toBeTruthy();
+    expect(screen.queryByText(t('auth.loginSubtitle'))).toBeNull();
   });
 
   it('signs in natively with Google, exchanges idToken with Firebase, and routes into the app', async () => {
