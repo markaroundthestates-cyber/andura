@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="athlete_widget_label">Crimson Athlete</string>
+  <string name="athlete_widget_description">Readiness, today\'s workout, weight and calories from Andura</string>
+</resources>

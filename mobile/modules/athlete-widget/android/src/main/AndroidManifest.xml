@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Crimson Athlete home-screen widget. No service, no periodic update: it redraws
+         on APPWIDGET_UPDATE / resize, when the app writes a new snapshot, and once at
+         local midnight (one-shot non-wakeup alarm, re-armed on each draw). -->
+    <receiver
+      android:name="expo.modules.athletewidget.AthleteWidgetProvider"
+      android:exported="false"
+      android:label="@string/athlete_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/athlete_widget_info" />
+    </receiver>
+  </application>
+</manifest>

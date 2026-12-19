@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One bitmap drawn at the launcher's real size (AthleteRenderer), with four
+     transparent tap zones laid over it in the same proportions as the drawing:
+     top 70% = readiness (left 47.5%) | workout (right), bottom 30% = weight (left 38%)
+     | calories (right). The zone weights mirror AthleteRenderer's layout constants. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/athlete_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <ImageView
+    android:id="@+id/athlete_image"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scaleType="fitCenter"
+    android:importantForAccessibility="yes" />
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="70"
+      android:orientation="horizontal">
+      <FrameLayout
+        android:id="@+id/athlete_tap_readiness"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="47.5" />
+      <FrameLayout
+        android:id="@+id/athlete_tap_workout"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="52.5" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="30"
+      android:orientation="horizontal">
+      <FrameLayout
+        android:id="@+id/athlete_tap_weight"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="38" />
+      <FrameLayout
+        android:id="@+id/athlete_tap_calories"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="62" />
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>
