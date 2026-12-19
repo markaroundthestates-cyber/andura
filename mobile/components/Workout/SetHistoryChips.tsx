@@ -48,12 +48,13 @@ export function SetHistoryChips({
           backgroundColor: isDone ? colors.brick : pendingBg,
           borderWidth: 1,
           borderColor: isActive || isDone ? colors.brick : colors.line,
+          // Glow via shadow only: the pending fill is translucent in dark mode
+          // and Android elevation would paint a dark frame around it.
           ...(isActive
             ? {
                 shadowColor: colors.brick,
                 shadowOpacity: 0.55,
                 shadowRadius: 10,
-                elevation: 4,
               }
             : {}),
         };

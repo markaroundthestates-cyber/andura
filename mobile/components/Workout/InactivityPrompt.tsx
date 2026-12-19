@@ -30,7 +30,8 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
         right: 14,
         bottom: 14,
         zIndex: 50,
-        backgroundColor: isDark ? 'rgba(18, 22, 36, 0.96)' : colors.paper2,
+        // Opaque: Android elevation on a translucent fill paints a dark frame.
+        backgroundColor: isDark ? '#121624' : colors.paper2,
         borderWidth: 1.5,
         borderColor: colors.brick,
         borderRadius: 18,
