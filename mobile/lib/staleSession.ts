@@ -2,11 +2,11 @@
 // rehydrate, which only runs on a cold start. Coming back after that window re-reads the
 // disk, so the old sets are saved on their own day (reactBoot's rescue) and the workout
 // screen of that day is left.
-import { router } from 'expo-router';
 import { useWorkoutStore, isLiveSessionStale } from '../../src/react/stores/workoutStore';
+import { leaveSessionToHub } from './nav';
 
 export function closeStaleSession(): void {
   if (!isLiveSessionStale()) return;
   void useWorkoutStore.persist.rehydrate();
-  router.replace('/app/antrenor' as never);
+  leaveSessionToHub();
 }

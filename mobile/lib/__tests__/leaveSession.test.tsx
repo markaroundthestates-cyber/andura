@@ -9,6 +9,7 @@ import Workout from '../../app/app/antrenor/workout';
 import PostRpe from '../../app/app/antrenor/post-rpe';
 import PostSummary from '../../app/app/antrenor/post-summary';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
+import { closeStaleSession } from '../staleSession';
 import * as engineWrappers from '../../../src/react/lib/engineWrappers';
 
 const ENGINE = 'Wide-Grip Lat Pulldown';
@@ -125,4 +126,19 @@ describe.each(['/app/antrenor', '/app/antrenor/workout-preview'] as const)('Back
     expect(store().sessionStart).toBeNull();
     expect(store().sessionsHistory).toHaveLength(1);
   });
+});
+
+it('a session left open for days: closed on return, and Back does not start a new one', async () => {
+  const r = await startWithOneSet('/app/antrenor');
+  act(() => router.push('/app/antrenor/post-rpe' as never));
+  await flush();
+  const now = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 48 * 3_600_000);
+  act(() => closeStaleSession());
+  await flush();
+  expect(r.getPathname()).toBe('/app/antrenor');
+  for (let i = 0; i < 3; i++) await hardwareBack();
+  clock.mockRestore();
+  expect(startSpy).not.toHaveBeenCalled();
+  expect(store().sessionStart).toBeNull();
 });
