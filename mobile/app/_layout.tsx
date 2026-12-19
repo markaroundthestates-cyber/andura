@@ -46,17 +46,30 @@ export default function RootLayout() {
   // rehydration & cloud backup restore for returning authenticated users).
   useEffect(() => {
     const timer = setTimeout(() => {
-      runLaunchUpdateCheck();
-      void runReactBoot();
-      void syncHealthConnect({ requestIfMissing: false });
+      // Each boot step stands alone: one that throws must not skip the others.
+      const step = (name: string, fn: () => unknown): void => {
+        try {
+          const r = fn();
+          if (r && typeof (r as Promise<unknown>).catch === 'function') {
+            (r as Promise<unknown>).catch((e) => console.warn(`[boot] ${name} failed:`, String(e)));
+          }
+        } catch (e) {
+          console.warn(`[boot] ${name} failed:`, String(e));
+        }
+      };
+      step('updates', runLaunchUpdateCheck);
+      step('reactBoot', runReactBoot);
+      step('healthConnect', () => syncHealthConnect({ requestIfMissing: false }));
       // Overnight Health Connect import while the app is closed (replaces Andura Bridge).
-      void registerBackgroundHealthImport();
+      step('backgroundHealth', registerBackgroundHealthImport);
       // Home-screen widget: listens for sync/sign-out; a snapshot from another day or
       // account is rebuilt once the Coach has planned today (plan cache warm).
-      installAthleteWidget();
+      step('widget', () => {
+        installAthleteWidget();
+        if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(6000);
+      });
       // Native push: keep this device's FCM token registered, route notification taps.
-      installNativePush();
-      if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(6000);
+      step('push', installNativePush);
     }, 0);
     return () => clearTimeout(timer);
   }, []);
