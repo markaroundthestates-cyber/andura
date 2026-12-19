@@ -193,6 +193,8 @@ let _memoIdGen = /** @type {Map<string, string|null>|null} */ (null);
 let _memoRows = [];
 /** @type {Map<string, Array<{ex?: string, w?: number, ts?: number}>>} */
 let _memoByEx = new Map();
+/** @type {Map<unknown, Array<{ex?: string, w?: number, ts?: number}>>|null|undefined} */
+let _memoGroups; // _memoRows grouped by stored name: undefined = not built yet, null = a null row
 
 /** @param {string} k @returns {string|null} */
 function _raw(k) {
@@ -212,7 +214,7 @@ function _refreshRows() {
   const flags = _raw('_devFlags');
   canonicalIdentity('Lat Pulldown'); // refreshes the identity memo generation
   if (raw !== _memoRaw || gyms !== _memoGyms || flags !== _memoFlags || _memoIdGen !== _idMemo) {
-    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags; _memoIdGen = _idMemo; _memoByEx = new Map();
+    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags; _memoIdGen = _idMemo; _memoByEx = new Map(); _memoGroups = undefined;
     try { const p = JSON.parse(raw || 'null'); _memoRows = Array.isArray(p) ? p : []; } catch { _memoRows = []; }
   } else {
     // Equal content, maybe a fresh copy (native storage copies on every read): keep the
@@ -237,11 +239,38 @@ export function matchedLogs(ex) {
   let hit = _memoByEx.get(ex);
   if (!hit) {
     const matches = loggedRowMatcher(ex);
-    hit = _memoRows.filter((l) => matches(l) && Number.isFinite(l.w) && Number(l.w) > 0)
+    hit = _rowsMatching(matches).filter((l) => Number.isFinite(l.w) && Number(l.w) > 0)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
     _memoByEx.set(ex, hit);
   }
   return hit;
+}
+
+// Perf (2026-12-19, A13): each lift's first read scanned every stored row (~60 lifts x
+// ~1500 rows per cold plan). A row's match depends on its stored name alone, so the rows
+// are grouped by name once per stored log (each group in the log's order) and a lift
+// reads only its groups; several stored names for one lift (an alias, a gym equivalence)
+// — or a null row, which the scan throws on — take the ordered full filter as before.
+/** @param {(l: {ex?: string}) => boolean} matches */
+function _rowsMatching(matches) {
+  if (_memoGroups === undefined) {
+    _memoGroups = new Map();
+    for (const l of _memoRows) {
+      if (l == null) { _memoGroups = null; break; }
+      let g = _memoGroups.get(l.ex);
+      if (!g) { g = []; _memoGroups.set(l.ex, g); }
+      g.push(l);
+    }
+  }
+  if (_memoGroups === null) return _memoRows.filter(matches);
+  /** @type {Array<{ex?: string, w?: number, ts?: number}>|null} */
+  let hit = null;
+  for (const g of _memoGroups.values()) {
+    if (!matches(/** @type {{ex?: string}} */ (g[0]))) continue;
+    if (hit) return _memoRows.filter(matches);
+    hit = g;
+  }
+  return hit ?? [];
 }
 
 /**
