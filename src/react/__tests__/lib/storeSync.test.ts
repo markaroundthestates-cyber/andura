@@ -15,6 +15,7 @@ import { useNutritionStore } from '../../stores/nutritionStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useAerobicStore } from '../../stores/aerobicStore';
 import { useScheduleStore } from '../../stores/scheduleStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 
 const UID = 'storesync-uid-1';
 
@@ -754,5 +755,44 @@ describe('Health Connect inbox', () => {
     await hydrateStoresFromCloud();
     expect(useNutritionStore.getState().dailyLog).toEqual([]);
     expect(useProgresStore.getState().weightLog).toEqual([]);
+  });
+});
+
+describe('settings changed while the cloud was out of reach', () => {
+  const remote = { settings: { data: { theme: 'clasic', unitSystem: 'metric' }, updatedAt: 5000 } };
+  const boot = async (): Promise<void> => { __resetStoreSyncForTest(); startStoreSyncSubscriptions(); await hydrateStoresFromCloud(); };
+
+  it('a change made offline survives the app being killed and is sent at the next start', async () => {
+    seedAuth();
+    useSettingsStore.setState({ theme: 'clasic' } as never);
+    startStoreSyncSubscriptions();
+    useSettingsStore.setState({ theme: 'luxury' } as never);
+    stubFetch(remote);
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('luxury');
+    expect(hasPendingStorePushes()).toBe(true);
+  });
+
+  it('once the change reached the cloud, a later change from another device is adopted', async () => {
+    seedAuth();
+    stubFetch({});
+    startStoreSyncSubscriptions();
+    useSettingsStore.setState({ theme: 'luxury' } as never);
+    expect(await flushPendingStorePushes(true)).toBe(true);
+    stubFetch(remote);
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
+    // Adopting is not an edit of his: nothing is owed afterwards.
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
+  });
+
+  it('a newer change from another device wins over an older unsent one', async () => {
+    seedAuth();
+    startStoreSyncSubscriptions();
+    useSettingsStore.setState({ theme: 'luxury' } as never);
+    stubFetch({ settings: { data: { theme: 'clasic' }, updatedAt: Date.now() + 60_000 } });
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
   });
 });
