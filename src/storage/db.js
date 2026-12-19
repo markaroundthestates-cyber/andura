@@ -79,6 +79,8 @@ export const STORES = Object.freeze({
 
 /** @type {Dexie | null} */
 let _db = null;
+/** Namespace the open handle belongs to. @type {string | null} */
+let _dbNs = null;
 
 // Namespace resolution lives in ./namespace.js (no Dexie) — re-exported here.
 export { getNamespace, _resetNamespaceCache, DB_NAME_PREFIX };
@@ -153,8 +155,11 @@ function _defineSchema(db) {
  * @returns {Dexie}
  */
 export function getDb() {
-  if (_db) return _db;
   const ns = getNamespace();
+  if (_db && _dbNs === ns) return _db;
+  // Another account signed in since this handle was opened: never reuse it.
+  if (_db) { try { _db.close(); } catch { /* swallow */ } }
+  _dbNs = ns;
   _db = new Dexie(`${DB_NAME_PREFIX}_${ns}`);
   _defineSchema(_db);
   return _db;

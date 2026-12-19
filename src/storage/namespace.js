@@ -10,6 +10,13 @@ export const DB_NAME_PREFIX = 'andura';
 
 /** @type {string | null} */
 let _namespace = null;
+/** Who the cached namespace was resolved for (null = signed out). @type {string | null} */
+let _namespaceUid = null;
+
+/** @returns {string | null} */
+function _currentUid() {
+  try { return getAuthState()?.uid ?? null; } catch { return null; }
+}
 
 /**
  * Sanitize namespace key for IndexedDB DB name (alphanumeric + underscore only).
@@ -34,7 +41,7 @@ function _sanitizeNamespace(raw) {
  * sau `andura_anonymous_<deviceId>` pre-Auth.
  *
  * §B021 audit fix (REVIEW-A036-A038 M-§A036-01) — Module-level `_namespace`
- * cache invalidates exclusively via `closeDb()` or `_resetNamespaceCache()`.
+ * cache invalidates via `closeDb()`, `_resetNamespaceCache()` or a different signed-in uid.
  * Anonymous → Auth migration callers MUST invoke `closeDb()` post-migration
  * (handled în `migrateAnonymousToAuth.js` finally block lines 166-170);
  * skipping = stale namespace risk = writes to wrong DB. Documented hard contract.
@@ -42,15 +49,14 @@ function _sanitizeNamespace(raw) {
  * @returns {string}
  */
 export function getNamespace() {
-  if (_namespace !== null) return _namespace;
+  const uid = _currentUid();
+  if (_namespace !== null && _namespaceUid === uid) return _namespace;
+  _namespaceUid = uid;
   // 1. Firebase Auth uid present
-  try {
-    const auth = getAuthState();
-    if (auth?.uid) {
-      _namespace = _sanitizeNamespace(auth.uid);
-      return _namespace;
-    }
-  } catch { /* fall through */ }
+  if (uid) {
+    _namespace = _sanitizeNamespace(uid);
+    return _namespace;
+  }
   // 2. Anonymous mode — deviceId from localStorage
   try {
     if (typeof localStorage !== 'undefined') {

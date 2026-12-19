@@ -57,6 +57,8 @@ const EXTRA_DATA_KEYS = Object.freeze([
   'andura-behavior-collect',
   'dp-nof1-narration',
   'session-bias',
+  'andura-engine-signal', // signalBus traces of the sessions composed for this user
+  'goalRealism-shown', // signature of the goal the note was shown for
 ]);
 
 /**
@@ -98,7 +100,7 @@ export function clearUserDataKeys() {
     // a full snapshot of the user's pre-migration data. They matched no reset
     // prefix/registry, so "Reseteaza toate datele" left them alive (the wiped
     // data survived in the backup). Scan + wipe so the reset is honest.
-    if (key.includes('-backup-pre-id-migration-')) { toRemove.add(key); continue; }
+    if (/-backup-pre-(id|utc)-migration-/.test(key)) { toRemove.add(key); continue; }
   }
 
   // 2. Canonical unprefixed user-data keys (present or not — set dedupes).
@@ -118,11 +120,20 @@ export function clearUserDataKeys() {
  * namespace DB (`andura_<uid>` post-auth, `andura_anonymous_<deviceId>` else) and
  * deletes it, then re-opens fresh on next access via the db.js singleton.
  *
+ * @param {string|null} [ownerUid] whose database to wipe when that is no longer the
+ *   signed-in user (logout signs out first; a switch already carries the new uid)
  * @returns {Promise<void>}
  */
-export async function clearUserIndexedDB() {
+export async function clearUserIndexedDB(ownerUid = null) {
   try {
     const dbModule = await import('../storage/db.js');
+    if (ownerUid) {
+      const archiveModule = await import('../react/lib/dexieMigration');
+      await archiveModule.deleteArchiveDb(ownerUid);
+      // This device's signed-out leftovers go with it.
+      await dbModule.wipeUserDB(ownerUid);
+      return;
+    }
     const ns = dbModule.getNamespace();
     await dbModule.closeDb();
     if (typeof dbModule.wipeNamespace === 'function') {
@@ -214,8 +225,20 @@ export const DATA_OWNER_UID_KEY = 'data-owner-uid';
  */
 export async function wipeUserDataOnLogout() {
   clearUserDataKeys();
-  try { localStorage.removeItem(DATA_OWNER_UID_KEY); } catch { /* non-fatal */ }
-  await clearUserIndexedDB();
+  let owner = null;
+  try {
+    owner = localStorage.getItem(DATA_OWNER_UID_KEY);
+    localStorage.removeItem(DATA_OWNER_UID_KEY);
+  } catch { /* non-fatal */ }
+  await clearUserIndexedDB(owner);
+}
+
+/** True when the local data belongs to an account other than `uid`. @param {string} uid */
+export function ownedByAnother(uid) {
+  try {
+    const owner = localStorage.getItem(DATA_OWNER_UID_KEY);
+    return owner !== null && owner !== uid;
+  } catch { return false; }
 }
 
 /**
@@ -243,13 +266,14 @@ export async function enforceDataOwner(currentUid) {
   try { prevOwner = localStorage.getItem(DATA_OWNER_UID_KEY); } catch { /* treat as absent */ }
   if (prevOwner === currentUid) return false; // same user — keep their data
   const isSwitch = prevOwner !== null && prevOwner !== currentUid;
+  if (isSwitch) clearUserDataKeys();
+  // Record ownership now, in the same tick the uid was read: after the awaited wipe the
+  // user may have signed out again.
+  try { localStorage.setItem(DATA_OWNER_UID_KEY, currentUid); } catch { /* non-fatal */ }
   if (isSwitch) {
     // Different account on this device without a logout — purge the prior user's
     // local data so it cannot leak to B or contaminate B's cloud on the merge.
-    clearUserDataKeys();
-    await clearUserIndexedDB();
+    await clearUserIndexedDB(prevOwner);
   }
-  // Record (or re-record) ownership for the now-authenticated uid.
-  try { localStorage.setItem(DATA_OWNER_UID_KEY, currentUid); } catch { /* non-fatal */ }
   return isSwitch;
 }

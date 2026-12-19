@@ -51,7 +51,7 @@ import { migrateLogsUtcToLocal } from '../../util/logsMigration.js';
 import { initFirebaseSync } from '../../firebase.js';
 import { getAuthState, restoreSession, AUTH_STORAGE_KEYS } from '../../auth.js';
 import { runAuthPathMigration } from '../../migrations/2026-05-02-auth-path-migration.js';
-import { enforceDataOwner } from '../../util/dataReset.js';
+import { enforceDataOwner, ownedByAnother } from '../../util/dataReset.js';
 import { useAppStore } from '../stores/appStore';
 import { hydrateStoresFromCloud, startStoreSyncSubscriptions, stopStoreSyncSubscriptions, clearPendingStorePushes } from './storeSync';
 import { startLiveSync } from './liveSync';
@@ -258,6 +258,27 @@ export async function runPostAuthSync(): Promise<void> {
   _postAuthInFlightUid = uid;
   _postAuthInFlight = (async () => {
     try {
+      // H1 shared-device fix — account-switch guard, FIRST: before any network read. A
+      // different prior user's local data is purged if this uid does not own it (user B
+      // opened a magic link on A's still-authed browser, or A's session died). Behind the
+      // marker read below (up to 15 s on a bad network) the 45 s pull or any store push
+      // sent A's data to B's cloud. No-op for the same user / first login.
+      const dataSwitch = ownedByAnother(uid);
+      if (dataSwitch) {
+        // The in-memory stores still hold the PRIOR user's state, and the hydrate would
+        // merge it into B's. Pause the store pushes first: the reset would otherwise
+        // schedule empty nodes for the NEW account, landing before its restore.
+        stopStoreSyncSubscriptions();
+        clearPendingStorePushes();
+        pausedPushes = true;
+        resetInMemoryStores();
+      }
+      try {
+        await enforceDataOwner(uid);
+      } catch (err) {
+        logger.warn('[Auth] data-owner guard threw:', err);
+      }
+      if (!stillThisUser()) return;
       // §56.5.2 soft-delete grace — BEFORE any cloud restore, check whether this
       // account has a pending deletion marker. A soft-deleted account must NOT
       // silently hydrate its (retained) cloud backup into a fresh session; the
@@ -285,38 +306,7 @@ export async function runPostAuthSync(): Promise<void> {
         // Non-fatal — fall through to normal sync (fail-open: never trap a user
         // out of their account because a marker read failed).
       }
-      // H1 shared-device fix — account-switch guard. BEFORE any cloud sync, purge
-      // a DIFFERENT prior user's local data if this uid does not own it (e.g. user
-      // B opened a magic link on user A's still-authed browser without a logout).
-      // Without this, the local-always-wins merge below would push A's stale local
-      // data up to B's cloud. No-op for the same user / first login. Best-effort
-      // (own try/catch) so a wipe failure never blocks or aborts the sync.
-      // Signed out / switched during the marker read: never stamp this uid as the
-      // device's data owner (Codex fix-review 12-16 sync #10).
       if (!stillThisUser()) return;
-      let dataSwitch = false;
-      try {
-        dataSwitch = await enforceDataOwner(uid);
-      } catch (err) {
-        logger.warn('[Auth] data-owner guard threw:', err);
-      }
-      // Account-switch in-memory wipe — enforceDataOwner clears localStorage +
-      // IndexedDB on a switch (a DIFFERENT account authenticated on a still-authed
-      // browser with NO page reload), but NOT the in-memory Zustand stores, which
-      // still hold the PRIOR user's state. Without this reset, the hydrate below
-      // would mergeArrayUnion A's in-memory sessions/history with B's cloud → A's
-      // data leaks into B's UI AND gets pushed up to B's cloud node (permanent
-      // contamination). Reset BEFORE the hydrate so the merge lands on an EMPTY
-      // local baseline (B's cloud → empty).
-      if (!stillThisUser()) return;
-      if (dataSwitch) {
-        // Pause the store pushes first: the reset would otherwise schedule empty
-        // nodes for the NEW account, landing before its restore (wiping its cloud).
-        stopStoreSyncSubscriptions();
-        clearPendingStorePushes();
-        pausedPushes = true;
-        resetInMemoryStores();
-      }
       // 08.047 — anon → auth IndexedDB Tier-1 handover. When a user trained
       // anonymously then signed up on THIS device (not an account switch), the
       // rotated logs/CDL/patterns live in `andura_anonymous_<deviceId>` and
