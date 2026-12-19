@@ -348,7 +348,10 @@ export function toCanonicalRO(volumeMap) {
  * @param {Array} logs - session logs for Recovery state input
  * @param {number} [now] - reference timestamp (default Date.now); inject for determinism
  * @param {Array<{type?: string, ts?: number, date?: string}>} [aerobicSessions] - aerobicStore sessions (eases fresh groups)
- * @param {{doseScaling?: boolean}} [opts] - forwarded to getRecoveryByGroup (dose-scaled hours)
+ * @param {{doseScaling?: boolean, resistanceState?: Object<string, string>}} [opts] - forwarded to
+ *   getRecoveryByGroup (dose-scaled hours). resistanceState: the caller's own
+ *   getRecoveryByGroup(logs, undefined, now, opts) result for these exact inputs (reused
+ *   instead of recomputed — the daily plan reads the same state three times).
  * @returns {Object<string, number>} adjusted volumeMap (RO keyed)
  */
 export function applyRecoveryStateRedistribution(volumeMap, logs, now = Date.now(), aerobicSessions, opts) {
@@ -358,7 +361,9 @@ export function applyRecoveryStateRedistribution(volumeMap, logs, now = Date.now
   if ((!Array.isArray(logs) || logs.length === 0) && !hasAerobic) return { ...safeMap };
   // Resistance recovery state (RO keyed). Empty/no logs → {} (all recovered).
   let recoveryState =
-    Array.isArray(logs) && logs.length > 0 ? getRecoveryByGroup(logs, undefined, now, opts) : {};
+    Array.isArray(logs) && logs.length > 0
+      ? (opts?.resistanceState ?? getRecoveryByGroup(logs, undefined, now, opts))
+      : {};
   // Fold aerobic in (eases recovered→partial only) when present — same RO key-space.
   if (hasAerobic) recoveryState = mergeAerobicRecovery(recoveryState, aerobicSessions, now);
   const adjusted = {};
