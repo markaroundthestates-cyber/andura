@@ -84,6 +84,20 @@ describe('detectAggressiveLoad — kg_jump pattern', () => {
     });
   });
 
+  // Founder 2026-12-19: the opener set (60) then the prescribed working set (80) raised
+  // "Hold up - weight jumped suddenly" on the load the app itself recommended.
+  it('NU trigger cand the jump only reaches the engine rec (opener -> working set)', () => {
+    const history: SetSample[] = [{ kg: 60, reps: 8, timestamp: T0 }];
+    const newSet: SetSample = { kg: 80, reps: 8, timestamp: T0 + 90_000 }; // +33%, = rec
+    expect(detectAggressiveLoad(history, newSet, DEFAULT_THRESHOLDS, 80)).toEqual({ trigger: false });
+  });
+
+  it('still triggers when the jump goes past the engine rec', () => {
+    const history: SetSample[] = [{ kg: 60, reps: 8, timestamp: T0 }];
+    const newSet: SetSample = { kg: 85, reps: 8, timestamp: T0 + 90_000 }; // past rec 80
+    expect(detectAggressiveLoad(history, newSet, DEFAULT_THRESHOLDS, 80)).toEqual({ trigger: true, reason: 'kg_jump' });
+  });
+
   it('NU trigger cand exactly 20% (boundary > strict)', () => {
     const history: SetSample[] = [{ kg: 20, reps: 10, timestamp: T0 }];
     const newSet: SetSample = { kg: 24, reps: 10, timestamp: T0 + 90_000 }; // exactly +20%
