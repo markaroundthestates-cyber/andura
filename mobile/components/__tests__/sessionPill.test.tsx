@@ -12,7 +12,7 @@
 // busy state. A second case asserts the idle store yields null (route-agnostic
 // honest empty).
 
-import { render, screen, act } from '@testing-library/react-native';
+import { render, screen, act, fireEvent } from '@testing-library/react-native';
 
 // expo-router is the only framework edge SessionPill touches. Stub usePathname
 // to a NON-guarded tab path (so the route guard does not suppress the pill) and
@@ -72,5 +72,45 @@ describe('SessionPill (store-connected)', () => {
   it('renders nothing when the session is idle', () => {
     render(<SessionPill />);
     expect(screen.queryByTestId('session-pill')).toBeNull();
+  });
+
+  // PWA parity: a paused pill restores the snapshot BEFORE opening the workout,
+  // which starts a fresh session on a paused mount (the logged sets were lost).
+  it('tapping the paused pill resumes the snapshot before opening the workout', () => {
+    const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
+    router.push.mockClear();
+    const start = Date.now() - 20 * 60 * 1000;
+    const history = { 0: [{ kg: 60, reps: 8, rating: 'potrivit' as const, timestamp: start + 60_000 }] };
+    act(() => {
+      useWorkoutStore.setState({
+        phase: 'idle',
+        sessionStart: null,
+        history: {},
+        pausedSnapshot: {
+          title: 'Push',
+          meta: 'ex 2',
+          exIdx: 1,
+          setIdx: 0,
+          phase: 'logging',
+          history,
+          sessionStart: start,
+          restEndsAt: null,
+          restInitialSec: 0,
+          pendingAdvance: false,
+        },
+      });
+    });
+
+    render(<SessionPill />);
+    const pill = screen.getByTestId('session-pill');
+    expect(pill.props.accessibilityState.busy).toBe(false);
+    fireEvent.press(pill);
+
+    const s = useWorkoutStore.getState();
+    expect(s.pausedSnapshot).toBeNull();
+    expect(s.sessionStart).toBe(start);
+    expect(s.exIdx).toBe(1);
+    expect(s.history).toEqual(history);
+    expect(router.push).toHaveBeenCalledWith('/app/antrenor/workout');
   });
 });

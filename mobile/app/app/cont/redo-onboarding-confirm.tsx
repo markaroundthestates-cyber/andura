@@ -6,6 +6,7 @@
 
 import { RotateCcw } from 'lucide-react-native';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { pushStoreNow } from '../../../../src/react/lib/storeSync';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
@@ -14,6 +15,10 @@ import { dark } from '../../../lib/tokens';
 export default function RedoOnboardingConfirm() {
   function handleConfirm(): void {
     useOnboardingStore.getState().reset();
+    // Push the reset (completed:false) now, bypassing the debounce: a cloud hydrate
+    // before the debounced push would resurrect the old profile and flip completed
+    // back to true mid-flow (PWA FIX 7). Fire-and-forget — the reset is local already.
+    void pushStoreNow('onboarding');
     gotoReplace('onb-1');
   }
 

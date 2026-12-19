@@ -12,19 +12,15 @@
 // Tier-0 data lingers on the device after an account delete (GDPR Art. 17).
 
 import { useState } from 'react';
+import { Text } from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
 import { useAppStore } from '../../../../src/react/stores/appStore';
-import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
-import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
-import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
-import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
-import { useCoachStore } from '../../../../src/react/stores/coachStore';
+import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
-import { markAccountForDeletion } from '../../../../src/react/lib/accountDeletion';
+import { markAccountForDeletion, readDeletionMarker } from '../../../../src/react/lib/accountDeletion';
+import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { gotoReplace } from '../../../lib/nav';
@@ -34,18 +30,12 @@ const DANGER = '#ff7d6a';
 
 // §56.5.2 — upper bound on the awaited cloud marker WRITE (verbatim from web).
 const REMOTE_MARK_TIMEOUT_MS = 8000;
+const MARK_TIMED_OUT = Symbol('mark-timed-out');
 
 function wipeAllLocalData(): void {
   try {
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    // Every in-memory store (the weight log / progres included), as on web.
+    resetInMemoryStores();
     // S-01 — full namespace clear (GDPR Art. 17) via the kv adapter so the WHOLE
     // Tier-0 keyspace is wiped on EVERY platform: localStorage.clear() on web,
     // MMKV clearAll() on native (CR-03). Previously the native branch was
@@ -74,10 +64,10 @@ export default function DeleteAccountConfirm() {
   // RN has no URL query (web navigate('/auth?reason=...')); the reason is a
   // diagnostic hint only — the auth screen behavior is identical. We keep the
   // happy path 1:1 and drop the query on the re-auth branch (still routes /auth).
-  const [, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleConfirm(): Promise<void> {
-    setBusy(true);
+    setError(null);
     // §A016 — destructive action gate: require recent re-auth.
     if (!isAuthFresh()) {
       authSignOut();
@@ -85,17 +75,35 @@ export default function DeleteAccountConfirm() {
       gotoReplace('auth');
       return;
     }
-    // §56.5.2 — AWAIT the marker write + Tier 1 IDB wipe (still-valid token)
-    // BEFORE authSignOut(); timeout-capped so a hung network can't trap the user.
+    // §56.5.2 — AWAIT the marker write (still-valid token) BEFORE authSignOut();
+    // timeout-capped so a hung network can't trap the user. The delete only goes
+    // ahead once the cloud holds the marker (a timed-out write is read back) and
+    // the desktop feed is taken down: otherwise the phone would be wiped while the
+    // account and its public feed live on. Surface a retry instead (PWA parity).
     const authState = getAuthState();
     if (authState?.uid) {
-      await Promise.race([
-        (async () => {
-          await markAccountForDeletion();
-          await wipeLocalDeviceDB(authState.uid);
-        })(),
-        new Promise<void>((resolve) => setTimeout(resolve, REMOTE_MARK_TIMEOUT_MS)),
+      let marked: boolean | typeof MARK_TIMED_OUT = await Promise.race([
+        markAccountForDeletion(),
+        new Promise<typeof MARK_TIMED_OUT>((resolve) =>
+          setTimeout(() => resolve(MARK_TIMED_OUT), REMOTE_MARK_TIMEOUT_MS),
+        ),
       ]);
+      if (marked === MARK_TIMED_OUT) marked = (await readDeletionMarker().catch(() => null)) !== null;
+      if (marked !== true) {
+        logger.warn('[DeleteAccountConfirm] marker write failed — aborting delete, surfacing retry');
+        setError(t('confirm.deleteAccount.errorRetry'));
+        return;
+      }
+      const feedOff = await Promise.race([
+        disableDesktopFeed(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), REMOTE_MARK_TIMEOUT_MS)),
+      ]);
+      if (!feedOff) {
+        logger.warn('[DeleteAccountConfirm] desktop feed not taken down — aborting delete, surfacing retry');
+        setError(t('confirm.deleteAccount.errorRetry'));
+        return;
+      }
+      await wipeLocalDeviceDB(authState.uid);
     }
     // Suppress AFTER the marker write (fbPatchUserChild early-returns when set),
     // before the local wipe (DB.set debounce can't push a stale tree). firebase.js
@@ -131,6 +139,16 @@ export default function DeleteAccountConfirm() {
       onAccept={() => { void handleConfirm(); }}
       cancelLabel={t('confirm.deleteAccount.cancelCta')}
       cancelTestID="delete-confirm-cancel"
-    />
+    >
+      {error && (
+        <Text
+          testID="delete-confirm-error"
+          accessibilityRole="alert"
+          style={{ fontSize: 14, color: DANGER, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
+        >
+          {error}
+        </Text>
+      )}
+    </ConfirmScreen>
   );
 }

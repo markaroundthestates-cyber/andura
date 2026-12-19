@@ -37,6 +37,7 @@ import RestoreAccount from '../restore-account';
 
 import { useSettingsStore } from '../../../../../src/react/stores/settingsStore';
 import { useAppStore } from '../../../../../src/react/stores/appStore';
+import * as storeSync from '../../../../../src/react/lib/storeSync';
 
 describe('W6b Cont rest — content screens', () => {
   beforeEach(() => {
@@ -136,10 +137,15 @@ describe('W6b Cont rest — confirm drill-downs', () => {
   });
 
   it('RedoOnboardingConfirm accept replaces to /onboarding/1', () => {
+    // The reset is pushed to the cloud at once (PWA FIX 7), so a hydrate mid-flow
+    // cannot bring the old profile back.
+    const push = jest.spyOn(storeSync, 'pushStoreNow').mockResolvedValue(true);
     render(<RedoOnboardingConfirm />);
     expect(screen.getByTestId('redo-onboarding-confirm')).toBeTruthy();
     fireEvent.press(screen.getByTestId('redo-onboarding-confirm-accept'));
+    expect(push).toHaveBeenCalledWith('onboarding');
     expect(mockReplace).toHaveBeenCalledWith('/onboarding/1');
+    push.mockRestore();
   });
 
   it('SchimbaFazaConfirm renders the phase options + cancel navigates to settings-prefs', () => {
