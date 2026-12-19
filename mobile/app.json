@@ -50,7 +50,13 @@
       "expo-font",
       "./plugins/withPulseFonts",
       "expo-updates",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon/notification-icon.png",
+          "color": "#9fd84a"
+        }
+      ],
       "@react-native-google-signin/google-signin",
       "expo-background-fetch",
       "./plugins/withHealthConnectAndroid",
