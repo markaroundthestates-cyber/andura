@@ -108,6 +108,18 @@ if (typeof window !== 'undefined') {
  * also kicks off the cloud sync so their RTDB backup is pulled — fire-and-
  * forget, not awaited, so first paint is never blocked on the network.
  */
+let _mirrorGateInstalled = false;
+
+/** Hold the debug mirror while a session is under way; release it when it ends. */
+function installMirrorGate(): void {
+  if (_mirrorGateInstalled) return;
+  _mirrorGateInstalled = true;
+  debugLog.setMirrorGate(() => useWorkoutStore.getState().sessionStart != null);
+  useWorkoutStore.subscribe((s, prev) => {
+    if (prev.sessionStart != null && s.sessionStart == null) debugLog.releaseMirror();
+  });
+}
+
 export async function runReactBoot(): Promise<void> {
   if (_bootStarted) return;
   _bootStarted = true;
@@ -166,6 +178,9 @@ export async function runReactBoot(): Promise<void> {
   //    gated: livePullNow self-guards on auth/offline/suppress/throttle, and the
   //    flag off wires no listeners at all.
   startLiveSync();
+
+  // 3d. Debug mirror at session end, not per set (see debugLog setMirrorGate).
+  installMirrorGate();
 
   // 4. Restore-on-boot session rehydration. The idToken expires ~1h; the
   //    refresh token is long-lived. Refresh proactively from the stored refresh
