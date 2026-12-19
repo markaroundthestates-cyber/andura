@@ -149,8 +149,11 @@ export function detectAggressiveLoad(
     return { trigger: true, reason: 'fast_sets' };
   }
 
-  // 2. kg_jump — > threshold weight increase same exercise
-  if (last.kg > 0) {
+  // 2. kg_jump — > threshold weight increase same exercise. A jump only UP TO the
+  // engine's own rec is the plan's ramp (opener 60 kg -> working set 80 kg, founder
+  // 2026-12-19 "Hold up" on the set the app prescribed), not an aggressive load.
+  const withinRec = targetKg !== undefined && targetKg > 0 && newSet.kg <= targetKg;
+  if (last.kg > 0 && !withinRec) {
     const kgRatio = (newSet.kg - last.kg) / last.kg;
     if (kgRatio > thresholds.kgJumpThreshold) {
       return { trigger: true, reason: 'kg_jump' };
