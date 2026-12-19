@@ -19,14 +19,47 @@ const preGapRow = (logs, start) => (isEnabled('dp_pregap_skip_lone_v1')
   ? loneLastAnchor(logs.slice(start, start + 12), logs.slice(start))
   : logs[start]);
 
+// dp_return_anchor_chain_v1 (audit 12-20 engine-2) — a lift trained every 3-4 weeks is
+// always on a comeback: each visit anchored on the load the LAST comeback had already cut,
+// so it stepped down for ever with every set rated easy (60 → 40 → 30 → 20 → 10). When the
+// pre-gap visit was itself on the ramp, done as asked and not hard, the load before THAT
+// break is the anchor, and the longest break of the chain sets the depth.
+/**
+ * @param {Array<{ts: number|string, w: number|string, rk?: number|string, rpe?: number, session?: number}>} logs newest-first
+ * @param {number} start first pre-gap row @param {number} gapMs @param {number} gapMinMs
+ * @param {(gapMs: number, session: number) => boolean} ramping is a visit this far into a comeback still deloaded
+ */
+function chainAnchor(logs, start, gapMs, gapMinMs, ramping) {
+  let w = Number(preGapRow(logs, start)?.w);
+  let longest = gapMs;
+  for (let from = start; ;) {
+    let end = from;
+    while (end + 1 < logs.length && Number(logs[end].ts) - Number(logs[end + 1].ts) < gapMinMs) end++;
+    if (end + 1 >= logs.length) break;
+    const span = Number(logs[end].ts) - Number(logs[end + 1].ts);
+    const rows = logs.slice(from, end + 1);
+    if (!(span >= gapMinMs) || !ramping(span, visitsIn(rows) - 1)) break;
+    if (rows.some((r) => Number(r.rpe) >= 8.5 || Number(r.w) < Number(r.rk))) break;
+    const before = Number(preGapRow(logs, end + 1)?.w);
+    if (before > w) w = before;
+    longest = Math.max(longest, span);
+    from = end + 1;
+  }
+  return { preGapW: w, gapMs: longest };
+}
+
+/** @param {Array<{ts: number|string, session?: number}>} rows */
+const visitsIn = (rows) => new Set(rows.map((r) => r.session ?? new Date(Number(r.ts)).toDateString())).size;
+
 /**
  * @param {Array<{ts: number|string, w: number|string, session?: number}>} logs newest-first, ts DESC, ≥1 row
  * @param {number} ms now (epoch ms)
  * @param {number} gapMinMs the trigger gap
  * @param {boolean} perSession dp_return_deload_sessions_v1
+ * @param {((gapMs: number, session: number) => boolean) | null} [ramping] dp_return_anchor_chain_v1
  * @returns {{ gapMs: number, preGapW: number, session: number } | null} null = no qualifying gap
  */
-export function findReturnGap(logs, ms, gapMinMs, perSession) {
+export function findReturnGap(logs, ms, gapMinMs, perSession, ramping = null) {
   // Find the gap boundary: the largest span between consecutive (newest-first)
   // logs that exceeds the trigger. logs[i] is newer than logs[i+1]; the span
   // logs[i].ts - logs[i+1].ts is the gap the user took BEFORE logging logs[i].
@@ -50,6 +83,7 @@ export function findReturnGap(logs, ms, gapMinMs, perSession) {
   const gapFromNow = Number.isFinite(lastTs) ? ms - lastTs : 0;
   if (gapFromNow >= gapMinMs && (perSession || gapFromNow >= gapMs)) {
     // First session back, nothing logged post-gap yet. Pre-gap load = last log.
+    if (ramping) return { ...chainAnchor(logs, 0, gapFromNow, gapMinMs, ramping), session: 0 };
     return { gapMs: gapFromNow, preGapW: Number(preGapRow(logs, 0)?.w), session: 0 };
   }
   if (boundary >= 0) {
@@ -58,8 +92,9 @@ export function findReturnGap(logs, ms, gapMinMs, perSession) {
     // = how many logs landed at/after the boundary (boundary is 0-based newest-
     // first, so boundary === 0 → 1 comeback log so far → session 1, etc.).
     const session = perSession
-      ? new Set(logs.slice(0, boundary + 1).map((r) => r.session ?? new Date(Number(r.ts)).toDateString())).size
+      ? visitsIn(logs.slice(0, boundary + 1))
       : boundary + 1;
+    if (ramping) return { ...chainAnchor(logs, boundary + 1, gapMs, gapMinMs, ramping), session };
     return { gapMs, preGapW: Number(preGapRow(logs, boundary + 1)?.w), session };
   }
   return null;

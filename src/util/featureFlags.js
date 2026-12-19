@@ -2814,6 +2814,11 @@ export const FLAGS = Object.freeze({
   //   before a break anchored the comeback ramp for 3 visits (40s + one 70 → 55, 65). The
   //   pre-gap load skips the lone top set (loneTopSet). dp/returnGap.js. Pinned OFF in fp + sims.
   dp_pregap_skip_lone_v1: { rollout: 1, default: true },
+  // dp_return_anchor_chain_v1 (audit 12-20 engine-2) — breaks in a row stacked the comeback
+  //   deload: a lift trained every 3-4 weeks fell 60 → 40 → 30 → 20 → 10 with every set easy.
+  //   The load before the first break of the chain is the anchor. dp/returnGap.js. Pinned OFF
+  //   in fp + sims.
+  dp_return_anchor_chain_v1: { rollout: 1, default: true },
   // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — with one gym left (the other
   //   deleted) every logged row was a rung again, so the deleted gym's 45 came back between
   //   40 and 50. Rows tagged with another gym id are dropped; the fallback snap's logged
