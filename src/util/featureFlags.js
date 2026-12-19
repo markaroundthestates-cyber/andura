@@ -2825,6 +2825,11 @@ export const FLAGS = Object.freeze({
   //   template days this week and an earlier-scheduled cluster got none (recovered >= 72 h),
   //   today takes it (carryoverBalance.redundantDaySwap). Pinned OFF in fp + sims.
   dp_week_redundant_day_swap_v1: { rollout: 1, default: true },
+  // dp_meso_anchor_cap_v1 (audit 2026-12-20) — past 500 sessions (~2.5 years at 4 a week)
+  //   the store drops the oldest session on every finish and the mesocycle anchor slid
+  //   with it: the week stopped advancing (no scheduled deload for months, or one every
+  //   week). The first session's ts is kept. Pinned OFF in fp + sims.
+  dp_meso_anchor_cap_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

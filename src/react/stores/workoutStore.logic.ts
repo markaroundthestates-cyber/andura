@@ -128,6 +128,10 @@ export const INSESSION_RATING_TO_RPE: Readonly<
 // → no-op): arhivarea nu blocheaza + nu arunca pe path-ul de finish session.
 export const SESSIONS_HISTORY_MAX = 500;
 
+// dp_meso_anchor_cap_v1 — ts of the first session ever, kept when the cap drops it (the
+// mesocycle weeks count from it). Device-local; another device uses completedAt.
+export const TRAINING_START_KEY = 'training-start-ts';
+
 export function buildLogEntriesFromSummary(
   summary: LastSessionSummary,
   sessionStart: number
@@ -415,6 +419,11 @@ export function archiveOverflowSessions(
 ): void {
   if (nextHistory.length <= max) return;
   const overflow = nextHistory.slice(0, nextHistory.length - max); // oldest head
+  try {
+    const first = overflow[0]?.ts;
+    const kept = DB.get<number>(TRAINING_START_KEY);
+    if (typeof first === 'number' && first > 0 && !(typeof kept === 'number' && kept <= first)) DB.set(TRAINING_START_KEY, first);
+  } catch { /* storage unavailable — the anchor falls back to the onboarding date */ }
   for (const s of overflow) {
     // Fire-and-forget — never block / throw on the finish path. archiveSession
     // already swallows its own errors.
