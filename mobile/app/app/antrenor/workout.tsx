@@ -93,7 +93,7 @@ import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/schedul
 import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coachConfidence';
-import { whyForStatus, whyForStatusMetric } from '../../../../src/react/lib/whyReason';
+import { whyForExercise, whyLoadFor } from '../../../../src/react/lib/whyReason';
 import { useWorkoutSwap } from '../../../../src/react/routes/screens/antrenor/workout/useWorkoutSwap';
 import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
 import { BUSY_SYNC_MS, endLive } from '../../../../src/react/lib/liveSession';
@@ -1174,9 +1174,13 @@ function WorkoutScreen(): React.JSX.Element {
   function handleOpenWhy(): void {
     bumpActivity();
     if (isEnabled('dp_moat_why_v1')) {
-      const reasonKey = isMetricExercise
-        ? whyForStatusMetric(currentExercise.recReason?.status)
-        : whyForStatus(currentExercise.recReason?.status);
+      const reasonKey = whyForExercise(currentExercise, {
+        metric: isMetricExercise,
+        load: whyLoadFor(currentExercise, intensityMod, {
+          pain: sessionContext?.painContext != null,
+          userIntensity: sessionContext?.userIntensity,
+        }, loadContext),
+      });
       if (reasonKey !== null) {
         setWhyText(t(reasonKey, { exercise: currentExercise.name }));
         return;

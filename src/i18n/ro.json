@@ -22,8 +22,20 @@
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa primul set.",
       "maintain": "Esti in definire, asa ca mentinem greutatea — nu fortam un record acum.",
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
-      "stagnantSet": "Te-ai blocat aici de cateva ori, asa ca adaug o serie in loc de greutate.",
-      "technique": "Cobor putin ca sa lucram pe forma — un pas inapoi pentru doi inainte."
+      "technique": "Cobor putin ca sa lucram pe forma — un pas inapoi pentru doi inainte.",
+      "increaseReps": "Ai pus usor ultima data, asa ca ramanem la aceeasi greutate si urc repetarile.",
+      "fillReps": "Ramanem la aceeasi greutate pana iti ies toate repetarile, apoi urcam.",
+      "hardSession": "Ultima sesiune a fost grea, asa ca azi ramanem la aceeasi greutate.",
+      "settle": "Ramanem la aceeasi greutate cat te asezi dupa ultima schimbare.",
+      "plateau": "Stai de cateva ori la aceeasi greutate, asa ca o pastram si tintim mai multe repetari.",
+      "returnDeload": "Revii dupa o pauza, asa ca pornim mai jos si urcam treptat.",
+      "today": "Greutatea de azi vine din ultimele tale sesiuni la exercitiul asta si din ce ai lucrat deja azi."
+    },
+    "load": {
+      "deload": "E saptamana de deload, asa ca greutatea e mai mica intentionat.",
+      "pain": "Ai spus ca te doare ceva, asa ca am coborat greutatea pe restul sesiunii.",
+      "easier": "Ai ales mai usor azi, asa ca am coborat greutatea din plan.",
+      "harder": "Ai ales mai greu azi, asa ca am urcat greutatea din plan."
     },
     "reasonMetric": {
       "increase": "Ai tinut usor ultima data, asa ca urc putin provocarea.",
@@ -33,7 +45,8 @@
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa prima tinuta.",
       "maintain": "Esti in definire, asa ca mentinem tinta — nu fortam un record acum.",
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
-      "stagnantSet": "Te-ai blocat aici de cateva ori, asa ca ajustez tinta tinutei.",
+      "plateau": "Stai de cateva ori la acelasi nivel, asa ca il pastram pana iti iese usor.",
+      "returnDeload": "Revii dupa o pauza, asa ca pornim mai usor si urcam treptat.",
       "technique": "Mai usor azi ca sa lucram pe tinuta — un pas inapoi pentru doi inainte."
     }
   },

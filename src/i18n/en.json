@@ -22,8 +22,20 @@
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first set.",
       "maintain": "You're cutting, so we maintain — no need to chase a record now.",
       "onTarget": "You're right in the sweet spot — we hold and build the base.",
-      "stagnantSet": "You've stalled here a few times, so I add a set instead of weight.",
-      "technique": "Easing down to work on form — one step back for two forward."
+      "technique": "Easing down to work on form — one step back for two forward.",
+      "increaseReps": "You handled it easily last time, so we keep the weight and go up in reps.",
+      "fillReps": "We keep the same weight until you get all the reps, then we go up.",
+      "hardSession": "Last session was hard, so today we hold the same weight.",
+      "settle": "We keep the same weight while you settle in after the last change.",
+      "plateau": "You've been at this weight a few times, so we keep it and aim for more reps.",
+      "returnDeload": "You're coming back after a break, so we start lower and build back up.",
+      "today": "Today's weight comes from your last sessions on this exercise and from what you already did today."
+    },
+    "load": {
+      "deload": "It's a deload week, so the weight is lighter on purpose.",
+      "pain": "You said something hurts, so I lowered the weight for the rest of the session.",
+      "easier": "You picked an easier day, so I lowered the plan's weight.",
+      "harder": "You picked a harder day, so I raised the plan's weight."
     },
     "reasonMetric": {
       "increase": "You held it easily last time, so I'm nudging the challenge up.",
@@ -33,7 +45,8 @@
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first hold.",
       "maintain": "You're cutting, so we maintain the target — no need to chase a record now.",
       "onTarget": "You're right in the sweet spot — we hold and build the base.",
-      "stagnantSet": "You've stalled here a few times, so I adjust the hold target.",
+      "plateau": "You've been at this level a few times, so we keep it until it feels easy.",
+      "returnDeload": "You're coming back after a break, so we start easier and build back up.",
       "technique": "Easing up today to work on the hold — one step back for two forward."
     }
   },

@@ -68,7 +68,7 @@ import { CoachNote } from '../../../components/Workout/CoachNote';
 import { ActiveProbePrompt } from '../../../components/Workout/ActiveProbePrompt';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { confidenceTier, confidenceTierKey } from '../../../lib/coachConfidence';
-import { whyForStatus, whyForStatusMetric } from '../../../lib/whyReason';
+import { whyForExercise, whyLoadFor } from '../../../lib/whyReason';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../lib/exerciseCues';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -1707,9 +1707,13 @@ export function Workout(): JSX.Element {
       // framed why.reason.* copy ("urc greutatea") contradicts its seconds-only
       // prescription. Use the seconds/hold/carry-framed why.reasonMetric.* set for a
       // metric exercise; a reps exercise keeps the weight-framed copy unchanged.
-      const reasonKey = isMetricExercise
-        ? whyForStatusMetric(currentExercise.recReason?.status)
-        : whyForStatus(currentExercise.recReason?.status);
+      const reasonKey = whyForExercise(currentExercise, {
+        metric: isMetricExercise,
+        load: whyLoadFor(currentExercise, intensityMod, {
+          pain: sessionContext?.painContext != null,
+          userIntensity: sessionContext?.userIntensity,
+        }, loadContext),
+      });
       if (reasonKey !== null) {
         setWhyText(t(reasonKey, { exercise: currentExercise.name }));
         return;
