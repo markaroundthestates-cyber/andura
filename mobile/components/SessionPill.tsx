@@ -154,6 +154,9 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
       onPress();
       return;
     }
+    // Paused: restore the snapshot first, like the Antrenor card — the workout
+    // screen starts a FRESH session on a paused mount, wiping the logged sets.
+    if (paused) useWorkoutStore.getState().resumeSession();
     router.push(WORKOUT_PATH as never);
   }
 
