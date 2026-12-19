@@ -52,6 +52,16 @@ describe('SettingsProfile parity', () => {
     expect(screen.queryByTestId('settings-profile-saved')).toBeNull();
   });
 
+  it('offers all 8 focus presets the PWA offers and saves a picked one', () => {
+    render(<SettingsProfile />);
+    for (const id of ['balanced', 'arms', 'chest', 'shoulders', 'back', 'upper', 'lower', 'v-taper']) {
+      expect(screen.getByTestId(`profile-focus-select-${id}`)).toBeTruthy();
+    }
+    fireEvent.press(screen.getByTestId('profile-focus-select-upper'));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.focusPreset).toBe('upper');
+  });
+
   it('edits refused movements through the preferences section', () => {
     render(<SettingsProfile />);
     fireEvent.press(screen.getByTestId('pref-refusal-squat'));
