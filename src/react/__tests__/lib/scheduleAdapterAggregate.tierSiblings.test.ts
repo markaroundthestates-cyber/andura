@@ -1,9 +1,9 @@
 // One tier per plan (dp_behavioral_tier_v1). The first plan that resolves a behavioral
 // tier different from the self-report writes the hysteresis stamp; every later compose
-// reads it. On a young account (2-3 sessions) the hysteresis then holds the seed, so the
-// stamping compose used to run on the behavioral tier while its own MRV sibling days and
-// every later surface ran on the seed: the first card showed one plan, the workout
-// started another. The stamping compose now decides the way every later one will.
+// reads it. The stamping compose used to run on the behavioral tier while its own MRV
+// sibling days and every later surface fell back to the seed until 4 sessions: the first
+// card showed one plan, the workout started another. The stamp now keeps the tier it
+// moved to and the window holds it, so a demotion at session 2 sticks.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as sched from '../../../engine/schedule/scheduleAdapter.js';
 import { getTodayWorkout } from '../../lib/engineWrappers';
@@ -15,6 +15,7 @@ import { DB } from '../../../db.js';
 import { DEV_FLAGS_KEY } from '../../../util/featureFlags';
 
 const KEY = 'profileTier_lastChange_ts';
+const TIER_KEY = 'profileTier_lastChange_tier';
 // Wednesday, a training day of a Mon/Wed/Fri week → today + two MRV sibling days.
 const TODAY = new Date(2026, 11, 16, 8, 0);
 
@@ -94,7 +95,7 @@ const shape = (p: Awaited<ReturnType<typeof getTodayWorkout>>) =>
   p?.exercises.map((e) => `${e.engineName ?? e.name}x${e.sets}`);
 
 describe('behavioral tier: one decision per plan', () => {
-  it('young account: the stamping plan, its sibling days and the next surface share one tier', async () => {
+  it('young account: the stamping plan, its sibling days and the next surfaces share the demoted tier', async () => {
     loadAccount(2);
     expect(DB.get(KEY)).toBeNull();
 
@@ -102,15 +103,32 @@ describe('behavioral tier: one decision per plan', () => {
     const firstBuild = composes;
     composes = [];
     expect(DB.get<number>(KEY)).toBe(TODAY.getTime()); // the stamp is still written once
+    expect(DB.get<string>(TIER_KEY)).toBe('T0'); // with the tier it moved to
     expect(firstBuild.some((c) => c.sibling)).toBe(true); // the MRV week recompose ran
-    // Hysteresis holds the self-report until 4 sessions: every day of the week agrees.
-    expect([...new Set(firstBuild.map((c) => c.tier))]).toEqual(['T1']);
+    expect([...new Set(firstBuild.map((c) => c.tier))]).toEqual(['T0']);
 
     // The stamp changed storage → the next surface (workout screen) recomposes.
     const next = await getTodayWorkout({});
     expect(composes.length).toBeGreaterThan(0);
-    expect([...new Set(composes.map((c) => c.tier))]).toEqual(['T1']);
+    expect([...new Set(composes.map((c) => c.tier))]).toEqual(['T0']);
     expect(shape(next)).toEqual(shape(first));
+
+    // Session 3 inside the window: the demotion holds, nothing is re-stamped.
+    composes = [];
+    loadAccount(3);
+    await getTodayWorkout({});
+    expect(composes.some((c) => c.sibling)).toBe(true);
+    expect([...new Set(composes.map((c) => c.tier))]).toEqual(['T0']);
+    expect(DB.get<number>(KEY)).toBe(TODAY.getTime());
+    expect(DB.get<string>(TIER_KEY)).toBe('T0');
+  });
+
+  it('an account stamped before the tier was kept stays on the seed inside the window', async () => {
+    loadAccount(2);
+    DB.set(KEY, new Date(2026, 11, 12, 9).getTime());
+    await getTodayWorkout({});
+    expect([...new Set(composes.map((c) => c.tier))]).toEqual(['T1']);
+    expect(DB.get(TIER_KEY)).toBeNull(); // no backfill
   });
 
   it('past the hysteresis window the first plan still takes the behavioral tier', async () => {

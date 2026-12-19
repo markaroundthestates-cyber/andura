@@ -70,6 +70,9 @@ const EMOJI_TO_DIRECTION: Readonly<Record<string, string>> = {
 // hysteresis — the profileTier_lastChange_ts field hint). Set only when the
 // resolved tier actually moves; read on the next run to stop the tier yo-yoing.
 const PROFILE_TIER_TS_KEY = 'profileTier_lastChange_ts';
+// The tier that change moved to, written once with the stamp; the window holds it.
+// Device-local like the stamp (neither is in the firebase.js sync lists).
+const PROFILE_TIER_CHANGE_TIER_KEY = 'profileTier_lastChange_tier';
 
 /**
  * Audit HIGH — readiness score cu tinta nutritionala REALA per-user (mentenanta
@@ -581,30 +584,30 @@ export function buildUserStateForPipeline(): {
   let profileTier: string | null = seedTier;
   if (isEnabled('dp_behavioral_tier_v1')) {
     const lastChangeTs = DB.get<number>(PROFILE_TIER_TS_KEY) ?? null;
-    const tierInput = {
+    const res = resolveBehavioralTier({
       seedTier,
       bodyweightKg: currentWeightKg,
       sex: onboardingData.sex,
       sessionCount: sessionsHistory.length,
+      lastChangeTs,
+      lastChangeTier: DB.get<string>(PROFILE_TIER_CHANGE_TIER_KEY) ?? null,
       now,
       exerciseNames: prNames,
       getLogsFor: (ex: string) => DP.getLogs(ex, 12),
       e1RMForSet: (w: number, reps: number | string, rpe: number | undefined, ex: string) =>
         DP.e1RMForSet(w, Number(reps), rpe, ex),
-    };
-    let res = resolveBehavioralTier({ ...tierInput, lastChangeTs });
+    });
+    profileTier = res.tier;
     // `changed` is measured against the SEED, so it stays true on every run once the
     // behavioral tier differs from the self-report — re-stamping "now" each plan.
     // Only the stamp's presence gates the hysteresis, so write it once: the churn
     // rewrote storage mid-compose and threw away every cached plan (A13 2026-12-18).
+    // The tier it moved to is kept with it: the window holds that tier, so this plan,
+    // its sibling days and every later surface agree.
     if (res.changed && res.lastChangeTs !== null && lastChangeTs === null) {
       DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
-      // Every later compose (this plan's sibling days, the next surface) reads the stamp,
-      // and under 4 sessions the hysteresis then holds the seed: decide this one the same
-      // way, or the first plan alone runs on another tier.
-      res = resolveBehavioralTier({ ...tierInput, lastChangeTs: res.lastChangeTs });
+      DB.set(PROFILE_TIER_CHANGE_TIER_KEY, res.tier);
     }
-    profileTier = res.tier;
   }
   // F1 T1 — Specialization weakness-detector inputs (lifetimeLogs + recentLogs).
   // Same persisted `logs` channel, native shape, passed through unchanged.
