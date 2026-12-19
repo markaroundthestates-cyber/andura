@@ -68,6 +68,8 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
 import { CoachNote } from '../../../components/Workout/CoachNote';
+import { QuarantineNotice } from '../../../components/Workout/QuarantineNotice';
+import { ActiveProbePrompt } from '../../../components/Workout/ActiveProbePrompt';
 import { PressScale } from '../../../components/Press';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../../src/react/lib/exerciseCues';
@@ -245,6 +247,10 @@ function WorkoutScreen(): React.JSX.Element {
     const tier = confidenceTier(conf.sigma, conf.n);
     return t(confidenceTierKey(tier), { exercise: currentExercise.name });
   }, [hasWorkout, currentExercise.confidence, currentExercise.name]);
+
+  // Opt-in calibration-set descriptor DP carried for this lift (flag-gated).
+  const activeProbe =
+    hasWorkout && isEnabled('dp_active_probing_v1') ? currentExercise.activeProbe ?? null : null;
 
   const intensityMod =
     sessionContext?.painContext !== null && sessionContext?.painContext !== undefined
@@ -1664,6 +1670,11 @@ function WorkoutScreen(): React.JSX.Element {
 
             {confidenceLine !== null && <CoachNote testID="coach-confidence-note" message={confidenceLine} />}
 
+            {/* Opt-in calibration set (dp_active_probing_v1), offered on the FIRST set only. */}
+            {activeProbe !== null && currentSetIdx === 0 && (
+              <ActiveProbePrompt key={currentEngineKey} probe={activeProbe} />
+            )}
+
             <SetHistoryChips
               totalSets={currentExercise.sets}
               loggedSets={history[safeExIdx] ?? []}
@@ -1737,6 +1748,9 @@ function WorkoutScreen(): React.JSX.Element {
                 </PressScale>
               </PulseCard>
             )}
+
+            {/* Outlier-quarantined sets of this lift + one-tap "it was real". */}
+            <QuarantineNotice engineName={currentEngineKey} />
           </ScrollView>
 
           {/* Fixed Bottom Logging Dock (1:1 PWA V2 Coach Rail). */}
