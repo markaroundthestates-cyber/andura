@@ -123,7 +123,66 @@ describe('resolveBehavioralTier — promotion trusts strength (session count nev
 });
 
 describe('resolveBehavioralTier — hysteresis (anti yo-yo)', () => {
-  it('does NOT change again before the hysteresis session window elapses', () => {
+  const window3 = {
+    bodyweightKg: 80,
+    sex: 'm',
+    sessionCount: 3, // inside the window (< 4)
+    lastChangeTs: 12345,
+    exerciseNames: ['Barbell Squat'],
+    e1RMForSet,
+  };
+
+  it('holds the tier the last change moved to inside the window', () => {
+    const r = resolveBehavioralTier({
+      ...window3,
+      seedTier: 'T2',
+      lastChangeTier: 'T0', // demoted on session 2
+      getLogsFor: () => setsAt(60, 8),
+    });
+    expect(r.changed).toBe(false);
+    expect(r.tier).toBe('T0');
+    expect(r.lastChangeTs).toBe(12345);
+  });
+
+  it('does not swing back to the seed inside the window when behavior moves', () => {
+    // 170kg x 5 flat would read advanced (= the T2 seed) — the held T0 stays.
+    const r = resolveBehavioralTier({
+      ...window3,
+      seedTier: 'T2',
+      lastChangeTier: 'T0',
+      getLogsFor: () => setsAt(170, 5),
+    });
+    expect(r.changed).toBe(false);
+    expect(r.tier).toBe('T0');
+  });
+
+  it('an unknown held tier keeps the seed', () => {
+    for (const bad of ['T9', 'toString', '', 7]) {
+      const r = resolveBehavioralTier({
+        ...window3,
+        seedTier: 'T2',
+        lastChangeTier: bad,
+        getLogsFor: () => setsAt(60, 8),
+      });
+      expect(r.tier).toBe('T2');
+      expect(r.changed).toBe(false);
+    }
+  });
+
+  it('the hold ends with the window: behavior leads again', () => {
+    const r = resolveBehavioralTier({
+      ...window3,
+      sessionCount: 4,
+      now: 99999,
+      seedTier: 'T1',
+      lastChangeTier: 'T0',
+      getLogsFor: () => setsAt(170, 5), // flat advanced loads
+    });
+    expect(r.changed).toBe(true);
+    expect(r.tier).toBe('T2');
+  });
+
+  it('a stamp without a held tier (stamped before the tier was kept) keeps the seed', () => {
     const r = resolveBehavioralTier({
       seedTier: 'T2',
       bodyweightKg: 80,
