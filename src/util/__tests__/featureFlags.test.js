@@ -7,6 +7,7 @@ import {
   readDevFlags,
   isEnabled,
 } from '../featureFlags.js';
+import { DB } from '../../db.js';
 
 const cleanLs = () => {
   try {
@@ -228,5 +229,37 @@ describe('featureFlags — isEnabled, missing userId fallback', () => {
     const r1 = isEnabled('x', undefined, { flags });
     const r2 = isEnabled('x', 'dev-deterministic-id', { flags });
     expect(r1).toBe(r2);
+  });
+});
+
+describe('featureFlags — isEnabled inside a DB read scope (perf 2026-12-19)', () => {
+  const ID = Object.keys(FLAGS).find((k) => FLAGS[k].rollout === 1);
+
+  it('answers like outside the scope and follows a dev-flag DB.set mid-scope', () => {
+    expect(ID).toBeTruthy();
+    const outside = isEnabled(ID);
+    const seen = DB.readScope(() => {
+      const a = [isEnabled(ID), isEnabled(ID)];
+      DB.set(DEV_FLAGS_KEY, { [ID]: !outside });
+      a.push(isEnabled(ID));
+      DB.set(DEV_FLAGS_KEY, {});
+      a.push(isEnabled(ID));
+      return a;
+    });
+    expect(seen).toEqual([outside, outside, !outside, outside]);
+  });
+
+  it('a new scope re-reads the dev overrides', () => {
+    localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ [ID]: false }));
+    expect(DB.readScope(() => isEnabled(ID))).toBe(false);
+    localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ [ID]: true }));
+    expect(DB.readScope(() => isEnabled(ID))).toBe(true);
+  });
+
+  it('an explicit registry or userId is never memoized', () => {
+    DB.readScope(() => {
+      expect(isEnabled('x', undefined, { flags: { x: { rollout: 1 } } })).toBe(true);
+      expect(isEnabled('x', undefined, { flags: { x: { rollout: 0 } } })).toBe(false);
+    });
   });
 });
