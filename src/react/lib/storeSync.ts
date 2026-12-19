@@ -419,6 +419,20 @@ export const SYNCED_WV2_NODES: readonly string[] = ['wv2/healthConnect', ...SYNC
 // hydrate can LWW. 0 on cold boot (default prefs) → remote envelope wins.
 let _localPrefsUpdatedAt = 0;
 
+// Signed out without a reload (the APK; the PWA reloads): the logout wipe resets every
+// store to its defaults, and those defaults are nobody's data. Until the next account's
+// first restore has been read, store pushes wait — a flush in that window (app sent to
+// the background, a Health Connect write) would PATCH empty nodes over that account's
+// cloud — and the prefs clock restarts, so the restore adopts the account's settings
+// instead of treating the wiped defaults as the newer write.
+let _restoreOwed = false;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('andura:signedout', () => {
+    _restoreOwed = true;
+    _localPrefsUpdatedAt = 0;
+  });
+}
+
 // ── Hydrate (login + cold boot) ──────────────────────────────────────────────
 
 /**
@@ -430,6 +444,7 @@ let _localPrefsUpdatedAt = 0;
 export async function hydrateStoresFromCloud(): Promise<void> {
   const path = getUserPath();
   const ready = new Set<string>();
+  let anyRead = false;
   const inbox = path ? fbGetUserChild('wv2/healthConnect', false).catch(() => null) : null;
   await Promise.allSettled(
     SYNCED.map(async (s) => {
@@ -438,6 +453,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         // Signed out (or into another account) while the GET was in flight: the
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
+        if (remote !== false) anyRead = true;
         // No workout node in the cloud yet (read OK, node absent) while this device holds
         // sessions: the first session's push was lost (offline + app killed). Send it now
         // (Codex fix-review 12-16 sync combo a). A FAILED read (false) never pushes.
@@ -454,6 +470,9 @@ export async function hydrateStoresFromCloud(): Promise<void> {
       }
     }),
   );
+  // This account's cloud has been read: the pushes held since a sign-out may go (the
+  // stores now hold the merged account data, not the wiped defaults).
+  if (path && anyRead && getUserPath() === path) _restoreOwed = false;
   const incoming = await inbox;
   if (!path || getUserPath() !== path || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
   const weights = useProgresStore.getState().weightLog;
@@ -503,7 +522,11 @@ async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushDa
 }
 
 async function _push(s: SyncedStore): Promise<boolean> {
+  // No account: nothing is owed to anyone (the logout wipe's resets land here) — never
+  // keep it to send to whoever signs in next, and never stamp the prefs clock.
+  if (!getUserPath()) { _pendingNodes.delete(s.node); return false; }
   _pendingNodes.add(s.node);
+  if (_restoreOwed) return false; // held until this account's restore has been read
   let data = s.select(s.store.getState());
   if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
   const updatedAt = Date.now();
@@ -561,6 +584,8 @@ export function pushStoreNow(node: string): Promise<boolean> {
   if (!s) return Promise.resolve(false);
   const existing = _timers.get(s.node);
   if (existing) { clearTimeout(existing); _timers.delete(s.node); }
+  if (!getUserPath()) return Promise.resolve(false);
+  if (_restoreOwed) { _pendingNodes.add(s.node); return Promise.resolve(false); }
   const data = s.select(s.store.getState());
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
@@ -600,5 +625,6 @@ export function clearPendingStorePushes(): void {
 export function __resetStoreSyncForTest(): void {
   stopStoreSyncSubscriptions();
   _localPrefsUpdatedAt = 0;
+  _restoreOwed = false;
   _pendingNodes.clear();
 }
