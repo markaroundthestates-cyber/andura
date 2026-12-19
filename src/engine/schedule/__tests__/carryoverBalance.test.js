@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { detectOwedClusters, detectDoneEarlySwap } from '../scheduleAdapter/carryoverBalance.js';
 import { clusterForDay, frequencyToSplit, reorderSplitForCarryover } from '../scheduleAdapter/frequencySplit.js';
+import { getExerciseMetadata } from '../../exerciseLibrary.js';
 
 // Carryover placement is asserted on the template's day mapping; dp_split_layout_spacing_v1
 // (recovery reorder by calendar) is covered in frequencySplit.layoutSpacing.test.js.
@@ -346,5 +347,43 @@ describe('detectDoneEarlySwap — a day that trained all of its own cluster did 
       log(EX.back, at(17)), log(EX.biceps, at(17)), log('Reverse Pec Deck', at(17)),
     ];
     expect(detectDoneEarlySwap({ activeWeek: WEEK, focusPreset: 'upper', splitRebalance: true, nowMs: THU, todayIdx: 3, recoveryLogs })).toBeNull();
+  });
+});
+
+// Founder 2026-12-19 ("saptamana asta nu apare deloc sa fac picioare"): push and pull days
+// read as 'upper' under a balanced template, so no past day "did" today's push and the
+// one-to-one swap never fired; legs stayed untrained all week (dp_week_redundant_day_swap_v1).
+describe('detectDoneEarlySwap — today\'s groups already got their days, an earlier cluster got none', () => {
+  const WEEK = [true, true, true, true, true, false, false]; // Mon-Fri
+  const WED = new Date(2026, 11, 16, 8, 0).getTime(); // Mon = Dec 14
+  const at = (d, h = 9) => new Date(2026, 11, d, h, 0).getTime();
+  const base = { activeWeek: WEEK, focusPreset: 'balanced', splitRebalance: true, nowMs: WED, todayIdx: 2 };
+  const pushDay = (d) => [log(EX.chest, at(d)), log(EX.shoulders, at(d)), log('Pushdown', at(d))];
+
+  it('push twice already (read as upper) and legs untouched → Wednesday takes Tuesday\'s lower', () => {
+    expect(getExerciseMetadata('Pushdown').muscle_target_primary).toBe('triceps');
+    expect([0, 1, 2].map((d) => clusterForDay(WEEK, d, 'balanced', true))).toEqual(['upper', 'lower', 'push']);
+    const recoveryLogs = [...pushDay(14), ...pushDay(15)];
+    expect(detectDoneEarlySwap({ ...base, recoveryLogs })).toEqual({ cluster: 'lower', fromDay: 1 });
+  });
+
+  it('flag OFF → template stands', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_split_layout_spacing_v1: false, dp_week_redundant_day_swap_v1: false }));
+    expect(detectDoneEarlySwap({ ...base, recoveryLogs: [...pushDay(14), ...pushDay(15)] })).toBeNull();
+  });
+
+  it('today\'s groups are still short of their template days → template stands', () => {
+    const recoveryLogs = [log(EX.back, at(14)), log(EX.biceps, at(14)), ...pushDay(15)];
+    expect(detectDoneEarlySwap({ ...base, recoveryLogs })).toBeNull();
+  });
+
+  it('the skipped legs were trained on Sunday (< 72 h) → template stands', () => {
+    const recoveryLogs = [log(EX.quads, at(13, 18)), log(EX.hams, at(13, 18)), ...pushDay(14), ...pushDay(15)];
+    expect(detectDoneEarlySwap({ ...base, recoveryLogs })).toBeNull();
+  });
+
+  it('legs got work this week → not untouched → template stands', () => {
+    const recoveryLogs = [...pushDay(14), ...pushDay(15), log(EX.quads, at(15, 19))];
+    expect(detectDoneEarlySwap({ ...base, recoveryLogs })).toBeNull();
   });
 });
