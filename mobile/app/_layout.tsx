@@ -28,6 +28,7 @@ import { runReactBoot } from '../../src/react/lib/reactBoot';
 import { livePullNow, flushBeforeBackground } from '../../src/react/lib/liveSync';
 import { syncHealthConnect } from '../lib/healthConnect';
 import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
+import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -49,6 +50,10 @@ export default function RootLayout() {
       void syncHealthConnect({ requestIfMissing: false });
       // Overnight Health Connect import while the app is closed (replaces Andura Bridge).
       void registerBackgroundHealthImport();
+      // Home-screen widget: listens for sync/sign-out; a snapshot from another day or
+      // account is rebuilt once the Coach has planned today (plan cache warm).
+      installAthleteWidget();
+      if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(6000);
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -60,6 +65,7 @@ export default function RootLayout() {
       if (next === 'active') {
         void livePullNow('appstate_active');
         void syncHealthConnect({ requestIfMissing: false });
+        if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(4000);
       } else if (next === 'background' || next === 'inactive') {
         void flushBeforeBackground();
       }

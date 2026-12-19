@@ -41,6 +41,7 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
 import { goBack } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
+import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 // Body measurement sanity bounds (cm) — same as the PWA (founder 2026-06-12:
 // "waist 1000 cm si neck 430 cm si andura ma lasa").
@@ -225,6 +226,7 @@ export default function SettingsProfile() {
     if (draft.weight !== null && draft.weight !== priorWeight) {
       addWeightEntry({ kg: draft.weight, date: todayIso() });
       scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
+      scheduleAthleteWidgetRefresh();
     }
     const entry: {
       date: string;

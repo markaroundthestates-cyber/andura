@@ -2982,5 +2982,15 @@
       "joinCta": "Hai cu {name}",
       "skipCta": "Nu azi"
     }
+  },
+  "athleteWidget": {
+    "feed": "Jurnal atlet",
+    "rest": "Zi de odihna",
+    "restSub": "Recuperare",
+    "done": "Terminat",
+    "active": "In desfasurare",
+    "remaining": "{n} kcal ramase",
+    "over": "{n} kcal peste",
+    "overShort": "peste"
   }
 }

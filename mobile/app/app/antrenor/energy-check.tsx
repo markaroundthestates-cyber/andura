@@ -25,6 +25,7 @@ import { saveReadiness } from '../../../../src/engine/readiness.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { dark, varColor, withAlpha } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
+import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 export type EnergyLevel = 'excelent' | 'bine' | 'normal' | 'slabit' | 'obosit';
 export type IntensityMod = 'plus' | 'normal' | 'minus';
@@ -74,6 +75,7 @@ export default function EnergyCheck(): React.JSX.Element {
     if (!selected) return;
     saveReadiness(selected.readiness);
     setSessionEnergy({ energyLevel: selected.level, intensityMod: selected.intensity });
+    scheduleAthleteWidgetRefresh();
     const params = { energyLevel: selected.level, intensityMod: selected.intensity };
     if (selected.intensity === 'minus') {
       router.push({ pathname: gotoPath('energy-cause') as never, params });

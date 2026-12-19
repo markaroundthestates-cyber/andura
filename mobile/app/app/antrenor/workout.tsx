@@ -109,6 +109,7 @@ import {
   rescheduleRestFromStore,
 } from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
+import { markAthleteWidgetActive, scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 const INACTIVITY_THRESHOLD_MIN = 7;
 const INACTIVITY_CHECK_INTERVAL_MS = 30_000;
@@ -426,6 +427,7 @@ function WorkoutScreen(): React.JSX.Element {
     });
     if (mountMode.kind === 'idle' || mountMode.kind === 'finished' || mountMode.kind === 'paused') {
       startSession(Date.now());
+      markAthleteWidgetActive();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1254,6 +1256,7 @@ function WorkoutScreen(): React.JSX.Element {
       void cancelRestEndNotification();
       if (action === 'pause') {
         pauseSession(workoutTitle);
+        scheduleAthleteWidgetRefresh();
         routeToCoachHub();
         return;
       }
@@ -1273,6 +1276,7 @@ function WorkoutScreen(): React.JSX.Element {
         });
       }
       discardSession();
+      scheduleAthleteWidgetRefresh();
       routeToCoachHub();
     },
     [pauseSession, workoutTitle, discardSession],
@@ -1904,6 +1908,7 @@ function WorkoutScreen(): React.JSX.Element {
         onContinue={bumpActivity}
         onSaveExit={() => {
           pauseSession(workoutTitle);
+          scheduleAthleteWidgetRefresh();
           routeToCoachHub();
         }}
       />

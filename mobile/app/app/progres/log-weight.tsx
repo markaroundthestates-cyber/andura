@@ -23,6 +23,7 @@ import { goto } from '../../../lib/nav';
 import { dark } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
+import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 function todayIso(): string {
   const d = new Date();
@@ -66,6 +67,7 @@ export default function LogWeight(): React.JSX.Element {
     if (!valid) return;
     addWeightEntry({ kg: kgNum, date });
     scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
+    scheduleAthleteWidgetRefresh();
     goto('progres');
   }
 

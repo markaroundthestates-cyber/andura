@@ -21,6 +21,7 @@ import {
 import { useProgresStore } from '../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../src/react/stores/nutritionStore';
 import { syncHealthConnect } from './healthConnect';
+import { athleteWidgetStale, refreshAthleteWidgetLight } from './athleteWidget';
 
 export const HEALTH_SYNC_TASK = 'andura-health-connect-import';
 const MIN_INTERVAL_S = 2 * 60 * 60;
@@ -41,6 +42,9 @@ export async function runBackgroundHealthImport(): Promise<boolean> {
     // suspends the process.
     flushPendingStorePushes(true),
   ]);
+  // Home-screen widget: the imported weight/kcal, and the first run of a new day
+  // rebuilds today's snapshot (the only re-plan this job ever does: once a day).
+  if (weightsChanged || mealsChanged || athleteWidgetStale()) await refreshAthleteWidgetLight().catch(() => {});
   return weightsChanged || mealsChanged;
 }
 

@@ -38,6 +38,7 @@ import { useAerobicStore, aerobicKcalForDate } from '../../../src/react/stores/a
 import { DB } from '../../../src/db.js';
 import { dark } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
+import { scheduleAthleteWidgetRefresh } from '../../lib/athleteWidget';
 
 function todayIso(): string {
   const d = new Date();
@@ -183,7 +184,7 @@ export function TDEEStrip(): React.JSX.Element {
   }
   function saveKcal(): void {
     const n = Number(kcalDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
+    if (Number.isFinite(n) && n >= 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); scheduleAthleteWidgetRefresh(); }
     setKcalEdit(false);
   }
   function saveProtein(): void {

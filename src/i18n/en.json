@@ -2982,5 +2982,15 @@
       "joinCta": "Train with {name}",
       "skipCta": "Not today"
     }
+  },
+  "athleteWidget": {
+    "feed": "Athlete feed",
+    "rest": "Rest day",
+    "restSub": "Recovery",
+    "done": "Done",
+    "active": "In session",
+    "remaining": "{n} kcal remaining",
+    "over": "{n} kcal over",
+    "overShort": "over"
   }
 }

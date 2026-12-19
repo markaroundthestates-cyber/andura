@@ -36,6 +36,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { accent, withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
+import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
 
@@ -218,6 +219,7 @@ export default function PostRpe(): React.JSX.Element {
     // The desktop feed re-plans today (seconds on an A13): publish it once the summary
     // is on screen, not in the same breath as the navigation.
     setTimeout(() => { void publishDesktopFeed(); }, FEED_AFTER_SAVE_MS);
+    scheduleAthleteWidgetRefresh(FEED_AFTER_SAVE_MS + 1000);
   }
 
   return (
