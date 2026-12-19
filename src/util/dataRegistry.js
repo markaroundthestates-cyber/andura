@@ -24,6 +24,10 @@ export const USER_DATA_KEYS = [
   'wv2-equipment-missing-exercises',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
+  // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
+  // the tier it moved to (device-local hysteresis). A start-over must not inherit them:
+  // the new account's first sessions would sit on the previous life's tier.
+  'profileTier_lastChange_ts', 'profileTier_lastChange_tier',
   // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day
   // (synced last-write-wins, firebase.js LWW_SYNC_KEYS).
   'meso-deload-pull',

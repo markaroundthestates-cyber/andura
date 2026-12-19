@@ -28,6 +28,12 @@ describe('dataRegistry — key list integrity', () => {
     required.forEach(k => expect(USER_DATA_KEYS, `missing: ${k}`).toContain(k));
   });
 
+  it('a start-over forgets the behavioral tier hysteresis (stamp + the tier it moved to)', () => {
+    for (const k of ['profileTier_lastChange_ts', 'profileTier_lastChange_tier']) {
+      expect(USER_DATA_KEYS, `missing: ${k}`).toContain(k);
+    }
+  });
+
   it('TEST_RESIDUE_KEYS contains all expected transient coach/session keys', () => {
     const required = ['equipment-occupied-session',
       'session-draft', 'unavailable-equipment', 'early-stops',
