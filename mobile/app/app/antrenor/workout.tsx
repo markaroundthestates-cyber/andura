@@ -103,7 +103,11 @@ import { toast } from '../../../../src/react/lib/toast';
 import { debugLog } from '../../../../src/react/lib/debugLog';
 import { accent, withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
-import { scheduleRestEndNotification, cancelRestEndNotification } from '../../../lib/restNotification';
+import {
+  scheduleRestEndNotification,
+  cancelRestEndNotification,
+  rescheduleRestFromStore,
+} from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
 
 const INACTIVITY_THRESHOLD_MIN = 7;
@@ -473,6 +477,10 @@ function WorkoutScreen(): React.JSX.Element {
       pendingAdvanceRef.current = s.pendingAdvance;
       if (s.restInitialSec > 0) setRestInitialSec(s.restInitialSec);
     }
+    // The OS alert follows the persisted end: a fresh rest, a resume of a paused
+    // session or a relaunch mid-rest all (re)arm it for the time left (one fixed
+    // alert id, so a relaunch never leaves a duplicate).
+    rescheduleRestFromStore(s);
     let resolved = false;
     const tick = (): void => {
       if (resolved) return;
@@ -624,7 +632,6 @@ function WorkoutScreen(): React.JSX.Element {
   function enterRest(sec: number, pendingAdvance: boolean): void {
     pendingAdvanceRef.current = pendingAdvance;
     const safeSec = Math.max(1, sec || 60);
-    void scheduleRestEndNotification(safeSec);
     setRestCountdown(safeSec);
     setRestInitialSec(safeSec);
     setRestState({

@@ -31,6 +31,7 @@ import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
+import { rescheduleRestFromStore } from '../../../lib/restNotification';
 import { accent, status } from '../../../lib/tokens';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
@@ -144,6 +145,12 @@ export default function Antrenor(): React.JSX.Element {
   const prHit = useWorkoutStore((s) => s.prHit);
   const resumeSession = useWorkoutStore((s) => s.resumeSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
+  // A pause mid-rest cancelled the OS alert; resuming re-arms it for the time left
+  // (the countdown keeps running here on the hub, before the workout reopens).
+  const handleResume = useCallback((): void => {
+    resumeSession();
+    rescheduleRestFromStore(useWorkoutStore.getState());
+  }, [resumeSession]);
   const mode = getCurrentMode({ phase, sessionStart, pausedSnapshot, lastSession, exIdx });
   const pausedSnap = mode.kind === 'paused' ? mode.snapshot : null;
   const schedContext = useCoachStore((s) => s.schedContext);
@@ -332,7 +339,7 @@ export default function Antrenor(): React.JSX.Element {
       )}
 
       {pausedSnap && (
-        <ResumeSessionCard snapshot={pausedSnap} onResume={resumeSession} onDiscard={discardSession} />
+        <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={discardSession} />
       )}
 
       {showReactivate && lastSession && (
