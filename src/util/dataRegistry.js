@@ -31,6 +31,8 @@ export const USER_DATA_KEYS = [
   // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day
   // (synced last-write-wins, firebase.js LWW_SYNC_KEYS).
   'meso-deload-pull',
+  // dp_meso_anchor_cap_v1 — the first session's ts once the history cap dropped it.
+  'training-start-ts',
   // dp_energy_scale_v1 — the effective phase last seen + since when (scale settle window).
   'energy-phase-seen',
   // training-friends local cache (friends, unsent outbox, sent marks, own display name,

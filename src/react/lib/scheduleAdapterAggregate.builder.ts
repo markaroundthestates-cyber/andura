@@ -9,6 +9,7 @@
 
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { LastSessionSummary } from '../stores/workoutStore';
+import { SESSIONS_HISTORY_MAX, TRAINING_START_KEY } from '../stores/workoutStore.logic';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useAerobicStore } from '../stores/aerobicStore';
 import { MS_PER_DAY } from '../../constants.js';
@@ -113,7 +114,11 @@ const MESOCYCLE_WEEKS = 4;
 
 /**
  * Earliest session timestamp = training start anchor. undefined when no
- * sessions yet (a brand-new user has no training history). Pure.
+ * sessions yet (a brand-new user has no training history).
+ * dp_meso_anchor_cap_v1 — a full history (SESSIONS_HISTORY_MAX) has lost its head: its
+ * oldest session moves forward with every finish, so the week count stood still. There the
+ * anchor is the start kept when the cap first dropped a session (archiveOverflowSessions),
+ * or, on a device that pulled a full history, the end of onboarding (synced).
  */
 function trainingStartTs(
   sessions: ReadonlyArray<LastSessionSummary>,
@@ -122,6 +127,10 @@ function trainingStartTs(
   for (const s of sessions) {
     const ts = Number(s?.ts);
     if (Number.isFinite(ts) && ts < earliest) earliest = ts;
+  }
+  if (sessions.length >= SESSIONS_HISTORY_MAX && isEnabled('dp_meso_anchor_cap_v1')) {
+    const start = DB.get<number>(TRAINING_START_KEY) ?? useOnboardingStore.getState().completedAt;
+    if (typeof start === 'number' && start > 0 && start < earliest) earliest = start;
   }
   return Number.isFinite(earliest) ? earliest : undefined;
 }

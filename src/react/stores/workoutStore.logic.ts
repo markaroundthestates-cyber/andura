@@ -128,6 +128,10 @@ export const INSESSION_RATING_TO_RPE: Readonly<
 // → no-op): arhivarea nu blocheaza + nu arunca pe path-ul de finish session.
 export const SESSIONS_HISTORY_MAX = 500;
 
+// dp_meso_anchor_cap_v1 — ts of the first session ever, kept when the cap drops it (the
+// mesocycle weeks count from it). Device-local; another device uses completedAt.
+export const TRAINING_START_KEY = 'training-start-ts';
+
 export function buildLogEntriesFromSummary(
   summary: LastSessionSummary,
   sessionStart: number
@@ -402,8 +406,10 @@ export function purgeDeletedSessionLogs(
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
     // is genuinely removed (the finish path uses the default merge:true to survive
-    // the 5000-log prune; deletion must override that to allow removal).
-    refreshPRRecordsFromLogs({ merge: false });
+    // the 5000-log prune; deletion must override that to allow removal). A record older
+    // than the window has no log left to rebuild from: it stays unless this session set it.
+    const windowStart = Math.min(...logs.map((l) => l.ts));
+    refreshPRRecordsFromLogs({ merge: false, keep: (r) => r.ts < windowStart && !setTimestamps.has(r.ts) });
   } catch {
     // Soft-fail — storage / SSR jsdom edge. Leaving the logs as-is is safe; the
     // tombstone already removed the session from History. Zero-throw at the
@@ -423,6 +429,11 @@ export function archiveOverflowSessions(
 ): void {
   if (nextHistory.length <= max) return;
   const overflow = nextHistory.slice(0, nextHistory.length - max); // oldest head
+  try {
+    const first = overflow[0]?.ts;
+    const kept = DB.get<number>(TRAINING_START_KEY);
+    if (typeof first === 'number' && first > 0 && !(typeof kept === 'number' && kept <= first)) DB.set(TRAINING_START_KEY, first);
+  } catch { /* storage unavailable — the anchor falls back to the onboarding date */ }
   for (const s of overflow) {
     // Fire-and-forget — never block / throw on the finish path. archiveSession
     // already swallows its own errors.

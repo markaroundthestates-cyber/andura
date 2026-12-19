@@ -1323,30 +1323,30 @@ export const DP = {
     const ms = nowMs == null ? clockNow() : nowMs;
     // dp_return_deload_sessions_v1 (Codex audit 12-15, weight #3/#9) — see dp/returnGap.js.
     const perSession = isEnabled('dp_return_deload_sessions_v1');
-    // Read enough history to see the gap boundary + the few comeback sessions.
-    const logs = readOnlyLogs(ex, perSession ? 40 : 12) ?? this.getLogs(ex, perSession ? 40 : 12); // newest-first, ts DESC
+    const chain = perSession && isEnabled('dp_return_anchor_chain_v1'); // dp/returnGap.js
+    const rows = chain ? 120 : perSession ? 40 : 12;
+    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
     if (logs.length < 1) return null;
 
     const gapMinMs = this.RETURN_GAP_MIN_WEEKS * this._WEEK_MS;
-    const found = findReturnGap(logs, ms, gapMinMs, perSession);
+    // Depth scales with the gap between the mild and deep anchors (longer → deeper),
+    // then ramps back toward full by RETURN_RAMP_STEP per comeback session.
+    const multAt = (/** @type {number} */ gMs, /** @type {number} */ n) => {
+      const span = Math.max(1, this.RETURN_DELOAD_DEEP_WEEKS - this.RETURN_GAP_MIN_WEEKS);
+      const frac = Math.min(1, Math.max(0, (gMs / this._WEEK_MS - this.RETURN_GAP_MIN_WEEKS) / span));
+      return Math.min(1, this.RETURN_DELOAD_MILD - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP) + n * this.RETURN_RAMP_STEP);
+    };
+    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null);
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
     if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
-    // Depth scales linearly with gap length between the mild and deep anchors,
-    // clamped to the band (monotonic: longer gap → deeper start).
-    const span = Math.max(1, this.RETURN_DELOAD_DEEP_WEEKS - this.RETURN_GAP_MIN_WEEKS);
-    const frac = Math.min(1, Math.max(0,
-      (gapWeeks - this.RETURN_GAP_MIN_WEEKS) / span));
-    const startMult = this.RETURN_DELOAD_MILD
-      - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP);
-    // Ramp back toward full by RETURN_RAMP_STEP per comeback session.
-    const multiplier = Math.min(1, startMult + session * this.RETURN_RAMP_STEP);
+    const multiplier = multAt(gapMs, session);
     // Window complete once the multiplier has climbed back to (≈) full.
     if (multiplier >= 1) return null;
     return { multiplier, preGapW, gapWeeks, session, done: false };
