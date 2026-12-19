@@ -73,8 +73,14 @@ export default function Progres(): React.JSX.Element {
   const { zone } = useLocalSearchParams<{ zone?: string }>();
   const scrollRef = useRef<ScrollView>(null);
   const [aziY, setAziY] = useState<number | null>(null);
+  // Once per arrival: zones above settle their height after the first layout, and a
+  // re-scroll on each settle would yank the user back while they scroll away.
+  const scrolledToZone = useRef(false);
   useEffect(() => {
-    if (zone === 'azi' && aziY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, aziY - 12), animated: true });
+    if (zone !== 'azi') { scrolledToZone.current = false; return; }
+    if (aziY === null || scrolledToZone.current) return;
+    scrolledToZone.current = true;
+    scrollRef.current?.scrollTo({ y: Math.max(0, aziY - 12), animated: true });
   }, [zone, aziY]);
 
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
