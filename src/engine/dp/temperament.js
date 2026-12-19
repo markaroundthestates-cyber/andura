@@ -74,9 +74,10 @@ let _readRaw = /** @type {string|null|undefined} */ (undefined);
 let _readAll = /** @type {Record<string, {bias:number, n:number}>} */ ({});
 function _getAllRead() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TEMPERAMENT_KEY) : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(TEMPERAMENT_KEY) : localStorage.getItem(TEMPERAMENT_KEY)) : null; } catch { raw = null; }
   if (raw === null || !isEnabled('dp_read_memo_v1')) return _getAll();
-  if (raw !== _readRaw) { _readRaw = raw; _readAll = _getAll(); }
+  if (raw !== _readRaw) _readAll = _getAll();
+  _readRaw = raw; // equal content: keep the newest reference (pointer compare next time)
   return _readAll;
 }
 

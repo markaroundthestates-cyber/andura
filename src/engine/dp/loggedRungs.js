@@ -28,6 +28,7 @@
 
 import { loggedRowMatcher } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { DB } from '../../db.js';
 
 export const LOGGED_RUNGS_WINDOW = 24; // most recent sets of this exercise
 export const LOGGED_RUNGS_MIN_DISTINCT = 2;
@@ -41,7 +42,7 @@ let _rungsCache = new Map();
 
 function _rows() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem('logs') : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem('logs') : localStorage.getItem('logs')) : null; } catch { raw = null; }
   if (raw !== _rawCache) {
     _rawCache = raw;
     _rungsCache = new Map();
@@ -51,6 +52,10 @@ function _rows() {
     } catch {
       _rowsCache = [];
     }
+  } else {
+    // Equal content, maybe a fresh copy (native storage copies on every read): keep the
+    // newest reference so later checks are pointer compares, not a 0.2 MB scan.
+    _rawCache = raw;
   }
   return _rowsCache;
 }
@@ -156,7 +161,8 @@ export function usedLoadsFromRows(rows, ex) {
  *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] @returns {number[]} */
 export function usedLoads(ex, gid, untagged) {
   const rows = _rows();
-  if (_usedRaw !== _rawCache) { _usedRaw = _rawCache; _usedCache = new Map(); }
+  if (_usedRaw !== _rawCache) _usedCache = new Map();
+  _usedRaw = _rawCache;
   const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
   if (!_usedCache.has(key)) _usedCache.set(key, usedLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex));
   return /** @type {number[]} */ (_usedCache.get(key));
@@ -201,7 +207,8 @@ let _recentRaw = /** @type {string|null|undefined} */ (undefined);
  *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] */
 export function recentLoads(ex, gid, untagged) {
   const rows = _rows();
-  if (_recentRaw !== _rawCache) { _recentRaw = _rawCache; _recentCache = new Map(); }
+  if (_recentRaw !== _rawCache) _recentCache = new Map();
+  _recentRaw = _rawCache;
   const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
   let r = _recentCache.get(key);
   if (!r) { r = recentLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex); _recentCache.set(key, r); }
@@ -274,7 +281,8 @@ let _refusedCache = new Map();
 export function refusedRungs(ex, easeStep) {
   if (!isEnabled('dp_refused_rungs_v1') || typeof ex !== 'string' || !ex) return [];
   const rows = _rows();
-  if (_refusedRaw !== _rawCache) { _refusedRaw = _rawCache; _refusedCache = new Map(); }
+  if (_refusedRaw !== _rawCache) _refusedCache = new Map();
+  _refusedRaw = _rawCache;
   if (!_refusedCache.has(ex)) _refusedCache.set(ex, refusedRungsFromRows(rows, ex, easeStep));
   return /** @type {number[]} */ (_refusedCache.get(ex));
 }

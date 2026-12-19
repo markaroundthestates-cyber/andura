@@ -17,8 +17,29 @@ import { captureException } from './util/sentry.js';
 // string: any write stores a new string, so the next read re-parses.
 const _shared = new Map();
 
+// Synchronous READ SCOPE (perf 2026-12-19, A13). Native storage (MMKV) hands back a
+// fresh copy of the value on every getItem: one cold plan read the ~0.25 MB log 2955
+// times (~670 MB of string copies) and checked the dev flags 62k times, because every
+// memo re-validates against storage on each call. Inside DB.readScope(fn) each key is
+// fetched once and the same string is served to every later read in the scope; a write
+// through DB.set drops the key, so the next read sees the new value. The scope closes
+// when fn returns, so it never outlives the synchronous call: wrap only synchronous
+// engine work that writes (if at all) through DB.set — a direct localStorage write
+// inside a scope would be invisible to later reads of that key in the same scope.
+/** @type {Map<string, string|null>|null} */
+let _scope = null;
+
+/** localStorage.getItem, served from the active read scope when there is one. */
+function _readItem(/** @type {string} */ k) {
+  if (_scope === null) return localStorage.getItem(k);
+  if (_scope.has(k)) return /** @type {string|null} */ (_scope.get(k));
+  const v = localStorage.getItem(k);
+  _scope.set(k, v);
+  return v;
+}
+
 export const DB = {
-  get: k => { try { return JSON.parse(localStorage.getItem(k) || 'null') } catch { return null } },
+  get: k => { try { return JSON.parse(_readItem(k) || 'null') } catch { return null } },
   /**
    * Like get, but the parsed value is SHARED and reused while the stored string is
    * unchanged. READ-ONLY: never mutate the result or pass it to code that might.
@@ -26,17 +47,29 @@ export const DB = {
    */
   getShared: k => {
     try {
-      const raw = localStorage.getItem(k);
+      const raw = _readItem(k);
       if (!raw) return null;
       const hit = _shared.get(k);
-      if (hit && hit.raw === raw) return hit.val;
+      if (hit && hit.raw === raw) { hit.raw = raw; return hit.val; } // newest reference: next check is a pointer compare
       const val = JSON.parse(raw);
       _shared.set(k, { raw, val });
       return val;
     } catch { return null }
   },
+  /** localStorage.getItem through the active read scope (throws like getItem). */
+  readItem: k => _readItem(k),
+  /**
+   * Run SYNCHRONOUS `fn` with storage reads served once per key (see _scope above).
+   * Nested calls join the outer scope. Returns fn's result.
+   */
+  readScope: fn => {
+    if (_scope !== null) return fn();
+    _scope = new Map();
+    try { return fn(); } finally { _scope = null; }
+  },
   set: (k, v) => {
     try {
+      if (_scope !== null) _scope.delete(k);
       localStorage.setItem(k, JSON.stringify(v));
       return { ok: true };
     } catch (err) {

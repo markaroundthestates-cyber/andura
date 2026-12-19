@@ -19,6 +19,7 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import type { PlannedExercise, PlannedWorkoutOutput, CoachAdaptation } from './engineWrappers';
 import { toExerciseDisplay } from './exerciseDisplay';
 import { DP } from '../../engine/dp.js';
+import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
@@ -102,6 +103,13 @@ const DEFAULT_REST_SEC = 90;
 // (e.g. forta 240s). Only lower/glute compounds are floored — upper-body compounds
 // keep the goal ceiling. (Daniel live audit 2026-07-05: "pauza dupa squats e un joke".)
 const HEAVY_LOWER_REST_FLOOR_SEC = 150;
+
+// Synchronous engine work in one storage read scope: each stored key is fetched once
+// instead of on every memo check (native storage copies the value per read). Perf
+// 2026-12-19: a cold plan read the log ~3000 times. See DB.readScope.
+function readScoped<T>(fn: () => T): T {
+  return DB.readScope ? DB.readScope(fn) : fn();
+}
 
 // Post-session subjective rating of the LAST finished session, persisted by the
 // workout store (PostRpe → setLastRating). Read via getState() (safe outside
@@ -1526,7 +1534,7 @@ export async function composePlannedWorkoutToday(
   } = {},
 ): Promise<PlannedWorkoutOutput | null> {
   try {
-    const userState = buildUserStateForPipeline();
+    const userState = readScoped(buildUserStateForPipeline);
     // "Different group" ephemeral override threaded into the engine (the engine
     // swaps today's scheduled cluster for the most-recovered alternative, in-memory
     // only). Default {} → byte-identical to the prior single-arg behavior.
@@ -1676,7 +1684,7 @@ export async function composePlannedWorkoutToday(
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
     const planExercises = isEnabled('dp_used_variant_v1') ? onUsedVariants(stationed) : stationed;
-    const mapped = planExercises.map((ex, idx) =>
+    const mapped = readScoped(() => planExercises.map((ex, idx) =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1691,7 +1699,7 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-    );
+    ));
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
     // userState slice the pipeline + specialization Gate 1 consume); null/unknown
@@ -1995,7 +2003,7 @@ export async function composePlannedWorkoutToday(
       leadTier === 1 &&
       !lead.isBodyweight &&
       getMetricType(lead.engineName ?? lead.name) === 'reps'
-        ? warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name })
+        ? readScoped(() => warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name }))
         : [];
     // Deload engine emits intensity_modifier object always (IDLE state =
     // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when

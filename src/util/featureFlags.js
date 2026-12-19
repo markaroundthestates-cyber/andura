@@ -12,6 +12,7 @@
 //   3. Flag default boolean (false daca flag necunoscut)
 
 import { logger } from './logger.js';
+import { DB } from '../db.js';
 
 /**
  * @typedef {object} FlagDefinition
@@ -2874,10 +2875,11 @@ let _devParsed = /** @type {Record<string, unknown>|null} */ (null);
 
 export function readDevFlags() {
   let raw;
-  try { raw = localStorage.getItem(DEV_FLAGS_KEY); }
+  // Through the read scope: one storage fetch per scope instead of one per flag check.
+  try { raw = DB.readItem ? DB.readItem(DEV_FLAGS_KEY) : localStorage.getItem(DEV_FLAGS_KEY); }
   catch { return null; }
   if (!raw) return null;
-  if (raw === _devRaw) return _devParsed;
+  if (raw === _devRaw) { _devRaw = raw; return _devParsed; } // newest reference: pointer compare next time
   _devRaw = raw;
   _devParsed = null;
   try {
