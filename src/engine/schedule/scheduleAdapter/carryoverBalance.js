@@ -293,5 +293,65 @@ export function detectDoneEarlySwap({
     if (skipped === today || done.has(skipped)) continue;
     return { cluster: skipped, fromDay: day };
   }
+  return isEnabled('dp_week_redundant_day_swap_v1')
+    ? redundantDaySwap({ recoveryLogs, activeWeek, todayIdx, clusterOf, byDay, nowMs, todayMs: todayStart.getTime() })
+    : null;
+}
+
+// A cluster's MAIN groups (weight >= 0.1): the 0.05 core share of a leg day is not what
+// makes it a leg day, so an ab set on a push day does not count as "legs trained".
+/** @param {string} cluster */
+function clusterMainGroups(cluster) {
+  const weights = CLUSTER_BIG6_TO_BIG11_WEIGHT[cluster] || {};
+  return Object.keys(weights).filter((g) => typeof weights[g] === 'number' && weights[g] >= 0.1);
+}
+
+const REDUNDANT_SWAP_RECOVERY_MS = 72 * 3_600_000;
+
+/**
+ * dp_week_redundant_day_swap_v1 (founder 2026-12-19: "saptamana asta nu apare deloc sa fac
+ * picioare") — the one-to-one swap above needs a past day that did EXACTLY today's cluster.
+ * His week was pull/push/pull/push (v-taper days) and the balanced template (upper/lower/
+ * push/pull/legs) put push on Saturday, the day after Friday's push, with legs untrained
+ * for 8 days: his push and pull days read as 'upper', so no day "did push". Read by group
+ * instead: when every main group of today's cluster already got as many days this week as
+ * the template gives it through today, and a cluster scheduled on an EARLIER day of the
+ * week got no main-group work at all and is recovered (>= 72 h), today takes that cluster,
+ * planned as its earliest scheduled day. Otherwise null (template stands).
+ *
+ * @param {{recoveryLogs: Array<{ex?: string, ts?: number}>, activeWeek: ReadonlyArray<boolean>,
+ *   todayIdx: number, clusterOf: (day: number) => string, byDay: Map<number, Set<string>>,
+ *   nowMs: number, todayMs: number}} input
+ * @returns {{cluster: string, fromDay: number}|null}
+ */
+function redundantDaySwap({ recoveryLogs, activeWeek, todayIdx, clusterOf, byDay, nowMs, todayMs }) {
+  /** @type {Record<string, number>} group → days this week it was trained (before today) */
+  const hits = {};
+  for (const groups of byDay.values()) for (const g of groups) hits[g] = (hits[g] || 0) + 1;
+  /** @type {Record<string, number>} group → template days through today that train it */
+  const planned = {};
+  for (let d = 0; d <= todayIdx; d++) {
+    if (!activeWeek[d]) continue;
+    for (const g of clusterMainGroups(clusterOf(d))) planned[g] = (planned[g] || 0) + 1;
+  }
+  const todayGroups = clusterMainGroups(clusterOf(todayIdx));
+  if (todayGroups.length === 0 || todayGroups.some((g) => (hits[g] || 0) < (planned[g] || 0))) return null;
+  /** @type {Record<string, number>} group → last time it was trained (before today) */
+  const lastTs = {};
+  for (const row of recoveryLogs) {
+    const ts = row && typeof row.ts === 'number' ? row.ts : NaN;
+    if (!Number.isFinite(ts) || ts >= todayMs) continue;
+    const g = typeof row.ex === 'string' ? getExerciseMetadata(row.ex).muscle_target_primary : null;
+    if (typeof g === 'string' && g && (lastTs[g] === undefined || ts > lastTs[g])) lastTs[g] = ts;
+  }
+  for (let d = 0; d < todayIdx; d++) {
+    if (!activeWeek[d]) continue;
+    const c = clusterOf(d);
+    const groups = clusterMainGroups(c);
+    if (c === clusterOf(todayIdx) || groups.length === 0) continue;
+    if (groups.some((g) => (hits[g] || 0) > 0)) continue;
+    if (groups.some((g) => lastTs[g] !== undefined && nowMs - lastTs[g] < REDUNDANT_SWAP_RECOVERY_MS)) continue;
+    return { cluster: c, fromDay: d };
+  }
   return null;
 }

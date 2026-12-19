@@ -2819,6 +2819,12 @@ export const FLAGS = Object.freeze({
   //   40 and 50. Rows tagged with another gym id are dropped; the fallback snap's logged
   //   loads are scoped the same way. gymProfile + weights. Pinned OFF in fp + sims.
   dp_gym_deleted_rows_v1: { rollout: 1, default: true },
+  // dp_week_redundant_day_swap_v1 (founder 2026-12-19: "saptamana asta nu apare deloc sa
+  //   fac picioare") — pull/push/pull/push under a balanced template put push on Saturday
+  //   after Friday's push, legs untrained 8 days. When today's groups already got their
+  //   template days this week and an earlier-scheduled cluster got none (recovered >= 72 h),
+  //   today takes it (carryoverBalance.redundantDaySwap). Pinned OFF in fp + sims.
+  dp_week_redundant_day_swap_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
