@@ -34,7 +34,9 @@ object AthleteRenderer {
   // Layout (design units). The tap-zone weights in athlete_widget.xml follow these.
   private const val RING_CX = 150f
   private const val RING_CY = 182f
-  private const val ECLIPSE_K = 0.95f // eclipse.png is 290 px with the ring at r 97
+  // eclipse.png is Astra's 2x render (580 px, neutral band centred at r 194, ~25 px wide)
+  // drawn at the logical 290 x 290: the ring sits at r 97, under the 12-unit arc.
+  private const val ECLIPSE_K = 0.95f
   private const val SEP_X = 318f // 47.5% of 670
   private const val STATS_SEP_Y = 284f // ~70% of 408
   private const val TITLE_L = 332f
@@ -51,7 +53,7 @@ object AthleteRenderer {
 
   // Astra's svg/ icons (24-unit, stroke 1.5, round caps).
   private const val ICON_PULSE = "M2 12H6L9 4L13 20L16 9L18 12H22"
-  private const val ICON_WEIGHT = "M6 3H18Q21 3 21 6V18Q21 21 18 21H6Q3 21 3 18V6Q3 3 6 3ZM7 8Q12 4 17 8M12 11L15 8"
+  private const val ICON_WEIGHT = "M8.8 9C7 6 8.3 2 12 2S17 6 15.2 9M6 9Q12 7 18 9L21 19Q21.5 22 18 22H6Q2.5 22 3 19Z"
   private const val ICON_FLAME = "M12 2C13 8 5 9 5 15A7 7 0 0 0 19 15Q19 11 16 8L15 11Q16 6 12 2ZM12 13Q6 21 12 22Q18 21 12 13Z"
 
   @Volatile private var typeface: Typeface? = null
@@ -190,11 +192,12 @@ object AthleteRenderer {
       val half = 145f * ECLIPSE_K
       c.drawBitmap(e, null, RectF(RING_CX - half, RING_CY - half, RING_CX + half, RING_CY + half), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
     }
-    // Track: the unfilled part of the ring.
+    // Track: the unfilled part of the ring, in the eclipse band's own neutral (#40090F),
+    // so it matches the art exactly (and still reads if the bitmap failed to load).
     c.drawCircle(RING_CX, RING_CY, ringR, Paint(Paint.ANTI_ALIAS_FLAG).apply {
       style = Paint.Style.STROKE
       strokeWidth = 12f
-      color = 0xB33A0A12.toInt()
+      color = 0xFF40090F.toInt()
     })
     val score = snap.readiness
     if (score != null && score > 0) {
