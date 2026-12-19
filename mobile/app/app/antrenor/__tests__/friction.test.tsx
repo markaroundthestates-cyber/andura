@@ -29,6 +29,11 @@ import { ScheduleDayPreviewSheet } from '../../../../components/Calendar/Schedul
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { isPinnedPainful, clearPainPin } from '../../../../../src/engine/dp/painMemory.js';
 import { t } from '../../../../../src/i18n/index.js';
+import {
+  getMissingEquipmentExercises,
+  setMissingEquipmentExercises,
+} from '../../../../../src/engine/schedule/scheduleAdapter.js';
+import { toExerciseDisplay } from '../../../../../src/react/lib/exerciseDisplay';
 
 beforeEach(() => {
   mockParams = {};
@@ -159,6 +164,42 @@ describe('AparateLipsa (W3c)', () => {
     fireEvent.press(screen.getByTestId('aparate-save'));
     // No from:workout origin → returns to Cont.
     expect(pushMock).toHaveBeenCalledWith('/app/cont');
+  });
+
+  it('offers Smith in the checklist like the web (11 items)', () => {
+    render(<AparateLipsa />);
+    expect(screen.getByTestId('aparate-lipsa-item-smith')).toBeTruthy();
+    expect(screen.getByText(t('equipmentList.items.smith'))).toBeTruthy();
+  });
+
+  it('lists the exercises already excluded and "Scoate" makes one available again', () => {
+    setMissingEquipmentExercises(['Pendulum Squat', 'Leg Press']);
+    render(<AparateLipsa />);
+    expect(screen.getByTestId('equip-missing-exercises')).toBeTruthy();
+    expect(screen.getByText(toExerciseDisplay('Pendulum Squat').name)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('equip-missing-remove-Pendulum Squat'));
+    expect(screen.queryByTestId('equip-missing-row-Pendulum Squat')).toBeNull();
+    expect(getMissingEquipmentExercises()).toEqual(['Leg Press']);
+    fireEvent.press(screen.getByTestId('equip-missing-remove-Leg Press'));
+    // Nothing left → no empty section.
+    expect(screen.queryByTestId('equip-missing-exercises')).toBeNull();
+    expect(getMissingEquipmentExercises()).toEqual([]);
+  });
+
+  it('adds an exercise from the search and remembers it as missing', () => {
+    setMissingEquipmentExercises([]);
+    render(<AparateLipsa />);
+    expect(screen.queryByTestId('equip-missing-add-results')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('equip-missing-add-input'), 'pendulum');
+    expect(screen.getByTestId('equip-missing-add-results')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('equip-missing-add-option-Pendulum Squat'));
+    expect(getMissingEquipmentExercises()).toEqual(['Pendulum Squat']);
+    expect(screen.getByTestId('equip-missing-row-Pendulum Squat')).toBeTruthy();
+    // The query clears and the remembered exercise is not offered again.
+    expect(screen.getByTestId('equip-missing-add-input').props.value).toBe('');
+    fireEvent.changeText(screen.getByTestId('equip-missing-add-input'), 'pendulum');
+    expect(screen.queryByTestId('equip-missing-add-option-Pendulum Squat')).toBeNull();
+    setMissingEquipmentExercises([]);
   });
 });
 
