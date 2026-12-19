@@ -375,7 +375,9 @@ export async function wipeAnonymousDBs() {
 function _dropDbFile(fileName) {
   const db = open({ name: fileName });
   try {
-    for (const table of Object.values(STORES)) {
+    // sessions_archive (dexieMigration.native.ts) and behavior_tier1 (behaviorStore.native.js)
+    // live in the same file but outside STORES.
+    for (const table of [...Object.values(STORES), 'sessions_archive', 'behavior_tier1']) {
       _exec(db, `DROP TABLE IF EXISTS ${table}`);
     }
     _exec(db, 'VACUUM');
