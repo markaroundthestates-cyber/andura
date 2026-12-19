@@ -15,8 +15,28 @@ import {
 import { mergeHealthDays } from '../../src/react/lib/healthInbox';
 import { useProgresStore } from '../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../src/react/stores/nutritionStore';
+import { useAppStore } from '../../src/react/stores/appStore';
+import { getAuthState } from '../../src/auth.js';
 
-function localIsoFromTs(ts: number): string {
+// Health Connect belongs to the PHONE, Andura's data to the account: the automatic
+// import fills only the account that first used it here. Another account on the same
+// phone has to tap the Health button itself. Survives a sign-out on purpose.
+const OWNER_KEY = 'health-connect-owner';
+const LOCAL_OWNER = 'local'; // trained without an account; the first sign-in takes it over
+
+function currentAccount(): string | null {
+  return getAuthState()?.uid ?? (useAppStore.getState().isSkipAuth ? LOCAL_OWNER : null);
+}
+
+/** The phone's data was wiped with the account (delete): nobody inherits the import. */
+export function disownHealthConnect(): void {
+  localStorage.setItem(OWNER_KEY, 'none');
+}
+
+// A record that carries its own zone offset keeps the calendar day it was made on, also
+// after the phone moved to another time zone.
+function localIsoFromTs(ts: number, zone?: { totalSeconds?: number } | null): string {
+  if (typeof zone?.totalSeconds === 'number') return new Date(ts + zone.totalSeconds * 1000).toISOString().slice(0, 10);
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -35,6 +55,19 @@ const REQUIRED_PERMISSIONS = [
 const BACKGROUND_PERMISSION = { accessType: 'read' as const, recordType: 'BackgroundAccessPermission' as const };
 const wantsBackgroundPermission = (): boolean => Platform.OS === 'android' && Number(Platform.Version) >= 34;
 
+type Zoned = { zoneOffset?: { totalSeconds?: number } | null; startZoneOffset?: { totalSeconds?: number } | null };
+
+/** Every page (the library returns at most 1000 records per read). */
+async function readAll<T extends 'Weight' | 'Nutrition'>(type: T, timeRangeFilter: { operator: 'between'; startTime: string; endTime: string }) {
+  let page = await readRecords(type, { timeRangeFilter });
+  const records = [...(page.records ?? [])];
+  while (page.pageToken) {
+    page = await readRecords(type, { timeRangeFilter, pageToken: page.pageToken });
+    records.push(...(page.records ?? []));
+  }
+  return records;
+}
+
 export async function syncHealthConnect(options?: {
   requestIfMissing?: boolean;
   days?: number;
@@ -44,6 +77,12 @@ export async function syncHealthConnect(options?: {
   }
   const requestIfMissing = options?.requestIfMissing ?? false;
   const days = options?.days ?? 14;
+  const account = currentAccount();
+  if (account === null) return { ok: false, reason: 'denied' };
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (!requestIfMissing && owner !== null && owner !== account && owner !== LOCAL_OWNER) {
+    return { ok: false, reason: 'denied' };
+  }
 
   try {
     const status = await getSdkStatus();
@@ -85,24 +124,27 @@ export async function syncHealthConnect(options?: {
     }
 
     const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days - 1);
     const timeRangeFilter = {
       operator: 'between' as const,
       startTime: start.toISOString(),
       endTime: now.toISOString(),
     };
 
+    // The read starts one day earlier: across time zones that first day may be partial.
+    const firstDay = localIsoFromTs(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days).getTime());
+
     const daysMap: Record<string, { kg?: number; kcal?: number }> = {};
 
     // 1. Weight records -> latest measurement per local calendar day (in kg).
     if (granted.some((p) => p.accessType === 'read' && p.recordType === 'Weight')) {
-      const weightRes = await readRecords('Weight', { timeRangeFilter });
       const latestByDay = new Map<string, { ts: number; kg: number }>();
-      for (const rec of weightRes.records ?? []) {
+      for (const rec of await readAll('Weight', timeRangeFilter)) {
         const ts = Date.parse(rec.time);
         const kg = rec.weight?.inKilograms;
-        if (!Number.isFinite(ts) || typeof kg !== 'number' || !Number.isFinite(kg) || kg <= 0 || kg > 700) continue;
-        const day = localIsoFromTs(ts);
+        if (!Number.isFinite(ts) || typeof kg !== 'number' || !Number.isFinite(kg) || kg < 30 || kg > 250) continue;
+        const day = localIsoFromTs(ts, (rec as Zoned).zoneOffset);
+        if (day < firstDay) continue;
         const prev = latestByDay.get(day);
         if (!prev || ts >= prev.ts) {
           latestByDay.set(day, { ts, kg: Math.round(kg * 100) / 100 });
@@ -115,13 +157,21 @@ export async function syncHealthConnect(options?: {
 
     // 2. Nutrition records -> summed daily kcal per local calendar day.
     if (granted.some((p) => p.accessType === 'read' && p.recordType === 'Nutrition')) {
-      const nutRes = await readRecords('Nutrition', { timeRangeFilter });
       const sumByDay = new Map<string, number>();
-      for (const rec of nutRes.records ?? []) {
-        const ts = Date.parse(rec.endTime || rec.startTime);
+      // The same meal copied into Health Connect by a second app (same start, same kcal)
+      // counts once; equal records of ONE app are separate portions.
+      const firstSource = new Map<string, string>();
+      for (const rec of await readAll('Nutrition', timeRangeFilter)) {
+        // A meal belongs to the day it started (a whole-day record ends at the next midnight).
+        const ts = Date.parse(rec.startTime || rec.endTime);
         const kcal = rec.energy?.inKilocalories;
         if (!Number.isFinite(ts) || typeof kcal !== 'number' || !Number.isFinite(kcal) || kcal <= 0) continue;
-        const day = localIsoFromTs(ts);
+        const day = localIsoFromTs(ts, (rec as Zoned).startZoneOffset);
+        if (day < firstDay) continue;
+        const source = rec.metadata?.dataOrigin ?? '';
+        const mealKey = `${ts}|${kcal}`;
+        if ((firstSource.get(mealKey) ?? source) !== source) continue;
+        firstSource.set(mealKey, source);
         sumByDay.set(day, (sumByDay.get(day) ?? 0) + kcal);
       }
       for (const [day, sum] of sumByDay.entries()) {
@@ -132,9 +182,13 @@ export async function syncHealthConnect(options?: {
       }
     }
 
+    // Signed out or switched while Health Connect was answering: not this account's data.
+    if (currentAccount() !== account) return { ok: false, reason: 'error' };
+    if (owner !== account) localStorage.setItem(OWNER_KEY, account);
+
     const prevWeights = useProgresStore.getState().weightLog;
     const prevMeals = useNutritionStore.getState().dailyLog;
-    const merged = mergeHealthDays(daysMap, prevWeights, prevMeals, now);
+    const merged = mergeHealthDays(daysMap, prevWeights, prevMeals, now, { grow: true });
 
     const addedWeight =
       merged.weightLog !== prevWeights ? merged.weightLog.length - prevWeights.length : 0;
