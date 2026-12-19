@@ -67,6 +67,17 @@ describe('SettingsProfile parity', () => {
     expect(useOnboardingStore.getState().data.focusPreset).toBe('upper');
   });
 
+  it('offers the direct-abs choice (auto default) and saves it to the profile', () => {
+    render(<SettingsProfile />);
+    for (const id of ['auto', 'always', 'off']) {
+      expect(screen.getByTestId(`profile-abs-select-${id}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('profile-abs-select-auto').props.accessibilityState.selected).toBe(true);
+    fireEvent.press(screen.getByTestId('profile-abs-select-off'));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.absMode).toBe('off');
+  });
+
   it('edits refused movements through the preferences section', () => {
     render(<SettingsProfile />);
     fireEvent.press(screen.getByTestId('pref-refusal-squat'));

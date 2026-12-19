@@ -1,8 +1,8 @@
 // ══ SETTINGS PROFILE — Training section (RN port) ═══════════════════════
 // RN twin of src/.../settingsProfile/TrainingSection.tsx. Training type +
-// frequency + experience + focus (setup-once params). Same testIDs
+// frequency + experience + direct abs + focus (setup-once params). Same testIDs
 // (profile-training-type-select, profile-frequency-select, profile-experience-
-// select, profile-focus-select, profile-focus-deemph-note) + i18n + the engine
+// select, profile-abs-select, profile-focus-select, profile-focus-deemph-note) + i18n + the engine
 // FOCUS_PRESETS data map. <select> → SegmentedField. State in the parent.
 
 import { View, Text } from 'react-native';
@@ -12,6 +12,7 @@ import type {
   TrainingType,
   FocusPreset,
   OnboardingData,
+  AbsMode,
 } from '../../../src/react/stores/onboardingStore';
 import { t } from '../../../src/i18n/index.js';
 import { FOCUS_PRESETS } from '../../../src/engine/schedule/scheduleAdapter.js';
@@ -86,6 +87,20 @@ export function TrainingSection({ draft, update }: TrainingSectionProps) {
               value: x,
               label: t(EXPERIENCE_LABEL_KEYS[x]),
             }))}
+          />
+        </LabelRow>
+        {/* Direct abs (dp_abs_direct_v1) — auto follows the deficit (abs only
+            outside a real cut), always / never are the user's call (PWA). */}
+        <LabelRow label={t('settings.profile.absLabel')}>
+          <SegmentedField<AbsMode>
+            testID="profile-abs-select"
+            value={draft.absMode ?? 'auto'}
+            onChange={(v) => update('absMode', v)}
+            options={[
+              { value: 'auto', label: t('settings.profile.absAuto') },
+              { value: 'always', label: t('settings.profile.absAlways') },
+              { value: 'off', label: t('settings.profile.absOff') },
+            ]}
           />
         </LabelRow>
         <LabelRow label={t('settings.profile.focusLabel')} isLast>
