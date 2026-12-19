@@ -1611,6 +1611,12 @@ const MOVEMENT_TOKEN_RES = MOVEMENT_TOKEN_DEFS.map(([pattern, token]) => ({
 // re-deriving the whole list) appended ONLY when deepFamily is on.
 const BENCH_TOKEN_RE = new RegExp('(?:^|[^a-z])bench(?:$|[^a-z])');
 
+// movementKey memo (per name, then per muscle group) — see movementKey.
+/** @type {Map<string, Map<string, string>>} */
+const _mkBase = new Map();
+/** @type {Map<string, Map<string, string>>} */
+const _mkDeep = new Map();
+
 /**
  * Coarse movement-pattern key for an exercise: muscle_target_primary + the first
  * matching movement token in the name (word-boundary match, most-specific first).
@@ -1630,6 +1636,20 @@ const BENCH_TOKEN_RE = new RegExp('(?:^|[^a-z])bench(?:$|[^a-z])');
  */
 export function movementKey(name, meta, deepFamily = false) {
   const group = meta?.muscle_target_primary ?? 'unknown';
+  // Perf (2026-12-19, A13): ~1.8k calls per cold plan, each lowercasing the name and
+  // testing up to 40 regexes. The key is a pure function of (name, group, deepFamily):
+  // kept per name + group.
+  if (typeof name !== 'string' || typeof group !== 'string') return _movementKey(name, group, deepFamily);
+  const memo = deepFamily ? _mkDeep : _mkBase;
+  let byGroup = memo.get(name);
+  if (byGroup === undefined) { byGroup = new Map(); memo.set(name, byGroup); }
+  let key = byGroup.get(group);
+  if (key === undefined) { key = _movementKey(name, group, deepFamily); byGroup.set(group, key); }
+  return key;
+}
+
+/** @param {unknown} name @param {unknown} group @param {boolean} deepFamily @returns {string} */
+function _movementKey(name, group, deepFamily) {
   const lower = String(name).toLowerCase();
   for (const { token, re } of MOVEMENT_TOKEN_RES) {
     if (re.test(lower)) {
