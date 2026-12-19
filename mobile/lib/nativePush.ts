@@ -23,6 +23,7 @@ async function writeToken(userPath: string, token: string, method: 'PUT' | 'DELE
     ...(method === 'PUT' ? { body: 'true' } : {}),
     signal: AbortSignal.timeout(15000),
   });
+  if (!res.ok) console.warn(`[push] ${method} token: HTTP ${res.status}`);
   return res.ok;
 }
 
@@ -41,7 +42,8 @@ export async function enableNativePush(): Promise<NativePushResult> {
     const token = await deviceToken();
     if (!token) return 'error';
     return (await writeToken(userPath, token, 'PUT')) ? 'granted' : 'error';
-  } catch {
+  } catch (e) {
+    console.warn('[push] enable failed:', String(e));
     return 'error';
   }
 }
@@ -60,10 +62,26 @@ export async function disableNativePush(): Promise<void> {
 
 let _installed = false;
 
+/** While notifications are on (and permitted), make sure this device's token is on the account. */
+async function registerIfEnabled(): Promise<void> {
+  try {
+    if (!useSettingsStore.getState().notificationsEnabled) return;
+    const userPath = getUserPath();
+    if (!userPath || !(await Notifications.getPermissionsAsync()).granted) return;
+    const token = await deviceToken();
+    if (token) await writeToken(userPath, token, 'PUT');
+    else console.warn('[push] no device token');
+  } catch (e) {
+    // the next boot / sync retries
+    console.warn('[push] registration failed:', String(e));
+  }
+}
+
 /**
  * Once at boot: while notifications are on (and permitted), keep this device's token
- * registered (FCM rotates tokens; a reinstall gets a new one), and route a tapped
- * notification to its data.link (Coach) like the PWA's service worker does.
+ * registered (FCM rotates tokens; a reinstall gets a new one) — at boot and after each
+ * cloud sync (a fresh sign-in restores the account's notification setting only then) —
+ * and route a tapped notification to its data.link (Coach) like the PWA's service worker.
  */
 export function installNativePush(): void {
   if (_installed || Platform.OS !== 'android') return;
@@ -90,15 +108,8 @@ export function installNativePush(): void {
   } catch {
     // notifications unavailable: nothing to route
   }
-  void (async () => {
-    try {
-      if (!useSettingsStore.getState().notificationsEnabled) return;
-      const userPath = getUserPath();
-      if (!userPath || !(await Notifications.getPermissionsAsync()).granted) return;
-      const token = await deviceToken();
-      if (token) await writeToken(userPath, token, 'PUT');
-    } catch {
-      // next boot retries
-    }
-  })();
+  void registerIfEnabled();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('andura:synced', () => { void registerIfEnabled(); });
+  }
 }

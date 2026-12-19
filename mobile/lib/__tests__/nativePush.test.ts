@@ -85,4 +85,23 @@ describe('installNativePush', () => {
     mockResponseListener?.({ notification: { request: { content: { data: { link: 'https://evil.example' } } } } });
     expect(mockPush).toHaveBeenCalledTimes(1);
   });
+
+  it('registers again after a cloud sync (a fresh sign-in has no account at boot)', async () => {
+    useSettingsStore.setState({ notificationsEnabled: true } as never);
+    (globalThis as unknown as { dispatchEvent: (e: { type: string }) => void }).dispatchEvent({ type: 'andura:synced' });
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://rtdb.example/users/u1/fcmTokens/fcm-token-1.json?auth=id-token',
+      expect.objectContaining({ method: 'PUT' }),
+    );
+  });
+
+  it('notifications switched off → a sync writes nothing', async () => {
+    useSettingsStore.setState({ notificationsEnabled: false } as never);
+    (globalThis as unknown as { dispatchEvent: (e: { type: string }) => void }).dispatchEvent({ type: 'andura:synced' });
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
