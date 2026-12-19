@@ -14,7 +14,7 @@
 // testIDs + i18n keys + the editable-chip save semantics.
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
+import { AppState, View, Text, Pressable, TextInput } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { AlertCircle, Pencil, Check } from 'lucide-react-native';
 import { Pill } from '../pulse/Pill';
@@ -127,6 +127,14 @@ export function TDEEStrip(): React.JSX.Element {
       setRecomputeNonce((n) => n + 1);
     }, []),
   );
+  // Back from the background the screen never lost focus: without this the card keeps
+  // yesterday's calories and target the next morning.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setRecomputeNonce((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

@@ -140,6 +140,9 @@ export default function SettingsNotifications() {
   const frequency = useSettingsStore((s) => s.notificationFrequency);
   const days = useSettingsStore((s) => s.notificationDays);
   const time = useSettingsStore((s) => s.notificationTime);
+  // Free text here (a time picker on the web): only a complete time is saved. A half-typed
+  // one reached the server, which then sent no reminder at all.
+  const [timeDraft, setTimeDraft] = useState<string | null>(null);
   const toggleNotifications = useSettingsStore((s) => s.toggleNotifications);
   const setNotificationFrequency = useSettingsStore((s) => s.setNotificationFrequency);
   const toggleNotificationDay = useSettingsStore((s) => s.toggleNotificationDay);
@@ -321,9 +324,15 @@ export default function SettingsNotifications() {
         <View style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, padding: 16, marginBottom: 16 }}>
           <TextInput
             testID="notif-time-input"
-            value={time}
+            value={timeDraft ?? time}
+            onBlur={() => setTimeDraft(null)}
             editable={enabled}
-            onChangeText={(v) => { setNotificationTime(v || time); void syncNotificationPrefs(); }}
+            onChangeText={(v) => {
+              setTimeDraft(v);
+              if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)) return;
+              setNotificationTime(v);
+              void syncNotificationPrefs();
+            }}
             placeholder="HH:MM"
             placeholderTextColor={dark.ink3}
             accessibilityLabel={t('settings.notifications.reminderTimeAria')}

@@ -27,6 +27,16 @@ export function gotoReplace(screen: GotoScreen): void {
   router.replace(gotoPath(screen) as never);
 }
 
+/** Leave the workout flow for the Coach hub and forget the screens behind it.
+ *  The workout screen starts a session when it mounts without a live one, so a
+ *  hardware Back from the hub must never land on it again: after a pause it would
+ *  replace the paused session (sets gone), after a save it opens a ghost one. */
+export function leaveSessionToHub(): void {
+  const r = router as typeof router & { canDismiss?: () => boolean };
+  if (r.canDismiss?.()) r.dismissAll();
+  r.replace(gotoPath('antrenor') as never);
+}
+
 /** Go back one entry when possible; otherwise fall through to the antrenor hub
  *  (mirrors the web SubHeader's explicit-intent back pattern). */
 export function goBack(): void {

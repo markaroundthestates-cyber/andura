@@ -77,7 +77,8 @@ export function NumberField({
     <TextInput
       testID={testID}
       value={value}
-      onChangeText={onChangeText}
+      // Some locale keypads offer only a comma.
+      onChangeText={(v) => onChangeText(decimal ? v.replace(',', '.') : v)}
       editable={!disabled}
       placeholder={placeholder}
       placeholderTextColor={colors.ink3}

@@ -48,7 +48,7 @@ import {
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
-import { gotoPath } from '../../../lib/nav';
+import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
 import { SetLogInput } from '../../../components/Workout/SetLogInput';
@@ -120,17 +120,6 @@ function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | und
   const n = Math.max(1, sets);
   const last = shape.length - 1;
   return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
-}
-
-function routeToCoachHub(): void {
-  const navFn = (router as unknown as { navigate?: (href: string) => void }).navigate;
-  if (typeof navFn === 'function') {
-    navFn(gotoPath('antrenor'));
-  } else if (typeof router.replace === 'function') {
-    router.replace(gotoPath('antrenor') as never);
-  } else {
-    router.push(gotoPath('antrenor') as never);
-  }
 }
 
 function WorkoutScreen(): React.JSX.Element {
@@ -1254,7 +1243,7 @@ function WorkoutScreen(): React.JSX.Element {
       if (action === 'pause') {
         pauseSession(workoutTitle);
         scheduleAthleteWidgetRefresh();
-        routeToCoachHub();
+        leaveSessionToHub();
         return;
       }
       if (action === 'finish-early') {
@@ -1274,7 +1263,7 @@ function WorkoutScreen(): React.JSX.Element {
       }
       discardSession();
       scheduleAthleteWidgetRefresh();
-      routeToCoachHub();
+      leaveSessionToHub();
     },
     [pauseSession, workoutTitle, discardSession],
   );
@@ -1329,7 +1318,7 @@ function WorkoutScreen(): React.JSX.Element {
         <PulseButton
           testID="workout-empty-back"
           label={t('workout.empty.backCta')}
-          onPress={routeToCoachHub}
+          onPress={leaveSessionToHub}
         />
       </View>
     );
@@ -1906,7 +1895,7 @@ function WorkoutScreen(): React.JSX.Element {
         onSaveExit={() => {
           pauseSession(workoutTitle);
           scheduleAthleteWidgetRefresh();
-          routeToCoachHub();
+          leaveSessionToHub();
         }}
       />
 

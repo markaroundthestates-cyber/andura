@@ -101,7 +101,7 @@ export default function LogWeight(): React.JSX.Element {
           <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
             <TextInput
               value={kg}
-              onChangeText={(v) => setKg(sanitizeNum(v, true))}
+              onChangeText={(v) => setKg(sanitizeNum(v.replace(',', '.'), true))}
               keyboardType="decimal-pad"
               placeholder={t('progres.logWeight.kgPlaceholder')}
               placeholderTextColor={colors.ink3}

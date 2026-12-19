@@ -7,6 +7,7 @@
 // type="number" -> RN keyboardType (numeric/decimal-pad). The error testID
 // derives from the input testId exactly as on web (`${testId minus -input}-error`).
 
+import { useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { dark, accent } from '../../lib/tokens';
 
@@ -44,14 +45,18 @@ export function BigNumberField({
   inputMode,
   enterKeyHint,
 }: BigNumberFieldProps): React.JSX.Element {
+  // Typed text: the number alone drops a trailing "." and "82.5" becomes 825.
+  const [text, setText] = useState(value == null ? '' : String(value));
   return (
     <View style={{ alignItems: 'center', gap: 12, paddingTop: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
         <TextInput
-          value={value == null ? '' : String(value)}
+          value={text}
           // Paste of non-numeric ("abc") yields Number("abc")=NaN -> guard with
           // Number.isFinite before commit (web parity).
-          onChangeText={(v) => {
+          onChangeText={(raw) => {
+            const v = inputMode === 'decimal' ? raw.replace(',', '.') : raw;
+            setText(v);
             if (!v) return onChange(null);
             const n = Number(v);
             onChange(Number.isFinite(n) ? n : null);
