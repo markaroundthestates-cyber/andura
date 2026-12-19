@@ -157,8 +157,8 @@ function clauseFor(adapt: CoachAdaptation): string {
  * Truth gate — drop an adaptation whose clause the live state does NOT support,
  * so the coach never claims what the plan does not do. Returns true to KEEP.
  *
- *  - recovery-cut ("lighter on your {group}"): kept only when the plan does NOT
- *    treat that group as a focus. If the plan allocates {group} heavily (it is a
+ *  - recovery-cut ("lighter on your {group}"): kept only when the plan trains that
+ *    group today and does NOT treat it as a focus. If the plan allocates {group} heavily (it is a
  *    focusGroup), the cut never reached the bar → no "lighter on back" while back
  *    is at standard/heavy load. (No group, e.g. on a malformed entry → kept; the
  *    deload clause carries no group and is unaffected.)
@@ -177,6 +177,9 @@ function clauseSupportedBy(adapt: CoachAdaptation, ctx: CoachInsightContext): bo
   const alloc = ctx.allocation;
   if (adapt.kind === 'recovery-cut') {
     if (alloc && adapt.group && alloc.focusGroups.has(adapt.group)) return false;
+    // Not trained today at all (founder 2026-12-19: "Lighter on your chest today" on a
+    // legs day): the cut changed nothing in this session, so there is nothing to say.
+    if (alloc && adapt.group && alloc.allocatedGroups.size > 0 && !alloc.allocatedGroups.has(adapt.group)) return false;
     return true;
   }
   if (adapt.kind === 'weakness-amp') {
