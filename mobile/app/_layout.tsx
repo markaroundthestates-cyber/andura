@@ -30,6 +30,7 @@ import { syncHealthConnect } from '../lib/healthConnect';
 import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
+import { closeStaleSession } from '../lib/staleSession';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -79,6 +80,7 @@ export default function RootLayout() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next === 'active') {
+        closeStaleSession();
         void livePullNow('appstate_active');
         void syncHealthConnect({ requestIfMissing: false });
         if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(4000);
