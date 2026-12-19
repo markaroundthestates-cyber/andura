@@ -4,7 +4,8 @@
 // rows. i18n keys + testIDs + APP_VERSION/APP_BUILD constants verbatim. The web
 // <a href> external link → Linking.openURL.
 
-import { View, Text, Pressable, ScrollView, Linking } from 'react-native';
+import { View, Text, Pressable, Linking } from 'react-native';
+import { BodyScroll } from '../../../components/cont/fields';
 import { Globe } from 'lucide-react-native';
 import { t } from '../../../../src/i18n/index.js';
 import { SubHeader } from '../../../components/SubHeader';
@@ -18,7 +19,7 @@ const APP_BUILD = '2026.05.22';
 
 export default function SettingsAbout({ embedded = false }: { embedded?: boolean } = {}) {
   return (
-    <View testID="settings-about" style={{ flex: 1, backgroundColor: 'transparent' }}>
+    <View testID="settings-about" style={embedded ? { backgroundColor: 'transparent' } : { flex: 1, backgroundColor: 'transparent' }}>
       {!embedded && (
         <SubHeader
           title={t('settings.about.title')}
@@ -27,10 +28,7 @@ export default function SettingsAbout({ embedded = false }: { embedded?: boolean
         />
       )}
 
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 24, alignItems: 'center' }}
-      >
+      <BodyScroll embedded={embedded} contentStyle={{ paddingHorizontal: 24, paddingVertical: 24, alignItems: 'center' }}>
         <View
           style={{
             width: 80,
@@ -80,7 +78,7 @@ export default function SettingsAbout({ embedded = false }: { embedded?: boolean
         <Text style={{ fontSize: 12, color: dark.ink3, marginTop: 24, lineHeight: 18, textAlign: 'center' }}>
           {t('settings.about.thanks')}
         </Text>
-      </ScrollView>
+      </BodyScroll>
     </View>
   );
 }

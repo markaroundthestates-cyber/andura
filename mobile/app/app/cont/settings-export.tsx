@@ -16,7 +16,7 @@
 // follow-up). Web export keeps full parity via the localStorage guard.
 
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Download } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
@@ -116,7 +116,12 @@ async function buildExportPayload(): Promise<ExportPayload> {
 // native this is where expo-file-system writeAsStringAsync + expo-sharing
 // shareAsync go. We build the JSON either way (so the success size + tests are
 // real) and only the actual save is platform-conditional.
-function saveExportFile(filename: string, content: string): void {
+// Android's share intent carries the JSON as text; above ~0.5 MB the binder
+// transaction fails, so a larger export reports an error instead of a false
+// "file downloaded" (there is no file-system module in the APK yet).
+const NATIVE_SHARE_MAX_CHARS = 500_000;
+
+async function saveExportFile(filename: string, content: string): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const g = globalThis as any;
   if (typeof document !== 'undefined' && typeof g.Blob !== 'undefined' && typeof g.URL !== 'undefined') {
@@ -131,8 +136,13 @@ function saveExportFile(filename: string, content: string): void {
     g.URL.revokeObjectURL(url);
     return;
   }
-  // NATIVE STUB — expo-file-system + expo-sharing wire is a W-Final follow-up.
-  logger.warn('[SettingsExport] native file save not yet wired (expo-file-system) — payload built, size reported');
+  // NATIVE — no expo-file-system yet: hand the JSON to the share sheet (Drive,
+  // mail, notes...) so the user really gets the data, never a silent no-op.
+  if (content.length > NATIVE_SHARE_MAX_CHARS) {
+    logger.warn('[SettingsExport] export too large for the native share sheet');
+    throw new Error('export-too-large');
+  }
+  await Share.share({ message: content, title: filename });
 }
 
 export default function SettingsExport({ embedded = false }: { embedded?: boolean } = {}) {
@@ -144,7 +154,7 @@ export default function SettingsExport({ embedded = false }: { embedded?: boolea
       const payload = await buildExportPayload();
       const json = JSON.stringify(payload, null, 2);
       const filename = `andura-export-${new Date().toISOString().slice(0, 10)}.json`;
-      saveExportFile(filename, json);
+      await saveExportFile(filename, json);
       setSize(json.length);
       setExportStatus('success');
     } catch {

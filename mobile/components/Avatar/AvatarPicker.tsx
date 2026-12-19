@@ -77,7 +77,9 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
         })}
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+      <Text style={{ fontSize: 11, lineHeight: 17, color: colors.ink3, marginTop: 12 }}>{t('cont.avatar.hint')}</Text>
+
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
         <Pressable
           onPress={onCancel}
           testID="avatar-picker-cancel"
@@ -97,7 +99,7 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
         <View style={{ flex: 1 }}>
           <PulseButton
             testID="avatar-picker-confirm"
-            label={t('common.save')}
+            label={t('cont.avatar.confirm')}
             onPress={() => onConfirm(selected)}
             shine={false}
           />

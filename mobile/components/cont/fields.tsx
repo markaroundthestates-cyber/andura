@@ -13,7 +13,7 @@ import { PulseCard } from '../pulse/PulseCard';
 // hairline --line border) is reproduced with the dark tokens.
 
 import type { ReactNode } from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { accent, withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
@@ -194,5 +194,25 @@ export function ZoneHeading({ children, danger = false }: { children: ReactNode;
     >
       {children}
     </Text>
+  );
+}
+
+// ── BodyScroll — scrolls on its own screen, plain stack when embedded ─────────
+// The PWA's Help & About hub stacks FAQ + Support + About in ONE scroll; an
+// embedded section must not nest its own ScrollView inside the hub's.
+export function BodyScroll({
+  embedded,
+  contentStyle,
+  children,
+}: {
+  embedded: boolean;
+  contentStyle: object;
+  children: ReactNode;
+}) {
+  if (embedded) return <View style={contentStyle}>{children}</View>;
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={contentStyle}>
+      {children}
+    </ScrollView>
   );
 }

@@ -1832,7 +1832,15 @@
         "metabolicEventKind_intake_step": "Salt caloric",
         "metabolicEventKind_medication_change": "Schimbare medicatie",
         "metabolicEventKind_illness": "Boala",
-        "metabolicEventKind_travel_deload": "Deload / vacanta"
+        "metabolicEventKind_travel_deload": "Deload / vacanta",
+        "healthConnect": "Health Connect",
+        "healthConnectDesc": "Sincronizeaza greutatea si caloriile direct pe Android",
+        "healthConnectSyncing": "Sincronizez greutatea si caloriile...",
+        "healthConnectAdded": "Health Connect: +{kg} kg, +{kcal} kcal",
+        "healthConnectUpToDate": "Health Connect: totul e la zi",
+        "healthConnectDenied": "Permisiunile Health Connect nu au fost acordate",
+        "healthConnectUnavailable": "Health Connect nu e disponibil pe acest telefon",
+        "healthConnectFailed": "Sincronizarea Health Connect a esuat"
       }
     },
     "profile": {

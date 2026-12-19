@@ -1,8 +1,8 @@
 // ══ SALA MEA (RN port, route '/app/cont/sala-mea') ═════════════════════════
 // RN twin of src/react/routes/screens/cont/SalaMea.tsx.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View, Text, TextInput } from 'react-native';
-import { Plus, Trash2, Building2, X } from 'lucide-react-native';
+import { Plus, Trash2, Building2, X, Check, ChevronDown } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PulseCard } from '../../../components/pulse/PulseCard';
@@ -14,7 +14,10 @@ import {
   upsertGym,
   setGymStack,
   removeGym,
+  setGymEquivalent,
 } from '../../../../src/engine/dp/gymProfile.js';
+import { DB } from '../../../../src/db.js';
+import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -68,6 +71,22 @@ export default function SalaMea(): React.JSX.Element {
     if (key in drafts) return drafts[key]!;
     const s = active?.stacks?.[key];
     return Array.isArray(s) ? s.join(', ') : '';
+  }
+
+  // "Same machine" (PWA): only exercises he has actually LOGGED with a load are
+  // offered; declaring two as one machine folds their history in the engine.
+  const loggedNames = useMemo(() => {
+    const logs = (DB.get('logs') as Array<{ ex?: string; w?: number }> | null) ?? [];
+    const names = new Set<string>();
+    for (const l of logs) if (l?.ex && l.w) names.add(l.ex);
+    return [...names].sort();
+  }, []);
+  const [openEq, setOpenEq] = useState<string | null>(null);
+  function handleSetEquivalent(from: string, to: string): void {
+    if (!activeId) return;
+    setGymEquivalent(activeId, from, to);
+    setOpenEq(null);
+    refresh();
   }
 
   function commitStack(key: string): void {
@@ -202,11 +221,14 @@ export default function SalaMea(): React.JSX.Element {
         )}
 
         {adding ? (
-          <PulseCard style={{ padding: 16, gap: 12 }}>
+          <PulseCard testID="sala-mea-add-form" style={{ padding: 16, gap: 12 }}>
             <TextInput
               testID="sala-mea-new-name"
               value={newName}
               onChangeText={setNewName}
+              onSubmitEditing={handleAdd}
+              returnKeyType="done"
+              autoFocus
               placeholder={t('gymProfile.namePlaceholder')}
               placeholderTextColor={colors.ink3}
               style={inputStyle}
@@ -215,18 +237,20 @@ export default function SalaMea(): React.JSX.Element {
               <PulseButton
                 compact
                 testID="sala-mea-save-new"
-                label={t('common.save')}
+                label={t('gymProfile.save')}
+                icon={<Check size={16} color={colors.onAccent} />}
                 onPress={handleAdd}
                 style={{ flex: 1 }}
               />
               <PressScale
+                testID="sala-mea-add-cancel"
                 onPress={() => {
                   setAdding(false);
                   setNewName('');
                 }}
                 style={{ paddingHorizontal: 16, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: colors.line }}
               >
-                <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('common.cancel')}</Text>
+                <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('gymProfile.cancel')}</Text>
               </PressScale>
             </View>
           </PulseCard>
@@ -240,27 +264,118 @@ export default function SalaMea(): React.JSX.Element {
         )}
 
         {active && (
-          <PulseCard style={{ padding: 16, gap: 14 }}>
-            <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>
-              {active.name}
+          <View testID="sala-mea-stacks" style={{ gap: 8 }}>
+            <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, color: colors.ink3, paddingHorizontal: 4 }}>
+              {`${t('gymProfile.stacksTitle')} · ${active.name}`}
             </Text>
-            {STATIONS.map((st) => (
-              <View key={st} style={{ gap: 6 }}>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink2 }}>
-                  {t(`gymProfile.stations.${st}`)}
-                </Text>
-                <TextInput
-                  testID={`sala-mea-stack-${st}`}
-                  value={stackText(st)}
-                  onChangeText={(val) => setDrafts((d) => ({ ...d, [st]: val }))}
-                  onBlur={() => commitStack(st)}
-                  placeholder="4.5, 11, 18, 25, ..."
-                  placeholderTextColor={colors.ink3}
-                  style={inputStyle}
-                />
-              </View>
-            ))}
-          </PulseCard>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink3, paddingHorizontal: 4 }}>
+              {t('gymProfile.stacksHint')}
+            </Text>
+            <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+              {STATIONS.map((st, i) => {
+                const s = active.stacks?.[st];
+                const count = Array.isArray(s) ? s.length : 0;
+                return (
+                  <View
+                    key={st}
+                    style={{
+                      gap: 6,
+                      paddingVertical: 12,
+                      borderBottomWidth: i === STATIONS.length - 1 ? 0 : 1,
+                      borderBottomColor: colors.line,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.ink }}>
+                        {t(`gymProfile.stations.${st}`)}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: colors.ink3 }}>
+                        {count > 0 ? t('gymProfile.rungsCount', { n: count }) : t('gymProfile.usingDefault')}
+                      </Text>
+                    </View>
+                    <TextInput
+                      testID={`sala-mea-stack-${st}`}
+                      value={stackText(st)}
+                      onChangeText={(val) => setDrafts((d) => ({ ...d, [st]: val }))}
+                      onBlur={() => commitStack(st)}
+                      onSubmitEditing={() => commitStack(st)}
+                      keyboardType="numbers-and-punctuation"
+                      placeholder="4.5, 11, 18, 25, ..."
+                      placeholderTextColor={colors.ink3}
+                      style={[inputStyle, { fontFamily: 'SpaceMono' }]}
+                    />
+                  </View>
+                );
+              })}
+            </PulseCard>
+          </View>
+        )}
+        {active && loggedNames.length > 1 && (
+          <View testID="sala-mea-equivalents" style={{ gap: 8 }}>
+            <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, color: colors.ink3, paddingHorizontal: 4 }}>
+              {t('gymProfile.sameMachineTitle')}
+            </Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink3, paddingHorizontal: 4 }}>
+              {t('gymProfile.sameMachineHint')}
+            </Text>
+            <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+              {loggedNames.map((name) => {
+                const mappedTo = active.equivalents?.[name] ?? '';
+                const isTarget = Object.values(active.equivalents ?? {}).includes(name);
+                if (isTarget) return null;
+                const displayName = toExerciseDisplay(name).name;
+                const open = openEq === name;
+                const options = loggedNames.filter((o) => o !== name && !active.equivalents?.[o]);
+                return (
+                  <View key={name} testID={`sala-mea-eq-${name}`} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, marginBottom: 6 }}>{displayName}</Text>
+                    {/* RN has no <select>: the current choice opens an inline option list. */}
+                    <PressScale
+                      testID={`sala-mea-eq-${name}-select`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('gymProfile.sameMachineAria', { exercise: displayName })}
+                      accessibilityState={{ expanded: open }}
+                      onPress={() => setOpenEq(open ? null : name)}
+                      style={[inputStyle, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+                    >
+                      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: mappedTo ? colors.ink : colors.ink3 }}>
+                        {mappedTo ? toExerciseDisplay(mappedTo).name : t('gymProfile.sameMachineNone')}
+                      </Text>
+                      <ChevronDown size={16} color={colors.ink3} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+                    </PressScale>
+                    {open && (
+                      <View style={{ marginTop: 6, gap: 2 }}>
+                        {[{ value: '', label: t('gymProfile.sameMachineNone') }, ...options.map((o) => ({ value: o, label: toExerciseDisplay(o).name }))].map((opt) => {
+                          const selected = opt.value === mappedTo;
+                          return (
+                            <PressScale
+                              key={opt.value || '__none'}
+                              testID={`sala-mea-eq-${name}-opt-${opt.value || 'none'}`}
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected }}
+                              onPress={() => handleSetEquivalent(name, opt.value)}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 8,
+                                paddingHorizontal: 12,
+                                paddingVertical: 10,
+                                borderRadius: 10,
+                                backgroundColor: selected ? withAlpha(colors.brick, 0.12) : 'transparent',
+                              }}
+                            >
+                              <Text style={{ flex: 1, fontSize: 14, color: selected ? colors.ink : colors.ink2 }}>{opt.label}</Text>
+                              {selected && <Check size={14} color={colors.brick} />}
+                            </PressScale>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </PulseCard>
+          </View>
         )}
       </ScrollView>
     </View>

@@ -3,7 +3,8 @@
 // info + mailto (Pre-Beta: feedback via email direct). i18n keys + testIDs +
 // SUPPORT_EMAIL verbatim. The web mailto <a> → Linking.openURL('mailto:...').
 
-import { View, Text, Pressable, ScrollView, Linking } from 'react-native';
+import { View, Text, Pressable, Linking } from 'react-native';
+import { BodyScroll } from '../../../components/cont/fields';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Mail, MessageSquare, ChevronRight } from 'lucide-react-native';
 import { t } from '../../../../src/i18n/index.js';
@@ -17,7 +18,7 @@ const SUPPORT_EMAIL = 'support@andura.app';
 
 export default function SettingsSupport({ embedded = false }: { embedded?: boolean } = {}) {
   return (
-    <View testID="settings-support" style={{ flex: 1, backgroundColor: 'transparent' }}>
+    <View testID="settings-support" style={embedded ? { backgroundColor: 'transparent' } : { flex: 1, backgroundColor: 'transparent' }}>
       {!embedded && (
         <SubHeader
           title={t('settings.support.title')}
@@ -26,7 +27,7 @@ export default function SettingsSupport({ embedded = false }: { embedded?: boole
         />
       )}
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+      <BodyScroll embedded={embedded} contentStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 16 }}>
           {t('settings.support.intro')}
         </Text>
@@ -81,7 +82,7 @@ export default function SettingsSupport({ embedded = false }: { embedded?: boole
             </LinearGradient>
           </Pressable>
         </Card>
-      </ScrollView>
+      </BodyScroll>
     </View>
   );
 }

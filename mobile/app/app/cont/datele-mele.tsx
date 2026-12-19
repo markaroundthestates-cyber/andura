@@ -18,12 +18,14 @@ export default function DateleMele(): React.JSX.Element {
   return (
     <View testID="cont-datele-mele" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
-        title={t('cont.rows.dateleMele')}
+        title={t('cont.hubs.dateleMele.title')}
         onBack={() => goto('cont')}
         testIdBack="datele-mele-back"
       />
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <View
+          accessibilityRole="tablist"
+          accessibilityLabel={t('cont.hubs.dateleMele.segAria')}
           style={{
             flexDirection: 'row',
             gap: 4,
@@ -35,8 +37,8 @@ export default function DateleMele(): React.JSX.Element {
           }}
         >
           {([
-            { id: 'export' as const, label: t('settings.export.title') },
-            { id: 'import' as const, label: t('settings.import.title') },
+            { id: 'export' as const, label: t('cont.hubs.dateleMele.segExport') },
+            { id: 'import' as const, label: t('cont.hubs.dateleMele.segImport') },
           ]).map((seg) => {
             const active = tab === seg.id;
             return (

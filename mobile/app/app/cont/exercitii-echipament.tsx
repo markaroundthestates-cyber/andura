@@ -18,12 +18,14 @@ export default function ExercitiiEchipament(): React.JSX.Element {
   return (
     <View testID="cont-exercitii-echipament" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
-        title={t('cont.rows.exercitiiEchipament')}
+        title={t('cont.hubs.exercitiiEchipament.title')}
         onBack={() => goto('cont')}
         testIdBack="exercitii-echipament-back"
       />
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <View
+          accessibilityRole="tablist"
+          accessibilityLabel={t('cont.hubs.exercitiiEchipament.segAria')}
           style={{
             flexDirection: 'row',
             gap: 4,
@@ -35,8 +37,8 @@ export default function ExercitiiEchipament(): React.JSX.Element {
           }}
         >
           {([
-            { id: 'library' as const, label: t('exerciseLibrary.title') },
-            { id: 'missing' as const, label: t('cont.rows.aparateLipsa') },
+            { id: 'library' as const, label: t('cont.hubs.exercitiiEchipament.segBiblioteca') },
+            { id: 'missing' as const, label: t('cont.hubs.exercitiiEchipament.segEchipament') },
           ]).map((seg) => {
             const active = tab === seg.id;
             return (

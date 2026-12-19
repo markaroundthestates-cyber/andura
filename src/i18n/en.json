@@ -1832,7 +1832,15 @@
         "metabolicEventKind_intake_step": "Calorie step",
         "metabolicEventKind_medication_change": "Medication change",
         "metabolicEventKind_illness": "Illness",
-        "metabolicEventKind_travel_deload": "Deload / travel"
+        "metabolicEventKind_travel_deload": "Deload / travel",
+        "healthConnect": "Health Connect",
+        "healthConnectDesc": "Sync weight & calories directly on Android",
+        "healthConnectSyncing": "Syncing weight & calories...",
+        "healthConnectAdded": "Health Connect: +{kg} kg, +{kcal} kcal",
+        "healthConnectUpToDate": "Health Connect: up to date",
+        "healthConnectDenied": "Health Connect permissions not granted",
+        "healthConnectUnavailable": "Health Connect is not available on this device",
+        "healthConnectFailed": "Health Connect sync failed"
       }
     },
     "profile": {

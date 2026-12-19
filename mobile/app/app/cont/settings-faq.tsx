@@ -5,7 +5,8 @@
 // support" link → goto('settings-support').
 
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
+import { BodyScroll } from '../../../components/cont/fields';
 import { HelpCircle, ChevronRight, ChevronDown } from 'lucide-react-native';
 import { t } from '../../../../src/i18n/index.js';
 import { SubHeader } from '../../../components/SubHeader';
@@ -61,7 +62,7 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
   }
 
   return (
-    <View testID="settings-faq" style={{ flex: 1, backgroundColor: 'transparent' }}>
+    <View testID="settings-faq" style={embedded ? { backgroundColor: 'transparent' } : { flex: 1, backgroundColor: 'transparent' }}>
       {!embedded && (
         <SubHeader
           title={t('settings.faq.title')}
@@ -70,7 +71,7 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
         />
       )}
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+      <BodyScroll embedded={embedded} contentStyle={{ padding: 20 }}>
         <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 16 }}>
           {t('settings.faq.header')}
         </Text>
@@ -124,7 +125,7 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
           </Text>
           .
         </Text>
-      </ScrollView>
+      </BodyScroll>
     </View>
   );
 }

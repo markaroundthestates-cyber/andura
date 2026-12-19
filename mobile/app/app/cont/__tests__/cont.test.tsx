@@ -67,11 +67,10 @@ describe('W6a Cont core (store-connected)', () => {
     expect(useSettingsStore.getState().accent).toBe('aqua');
   });
 
-  it('SettingsPrefs week-start toggle writes the store + advanced row navigates', () => {
+  it('SettingsPrefs is Monday-only like the PWA (no week-start picker) + advanced row navigates', () => {
     render(<SettingsPrefs />);
     expect(screen.getByTestId('settings-prefs')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('week-start-D'));
-    expect(useSettingsStore.getState().weekStart).toBe('D');
+    expect(screen.queryByTestId('week-start-D')).toBeNull();
     fireEvent.press(screen.getByTestId('advanced-reset-coach'));
     expect(mockPush).toHaveBeenCalledWith('/app/cont/reset-coach-confirm');
   });
