@@ -1350,6 +1350,23 @@ export function resolveIntensityFactors(
 }
 
 /**
+ * The set multiplier for a session the user is about to train. The REST verdict carries 0
+ * ("do not train"), which both scalers read as "no scaling": the most tired user got the
+ * full session while the light band got 0.7. Training anyway = the light session
+ * (dp_rest_readiness_light_v1).
+ */
+const LIGHT_SET_MULTIPLIER = 0.7; // readiness.js LIGHT band
+function readinessSetMultiplier(
+  score: number | null,
+  opts: { isInCut: boolean; hasHistory: boolean },
+): number {
+  const { volumeMultiplier } = getReadinessVerdict(score, opts);
+  return volumeMultiplier === 0 && isEnabled('dp_rest_readiness_light_v1')
+    ? LIGHT_SET_MULTIPLIER
+    : volumeMultiplier;
+}
+
+/**
  * F2 #1 — apply the readiness verdict's GRADED volumeMultiplier to the session
  * set counts. readiness.js getReadinessVerdict() emits a per-band multiplier
  * (PR_DAY 1.1 / NORMAL·SOLID 1.0 / MODERATE 0.85 / LIGHT 0.7 / REST 0) that was
@@ -1380,10 +1397,9 @@ export function scaleSetsByReadiness(
   isInCut = false,
   hasHistory = true,
 ): TrimmableExercise[] {
-  const { volumeMultiplier } = getReadinessVerdict(readinessScore, { isInCut, hasHistory });
-  // 1.0 (NORMAL / no-score) or a non-positive/non-finite guard → no-op
-  // (REST = 0 is a rest day the pipeline already filters upstream; never gut to
-  // zero here). Identity keeps the common case byte-identical.
+  const volumeMultiplier = readinessSetMultiplier(readinessScore, { isInCut, hasHistory });
+  // 1.0 (NORMAL / no-score) or a non-positive/non-finite guard → no-op.
+  // Identity keeps the common case byte-identical.
   if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0 || volumeMultiplier === 1) {
     return exercises.map((e) => ({ ...e }));
   }
@@ -1797,9 +1813,9 @@ export async function composePlannedWorkoutToday(
     // stressor governs, never their product). A SURPLUS (energyVol > 1) keeps the prior
     // sequential apply (a surplus must stay MRV-bounded + must NOT cancel a readiness
     // cut). OFF → the prior back-to-back multiply (byte-identical, pinned OFF in fp).
-    const readinessVolMult = getReadinessVerdict(readinessScore, {
+    const readinessVolMult = readinessSetMultiplier(readinessScore, {
       isInCut: readinessInCut, hasHistory: readinessHasHistory,
-    }).volumeMultiplier;
+    });
     const energyVolFactor = energyMod ? energyMod.volumeFactor : 1;
     const minCompose =
       isEnabled('dp_readiness_energy_min_v1') &&
