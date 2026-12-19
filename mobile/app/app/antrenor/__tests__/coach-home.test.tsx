@@ -32,6 +32,8 @@ import { groupForExerciseBig11 } from '../../../../../src/engine/muscleRecovery.
 import { DB, tod } from '../../../../../src/db.js';
 import { kv } from '../../../../../src/storage/kv';
 import { t } from '../../../../../src/i18n/index.js';
+import * as Notifications from 'expo-notifications';
+import { REST_NOTIF_ID } from '../../../../lib/restNotification';
 
 const pushMock = router.push as jest.Mock;
 const todayIdx = (new Date().getDay() + 6) % 7;
@@ -101,6 +103,33 @@ describe('Coach home parity', () => {
     render(<Antrenor />);
     fireEvent.press(await screen.findByText(t('reactivate.startCta')));
     expect(pushMock).toHaveBeenCalledWith('/app/antrenor/energy-check');
+  });
+
+  it('resuming a session paused mid-rest re-arms the OS rest alert for the time left', async () => {
+    const scheduleMock = Notifications.scheduleNotificationAsync as jest.Mock;
+    scheduleMock.mockClear();
+    useWorkoutStore.setState({
+      pausedSnapshot: {
+        title: 'Push',
+        meta: 'ex 1',
+        exIdx: 0,
+        setIdx: 1,
+        phase: 'rest',
+        history: {},
+        sessionStart: Date.now() - 15 * 60_000,
+        restEndsAt: Date.now() + 40_000,
+        restInitialSec: 90,
+        pendingAdvance: false,
+      } as never,
+    });
+    render(<Antrenor />);
+    fireEvent.press(await screen.findByTestId('resume-session-resume'));
+    expect(useWorkoutStore.getState().phase).toBe('rest');
+    await waitFor(() => expect(scheduleMock).toHaveBeenCalledTimes(1));
+    const req = scheduleMock.mock.calls[0][0];
+    expect(req.identifier).toBe(REST_NOTIF_ID);
+    expect(req.trigger.seconds).toBeGreaterThanOrEqual(39);
+    expect(req.trigger.seconds).toBeLessThanOrEqual(40);
   });
 });
 

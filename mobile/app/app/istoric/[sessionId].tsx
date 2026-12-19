@@ -21,7 +21,7 @@ import { pluralRo } from '../../../../src/react/lib/pluralRo';
 import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { SendToFriendsButtons } from '../../../components/Istoric/SendToFriendsButtons';
+import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { dark, accent } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';

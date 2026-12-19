@@ -16,8 +16,19 @@ import * as Notifications from 'expo-notifications';
 
 import { t } from '../../src/i18n/index.js';
 
-// One outstanding rest notification at a time — the FSM only ever rests once.
-let scheduledId: string | null = null;
+// One rest alert at a time, under a FIXED identifier: scheduling again replaces
+// the pending one (Android keys the alarm by identifier) and a cancel reaches an
+// alert scheduled before an app kill, which an in-memory id could not (a resume
+// or relaunch mid-rest reschedules without leaving a duplicate behind).
+export const REST_NOTIF_ID = 'andura-rest-end';
+// Schedules and cancels run one after another in call order, so the last call
+// always wins: a skip right after the set (while the first rest still awaits the
+// permission prompt) can never be overtaken by that earlier schedule.
+let queue: Promise<void> = Promise.resolve();
+function serial(op: () => Promise<void>): Promise<void> {
+  queue = queue.then(op).catch(() => undefined);
+  return queue;
+}
 let permissionAsked = false;
 
 const isNative = Platform.OS !== 'web';
@@ -62,19 +73,22 @@ export async function ensureRestNotifPermission(): Promise<boolean> {
 }
 
 /**
- * Schedule a single local notification to fire in `seconds`. Cancels any prior
- * rest notification first (defensive — the FSM only rests once at a time). A
- * non-positive duration is a no-op (nothing to wait for).
+ * Schedule the rest-end alert to fire in `seconds`, replacing any pending one
+ * (same identifier). A non-positive duration is a no-op (nothing to wait for).
  *
  * @param seconds rest duration remaining until the alert should fire.
  */
 export async function scheduleRestEndNotification(seconds: number): Promise<void> {
   if (!isNative || !Number.isFinite(seconds) || seconds <= 0) return;
-  try {
-    await cancelRestEndNotification();
+  // Measured from the call, not from when the queue reaches it (the first rest may
+  // wait on the permission prompt).
+  const endsAt = Date.now() + seconds * 1000;
+  return serial(async () => {
     const granted = await ensureRestNotifPermission();
-    if (!granted) return;
-    scheduledId = await Notifications.scheduleNotificationAsync({
+    const left = Math.round((endsAt - Date.now()) / 1000);
+    if (!granted || left <= 0) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: REST_NOTIF_ID,
       content: {
         title: t('restOverlay.notifTitle'),
         body: t('restOverlay.notifBody'),
@@ -82,26 +96,32 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: Math.round(seconds),
+        seconds: left,
       },
     });
-  } catch {
-    // Soft-fail: scheduling must never break the in-app rest timer.
-    scheduledId = null;
-  }
+  });
 }
 
 /**
- * Cancel the outstanding rest notification (early skip / next-set / session end /
- * screen unmount). Idempotent — safe when nothing is scheduled.
+ * Cancel the rest alert (early skip / next-set / session end / pause). Idempotent
+ * and memory-free: it also clears an alert scheduled before an app kill.
  */
 export async function cancelRestEndNotification(): Promise<void> {
-  if (!isNative || scheduledId === null) return;
-  const id = scheduledId;
-  scheduledId = null;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(id);
-  } catch {
-    // Soft-fail.
-  }
+  if (!isNative) return;
+  return serial(() => Notifications.cancelScheduledNotificationAsync(REST_NOTIF_ID));
+}
+
+/**
+ * Re-arm the alert from the persisted rest (resume of a paused session, a remount
+ * or relaunch mid-rest): schedules the time still left when the live session is
+ * resting with a future end, else does nothing.
+ */
+export function rescheduleRestFromStore(s: {
+  phase: string;
+  sessionStart: number | null;
+  restEndsAt: number | null;
+}): void {
+  if (s.phase !== 'rest' || s.sessionStart === null || s.restEndsAt == null) return;
+  const left = Math.ceil((s.restEndsAt - Date.now()) / 1000);
+  if (left > 0) void scheduleRestEndNotification(left);
 }
