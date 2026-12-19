@@ -54,7 +54,7 @@ let _soleMemo = /** @type {string|null} */ (null);
  */
 export function scopedGymId() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem(GYMS_KEY) : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(GYMS_KEY) : localStorage.getItem(GYMS_KEY)) : null; } catch { raw = null; }
   if (raw === _scopeRaw) return _scopeMemo;
   _scopeRaw = raw;
   const { activeId, gyms } = getGymsState();
@@ -78,7 +78,7 @@ export function soleGymId() {
 export function activeGym() {
   if (isEnabled('dp_read_memo_v1')) {
     let raw = null;
-    try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem(GYMS_KEY) : null; } catch { raw = null; }
+    try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(GYMS_KEY) : localStorage.getItem(GYMS_KEY)) : null; } catch { raw = null; }
     if (raw !== null && raw === _activeRaw) return _activeMemo;
     _activeRaw = raw;
     const { activeId, gyms } = getGymsState();

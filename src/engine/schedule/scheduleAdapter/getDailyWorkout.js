@@ -5,6 +5,7 @@ import { buildEngineContext } from '../../../coach/orchestrator/contextBuilder.j
 import { runPipeline } from '../../../coach/orchestrator/index.js';
 import { logger } from '../../../util/logger.js';
 import { captureException } from '../../../util/sentry.js';
+import { DB } from '../../../db.js';
 import {
   periodizationAdapter,
   goalAdaptationAdapter,
@@ -199,6 +200,22 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     return null;
   }
 
+  // Everything after the pipeline is synchronous: run it in one storage read scope
+  // (each stored key fetched once instead of thousands of times on native).
+  const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse };
+  return DB.readScope
+    ? DB.readScope(() => planFromPipeline(userState, options, results, pre))
+    : planFromPipeline(userState, options, results, pre);
+}
+
+/**
+ * The synchronous remainder of getDailyWorkout once the engine pipeline resolved.
+ * @param {any} userState
+ * @param {any} options
+ * @param {any} results
+ * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, availableCoarse: any}} pre
+ */
+function planFromPipeline(userState, options, results, { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse }) {
   if (!Array.isArray(results) || results.length === 0) return null;
 
   // Hard halt detection — first hard error short-circuits pipeline downstream

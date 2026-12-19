@@ -28,6 +28,7 @@
 
 import { loggedRowMatcher } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { DB } from '../../db.js';
 
 export const LOGGED_RUNGS_WINDOW = 24; // most recent sets of this exercise
 export const LOGGED_RUNGS_MIN_DISTINCT = 2;
@@ -41,7 +42,7 @@ let _rungsCache = new Map();
 
 function _rows() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem('logs') : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem('logs') : localStorage.getItem('logs')) : null; } catch { raw = null; }
   if (raw !== _rawCache) {
     _rawCache = raw;
     _rungsCache = new Map();

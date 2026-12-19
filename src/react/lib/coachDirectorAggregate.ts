@@ -32,6 +32,7 @@ import {
 } from './engineWrappers';
 import { getPRHistoryAll } from './prHistoryAggregate';
 import type { PRRecord } from './prHistoryAggregate';
+import { DB } from '../../db.js';
 
 const PR_WALL_RECENT_LIMIT = 3; // top 3 most recent PRs per Antrenor home
 
@@ -60,19 +61,28 @@ export interface CoachTodayOutput {
 export async function getCoachToday(
   opts: { isInCut?: boolean } = {},
 ): Promise<CoachTodayOutput> {
-  const readiness = getReadiness(opts);
-  const fatigue = getFatigue();
+  // The synchronous composers run in storage read scopes (each stored key fetched
+  // once per scope, see DB.readScope) — same calls, same order.
+  const readScoped = <T,>(fn: () => T): T => (DB.readScope ? DB.readScope(fn) : fn());
+  const { readiness, fatigue } = readScoped(() => {
+    const readiness = getReadiness(opts);
+    const fatigue = getFatigue();
+    return { readiness, fatigue };
+  });
   const plannedWorkout = await getTodayWorkout();
   const isRestDay = plannedWorkout === null;
-  const patternsBanner = getPatternsBanner();
-  const allPRs = getPRHistoryAll();
-  // getPRHistoryAll already sorts reverse-chrono — defensive re-sort + slice
-  const prWallRecent = allPRs
-    .slice()
-    .sort((a, b) => b.sessionTs - a.sessionTs)
-    .slice(0, PR_WALL_RECENT_LIMIT);
-  const alerts = getProactiveAlerts({});
-  const restReason = isRestDay ? getCoachRestReason() : null;
+  const { patternsBanner, prWallRecent, alerts, restReason } = readScoped(() => {
+    const patternsBanner = getPatternsBanner();
+    const allPRs = getPRHistoryAll();
+    // getPRHistoryAll already sorts reverse-chrono — defensive re-sort + slice
+    const prWallRecent = allPRs
+      .slice()
+      .sort((a, b) => b.sessionTs - a.sessionTs)
+      .slice(0, PR_WALL_RECENT_LIMIT);
+    const alerts = getProactiveAlerts({});
+    const restReason = isRestDay ? getCoachRestReason() : null;
+    return { patternsBanner, prWallRecent, alerts, restReason };
+  });
   const hasEngineData =
     readiness !== null ||
     fatigue !== null ||

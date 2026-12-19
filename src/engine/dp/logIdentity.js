@@ -13,6 +13,7 @@ import { resolveExerciseName } from '../exerciseLibrary.js';
 import { resolveCanonical } from '../exerciseAliases.js';
 import { gymEquivalentFor, activeGym } from './gymProfile.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { DB } from '../../db.js';
 
 // dp_same_lift_variants_v1 (founder 2026-10-10: "lat pulldown si wide grip lat
 // pulldown... sunt una si aceeasi") — library entries that are ONE lift (same machine,
@@ -184,7 +185,7 @@ let _memoByEx = new Map();
 
 /** @param {string} k @returns {string|null} */
 function _raw(k) {
-  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; } catch { return null; }
+  try { return typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(k) : localStorage.getItem(k)) : null; } catch { return null; }
 }
 
 /**
