@@ -52,6 +52,8 @@ import { PulseButton } from '../../../components/pulse/PulseButton';
 import { PulseMark } from '../../../components/pulse/PulseMark';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
+import { TutorialGate } from '../../../components/Tutorial/TutorialGate';
+import { useTutorialAnchor } from '../../../components/Tutorial/anchors';
 
 const FOURTEEN_DAYS_MS = 14 * 86400000;
 const COACH_SNAPSHOT_KEY = 'wv2-rn-coach-snapshot-v1';
@@ -147,6 +149,7 @@ export default function Antrenor(): React.JSX.Element {
   const discardSession = useWorkoutStore((s) => s.discardSession);
   // A pause mid-rest cancelled the OS alert; resuming re-arms it for the time left
   // (the countdown keeps running here on the hub, before the workout reopens).
+  const energyCtaAnchor = useTutorialAnchor('readiness-energy-check-cta');
   const handleResume = useCallback((): void => {
     resumeSession();
     rescheduleRestFromStore(useWorkoutStore.getState());
@@ -420,14 +423,15 @@ export default function Antrenor(): React.JSX.Element {
               </Text>
             )}
             {!energyCheckDoneToday && (
-              <PulseButton
-                compact
-                testID="readiness-energy-check-cta"
-                label={t('antrenor.energyCheckCta')}
-                onPress={() => goto('energy-check')}
-                trailingIcon={<ArrowRight size={14} color={colors.onAccent} />}
-                style={{ marginTop: 12 }}
-              />
+              <View ref={energyCtaAnchor} collapsable={false} style={{ marginTop: 12 }}>
+                <PulseButton
+                  compact
+                  testID="readiness-energy-check-cta"
+                  label={t('antrenor.energyCheckCta')}
+                  onPress={() => goto('energy-check')}
+                  trailingIcon={<ArrowRight size={14} color={colors.onAccent} />}
+                />
+              </View>
             )}
           </View>
         </PulseCard>
@@ -463,6 +467,10 @@ export default function Antrenor(): React.JSX.Element {
       </Animated.View>
 
       {trainingType === 'both' && <BothModeAerobicCard />}
+
+      {/* First-session coach-marks (web parity): once for a never-trained user who
+          has not seen them; renders in the app-root overlay layer. */}
+      <TutorialGate />
     </ScrollView>
   );
 }

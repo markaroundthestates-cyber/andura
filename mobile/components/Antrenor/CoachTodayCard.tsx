@@ -36,6 +36,7 @@ import { PulseButton } from '../pulse/PulseButton';
 import { useTheme } from '../../lib/theme';
 import { accent, withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
+import { useTutorialAnchor } from '../Tutorial/anchors';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -52,6 +53,7 @@ function formatDaysSince(hours: number, days: number): string {
 
 export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const startCtaAnchor = useTutorialAnchor('coach-today-start-cta');
   const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
   const rawWorkoutTitle = workout?.workoutTitle;
   const isEngineFallback =
@@ -395,16 +397,18 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
         </View>
       ) : (
         <>
-          <PulseButton
-            testID="coach-today-start-cta"
-            label={t('coachToday.startCta')}
-            trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
-            onPress={() => {
-              haptic(12);
-              onStart();
-            }}
-            style={{ marginTop: 16, borderRadius: 999 }}
-          />
+          <View ref={startCtaAnchor} collapsable={false} style={{ marginTop: 16 }}>
+            <PulseButton
+              testID="coach-today-start-cta"
+              label={t('coachToday.startCta')}
+              trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
+              onPress={() => {
+                haptic(12);
+                onStart();
+              }}
+              style={{ borderRadius: 999 }}
+            />
+          </View>
           <PressScale testID="coach-today-override" onPress={handleOverride} style={{ marginTop: 10, alignItems: 'center' }}>
             <Text style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink3, textDecorationLine: 'underline' }}>
               {t('coachToday.overrideCta')}
