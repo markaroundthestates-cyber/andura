@@ -30,6 +30,11 @@ const REQUIRED_PERMISSIONS = [
   { accessType: 'read' as const, recordType: 'Nutrition' as const },
 ];
 
+// Android 14+ gates reads while Andura is not in the foreground (the overnight
+// background import that replaces Andura Bridge) behind its own permission.
+const BACKGROUND_PERMISSION = { accessType: 'read' as const, recordType: 'BackgroundAccessPermission' as const };
+const wantsBackgroundPermission = (): boolean => Platform.OS === 'android' && Number(Platform.Version) >= 34;
+
 export async function syncHealthConnect(options?: {
   requestIfMissing?: boolean;
   days?: number;
@@ -58,11 +63,19 @@ export async function syncHealthConnect(options?: {
       (p) => p.accessType === 'read' && p.recordType === 'Nutrition',
     );
 
-    if (!hasWeight || !hasNutrition) {
+    const hasBackground =
+      !wantsBackgroundPermission() ||
+      granted.some((p) => p.accessType === 'read' && p.recordType === 'BackgroundAccessPermission');
+
+    // The explicit button also asks for the background permission when it is missing,
+    // so a user who granted Weight + Nutrition earlier gets the overnight import too.
+    if (!hasWeight || !hasNutrition || (requestIfMissing && !hasBackground)) {
       if (!requestIfMissing) {
         return { ok: false, reason: 'denied' };
       }
-      granted = await requestPermission(REQUIRED_PERMISSIONS);
+      granted = await requestPermission(
+        wantsBackgroundPermission() ? [...REQUIRED_PERMISSIONS, BACKGROUND_PERMISSION] : REQUIRED_PERMISSIONS,
+      );
       const stillMissing =
         !granted.some((p) => p.accessType === 'read' && p.recordType === 'Weight') &&
         !granted.some((p) => p.accessType === 'read' && p.recordType === 'Nutrition');

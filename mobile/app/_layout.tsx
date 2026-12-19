@@ -27,6 +27,7 @@ import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
 import { runReactBoot } from '../../src/react/lib/reactBoot';
 import { livePullNow, flushBeforeBackground } from '../../src/react/lib/liveSync';
 import { syncHealthConnect } from '../lib/healthConnect';
+import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -46,6 +47,8 @@ export default function RootLayout() {
       runLaunchUpdateCheck();
       void runReactBoot();
       void syncHealthConnect({ requestIfMissing: false });
+      // Overnight Health Connect import while the app is closed (replaces Andura Bridge).
+      void registerBackgroundHealthImport();
     }, 0);
     return () => clearTimeout(timer);
   }, []);

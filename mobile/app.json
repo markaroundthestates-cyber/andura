@@ -35,7 +35,8 @@
       "package": "app.andura.mobile",
       "permissions": [
         "android.permission.health.READ_WEIGHT",
-        "android.permission.health.READ_NUTRITION"
+        "android.permission.health.READ_NUTRITION",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
       ]
     },
     "web": {
@@ -50,6 +51,7 @@
       "expo-updates",
       "expo-notifications",
       "@react-native-google-signin/google-signin",
+      "expo-background-fetch",
       "./plugins/withHealthConnectAndroid",
       "react-native-health-connect"
     ],
