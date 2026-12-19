@@ -26,6 +26,11 @@ function makeSqliteStore() {
   const db = open({ name: 'andura_tier0_kv.db' });
   const exec = (sql, params) =>
     typeof db.executeSync === 'function' ? db.executeSync(sql, params) : db.execute(sql, params);
+  // WAL + synchronous=NORMAL: a commit no longer fsyncs the journal and the db file
+  // (the SQLite default, ~10-30 ms per write on the A13's eMMC, paid by every DB.set
+  // and every Zustand persist). Still crash-safe for the app; only an OS crash/power
+  // loss can drop the last commits. Best effort: a refused PRAGMA keeps the defaults.
+  try { exec('PRAGMA journal_mode = WAL'); exec('PRAGMA synchronous = NORMAL'); } catch { /* defaults */ }
   exec('CREATE TABLE IF NOT EXISTS kv (id TEXT PRIMARY KEY, doc TEXT NOT NULL)');
   // Bulk preload the entire Tier-0 keyspace in ONE SQLite query at startup and
   // keep an exact in-memory mirror + cached key list. Engine hot paths
