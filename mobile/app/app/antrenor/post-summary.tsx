@@ -2,10 +2,9 @@
 // RN twin of src/react/routes/screens/antrenor/PostSummary.tsx — translucent
 // glass over AuroraBackground + dynamic theme accent + PulseButton Done CTA.
 
-import { useState } from 'react';
-import { ScrollView, View, Text } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, ScrollView, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { router } from 'expo-router';
 import { Trophy, Check, Flame } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
@@ -13,7 +12,7 @@ import { DB } from '../../../../src/db.js';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
-import { gotoPath } from '../../../lib/nav';
+import { leaveSessionToHub } from '../../../lib/nav';
 import { t } from '../../../../src/i18n/index.js';
 import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
@@ -140,8 +139,19 @@ export default function PostSummary(): React.JSX.Element {
 
   function handleFinish(): void {
     reset();
-    router.push(gotoPath('antrenor') as never);
+    leaveSessionToHub();
   }
+
+  // Hardware Back = the same exit: the screens behind this one belong to the
+  // finished session, and the workout would start a new one.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      reset();
+      leaveSessionToHub();
+      return true;
+    });
+    return () => sub.remove();
+  }, [reset]);
 
   const muscleGroups = deriveMuscleGroups(lastSession?.title);
   const enterHeader = useEntrance(0);

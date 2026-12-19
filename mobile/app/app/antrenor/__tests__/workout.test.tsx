@@ -19,7 +19,7 @@ jest.mock('expo-router', () => ({
 
 import { router } from 'expo-router';
 const pushMock = router.push as jest.Mock;
-const navigateMock = router.navigate as jest.Mock;
+const replaceMock = router.replace as jest.Mock;
 
 import Workout from '../workout';
 import PostRpe from '../post-rpe';
@@ -93,7 +93,7 @@ describe('Workout — gym gate (W3b)', () => {
   });
 
   it('cancels the active session cleanly via overflow menu without saving to sessionsHistory', async () => {
-    navigateMock.mockClear();
+    replaceMock.mockClear();
     const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce({
       workoutTitle: 'Pull',
       sessionType: 'PULL',
@@ -126,7 +126,7 @@ describe('Workout — gym gate (W3b)', () => {
       expect(useWorkoutStore.getState().sessionStart).toBeNull();
       expect(useWorkoutStore.getState().phase).toBe('idle');
       expect(useWorkoutStore.getState().sessionsHistory).toHaveLength(0);
-      expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
+      expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
     });
     spy.mockRestore();
   });
@@ -207,7 +207,7 @@ describe('PostSummary (W3b)', () => {
     // keeps lastSession (the durable record) — assert the FSM cleared + the route.
     expect(useWorkoutStore.getState().phase).toBe('idle');
     expect(useWorkoutStore.getState().sessionStart).toBeNull();
-    expect(pushMock).toHaveBeenCalledWith('/app/antrenor');
+    expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
 
   it('does NOT show the PR banner when prHit is false', () => {
