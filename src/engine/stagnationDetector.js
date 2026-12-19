@@ -97,12 +97,53 @@ export function detectGlobalStagnation(logs) {
   /** @type {Record<string, number>} */
   const byExercise = {};
   let maxStagnationWeeks = 0;
+  const byName = groupRowsByName(logs);
 
   for (const ex of exercises) {
-    const { stagnationWeeks } = detectStagnation(ex, logs);
+    const { stagnationWeeks } = detectStagnation(ex, rowsMatchingName(ex, logs, byName));
     byExercise[ex] = stagnationWeeks;
     if (stagnationWeeks > maxStagnationWeeks) maxStagnationWeeks = stagnationWeeks;
   }
 
   return { maxStagnationWeeks, byExercise };
+}
+
+// Perf (2026-12-19, A13): a row's match depends on its stored name alone, so each lift
+// reads only the rows stored under the names it matches instead of scanning the whole
+// log once per lift (detectGlobalStagnation, DP's stagnation memo). Same rows, same order.
+
+/**
+ * Rows grouped by their stored name (`l.ex`), each group in the log's order.
+ * @param {ReadonlyArray<StagnationLog>} logs
+ * @returns {Map<string|undefined, Array<StagnationLog>>}
+ */
+export function groupRowsByName(logs) {
+  /** @type {Map<string|undefined, Array<StagnationLog>>} */
+  const groups = new Map();
+  for (const l of logs) {
+    let g = groups.get(l.ex);
+    if (!g) { g = []; groups.set(l.ex, g); }
+    g.push(l);
+  }
+  return groups;
+}
+
+/**
+ * The rows of `logs` that weeklyProgression keeps for `exerciseName`, in the log's order.
+ * @param {string} exerciseName
+ * @param {ReadonlyArray<StagnationLog>} logs
+ * @param {Map<string|undefined, Array<StagnationLog>>} groups groupRowsByName(logs)
+ * @returns {Array<StagnationLog>}
+ */
+export function rowsMatchingName(exerciseName, logs, groups) {
+  const matches = loggedNameMatchesCI(exerciseName);
+  /** @type {Array<StagnationLog>|null} */
+  let hit = null;
+  for (const [name, rows] of groups) {
+    if (!matches(name)) continue;
+    // Several stored names for one lift (a rename / an alias): keep the log's order.
+    if (hit) return logs.filter((l) => matches(l.ex));
+    hit = rows;
+  }
+  return hit ?? [];
 }
