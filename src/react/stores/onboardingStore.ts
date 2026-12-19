@@ -329,6 +329,16 @@ export function migrateLegacyGoal(legacyValue: unknown): Goal | null {
   return null;
 }
 
+// The sync keeps the profile with the newest completedAt. Only the profile screen moved it,
+// so a goal changed from Progres or the program-change screen never reached the other
+// device, and that device's older profile could come back (audit 12-20 sync-2).
+function editClock<K extends keyof OnboardingData>(
+  s: OnboardingState, key: K, value: OnboardingData[K],
+): Partial<OnboardingState> {
+  return s.completed && s.data[key] !== value
+    ? { completedAt: Math.max(Date.now(), (s.completedAt ?? 0) + 1) } : {};
+}
+
 export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
   persist(
     (set) => ({
@@ -359,11 +369,11 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
             const pickedAt = s.data.focusPreset === value
               ? s.data.focusPresetPickedAt ?? null
               : value === 'balanced' ? null : Date.now();
-            return { data: { ...s.data, focusPreset: value as FocusPreset, focusPresetPickedAt: pickedAt } };
+            return { data: { ...s.data, focusPreset: value as FocusPreset, focusPresetPickedAt: pickedAt }, ...editClock(s, key, value) };
           });
           return;
         }
-        set((s) => ({ data: { ...s.data, [key]: value } }));
+        set((s) => ({ data: { ...s.data, [key]: value }, ...editClock(s, key, value) }));
       },
       finalize: () => {
         // §30-C1 finalize gate — verify all Big 7 fields present + within

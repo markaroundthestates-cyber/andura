@@ -766,7 +766,7 @@ describe('settings changed while the cloud was out of reach', () => {
     seedAuth();
     useSettingsStore.setState({ theme: 'clasic' } as never);
     startStoreSyncSubscriptions();
-    useSettingsStore.setState({ theme: 'luxury' } as never);
+    useSettingsStore.getState().setTheme('luxury' as never);
     stubFetch(remote);
     await boot();
     expect(useSettingsStore.getState().theme).toBe('luxury');
@@ -777,9 +777,11 @@ describe('settings changed while the cloud was out of reach', () => {
     seedAuth();
     stubFetch({});
     startStoreSyncSubscriptions();
-    useSettingsStore.setState({ theme: 'luxury' } as never);
+    useSettingsStore.getState().setTheme('luxury' as never);
     expect(await flushPendingStorePushes(true)).toBe(true);
-    stubFetch(remote);
+    // That device may still run a version without per-field stamps (it keeps the ones it pulled).
+    const { fieldTs } = useSettingsStore.getState();
+    stubFetch({ settings: { data: { ...remote.settings.data, fieldTs }, updatedAt: Date.now() + 1 } });
     await boot();
     expect(useSettingsStore.getState().theme).toBe('clasic');
     // Adopting is not an edit of his: nothing is owed afterwards.
@@ -790,8 +792,8 @@ describe('settings changed while the cloud was out of reach', () => {
   it('a newer change from another device wins over an older unsent one', async () => {
     seedAuth();
     startStoreSyncSubscriptions();
-    useSettingsStore.setState({ theme: 'luxury' } as never);
-    stubFetch({ settings: { data: { theme: 'clasic' }, updatedAt: Date.now() + 60_000 } });
+    useSettingsStore.getState().setTheme('luxury' as never);
+    stubFetch({ settings: { data: { theme: 'clasic', fieldTs: { theme: Date.now() + 60_000 } }, updatedAt: Date.now() + 60_000 } });
     await boot();
     expect(useSettingsStore.getState().theme).toBe('clasic');
   });

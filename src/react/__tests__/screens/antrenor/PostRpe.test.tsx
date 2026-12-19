@@ -30,6 +30,8 @@ vi.mock('../../../lib/engineWrappers', () => ({
 }));
 
 import { PostRpe } from '../../../routes/screens/antrenor/PostRpe';
+import { useScheduleStore } from '../../../stores/scheduleStore';
+import { useOnboardingStore } from '../../../stores/onboardingStore';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { getTodayWorkout } from '../../../lib/engineWrappers';
 import { toast } from '../../../lib/toast';
@@ -227,11 +229,26 @@ describe('PostRpe — submit pipeline', () => {
     });
   });
 
+  // Audit 12-20 sync-7: Monday's session saved at 00:20 on Tuesday is Monday's, so a
+  // Mon/Wed/Fri week has no missed day and the streak goes on.
+  it('a session saved past midnight keeps the streak of the evening it started', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 8, 0, 20), toFake: ['Date'] });
+    try {
+      useOnboardingStore.setState((s) => ({ data: { ...s.data, frequency: '3' } }));
+      useScheduleStore.setState({ weekStartISO: '2026-12-07', days: ['training', 'rest', 'training', 'rest', 'training', 'rest', 'rest'] });
+      useWorkoutStore.setState({ streak: 5, lastStreakDate: '2026-12-04', sessionStart: new Date(2026, 11, 7, 23, 10).getTime() });
+      renderPostRpe();
+      submit(/Just right/i);
+      await waitFor(() => { expect(useWorkoutStore.getState().lastSession).not.toBeNull(); });
+      expect(useWorkoutStore.getState()).toMatchObject({ streak: 6, lastStreakDate: '2026-12-07' });
+    } finally { vi.useRealTimers(); }
+  });
+
   it('submit increments streak (5 → 6)', async () => {
     // U-05 — day-boundary streak: streak creste DOAR daca ultima zi = ieri
     // (consecutiva). Seed lastStreakDate = ieri ca submit-ul de azi sa fie +1.
     const yesterdayIso = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
-    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso });
+    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso, sessionStart: Date.now() });
     renderPostRpe();
     submit(/Just right/i);
     await waitFor(() => {
@@ -256,7 +273,7 @@ describe('PostRpe — submit pipeline', () => {
   // pipeline twice (else: duplicate sessionsHistory entry + double streak).
   it('double-tap Save increments streak only ONCE (in-flight latch)', async () => {
     const yesterdayIso = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
-    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso });
+    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso, sessionStart: Date.now() });
     renderPostRpe();
     // Pick a feel, then hammer Save twice before the async pipeline resolves.
     fireEvent.click(screen.getByRole('button', { name: /Just right/i }));
@@ -676,7 +693,7 @@ describe('PostRpe — finish-early parity (FIX 1)', () => {
 
   it('finish-early appends the partial to sessionsHistory + increments streak', async () => {
     const yesterdayIso = new Date(Date.now() - 86_400_000).toLocaleDateString('sv');
-    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso });
+    useWorkoutStore.setState({ streak: 5, lastStreakDate: yesterdayIso, sessionStart: Date.now() });
     renderPostRpeFinishEarly();
     submit(/Just right/i);
     await waitFor(() => {

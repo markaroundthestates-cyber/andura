@@ -372,18 +372,22 @@ export function purgeDeletedSessionLogs(
 ): void {
   try {
     const logs = DB.get<LogEntry[]>('logs') ?? [];
-    if (logs.length === 0) {
-      // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
-      // re-keep the deleted record, making deletions impossible). Force a rebuild.
-      refreshPRRecordsFromLogs({ merge: false });
-      return;
-    }
     // Collect the deleted session's set timestamps (primary correlation key).
     const setTimestamps = new Set<number>();
     for (const ex of summary?.exercises ?? []) {
       for (const s of ex.sets) {
         if (typeof s.timestamp === 'number') setTimestamps.add(s.timestamp);
       }
+    }
+    // Tombstone every set, also the ones whose rows are not on this device: the session
+    // can arrive before its rows (two separate requests), and a row pulled after the
+    // delete came back for good on every device (audit 12-20 sync-5).
+    markTombstones(setTimestamps, 'logs');
+    if (logs.length === 0) {
+      // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
+      // re-keep the deleted record, making deletions impossible). Force a rebuild.
+      refreshPRRecordsFromLogs({ merge: false });
+      return;
     }
     const surviving = logs.filter(
       (l) => !setTimestamps.has(l.ts) && l.session !== ts,
@@ -393,7 +397,7 @@ export function purgeDeletedSessionLogs(
       // cloud push landed but the flat one did not, the summary was gone everywhere and
       // the cloud's `logs` brought the rows back — the engine learned a deleted workout.
       // One tombstone write for the whole session (was one per removed row).
-      markTombstones(logs.filter((l) => setTimestamps.has(l.ts) || l.session === ts).map((l) => l.ts), 'logs');
+      markTombstones(logs.filter((l) => l.session === ts).map((l) => l.ts), 'logs');
       DB.set('logs', surviving);
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
@@ -481,6 +485,8 @@ export function nextStreak(
 ): number {
   if (lastStreakDate === null) return 1;
   const delta = diffCalendarDays(lastStreakDate, todayIso);
+  // One day back = flying west, or a session started before midnight after one saved past it.
+  if (delta === -1) return prevStreak;
   if (!Number.isFinite(delta) || delta < 0) return 1; // corrupt/future date → reset
   if (delta === 0) return prevStreak; // aceeasi zi → no-op (U-05: 2 sesiuni/zi != 2 zile)
   if (delta === 1) return prevStreak + 1; // ziua urmatoare → +1
