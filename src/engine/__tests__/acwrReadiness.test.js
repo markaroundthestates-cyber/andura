@@ -13,6 +13,7 @@ import {
   ACWR_HIGH,
 } from '../muscleRecovery.js';
 import { getReadinessScore } from '../readiness.js';
+import { musclesForExercise } from '../muscleMap.js';
 import { DB } from '../../db.js';
 
 const DAY = 86400000;
@@ -135,4 +136,50 @@ describe('cycle9 cluster2 — ACWR uncoupled (dp_acwr_uncoupled_v1)', () => {
     expect(s.acwr).toBeGreaterThan(ACWR_HIGH);
     expect(acwrReadinessPenalty(s)).toBeGreaterThan(0);
   });
+});
+
+describe('computeACWR reads the log in one pass (perf 2026-12-19)', () => {
+  // The three-pass reference (acute window, chronic window, earliest row) on a mixed log:
+  // baseline rows, dated rows without ts, rows without rpe or load, unknown lifts, rows in
+  // the future and outside the chronic window — both flag states.
+  const loadUnits = (logs, now, days) => {
+    let total = 0;
+    for (const l of logs) {
+      if (!l || l.baseline || !l.ex) continue;
+      const w = Number(l.w);
+      if (!Number.isFinite(w) || w <= 0) continue;
+      const ts = Number(l.ts) || (l.date ? new Date(l.date).getTime() : 0);
+      if (!Number.isFinite(ts) || ts < now - days * DAY || ts > now) continue;
+      const ms = musclesForExercise(l.ex);
+      if (!ms) continue;
+      const r = l.rpe ? Math.min(Number(l.rpe) / 10, 1) : 0.7;
+      total += (ms.primary?.length || 0) * 15 * 1.5 * r;
+      total += (ms.secondary?.length || 0) * 15 * 1.0 * r;
+    }
+    return total;
+  };
+  const logs = [];
+  const names = ['Flat DB Press', 'Lat Pulldown', 'Leg Press', 'DB Lateral Raise', 'Not A Lift'];
+  for (let d = -2; d < 40; d++) {
+    for (let i = 0; i < names.length; i++) {
+      logs.push({ ex: names[i], w: (d + i) % 9 ? 20 + i * 5 : 0, reps: '10', rpe: (d + i) % 4 ? 6.5 + ((d + i) % 7) / 2 : undefined, ts: NOW - d * DAY + i * 1000 });
+    }
+    if (d % 5 === 0) logs.push({ ex: 'Leg Press', w: 100, reps: '8', baseline: true, ts: NOW - d * DAY });
+    if (d % 6 === 0) logs.push({ ex: 'Leg Curl', w: 40, reps: '12', rpe: 8, date: new Date(NOW - d * DAY).toISOString().slice(0, 10) });
+  }
+  for (const flag of [true, false]) {
+    it(`matches the three-pass sums (dp_acwr_uncoupled_v1 ${flag ? 'ON' : 'OFF'})`, () => {
+      localStorage.setItem('_devFlags', JSON.stringify({ dp_acwr_uncoupled_v1: flag }));
+      for (const now of [NOW, NOW - 3 * DAY, NOW - 20 * DAY]) {
+        const acute = loadUnits(logs, now, 7);
+        const chronic = loadUnits(logs, now, 28);
+        const a = computeACWR(logs, now);
+        expect(a).not.toBeNull();
+        expect(a?.acute).toBe(Math.round(acute));
+        expect(a?.chronic).toBe(Math.round(chronic));
+        const denom = flag ? (chronic - acute) * (7 / 21) : chronic * (7 / 28);
+        expect(a?.acwr).toBe(Math.round((acute / denom) * 1000) / 1000);
+      }
+    });
+  }
 });

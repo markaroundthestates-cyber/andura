@@ -704,54 +704,44 @@ const ACWR_PRIMARY_W = 15 * 1.5;   // primary head per-set weight (getMuscleStat
 const ACWR_SECONDARY_W = 15 * 1.0; // secondary head per-set weight
 
 /**
- * Sum the per-set stress "load units" over [now - days, now] across the logs,
- * using the SAME 15·k·rpeContrib weighting getMuscleState applies (primary 1.5x /
- * secondary 1.0x), WITHOUT the exp-decay (this is accumulated WORKLOAD, not an
- * instantaneous recovery state). PURE.
+ * Sum the per-set stress "load units" over the acute [now - ACWR_ACUTE_DAYS, now] and the
+ * chronic [now - ACWR_CHRONIC_DAYS, now] windows across the logs, using the SAME
+ * 15·k·rpeContrib weighting getMuscleState applies (primary 1.5x / secondary 1.0x),
+ * WITHOUT the exp-decay (this is accumulated WORKLOAD, not an instantaneous recovery
+ * state), plus the earliest qualifying (non-baseline, real-load) timestamp of the chronic
+ * window (+Infinity when none) for the cold-start guard. PURE.
+ * Perf (2026-12-19, A13): one pass instead of three over the log; each window still sums
+ * its rows in the log's order, term by term, so the totals are the same numbers.
  * @param {ReadonlyArray<{ex?:string, baseline?:boolean, w?:number, rpe?:number, ts?:number, date?:string}>} logs
  * @param {number} now
- * @param {number} days
- * @returns {number}
+ * @returns {{acute: number, chronic: number, earliest: number}}
  */
-function _loadUnits(logs, now, days) {
-  const cutoff = now - days * MS_PER_DAY;
-  let total = 0;
-  for (const l of Array.isArray(logs) ? logs : []) {
-    if (!l || l.baseline || !l.ex) continue;
-    const w = Number(l.w);
-    if (!Number.isFinite(w) || w <= 0) continue;
-    const ts = Number(l.ts) || (l.date ? new Date(l.date).getTime() : 0);
-    if (!Number.isFinite(ts) || ts < cutoff || ts > now) continue;
-    const ms = musclesForExercise(l.ex); // QA-F8: curated OR metadata-derived
-    if (!ms) continue;
-    const rpeContrib = l.rpe ? Math.min(Number(l.rpe) / 10, 1) : 0.7;
-    total += (ms.primary?.length || 0) * ACWR_PRIMARY_W * rpeContrib;
-    total += (ms.secondary?.length || 0) * ACWR_SECONDARY_W * rpeContrib;
-  }
-  return total;
-}
-
-/**
- * The earliest qualifying (non-baseline, real-load) log timestamp within
- * [now - days, now], or +Infinity when none. PURE. Used by the cold-start guard to
- * measure how much pre-acute history actually exists.
- * @param {ReadonlyArray<{ex?:string, baseline?:boolean, w?:number, ts?:number, date?:string}>} logs
- * @param {number} now
- * @param {number} days
- * @returns {number}
- */
-function _earliestLogTs(logs, now, days) {
-  const cutoff = now - days * MS_PER_DAY;
+function _acwrLoads(logs, now) {
+  const acuteCutoff = now - ACWR_ACUTE_DAYS * MS_PER_DAY;
+  const chronicCutoff = now - ACWR_CHRONIC_DAYS * MS_PER_DAY;
+  let acute = 0;
+  let chronic = 0;
   let earliest = Infinity;
   for (const l of Array.isArray(logs) ? logs : []) {
     if (!l || l.baseline || !l.ex) continue;
     const w = Number(l.w);
     if (!Number.isFinite(w) || w <= 0) continue;
     const ts = Number(l.ts) || (l.date ? new Date(l.date).getTime() : 0);
-    if (!Number.isFinite(ts) || ts < cutoff || ts > now) continue;
+    if (!Number.isFinite(ts) || ts < chronicCutoff || ts > now) continue;
     if (ts < earliest) earliest = ts;
+    const ms = musclesForExercise(l.ex); // QA-F8: curated OR metadata-derived
+    if (!ms) continue;
+    const rpeContrib = l.rpe ? Math.min(Number(l.rpe) / 10, 1) : 0.7;
+    const primary = (ms.primary?.length || 0) * ACWR_PRIMARY_W * rpeContrib;
+    const secondary = (ms.secondary?.length || 0) * ACWR_SECONDARY_W * rpeContrib;
+    chronic += primary;
+    chronic += secondary;
+    if (!(ts < acuteCutoff)) {
+      acute += primary;
+      acute += secondary;
+    }
   }
-  return earliest;
+  return { acute, chronic, earliest };
 }
 
 /**
@@ -771,8 +761,7 @@ function _earliestLogTs(logs, now, days) {
  * @returns {{acwr:number, acute:number, chronic:number}|null}
  */
 export function computeACWR(logs, now = Date.now()) {
-  const acute = _loadUnits(logs, now, ACWR_ACUTE_DAYS);
-  const chronicTotal = _loadUnits(logs, now, ACWR_CHRONIC_DAYS);
+  const { acute, chronic: chronicTotal, earliest } = _acwrLoads(logs, now);
   // Need a real chronic baseline: at least the acute window's worth of history
   // beyond the acute window itself, else the ratio is undefined (cold start).
   if (!(chronicTotal > 0)) return null;
@@ -784,7 +773,6 @@ export function computeACWR(logs, now = Date.now()) {
     // Require both non-trivial pre-acute load AND a span of >= ~2x the acute window from
     // the earliest in-window log to now (a steady 2-week user reads ~1.0, not a spike).
     if (!(preAcute > 0)) return null;
-    const earliest = _earliestLogTs(logs, now, ACWR_CHRONIC_DAYS);
     if (!Number.isFinite(earliest) || now - earliest < 2 * ACWR_ACUTE_DAYS * MS_PER_DAY) return null;
     // Scale the pre-acute (21-day) load to a 7-day window so acute/chronic is dimensionless.
     const chronicPerWindow = preAcute * (ACWR_ACUTE_DAYS / (ACWR_CHRONIC_DAYS - ACWR_ACUTE_DAYS));
