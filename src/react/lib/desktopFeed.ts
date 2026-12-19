@@ -161,7 +161,14 @@ function writeMetabolicCache(on: boolean): void {
 /** Dashboard page for the current feed (the token rides in the hash, never sent to a server). */
 export function getMetabolicDashboardUrl(): string | null {
   const token = readCachedToken();
-  return token ? `${location.origin}/metabolic.html#${token}` : null;
+  // The native app has no `location` (Hermes throws a ReferenceError on the bare
+  // global — it crashed the native Settings > Preferences screen); fall back to the
+  // public site like auth.js does.
+  const origin =
+    typeof window !== 'undefined' && window.location && window.location.origin
+      ? window.location.origin
+      : 'https://andura.app';
+  return token ? `${origin}/metabolic.html#${token}` : null;
 }
 
 async function authedUrl(path: string): Promise<string | null> {
