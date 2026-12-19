@@ -6,6 +6,8 @@
 // Navigation: web navigate()/gotoPath → the RN nav shim (gotoReplace to /auth,
 // goto('settings-danger') for cancel).
 
+import { useRef, useState } from 'react';
+import { Text } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { useAppStore } from '../../../../src/react/stores/appStore';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
@@ -19,6 +21,8 @@ import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { signOut as authSignOut } from '../../../../src/auth.js';
 import { signOutNativeGoogle } from '../../../lib/googleAuth';
 import { wipeUserDataOnLogout } from '../../../../src/util/dataReset.js';
+import { hasPendingPush, flushPendingPush, getUserPath } from '../../../../src/firebase.js';
+import { hasPendingStorePushes, flushPendingStorePushes } from '../../../../src/react/lib/storeSync';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
@@ -46,9 +50,41 @@ function wipeLocalUserDataOnLogout(): void {
   }
 }
 
+// The wipe above drops every local copy, so anything not yet pushed to the account
+// would be lost: flush first (bounded), and if the cloud is still owed data
+// (offline), warn and ask before signing out (PWA LogoutConfirm parity).
+const FLUSH_TIMEOUT_MS = 5000;
+const owesCloud = (): boolean => hasPendingPush() || hasPendingStorePushes();
+// global.css --danger (same as ConfirmScreen's danger accent).
+const DANGER = '#ff7d6a';
+
 export default function LogoutConfirm() {
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  const [saving, setSaving] = useState(false);
+  const [unsynced, setUnsynced] = useState(false);
+  const savingRef = useRef(false);
+  const cancelled = useRef(false);
+
+  async function handleAccept(): Promise<void> {
+    if (savingRef.current) return;
+    if (!unsynced && owesCloud() && getUserPath()) {
+      savingRef.current = true;
+      setSaving(true);
+      await Promise.race([
+        Promise.all([flushPendingPush(), flushPendingStorePushes(true)]).catch(() => false),
+        new Promise((r) => setTimeout(r, FLUSH_TIMEOUT_MS)),
+      ]);
+      savingRef.current = false;
+      setSaving(false);
+      if (cancelled.current) return;
+      if (owesCloud()) {
+        setUnsynced(true);
+        return;
+      }
+    }
+    await handleConfirm();
+  }
 
   async function handleConfirm(): Promise<void> {
     // Unregister this phone's push token while still signed in (it would otherwise
@@ -63,6 +99,7 @@ export default function LogoutConfirm() {
   }
 
   function handleCancel(): void {
+    cancelled.current = true;
     goto('settings-danger');
   }
 
@@ -75,12 +112,28 @@ export default function LogoutConfirm() {
       icon={<LogOut size={28} color={dark.ink} />}
       heading={t('confirm.logout.heading')}
       body={[t('confirm.logout.body1'), t('confirm.logout.body2')]}
-      acceptLabel={t('confirm.logout.acceptCta')}
+      acceptLabel={
+        saving
+          ? t('confirm.logout.savingCta')
+          : unsynced
+            ? t('confirm.logout.acceptAnywayCta')
+            : t('confirm.logout.acceptCta')
+      }
       acceptTestID="logout-confirm-accept"
       acceptVariant="danger"
-      onAccept={handleConfirm}
+      onAccept={() => { void handleAccept(); }}
       cancelLabel={t('confirm.logout.cancelCta')}
       cancelTestID="logout-confirm-cancel"
-    />
+    >
+      {unsynced && (
+        <Text
+          testID="logout-unsynced"
+          accessibilityRole="alert"
+          style={{ fontSize: 14, fontWeight: '600', color: DANGER, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}
+        >
+          {t('confirm.logout.unsynced')}
+        </Text>
+      )}
+    </ConfirmScreen>
   );
 }
