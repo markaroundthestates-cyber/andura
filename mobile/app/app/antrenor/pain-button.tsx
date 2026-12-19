@@ -24,6 +24,8 @@ import { PulseButton } from '../../../components/pulse/PulseButton';
 import { toast } from '../../../../src/react/lib/toast';
 import { DB } from '../../../../src/db.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { pinPain, clearPainPin, isPinnedPainful } from '../../../../src/engine/dp/painMemory.js';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { edgeFlash } from '../../../../src/react/lib/motion';
 import { haptic } from '../../../lib/motion';
 import { useTheme } from '../../../lib/theme';
@@ -97,7 +99,7 @@ export function persistPainCdl(region: BodyRegion, intensity: PainIntensity): vo
 
 export default function PainButton(): React.JSX.Element {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ from?: string }>();
+  const params = useLocalSearchParams<{ from?: string; activeExercise?: string }>();
   const setSessionContext = useWorkoutStore((s) => s.setSessionContext);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const [region, setRegion] = useState<BodyRegion | null>(null);
@@ -108,12 +110,24 @@ export default function PainButton(): React.JSX.Element {
   // Workout (skipping preview re-confirmation); pre-session entry keeps the
   // historical preview route so the user sees the adapted session.
   const inSession = sessionStart !== null || params.from === 'workout';
+  // #64 the ACTIVE exercise (engine key) the workout ⋯ pain action opened from.
+  const activeExercise =
+    typeof params.activeExercise === 'string' && params.activeExercise.length > 0
+      ? params.activeExercise
+      : null;
+  // "Nu ma mai doare" — shown only when that exercise is currently pinned.
+  const showClearPin = isEnabled('dp_pain_memory_v1') && activeExercise !== null && isPinnedPainful(activeExercise);
 
   function handleContinue(): void {
     if (!region) return;
     // §43-H2: persist pain to append-only CDL so the Recovery Engine adapts
     // future sessions (not just this one via the in-session context).
     persistPainCdl(region, intensity);
+    // #64 durable pain memory (web parity): pin the active exercise as painful so
+    // it is proactively substituted next session until the user clears the pin.
+    if (isEnabled('dp_pain_memory_v1') && activeExercise !== null) {
+      pinPain(activeExercise, { region, intensity });
+    }
     // Tactile + visual confirmation. Both helpers are guarded no-ops on native
     // today (W-Final: expo-haptics).
     haptic(10);
@@ -144,6 +158,15 @@ export default function PainButton(): React.JSX.Element {
 
   function handleExit(): void {
     router.push(gotoPath('antrenor') as never);
+  }
+
+  // #64 clear the durable pain pin (reversible) → back to the workout / hub.
+  function handleClearPin(): void {
+    if (activeExercise === null) return;
+    clearPainPin(activeExercise);
+    haptic(10);
+    toast.show({ message: t('painButton.clearPinToast'), variant: 'success' });
+    router.push((inSession ? gotoPath('workout') : gotoPath('antrenor')) as never);
   }
 
   function handleBack(): void {
@@ -239,6 +262,13 @@ export default function PainButton(): React.JSX.Element {
             {t('painButton.exitCta')}
           </Text>
         </PressScale>
+        {showClearPin && (
+          <PressScale testID="pain-clear-pin" accessibilityRole="button" onPress={handleClearPin} style={{ paddingVertical: 12, marginTop: 4 }}>
+            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: accent.voltDeep }}>
+              {t('painButton.clearPinCta')}
+            </Text>
+          </PressScale>
+        )}
 
         {/* Closing safety cue — informative, NU paternalistic (D-LEGACY-061). */}
         <Text

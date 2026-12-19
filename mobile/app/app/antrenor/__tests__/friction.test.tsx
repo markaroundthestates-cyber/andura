@@ -9,10 +9,11 @@
 
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
 
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
   usePathname: () => '/app/antrenor',
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
 }));
 
 import { router } from 'expo-router';
@@ -26,9 +27,11 @@ import AparateLipsa from '../aparate-lipsa';
 import ScheduleOverride from '../schedule-override';
 import { ScheduleDayPreviewSheet } from '../../../../components/Calendar/ScheduleDayPreviewSheet';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
+import { isPinnedPainful, clearPainPin } from '../../../../../src/engine/dp/painMemory.js';
 import { t } from '../../../../../src/i18n/index.js';
 
 beforeEach(() => {
+  mockParams = {};
   pushMock.mockClear();
   backMock.mockClear();
 });
@@ -102,6 +105,25 @@ describe('PainButton (W3c)', () => {
     fireEvent.press(screen.getByTestId('pain-continue'));
     expect(pushMock).toHaveBeenCalledWith('/app/antrenor/workout');
     expect(useWorkoutStore.getState().sessionContext?.intensityMod).toBe('minus');
+  });
+
+  it('pins the active exercise as painful (next session substitutes it) and offers to clear the pin', () => {
+    clearPainPin('Barbell Bench Press');
+    act(() => {
+      useWorkoutStore.setState({ sessionStart: Date.now() });
+    });
+    mockParams = { from: 'workout', activeExercise: 'Barbell Bench Press' };
+    const first = render(<PainButton />);
+    expect(screen.queryByTestId('pain-clear-pin')).toBeNull();
+    fireEvent.press(screen.getByTestId('pain-region-umar-drept'));
+    fireEvent.press(screen.getByTestId('pain-continue'));
+    expect(isPinnedPainful('Barbell Bench Press')).toBe(true);
+    first.unmount();
+
+    render(<PainButton />);
+    fireEvent.press(screen.getByTestId('pain-clear-pin'));
+    expect(isPinnedPainful('Barbell Bench Press')).toBe(false);
+    expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/workout');
   });
 });
 
