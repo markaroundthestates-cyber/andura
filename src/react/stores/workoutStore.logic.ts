@@ -398,8 +398,10 @@ export function purgeDeletedSessionLogs(
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
     // is genuinely removed (the finish path uses the default merge:true to survive
-    // the 5000-log prune; deletion must override that to allow removal).
-    refreshPRRecordsFromLogs({ merge: false });
+    // the 5000-log prune; deletion must override that to allow removal). A record older
+    // than the window has no log left to rebuild from: it stays unless this session set it.
+    const windowStart = Math.min(...logs.map((l) => l.ts));
+    refreshPRRecordsFromLogs({ merge: false, keep: (r) => r.ts < windowStart && !setTimestamps.has(r.ts) });
   } catch {
     // Soft-fail — storage / SSR jsdom edge. Leaving the logs as-is is safe; the
     // tombstone already removed the session from History. Zero-throw at the

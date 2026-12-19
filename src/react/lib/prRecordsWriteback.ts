@@ -170,9 +170,11 @@ function epleyE1RM(kg: number, reps: number): number {
  *   full rebuild from the surviving logs only — a genuinely-deleted PR must be
  *   removable (a merge would make deletions impossible). This preserves the legacy
  *   destructive behavior for that path exactly.
+ * @param keep With merge:false, the standing records a rebuild must not lose: their
+ *   source log was already pruned out of the window, so the logs cannot restore them.
  */
 export function refreshPRRecordsFromLogs(
-  { merge = true }: { merge?: boolean } = {},
+  { merge = true, keep }: { merge?: boolean; keep?: (r: PRRecordEntry) => boolean } = {},
 ): PRRecordEntry[] {
   try {
     const logs = DB.get<LogEntry[]>('logs') ?? [];
@@ -197,10 +199,11 @@ export function refreshPRRecordsFromLogs(
     // MERGE: seed the map with the existing all-time records so a PR whose source
     // log has been pruned out of the 5000-window survives. The deleteSession path
     // (merge=false) skips this seed → a full rebuild that can drop a deleted PR.
-    if (merge) {
+    if (merge || keep) {
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
       for (const r of prior) {
         if (!r || typeof r.ex !== 'string' || !r.kg) continue;
+        if (!merge && !keep?.(r)) continue;
         if (lone.get(r.ex)?.ts === r.ts) continue;
         prMap[r.ex] = r;
         e1rmMap[r.ex] = epleyE1RM(r.kg, r.reps || 1);
