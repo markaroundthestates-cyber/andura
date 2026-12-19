@@ -6,6 +6,11 @@
 
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
+const mockShareFile = jest.fn(async (_name: string, _content: string, _mime: string) => {});
+jest.mock('../../../../lib/nativeFiles', () => ({
+  shareTextFile: (n: string, c: string, m: string) => mockShareFile(n, c, m),
+  pickTextFiles: jest.fn(async () => []),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true, back: jest.fn() },
   usePathname: () => '/app/cont',
@@ -87,29 +92,26 @@ describe('W6b Cont rest — content screens', () => {
     expect(screen.getByTestId('support-feedback-mailto')).toBeTruthy();
   });
 
-  it('SettingsExport renders + export hands the JSON to the share sheet and reports success', async () => {
-    const { Share } = require('react-native');
-    const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  it('SettingsExport renders + export shares the JSON as a file and reports success', async () => {
+    mockShareFile.mockClear();
     render(<SettingsExport />);
     expect(screen.getByTestId('settings-export')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId('settings-export-trigger'));
     });
-    expect(shareSpy).toHaveBeenCalledTimes(1);
-    expect(String((shareSpy.mock.calls[0]?.[0] as { message?: string } | undefined)?.message)).toContain('schemaVersion');
+    expect(mockShareFile).toHaveBeenCalledTimes(1);
+    expect(mockShareFile.mock.calls[0]?.[0]).toMatch(/^andura-export-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(mockShareFile.mock.calls[0]?.[1]).toContain('schemaVersion');
     expect(screen.getByTestId('settings-export-success')).toBeTruthy();
-    shareSpy.mockRestore();
   });
 
   it('SettingsExport reports an error (not a fake download) when sharing fails', async () => {
-    const { Share } = require('react-native');
-    const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('binder'));
+    mockShareFile.mockRejectedValueOnce(new Error('share-unavailable'));
     render(<SettingsExport />);
     await act(async () => {
       fireEvent.press(screen.getByTestId('settings-export-trigger'));
     });
     expect(screen.queryByTestId('settings-export-success')).toBeNull();
-    shareSpy.mockRestore();
   });
 
   it('SettingsImport renders the trigger (idle phase)', () => {

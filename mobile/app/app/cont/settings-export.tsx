@@ -16,7 +16,7 @@
 // follow-up). Web export keeps full parity via the localStorage guard.
 
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView, Share } from 'react-native';
+import { View, Text, Pressable, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Download } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
@@ -32,6 +32,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
+import { shareTextFile } from '../../../lib/nativeFiles';
 import { dark, accent } from '../../../lib/tokens';
 
 // S-02 — unprefixed legacy keys (GDPR Art. 20). Verbatim from web.
@@ -112,15 +113,8 @@ async function buildExportPayload(): Promise<ExportPayload> {
   };
 }
 
-// FILE-I/O STUB — Daniel-gated (W-Final). On web the Blob download fires; on
-// native this is where expo-file-system writeAsStringAsync + expo-sharing
-// shareAsync go. We build the JSON either way (so the success size + tests are
-// real) and only the actual save is platform-conditional.
-// Android's share intent carries the JSON as text; above ~0.5 MB the binder
-// transaction fails, so a larger export reports an error instead of a false
-// "file downloaded" (there is no file-system module in the APK yet).
-const NATIVE_SHARE_MAX_CHARS = 500_000;
-
+// FILE I/O — on web the Blob download fires; on native the JSON is written to a
+// file and handed to the share sheet (no size limit, unlike sharing it as text).
 async function saveExportFile(filename: string, content: string): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const g = globalThis as any;
@@ -136,13 +130,12 @@ async function saveExportFile(filename: string, content: string): Promise<void> 
     g.URL.revokeObjectURL(url);
     return;
   }
-  // NATIVE — no expo-file-system yet: hand the JSON to the share sheet (Drive,
-  // mail, notes...) so the user really gets the data, never a silent no-op.
-  if (content.length > NATIVE_SHARE_MAX_CHARS) {
-    logger.warn('[SettingsExport] export too large for the native share sheet');
-    throw new Error('export-too-large');
+  try {
+    await shareTextFile(filename, content, 'application/json');
+  } catch (e) {
+    logger.warn('[SettingsExport] native file share failed', e);
+    throw e;
   }
-  await Share.share({ message: content, title: filename });
 }
 
 export default function SettingsExport({ embedded = false }: { embedded?: boolean } = {}) {

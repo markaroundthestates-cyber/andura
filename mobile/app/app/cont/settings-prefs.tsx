@@ -46,6 +46,7 @@ import { goto, goBack } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
 import { checkAndMaybeApply } from '../../../lib/updates';
 import { syncHealthConnect } from '../../../lib/healthConnect';
+import { shareTextFile } from '../../../lib/nativeFiles';
 
 // CHECK-UPDATE handler — expo-updates twin of the web's checkForUpdatesAndApply
 // (src/react/lib/swUpdate.ts). Runs an explicit OTA check + safe-apply (reload
@@ -206,9 +207,7 @@ export default function SettingsPrefs() {
         return;
       }
       const json = await debugLog.exportJson(scope);
-      // Android's share intent cannot carry much more than ~0.5 MB of text.
-      if (json.length > 500_000) throw new Error('debug-export-too-large');
-      await Share.share({ message: json, title: `andura-debug-${scope === 'all' ? 'full' : scope}.json` });
+      await shareTextFile(`andura-debug-${scope === 'all' ? 'full' : scope}.json`, json, 'application/json');
       toast.show({ message: t('settings.prefs.advanced.debugLogDownloaded'), variant: 'success' });
     } catch {
       toast.show({ message: t('settings.prefs.advanced.debugLogDownloadFailed'), variant: 'error' });

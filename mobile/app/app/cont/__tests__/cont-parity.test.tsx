@@ -6,6 +6,11 @@
 
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
+const mockShareFile = jest.fn(async (_name: string, _content: string, _mime: string) => {});
+jest.mock('../../../../lib/nativeFiles', () => ({
+  shareTextFile: (n: string, c: string, m: string) => mockShareFile(n, c, m),
+  pickTextFiles: jest.fn(async () => []),
+}));
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true, back: jest.fn() },
   usePathname: () => '/app/cont',
@@ -181,31 +186,30 @@ describe('SettingsPrefs debug export via the share sheet', () => {
   const SettingsPrefs = require('../settings-prefs').default;
   const { debugLog } = require('../../../../../src/react/lib/debugLog');
   const { toast } = require('../../../../../src/react/lib/toast');
-  const { Share } = require('react-native');
 
   afterEach(() => jest.restoreAllMocks());
 
   it('shares the last-workout slice', async () => {
     jest.spyOn(debugLog, 'snapshot').mockResolvedValue([{ t: 1 }]);
     jest.spyOn(debugLog, 'exportJson').mockResolvedValue('{"events":[1]}');
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    mockShareFile.mockClear();
     render(<SettingsPrefs />);
     await act(async () => {
       fireEvent.press(screen.getByTestId('advanced-debug-copy'));
     });
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: '{"events":[1]}' }));
+    expect(mockShareFile).toHaveBeenCalledWith('andura-debug-last.json', '{"events":[1]}', 'application/json');
   });
 
-  it('refuses an export too large for an Android share intent', async () => {
+  it('shares a large export whole, as a file (the 0.5 MB text limit is gone)', async () => {
     jest.spyOn(debugLog, 'snapshot').mockResolvedValue([{ t: 1 }]);
     jest.spyOn(debugLog, 'exportJson').mockResolvedValue('x'.repeat(600_000));
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    mockShareFile.mockClear();
     const show = jest.spyOn(toast, 'show');
     render(<SettingsPrefs />);
     await act(async () => {
       fireEvent.press(screen.getByTestId('advanced-debug-copy-all'));
     });
-    expect(share).not.toHaveBeenCalled();
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+    expect(mockShareFile.mock.calls[0]?.[1]).toHaveLength(600_000);
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'success' }));
   });
 });

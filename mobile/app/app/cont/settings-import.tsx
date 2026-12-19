@@ -26,6 +26,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
+import { pickTextFiles } from '../../../lib/nativeFiles';
 import { dark, accent } from '../../../lib/tokens';
 
 type Phase = 'idle' | 'preview' | 'done' | 'error';
@@ -54,11 +55,15 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
     }
   }
 
-  // FILE-PICK STUB — Daniel-gated (W-Final). expo-document-picker
-  // getDocumentAsync({ multiple: true, type: 'text/csv' }) →
-  // expo-file-system readAsStringAsync per uri → processFiles(texts).
-  function handlePick(): void {
-    logger.warn('[SettingsImport] native file picker not yet wired (expo-document-picker) — W-Final');
+  // The system document picker (CSV exports; some phones label them text/plain).
+  async function handlePick(): Promise<void> {
+    try {
+      processFiles(await pickTextFiles(['text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel']));
+    } catch (e) {
+      logger.warn('[SettingsImport] file pick failed', e);
+      setPreview(null);
+      setPhase('error');
+    }
   }
 
   function handleConfirm(): void {
@@ -96,7 +101,7 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
             <Pressable
               testID="settings-import-trigger"
               accessibilityRole="button"
-              onPress={handlePick}
+              onPress={() => { void handlePick(); }}
               style={{ borderRadius: 999, overflow: 'hidden' }}
             >
               <LinearGradient
