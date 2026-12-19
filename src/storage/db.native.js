@@ -135,6 +135,10 @@ function _migrate(db) {
   _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.LOGS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
   _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.APPLIED_PATTERNS_TIER1} (id TEXT PRIMARY KEY, doc TEXT NOT NULL)`);
   _exec(db, `CREATE TABLE IF NOT EXISTS ${STORES.MIGRATION_EVENTS} (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT, doc TEXT NOT NULL)`);
+  // Native-only: the sessions the workout store's 500 cap drops (the web keeps them in
+  // a per-UID IndexedDB, dexieMigration.ts). Same file = same per-user wipe paths.
+  // Read/written by src/react/lib/dexieMigration.native.ts. Additive, no version bump.
+  _exec(db, 'CREATE TABLE IF NOT EXISTS sessions_archive (id TEXT PRIMARY KEY, doc TEXT NOT NULL)');
 
   const { rows } = _exec(db, 'PRAGMA user_version');
   const current = Number(rows?.[0]?.user_version ?? 0);

@@ -1,18 +1,17 @@
-// ══ DEXIE MIGRATION — NATIVE NO-OP SIBLING (RN port) ════════════════════════
+// ══ DEXIE MIGRATION — NATIVE SIBLING (RN port, op-sqlite archive) ═══════════
 // Metro (iOS/Android) resolves THIS file over `dexieMigration.ts` for the native
 // platform; Vite/Vitest + Metro-web keep the real `dexieMigration.ts` (Dexie /
 // IndexedDB) UNCHANGED. Callers import this extensionless (`../lib/dexieMigration`
 // in workoutStore.logic.ts, `../../../lib/dexieMigration` dynamic import in
 // SettingsExport) so each bundler picks its own variant.
 //
-// WHY no-op: `dexieMigration.ts` is the web-only Tier-2 COLD archive — a SEPARATE
-// IndexedDB database (`AnduraArchive`) holding sessions the workout store dropped
-// past its in-store cap. Native Tier-1 runs on op-sqlite (`db.native.js`), which
-// has no `sessions` archive table, and pulling `dexie` (web IndexedDB) into the
-// RN graph is exactly what this port avoids. So on native the archive layer is a
-// no-op: `archiveSession` drops the overflow silently and `getArchivedSessions`
-// returns `[]` — BYTE-IDENTICAL to the real layer's fail-silent contract in any
-// env where IndexedDB is unavailable (the jsdom path the web tests already pin).
+// `dexieMigration.ts` is the web Tier-2 COLD archive — a per-UID IndexedDB holding
+// the sessions the workout store drops past its 500 cap. Pulling `dexie` into the RN
+// graph is what this port avoids, so on native the archive is a table in the user's
+// own op-sqlite file (`sessions_archive`, created by db.native.js): the overflow is
+// kept instead of dropped, the export includes it, and the per-user wipe paths
+// (logout / reset / account switch / delete) remove it with the file. Every call is
+// fail-silent like the web layer — the finish path never waits on or throws from it.
 //
 // `dexie` is NOT imported here (not even transitively). The pure §35-H1
 // aggregation now lives in the dependency-free `./sessionAggregate` module (LO-03)
@@ -22,24 +21,67 @@
 // graph stays Dexie-free.
 
 import type { LastSessionSummary } from '../stores/workoutStore';
+import { tier1Add, tier1All, tier1Delete } from '../../storage/db';
 export { aggregateSessionsByWeek } from './sessionAggregate';
 export type { WeeklySessionAggregate } from './sessionAggregate';
 
-/** Native no-op archive — overflow session dropped (no cold-storage tier). */
-export async function archiveSession(_session: LastSessionSummary): Promise<void> {
-  /* native: no IndexedDB cold archive — fail-silent, mirrors web no-IDB path */
+type ArchivedSession = LastSessionSummary & { archivedAt: number };
+// The session rides whole under `session`: the row key never touches its fields.
+type ArchiveRow = { id: string; session: LastSessionSummary; archivedAt: number };
+
+const TABLE = 'sessions_archive';
+
+function fromRow(r: ArchiveRow): ArchivedSession {
+  return { ...r.session, archivedAt: r.archivedAt };
 }
 
-/** Native no-op — no archive store, returns empty (web no-IDB contract). */
-export async function getArchivedSessions(): Promise<
-  Array<LastSessionSummary & { archivedAt: number }>
-> {
-  return [];
+/** Keep a session the in-store cap drops (one row per session, keyed by its ts). */
+export async function archiveSession(session: LastSessionSummary): Promise<void> {
+  try {
+    const archivedAt = Date.now();
+    const id = typeof session?.ts === 'number' ? String(session.ts) : `a${archivedAt}`;
+    const row: ArchiveRow = { id, session, archivedAt };
+    await tier1Add(TABLE, row);
+  } catch {
+    /* fail silent — additive layer, never block the workout path */
+  }
 }
 
-/** Native no-op — nothing to clear. */
+/** The current user's archived sessions, newest first (web: orderBy('ts').reverse()). */
+export async function getArchivedSessions(): Promise<ArchivedSession[]> {
+  try {
+    const rows = (await tier1All(TABLE)) as ArchiveRow[];
+    return rows
+      .filter((r) => r && typeof r.session === 'object' && r.session !== null)
+      .map(fromRow)
+      .sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+  } catch {
+    return [];
+  }
+}
+
+/** How many sessions the cap moved here (the lifetime count adds this). */
+export async function getArchivedSessionCount(): Promise<number> {
+  try {
+    return (await tier1All(TABLE)).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Clear the current user's archive. */
 export async function clearArchive(): Promise<void> {
-  /* native: no archive store */
+  try {
+    const rows = (await tier1All(TABLE)) as Array<Partial<ArchiveRow>>;
+    await tier1Delete(TABLE, rows.map((r) => r.id).filter((id): id is string => typeof id === 'string'));
+  } catch {
+    /* fail silent */
+  }
+}
+
+/** The archive lives in the user's file, which the wipe paths delete: nothing extra. */
+export async function deleteArchiveDb(): Promise<void> {
+  /* native: removed with the per-user SQLite file (db.native.js wipeNamespace) */
 }
 
 // §35-H1 aggregation re-exported from ./sessionAggregate above (LO-03 SSOT).
