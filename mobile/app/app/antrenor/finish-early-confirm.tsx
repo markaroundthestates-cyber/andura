@@ -18,7 +18,9 @@ import { t } from '../../../../src/i18n/index.js';
 export default function FinishEarlyConfirm(): React.JSX.Element {
   const { colors } = useTheme();
   function handleConfirm(): void {
-    router.push(gotoPath('post-rpe') as never);
+    // Carry the explicit finish-early intent: PostRpe must not gate the partial
+    // save behind the "log another today?" re-confirm (web parity).
+    router.push({ pathname: gotoPath('post-rpe'), params: { finishEarly: '1' } } as never);
   }
 
   function handleCancel(): void {

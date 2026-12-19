@@ -3,11 +3,13 @@
 //   - Translucent glass PulseCards + PulseButton CTA in user's dynamic accent
 //   - Full performedExercises / sessionExercises (ranList) / engineName /
 //     durationSec / calibration / energyUserReported / liveSession endLive /
-//     partner auto-send & desktop feed publish parity.
+//     desktop feed publish parity. No automatic copy to training friends (the
+//     founder dropped it with live sessions; "Trimite si lui" stays manual on
+//     the summary).
 
 import { useRef, useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { PressScale } from '../../../components/Press';
 import { PulseCard } from '../../../components/pulse/PulseCard';
@@ -17,7 +19,7 @@ import type {
   SessionExerciseBreakdown,
   LogEntry,
 } from '../../../../src/react/stores/workoutStore';
-import { getTodayWorkout, resolveSessionTitle } from '../../../../src/react/lib/engineWrappers';
+import { getTodayWorkout } from '../../../../src/react/lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
 import { gotoPath } from '../../../lib/nav';
@@ -26,7 +28,6 @@ import {
   refreshPRRecordsFromLogs,
 } from '../../../../src/react/lib/prRecordsWriteback';
 import { endLive } from '../../../../src/react/lib/liveSession';
-import { partnerEnabled, sendSessionToFriend } from '../../../../src/react/lib/partner';
 import { publishDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { DB, todTs } from '../../../../src/db.js';
@@ -57,6 +58,11 @@ function formatKg(kg: number): string {
 
 export default function PostRpe(): React.JSX.Element {
   const { colors } = useTheme();
+  // Finish-early intent (FinishEarlyConfirm passes finishEarly=1): the user
+  // already confirmed cutting the session short, so the "log another today?"
+  // re-confirm is skipped — it used to silently drop the partial session.
+  const { finishEarly: finishEarlyParam } = useLocalSearchParams<{ finishEarly?: string }>();
+  const finishEarly = finishEarlyParam === '1' || finishEarlyParam === 'true';
   const history = useWorkoutStore((s) => s.history);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const sessionContext = useWorkoutStore((s) => s.sessionContext);
@@ -82,10 +88,15 @@ export default function PostRpe(): React.JSX.Element {
     const entries = Object.values(history).flat();
     const setsDone = entries.length;
     const volume = entries.reduce((acc, h) => acc + h.kg * h.reps, 0);
-    const dur =
-      sessionStart !== null
-        ? Math.max(1, Math.floor((Date.now() - sessionStart) / 60000))
-        : 0;
+    // No sessionStart (older lifecycle path) → recover the real elapsed from the
+    // earliest logged set, so a real session never records a bogus 0 min.
+    const earliestSetTs = entries.reduce<number | null>((min, h) => {
+      const ts = h.timestamp;
+      if (typeof ts !== 'number' || !Number.isFinite(ts)) return min;
+      return min === null || ts < min ? ts : min;
+    }, null);
+    const startTs = sessionStart ?? earliestSetTs;
+    const dur = startTs !== null ? Math.max(1, Math.floor((Date.now() - startTs) / 60000)) : 0;
 
     const planned = await getTodayWorkout(currentSessionPlanOptions());
     if (setsDone === 0) {
@@ -98,19 +109,20 @@ export default function PostRpe(): React.JSX.Element {
       return;
     }
 
-    if (loggedToday && !confirmAnother) {
+    if (loggedToday && !confirmAnother && !finishEarly) {
       submittingRef.current = false;
       setConfirmAnother(true);
       return;
     }
 
     const rawTitle = planned?.workoutTitle;
+    // No real plan title → the generic fallback, as on web: Istoric derives
+    // "Workout - <group>" from the sets actually logged (sessionDisplayTitle), so
+    // an "Alta grupa" / rogue day is never labelled with the plan's session type.
     const title =
       rawTitle && rawTitle !== ENGINE_WORKOUT_TITLE_FALLBACK
         ? rawTitle
-        : planned?.sessionType
-          ? resolveSessionTitle(planned.sessionType)
-          : t('postRpe.fallbackTitle');
+        : t('postRpe.fallbackTitle');
     const setsPart = setsDone === 1 ? `1 ${t('common.set')}` : `${setsDone} ${t('common.setsPlural')}`;
     const meta = t('postRpe.metaTemplate', {
       sets: setsPart,
@@ -171,8 +183,9 @@ export default function PostRpe(): React.JSX.Element {
     const energyUserReported =
       isEnabled('dp_deload_self_feed_fix_v1') && energy !== undefined && sessionEnergy !== null;
 
+    // Read before finishSession clears the session picks: the host closes the
+    // live session, a friend shows as done (each saved his own).
     const live = storeState.liveSession;
-    const trainWith = storeState.sessionTrainWith;
     const summary = {
       title,
       meta,
@@ -190,10 +203,6 @@ export default function PostRpe(): React.JSX.Element {
     incrementStreak();
     if (live) {
       void endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt });
-    } else if (partnerEnabled() && trainWith.length > 0) {
-      for (const fuid of trainWith) {
-        void sendSessionToFriend(summary, fuid);
-      }
     }
 
     refreshPRRecordsFromLogs();

@@ -2,12 +2,15 @@
 // RN twin of src/react/routes/screens/antrenor/PostSummary.tsx — translucent
 // glass over AuroraBackground + dynamic theme accent + PulseButton Done CTA.
 
+import { useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Trophy, Check, Flame } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { DB } from '../../../../src/db.js';
+import { SendToFriendsButtons } from '../../../components/Workout/SendToFriendsButtons';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
 import { gotoPath } from '../../../lib/nav';
@@ -108,6 +111,20 @@ export default function PostSummary(): React.JSX.Element {
   const reset = useWorkoutStore((s) => s.reset);
   const persona = useCoachStore((s) => s.persona);
 
+  // n-of-1 winner narration (web parity): an experiment that CONCLUDED on this
+  // finish left a one-shot record; read it once, clear it, show it here only.
+  const [nof1Line] = useState<string | null>(() => {
+    try {
+      const rec = DB.get('dp-nof1-narration') as { exercise?: string; arm?: string } | null;
+      if (!rec || typeof rec.exercise !== 'string' || !rec.exercise) return null;
+      if (rec.arm !== 'volume' && rec.arm !== 'intensity') return null;
+      DB.set('dp-nof1-narration', null); // one-shot — consumed here
+      return t('postSummary.nof1.line', { respondsTo: t(`postSummary.nof1.arm.${rec.arm}`), exercise: rec.exercise });
+    } catch {
+      return null;
+    }
+  });
+
   const parsed = parseMeta(lastSession?.meta);
   const sets = lastSession?.sets ?? parsed.sets;
   const dur = lastSession?.durationMin ?? parsed.dur;
@@ -162,6 +179,11 @@ export default function PostSummary(): React.JSX.Element {
               {`“${coachLine}”`}
             </Text>
           ) : null}
+          {nof1Line ? (
+            <Text testID="summary-nof1-line" style={{ fontSize: 14, color: colors.ink2, marginTop: 8, textAlign: 'center' }}>
+              {nof1Line}
+            </Text>
+          ) : null}
         </Animated.View>
 
         {prHit && (
@@ -188,10 +210,11 @@ export default function PostSummary(): React.JSX.Element {
                 <Text style={{ fontSize: 16, fontWeight: '600', color: accent.ember }}>{t('postSummary.prNew')}</Text>
                 <Text testID="summary-pr-detail" style={{ fontSize: 14, color: colors.ink2 }}>
                   {prData
-                    ? t('postSummary.prSummaryDetail', {
+                    ? // The ACTUAL achieved weight, not the delta (a reps/volume PR
+                      // has deltaKg 0 → "0 kg"); legacy prData without kg falls back.
+                      t('postSummary.prSummaryDetail', {
                         exercise: prData.exercise,
-                        sign: prData.deltaKg > 0 ? '+' : '',
-                        kg: prData.deltaKg,
+                        kg: prData.kg ?? prData.deltaKg,
                       })
                     : t('postSummary.prFallbackDetail', {
                         title: lastSession?.title ?? t('postSummary.fallbackTitle').toLowerCase(),
@@ -307,6 +330,7 @@ export default function PostSummary(): React.JSX.Element {
       </ScrollView>
 
       <View testID="summary-finish-footer" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
+        {lastSession && <SendToFriendsButtons session={lastSession} />}
         <PulseButton testID="summary-finish" label={t('postSummary.finishCta')} onPress={handleFinish} />
       </View>
     </View>

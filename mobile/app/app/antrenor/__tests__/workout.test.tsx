@@ -234,11 +234,11 @@ describe('FinishEarlyConfirm (W3b)', () => {
     resetStores('gym');
   });
 
-  it('renders + routes confirm to post-rpe, cancel to workout', () => {
+  it('renders + routes confirm to post-rpe (with the finish-early intent), cancel to workout', () => {
     render(<FinishEarlyConfirm />);
     expect(screen.getByTestId('finish-early-confirm')).toBeTruthy();
     fireEvent.press(screen.getByTestId('finish-early-confirm-accept'));
-    expect(pushMock).toHaveBeenCalledWith('/app/antrenor/post-rpe');
+    expect(pushMock).toHaveBeenCalledWith({ pathname: '/app/antrenor/post-rpe', params: { finishEarly: '1' } });
     pushMock.mockClear();
     fireEvent.press(screen.getByTestId('finish-early-confirm-cancel'));
     expect(pushMock).toHaveBeenCalledWith('/app/antrenor/workout');
