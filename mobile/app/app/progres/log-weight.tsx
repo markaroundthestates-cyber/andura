@@ -6,15 +6,17 @@
 //
 // FIDELITY FLAG: the web date field used <input type="date"> with a native
 // browser picker + max=today. RN has no built-in date input, so the field is a
-// TextInput accepting YYYY-MM-DD (defaults to today). The future-date max is now
-// enforced by the existing dateError guard only being clear when non-empty; a
-// native date wheel is a Daniel-gated polish item.
+// TextInput accepting YYYY-MM-DD (defaults to today). A malformed or future date
+// blocks Save with dateInvalid (the picker's max=today); a native date wheel is a
+// Daniel-gated polish item.
 
 import { useState } from 'react';
 import { View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { ArrowLeft } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
+import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
+import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { goto } from '../../../lib/nav';
@@ -38,17 +40,32 @@ export default function LogWeight(): React.JSX.Element {
   const [date, setDate] = useState<string>(todayIso());
 
   const kgNum = Number(kg);
-  const valid = kg !== '' && kgNum >= 30 && kgNum <= 250 && date !== '';
+  // The PWA date picker only yields a real date <= today (max=today); the text
+  // field must enforce the same: YYYY-MM-DD, a real calendar day, not in the future.
+  const dateWellFormed = (() => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!m) return false;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+  })();
+  const dateOk = dateWellFormed && date <= todayIso();
+  const valid = kg !== '' && kgNum >= 30 && kgNum <= 250 && dateOk;
 
   const kgError =
     kg !== '' && (!Number.isFinite(kgNum) || kgNum < 30 || kgNum > 250)
       ? t('progres.logWeight.kgError')
       : null;
-  const dateError = date === '' ? t('progres.logWeight.dateError') : null;
+  const dateError =
+    date === ''
+      ? t('progres.logWeight.dateError')
+      : !dateOk
+        ? t('progres.logWeight.dateInvalid')
+        : null;
 
   function handleSave(): void {
     if (!valid) return;
     addWeightEntry({ kg: kgNum, date });
+    scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
     goto('progres');
   }
 
@@ -82,7 +99,7 @@ export default function LogWeight(): React.JSX.Element {
           <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
             <TextInput
               value={kg}
-              onChangeText={setKg}
+              onChangeText={(v) => setKg(sanitizeNum(v, true))}
               keyboardType="decimal-pad"
               placeholder={t('progres.logWeight.kgPlaceholder')}
               placeholderTextColor={colors.ink3}

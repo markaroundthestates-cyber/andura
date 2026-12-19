@@ -30,7 +30,13 @@ function formatDate(iso: string): string {
 
 export default function WeightLogList(): React.JSX.Element {
   const weightLog = useProgresStore((s) => s.weightLog);
-  const sorted = [...weightLog].sort((a, b) => b.ts - a.ts);
+  // Newest-first by entry `date`, `ts` tiebreaker (PWA): a back-dated weigh-in
+  // must not sit on top as the latest row.
+  const sorted = [...weightLog].sort((a, b) => {
+    const dateCmp = (b.date ?? '').localeCompare(a.date ?? '');
+    if (dateCmp !== 0) return dateCmp;
+    return (b.ts ?? 0) - (a.ts ?? 0);
+  });
 
   return (
     <View testID="weight-log-list" className="bg-paper" style={{ flex: 1 }}>

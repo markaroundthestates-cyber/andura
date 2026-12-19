@@ -34,6 +34,7 @@ import { MuscleBodyMap } from '../../../../components/Progres/MuscleBodyMap';
 import { useProgresStore } from '../../../../../src/react/stores/progresStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
+import { todDate } from '../../../../../src/db.js';
 
 function seedEmpty(): void {
   act(() => {
@@ -45,12 +46,14 @@ function seedEmpty(): void {
 
 function seedWeights(): void {
   const now = Date.now();
+  // Entry dates relative to today: the timeline windows by entry date (PWA).
+  const dayIso = (msAgo: number): string => todDate(new Date(now - msAgo));
   act(() => {
     useProgresStore.setState({
       weightLog: [
-        { kg: 80, date: '2026-05-01', ts: now - 3 * 86400000 },
-        { kg: 79.4, date: '2026-05-15', ts: now - 86400000 },
-        { kg: 79, date: '2026-06-01', ts: now },
+        { kg: 80, date: dayIso(3 * 86400000), ts: now - 3 * 86400000 },
+        { kg: 79.4, date: dayIso(86400000), ts: now - 86400000 },
+        { kg: 79, date: dayIso(0), ts: now },
       ],
       bodyData: [],
       targetObiectiv: { weightKg: null, month: null },

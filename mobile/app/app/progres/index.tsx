@@ -22,6 +22,7 @@ import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecov
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
 import { ObiectivCard } from '../../../components/Progres/ObiectivCard';
 import { ObiectivGoalCard } from '../../../components/Progres/ObiectivGoalCard';
+import { GoalPivotBanner } from '../../../components/Progres/GoalPivotBanner';
 import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
 import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -114,6 +115,8 @@ export default function Progres(): React.JSX.Element {
       {/* ── ZONE 2: OBIECTIV — Goal selector first, then Target Weight (PWA). ── */}
       <Animated.View entering={FadeInUp.duration(440).delay(180)} testID="progres-zone-obiectiv">
         <ZoneHeading testID="progres-zone-obiectiv-heading">{t('progres.zone.obiectiv')}</ZoneHeading>
+        {/* #15 dp_auto_pivot_v1 — near-ceiling goal-pivot suggestion (null when none). */}
+        <GoalPivotBanner />
         <ObiectivGoalCard />
         <ObiectivCard />
       </Animated.View>
@@ -137,7 +140,7 @@ export default function Progres(): React.JSX.Element {
         <Animated.View entering={FadeIn.duration(480).delay(400)} testID="progres-zone-tendinta">
           <ZoneHeading testID="progres-zone-tendinta-heading">{t('progres.zone.tendinta')}</ZoneHeading>
           <PulseCard
-            glow
+            glow="aqua"
             testID="progres-trend-sparkline"
             style={{ padding: 16, marginBottom: 16 }}
             accessibilityLabel={t('progres.weight.trendAriaLabel')}

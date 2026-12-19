@@ -25,6 +25,11 @@ import type { NutritionTarget } from '../../../src/react/lib/bayesianNutritionAg
 import { readBayesianNutritionContext } from '../../../src/react/lib/nutritionObservations';
 import { guardDisplayTarget } from '../../../src/react/lib/displayTargetGuard';
 import { resolveActivePhase } from '../../../src/react/lib/engineWrappers';
+import { resolveEnergyMagnitude } from '../../../src/react/lib/engineWrappers.nutrition';
+import { mesocycleWeekNow } from '../../../src/react/lib/scheduleAdapterAggregate.builder';
+import { scheduleDesktopFeedPublish } from '../../../src/react/lib/desktopFeed';
+import { sanitizeNum } from '../../../src/react/components/ui/NumberField';
+import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { readUserMaintenanceTDEE } from '../../../src/react/lib/userTdee';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
@@ -53,8 +58,6 @@ const PHASE_KEY_MAP = {
   STRENGTH: 'progres.tdee.phases.strength',
 } as const;
 
-const MESOCYCLE_WEEKS = 4;
-
 function fmtNum(n: number): string {
   return n.toLocaleString('ro-RO').replace(/,/g, ' ');
 }
@@ -77,12 +80,6 @@ function getCurrentPhaseLabel(): string {
   }
 }
 
-function computeWeekInMesocycle(sessionsCount: number, freqPerWeek: number): number {
-  if (sessionsCount <= 0 || freqPerWeek <= 0) return 1;
-  const weeksElapsed = Math.floor(sessionsCount / freqPerWeek);
-  return (weeksElapsed % MESOCYCLE_WEEKS) + 1;
-}
-
 export function TDEEStrip(): React.JSX.Element {
   const dateISO = todayIso();
   const [target, setTarget] = useState<NutritionTarget | null>(null);
@@ -95,10 +92,24 @@ export function TDEEStrip(): React.JSX.Element {
   const targetObiectiv = useProgresStore((s) => s.targetObiectiv);
   const weightLog = useProgresStore((s) => s.weightLog);
   const phaseLabel = getCurrentPhaseLabel();
-  const weekInMeso = useMemo(
-    () => computeWeekInMesocycle(sessionsHistory.length, 3),
-    [sessionsHistory.length],
-  );
+  // Same week the plan runs (calendar weeks from the first session's Monday, PWA
+  // mesocycleWeekNow) — sessions / 3 disagreed with the deload week on Antrenor.
+  const goal = useOnboardingStore((s) => s.data.goal);
+  const weekInMeso = useMemo(() => mesocycleWeekNow(sessionsHistory, goal), [sessionsHistory, goal]);
+  // dp_energy_scale_v1 — what the scale trend says, only when it is the source (PWA).
+  const scaleNote = useMemo(() => {
+    try {
+      const m = resolveEnergyMagnitude();
+      if (m?.source !== 'scale' || typeof m.kcalPerDay !== 'number') return null;
+      const kcal = Math.round(Math.abs(m.kcalPerDay) / 50) * 50;
+      const key = kcal < 100 ? 'scaleStable' : m.kcalPerDay > 0 ? 'scaleDeficit' : 'scaleSurplus';
+      return t(`progres.tdee.${key}`, { kcal: fmtNum(kcal), weeks: m.weeks ?? 0 });
+    } catch {
+      return null;
+    }
+    // weightLog drives the trend; the phase is read inside.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weightLog]);
 
   // ── Edit state (kcal + protein, current day only) ──────────────────────
   const [kcalEdit, setKcalEdit] = useState(false);
@@ -172,12 +183,12 @@ export function TDEEStrip(): React.JSX.Element {
   }
   function saveKcal(): void {
     const n = Number(kcalDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 9999) setDailyKcal(dateISO, n);
+    if (Number.isFinite(n) && n >= 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
     setKcalEdit(false);
   }
   function saveProtein(): void {
     const n = Number(proteinDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 500) setDailyProtein(dateISO, n);
+    if (Number.isFinite(n) && n >= 0 && n <= 500) { setDailyProtein(dateISO, n); scheduleDesktopFeedPublish(); }
     setProteinEdit(false);
   }
   function saveBoth(): void {
@@ -226,7 +237,7 @@ export function TDEEStrip(): React.JSX.Element {
         {kcalEdit ? (
           <TextInput
             value={kcalDraft}
-            onChangeText={setKcalDraft}
+            onChangeText={(v) => setKcalDraft(sanitizeNum(v, false))}
             keyboardType="numeric"
             accessibilityLabel={t('progres.tdee.kcalInputAriaLabel')}
             testID="nutri-kcal-input"
@@ -265,7 +276,7 @@ export function TDEEStrip(): React.JSX.Element {
           {proteinEdit ? (
             <TextInput
               value={proteinDraft}
-              onChangeText={setProteinDraft}
+              onChangeText={(v) => setProteinDraft(sanitizeNum(v, false))}
               keyboardType="numeric"
               accessibilityLabel={t('progres.tdee.proteinInputAriaLabel')}
               testID="nutri-protein-input"
@@ -334,6 +345,12 @@ export function TDEEStrip(): React.JSX.Element {
       <Text testID="tdee-explainer" className="text-ink3" style={{ fontSize: 12, marginTop: 12, lineHeight: 16 }}>
         {t('progres.tdee.explainer')}
       </Text>
+
+      {scaleNote && (
+        <Text testID="tdee-scale-note" className="text-ink2" style={{ fontSize: 12, marginTop: 8, lineHeight: 16 }}>
+          {scaleNote}
+        </Text>
+      )}
 
       {aerobicInfo > 0 && (
         <Text testID="tdee-aerobic-info" style={{ fontSize: 12, marginTop: 8, lineHeight: 16, color: dark.aquaInk }}>

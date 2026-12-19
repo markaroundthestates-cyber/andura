@@ -992,7 +992,8 @@
       "saveCta": "Save",
       "cancelCta": "Cancel",
       "kgError": "Kg between 30 and 250.",
-      "dateError": "Date required."
+      "dateError": "Date required.",
+      "dateInvalid": "Use YYYY-MM-DD, today or earlier."
     },
     "weightTimeline": {
       "title": "Weight",

@@ -992,7 +992,8 @@
       "saveCta": "Salveaza",
       "cancelCta": "Anuleaza",
       "kgError": "Kg intre 30 si 250.",
-      "dateError": "Data necesara."
+      "dateError": "Data necesara.",
+      "dateInvalid": "Data ca AAAA-LL-ZZ, cel mult azi."
     },
     "weightTimeline": {
       "title": "Greutate",

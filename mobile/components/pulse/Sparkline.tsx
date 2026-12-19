@@ -8,7 +8,8 @@
 // dropped here (the line color reads on its own). The entrance line-draw uses
 // Reanimated strokeDashoffset; reduced motion settles instantly.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import Svg, {
   Path,
   Circle,
@@ -54,6 +55,9 @@ export function Sparkline({
   const lineColor = color ?? colors.aquaInk;
   const reduced = useReducedMotion();
   const draw = useSharedValue(reduced ? 0 : 600);
+  // Measured width: Svg width="100%" does not track its parent on Android. The
+  // height follows the viewBox aspect like the PWA's auto-height <svg>.
+  const [boxW, setBoxW] = useState(0);
 
   useEffect(() => {
     draw.value = reduced
@@ -90,7 +94,14 @@ export function Sparkline({
   const area = `${line} L${last[0].toFixed(1)} ${h} L${first[0].toFixed(1)} ${h} Z`;
 
   return (
-    <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} testID="pulse-sparkline">
+    <View onLayout={(e) => setBoxW(Math.round(e.nativeEvent.layout.width))} style={{ width: '100%' }}>
+    <Svg
+      width={boxW > 0 ? boxW : w}
+      height={boxW > 0 ? Math.round((boxW * h) / w) : h}
+      viewBox={`0 0 ${w} ${h}`}
+      preserveAspectRatio="none"
+      testID="pulse-sparkline"
+    >
       <Defs>
         <LinearGradient id={AREA_GRAD_ID} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0%" stopColor={lineColor} stopOpacity={0.28} />
@@ -111,5 +122,6 @@ export function Sparkline({
       />
       <Circle cx={last[0]} cy={last[1]} r={4.5} fill={lineColor} testID="pulse-sparkline-dot" />
     </Svg>
+    </View>
   );
 }
