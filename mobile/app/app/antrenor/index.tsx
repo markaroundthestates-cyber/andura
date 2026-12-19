@@ -12,7 +12,7 @@
 // + <View>; the persona-N CSS wrapper class is dropped (the persona scaling was
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
@@ -38,6 +38,7 @@ import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCar
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
 import { CoachTodayCard } from '../../../components/Antrenor/CoachTodayCard';
 import { CoachRestCard } from '../../../components/Antrenor/CoachRestCard';
+import { DeloadWeekNotice } from '../../../components/Antrenor/DeloadWeekNotice';
 import { ReadinessVerdict } from '../../../components/Antrenor/ReadinessVerdict';
 import { PRNotificationBanner } from '../../../components/Antrenor/PRNotificationBanner';
 import { PatternsBanner } from '../../../components/Antrenor/PatternsBanner';
@@ -117,6 +118,11 @@ export default function Antrenor(): React.JSX.Element {
   const dismissReactivate = useCoachStore((s) => s.dismissReactivate);
   const scheduleDays = useScheduleStore((s) => s.days);
   const scheduleEditMode = useScheduleStore((s) => s.editMode);
+  const setScheduleEditMode = useScheduleStore((s) => s.setEditMode);
+  // Rest-day "train today" override scrolls the week calendar into view (PWA
+  // calendarRef.scrollIntoView): the ScrollView ref + the calendar's layout y.
+  const scrollRef = useRef<ScrollView>(null);
+  const calendarY = useRef<number>(0);
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
   const profileInitial = getUserProfileDisplay().initial;
 
@@ -207,8 +213,17 @@ export default function Antrenor(): React.JSX.Element {
     goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
   };
 
+  // Same rule as Start (PWA): skip the energy-check once it is done today.
   const handleReactivateStart = (): void => {
-    goto('energy-check');
+    goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
+  };
+
+  // Rest-day full-session override (PWA parity): the week calendar is the single
+  // control for "am I training today". Open its edit mode and scroll it into view
+  // so the user picks today; the live schedule then swaps in CoachTodayCard.
+  const handleOverrideToCalendar = (): void => {
+    setScheduleEditMode(true);
+    scrollRef.current?.scrollTo({ y: Math.max(0, calendarY.current - 120), animated: true });
   };
 
   if (trainingType === 'aerobic') {
@@ -221,6 +236,7 @@ export default function Antrenor(): React.JSX.Element {
 
   return (
     <ScrollView
+      ref={scrollRef}
       testID="antrenor-home"
       accessibilityLabel={t('antrenor.ariaLabel')}
       style={{ flex: 1, backgroundColor: 'transparent' }}
@@ -245,7 +261,7 @@ export default function Antrenor(): React.JSX.Element {
               onPress={() => goto('cont')}
               testID="antrenor-header-avatar"
               accessibilityRole="button"
-              accessibilityLabel={t('tabs.cont.title')}
+              accessibilityLabel={t('cont.avatar.headerLabel')}
             >
               <UserAvatar avatarId={avatarId} initial={profileInitial} size={34} />
             </Pressable>
@@ -306,7 +322,7 @@ export default function Antrenor(): React.JSX.Element {
             onPress={() => goto('energy-check')}
             testID="readiness-orb-rerun"
             accessibilityRole="button"
-            accessibilityLabel={t('readinessVerdictWidget.ariaLabel')}
+            accessibilityLabel={t('antrenor.energyCheckRerunAria')}
           >
             <ReadinessOrb
               score={readiness ? readiness.score : null}
@@ -373,17 +389,28 @@ export default function Antrenor(): React.JSX.Element {
 
       <Animated.View entering={enterCoach}>
         {showWorkoutCard ? (
-          <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} />
+          <>
+            <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} />
+            {coach?.plannedWorkout?.intensityMod === 'minus' && (
+              <DeloadWeekNotice workout={coach.plannedWorkout} />
+            )}
+          </>
         ) : (
           <CoachRestCard
             onLightSession={handleStart}
-            onOverride={handleStart}
+            onOverride={handleOverrideToCalendar}
             restReason={coach?.restReason ?? null}
           />
         )}
       </Animated.View>
 
-      <Animated.View entering={enterCalendar}>
+      <Animated.View
+        entering={enterCalendar}
+        testID="antrenor-calendar-anchor"
+        onLayout={(e) => {
+          calendarY.current = e.nativeEvent.layout.y;
+        }}
+      >
         <Calendar7Day />
       </Animated.View>
 

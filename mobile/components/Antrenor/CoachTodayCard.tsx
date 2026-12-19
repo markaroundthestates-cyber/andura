@@ -18,11 +18,13 @@ import { useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Clock, Layers, Dumbbell, ArrowRight, CheckCircle2, Trash2, Plus, Sparkles } from 'lucide-react-native';
-import { todTs } from '../../../src/db.js';
+import { router } from 'expo-router';
+import { tod, todTs } from '../../../src/db.js';
 import type { PlannedWorkoutOutput } from '../../../src/react/lib/engineWrappers';
 import * as engineWrappers from '../../../src/react/lib/engineWrappers';
 import { coachPick } from '../../../src/react/lib/coachVoice';
 import { composeCoachInsight, getPlanAllocationByGroup } from '../../../src/react/lib/coachInsight';
+import { BIG11_EN_TO_RO_MAP } from '../../../src/engine/periodization/constants.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { haptic } from '../../lib/motion';
@@ -33,7 +35,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { useTheme } from '../../lib/theme';
 import { accent, withAlpha } from '../../lib/tokens';
-import { goto } from '../../lib/nav';
+import { gotoPath } from '../../lib/nav';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -68,7 +70,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
   const intensityLabel = t(`coachToday.intensity.${intensityMod}`);
 
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
-  const todayDate = new Date().toISOString().slice(0, 10);
+  // LOCAL date (db.js tod), as on the PWA: the quote recomputes at local midnight.
+  const todayDate = tod();
   const planAllocation = useMemo(
     () => getPlanAllocationByGroup(workout?.exercises),
     [workout?.exercises],
@@ -140,6 +143,45 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionsHistory]);
 
+  // Intra-week make-up note (PWA parity) — names the groups the engine ADDED to
+  // today's session to catch up on the week; gentler "behind" note otherwise.
+  // Same gates as the PWA: suppressed on a deload day, only groups today's plan
+  // trains, never a group that is recovery-cut today. Pure derivation.
+  const weekMakeupNote = useMemo<string | null>(() => {
+    try {
+      const mk = workout?.weekMakeup;
+      if (!mk) return null;
+      const isDeloadToday = (workout?.coachAdaptations ?? []).some((a) => a?.kind === 'deload');
+      if (isDeloadToday) return null;
+      const labelOf = (g: string): string => {
+        const k = `coachToday.weekMakeup.label.${g}`;
+        const label = t(k);
+        return label === k ? g : label;
+      };
+      const allocated = planAllocation.allocatedGroups;
+      const toRo = (enGroup: string): string =>
+        (BIG11_EN_TO_RO_MAP as Record<string, string>)[enGroup] ?? enGroup;
+      const positive = (m: Record<string, number>): string[] =>
+        Object.entries(m)
+          .filter(([, v]) => typeof v === 'number' && v > 0)
+          .map(([g]) => g)
+          .filter((g) => allocated.has(toRo(g)))
+          .filter((g) => !recoveryCutGroupsRo.has(toRo(g)));
+      const joinGroups = (groups: string[]): string =>
+        groups.map(labelOf).join(t('coachToday.weekMakeup.groupsJoin'));
+      const added = positive(mk.added ?? {});
+      if (added.length >= 3) return t('coachToday.weekMakeup.addedMany');
+      if (added.length >= 1) return t('coachToday.weekMakeup.added', { groups: joinGroups(added) });
+      const behind = positive(mk.behind ?? {});
+      if (behind.length >= 1 && behind.length < 3) {
+        return t('coachToday.weekMakeup.behind', { groups: joinGroups(behind) });
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [workout?.weekMakeup, workout?.coachAdaptations, recoveryCutGroupsRo, planAllocation]);
+
   const todaySession = useMemo(
     () =>
       sessionsHistory.find(
@@ -157,17 +199,25 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     setRevealOptions(false);
   };
 
+  // The PWA hands the scheduled session type to ScheduleOverride (location
+  // state); the native screen reads it from the route params.
   const handleOverride = (): void => {
-    goto('schedule-override');
+    router.push({
+      pathname: gotoPath('schedule-override'),
+      params: sessionType ? { scheduledSessionType: sessionType } : {},
+    } as never);
   };
 
-  const minLow = Math.max(15, duration - 10);
+  // Honest +/-10 min band around the estimate, floored at 0 — same as the PWA.
+  const minLow = Math.max(0, duration - 10);
   const minHigh = duration + 10;
   const metaRow = (
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, alignItems: 'flex-start' }}>
       <View style={{ flex: 0.78, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Clock size={14} color={colors.ink3} />
-        <Text style={{ fontFamily: 'Manrope', fontSize: 14, lineHeight: 20, color: colors.ink3, flexShrink: 1 }}>{`${minLow}-${minHigh} min`}</Text>
+        <Text testID="coach-today-duration" style={{ fontFamily: 'Manrope', fontSize: 14, lineHeight: 20, color: colors.ink3, flexShrink: 1 }}>
+          {t('coachToday.durationRange', { lo: minLow, hi: minHigh })}
+        </Text>
       </View>
       <View style={{ flex: 0.92, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Layers size={14} color={colors.ink3} />
@@ -242,6 +292,12 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
         <View testID="coach-return-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
           <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{returnLine}</Text>
+        </View>
+      )}
+      {weekMakeupNote && (
+        <View testID="coach-week-makeup-note" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+          <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
+          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
         </View>
       )}
       {trace.length > 0 && (
@@ -340,6 +396,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       ) : (
         <>
           <PulseButton
+            testID="coach-today-start-cta"
             label={t('coachToday.startCta')}
             trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
             onPress={() => {
