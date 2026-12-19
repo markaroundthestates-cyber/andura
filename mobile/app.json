@@ -50,6 +50,7 @@
       "expo-updates",
       "expo-notifications",
       "@react-native-google-signin/google-signin",
+      "./plugins/withHealthConnectAndroid",
       "react-native-health-connect"
     ],
     "extra": {
