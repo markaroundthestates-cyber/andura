@@ -65,6 +65,7 @@ export default function LogoutConfirm() {
   const [unsynced, setUnsynced] = useState(false);
   const savingRef = useRef(false);
   const cancelled = useRef(false);
+  const signingOut = useRef(false);
 
   async function handleAccept(): Promise<void> {
     if (savingRef.current) return;
@@ -87,9 +88,14 @@ export default function LogoutConfirm() {
   }
 
   async function handleConfirm(): Promise<void> {
+    // One sign-out at a time: a second tap while the token is being removed must not
+    // run the wipe twice.
+    if (signingOut.current) return;
+    signingOut.current = true;
     // Unregister this phone's push token while still signed in (it would otherwise
     // keep receiving the old account's reminders). Bounded: sign-out never waits long.
     await Promise.race([disableNativePush(), new Promise((r) => setTimeout(r, 3000))]);
+    if (cancelled.current) { signingOut.current = false; return; } // Cancel tapped meanwhile
     authSignOut();
     void signOutNativeGoogle();
     wipeLocalUserDataOnLogout();

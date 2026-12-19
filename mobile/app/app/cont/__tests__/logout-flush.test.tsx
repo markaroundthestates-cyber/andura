@@ -99,4 +99,27 @@ describe('LogoutConfirm — pending sync is flushed before the wipe', () => {
     expect(mockFlushPush).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/auth');
   });
+
+  it('a second tap while the push token is being removed does not sign out twice', async () => {
+    const { disableNativePush } = jest.requireMock('../../../../lib/nativePush') as { disableNativePush: jest.Mock };
+    disableNativePush.mockImplementationOnce(() => new Promise(() => {}));
+    render(<LogoutConfirm />);
+    await pressAccept();
+    await pressAccept();
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(mockReplace.mock.calls.filter((c) => c[0] === '/auth')).toHaveLength(1);
+  });
+
+  it('Cancel tapped while the push token is being removed keeps the account signed in', async () => {
+    const { disableNativePush } = jest.requireMock('../../../../lib/nativePush') as { disableNativePush: jest.Mock };
+    disableNativePush.mockImplementationOnce(() => new Promise(() => {}));
+    render(<LogoutConfirm />);
+    await pressAccept();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('logout-confirm-cancel'));
+    });
+    await act(async () => { jest.advanceTimersByTime(3000); });
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
+    expect(mockReplace).not.toHaveBeenCalledWith('/auth');
+  });
 });
