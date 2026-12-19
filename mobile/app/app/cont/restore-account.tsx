@@ -12,20 +12,16 @@
 // (localStorage.clear() on web, MMKV clearAll() on native — CR-03), so the
 // hard-delete-now path leaves no Tier-0 residue on the device (GDPR Art. 17).
 
+import { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { RotateCcw } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
 import { useAppStore } from '../../../../src/react/stores/appStore';
-import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
-import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
-import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
-import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
-import { useCoachStore } from '../../../../src/react/stores/coachStore';
+import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import { signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
 import { clearDeletionMarker, hardDeleteCloudUser } from '../../../../src/react/lib/accountDeletion';
+import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { hydrateStoresFromCloud } from '../../../../src/react/lib/storeSync';
 import { initFirebaseSync } from '../../../../src/firebase.js';
 import { t } from '../../../../src/i18n/index.js';
@@ -36,18 +32,13 @@ import { dark, accent, withAlpha } from '../../../lib/tokens';
 
 // Upper bound on the awaited cloud op (verbatim from web).
 const CLOUD_OP_TIMEOUT_MS = 8000;
+// global.css dark --danger (Pulse ember-red).
+const DANGER = '#ff7d6a';
 
 function wipeAllLocalData(): void {
   try {
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    // Every in-memory store (the weight log / progres included), as on web.
+    resetInMemoryStores();
     // Full Tier-0 namespace clear (GDPR Art. 17) via the kv adapter — wipes the
     // WHOLE keyspace on every platform: localStorage.clear() on web, MMKV
     // clearAll() on native (CR-03). Previously native was typeof-guarded → MMKV
@@ -75,6 +66,7 @@ export default function RestoreAccount() {
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setPendingDeletionRestore = useAppStore((s) => s.setPendingDeletionRestore);
   const pending = useAppStore((s) => s.pendingDeletionRestore);
+  const [error, setError] = useState<string | null>(null);
 
   const expired = pending?.expired === true;
 
@@ -103,8 +95,19 @@ export default function RestoreAccount() {
   }
 
   async function handleDeleteNow(): Promise<void> {
+    setError(null);
     const authState = getAuthState();
     if (authState?.uid) {
+      // The public desktop feed lives outside the user node the hard delete purges:
+      // take it down first, or stop and offer a retry (PWA parity).
+      const feedOff = await Promise.race([
+        disableDesktopFeed(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOUD_OP_TIMEOUT_MS)),
+      ]);
+      if (!feedOff) {
+        setError(t('confirm.deleteAccount.errorRetry'));
+        return;
+      }
       await Promise.race([
         (async () => {
           await hardDeleteCloudUser();
@@ -161,6 +164,15 @@ export default function RestoreAccount() {
           <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}>
             {expired ? t('confirm.restoreAccount.bodyExpired') : t('confirm.restoreAccount.body')}
           </Text>
+          {error && (
+            <Text
+              testID="restore-account-error"
+              accessibilityRole="alert"
+              style={{ fontSize: 14, color: DANGER, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
+            >
+              {error}
+            </Text>
+          )}
 
           <View style={{ width: '100%', marginTop: 32, gap: 12 }}>
             {!expired && (

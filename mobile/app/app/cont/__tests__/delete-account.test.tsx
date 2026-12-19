@@ -1,7 +1,8 @@
 // ══ DELETE ACCOUNT — the phone is wiped only once the cloud side is done ════
 // PWA DeleteAccountConfirm parity: the deletion marker must reach the account
 // and the public desktop feed must be taken down BEFORE the local wipe +
-// sign-out; otherwise the screen surfaces a retry and nothing is erased.
+// sign-out; otherwise the screen surfaces a retry and nothing is erased. The
+// restore screen's "delete now" takes the feed down the same way.
 
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
@@ -19,10 +20,12 @@ jest.mock('../../../../../src/auth.js', () => ({
 }));
 const mockMark = jest.fn(async () => true);
 const mockReadMarker = jest.fn(async () => null as null | { requestedAt: number });
+const mockHardDelete = jest.fn(async () => true);
 jest.mock('../../../../../src/react/lib/accountDeletion', () => ({
   ...jest.requireActual('../../../../../src/react/lib/accountDeletion'),
   markAccountForDeletion: () => mockMark(),
   readDeletionMarker: () => mockReadMarker(),
+  hardDeleteCloudUser: () => mockHardDelete(),
 }));
 const mockFeedOff = jest.fn(async () => true);
 jest.mock('../../../../../src/react/lib/desktopFeed', () => ({
@@ -32,6 +35,7 @@ jest.mock('../../../../../src/react/lib/desktopFeed', () => ({
 
 import { router } from 'expo-router';
 import DeleteAccountConfirm from '../delete-account-confirm';
+import RestoreAccount from '../restore-account';
 import { useAppStore } from '../../../../../src/react/stores/appStore';
 import { useProgresStore } from '../../../../../src/react/stores/progresStore';
 import { t } from '../../../../../src/i18n/index.js';
@@ -92,6 +96,53 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
 
     expect(screen.queryByTestId('delete-confirm-error')).toBeNull();
     expect(mockFeedOff).toHaveBeenCalled();
+    expect(useProgresStore.getState().weightLog).toEqual([]);
+    expect(mockSignOut).toHaveBeenCalled();
+    expect(useAppStore.getState().isAuthenticated).toBe(false);
+    expect(mockReplace).toHaveBeenCalledWith('/auth');
+  });
+});
+
+describe('RestoreAccount "delete now" — the desktop feed goes down first', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockReplace.mockClear();
+    mockSignOut.mockClear();
+    mockHardDelete.mockClear();
+    mockFeedOff.mockImplementation(async () => true);
+    useAppStore.getState().setAuthenticated(true);
+    useAppStore.getState().setPendingDeletionRestore({ requestedAt: Date.now(), expired: false });
+    useProgresStore.setState({ weightLog: [{ kg: 86.5, date: '2026-12-18', ts: 1 }] });
+  });
+  afterEach(() => {
+    jest.clearAllTimers();
+    jest.useRealTimers();
+  });
+
+  async function pressDeleteNow(): Promise<void> {
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('restore-account-delete-now'));
+    });
+  }
+
+  it('feed not taken down → retry error, no purge, still signed in', async () => {
+    mockFeedOff.mockImplementation(async () => false);
+    render(<RestoreAccount />);
+    await pressDeleteNow();
+
+    expect(screen.getByTestId('restore-account-error')).toBeTruthy();
+    expect(mockHardDelete).not.toHaveBeenCalled();
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('feed down → purges the account, wipes every store (progres too), signs out', async () => {
+    render(<RestoreAccount />);
+    await pressDeleteNow();
+
+    expect(screen.queryByTestId('restore-account-error')).toBeNull();
+    expect(mockHardDelete).toHaveBeenCalled();
     expect(useProgresStore.getState().weightLog).toEqual([]);
     expect(mockSignOut).toHaveBeenCalled();
     expect(useAppStore.getState().isAuthenticated).toBe(false);
