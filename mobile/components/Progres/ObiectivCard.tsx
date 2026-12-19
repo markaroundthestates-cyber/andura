@@ -37,6 +37,17 @@ function localizeEta(weeks: number): string {
   return t(key, { n: months });
 }
 
+// A real calendar day, typed DD/MM/YYYY (or ISO) → ISO; anything else → null.
+function parseDeadline(text: string): string | null {
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  const iso = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : text;
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(iso);
+  if (!m) return null;
+  const day = Number(m[3] ?? 1);
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, day);
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === day ? iso : null;
+}
+
 export function ObiectivCard(): React.JSX.Element {
   const { colors } = useTheme();
   const target = useProgresStore((s) => s.targetObiectiv);
@@ -136,7 +147,7 @@ export function ObiectivCard(): React.JSX.Element {
   const deadlineDisplayValue = deadlineInputValue ? formatDateDMY(deadlineInputValue) : '';
 
   function handleWeightChange(raw: string): void {
-    const value = sanitizeNum(raw, true);
+    const value = sanitizeNum(raw.replace(',', '.'), true);
     setWeightBuffer(value);
     if (value === '' || value === '.') {
       setClampedFromKg(null);
@@ -166,12 +177,9 @@ export function ObiectivCard(): React.JSX.Element {
       setTarget({ month: null });
       return;
     }
-    const dmy = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
-    if (dmy) {
-      setTarget({ month: `${dmy[3]}-${dmy[2]}-${dmy[1]}` });
-      return;
-    }
-    setTarget({ month: trimmed });
+    // Half-typed or impossible: the saved date stays (the store turns it into null).
+    const iso = parseDeadline(trimmed);
+    if (iso) setTarget({ month: iso });
   }
 
   return (

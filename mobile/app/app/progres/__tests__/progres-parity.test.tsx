@@ -93,7 +93,7 @@ describe('ObiectivCard', () => {
 
   it('strips non-numeric characters like the PWA', () => {
     render(<ObiectivCard />);
-    fireEvent.changeText(screen.getByTestId('obiectiv-target-weight-input'), '7a5,');
+    fireEvent.changeText(screen.getByTestId('obiectiv-target-weight-input'), '7a5b');
     expect(screen.getByTestId('obiectiv-target-weight-input').props.value).toBe('75');
   });
 
