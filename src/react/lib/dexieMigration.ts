@@ -203,14 +203,14 @@ export async function clearArchive(): Promise<void> {
 
 /**
  * Delete the CURRENT user's per-UID archive DB entirely (teardown: Reset / Logout /
- * account-switch). Closes the cached instance first so the delete is not blocked.
- * Best-effort + non-fatal.
+ * account-switch), or `owner`'s when that uid is no longer the signed-in one. Closes the
+ * cached instance first so the delete is not blocked. Best-effort + non-fatal.
  */
-export async function deleteArchiveDb(): Promise<void> {
+export async function deleteArchiveDb(owner?: string): Promise<void> {
   if (typeof indexedDB === 'undefined') return;
   let ns: string;
   try {
-    ns = getNamespace();
+    ns = owner ? owner.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') : getNamespace();
   } catch {
     return;
   }

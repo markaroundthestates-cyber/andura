@@ -24,6 +24,7 @@ import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { gotoReplace } from '../../../lib/nav';
+import { disownHealthConnect } from '../../../lib/healthConnect';
 
 // global.css dark --danger (Pulse ember-red).
 const DANGER = '#ff7d6a';
@@ -45,6 +46,7 @@ function wipeAllLocalData(): void {
     // kv (MMKV on native; firebase.js READS it via kv). Set AFTER the clear so a
     // stale syncToFirebase cannot recreate users/{uid} on the next boot.
     kv.setItem('__suppressFirebaseSyncUntil', String(Date.now() + 10000));
+    disownHealthConnect();
   } catch (e) {
     logger.warn('[DeleteAccountConfirm] wipe failed:', e);
   }

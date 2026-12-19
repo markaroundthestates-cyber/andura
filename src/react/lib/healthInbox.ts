@@ -2,7 +2,14 @@ import type { WeightEntry } from '../stores/progresStore';
 import type { NutritionDailyEntry } from '../stores/nutritionStore';
 
 // The bridge owns only its inbox. Existing manual values and explicit clears win.
-export function mergeHealthDays(raw: unknown, weights: WeightEntry[], meals: NutritionDailyEntry[], now = new Date()) {
+// An import is stamped at its day's midnight: anything typed during that day or later is
+// newer, also when this device imported before it had read the cloud. `grow` (the direct
+// Health Connect read): a day imported here rises to the source's current total when a
+// meal was logged late, stamped from noon up so the new total wins everywhere.
+const GROWN_SPAN_MS = 1000;
+export function mergeHealthDays(
+  raw: unknown, weights: WeightEntry[], meals: NutritionDailyEntry[], now = new Date(), opts: { grow?: boolean } = {},
+) {
   const weightLog = [...weights];
   const dailyLog = [...meals];
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -13,17 +20,22 @@ export function mergeHealthDays(raw: unknown, weights: WeightEntry[], meals: Nut
       if (!/^20\d\d-\d\d-\d\d$/.test(date) || !row || typeof row !== 'object') continue;
       const ts = Date.parse(date + 'T12:00:00');
       if (!Number.isFinite(ts) || ts >= midnight || new Date(ts).getDate() !== Number(date.slice(-2))) continue;
+      const dayStart = Date.parse(date + 'T00:00:00');
       const { kg, kcal } = row;
-      if (Number.isFinite(kg) && kg > 0 && kg <= 700 && !weightLog.some(e => e.date === date)) {
-        weightLog.push({ date, kg, ts });
+      // Same limits as the weight form.
+      if (Number.isFinite(kg) && kg >= 30 && kg <= 250 && !weightLog.some(e => e.date === date)) {
+        weightLog.push({ date, kg, ts, editedAt: dayStart });
         addedWeight = true;
       }
       if (!Number.isInteger(kcal) || kcal <= 0 || kcal > 30000) continue;
       const i = dailyLog.findIndex(e => e.dateISO === date);
       const old = dailyLog[i];
-      if (old && (old.kcal != null || old.kcalTs !== 0)) continue;
+      const oldTs = old?.kcalTs ?? -1;
+      const imported = oldTs === dayStart || (oldTs >= ts && oldTs < ts + GROWN_SPAN_MS);
+      const grows = opts.grow === true && imported && old?.kcal != null && kcal > old.kcal;
+      if (old && !grows && (old.kcal != null || old.kcalTs !== 0)) continue;
       const base = old ?? { dateISO: date, protein: null, proteinTs: 0, ts };
-      const entry = { ...base, kcal, kcalTs: ts };
+      const entry = { ...base, kcal, kcalTs: grows ? Math.max(ts, oldTs) + 1 : dayStart };
       if (old) dailyLog[i] = entry;
       else dailyLog.push(entry);
       addedKcal = true;

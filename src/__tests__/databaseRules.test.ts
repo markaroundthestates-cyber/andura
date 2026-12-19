@@ -19,17 +19,17 @@ class Snap {
   hasChildren(keys: string[]): boolean { return keys.every((k) => this.child(k).exists()); }
 }
 
-function rule(path: string[], kind: '.write' | '.validate'): string {
+function rule(path: string[], kind: '.read' | '.write' | '.validate'): string {
   const node = path.reduce<Tree>((o, k) => o[k] as Tree, RULES.rules);
   return node[kind] as string;
 }
 
 /** Evaluate one rule string; `at` = the written path, `before`/`after` = the whole DB. */
-function allows(expr: string, ctx: { uid: string; email: string; before: Tree; after: Tree; at: string[]; vars: Record<string, string> }): boolean {
+function allows(expr: string, ctx: { uid: string; email: string; verified?: boolean; before: Tree; after: Tree; at: string[]; vars: Record<string, string> }): boolean {
   const pick = (t: Tree): Snap => ctx.at.reduce((s, k) => s.child(k), new Snap(t));
   const names = ['auth', 'root', 'data', 'newData', ...Object.keys(ctx.vars)];
   const fn = new Function(...names, `return (${expr});`) as (...a: unknown[]) => boolean;
-  return fn({ uid: ctx.uid, token: { email: ctx.email } }, new Snap(ctx.before), pick(ctx.before), pick(ctx.after), ...Object.values(ctx.vars)) === true;
+  return fn({ uid: ctx.uid, token: { email: ctx.email, email_verified: ctx.verified ?? true } }, new Snap(ctx.before), pick(ctx.before), pick(ctx.after), ...Object.values(ctx.vars)) === true;
 }
 
 function set(tree: Tree, path: string[], v: unknown): Tree {
@@ -61,6 +61,74 @@ describe('friendRequests: the email owner may only remove a request, never creat
     expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: {}, after: withReq, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
     expect(allows(W, { uid: V, email: 'maziludaniel@example.com', before: withReq, after: {}, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
     expect(allows(W, { uid: A, email: A_EMAIL, before: withReq, after: {}, at, vars: { $emailKey: A_KEY, $fromUid: V } })).toBe(true);
+  });
+});
+
+describe('an email nobody proved to own opens nothing (password sign-up with a friend\'s address)', () => {
+  const req = { name: 'Daniel', ts: 1765900000000 };
+  const at = ['friendRequests', A_KEY, V];
+  const withReq = set({}, at, req);
+  const vars = { $emailKey: A_KEY, $fromUid: V };
+
+  it('cannot read or clear the requests sent to that address', () => {
+    const R = rule(['friendRequests', '$emailKey'], '.read');
+    const W = rule(['friendRequests', '$emailKey', '$fromUid'], '.write');
+    for (const verified of [true, false]) {
+      expect(allows(R, { uid: A, email: A_EMAIL, verified, before: withReq, after: withReq, at: at.slice(0, 2), vars })).toBe(verified);
+      expect(allows(W, { uid: A, email: A_EMAIL, verified, before: withReq, after: {}, at, vars })).toBe(verified);
+    }
+  });
+
+  it('cannot answer "accept" into the sender\'s inbox', () => {
+    const W = rule(['partnerInbox', '$uid', '$msgId'], '.write');
+    const msg = ['partnerInbox', V, 'a_1'];
+    const after = set(withReq, msg, { type: 'accept', from: A, ts: 1 });
+    for (const verified of [true, false]) {
+      expect(allows(W, { uid: A, email: A_EMAIL, verified, before: withReq, after, at: msg, vars: { $uid: V, $msgId: 'a_1' } })).toBe(verified);
+    }
+  });
+});
+
+describe('cross-account matrix: a stranger reads and writes nothing of V', () => {
+  const T = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
+  const live = { hostName: 'D', startedAt: 1, members: { friendUid: true } };
+  const db: Tree = {
+    users: { [V]: { feedToken: T, partners: { friendUid: { name: 'F' } }, wv2: { healthConnect: { days: {} } } } },
+    liveSessions: { [V]: live }, feedOwners: { [T]: V }, feeds: { [T]: { v: 1 } }, partnerInbox: { [V]: {} },
+  };
+  const can = (uid: string, path: string[], kind: '.read' | '.write', at: string[], vars: Record<string, string>, v: unknown = { x: 1 }): boolean =>
+    allows(rule(path, kind), { uid, email: 'x@example.com', before: db, after: kind === '.write' ? set(db, at, v) : db, at, vars });
+
+  it('users/<uid> (Health Connect inbox included), partnerInbox, liveSessions', () => {
+    for (const [uid, own] of [[V, true], [A, false]] as const) {
+      expect(can(uid, ['users', '$uid'], '.read', ['users', V], { $uid: V })).toBe(own);
+      expect(can(uid, ['users', '$uid'], '.write', ['users', V], { $uid: V })).toBe(own);
+      expect(can(uid, ['users', '$uid', 'fcmTokens'], '.read', ['users', V, 'fcmTokens'], { $uid: V })).toBe(own);
+      expect(can(uid, ['partnerInbox', '$uid'], '.read', ['partnerInbox', V], { $uid: V })).toBe(own);
+      expect(can(uid, ['liveSessions', '$hostUid'], '.read', ['liveSessions', V], { $hostUid: V })).toBe(own);
+      expect(can(uid, ['liveSessions', '$hostUid'], '.write', ['liveSessions', V], { $hostUid: V })).toBe(own);
+    }
+    expect(can('friendUid', ['liveSessions', '$hostUid'], '.read', ['liveSessions', V], { $hostUid: V })).toBe(true);
+    expect(can('friendUid', ['liveSessions', '$hostUid'], '.write', ['liveSessions', V], { $hostUid: V })).toBe(false);
+  });
+
+  it('a message needs to be listed, signed with the own uid, and cannot overwrite', () => {
+    const at = ['partnerInbox', V, 'm1'];
+    const send = (uid: string, from: string): boolean =>
+      can(uid, ['partnerInbox', '$uid', '$msgId'], '.write', at, { $uid: V, $msgId: 'm1' }, { type: 'session', from, ts: 1 });
+    expect(send('friendUid', 'friendUid')).toBe(true);
+    expect(send('friendUid', A)).toBe(false);
+    expect(send(A, A)).toBe(false);
+  });
+
+  it('a feed and its owner slot stay with the owner; nothing lists the tokens', () => {
+    expect(can(A, ['feeds', '$token'], '.write', ['feeds', T], { $token: T })).toBe(false);
+    const own = rule(['feedOwners', '$token'], '.write').replace(/\$token\.matches\(([^)]*)\)/, 'new RegExp($1).test($token)');
+    const claim = { uid: A, email: 'x@example.com', before: db, after: set(db, ['feedOwners', T], A), at: ['feedOwners', T], vars: { $token: T } };
+    expect(allows(own, claim)).toBe(false);
+    expect(Object.keys(RULES.rules['feeds'] as Tree)).toEqual(['$token']);
+    expect(RULES.rules).not.toHaveProperty('.read');
+    expect(RULES.rules).not.toHaveProperty('.write');
   });
 });
 

@@ -28,6 +28,7 @@ import { t } from '../../../../src/i18n/index.js';
 import { SubHeader } from '../../../components/SubHeader';
 import { Card } from '../../../components/cont/fields';
 import { gotoReplace } from '../../../lib/nav';
+import { disownHealthConnect } from '../../../lib/healthConnect';
 import { dark, accent, withAlpha } from '../../../lib/tokens';
 
 // Upper bound on the awaited cloud op (verbatim from web).
@@ -48,6 +49,7 @@ function wipeAllLocalData(): void {
     // READS it via kv). Set AFTER the clear so it survives the wipe. Web stays
     // localStorage.
     kv.setItem('__suppressFirebaseSyncUntil', String(Date.now() + 10000));
+    disownHealthConnect();
   } catch (e) {
     logger.warn('[RestoreAccount] wipe failed:', e);
   }

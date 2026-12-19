@@ -58,6 +58,15 @@ let _db = null;
 
 /** @type {string | null} */
 let _namespace = null;
+/** Who the cached namespace was resolved for (null = signed out). @type {string | null} */
+let _namespaceUid = null;
+/** Namespace the open handle belongs to. @type {string | null} */
+let _dbNs = null;
+
+/** @returns {string | null} */
+function _currentUid() {
+  try { return getAuthState()?.uid ?? null; } catch { return null; }
+}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -74,14 +83,13 @@ function _sanitizeNamespace(raw) {
  * @returns {string}
  */
 export function getNamespace() {
-  if (_namespace !== null) return _namespace;
-  try {
-    const auth = getAuthState();
-    if (auth?.uid) {
-      _namespace = _sanitizeNamespace(auth.uid);
-      return _namespace;
-    }
-  } catch { /* fall through */ }
+  const uid = _currentUid();
+  if (_namespace !== null && _namespaceUid === uid) return _namespace;
+  _namespaceUid = uid;
+  if (uid) {
+    _namespace = _sanitizeNamespace(uid);
+    return _namespace;
+  }
   try {
     const deviceId = kv.getItem('device-id');
     if (deviceId) {
@@ -169,8 +177,11 @@ function _migrate(db) {
  * @returns {import('@op-engineering/op-sqlite').DB}
  */
 export function getDb() {
-  if (_db) return _db;
   const ns = getNamespace();
+  if (_db && _dbNs === ns) return _db;
+  // Another account signed in since this file was opened: never reuse it.
+  if (_db) { try { _db.close(); } catch { /* swallow */ } }
+  _dbNs = ns;
   _db = open({ name: _dbFileName(ns) });
   _migrate(_db);
   return _db;

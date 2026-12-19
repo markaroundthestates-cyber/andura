@@ -80,7 +80,7 @@ export async function clearArchive(): Promise<void> {
 }
 
 /** The archive lives in the user's file, which the wipe paths delete: nothing extra. */
-export async function deleteArchiveDb(): Promise<void> {
+export async function deleteArchiveDb(_owner?: string): Promise<void> {
   /* native: removed with the per-user SQLite file (db.native.js wipeNamespace) */
 }
 

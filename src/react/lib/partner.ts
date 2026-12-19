@@ -138,7 +138,7 @@ export function wasSentToFriend(sessionTs: number, friendUid: string): boolean {
 
 async function fetchFriends(uid: string): Promise<Friend[] | undefined> {
   const r = await rest(`users/${uid}/partners`);
-  if (!r.ok) return undefined;
+  if (!r.ok || myUid() !== uid) return undefined; // answered after a sign-out: not this account's list
   const friends = Object.entries((r.data ?? {}) as Record<string, { name?: string; since?: number }>)
     .map(([fuid, v]) => ({ uid: fuid, name: String(v?.name ?? ''), since: Number(v?.since ?? 0) }))
     .sort((a, b) => a.since - b.since);

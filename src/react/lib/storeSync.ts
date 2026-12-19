@@ -547,11 +547,14 @@ async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushDa
 async function _push(s: SyncedStore): Promise<boolean> {
   // No account: nothing is owed to anyone (the logout wipe's resets land here) — never
   // keep it to send to whoever signs in next, and never stamp the prefs clock.
-  if (!getUserPath()) { _pendingNodes.delete(s.node); return false; }
+  const path = getUserPath();
+  if (!path) { _pendingNodes.delete(s.node); return false; }
   _pendingNodes.add(s.node);
   if (_restoreOwed) return false; // held until this account's restore has been read
   let data = s.select(s.store.getState());
   if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
+  // Another account signed in during that read: this data is not theirs.
+  if (getUserPath() !== path) return false;
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.

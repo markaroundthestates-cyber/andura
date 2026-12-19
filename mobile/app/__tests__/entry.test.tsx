@@ -167,7 +167,16 @@ describe('AuthCallback', () => {
     expect(screen.getByTestId('auth-callback-spinner')).toBeTruthy();
   });
 
+  it('a crafted link carrying its own email signs nobody in (login CSRF)', async () => {
+    useURLMock.mockReturnValue('andura://auth-callback?oobCode=evil&email=evil%40x.ro');
+    (authMod.parseMagicLinkUrl as jest.Mock).mockReturnValue({ oobCode: 'evil', email: 'evil@x.ro' });
+    render(<AuthCallback />);
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/auth?error=missing_params'));
+    expect(authMod.verifyMagicLink).not.toHaveBeenCalled();
+  });
+
   it('on a valid magic link deep link verifies + routes into the app', async () => {
+    (authMod.getPendingEmail as jest.Mock).mockReturnValueOnce('a@b.ro'); // asked for on this phone
     // The deep link that opened the app (expo-linking useURL).
     useURLMock.mockReturnValue('andura://auth-callback?oobCode=oob1&email=a%40b.ro');
     (authMod.parseMagicLinkUrl as jest.Mock).mockReturnValue({ oobCode: 'oob1', email: 'a@b.ro' });

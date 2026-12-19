@@ -137,9 +137,12 @@ export default function AuthCallback(): React.JSX.Element {
         return;
       }
 
-      const { oobCode, email: urlEmail } = parseMagicLinkUrl(search);
+      const { oobCode } = parseMagicLinkUrl(search);
       // getPendingEmail honors the 1h TTL (anti-stale shared-device leak).
-      const email = urlEmail || getPendingEmail();
+      // Only the email asked for on this phone (PWA parity): any web page can open
+      // andura://auth-callback, and an email taken from the link signed the user into
+      // the link sender's account, replacing the local data.
+      const email = getPendingEmail();
       if (!oobCode || !email) {
         if (!cancelled) router.replace('/auth?error=missing_params' as never);
         return;

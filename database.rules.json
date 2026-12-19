@@ -19,10 +19,10 @@
     },
     "friendRequests": {
       "$emailKey": {
-        ".read": "auth !== null && auth.token.email.toLowerCase().replace('.', ',') === $emailKey",
+        ".read": "auth !== null && auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $emailKey",
         "$fromUid": {
           ".read": "auth !== null && auth.uid === $fromUid",
-          ".write": "auth !== null && (auth.uid === $fromUid || (auth.token.email.toLowerCase().replace('.', ',') === $emailKey && !newData.exists()))",
+          ".write": "auth !== null && (auth.uid === $fromUid || (auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $emailKey && !newData.exists()))",
           ".validate": "newData.hasChildren(['name', 'ts']) && newData.child('name').isString() && newData.child('name').val().length <= 40"
         }
       }
@@ -59,7 +59,7 @@
       "$uid": {
         ".read": "auth !== null && auth.uid === $uid",
         "$msgId": {
-          ".write": "auth !== null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid && (root.child('users').child($uid).child('partners').child(auth.uid).exists() || (newData.child('type').val() === 'accept' && root.child('friendRequests').child(auth.token.email.toLowerCase().replace('.', ',')).child($uid).exists()))))",
+          ".write": "auth !== null && (auth.uid === $uid || (!data.exists() && newData.child('from').val() === auth.uid && (root.child('users').child($uid).child('partners').child(auth.uid).exists() || (newData.child('type').val() === 'accept' && auth.token.email_verified === true && root.child('friendRequests').child(auth.token.email.toLowerCase().replace('.', ',')).child($uid).exists()))))",
           ".validate": "newData.hasChildren(['type', 'from', 'ts'])"
         }
       }
