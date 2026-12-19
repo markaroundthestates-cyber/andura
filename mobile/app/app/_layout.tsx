@@ -25,6 +25,7 @@ import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
 import { BottomNav } from '../../components/BottomNav';
 import { SessionPill } from '../../components/SessionPill';
 import { PartnerInbox } from '../../components/PartnerInbox';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { AuroraBackground } from '../../components/pulse/AuroraBackground';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { useTheme } from '../../lib/theme';
@@ -103,7 +104,11 @@ export default function AppShellLayout() {
       <AuroraBackground />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: 'transparent' }}>
         <View style={{ flex: 1, backgroundColor: 'transparent' }}>
-          <Slot />
+          {/* A screen that throws shows the retry fallback in place of the screen only;
+              the tab bar stays, and leaving the route clears it (PWA Layout parity). */}
+          <ErrorBoundary resetKey={pathname}>
+            <Slot />
+          </ErrorBoundary>
         </View>
         {!inSession && <SessionPill />}
         {!inSession && <BottomNav />}

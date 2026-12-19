@@ -19,6 +19,9 @@ import { t } from '../../src/i18n/index.js';
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
+  /** When this changes (e.g. the route) an errored boundary clears itself, so moving
+   *  to another screen recovers without remounting the navigator below. */
+  resetKey?: string;
 }
 
 interface ErrorBoundaryState {
@@ -42,6 +45,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       tags: { source: 'react-error-boundary' },
       extra: { componentStack: errorInfo.componentStack },
     });
+  }
+
+  override componentDidUpdate(prev: ErrorBoundaryProps): void {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.handleReset();
   }
 
   handleReset = (): void => {

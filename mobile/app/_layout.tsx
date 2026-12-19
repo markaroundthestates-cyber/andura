@@ -15,12 +15,13 @@ import '../global.css';
 import { useEffect } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pulseFontMap } from '../lib/fonts';
 import { ToastViewport } from '../components/Toast';
 import { OverlayHost } from '../components/OverlayModal';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { runLaunchUpdateCheck } from '../lib/updates';
 import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
 import { runReactBoot } from '../../src/react/lib/reactBoot';
@@ -35,6 +36,7 @@ export default function RootLayout() {
   // `dark:` utilities + the token hook flip together (the web CSS cascade twin).
   useThemeColorSchemeSync();
   const { colors, isDark } = useTheme();
+  const pathname = usePathname();
 
   // Launch-time OTA auto-check (§D102) + idempotent Andura boot orchestration
   // (migrations, tier rotation, storeSync push subs, liveSync pull, session
@@ -65,6 +67,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <ErrorBoundary resetKey={pathname}>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -73,6 +76,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.paper },
         }}
       />
+      </ErrorBoundary>
       <OverlayHost />
       <ToastViewport />
     </SafeAreaProvider>
