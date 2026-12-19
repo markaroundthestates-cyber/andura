@@ -20,9 +20,21 @@ import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { pluralRo } from '../../../../src/react/lib/pluralRo';
 import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { PulseCard } from '../../../components/pulse/PulseCard';
+import { SendToFriendsButtons } from '../../../components/Istoric/SendToFriendsButtons';
 import { dark, accent } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
+import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
+
+// Per-type PR badge (dp_rep_volume_pr_v1) — "Reps record" / "Volum record" (PWA).
+function prBadgeLabel(prType?: 'weight' | 'reps' | 'volume'): string {
+  if (isEnabled('dp_rep_volume_pr_v1') && prType) {
+    return ` ${t(`istoric.detail.prBadge.${prType}`)}`;
+  }
+  return ' PR';
+}
 
 function formatDate(ts: number): string {
   if (!Number.isFinite(ts)) return '—';
@@ -155,17 +167,8 @@ export default function IstoricDetail() {
         </Text>
       </View>
 
-      <Animated.View
-        entering={FadeInUp.duration(440)}
-        style={{
-          backgroundColor: dark.paper2,
-          borderWidth: 1,
-          borderColor: dark.line,
-          borderRadius: 22,
-          padding: 16,
-          marginBottom: 16,
-        }}
-      >
+      <Animated.View entering={FadeInUp.duration(440)}>
+      <PulseCard style={{ padding: 16, marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
           <History size={16} color={accent.aqua} />
           <Kicker color={accent.aqua}>{t('istoric.detail.sessionKicker')}</Kicker>
@@ -176,6 +179,12 @@ export default function IstoricDetail() {
         <Text testID="istoric-detail-meta" style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>
           {session.meta}
         </Text>
+        {session.fromPartner && (
+          <Text testID="istoric-detail-from-partner" style={{ fontSize: 14, color: dark.ink2, marginTop: 4 }}>
+            {t('partner.history.with', { name: session.fromPartner })}
+          </Text>
+        )}
+      </PulseCard>
       </Animated.View>
 
       {hasStats && (
@@ -197,30 +206,42 @@ export default function IstoricDetail() {
           <View style={{ marginBottom: 10 }}>
             <Kicker>{t('istoric.detail.exercisesHeading')}</Kicker>
           </View>
-          {session.exercises.map((ex) => (
-            <View
+          {session.exercises.map((ex) => {
+            // Time / carry exercise (every set has durationSec): no 1RM, a
+            // max-load / max-seconds summary, and "60 s" cells (PWA parity).
+            const isMetric = ex.sets.length > 0 && ex.sets.every((s) => s.durationSec != null);
+            const maxSeconds = isMetric ? Math.max(...ex.sets.map((s) => Number(s.durationSec) || 0)) : 0;
+            const maxLoad = isMetric ? Math.max(...ex.sets.map((s) => Number(s.kg) || 0)) : 0;
+            return (
+            <PulseCard
               key={ex.exerciseId}
               testID={`detail-ex-${ex.exerciseId}`}
-              style={{
-                backgroundColor: dark.paper2,
-                borderWidth: 1,
-                borderColor: dark.line,
-                borderRadius: 22,
-                padding: 16,
-                marginBottom: 12,
-              }}
+              style={{ padding: 16, marginBottom: 12 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink, flexShrink: 1 }}>{ex.exerciseName}</Text>
-                <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: dark.ink2 }}>
-                  {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
-                </Text>
+                {!isMetric && (
+                  <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: dark.ink2 }}>
+                    {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
+                  </Text>
+                )}
               </View>
               <Text testID="detail-ex-volume" style={{ fontSize: 12, color: dark.ink2, marginBottom: 8 }}>
-                {t('istoric.detail.exerciseVolumeSets', {
-                  kg: formatKg(ex.totalVolume),
-                  setsLabel: formatSetsLabel(ex.sets.length),
-                })}
+                {isMetric
+                  ? maxLoad > 0
+                    ? t('istoric.detail.exerciseMetricSummary', {
+                        kg: formatKg(maxLoad),
+                        seconds: maxSeconds,
+                        setsLabel: formatSetsLabel(ex.sets.length),
+                      })
+                    : t('istoric.detail.exerciseMetricSummaryNoLoad', {
+                        seconds: maxSeconds,
+                        setsLabel: formatSetsLabel(ex.sets.length),
+                      })
+                  : t('istoric.detail.exerciseVolumeSets', {
+                      kg: formatKg(ex.totalVolume),
+                      setsLabel: formatSetsLabel(ex.sets.length),
+                    })}
               </Text>
               {/* Sets table — header row + one row per set. */}
               <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: dark.line, paddingBottom: 4 }}>
@@ -242,20 +263,24 @@ export default function IstoricDetail() {
                         <Text style={{ width: 28, fontSize: 13, color: colors.ink2 }}>{setIdx + 1}</Text>
                         <TextInput
                           testID={`detail-edit-kg-${ex.exerciseId}-${setIdx}`}
+                          accessibilityLabel={t('istoric.detail.edit.kgAria')}
                           keyboardType="decimal-pad"
                           value={editKg}
-                          onChangeText={setEditKg}
+                          onChangeText={(v) => setEditKg(sanitizeNum(v.replace(',', '.'), true))}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
                         />
                         <TextInput
                           testID={`detail-edit-reps-${ex.exerciseId}-${setIdx}`}
+                          accessibilityLabel={t('istoric.detail.edit.repsAria')}
                           keyboardType="number-pad"
                           value={editReps}
-                          onChangeText={setEditReps}
+                          onChangeText={(v) => setEditReps(sanitizeNum(v, false))}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
                         />
                         <Pressable
                           testID={`detail-edit-save-${ex.exerciseId}-${setIdx}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('istoric.detail.edit.save')}
                           onPress={() => saveEdit(session.ts)}
                           style={{ padding: 8, borderRadius: 8, backgroundColor: colors.brick }}
                         >
@@ -263,6 +288,8 @@ export default function IstoricDetail() {
                         </Pressable>
                         <Pressable
                           testID={`detail-edit-cancel-${ex.exerciseId}-${setIdx}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('istoric.detail.edit.cancel')}
                           onPress={() => setEditing(null)}
                           style={{ padding: 8 }}
                         >
@@ -275,6 +302,9 @@ export default function IstoricDetail() {
                           return (
                             <Pressable
                               key={rKey}
+                              accessibilityRole="radio"
+                              accessibilityLabel={`${t('istoric.detail.edit.ratingAria')}: ${ratingLabel(rKey)}`}
+                              accessibilityState={{ selected: active }}
                               onPress={() => setEditRating(rKey)}
                               style={{
                                 flex: 1,
@@ -303,31 +333,45 @@ export default function IstoricDetail() {
                     style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}
                   >
                     <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>
-                      {setIdx + 1}{s.isPR ? ' PR' : ''}
+                      {setIdx + 1}{s.isPR ? prBadgeLabel(s.prType) : ''}
                     </Text>
                     <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{s.kg}</Text>
-                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{s.reps}</Text>
+                    {/* A time/carry set persisted its seconds: "60 s", not 0 reps (PWA). */}
+                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>
+                      {s.durationSec
+                        ? t('istoric.detail.table.secondsCell', { seconds: s.durationSec })
+                        : s.reps}
+                    </Text>
                     <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{ratingLabel(s.rating)}</Text>
-                    <Pressable
-                      testID={`detail-set-fix-${ex.exerciseId}-${setIdx}`}
-                      accessibilityRole="button"
-                      onPress={() => startEdit(ex.exerciseId, setIdx, s.kg, s.reps, s.rating)}
-                      hitSlop={8}
-                      style={{ paddingHorizontal: 6, paddingVertical: 2 }}
-                    >
-                      <Pencil size={13} color={colors.brick} />
-                    </Pressable>
+                    {/* Edit is for reps sets only (a metric set's axis is seconds). */}
+                    {!s.durationSec ? (
+                      <Pressable
+                        testID={`detail-set-fix-${ex.exerciseId}-${setIdx}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('istoric.detail.edit.editAria', { n: setIdx + 1 })}
+                        onPress={() => startEdit(ex.exerciseId, setIdx, s.kg, s.reps, s.rating)}
+                        hitSlop={8}
+                        style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                      >
+                        <Pencil size={13} color={colors.brick} />
+                      </Pressable>
+                    ) : (
+                      <View style={{ width: 25 }} />
+                    )}
                   </View>
                 );
               })}
-            </View>
-          ))}
+            </PulseCard>
+            );
+          })}
         </View>
       ) : (
         <Text testID="istoric-detail-legacy" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic', textAlign: 'center' }}>
           {t('istoric.detail.legacyFallback')}
         </Text>
       )}
+
+      <SendToFriendsButtons session={session} style={{ marginTop: 32 }} />
 
       {/* Delete — two-tap inline confirm. */}
       <View testID="istoric-detail-delete" style={{ marginTop: 32 }}>

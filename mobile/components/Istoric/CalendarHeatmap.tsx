@@ -29,7 +29,7 @@ import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark, accent } from '../../lib/tokens';
+import { dark, accent, withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -300,14 +300,19 @@ export function CalendarHeatmap() {
                       )}
                     </View>
                   ) : !isFuture && !isToday ? (
+                    // Rest-day glyph — the legend's soft rest square (PWA): a
+                    // translucent ink-3 wash with a line-strong border.
                     <View
+                      testID={`cal-rest-${cell.day}`}
                       accessibilityElementsHidden
                       style={{
-                        width: 4,
-                        height: 4,
-                        borderRadius: 2,
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
                         marginTop: 3,
-                        backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                        borderWidth: 1,
+                        borderColor: colors.lineStrong,
+                        backgroundColor: withAlpha(colors.ink3, 0.32),
                       }}
                     />
                   ) : null}

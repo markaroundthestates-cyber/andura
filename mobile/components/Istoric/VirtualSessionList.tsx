@@ -4,8 +4,8 @@
 // on `window`; RN gets native row recycling for free via FlatList, so the
 // manual spacer/range math is dropped in favor of FlatList's own
 // virtualization. Visible behavior is identical: reverse-chrono order, drill-
-// down nav to the ORIGINAL index (sessionsHistory.indexOf — identity, collision-
-// safe on duplicate ts), and per-row content (Pulse card: display title +
+// down nav by session ts (PWA /app/istoric/<ts>: an array index pointed at a
+// different session once a sync reordered the history), and per-row content (Pulse card: display title +
 // PR trophy when any set isPR + rating chip derived via deriveSessionRating +
 // date eyebrow + numeric meta row). Rating + PR are DERIVED from the breakdown
 // (never fabricated) — legacy sessions with no breakdown show no chip/trophy.
@@ -25,6 +25,7 @@ import { Pill } from '../pulse/Pill';
 import { PressScale } from '../Press';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
+import { formatKg } from '../../../src/react/lib/format';
 import { dark, accent } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 
@@ -40,9 +41,9 @@ export interface SessionRow {
 
 interface VirtualSessionListProps {
   sorted: SessionRow[];
-  sessionsHistory: SessionRow[];
   formatDate: (ts: number) => string;
-  onSelect: (originalIdx: number) => void;
+  /** Called with the session ts — the detail route key. */
+  onSelect: (ts: number) => void;
 }
 
 // Rating → i18n label + Pulse color (reuses istoric.ratingsStrip.{easy,right,hard}).
@@ -59,7 +60,6 @@ function sessionHasPR(session: SessionRow): boolean {
 function SessionCard({
   session,
   idx,
-  originalIdx,
   open,
   onToggle,
   formatDate,
@@ -67,11 +67,10 @@ function SessionCard({
 }: {
   session: SessionRow;
   idx: number;
-  originalIdx: number;
   open: boolean;
   onToggle: () => void;
   formatDate: (ts: number) => string;
-  onSelect: (originalIdx: number) => void;
+  onSelect: (ts: number) => void;
 }) {
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
   const chip = rating ? ratingChip(rating) : null;
@@ -140,7 +139,7 @@ function SessionCard({
                 )}
                 {session.volumeKg !== undefined && (
                   <Text style={{ fontSize: 12, color: dark.ink2 }}>
-                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.volumeKg.toLocaleString('en-US')}</Text>
+                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{formatKg(session.volumeKg)}</Text>
                     {' '}{t('istoric.landing.cardKg')}
                   </Text>
                 )}
@@ -148,7 +147,7 @@ function SessionCard({
             ) : (
               <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>{session.meta}</Text>
             )}
-            <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(originalIdx)}
+            <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(session.ts)}
               style={{ flexDirection: 'row', gap: 4, marginTop: 12, alignItems: 'center' }}>
               <Text style={{ color: dark.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
               <ChevronRight size={16} color={dark.brickDark} />
@@ -162,7 +161,6 @@ function SessionCard({
 
 export function VirtualSessionList({
   sorted,
-  sessionsHistory,
   formatDate,
   onSelect,
 }: VirtualSessionListProps) {
@@ -176,17 +174,12 @@ export function VirtualSessionList({
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       accessibilityLabel={t('istoric.virtualList.ariaLabel')}
       renderItem={({ item, index }) => {
-        // Original index in sessionsHistory for detail navigate. `sorted` holds
-        // the SAME object references as sessionsHistory, so indexOf (identity)
-        // resolves correctly even on duplicate ts.
-        const originalIdx = sessionsHistory.indexOf(item);
         return (
           <SessionCard
             open={openSession === item.ts}
             onToggle={() => setOpenSession((prev) => prev === item.ts ? null : item.ts)}
             session={item}
             idx={index}
-            originalIdx={originalIdx}
             formatDate={formatDate}
             onSelect={onSelect}
           />

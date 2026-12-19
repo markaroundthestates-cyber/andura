@@ -91,10 +91,31 @@ export default function Istoric() {
       </View>
 
       {tab === 'records' && prHistory.length === 0 && (
-        <PulseCard style={{ padding: 24 }}>
-          <Text style={{ color: dark.ink, fontFamily: 'SpaceGrotesk-Bold' }}>{t('istoric.prWallScreen.emptyTitle')}</Text>
-          <Text style={{ color: dark.ink2 }}>{t('istoric.prWallScreen.emptyBody')}</Text>
-        </PulseCard>
+        <Animated.View
+          entering={FadeInUp.duration(320)}
+          testID="istoric-records-empty"
+          style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}
+        >
+          <View
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: 32,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16,
+              backgroundColor: dark.paper2,
+            }}
+          >
+            <Trophy size={28} color={dark.brick} />
+          </View>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4, textAlign: 'center' }}>
+            {t('istoric.prWallScreen.emptyTitle')}
+          </Text>
+          <Text style={{ fontSize: 14, color: dark.ink2, maxWidth: 280, textAlign: 'center' }}>
+            {t('istoric.prWallScreen.emptyBody')}
+          </Text>
+        </Animated.View>
       )}
       {tab === 'records' && prHistory.length > 0 && (
         <Animated.View entering={FadeInUp.duration(240)} testID="istoric-pr-wall">
@@ -149,12 +170,13 @@ export default function Istoric() {
           </Text>
         </Animated.View>
       ) : (
-        <VirtualSessionList
-          sorted={expanded ? sorted : sorted.slice(0, preview)}
-          sessionsHistory={sessionsHistory}
-          formatDate={formatDate}
-          onSelect={(originalIdx) => router.push(`/app/istoric/${originalIdx}` as never)}
-        />
+        <View testID="istoric-sessions">
+          <VirtualSessionList
+            sorted={expanded ? sorted : sorted.slice(0, preview)}
+            formatDate={formatDate}
+            onSelect={(ts) => router.push(`/app/istoric/${ts}` as never)}
+          />
+        </View>
       ))}
       {count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
