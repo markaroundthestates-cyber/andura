@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   ScrollView,
   Text,
@@ -323,6 +324,31 @@ function WorkoutScreen(): React.JSX.Element {
   const isLastSetOfExercise = hasWorkout && currentSetIdx + 1 >= currentExercise.sets;
   const isLastExercise = hasWorkout && nextActiveIdx < 0;
 
+  // Web parity (Codex audit 12-15): a restore / "Ocupat" / a rest that expired
+  // while the app was dead / Back from the rating screen can leave the cursor on
+  // a lift already done ("Set 4/3") — which let an extra set be logged. Move to
+  // the next lift with work left, or to the rating when nothing is left.
+  const cursorOnFinished =
+    hasWorkout &&
+    exercises !== null &&
+    phase === 'logging' &&
+    !!exercises[safeExIdx] &&
+    (!!droppedExercises[safeExIdx] || (history[safeExIdx]?.length ?? 0) >= (exercises[safeExIdx]?.sets ?? 0));
+  // Set when this screen itself routes to post-rpe (final set / skip) so the
+  // effect below does not navigate a second time before the screen unmounts.
+  const leavingToRatingRef = useRef(false);
+  useEffect(() => {
+    if (!cursorOnFinished || exercises === null || leavingToRatingRef.current) return;
+    const open = (i: number): boolean =>
+      !droppedExercises[i] && (history[i]?.length ?? 0) < (exercises[i]?.sets ?? 0);
+    const idxs = exercises.map((_, i) => i);
+    const order = idxs.filter((i) => i > safeExIdx).concat(idxs.filter((i) => i < safeExIdx));
+    const to = order.find(open);
+    if (to !== undefined) advanceExercise(to);
+    else router.replace(gotoPath('post-rpe') as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorOnFinished]);
+
   const [kgInput, setKgInput] = useState<number>(slotTarget.kg);
   const [repsInput, setRepsInput] = useState<number>(slotTarget.reps);
   const [durationInput, setDurationInput] = useState<number>(currentExercise.targetSec ?? 30);
@@ -330,20 +356,25 @@ function WorkoutScreen(): React.JSX.Element {
   const [recReps, setRecReps] = useState<number>(slotTarget.reps);
   const [inputDirty, setInputDirty] = useState(false);
 
-  // Seed persisted rest state on mount (survives app switch / backgrounding).
-  const initialStore = useWorkoutStore.getState();
-  const initialRemaining =
-    initialStore.phase === 'rest' && initialStore.restEndsAt != null
-      ? Math.max(0, Math.ceil((initialStore.restEndsAt - Date.now()) / 1000))
-      : 0;
-  const [restCountdown, setRestCountdown] = useState<number>(initialRemaining);
-  const [restInitialSec, setRestInitialSec] = useState<number>(
-    initialRemaining > 0 ? (initialStore.restInitialSec ?? initialRemaining) : 0,
+  // Seed the rest from the persisted store (app killed / backgrounded / resumed
+  // mid-rest) — web parity. pendingAdvance is seeded whenever the session is
+  // resting, even when the rest already EXPIRED while the app was dead: an
+  // inter-exercise rest must still advance, never fall back to logging an extra
+  // set on the finished exercise.
+  const [restCountdown, setRestCountdown] = useState<number>(() => {
+    const s = useWorkoutStore.getState();
+    if (s.phase !== 'rest' || s.restEndsAt == null) return 0;
+    return Math.max(0, Math.ceil((s.restEndsAt - Date.now()) / 1000));
+  });
+  const [restInitialSec, setRestInitialSec] = useState<number>(() => {
+    const s = useWorkoutStore.getState();
+    return s.phase === 'rest' && s.restEndsAt != null ? s.restInitialSec : 0;
+  });
+  const pendingAdvanceRef = useRef<boolean>(
+    useWorkoutStore.getState().phase === 'rest' ? useWorkoutStore.getState().pendingAdvance : false,
   );
-  const pendingAdvanceRef = useRef<boolean>(initialRemaining > 0 ? initialStore.pendingAdvance : false);
   const nextActiveIdxRef = useRef<number>(nextActiveIdx);
   nextActiveIdxRef.current = nextActiveIdx;
-  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [exitSheetOpen, setExitSheetOpen] = useState(false);
   const [aaModalOpen, setAaModalOpen] = useState(false);
@@ -406,40 +437,46 @@ function WorkoutScreen(): React.JSX.Element {
     setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false });
   }, [setRestState]);
 
+  // Rest over → the next-exercise reveal. The advance itself is driven by the
+  // PERSISTED phase below (web parity), never a fire-and-forget timer: an app
+  // killed inside the 1.5 s splash used to come back stuck on it for good.
   const runTransitionToNext = useCallback((): void => {
     pendingAdvanceRef.current = false;
     clearRestState();
     setPhase('transition');
-    transitionTimeoutRef.current = setTimeout(() => {
-      transitionTimeoutRef.current = null;
-      const targetSlot = nextActiveIdxRef.current;
-      if (targetSlot >= 0) {
-        advanceExercise(targetSlot);
-      } else {
-        router.push(gotoPath('post-rpe') as never);
-      }
-    }, 1400);
-  }, [setPhase, advanceExercise, clearRestState]);
+  }, [setPhase, clearRestState]);
+
+  useEffect(() => {
+    if (phase !== 'transition') return undefined;
+    const id = setTimeout(() => {
+      // Land on the next slot with REAL work (skips done / dropped slots). With
+      // none left (-1) the store steps past the end and cursorOnFinished routes
+      // to post-rpe.
+      advanceExercise(nextActiveIdxRef.current);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [phase, advanceExercise]);
 
   // Wall-clock rest countdown (§D175 — immune to OS background timer throttling).
+  // Each tick reads the absolute end; a return to the foreground ticks at once.
   useEffect(() => {
     if (phase !== 'rest') return undefined;
+    // Re-hydrate once from the store (a remount mid-rest may have raced the seed).
+    const s = useWorkoutStore.getState();
+    if (s.restEndsAt != null) {
+      pendingAdvanceRef.current = s.pendingAdvance;
+      if (s.restInitialSec > 0) setRestInitialSec(s.restInitialSec);
+    }
+    let resolved = false;
     const tick = (): void => {
+      if (resolved) return;
       const endsAt = useWorkoutStore.getState().restEndsAt;
-      if (endsAt == null) {
-        setRestCountdown((prev) => {
-          if (prev <= 1) {
-            if (pendingAdvanceRef.current) runTransitionToNext();
-            else setPhase('logging');
-            return 0;
-          }
-          return prev - 1;
-        });
-        return;
-      }
-      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      // No absolute end (legacy persisted rest) → nothing to wait for.
+      const left = endsAt != null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
       setRestCountdown(left);
       if (left <= 0) {
+        resolved = true;
+        clearInterval(interval);
         if (pendingAdvanceRef.current) runTransitionToNext();
         else {
           clearRestState();
@@ -448,18 +485,24 @@ function WorkoutScreen(): React.JSX.Element {
       }
     };
     const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [phase, setPhase, runTransitionToNext, clearRestState]);
 
   useKeepAwake();
 
+  // Leaving the screen ends the rest alert only when the session is no longer
+  // resting (finished / paused / discarded). A detour mid-rest (pain screen)
+  // keeps the OS alert — the rest is still running.
   useEffect(() => {
     return () => {
-      void cancelRestEndNotification();
-      if (transitionTimeoutRef.current !== null) {
-        clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = null;
-      }
+      const s = useWorkoutStore.getState();
+      if (s.phase !== 'rest' || s.sessionStart === null) void cancelRestEndNotification();
     };
   }, []);
 
@@ -837,6 +880,7 @@ function WorkoutScreen(): React.JSX.Element {
     if (isLastSetOfExercise) {
       if (isLastExercise) {
         clearRestState();
+        leavingToRatingRef.current = true;
         router.push(gotoPath('post-rpe') as never);
         return;
       }
@@ -969,6 +1013,7 @@ function WorkoutScreen(): React.JSX.Element {
   const advanceOrFinish = useCallback((): void => {
     void cancelRestEndNotification();
     if (isLastExercise) {
+      leavingToRatingRef.current = true;
       router.push(gotoPath('post-rpe') as never);
       return;
     }
@@ -1189,10 +1234,6 @@ function WorkoutScreen(): React.JSX.Element {
       }
       setExitSheetOpen(false);
       void cancelRestEndNotification();
-      if (transitionTimeoutRef.current !== null) {
-        clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = null;
-      }
       if (action === 'pause') {
         pauseSession(workoutTitle);
         routeToCoachHub();
@@ -1231,10 +1272,11 @@ function WorkoutScreen(): React.JSX.Element {
       } as never),
     [currentExercise.engineName, currentExercise.name],
   );
-  const handleGoFinishEarly = useCallback(
-    (): void => router.push(gotoPath('finish-early-confirm') as never),
-    [],
-  );
+  const handleGoFinishEarly = useCallback((): void => {
+    // Finishing from mid-rest: the rest alert must not buzz on the rating screen.
+    void cancelRestEndNotification();
+    router.push(gotoPath('finish-early-confirm') as never);
+  }, []);
   const handleCancelSession = useCallback((): void => handleExit('discard'), [handleExit]);
 
   if (exercises === null) {
