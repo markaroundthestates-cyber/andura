@@ -499,12 +499,15 @@ export interface WorkoutActions {
    * timer (instead of resolving rest instantly + skipping the advance). Called by
    * Workout.tsx whenever it enters / extends / exits a rest. `restEndsAt` null
    * clears the rest (remaining = max(0, restEndsAt - now)). See WorkoutState
-   * restEndsAt/restInitialSec/pendingAdvance.
+   * restEndsAt/restInitialSec/pendingAdvance. `phase` (optional) moves the phase in
+   * the SAME write: entering/leaving a rest was two persisted writes of the whole
+   * store (sessionsHistory included, ~0.2 MB each on the founder's account).
    */
   setRestState: (rest: {
     restEndsAt: number | null;
     restInitialSec: number;
     pendingAdvance: boolean;
+    phase?: WorkoutPhase;
   }) => void;
   logSet: (exIdx: number, entry: ExerciseHistoryEntry) => void;
   // Bug 4 — optional explicit target slot. No arg keeps the raw exIdx+1 advance;

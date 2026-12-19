@@ -35,7 +35,7 @@ import { AnomalyConfirmModal } from '../../../components/Workout/AnomalyConfirmM
 import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../components/Workout/WarmupRampCard';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
 import { useWorkoutStore, getCurrentMode, RETIRED_SLOT_BASE } from '../../../../src/react/stores/workoutStore';
-import type { ExerciseHistoryEntry } from '../../../../src/react/stores/workoutStore';
+import type { ExerciseHistoryEntry, WorkoutPhase } from '../../../../src/react/stores/workoutStore';
 import { INSESSION_RATING_TO_RPE } from '../../../../src/react/stores/workoutStore.logic';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
@@ -143,7 +143,6 @@ function WorkoutScreen(): React.JSX.Element {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const startSession = useWorkoutStore((s) => s.startSession);
   const logSet = useWorkoutStore((s) => s.logSet);
-  const setPhase = useWorkoutStore((s) => s.setPhase);
   const setRestState = useWorkoutStore((s) => s.setRestState);
   const advanceExercise = useWorkoutStore((s) => s.advanceExercise);
   const pauseSession = useWorkoutStore((s) => s.pauseSession);
@@ -443,8 +442,10 @@ function WorkoutScreen(): React.JSX.Element {
     return () => sub.remove();
   }, [exitSheetOpen]);
 
-  const clearRestState = useCallback((): void => {
-    setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false });
+  // `next` moves the phase in the same store write (each write persists the whole
+  // store, ~0.2 MB on the founder's account).
+  const clearRestState = useCallback((next?: WorkoutPhase): void => {
+    setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false, ...(next ? { phase: next } : {}) });
   }, [setRestState]);
 
   // Rest over → the next-exercise reveal. The advance itself is driven by the
@@ -452,9 +453,8 @@ function WorkoutScreen(): React.JSX.Element {
   // killed inside the 1.5 s splash used to come back stuck on it for good.
   const runTransitionToNext = useCallback((): void => {
     pendingAdvanceRef.current = false;
-    clearRestState();
-    setPhase('transition');
-  }, [setPhase, clearRestState]);
+    clearRestState('transition');
+  }, [clearRestState]);
 
   useEffect(() => {
     if (phase !== 'transition') return undefined;
@@ -492,10 +492,7 @@ function WorkoutScreen(): React.JSX.Element {
         resolved = true;
         clearInterval(interval);
         if (pendingAdvanceRef.current) runTransitionToNext();
-        else {
-          clearRestState();
-          setPhase('logging');
-        }
+        else clearRestState('logging');
       }
     };
     const interval = setInterval(tick, 1000);
@@ -509,7 +506,7 @@ function WorkoutScreen(): React.JSX.Element {
       clearInterval(interval);
       sub.remove();
     };
-  }, [phase, setPhase, runTransitionToNext, clearRestState]);
+  }, [phase, runTransitionToNext, clearRestState]);
 
   useKeepAwake();
 
@@ -643,8 +640,8 @@ function WorkoutScreen(): React.JSX.Element {
       restEndsAt: Date.now() + safeSec * 1000,
       restInitialSec: safeSec,
       pendingAdvance,
+      phase: 'rest',
     });
-    setPhase('rest');
   }
 
   function performLogSet(rating: SetRating, userConfirmed = false): void {
@@ -1025,8 +1022,7 @@ function WorkoutScreen(): React.JSX.Element {
       runTransitionToNext();
       return;
     }
-    clearRestState();
-    setPhase('logging');
+    clearRestState('logging');
   }
 
   const advanceOrFinish = useCallback((): void => {

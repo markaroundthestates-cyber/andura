@@ -346,8 +346,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
 
       // Persist the live rest-countdown so a mid-rest re-mount rehydrates it
       // (cycle-7 fix). Workout.tsx calls this on every rest enter/extend/exit.
-      setRestState: ({ restEndsAt, restInitialSec, pendingAdvance }) =>
-        set({ restEndsAt, restInitialSec, pendingAdvance }),
+      setRestState: ({ restEndsAt, restInitialSec, pendingAdvance, phase }) =>
+        set(phase ? { restEndsAt, restInitialSec, pendingAdvance, phase } : { restEndsAt, restInitialSec, pendingAdvance }),
 
       logSet: (exIdx, entry) =>
         set((s) => ({
