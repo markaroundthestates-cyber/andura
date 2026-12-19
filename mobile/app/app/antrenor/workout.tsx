@@ -753,7 +753,8 @@ function WorkoutScreen(): React.JSX.Element {
         reps: h.reps,
         ...(h.calibration ? { calibration: true } : {}),
       })),
-      ...(DB.get<PriorLog[]>('logs') ?? [])
+      // Read-only (filter + map into new rows): the shared parse, not the whole log per set.
+      ...((DB.getShared ? DB.getShared<PriorLog[]>('logs') : DB.get<PriorLog[]>('logs')) ?? [])
         .filter((l) => l?.ex === engineKey)
         .map((l) => ({
           ex: engineKey,
