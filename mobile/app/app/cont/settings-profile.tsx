@@ -61,7 +61,12 @@ export default function SettingsProfile() {
   const profile = getUserProfileDisplay();
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
 
-  const [draft, setDraft] = useState<OnboardingData>(data);
+  const [draft, setDraft] = useState<OnboardingData>(() => ({
+    // The current weight (last logged), not the onboarding one: saving any other field
+    // compared the stale value with the log and wrote it as today's weigh-in (PWA 03f94921).
+    ...data,
+    weight: getCurrentWeightKg() ?? data.weight,
+  }));
   const [saved, setSaved] = useState(false);
 
   const [waist, setWaist] = useState(lastBody?.waistCm != null ? String(lastBody.waistCm) : '');
