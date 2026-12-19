@@ -244,6 +244,18 @@ export function matchedLogs(ex) {
   return hit;
 }
 
+/**
+ * The first n rows matchedLogs holds for ex, WITHOUT the per-row copies DP.getLogs makes,
+ * for DP's read-only internal readers (return deload, capacity floors, training age, cap
+ * yield). Perf (2026-12-19, A13): ~20k row copies per cold plan. Callers must never mutate
+ * the rows nor hand them out. Null when the memo is off / nothing is stored (the caller
+ * then reads DP.getLogs). @param {string} ex @param {number} n
+ */
+export function readOnlyLogs(ex, n) {
+  const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null;
+  return memo ? memo.slice(0, n) : null;
+}
+
 let _namesKey = /** @type {string|null} */ (null);
 let _namesIdMemo = /** @type {Map<string, string|null>|null} */ (null);
 let _names = /** @type {string[]} */ ([]);
