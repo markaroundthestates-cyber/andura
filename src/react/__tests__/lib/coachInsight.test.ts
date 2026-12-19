@@ -212,6 +212,16 @@ describe('composeCoachInsight — plan-allocation reconciliation', () => {
     expect(line).toContain('still recovering');
   });
 
+  // Founder 2026-12-19: "Lighter on your chest today" on a legs day.
+  it("DROPS lighter-on-chest when today's plan does not train chest at all", () => {
+    const alloc = getPlanAllocationByGroup([ex('Leg Press', 4), ex('Romanian Deadlift', 4)]);
+    const line = composeCoachInsight(
+      [{ kind: 'recovery-cut', group: 'piept', cause: 'resistance' }],
+      { allocation: alloc },
+    );
+    expect(line).toBeNull();
+  });
+
   it('DROPS a weakness-amp "focus" clause for a group the plan does not allocate', () => {
     // Engine flags biceps weak, but TODAY's plan trains zero biceps → can't claim
     // to "push biceps harder" today.
