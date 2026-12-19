@@ -61,7 +61,7 @@ const ROWS: readonly DangerRow[] = [
 
 export default function SettingsDanger(): React.JSX.Element {
   return (
-    <View testID="settings-danger" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-danger" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('settings.danger.title')}
         onBack={() => goto('cont')}

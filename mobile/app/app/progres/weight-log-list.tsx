@@ -39,7 +39,7 @@ export default function WeightLogList(): React.JSX.Element {
   });
 
   return (
-    <View testID="weight-log-list" className="bg-paper" style={{ flex: 1 }}>
+    <View testID="weight-log-list" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('progres.weightLogList.title')}
         onBack={() => goto('progres')}

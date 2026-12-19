@@ -166,3 +166,36 @@ describe('SettingsPrefs advanced (PWA D107 + desktop feed)', () => {
     expect(screen.getByTestId('advanced-debug-copy-all')).toBeTruthy();
   });
 });
+
+describe('SettingsPrefs debug export via the share sheet', () => {
+  const SettingsPrefs = require('../settings-prefs').default;
+  const { debugLog } = require('../../../../../src/react/lib/debugLog');
+  const { toast } = require('../../../../../src/react/lib/toast');
+  const { Share } = require('react-native');
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('shares the last-workout slice', async () => {
+    jest.spyOn(debugLog, 'snapshot').mockResolvedValue([{ t: 1 }]);
+    jest.spyOn(debugLog, 'exportJson').mockResolvedValue('{"events":[1]}');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    render(<SettingsPrefs />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('advanced-debug-copy'));
+    });
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ message: '{"events":[1]}' }));
+  });
+
+  it('refuses an export too large for an Android share intent', async () => {
+    jest.spyOn(debugLog, 'snapshot').mockResolvedValue([{ t: 1 }]);
+    jest.spyOn(debugLog, 'exportJson').mockResolvedValue('x'.repeat(600_000));
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const show = jest.spyOn(toast, 'show');
+    render(<SettingsPrefs />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('advanced-debug-copy-all'));
+    });
+    expect(share).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+  });
+});

@@ -203,7 +203,7 @@ export default function SettingsNotifications() {
   }
 
   return (
-    <View testID="settings-notifications" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-notifications" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.notifications.title')} onBack={goBack} testIdBack="settings-notifications-back" />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">

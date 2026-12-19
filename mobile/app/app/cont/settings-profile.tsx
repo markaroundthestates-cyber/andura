@@ -272,7 +272,7 @@ export default function SettingsProfile() {
   }
 
   return (
-    <View testID="settings-profile" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-profile" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('settings.profile.title')}
         onBack={goBack}

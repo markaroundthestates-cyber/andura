@@ -206,6 +206,8 @@ export default function SettingsPrefs() {
         return;
       }
       const json = await debugLog.exportJson(scope);
+      // Android's share intent cannot carry much more than ~0.5 MB of text.
+      if (json.length > 500_000) throw new Error('debug-export-too-large');
       await Share.share({ message: json, title: `andura-debug-${scope === 'all' ? 'full' : scope}.json` });
       toast.show({ message: t('settings.prefs.advanced.debugLogDownloaded'), variant: 'success' });
     } catch {
@@ -251,7 +253,7 @@ export default function SettingsPrefs() {
   ];
 
   return (
-    <View testID="settings-prefs" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-prefs" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.prefs.title')} onBack={goBack} testIdBack="settings-prefs-back" />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>

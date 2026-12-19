@@ -19,7 +19,7 @@ export default function SettingsSubscription() {
   const [notified, setNotified] = useState(() => isBetaNotified());
 
   return (
-    <View testID="settings-subscription" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-subscription" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('settings.subscription.title')}
         onBack={() => goto('cont')}
