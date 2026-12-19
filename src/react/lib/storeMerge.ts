@@ -29,6 +29,13 @@
  */
 export type IdKey = 'auto' | 'id' | 'ts' | 'date' | 'dateISO';
 
+/** The records of a list as RTDB may hand it back: a hole reads as null and a sparse list
+ *  as { "0": …, "7": … }. Both kept every later merge from seeing the real records. */
+export function listOf<T>(v: readonly T[] | undefined | null): T[] {
+  const all = Array.isArray(v) ? v : v && typeof v === 'object' ? (Object.values(v) as T[]) : [];
+  return all.filter((e) => e !== null && e !== undefined);
+}
+
 /** Extract a stable identity key from an array entry under the given strategy.
  *  Falls back to a JSON signature so id-less entries still dedupe exact
  *  duplicates (never silently collapse distinct ones). */
@@ -69,8 +76,8 @@ export function mergeArrayUnion<T>(
   remote: readonly T[] | undefined | null,
   idKey: IdKey = 'auto',
 ): T[] {
-  const localArr = Array.isArray(local) ? local : [];
-  const remoteArr = Array.isArray(remote) ? remote : [];
+  const localArr = listOf(local);
+  const remoteArr = listOf(remote);
   const seen = new Set<string>();
   const out: T[] = [];
   for (const e of localArr) {
@@ -104,7 +111,7 @@ export function mergeArrayNewest<T>(
     return typeof v === 'number' && Number.isFinite(v) ? v : 0;
   };
   const remoteById = new Map<string, T>();
-  for (const e of Array.isArray(remote) ? remote : []) remoteById.set(entryId(e, idKey), e);
+  for (const e of listOf(remote)) remoteById.set(entryId(e, idKey), e);
   return mergeArrayUnion(local, remote, idKey).map((e) => {
     const r = remoteById.get(entryId(e, idKey));
     return r !== undefined && ts(r) > ts(e) ? r : e;
@@ -139,7 +146,7 @@ export function mergeDailyFields<T extends DailyFieldsEntry>(
   remote: readonly T[] | undefined | null,
 ): T[] {
   const byDay = (arr: readonly T[] | undefined | null): Map<string, T> =>
-    new Map((Array.isArray(arr) ? arr : []).filter((e) => typeof e?.dateISO === 'string').map((e) => [e.dateISO, e]));
+    new Map(listOf(arr).filter((e) => typeof e?.dateISO === 'string').map((e) => [e.dateISO, e]));
   const localBy = byDay(local);
   const remoteBy = byDay(remote);
   return mergeArrayNewest(local, remote, 'dateISO', (e) => e?.editedAt ?? e?.ts).map((e) => {

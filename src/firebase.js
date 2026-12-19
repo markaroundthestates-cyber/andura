@@ -288,6 +288,11 @@ function _lwwActive(k) {
     && (!LWW_UNION_FIRST_KEYS.includes(k) || isEnabled('sync_exclusions_lww_v1'));
 }
 
+/** Would RTDB keep anything of this value? (null, [] and {} vanish on write.) @param {unknown} v @returns {boolean} */
+function _cloudKeeps(v) {
+  return v != null && (typeof v !== 'object' || Object.values(v).some(_cloudKeeps));
+}
+
 /** @returns {Record<string, number>} */
 function _lwwStamps() {
   const s = DB.get(LWW_TS_KEY);
@@ -666,6 +671,10 @@ export async function syncFromFirebase() {
     const lwwOn = isEnabled('sync_lww_settings_v1');
     const stamps = lwwOn ? _lwwStamps() : {};
     let prMerged = false;
+    // Does this device hold something the cloud lacks? Only then is a push owed: the merge
+    // used to count as a local write, so every pull re-sent the whole flat document, twice,
+    // and two open devices did it to each other every 45 s (audit 12-20 sync-4).
+    let owes = false;
     _lwwPulling = true;
     try { suppressInvalidations(() => {
       SYNC_KEYS.forEach(k => {
@@ -698,14 +707,17 @@ export async function syncFromFirebase() {
           // the plain node the null push never touches (CUT -> AUTO -> CUT in 45 s).
           if (typeof stamps[k] === 'number' && r && typeof r === 'object' && typeof r.ts === 'number') return;
         }
-        if (remote[rk] == null) return;
+        if (remote[rk] == null) { if (li < 0 && _cloudKeeps(DB.get(k))) owes = true; return; }
         // Name-keyed maps were pushed as an array-of-{name,...} (forbidden-char
         // safe). Decode back to the exact {name -> value} object BEFORE the merge
         // so DP reads its per-exercise factor by the original name. Tolerant of the
         // legacy plain-object shape (decode returns non-arrays untouched).
-        const remoteVal = _fromCloud(k, remote[rk]);
+        let remoteVal = _fromCloud(k, remote[rk]);
         const local = DB.get(k);
         if (local == null) { DB.set(k, remoteVal); return; }
+        // A sparse array comes back from RTDB as {"0":…,"7":…}: merged as an object it
+        // would turn the whole log into one.
+        if (Array.isArray(local) && typeof remoteVal === 'object' && !Array.isArray(remoteVal)) remoteVal = Object.values(remoteVal);
 
         // Merge objects (weights, kcals, prots, etc.).
         // Strategy: union of remote + local, with local taking priority on conflicts.
@@ -713,11 +725,14 @@ export async function syncFromFirebase() {
         // regardless of which edit was more recent. Proper last-write-wins requires
         // per-entry timestamps — deferred until multi-device use becomes a real concern.
         if (typeof remoteVal === 'object' && !Array.isArray(remoteVal)) {
-          DB.set(k, Object.assign({}, remoteVal, local));
+          if (typeof local !== 'object') { DB.set(k, remoteVal); return; }
+          if (Object.keys(remoteVal).some(x => !(x in local))) DB.set(k, Object.assign({}, remoteVal, local));
+          if (Object.keys(local).some(x => _cloudKeeps(local[x]) && !(x in remoteVal))) owes = true;
         } else if (Array.isArray(remoteVal)) {
           // For arrays (logs), merge by timestamp uniqueness
-          const localArr = Array.isArray(local) ? local : [];
-          const remoteArr = remoteVal;
+          // A hole in an RTDB array reads back as null; one null stopped every later pull.
+          const localArr = (Array.isArray(local) ? local : []).filter(e => e != null);
+          const remoteArr = remoteVal.filter(e => e != null);
           const byTs = new Map(localArr.map((e, i) => [e.ts, i]));
           const merged = [...localArr];
           remoteArr.forEach(e => {
@@ -736,7 +751,8 @@ export async function syncFromFirebase() {
           // deduping first kept a deleted session's record, the filter then dropped
           // it, and the exercise was left with no record at all.
           if (k === 'pr-records') prMerged = true;
-          DB.set(k, merged.slice(0, 5000));
+          const next = merged.slice(0, 5000);
+          if (!Array.isArray(local) || next.length !== local.length || next.some((e, i) => e !== local[i])) DB.set(k, next);
         } else {
           // Scalar — keep local
         }
@@ -770,8 +786,27 @@ export async function syncFromFirebase() {
     // (tombstones pulled from the other device included).
     if (prMerged) {
       const pr = DB.get('pr-records');
-      if (Array.isArray(pr)) DB.set('pr-records', dedupPrRecordsByEx(pr));
+      const one = Array.isArray(pr) ? dedupPrRecordsByEx(pr) : pr;
+      if (Array.isArray(pr) && one.length !== pr.length) DB.set('pr-records', one);
     }
+    SYNC_KEYS.forEach((k) => {
+      if (owes) return;
+      const li = lwwOn && _lwwActive(k) ? LWW_SYNC_KEYS.indexOf(k) : -1;
+      if (li >= 0 && typeof stamps[k] === 'number') {
+        // Written here and not in the cloud yet (its push was lost, then the app closed).
+        const r = remote[LWW_CLOUD_NODES[li]];
+        if (stamps[k] > (_lwwSent()[k] ?? -1) && !(typeof r?.ts === 'number' && r.ts >= stamps[k])) owes = true;
+        return;
+      }
+      const theirs = remote[fbKey(k)];
+      const mine = Array.isArray(theirs) && !NAME_KEYED_SYNC_KEYS.includes(k) ? DB.get(k) : null;
+      if (!Array.isArray(mine)) return;
+      const cloudBy = new Map(theirs.filter(e => e != null).map(e => [e.ts, e]));
+      const mineTs = new Set(mine.map(e => e?.ts));
+      owes = mine.some(e => !cloudBy.has(e?.ts) || (Number(e?.editedAt) || 0) > (Number(cloudBy.get(e?.ts)?.editedAt) || 0))
+        || [...cloudBy.keys()].some(ts => !mineTs.has(ts));
+    });
+    if (owes) _schedulePush();
 
     // Warn about unknown remote keys so schema drift is visible
     const remoteKeys = Object.keys(remote).filter(k => !k.startsWith('_'));
@@ -830,12 +865,15 @@ DB.set = function(key, val) {
   if (COACH_RELEVANT_KEYS.includes(key)) {
     scheduleInvalidation();
   }
-  if (SYNC_KEYS.includes(key) && !window._suppressFirebaseSync) {
-    _dirtyVersion++;
-    if (_syncTimer) clearTimeout(_syncTimer);
-    _syncTimer = setTimeout(syncToFirebase, 3000);
-  }
+  if (SYNC_KEYS.includes(key) && !_lwwPulling && !window._suppressFirebaseSync) _schedulePush();
 };
+
+function _schedulePush() {
+  _dirtyVersion++;
+  if (_syncTimer) clearTimeout(_syncTimer);
+  // Already sent meanwhile (a pull flushed it)? Then nothing is left to send.
+  _syncTimer = setTimeout(flushPendingPush, 3000);
+}
 
 // Expose suppressInvalidations on DB for call-site convenience.
 /** @type {any} */ (DB).suppressInvalidations = suppressInvalidations;
