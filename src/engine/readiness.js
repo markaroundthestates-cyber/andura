@@ -55,7 +55,8 @@ export function getReadinessScore(readinessInput, kcalYesterday, protYesterday, 
   // one-way (only ever LOWERS toward the existing hold; never raises) → the [10,100]
   // clamp + the one-way effect mean it can never crater the prescribed kg.
   if (isEnabled('dp_acwr_readiness_v1')) {
-    const logs = /** @type {any} */ (DB.get('logs')) || [];
+    // Read-only (computeACWR only loops): the shared parse, not a fresh 0.25 MB one per call.
+    const logs = /** @type {any} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs')) || [];
     const acwr = computeACWR(logs, nowMs == null ? Date.now() : nowMs);
     score -= acwrReadinessPenalty(acwr);
   }
