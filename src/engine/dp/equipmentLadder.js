@@ -331,6 +331,42 @@ export function observeLoggedWeight(engineName, kg) {
 }
 
 /**
+ * observeLoggedWeight over many logged rows with ONE read and ONE write. The end state
+ * equals calling it row by row: the cap keeps the LARGEST distinct loads, so capping
+ * once after the union equals capping after every add, and the template is matched on
+ * the final loads either way. The per-session pass over the whole log wrote
+ * dp-equipment-obs (and its LWW stamp) once per row: 1507 rows, ~3000 storage writes,
+ * 37 s of a Galaxy A13 on Save (founder test 2026-12-19).
+ * @param {ReadonlyArray<{ex?: string, w?: number}>} rows logged rows (EN canonical `ex`)
+ * @returns {{ok:boolean, error?:string}}
+ */
+export function observeLoggedWeights(rows) {
+  /** @type {Map<string, number[]>} */
+  const byEx = new Map();
+  for (const l of Array.isArray(rows) ? rows : []) {
+    if (!l || typeof l.ex !== 'string' || !l.ex) continue;
+    const w = Number(l.w);
+    if (!(Number.isFinite(w) && w > 0)) continue;
+    const list = byEx.get(l.ex);
+    if (list) list.push(w);
+    else byEx.set(l.ex, [w]);
+  }
+  if (byEx.size === 0) return { ok: true };
+  const all = _getAllObs();
+  for (const [ex, ws] of byEx) {
+    const prev = all[ex] && Array.isArray(all[ex].loads) ? all[ex].loads : [];
+    const merged = _distinct([...prev, ...ws]);
+    const loads = merged.length > OBS_CAP ? merged.slice(merged.length - OBS_CAP) : merged;
+    const match = matchTemplate(loads);
+    const rec = /** @type {{loads:number[], templateId?:string}} */ ({ loads });
+    if (match.templateId) rec.templateId = match.templateId;
+    all[ex] = rec;
+  }
+  const res = DB.set(EQUIPMENT_OBS_KEY, all);
+  return res && res.ok === false ? { ok: false, error: res.error } : { ok: true };
+}
+
+/**
  * Match a set of distinct observed loads to the best common ladder template.
  * PURE — no DB. A template MATCHES when at least MATCH_MIN_DISTINCT distinct loads
  * fall ON its rungs (within RUNG_TOL) and the loads that MISS are within
