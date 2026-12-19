@@ -66,6 +66,8 @@ export async function disableNativePush(): Promise<void> {
 }
 
 let _installed = false;
+// expo-notifications' fallback channel (BaseNotificationBuilder.FALLBACK_CHANNEL_ID).
+const FALLBACK_CHANNEL_ID = 'expo_notifications_fallback_notification_channel';
 // A notification may only open a tab root (the server sends /app/antrenor); never a
 // screen that acts on mount, like the workout (it starts a session).
 const SAFE_LINK = /^\/app\/(antrenor|progres|istoric|cont)\/?$/;
@@ -96,6 +98,13 @@ async function registerIfEnabled(): Promise<void> {
 export function installNativePush(): void {
   if (_installed || Platform.OS !== 'android') return;
   _installed = true;
+  // Reminders, coach nudges and the rest-end alert all land on expo's fallback channel,
+  // which Android settings list as "Miscellaneous". Same id + importance (HIGH, expo's
+  // own) renames it — an existing channel keeps its user-set importance.
+  void Notifications.setNotificationChannelAsync(FALLBACK_CHANNEL_ID, {
+    name: 'Andura',
+    importance: Notifications.AndroidImportance.HIGH,
+  }).catch(() => {});
   const linkOf = (r: Notifications.NotificationResponse | null): string | null => {
     const link = r?.notification?.request?.content?.data?.link;
     return typeof link === 'string' && SAFE_LINK.test(link) ? link : null;

@@ -20,7 +20,10 @@ jest.mock('expo-notifications', () => ({
   getLastNotificationResponseAsync: async () => null,
   addPushTokenListener: () => ({ remove() {} }),
   unregisterForNotificationsAsync: (...a: unknown[]) => mockUnregister(...a),
+  setNotificationChannelAsync: (...a: unknown[]) => mockSetChannel(...a),
+  AndroidImportance: { HIGH: 4 },
 }));
+const mockSetChannel = jest.fn(async (..._a: unknown[]) => null);
 const mockUnregister = jest.fn(async (..._a: unknown[]) => {});
 
 import { enableNativePush, disableNativePush, installNativePush } from '../nativePush';
@@ -93,6 +96,8 @@ describe('installNativePush', () => {
     expect(mockPush).toHaveBeenCalledWith('/app/antrenor');
     mockResponseListener?.({ notification: { request: { content: { data: { link: 'https://evil.example' } } } } });
     expect(mockPush).toHaveBeenCalledTimes(1);
+    // The notifications' Android channel shows as "Andura", not "Miscellaneous".
+    expect(mockSetChannel).toHaveBeenCalledWith('expo_notifications_fallback_notification_channel', { name: 'Andura', importance: 4 });
   });
 
   it('registers again after a cloud sync (a fresh sign-in has no account at boot)', async () => {
