@@ -130,6 +130,7 @@ function levelForExercise(exName, logs, bwKg, sex, e1RMForSet) {
  *   sex: string|null|undefined,
  *   sessionCount: number,
  *   lastChangeTs?: number|null,
+ *   lastChangeTier?: string|null,
  *   now?: number,
  *   exerciseNames: ReadonlyArray<string>,
  *   getLogsFor: (ex: string) => Array<{w?: number, reps?: number|string, rpe?: number, ts?: number}>,
@@ -146,6 +147,19 @@ export function resolveBehavioralTier(input) {
 
   // Cold-start gate: with no real data the self-report seed stands.
   if (sessionCount < MIN_SESSIONS_TO_CLASSIFY) return noChange;
+
+  // Hysteresis: inside the window after a change, hold the tier that change moved TO.
+  // Falling back to the seed here would itself be the yo-yo. A stamp without a valid
+  // tier (stamped before the tier was kept) keeps the seed, as it always did.
+  const heldTier = input?.lastChangeTier;
+  if (
+    lastChangeTs !== null &&
+    sessionCount < HYSTERESIS_MIN_SESSIONS + MIN_SESSIONS_TO_CLASSIFY &&
+    typeof heldTier === 'string' &&
+    Object.prototype.hasOwnProperty.call(TIER_RANK, heldTier)
+  ) {
+    return { tier: heldTier, changed: false, lastChangeTs };
+  }
 
   const names = Array.isArray(input?.exerciseNames) ? input.exerciseNames : [];
   const getLogsFor = typeof input?.getLogsFor === 'function' ? input.getLogsFor : null;
