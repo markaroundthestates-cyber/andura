@@ -180,7 +180,7 @@ describe('PostSummary (W3b)', () => {
     resetStores('gym');
     act(() => {
       useWorkoutStore.setState({
-        lastSession: { title: 'Push', meta: '', ts: Date.now(), sets: 4, durationMin: 32, volumeKg: 5200, exercises: [] },
+        lastSession: { title: 'Push', meta: '', ts: Date.now(), sets: 4, durationMin: 32, volumeKg: 5200, exercises: [{ exerciseId: 'p', exerciseName: 'Impins', engineName: 'Flat DB Press', totalVolume: 800, peakOneRM: 53, sets: [{ kg: 40, reps: 10, rating: 'potrivit', timestamp: 1 }] }] },
         lastRating: 'normala',
         streak: 3,
         prHit: false,
@@ -196,7 +196,7 @@ describe('PostSummary (W3b)', () => {
     expect(screen.getByTestId('summary-duration')).toBeTruthy();
     expect(screen.getByTestId('summary-volume')).toBeTruthy();
     expect(screen.getByTestId('summary-streak')).toBeTruthy();
-    // "Push" title → muscle pills derived.
+    // Pills come from the logged sets.
     expect(screen.getByTestId('summary-muscles')).toBeTruthy();
   });
 

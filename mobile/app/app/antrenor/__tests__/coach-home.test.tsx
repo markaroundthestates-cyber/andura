@@ -221,7 +221,7 @@ describe('DeloadWeekNotice', () => {
     const first = render(<DeloadWeekNotice workout={workout} />);
     await waitFor(() => expect(screen.getByTestId('deload-notice')).toBeTruthy());
     expect(screen.getByTestId('deload-notice-body').props.children).toBe(
-      t('deloadNotice.bodyScheduled', { lighter: t('deloadNotice.lighterPct', { pct: 13 }) }),
+      t('deloadNotice.bodyScheduled', { lighter: t('deloadNotice.lighter') }),
     );
     fireEvent.press(screen.getByTestId('deload-notice-ok'));
     expect(screen.queryByTestId('deload-notice')).toBeNull();

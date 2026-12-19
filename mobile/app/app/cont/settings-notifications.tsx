@@ -79,7 +79,7 @@ function readPermission(): NotifPermission {
   return Notification.permission as NotifPermission;
 }
 
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 const FREQUENCY_OPTIONS: ReadonlyArray<{ value: NotificationFrequency; labelKey: string }> = [
   { value: 'zilnic', labelKey: 'settings.notifications.frequencyDaily' },
   { value: 'saptamanal', labelKey: 'settings.notifications.frequencyWeekly' },
@@ -243,14 +243,14 @@ export default function SettingsNotifications() {
         </View>
 
         {permission === 'denied' && (
-          <PermissionNotice testID="notif-permission-warning" text={t('settings.notifications.permissionDenied')} />
+          <PermissionNotice testID="notif-permission-warning" text={t('settings.notifications.permissionDeniedApp')} />
         )}
         {permission === 'no-account' && (
           <PermissionNotice testID="notif-no-account-warning" text={t('settings.notifications.permissionNoAccount')} />
         )}
         {permission === 'unsupported' && Platform.OS === 'web' && (
           <Text testID="notif-unsupported-warning" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic', marginBottom: 16 }}>
-            {t('settings.notifications.permissionUnsupported')}
+            {t('settings.notifications.permissionUnsupportedApp')}
           </Text>
         )}
         <View style={{ marginBottom: 16 }} />
@@ -289,7 +289,7 @@ export default function SettingsNotifications() {
         {/* DAYS */}
         <Heading id="notif-days-label">{t('settings.notifications.daysHeading')}</Heading>
         <View testID="notif-day-picker" accessibilityLabel={t('settings.notifications.daysHeading')} style={{ flexDirection: 'row', gap: 6, marginBottom: 16 }}>
-          {DAY_LABELS.map((label, idx) => {
+          {MON_FIRST.map((d) => t(`weekdays.short.${d}`).charAt(0)).map((label, idx) => {
             const on = days[idx];
             return (
               <Pressable

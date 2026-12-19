@@ -225,21 +225,21 @@ describe('PostSummary — §F-post-summary-02 streak inline row', () => {
     const row = screen.getByTestId('summary-streak');
     expect(row).toHaveTextContent('12');
     expect(row).toHaveTextContent('🔥');
-    expect(row).toHaveTextContent('days in a row');
+    expect(row).toHaveTextContent('workouts in a row');
     expect(row).toHaveTextContent('keep the rhythm!');
   });
 
-  it('uses plural "days in a row" cand streak > 1 (EN default)', () => {
+  it('uses plural "workouts in a row" cand streak > 1 (EN default)', () => {
     renderSummary();
-    expect(screen.getByTestId('summary-streak')).toHaveTextContent('days in a row');
+    expect(screen.getByTestId('summary-streak')).toHaveTextContent('workouts in a row');
   });
 
-  it('uses singular "day in a row" cand streak = 1 (EN default)', () => {
+  it('uses singular "workout" cand streak = 1 (EN default)', () => {
     useWorkoutStore.setState({ streak: 1 });
     renderSummary();
     const text = screen.getByTestId('summary-streak').textContent ?? '';
-    expect(text).toMatch(/1\s+day in a row/);
-    expect(text).not.toMatch(/days in a row/);
+    expect(text).toMatch(/1\s+workout/);
+    expect(text).not.toMatch(/in a row/);
   });
 
   it('is NOT a card (inline row, NU label "Streak")', () => {
@@ -330,52 +330,40 @@ describe('PostSummary — §F-post-summary-03 muscle groups pills', () => {
     seedNormalSession();
   });
 
-  it('renders muscle pills for Push session (Chest primary + Shoulders + Triceps + Abs, EN default)', () => {
+  // The pills used to come from the title keyword: every "Push" listed Abs.
+  function seedLogged(title: string, lifts: Array<[string, number]>): void {
+    useWorkoutStore.setState({
+      lastSession: {
+        title,
+        meta: '5 seturi · 52 min · 12 450 kg',
+        ts: Date.now(),
+        exercises: lifts.map(([engineName, n]) => ({
+          exerciseId: engineName, exerciseName: engineName, engineName, totalVolume: 0, peakOneRM: 0,
+          sets: Array.from({ length: n }, (_, k) => ({ kg: 20, reps: 10, rating: 'potrivit' as const, timestamp: k + 1 })),
+        })),
+      },
+    });
+  }
+
+  it('lists the groups the logged sets trained, not the ones the title suggests', () => {
+    seedLogged('Push (piept si umeri)', [['Flat DB Press', 4], ['Lateral Raises', 4], ['Cable Curl', 1]]);
     renderSummary();
     const muscles = screen.getByTestId('summary-muscles');
-    expect(muscles).toBeInTheDocument();
     expect(muscles).toHaveTextContent('Chest');
     expect(muscles).toHaveTextContent('Shoulders');
-    expect(muscles).toHaveTextContent('Triceps');
-    expect(muscles).toHaveTextContent('Abs');
+    expect(muscles).not.toHaveTextContent('Abs');
+    expect(screen.getByText('Chest').closest('[data-muscle]')).toHaveAttribute('data-muscle-primary', 'true');
+    expect(screen.getByText('Biceps').closest('[data-muscle]')).toHaveAttribute('data-muscle-primary', 'false');
   });
 
-  it('marks primary muscles cu data-muscle-primary=true', () => {
-    renderSummary();
-    // data-muscle attribute holds the canonical engine-friendly key (chest);
-    // the rendered label flips with locale (Chest under EN default).
-    const chest = screen.getByText('Chest').closest('[data-muscle]');
-    expect(chest).toHaveAttribute('data-muscle', 'chest');
-    expect(chest).toHaveAttribute('data-muscle-primary', 'true');
-  });
-
-  it('marks secondary muscles cu data-muscle-primary=false (Abs in Push)', () => {
-    renderSummary();
-    const abs = screen.getByText('Abs').closest('[data-muscle]');
-    expect(abs).toHaveAttribute('data-muscle-primary', 'false');
-  });
-
-  it('renders Pull session muscle set cand title contine "pull" or "spate" (EN default)', () => {
-    useWorkoutStore.setState({
-      lastSession: {
-        title: 'Pull (spate si biceps)',
-        meta: '5 seturi · 52 min · 12 450 kg',
-        ts: Date.now(),
-      },
-    });
+  it('works for a title without a known keyword', () => {
+    seedLogged('Partea de sus', [['Cable Row', 3]]);
     renderSummary();
     expect(screen.getByText('Back')).toBeInTheDocument();
-    expect(screen.getByText('Biceps')).toBeInTheDocument();
   });
 
-  it('hides muscle pills cand title is unrecognized keyword', () => {
-    useWorkoutStore.setState({
-      lastSession: {
-        title: 'Custom random session',
-        meta: '5 seturi · 52 min · 12 450 kg',
-        ts: Date.now(),
-      },
-    });
+  it('hides the pills when nothing was logged', () => {
+    seedLogged('Push (piept si umeri)', []);
     renderSummary();
     expect(screen.queryByTestId('summary-muscles')).not.toBeInTheDocument();
   });

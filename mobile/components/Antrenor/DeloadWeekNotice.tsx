@@ -44,11 +44,7 @@ export function DeloadWeekNotice({ workout }: { workout: PlannedWorkoutOutput | 
     }
     setOpen(false);
   };
-  const pct = Number(workout.deloadPctDecrement);
-  const lighter =
-    Number.isFinite(pct) && pct > 0
-      ? t('deloadNotice.lighterPct', { pct: Math.round(pct) })
-      : t('deloadNotice.lighter');
+  const lighter = t('deloadNotice.lighter'); // no percentage: it differs per lift
   const body =
     workout.deloadKind === 'reactive'
       ? t('deloadNotice.bodyReactive', { lighter })

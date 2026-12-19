@@ -37,6 +37,11 @@ function readEventEnabled(key: string, defaultOn: boolean): boolean {
   }
 }
 
+/** One event toggle as Settings shows it (absent = its default). */
+export function isNotificationEventOn(key: string): boolean {
+  return readEventEnabled(key, EVENT_DEFAULTS.find((e) => e.key === key)?.defaultOn ?? true);
+}
+
 interface NotificationPrefs {
   enabled: boolean;
   frequency: 'zilnic' | 'saptamanal' | 'off';

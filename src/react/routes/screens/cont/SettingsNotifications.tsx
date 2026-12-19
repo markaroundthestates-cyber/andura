@@ -39,7 +39,7 @@ function readPermission(): NotifPermission {
 // These are display glyphs only — the engine indexes by integer 0-6. Single-
 // char glyphs are unambiguous (no Romanian-specific letters), so we keep them
 // as constants without i18n; aria-labels go through t() (day name spoken).
-const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0] as const;
 const FREQUENCY_OPTIONS: ReadonlyArray<{ value: NotificationFrequency; labelKey: string }> = [
   { value: 'zilnic', labelKey: 'settings.notifications.frequencyDaily' },
   { value: 'saptamanal', labelKey: 'settings.notifications.frequencyWeekly' },
@@ -302,7 +302,7 @@ export function SettingsNotifications(): JSX.Element {
           role="group"
           aria-labelledby="notif-days-label"
         >
-          {DAY_LABELS.map((label, idx) => (
+          {MON_FIRST.map((d) => t(`weekdays.short.${d}`).charAt(0)).map((label, idx) => (
             <button
               key={`day-${idx}`}
               type="button"

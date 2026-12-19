@@ -152,18 +152,30 @@ describe('WorkoutPreview — "Different group" override (ScheduleOverride wiring
 });
 
 describe('WorkoutPreview — intensity banner variants', () => {
-  it('renders banner +15% cand intensityMod=plus', () => {
-    renderPreview({ intensityMod: 'plus' });
-    const banner = screen.getByRole('status', { name: /Session intensity/i });
-    expect(banner).toHaveAttribute('data-intensity', 'plus');
-    expect(banner.textContent).toMatch(/\+15%/);
+  // The energy check never moves the kg, so its banner must not claim it does.
+  it('energy check plus / minus: no promise of other weights', () => {
+    const first = renderPreview({ intensityMod: 'plus' });
+    const high = screen.getByRole('status', { name: /Session intensity/i });
+    expect(high).toHaveAttribute('data-intensity', 'plus');
+    expect(high.textContent).toMatch(/planned weights/);
+    expect(high.textContent).not.toMatch(/%|raised/);
+    first.unmount();
+    renderPreview({ intensityMod: 'minus' });
+    const low = screen.getByRole('status', { name: /Session intensity/i });
+    expect(low).toHaveAttribute('data-intensity', 'minus');
+    expect(low.textContent).toMatch(/number of sets/);
+    expect(low.textContent).not.toMatch(/%|lowered/);
   });
 
-  it('renders banner -20% cand intensityMod=minus', () => {
-    renderPreview({ intensityMod: 'minus' });
-    const banner = screen.getByRole('status', { name: /Session intensity/i });
-    expect(banner).toHaveAttribute('data-intensity', 'minus');
-    expect(banner.textContent).toMatch(/-20%/);
+  it('"Mai usor" / "Mai greu" / pain: says the listed weights already moved', () => {
+    const easier = renderPreview({ overrideKind: 'easier', intensityMod: 'minus' });
+    expect(screen.getByRole('status', { name: /Session intensity/i }).textContent).toMatch(/already lowered\./);
+    easier.unmount();
+    const harder = renderPreview({ overrideKind: 'harder', intensityMod: 'plus' });
+    expect(screen.getByRole('status', { name: /Session intensity/i }).textContent).toMatch(/already raised/);
+    harder.unmount();
+    renderPreview({ painContext: { region: 'cot-stang', intensity: 2 }, intensityMod: 'minus' });
+    expect(screen.getByRole('status', { name: /Session intensity/i }).textContent).toMatch(/already lowered\./);
   });
 
   it('renders banner baseline cand intensityMod=normal', () => {

@@ -14,6 +14,10 @@ import type { JSX } from 'react';
 import { Hand } from 'lucide-react';
 import type { LastSessionSummary } from '../../stores/workoutStore';
 import { t } from '../../../i18n/index.js';
+import { DP } from '../../../engine/dp.js';
+
+// The engine eases a comeback only from this gap on; before it the plan resumes as it was.
+const EASED_RETURN_DAYS = DP.RETURN_GAP_MIN_WEEKS * 7;
 
 interface Props {
   lastSession: LastSessionSummary;
@@ -39,7 +43,7 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): JSX.
         <div className="font-display font-bold text-ink text-base">{t('reactivate.title')}</div>
       </div>
       <div className="text-sm text-ink2 leading-relaxed">
-        {t('reactivate.body', { days: daysAgo })}
+        {t(daysAgo >= EASED_RETURN_DAYS ? 'reactivate.body' : 'reactivate.bodyShort', { days: daysAgo })}
       </div>
       <div className="flex gap-2 mt-3">
         <button

@@ -32,10 +32,8 @@ export function DeloadWeekNotice({ workout }: { workout: PlannedWorkoutOutput | 
     try { localStorage.setItem(DELOAD_NOTICE_KEY, week); } catch { /* shown again next visit */ }
     setOpen(false);
   };
-  const pct = Number(workout.deloadPctDecrement);
-  const lighter = Number.isFinite(pct) && pct > 0
-    ? t('deloadNotice.lighterPct', { pct: Math.round(pct) })
-    : t('deloadNotice.lighter');
+  // No percentage: the cut is floored one step under his last weight, so it differs per lift.
+  const lighter = t('deloadNotice.lighter');
   const body = workout.deloadKind === 'reactive'
     ? t('deloadNotice.bodyReactive', { lighter })
     : t('deloadNotice.bodyScheduled', { lighter });

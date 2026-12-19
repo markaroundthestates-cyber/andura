@@ -43,12 +43,21 @@ interface IntensityBanner {
   msg: string;
 }
 
-function bannerFor(intensityMod: IntensityMod): IntensityBanner {
-  if (intensityMod === 'plus') {
+// What really happens to the weights: an adjusted day lists scaled kg, the energy check
+// alone never moves them (it only counts in the number of sets).
+function bannerFor(load: IntensityMod, adjustedByUser: boolean, energy: IntensityMod): IntensityBanner {
+  if (load === 'plus') {
     return { accent: accent.volt, msg: t('workout.preview.intensityBanner.plus') };
   }
-  if (intensityMod === 'minus') {
-    return { accent: accent.ember, msg: t('workout.preview.intensityBanner.minus') };
+  if (load === 'minus') {
+    const key = adjustedByUser ? 'minus' : 'deload';
+    return { accent: accent.ember, msg: t(`workout.preview.intensityBanner.${key}`) };
+  }
+  if (energy === 'plus') {
+    return { accent: accent.volt, msg: t('workout.preview.intensityBanner.energyHigh') };
+  }
+  if (energy === 'minus') {
+    return { accent: accent.ember, msg: t('workout.preview.intensityBanner.energyLow') };
   }
   return { accent: accent.aqua, msg: t('workout.preview.intensityBanner.normal') };
 }
@@ -177,8 +186,9 @@ export default function WorkoutPreview(): React.JSX.Element {
 
   const userIntensity: 'minus' | 'plus' | undefined =
     overrideKind === 'easier' ? 'minus' : overrideKind === 'harder' ? 'plus' : undefined;
-  const engineIntensityMod: IntensityMod = userIntensity ?? workout?.intensityMod ?? 'normal';
-  const banner = bannerFor(intensityMod);
+  const engineIntensityMod: IntensityMod =
+    painContext ? 'minus' : userIntensity ?? workout?.intensityMod ?? 'normal';
+  const banner = bannerFor(engineIntensityMod, !!painContext || userIntensity !== undefined, intensityMod);
   // The engine already sized the session (a deload cuts its sets), so the minutes are
   // its own number, the same one the Coach card shows.
   const duration = workout?.estimatedDuration ?? 0;
