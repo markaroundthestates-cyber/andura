@@ -1151,15 +1151,15 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     const isProgressing = (name) => !!progressingNames && progressingNames.has(name);
     const scoreOf = (name) =>
       tierSelectScore(name, { hasLog: prNames.has(name), progressing: isProgressing(name) });
-    core.sort((a, b) => {
-      const sa = squatPrimacy(a.name, a.meta);
-      const sb = squatPrimacy(b.name, b.meta);
-      if (sa !== sb) return sb - sa; // squat leads the quad anchor (quads only)
-      const va = scoreOf(a.name);
-      const vb = scoreOf(b.name);
-      if (va !== vb) return vb - va; // higher score first
-      return seededKey(a.name, seed) - seededKey(b.name, seed);
+    // Perf (2026-12-19, A13): the three sort keys are pure per candidate — computed
+    // once each instead of on every comparison. Same comparator outcomes → same order.
+    const keyed = core.map((e) => ({ e, sp: squatPrimacy(e.name, e.meta), sc: scoreOf(e.name), sk: seededKey(e.name, seed) }));
+    keyed.sort((a, b) => {
+      if (a.sp !== b.sp) return b.sp - a.sp; // squat leads the quad anchor (quads only)
+      if (a.sc !== b.sc) return b.sc - a.sc; // higher score first
+      return a.sk - b.sk;
     });
+    for (let i = 0; i < keyed.length; i++) core[i] = keyed[i].e;
     // BACK pattern coverage (Wave 1.1) — a spate session must PREFER a mix, not 3
     // vertical pulls. Once a pull pattern (vertical-pull / horizontal-row) is already
     // represented in the chosen-so-far order, additional same-pattern candidates take
@@ -1503,7 +1503,9 @@ function backPullPattern(name, meta) {
  */
 function reorderBackForCoverage(core, scoreOf, seed) {
   if (core.length <= 1) return;
-  const remaining = core.slice();
+  // Perf (2026-12-19, A13): a candidate's pattern, score and seed key never change
+  // between passes — computed once each instead of once per pass (O(n²) before).
+  const remaining = core.map((e) => ({ e, pattern: backPullPattern(e.name, e.meta), score: scoreOf(e.name), key: seededKey(e.name, seed) }));
   const result = [];
   const covered = new Set(); // 'vertical' | 'row' already represented
   while (remaining.length > 0) {
@@ -1511,14 +1513,12 @@ function reorderBackForCoverage(core, scoreOf, seed) {
     let bestScore = -Infinity;
     let bestKey = Infinity;
     for (let i = 0; i < remaining.length; i++) {
-      const e = remaining[i];
-      const pattern = backPullPattern(e.name, e.meta);
+      const { pattern, score, key } = remaining[i];
       const penalty =
         (pattern === 'vertical' || pattern === 'row') && covered.has(pattern)
           ? BACK_COVERAGE_PENALTY
           : 0;
-      const eff = scoreOf(e.name) - penalty;
-      const key = seededKey(e.name, seed);
+      const eff = score - penalty;
       if (eff > bestScore || (eff === bestScore && key < bestKey)) {
         bestScore = eff;
         bestKey = key;
@@ -1526,9 +1526,9 @@ function reorderBackForCoverage(core, scoreOf, seed) {
       }
     }
     const [picked] = remaining.splice(bestIdx, 1);
-    const pat = backPullPattern(picked.name, picked.meta);
+    const pat = picked.pattern;
     if (pat === 'vertical' || pat === 'row') covered.add(pat);
-    result.push(picked);
+    result.push(picked.e);
   }
   core.length = 0;
   core.push(...result);
