@@ -162,15 +162,20 @@ describe('EnergyCause (W3a)', () => {
     expect(screen.getByText(t('energyCause.causes.sleep'))).toBeTruthy();
   });
 
-  it('forwards the picked cause to workout-preview', () => {
+  it('records the picked cause on the energy self-report and returns to the hub (#69)', () => {
+    act(() => {
+      useWorkoutStore.setState({ sessionEnergy: { energyLevel: 'obosit', intensityMod: 'minus' } });
+    });
+    navigateMock.mockClear();
     render(<EnergyCause />);
     fireEvent.press(screen.getByText(t('energyCause.causes.sleep')));
-    expect(pushMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        pathname: '/app/antrenor/workout-preview',
-        params: expect.objectContaining({ cause: 'Dormit putin' }),
-      }),
-    );
+    expect(useWorkoutStore.getState().sessionEnergy).toEqual({
+      energyLevel: 'obosit',
+      intensityMod: 'minus',
+      cause: 'Dormit putin',
+    });
+    expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
+    expect(pushMock).not.toHaveBeenCalled();
   });
 });
 
