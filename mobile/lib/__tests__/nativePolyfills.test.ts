@@ -68,3 +68,28 @@ it('leaves an existing getRandomValues alone', () => {
   });
   expect((g.crypto as { getRandomValues: unknown }).getRandomValues).toBe(own);
 });
+
+it('without a global Event (Hermes), sign-out still reaches andura:signedout listeners', () => {
+  const eventDesc = Object.getOwnPropertyDescriptor(globalThis, 'Event');
+  const addDesc = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+  const dispatchDesc = Object.getOwnPropertyDescriptor(globalThis, 'dispatchEvent');
+  try {
+    Object.defineProperty(globalThis, 'Event', { value: undefined, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'addEventListener', { value: undefined, configurable: true, writable: true });
+    Object.defineProperty(globalThis, 'dispatchEvent', { value: undefined, configurable: true, writable: true });
+    jest.isolateModules(() => {
+      require('../nativePolyfills');
+    });
+    const heard: string[] = [];
+    (g.addEventListener as (t: string, fn: (e: { type: string }) => void) => void)('andura:signedout', (e) => heard.push(e.type));
+    jest.isolateModules(() => {
+      require('../../../src/auth.js').signOut();
+    });
+    expect(heard).toEqual(['andura:signedout']);
+  } finally {
+    for (const [k, d] of [['Event', eventDesc], ['addEventListener', addDesc], ['dispatchEvent', dispatchDesc]] as const) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete g[k];
+    }
+  }
+});

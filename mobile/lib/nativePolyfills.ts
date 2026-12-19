@@ -57,6 +57,19 @@ if (typeof g !== 'undefined' && typeof g.CustomEvent === 'undefined') {
   g.CustomEvent = NativeCustomEvent;
 }
 
+// `new Event('andura:signedout')` (src/auth.js signOut) needs a global Event too: RN
+// installs its own only lazily, so without this the constructor throws inside the
+// try and sign-out listeners (widget clear, push token) never hear about it.
+if (typeof g !== 'undefined' && typeof g.Event === 'undefined') {
+  class NativeEvent {
+    readonly type: string;
+    constructor(type: string) {
+      this.type = type;
+    }
+  }
+  g.Event = NativeEvent;
+}
+
 if (typeof g !== 'undefined' && typeof g.addEventListener !== 'function') {
   g.addEventListener = (type: string, fn: Listener) => {
     if (typeof fn !== 'function') return;
