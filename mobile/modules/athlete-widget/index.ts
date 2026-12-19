@@ -9,6 +9,7 @@ interface AthleteWidgetNative {
   isPlaced(): boolean;
   getSnapshot(): string | null;
   debugDump(name: string): Promise<string | null>;
+  ensureMidnight(): Promise<void>;
 }
 
 const native: AthleteWidgetNative | null =
@@ -20,6 +21,11 @@ export function athleteWidgetAvailable(): boolean {
 
 export async function setAthleteWidgetSnapshot(json: string): Promise<void> {
   if (native) await native.setSnapshot(json);
+}
+
+/** At app start: re-arm the widget's midnight redraw (a force-stop drops it). */
+export async function ensureAthleteWidgetMidnight(): Promise<void> {
+  if (native) await native.ensureMidnight();
 }
 
 export async function clearAthleteWidget(): Promise<void> {

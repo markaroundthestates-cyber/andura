@@ -28,7 +28,9 @@ jest.mock('../../modules/athlete-widget', () => ({
   setAthleteWidgetSnapshot: (json: string) => mockSetSnapshot(json),
   clearAthleteWidget: async () => {},
   getAthleteWidgetSnapshot: () => null,
+  ensureAthleteWidgetMidnight: () => mockEnsureMidnight(),
 }));
+const mockEnsureMidnight = jest.fn(async () => {});
 jest.mock('../../../src/react/lib/displayTargetGuard', () => ({ guardDisplayTarget: (k: number) => ({ kcal: k }) }));
 jest.mock('../../../src/react/lib/userTdee', () => ({ readUserMaintenanceTDEE: () => 2300 }));
 jest.mock('../../../src/react/lib/nutritionObservations', () => ({ readBayesianNutritionContext: () => ({}) }));
@@ -39,6 +41,7 @@ import {
   refreshAthleteWidgetLight,
   markAthleteWidgetActive,
   resetAthleteWidget,
+  installAthleteWidget,
 } from '../athleteWidget';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
@@ -142,4 +145,9 @@ describe('handing the snapshot to the widget', () => {
     const last = JSON.parse(mockSetSnapshot.mock.calls[mockSetSnapshot.mock.calls.length - 1]![0]);
     expect(last.workout.state).toBe('planned');
   });
+});
+
+it('app start re-arms the midnight redraw (a force-stop drops the alarm)', () => {
+  installAthleteWidget();
+  expect(mockEnsureMidnight).toHaveBeenCalledTimes(1);
 });

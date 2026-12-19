@@ -180,6 +180,15 @@ object AthleteWidget {
     }
   }
 
+  /**
+   * The app started: make sure the midnight redraw is armed. A force-stop (or the OS
+   * clearing the app's alarms) drops it, and on the same day nothing else would draw
+   * and re-arm it, so yesterday's values could stay up as today's. Idempotent.
+   */
+  fun ensureMidnight(ctx: Context) {
+    if (ids(ctx).isNotEmpty()) scheduleMidnight(ctx)
+  }
+
   fun cancelMidnight(ctx: Context) {
     val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
     am.cancel(midnightIntent(ctx))

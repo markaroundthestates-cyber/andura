@@ -10,6 +10,7 @@
 import {
   athleteWidgetAvailable,
   clearAthleteWidget,
+  ensureAthleteWidgetMidnight,
   getAthleteWidgetSnapshot,
   setAthleteWidgetSnapshot,
 } from '../modules/athlete-widget';
@@ -283,6 +284,7 @@ export async function resetAthleteWidget(): Promise<void> {
 export function installAthleteWidget(): void {
   if (_listening || !athleteWidgetAvailable()) return;
   _listening = true;
+  void ensureAthleteWidgetMidnight().catch(() => {});
   const w = globalThis as unknown as { addEventListener?: (type: string, fn: () => void) => void };
   w.addEventListener?.('andura:synced', () => {
     if (_timer && _timerFull) return; // a full rebuild is already due: it covers the sync

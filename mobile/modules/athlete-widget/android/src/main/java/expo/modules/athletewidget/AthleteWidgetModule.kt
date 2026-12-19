@@ -34,6 +34,11 @@ class AthleteWidgetModule : Module() {
       AthleteWidget.debugDump(context, name)
     }
 
+    // At app start: re-arm the midnight redraw (lost on a force-stop).
+    AsyncFunction("ensureMidnight") {
+      AthleteWidget.ensureMidnight(context)
+    }
+
     Function("isPlaced") {
       AthleteWidget.ids(context).isNotEmpty()
     }
