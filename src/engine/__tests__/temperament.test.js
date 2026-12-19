@@ -11,6 +11,7 @@ import {
   temperamentBiasFromLogs,
   structuralRir,
   saveTemperament,
+  saveTemperaments,
   temperamentBias,
   TEMPERAMENT_KEY,
   GLOBAL_KEY,
@@ -18,6 +19,7 @@ import {
   MIN_SETS,
 } from '../dp/temperament.js';
 import { DP } from '../dp.js';
+import { canonicalLoggedName } from '../dp/logIdentity.js';
 import { DB } from '../../db.js';
 import * as flags from '../../util/featureFlags.js';
 
@@ -134,5 +136,98 @@ describe('DP._rirFromRpe — temperament consumer', () => {
     vi.spyOn(flags, 'isEnabled').mockImplementation((id) => id === 'dp_temperament_v1');
     saveTemperament(GLOBAL_KEY, { bias: 1.5, n: 30 });
     expect(DP._rirFromRpe(RPE.greu)).toBe(0); // no ex → no bias lookup
+  });
+});
+
+// Galaxy A13 Save (2026-12-19): DP.learnTemperament saved each lift on its own — 37
+// dp-temperament writes per Save. It now saves them together; the stored JSON must be
+// exactly the per-lift result, prior entries (read by e1RMForSet mid-loop) included.
+describe('DP.learnTemperament — one write, same state as per lift', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  // The per-lift body it replaces (dp.js before the batch), saving inside the loop.
+  function perLift(isInCut = false) {
+    const logs = DB.get('logs') || [];
+    if (!Array.isArray(logs) || logs.length === 0) return;
+    const byEx = {};
+    for (const l of logs) {
+      const ex = typeof l.ex === 'string' && l.ex ? canonicalLoggedName(l.ex) : null;
+      if (!ex) continue;
+      if (!DP._e1rmEligible(ex)) continue;
+      if (!(Number(l.w) > 0)) continue;
+      (byEx[ex] ??= []).push(l);
+    }
+    const globalObs = [];
+    for (const ex of Object.keys(byEx)) {
+      const rMin = DP.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
+      const demoKg = DP._demonstratedWorkingW_e1rm(ex, rMin) || DP._demonstratedWorkingW(ex, rMin);
+      const sets = byEx[ex]
+        .slice()
+        .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
+        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
+      const perEx = temperamentBiasFromLogs(sets);
+      if (perEx) saveTemperament(ex, perEx);
+      for (const s of sets) globalObs.push(s);
+    }
+    if (globalObs.length) {
+      const g = temperamentBiasFromLogs(globalObs);
+      if (g) saveTemperament(GLOBAL_KEY, g);
+    }
+  }
+
+  function logs(seed) {
+    let x = seed;
+    const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+    const lifts = [['Barbell Back Squat (High Bar)', 80], ['Lat Pulldown', 55], ['Leg Press', 140], ['Cable Fly', 20], ['Barbell Bench Press', 70], ['Bodyweight Squat', 0]];
+    const t0 = Date.UTC(2026, 9, 1);
+    const out = [];
+    for (let s = 0; s < 14; s++) {
+      const ts = t0 + s * 3 * 86400000;
+      for (const [ex, base] of lifts) {
+        if (rnd() < 0.3) continue;
+        const n = 1 + Math.floor(rnd() * 4);
+        for (let i = 0; i < n; i++) {
+          const w = base > 0 ? base + (Math.floor(rnd() * 5) - 2) * 2.5 : 0;
+          const rpe = [6.5, 7.5, 8.5, undefined][Math.floor(rnd() * 4)];
+          out.push({ ex, w, kg: w, reps: String(5 + Math.floor(rnd() * 9)), ...(rpe ? { rpe } : {}), ts: ts + i * 60000, session: ts });
+        }
+      }
+    }
+    return out.reverse(); // newest-first, as stored
+  }
+
+  const prior = {
+    'Lat Pulldown': { bias: 1.2, n: 20 },
+    'Cable Fly': { bias: -0.9, n: 9 },
+    'Retired Lift': { bias: 0.4, n: 7 },
+    [GLOBAL_KEY]: { bias: -0.6, n: 40 },
+  };
+
+  it.each([[1, 'default'], [7, 'default'], [42, 'default'], [1234, 'temperament only'], [99, 'temperament only']])('seed %i, flags %s: batch == per lift', (seed, flagSet) => {
+    if (flagSet !== 'default') vi.spyOn(flags, 'isEnabled').mockImplementation((id) => id === 'dp_temperament_v1');
+    localStorage.setItem('logs', JSON.stringify(logs(seed)));
+    for (const prev of [null, prior]) {
+      const reset = () => (prev ? localStorage.setItem(TEMPERAMENT_KEY, JSON.stringify(prev)) : localStorage.removeItem(TEMPERAMENT_KEY));
+      reset();
+      perLift();
+      const sequential = localStorage.getItem(TEMPERAMENT_KEY);
+      reset();
+      const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+      DP.learnTemperament(false);
+      const writes = setSpy.mock.calls.filter(([k]) => k === TEMPERAMENT_KEY).length;
+      setSpy.mockRestore();
+      expect(localStorage.getItem(TEMPERAMENT_KEY)).toBe(sequential);
+      expect(writes).toBe(1);
+      expect(Object.keys(JSON.parse(sequential)).length).toBeGreaterThan(2);
+    }
+  });
+
+  it('nothing learned (thin history) → no write', () => {
+    localStorage.setItem('logs', JSON.stringify([{ ex: 'Lat Pulldown', w: 50, reps: '10', rpe: 7.5, ts: 1 }]));
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    DP.learnTemperament(false);
+    expect(saveTemperaments([['', { bias: 1, n: 9 }], ['X', { bias: Number.NaN, n: 9 }]])).toEqual({ ok: true });
+    expect(setSpy.mock.calls.filter(([k]) => k === TEMPERAMENT_KEY)).toHaveLength(0);
   });
 });
