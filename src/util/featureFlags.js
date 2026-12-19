@@ -2902,6 +2902,11 @@ export function readDevFlags() {
   }
 }
 
+// isEnabled per-snapshot memo (see isEnabled): the DB.scopeGen it belongs to + answers.
+let _flagGen = 0;
+/** @type {Map<unknown, boolean>} */
+let _flagMemo = new Map();
+
 /**
  * Determine whether a flag is enabled for a given user.
  *
@@ -2916,7 +2921,29 @@ export function readDevFlags() {
  * @param {Object<string, FlagDefinition>} [opts.flags=FLAGS] - Override registry (testing)
  * @returns {boolean}
  */
-export function isEnabled(flagId, userId, opts = {}) {
+export function isEnabled(flagId, userId, opts) {
+  // Perf (2026-12-19, A13): ~50k checks per cold plan. Inside a DB read scope the dev
+  // overrides are ONE pinned read (and FLAGS is static), so a flag's answer cannot
+  // change until the scope closes or a DB.set lands — both move DB.scopeGen. Answered
+  // once per snapshot; per-user rollout buckets and a passed registry are never kept.
+  if (userId === undefined && opts === undefined) {
+    const gen = DB.scopeGen ? DB.scopeGen() : 0;
+    if (gen !== 0) {
+      if (gen !== _flagGen) { _flagGen = gen; _flagMemo = new Map(); }
+      let on = _flagMemo.get(flagId);
+      if (on === undefined) {
+        on = _isEnabled(flagId, undefined, undefined);
+        const rollout = Object.prototype.hasOwnProperty.call(FLAGS, flagId) ? FLAGS[flagId].rollout : undefined;
+        if (!(typeof rollout === 'number' && rollout > 0 && rollout < 1)) _flagMemo.set(flagId, on);
+      }
+      return on;
+    }
+  }
+  return _isEnabled(flagId, userId, opts);
+}
+
+/** isEnabled without the per-snapshot memo. @param {string} flagId @param {string} [userId] @param {object} [opts] @returns {boolean} */
+function _isEnabled(flagId, userId, opts = {}) {
   const flags = opts.flags ?? FLAGS;
 
   // (1) Dev override — wins over rollout for testing flexibility.

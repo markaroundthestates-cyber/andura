@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../const
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -557,7 +557,7 @@ export const DP = {
   // byte-unchanged for a brand-new user.
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
-  _demoLogs(ex) { const l = this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _demoLogs(ex) { const l = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
 
   /**
    * @param {string} ex
@@ -663,7 +663,7 @@ export const DP = {
   // proxy for the attainable fraction of the ceiling). Reads the exercise's own logs.
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const logs = this.getLogs(ex, 12);
+    const logs = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -751,7 +751,7 @@ export const DP = {
   _effectiveMaxKg(ex, repTarget) {
     const flat0 = resolveMaxKg({ curated: /** @type {Record<string, number>} */ (this.MAX_KG)[ex], meta: getExerciseMetadata(ex), flagOn: isEnabled('dp_load_model_v1') });
     // dp_cap_yields_to_repeated_v1: a stale cap yields to a load repeated in >= 2 sessions (dp/followRecent.js).
-    const flat = flat0 > 0 && isEnabled('dp_cap_yields_to_repeated_v1') ? yieldedCap(flat0, this.getLogs(ex, 24)) : flat0;
+    const flat = flat0 > 0 && isEnabled('dp_cap_yields_to_repeated_v1') ? yieldedCap(flat0, readOnlyLogs(ex, 24) ?? this.getLogs(ex, 24)) : flat0;
     if (!isEnabled('dp_ceiling_v1')) return flat;
     const ceil = this.roundToStep(this._ceilingKg(ex, repTarget), ex);
     if (!(ceil > 0)) return flat; // ceiling unavailable → keep the flat cap
@@ -1324,7 +1324,7 @@ export const DP = {
     // dp_return_deload_sessions_v1 (Codex audit 12-15, weight #3/#9) — see dp/returnGap.js.
     const perSession = isEnabled('dp_return_deload_sessions_v1');
     // Read enough history to see the gap boundary + the few comeback sessions.
-    const logs = this.getLogs(ex, perSession ? 40 : 12); // newest-first, ts DESC
+    const logs = readOnlyLogs(ex, perSession ? 40 : 12) ?? this.getLogs(ex, perSession ? 40 : 12); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
@@ -1335,7 +1335,7 @@ export const DP = {
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
-    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => this.getLogs(n, 1))) return null;
+    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
     // Depth scales linearly with gap length between the mild and deep anchors,

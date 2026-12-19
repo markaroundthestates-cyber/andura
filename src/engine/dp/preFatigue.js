@@ -97,11 +97,10 @@ export function referencePrior(target, rows) {
   if (!Array.isArray(rows)) return null;
   const matches = loggedRowMatcher(target);
   let newest = null;
-  for (const r of rows) if (r && matches(r) && Number(r.w) > 0 && (!newest || Number(r.ts) > Number(newest.ts))) newest = r;
+  // The name match last: only a row that would be the newest so far needs it (same pick).
+  for (const r of rows) if (r && Number(r.w) > 0 && (!newest || Number(r.ts) > Number(newest.ts)) && matches(r)) newest = r;
   if (!newest) return null;
-  const key = (r) => (r.session != null ? `s${r.session}` : `d${r.date}`);
-  const sk = key(newest);
-  const same = rows.filter((r) => r && key(r) === sk);
+  const same = sameSessionRows(rows, newest);
   let first = Infinity;
   for (const r of same) if (matches(r)) first = Math.min(first, Number(r.ts));
   const counts = new Map();
@@ -110,6 +109,32 @@ export function referencePrior(target, rows) {
     counts.set(r.ex, (counts.get(r.ex) || 0) + 1);
   }
   return [...counts].map(([name, sets]) => ({ name, sets }));
+}
+
+/**
+ * The rows of `ref`'s session, in order: those whose key — `s${session}` when the row has
+ * a session, else `d${date}` — equals `ref`'s. Perf (2026-12-19, A13): the whole log was
+ * scanned building one key string per row; a numeric session (every real row) compares as
+ * a number instead (two numbers print alike exactly when equal or both NaN).
+ * @param {ReadonlyArray<any>} rows @param {any} ref @returns {any[]}
+ */
+function sameSessionRows(rows, ref) {
+  const out = [];
+  if (ref.session != null) {
+    const s = ref.session;
+    const sNum = typeof s === 'number';
+    const sk = `${s}`;
+    for (const r of rows) {
+      if (!r) continue;
+      const x = r.session;
+      if (x == null) continue;
+      if (sNum && typeof x === 'number' ? (x === s || (x !== x && s !== s)) : `${x}` === sk) out.push(r);
+    }
+  } else {
+    const dk = `${ref.date}`;
+    for (const r of rows) if (r && r.session == null && `${r.date}` === dk) out.push(r);
+  }
+  return out;
 }
 
 /**

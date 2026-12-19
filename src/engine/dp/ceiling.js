@@ -67,10 +67,24 @@ export function ageFraction(trainingAge) {
   return AGE_FRACTION_FLOOR + span * (a / (a + AGE_HALF_SESSIONS));
 }
 
+/** classifyPattern memo: name → pattern. @type {Map<string, string>} */
+const _patternOf = new Map();
+
 // Movement-pattern classifier from the exercise name (+ metadata muscle). Keyed on
 // the canonical CORE_AUTO engineNames. Order matters (most-specific first).
 /** @param {string} ex @returns {string} */
 export function classifyPattern(ex) {
+  // Perf (2026-12-19, A13): the return-deload sibling scan classifies every logged lift
+  // for every planned one (up to 15 regexes each). The pattern is a pure function of the
+  // name and the static library: kept per name.
+  if (typeof ex !== 'string') return _classifyPattern(ex);
+  let p = _patternOf.get(ex);
+  if (p === undefined) { p = _classifyPattern(ex); _patternOf.set(ex, p); }
+  return p;
+}
+
+/** @param {string} ex @returns {string} */
+function _classifyPattern(ex) {
   const n = String(ex || '');
   const meta = getExerciseMetadata(ex);
   const muscle = meta ? meta.muscle_target_primary : 'unknown';

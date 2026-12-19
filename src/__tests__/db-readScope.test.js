@@ -55,3 +55,24 @@ describe('DB.readScope', () => {
     expect(DB.readScope(() => 42)).toBe(42);
   });
 });
+
+describe('DB.scopeGen', () => {
+  it('is 0 outside a scope and moves when a scope opens and on every DB.set inside it', () => {
+    expect(DB.scopeGen()).toBe(0);
+    const gens = DB.readScope(() => {
+      const a = DB.scopeGen();
+      const b = DB.scopeGen();
+      DB.set('k', 1);
+      const c = DB.scopeGen();
+      DB.readScope(() => DB.set('k', 2));
+      return [a, b, c, DB.scopeGen()];
+    });
+    expect(gens[0]).toBeGreaterThan(0);
+    expect(gens[1]).toBe(gens[0]);
+    expect(gens[2]).not.toBe(gens[1]);
+    expect(gens[3]).not.toBe(gens[2]);
+    expect(DB.scopeGen()).toBe(0);
+    const next = DB.readScope(() => DB.scopeGen());
+    expect(gens).not.toContain(next);
+  });
+});

@@ -28,6 +28,8 @@ const _shared = new Map();
 // inside a scope would be invisible to later reads of that key in the same scope.
 /** @type {Map<string, string|null>|null} */
 let _scope = null;
+// Snapshot identity (DB.scopeGen): moves when a scope opens and on every DB.set inside one.
+let _scopeGen = 0;
 
 /** localStorage.getItem, served from the active read scope when there is one. */
 function _readItem(/** @type {string} */ k) {
@@ -65,11 +67,18 @@ export const DB = {
   readScope: fn => {
     if (_scope !== null) return fn();
     _scope = new Map();
+    _scopeGen++;
     try { return fn(); } finally { _scope = null; }
   },
+  /**
+   * Identity of the current read-scope snapshot: 0 outside a scope, else a number that
+   * changes when a scope opens and on every DB.set inside it. A value derived only from
+   * scoped reads (and static data) is still valid while this is unchanged.
+   */
+  scopeGen: () => (_scope === null ? 0 : _scopeGen),
   set: (k, v) => {
     try {
-      if (_scope !== null) _scope.delete(k);
+      if (_scope !== null) { _scope.delete(k); _scopeGen++; }
       localStorage.setItem(k, JSON.stringify(v));
       return { ok: true };
     } catch (err) {

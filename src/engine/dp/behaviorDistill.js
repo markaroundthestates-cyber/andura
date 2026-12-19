@@ -248,7 +248,10 @@ export function saveBehaviorTuning(tuning) {
  * @returns {number} clamped RIR offset, 0 when none trusted
  */
 export function behaviorRirOffset() {
-  const t = _getTuning();
+  // Perf (2026-12-19, A13): read per set rated (~2.5k times per cold plan) — the parsed
+  // tuning is shared while the stored string is unchanged; only read here, never mutated.
+  const raw = /** @type {any} */ (DB.getShared ? DB.getShared(BEHAVIOR_TUNING_KEY) : DB.get(BEHAVIOR_TUNING_KEY));
+  const t = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
   const r = t && t.ratingRirOffset;
   if (r && Number.isFinite(r.offset) && Number(r.n) >= MIN_PAIRS) {
     return clampOffset(r.offset);
