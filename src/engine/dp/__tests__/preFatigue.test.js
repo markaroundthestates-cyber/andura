@@ -3,6 +3,7 @@
 // cred ca ia in calcul fatigue"). Real sessions from his account: the RPD rec came from
 // the end of his 11-16 push day; on 11-17 it closed the pull day and he did 50x8, hard.
 import { describe, it, expect } from 'vitest';
+import { loggedRowMatcher } from '../logIdentity.js';
 import {
   deltHeadsOf, priorWorkOn, referencePrior, relativePreFatigue, applyRelativePreFatigue, fatiguedReps,
 } from '../preFatigue.js';
@@ -109,5 +110,42 @@ describe('applying it', () => {
     expect(fatiguedReps({ preFatigueReps: 0.12 }, 12)).toBe(8);
     expect(fatiguedReps({ preFatigueReps: 0.12 }, 5)).toBe(4);
     expect(fatiguedReps({}, 10)).toBe(10);
+  });
+});
+
+describe('referencePrior reads an index of the log (perf 2026-12-19)', () => {
+  // The full-scan reference (the pre-index algorithm), compared on a mixed log: numeric and
+  // string sessions, rows without a session (the date key), an alias pair (Chest Fly →
+  // Cable Fly), equal timestamps and rows without load.
+  const scanPrior = (target, rows) => {
+    const matches = loggedRowMatcher(target);
+    let newest = null;
+    for (const r of rows) if (r && Number(r.w) > 0 && (!newest || Number(r.ts) > Number(newest.ts)) && matches(r)) newest = r;
+    if (!newest) return null;
+    const key = (r) => (r.session != null ? `s${r.session}` : `d${r.date}`);
+    const same = rows.filter((r) => r && key(r) === key(newest));
+    let first = Infinity;
+    for (const r of same) if (matches(r)) first = Math.min(first, Number(r.ts));
+    const counts = new Map();
+    for (const r of same) {
+      if (matches(r) || !(Number(r.ts) < first) || typeof r.ex !== 'string') continue;
+      counts.set(r.ex, (counts.get(r.ex) || 0) + 1);
+    }
+    return [...counts].map(([name, sets]) => ({ name, sets }));
+  };
+  const log = [];
+  for (let d = 0; d < 12; d++) {
+    const s = PUSH - d * 86_400_000;
+    const session = d % 3 === 0 ? String(s) : d % 4 === 1 ? undefined : s;
+    const date = `2026-11-${String(16 - d).padStart(2, '0')}`;
+    const add = (ex, w, k) => log.push({ ex, w, reps: '8', rpe: 8, ts: s + k, session, date });
+    add('Cable Row', 60, 1); add('Lat Pulldown', d % 5 ? 55 : 0, 2);
+    add(d % 2 ? 'Chest Fly' : 'Cable Fly', 20, 3); add('Reverse Pec Deck', 50, 4); add('Reverse Pec Deck', 50, 4);
+  }
+  it('answers as the full scan for every lift, alias and missing sessions included', () => {
+    for (const ex of ['Reverse Pec Deck', 'Cable Fly', 'Chest Fly', 'Lat Pulldown', 'Cable Row', 'Leg Press']) {
+      expect(referencePrior(ex, log)).toEqual(scanPrior(ex, log));
+    }
+    expect(referencePrior('Reverse Pec Deck', log)?.length).toBeGreaterThan(0);
   });
 });
