@@ -40,16 +40,27 @@ function canonicalIdentity(ex) {
   // dp_read_memo_v1 — resolved thousands of times per plan (every stored row, every
   // transfer / deload scan), each re-reading the flags + the gym profile: kept per
   // name while the dev flags and the active gym's equivalences are the same.
-  if (!isEnabled('dp_read_memo_v1')) return resolveIdentity(ex);
-  const flags = ['dp_same_lift_variants_v1', 'dp_gym_exercise_equivalents_v1', 'dp_read_alias_fold_v1', 'dp_library_chains_v1']
-    .map((f) => (isEnabled(f) ? '1' : '0')).join('');
-  const eq = activeGym()?.equivalents ?? null;
-  if (flags !== _idFlags || eq !== _idEq) { _idFlags = flags; _idEq = eq; _idMemo = new Map(); }
+  // Perf (2026-12-19, A13): inside a DB read scope the flags and the gym profile are
+  // pinned reads (a DB.set moves DB.scopeGen), so they are checked once per snapshot.
+  const gen = DB.scopeGen ? DB.scopeGen() : 0;
+  if (gen === 0 || gen !== _idGen) {
+    _idGen = gen;
+    _idOn = isEnabled('dp_read_memo_v1');
+    if (_idOn) {
+      const flags = ['dp_same_lift_variants_v1', 'dp_gym_exercise_equivalents_v1', 'dp_read_alias_fold_v1', 'dp_library_chains_v1']
+        .map((f) => (isEnabled(f) ? '1' : '0')).join('');
+      const eq = activeGym()?.equivalents ?? null;
+      if (flags !== _idFlags || eq !== _idEq) { _idFlags = flags; _idEq = eq; _idMemo = new Map(); }
+    }
+  }
+  if (!_idOn) return resolveIdentity(ex);
   let c = _idMemo.get(ex);
   if (c === undefined) { c = resolveIdentity(ex); _idMemo.set(ex, c); }
   return c;
 }
 
+let _idGen = 0;
+let _idOn = false;
 let _idFlags = /** @type {string|null|undefined} */ (undefined);
 let _idEq = /** @type {unknown} */ (undefined);
 /** @type {Map<string, string|null>} */
