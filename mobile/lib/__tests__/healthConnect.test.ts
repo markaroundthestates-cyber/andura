@@ -17,6 +17,7 @@ jest.mock('react-native-health-connect', () => ({
 }));
 
 import { Platform } from 'react-native';
+import { getGrantedPermissions } from 'react-native-health-connect';
 import { syncHealthConnect } from '../healthConnect';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
@@ -141,6 +142,16 @@ it('a weight the app itself would refuse is not imported', async () => {
   weight = [scale(at(1, 7), 3.2), scale(at(2, 7), 400), scale(at(3, 7), 77)];
   await syncHealthConnect();
   expect(useProgresStore.getState().weightLog.map((e) => e.kg)).toEqual([77]);
+});
+
+it('only one of the two permissions: the automatic import brings that one; none = denied', async () => {
+  weight = [scale(at(1, 7), 77)];
+  food = [meal(at(1, 13), 700)];
+  (getGrantedPermissions as jest.Mock).mockResolvedValueOnce([]);
+  expect(await syncHealthConnect()).toEqual({ ok: false, reason: 'denied' });
+  (getGrantedPermissions as jest.Mock).mockResolvedValueOnce([{ accessType: 'read', recordType: 'Nutrition' }]);
+  expect(await syncHealthConnect()).toMatchObject({ ok: true, addedKcal: 1, addedWeight: 0 });
+  expect(useProgresStore.getState().weightLog).toEqual([]);
 });
 
 describe('one phone, two accounts', () => {

@@ -108,10 +108,10 @@ export async function syncHealthConnect(options?: {
 
     // The explicit button also asks for the background permission when it is missing,
     // so a user who granted Weight + Nutrition earlier gets the overnight import too.
-    if (!hasWeight || !hasNutrition || (requestIfMissing && !hasBackground)) {
-      if (!requestIfMissing) {
-        return { ok: false, reason: 'denied' };
-      }
+    if (!requestIfMissing) {
+      // One of the two is enough: the user may have allowed (or kept) only that one.
+      if (!hasWeight && !hasNutrition) return { ok: false, reason: 'denied' };
+    } else if (!hasWeight || !hasNutrition || !hasBackground) {
       granted = await requestPermission(
         wantsBackgroundPermission() ? [...REQUIRED_PERMISSIONS, BACKGROUND_PERMISSION] : REQUIRED_PERMISSIONS,
       );
