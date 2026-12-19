@@ -838,11 +838,7 @@ export const DP = {
       (byEx[ex] ??= []).push(l);
     }
     const globalObs = [];
-    // Saved together after the loop (one write, was one per lift: 37 per Save on an A13).
-    // Same reads as saving per lift: a lift's demoKg reads only ITS OWN bias (or the
-    // global one) through e1RMForSet, and both are saved after they were read.
-    /** @type {Array<[string, {bias:number, n:number}]>} */
-    const learned = [];
+    const learned = /** @type {Array<[string, {bias:number, n:number}]>} */ ([]); // one write after the loop (saveTemperaments)
     for (const ex of Object.keys(byEx)) {
       const rMin = this.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
       const demoKg = this._demonstratedWorkingW_e1rm(ex, rMin) || this._demonstratedWorkingW(ex, rMin);
@@ -854,10 +850,8 @@ export const DP = {
       if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);
     }
-    if (globalObs.length) {
-      const g = temperamentBiasFromLogs(globalObs);
-      if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
-    }
+    const g = globalObs.length ? temperamentBiasFromLogs(globalObs) : null;
+    if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
     if (learned.length) saveTemperaments(learned); // quota-guarded; never throws
   },
 

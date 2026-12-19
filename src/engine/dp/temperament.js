@@ -168,7 +168,9 @@ export function saveTemperament(key, state) {
  * saveTemperament over many keys with ONE read and ONE write: the stored JSON equals
  * the key-by-key calls in the same order (an invalid entry is skipped, as there). The
  * per-session learn saved each lift on its own — 37 dp-temperament writes plus 37
- * LWW stamps per Save on the founder's account (Galaxy A13, 2026-12-19).
+ * LWW stamps per Save on the founder's account (Galaxy A13, 2026-12-19). DP.learnTemperament
+ * now saves after its loop; the reads are the same, since a lift's demoKg reads only ITS
+ * OWN bias (or the global one) through e1RMForSet, and both are saved after being read.
  * @param {ReadonlyArray<[string, {bias:number, n:number}]>} entries
  * @returns {{ok:boolean, error?:string}}
  */
