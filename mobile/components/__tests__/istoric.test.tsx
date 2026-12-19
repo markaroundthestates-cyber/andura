@@ -292,3 +292,19 @@ describe('Istoric parity (RN)', () => {
     expect(screen.getByText(new RegExp(t('istoric.detail.prBadge.reps')))).toBeTruthy();
   });
 });
+
+describe('Istoric lifetime total includes the archived overflow (PWA parity)', () => {
+  it('adds sessions past the 500 cap to the Total Sessions tile', async () => {
+    const { archiveSession, clearArchive } = require('../../../src/react/lib/dexieMigration');
+    const { waitFor } = require('@testing-library/react-native');
+    await clearArchive();
+    await archiveSession({ ts: 1000, title: 'Old A', sets: 1, exercises: [] });
+    await archiveSession({ ts: 2000, title: 'Old B', sets: 1, exercises: [] });
+    act(() => {
+      useWorkoutStore.setState({ sessionsHistory: [seededSession(Date.now() - 2 * DAY)] });
+    });
+    render(<Istoric />);
+    await waitFor(() => expect(screen.getByTestId('stats-total')).toHaveTextContent('3'));
+    await clearArchive();
+  });
+});

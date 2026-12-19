@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 // ══ ISTORIC — Tab 3 of 4 (RN port) ════════════════════════════════════════
 // RN twin of src/react/routes/screens/istoric/Istoric.tsx. Landing for the
 // history tab: streak/sessions/records stat trio (accent-tinted, count-up),
@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import { History, Flame, Trophy, ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { getPRHistoryAll, getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
+import { getArchivedSessionCount } from '../../../../src/react/lib/dexieMigration';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
@@ -39,6 +40,14 @@ export default function Istoric() {
 
   const sorted = [...sessionsHistory].sort((a, b) => b.ts - a.ts);
   const stats = getStreakStats();
+  // Sessions past the store's 500 cap live in the archive: the lifetime tile adds
+  // them (PWA Istoric parity); 0 until the count resolves.
+  const [archivedCount, setArchivedCount] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    getArchivedSessionCount().then((n) => { if (alive) setArchivedCount(n); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const prHistory = getPRHistoryAll();
   const [tab, setTab] = useState<'sessions' | 'records'>('sessions');
   const [openRecord, setOpenRecord] = useState<number | null>(null);
@@ -63,7 +72,7 @@ export default function Istoric() {
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
         <HistStat icon={Flame} color={accent.volt} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
-        <HistStat icon={History} color={accent.aqua} glow="aqua" value={stats.totalSessions} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
+        <HistStat icon={History} color={accent.aqua} glow="aqua" value={stats.totalSessions + archivedCount} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
         <HistStat icon={Trophy} color={accent.ember} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
       </View>
 
