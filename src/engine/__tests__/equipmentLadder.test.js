@@ -13,6 +13,8 @@ import {
   LADDER_MIN_DISTINCT,
   EQUIPMENT_LADDER_KEY,
   observeLoggedWeight,
+  observeLoggedWeights,
+  OBS_CAP,
   matchTemplate,
   snapToLadder,
   activeTemplateId,
@@ -395,5 +397,52 @@ describe('roundToEquipmentWeight — per-user ladder PRIMACY over the founder st
     saveUserLadder('Lat Pulldown', [40, 45, 50, 55]);
     expect(roundToEquipmentWeight(52, 'Lat Pulldown')).toBe(50);
     expect(roundToEquipmentWeight(63, 'Lat Pulldown')).toBe(65); // walked to 65
+  });
+});
+
+// Founder test 2026-12-19: Save on the A13 took 37 s because the finish pass observed
+// the whole log row by row (one dp-equipment-obs write per row). The batch must leave
+// exactly the state the row-by-row calls leave.
+describe('observeLoggedWeights — one write, same state as row by row', () => {
+  beforeEach(() => localStorage.clear());
+
+  function rows(seed) {
+    let x = seed;
+    const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+    const names = ['Leg Press', 'Lat Pulldown', 'DB Bench Press', 'Cable Fly', 'Leg Curl'];
+    const out = [];
+    for (let i = 0; i < 400; i++) {
+      const ex = names[Math.floor(rnd() * names.length)];
+      const w = rnd() < 0.05 ? 0 : Math.round(rnd() * 40) * 2.5; // 0..100, some invalid
+      out.push({ ex, w });
+    }
+    out.push({ ex: '', w: 50 }, { w: 40 }, { ex: 'Leg Press', w: Number.NaN });
+    return out;
+  }
+
+  it.each([1, 7, 42, 1234])('seed %i: batch == sequential (incl. caps past OBS_CAP and prior obs)', (seed) => {
+    const prior = { 'Leg Press': { loads: [5, 7.5, 200, 210] } };
+    const data = rows(seed);
+    localStorage.setItem(EQUIPMENT_OBS_KEY, JSON.stringify(prior));
+    for (const l of data) {
+      if (typeof l.ex !== 'string' || !l.ex || !(Number(l.w) > 0)) continue;
+      observeLoggedWeight(l.ex, Number(l.w));
+    }
+    const sequential = localStorage.getItem(EQUIPMENT_OBS_KEY);
+    localStorage.setItem(EQUIPMENT_OBS_KEY, JSON.stringify(prior));
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    observeLoggedWeights(data);
+    const obsWrites = setSpy.mock.calls.filter(([k]) => k === EQUIPMENT_OBS_KEY).length;
+    setSpy.mockRestore();
+    expect(localStorage.getItem(EQUIPMENT_OBS_KEY)).toBe(sequential);
+    expect(obsWrites).toBe(1);
+    expect(JSON.parse(sequential)['Leg Press'].loads.length).toBeLessThanOrEqual(OBS_CAP);
+  });
+
+  it('no valid row → no write', () => {
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem');
+    expect(observeLoggedWeights([{ ex: 'Leg Press', w: 0 }, { ex: '', w: 10 }])).toEqual({ ok: true });
+    expect(setSpy.mock.calls.filter(([k]) => k === EQUIPMENT_OBS_KEY)).toHaveLength(0);
+    setSpy.mockRestore();
   });
 });

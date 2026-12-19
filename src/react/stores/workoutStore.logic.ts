@@ -9,7 +9,7 @@ import { archiveSession } from '../lib/dexieMigration';
 import { isEnabled } from '../../util/featureFlags.js';
 import { learnRecovery, saveRecoveryConstants, RECOVERY_CONSTANTS_KEY, bodyweightTrendRecoveryFactor } from '../../engine/muscleMap.js';
 import { resolveActivePhase } from '../lib/phaseResolution';
-import { learnedStepFromLogs, saveLearnedStep, observeLoggedWeight, saveUserLadder } from '../../engine/dp/equipmentLadder.js';
+import { learnedStepFromLogs, saveLearnedStep, observeLoggedWeights, saveUserLadder } from '../../engine/dp/equipmentLadder.js';
 import { learnVolumeLandmarks, saveLearnedVolume, LEARNED_VOLUME_KEY } from '../../engine/periodization/learnedVolume.js';
 import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../engine/dp/fatigueCurve.js';
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
@@ -264,11 +264,9 @@ export function persistSessionLogs(
     // commercial stack/dumbbell/plate template resolve the machine's WHOLE ladder
     // (Daniel: "daca omu logheaza x, sa stie ca aparatul are greutatile y").
     // Same authoritative write site as the learned-step above; fail-silent.
+    // One read + one write for the whole log (was one write per row: 37 s on an A13).
     if (isEnabled('dp_equipment_ladder_v1')) {
-      for (const l of merged as Array<{ ex?: string; w?: number }>) {
-        if (typeof l.ex !== 'string' || !l.ex || !(Number(l.w) > 0)) continue;
-        observeLoggedWeight(l.ex, Number(l.w));
-      }
+      observeLoggedWeights(merged as Array<{ ex?: string; w?: number }>);
     }
     // F4 #3/F — learn the per-user temperament RIR bias (sandbagger vs grinder)
     // from the freshly-updated log history (flag dp_temperament_v1, default OFF →
