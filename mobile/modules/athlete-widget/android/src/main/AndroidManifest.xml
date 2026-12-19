@@ -9,6 +9,9 @@
       android:label="@string/athlete_widget_label">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <!-- Exempt from the implicit-broadcast limits: redraw when the day may shift. -->
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
       </intent-filter>
       <meta-data
         android:name="android.appwidget.provider"

@@ -43,6 +43,9 @@ object AthleteWidget {
   fun ids(ctx: Context): IntArray =
     AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, AthleteWidgetProvider::class.java))
 
+  // Synchronized: the launcher's draws (main thread) and the app's snapshot writes
+  // (module queue) must not interleave, or a draw of the old snapshot could land last.
+  @Synchronized
   fun updateAll(ctx: Context) {
     val ids = ids(ctx)
     if (ids.isEmpty()) {
@@ -53,15 +56,21 @@ object AthleteWidget {
     for (id in ids) update(ctx, mgr, id)
   }
 
+  @Synchronized
   fun update(ctx: Context, mgr: AppWidgetManager, id: Int) {
     try {
       val snap = AthleteSnapshot.parse(readSnapshot(ctx)).forToday()
-      val (w, h) = sizePx(ctx, mgr.getAppWidgetOptions(id))
+      val options = mgr.getAppWidgetOptions(id)
+      val (w, h) = sizePx(ctx, options)
       val density = ctx.resources.displayMetrics.density
       val bmp = AthleteRenderer.render(ctx, snap, w, h, MIN_TEXT_DP * density)
       val views = RemoteViews(ctx.packageName, R.layout.athlete_widget)
       views.setImageViewBitmap(R.id.athlete_image, bmp)
       views.setContentDescription(R.id.athlete_image, describe(snap))
+      // The drawing is letterboxed to its 670x408 design inside the frame: inset the tap
+      // zones by the same margins so each zone stays over what it opens at any size.
+      val (insetX, insetY) = contentInsetPx(ctx, options)
+      views.setViewPadding(R.id.athlete_zones, insetX, insetY, insetX, insetY)
       views.setOnClickPendingIntent(R.id.athlete_tap_readiness, link(ctx, 1, "andura:///app/antrenor"))
       val workoutTarget = if (snap.workoutState == "planned") "andura:///app/antrenor/workout-preview" else "andura:///app/antrenor"
       views.setOnClickPendingIntent(R.id.athlete_tap_workout, link(ctx, 2, workoutTarget))
@@ -90,15 +99,27 @@ object AthleteWidget {
     return "${f.absolutePath} ${w}x${h}"
   }
 
+  /** The launcher's portrait size for this widget, in dp. */
+  private fun sizeDp(options: Bundle?): Pair<Int, Int> {
+    val wDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+    val hDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+    return if (wDp <= 0 || hDp <= 0) Pair(FALLBACK_W_DP, FALLBACK_H_DP) else Pair(wDp, hDp)
+  }
+
+  /** Margins (view px) around the letterboxed design: AthleteRenderer's ox/oy at view size. */
+  private fun contentInsetPx(ctx: Context, options: Bundle?): Pair<Int, Int> {
+    val density = ctx.resources.displayMetrics.density
+    val (wDp, hDp) = sizeDp(options)
+    val w = wDp * density
+    val h = hDp * density
+    val s = Math.min(w / AthleteRenderer.DESIGN_W, h / AthleteRenderer.DESIGN_H)
+    return Pair(Math.round((w - AthleteRenderer.DESIGN_W * s) / 2f), Math.round((h - AthleteRenderer.DESIGN_H * s) / 2f))
+  }
+
   /** The launcher's portrait size for this widget, in px, capped. */
   private fun sizePx(ctx: Context, options: Bundle?): Pair<Int, Int> {
     val density = ctx.resources.displayMetrics.density
-    var wDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
-    var hDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-    if (wDp <= 0 || hDp <= 0) {
-      wDp = FALLBACK_W_DP
-      hDp = FALLBACK_H_DP
-    }
+    val (wDp, hDp) = sizeDp(options)
     var w = Math.round(wDp * density)
     var h = Math.round(hDp * density)
     val px = w.toLong() * h.toLong()

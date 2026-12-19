@@ -15,7 +15,9 @@
     android:scaleType="fitCenter"
     android:importantForAccessibility="yes" />
 
+  <!-- Padded at draw time by the drawing's letterbox margins (AthleteWidget.update). -->
   <LinearLayout
+    android:id="@+id/athlete_zones"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
