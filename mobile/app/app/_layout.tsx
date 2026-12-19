@@ -26,6 +26,8 @@ import { BottomNav } from '../../components/BottomNav';
 import { SessionPill } from '../../components/SessionPill';
 import { PartnerInbox } from '../../components/PartnerInbox';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
+import { MedicalDisclaimerModal } from '../../components/MedicalDisclaimerModal';
+import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 import { AuroraBackground } from '../../components/pulse/AuroraBackground';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { useTheme } from '../../lib/theme';
@@ -44,6 +46,10 @@ export default function AppShellLayout() {
   const pendingDeletionRestore = useAppStore((s) => s.pendingDeletionRestore);
   const onboardingCompleted = useOnboardingStore((s) => s.completed);
   const pathname = usePathname();
+  // Medical disclaimer gate (PWA Layout U-01 parity): shown until acknowledged; the
+  // flag lives in the synced settings store, so accepting on any device counts.
+  const acceptedDisclaimer = useSettingsStore((s) => s.acceptedDisclaimer);
+  const acceptDisclaimer = useSettingsStore((s) => s.acceptDisclaimer);
   const { colors } = useTheme();
   const [hydrating, setHydrating] = useState<boolean>(
     () => !onboardingCompleted && !isSkipAuth && (isAuthenticated || readAuthFromStorage()),
@@ -113,6 +119,7 @@ export default function AppShellLayout() {
         {!inSession && <SessionPill />}
         {!inSession && <BottomNav />}
         {!inSession && isEnabled('partner_sync_v1') && <PartnerInbox />}
+        <MedicalDisclaimerModal open={!acceptedDisclaimer} onAcknowledge={acceptDisclaimer} />
       </SafeAreaView>
     </View>
   );
