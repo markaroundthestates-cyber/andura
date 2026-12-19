@@ -16,7 +16,7 @@ import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
-import { markTombstone } from '../../util/tombstones.js';
+import { markTombstones } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
@@ -388,7 +388,8 @@ export function purgeDeletedSessionLogs(
       // Tombstone every removed row (Codex audit 12-15, sync #7): when the session's
       // cloud push landed but the flat one did not, the summary was gone everywhere and
       // the cloud's `logs` brought the rows back — the engine learned a deleted workout.
-      for (const l of logs) if (setTimestamps.has(l.ts) || l.session === ts) markTombstone(l.ts, 'logs');
+      // One tombstone write for the whole session (was one per removed row).
+      markTombstones(logs.filter((l) => setTimestamps.has(l.ts) || l.session === ts).map((l) => l.ts), 'logs');
       DB.set('logs', surviving);
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
