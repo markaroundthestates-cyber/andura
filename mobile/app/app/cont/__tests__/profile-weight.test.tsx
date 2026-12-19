@@ -30,4 +30,15 @@ describe('SettingsProfile weight', () => {
     fireEvent.press(screen.getByTestId('settings-profile-save'));
     expect(useProgresStore.getState().weightLog).toEqual([{ kg: 95, date: today, ts: 1 }]);
   });
+
+  it('a weigh-in imported while the form is open is not overwritten by the one it opened with', () => {
+    render(<SettingsProfile />);
+    act(() => useProgresStore.setState({ weightLog: [{ kg: 93.8, date: '2026-01-05', ts: 2 }] }));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useProgresStore.getState().weightLog).toEqual([{ kg: 93.8, date: '2026-01-05', ts: 2 }]);
+    // A real edit is still logged.
+    fireEvent.changeText(screen.getByTestId('profile-weight-input'), '92');
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useProgresStore.getState().weightLog.find((e) => e.date === today)?.kg).toBe(92);
+  });
 });

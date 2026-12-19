@@ -12,7 +12,7 @@
 // Toast: web `toast.show` from src/react/lib/toast (pure module store, RN-safe).
 // DB.get/set route through kv (W1b native-safe). Back nav via the RN nav shim.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Check } from 'lucide-react-native';
@@ -67,6 +67,9 @@ export default function SettingsProfile() {
     ...data,
     weight: getCurrentWeightKg() ?? data.weight,
   }));
+  // The weight the form opened with: an import or a sync can change the log meanwhile, and
+  // an untouched field is not a weigh-in.
+  const shownWeight = useRef(draft.weight);
   const [saved, setSaved] = useState(false);
 
   const [waist, setWaist] = useState(lastBody?.waistCm != null ? String(lastBody.waistCm) : '');
@@ -228,9 +231,10 @@ export default function SettingsProfile() {
           // Best-effort re-seed.
         });
     }
-    if (draft.weight !== null && draft.weight !== priorWeight) {
+    if (draft.weight !== null && draft.weight !== priorWeight && draft.weight !== shownWeight.current) {
       addWeightEntry({ kg: draft.weight, date: todayIso() });
       scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
+      shownWeight.current = draft.weight;
       scheduleAthleteWidgetRefresh();
     }
     const entry: {
