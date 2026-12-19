@@ -22,11 +22,24 @@ jest.mock('../../../src/react/lib/engineWrappers', () => {
     getNutritionTargetsToday: async () => ({ kcalTarget: 1788, proteinTargetG: 160 }),
   };
 });
+const mockSetSnapshot = jest.fn(async (_json: string) => {});
+jest.mock('../../modules/athlete-widget', () => ({
+  athleteWidgetAvailable: () => true,
+  setAthleteWidgetSnapshot: (json: string) => mockSetSnapshot(json),
+  clearAthleteWidget: async () => {},
+  getAthleteWidgetSnapshot: () => null,
+}));
 jest.mock('../../../src/react/lib/displayTargetGuard', () => ({ guardDisplayTarget: (k: number) => ({ kcal: k }) }));
 jest.mock('../../../src/react/lib/userTdee', () => ({ readUserMaintenanceTDEE: () => 2300 }));
 jest.mock('../../../src/react/lib/nutritionObservations', () => ({ readBayesianNutritionContext: () => ({}) }));
 
-import { buildAthleteWidgetSnapshot } from '../athleteWidget';
+import {
+  buildAthleteWidgetSnapshot,
+  refreshAthleteWidget,
+  refreshAthleteWidgetLight,
+  markAthleteWidgetActive,
+  resetAthleteWidget,
+} from '../athleteWidget';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
@@ -99,5 +112,34 @@ describe('buildAthleteWidgetSnapshot', () => {
     useWorkoutStore.setState({ sessionStart: Date.now() - 60_000 } as never);
     const s = await buildAthleteWidgetSnapshot();
     expect(s?.workout).toMatchObject({ state: 'active', title: 'Push' });
+  });
+});
+
+describe('handing the snapshot to the widget', () => {
+  beforeEach(async () => {
+    await resetAthleteWidget();
+    mockSetSnapshot.mockClear();
+  });
+
+  it('an account that signed out while the snapshot was being built is never written back', async () => {
+    let release: (v: unknown) => void = () => {};
+    mockGetTodayWorkout.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    const pending = refreshAthleteWidget();
+    await Promise.resolve();
+    mockAuth.uid = null; // sign-out lands mid-build
+    release(mockPlan);
+    await pending;
+    expect(mockSetSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('after a session start, the next sync patch rebuilds in full (a pause/discard leaves no stale "In session")', async () => {
+    await refreshAthleteWidget();
+    expect(mockSetSnapshot).toHaveBeenCalledTimes(1);
+    markAthleteWidgetActive();
+    mockGetTodayWorkout.mockClear();
+    await refreshAthleteWidgetLight();
+    expect(mockGetTodayWorkout).toHaveBeenCalled();
+    const last = JSON.parse(mockSetSnapshot.mock.calls[mockSetSnapshot.mock.calls.length - 1]![0]);
+    expect(last.workout.state).toBe('planned');
   });
 });

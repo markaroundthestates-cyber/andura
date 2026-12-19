@@ -54,6 +54,8 @@ const REFRESH_DEBOUNCE_MS = 3000;
 let _last: AthleteWidgetSnapshot | null = null;
 let _lastJson: string | null = null;
 let _timer: ReturnType<typeof setTimeout> | null = null;
+// The pending timer rebuilds everything (vs. the light patch after a sync).
+let _timerFull = false;
 let _inFlight: Promise<void> | null = null;
 let _again = false;
 let _listening = false;
@@ -187,6 +189,8 @@ export async function buildAthleteWidgetSnapshot(): Promise<AthleteWidgetSnapsho
 }
 
 async function write(snap: AthleteWidgetSnapshot): Promise<void> {
+  // Built for an account that has since signed out (or switched): never hand it over.
+  if (getAuthState()?.uid !== snap.uid) return;
   const json = JSON.stringify(snap);
   loadLast();
   if (json === _lastJson) return; // unchanged: no write, no redraw
@@ -222,6 +226,7 @@ export async function refreshAthleteWidget(): Promise<void> {
 export function scheduleAthleteWidgetRefresh(delayMs: number = REFRESH_DEBOUNCE_MS): void {
   if (!athleteWidgetAvailable()) return;
   if (_timer) clearTimeout(_timer);
+  _timerFull = true;
   _timer = setTimeout(() => { _timer = null; void refreshAthleteWidget(); }, delayMs);
 }
 
@@ -236,6 +241,9 @@ export function athleteWidgetStale(): boolean {
 /** A session just started: flip the workout block without re-planning. */
 export function markAthleteWidgetActive(): void {
   loadLast();
+  // The next light patch must not trust the pre-session signature (a pause or a
+  // discard puts sessionStart back to null): rebuild in full instead.
+  _sessionsSig = null;
   if (!_last || !athleteWidgetAvailable()) { scheduleAthleteWidgetRefresh(); return; }
   if (_last.workout.state === 'active') return;
   const { title } = _last.workout;
@@ -277,7 +285,9 @@ export function installAthleteWidget(): void {
   _listening = true;
   const w = globalThis as unknown as { addEventListener?: (type: string, fn: () => void) => void };
   w.addEventListener?.('andura:synced', () => {
+    if (_timer && _timerFull) return; // a full rebuild is already due: it covers the sync
     if (_timer) clearTimeout(_timer);
+    _timerFull = false;
     _timer = setTimeout(() => { _timer = null; void refreshAthleteWidgetLight(); }, REFRESH_DEBOUNCE_MS);
   });
   w.addEventListener?.('andura:signedout', () => { void resetAthleteWidget(); });
