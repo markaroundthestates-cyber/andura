@@ -18,12 +18,14 @@ export default function ConfidentialitateTermeni(): React.JSX.Element {
   return (
     <View testID="cont-confidentialitate-termeni" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
-        title={t('cont.rows.confidentialitateTermeni')}
+        title={t('cont.hubs.confidentialitateTermeni.title')}
         onBack={() => goto('cont')}
         testIdBack="confidentialitate-termeni-back"
       />
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
         <View
+          accessibilityRole="tablist"
+          accessibilityLabel={t('cont.hubs.confidentialitateTermeni.segAria')}
           style={{
             flexDirection: 'row',
             gap: 4,
@@ -35,8 +37,8 @@ export default function ConfidentialitateTermeni(): React.JSX.Element {
           }}
         >
           {([
-            { id: 'privacy' as const, label: t('settings.privacy.title') },
-            { id: 'terms' as const, label: t('settings.terms.title') },
+            { id: 'privacy' as const, label: t('cont.hubs.confidentialitateTermeni.segConfidentialitate') },
+            { id: 'terms' as const, label: t('cont.hubs.confidentialitateTermeni.segTermeni') },
           ]).map((seg) => {
             const active = tab === seg.id;
             return (

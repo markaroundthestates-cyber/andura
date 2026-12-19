@@ -7,16 +7,19 @@ import { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { Sparkles, Gift } from 'lucide-react-native';
 import { t } from '../../../../src/i18n/index.js';
+import { isBetaNotified, recordBetaNotifyInterest } from '../../../../src/react/lib/betaNotify';
 import { SubHeader } from '../../../components/SubHeader';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
 import { dark, status } from '../../../lib/tokens';
 
 export default function SettingsSubscription() {
-  const [notified, setNotified] = useState(false);
+  // PWA: start from the persisted flag (done-state survives a restart) and record
+  // the interest to RTDB (betaNotify — best-effort, never throws).
+  const [notified, setNotified] = useState(() => isBetaNotified());
 
   return (
-    <View testID="settings-subscription" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-subscription" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('settings.subscription.title')}
         onBack={() => goto('cont')}
@@ -61,7 +64,10 @@ export default function SettingsSubscription() {
           testID="subscription-notify-cta"
           accessibilityRole="button"
           disabled={notified}
-          onPress={() => setNotified(true)}
+          onPress={() => {
+            setNotified(true);
+            void recordBetaNotifyInterest();
+          }}
         >
           <Text
             style={{

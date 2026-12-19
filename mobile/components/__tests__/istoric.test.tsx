@@ -29,6 +29,7 @@ import { computeBuckets } from '../Istoric/RatingsStrip90Day';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { DB } from '../../../src/db.js';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
+import { t } from '../../../src/i18n/index.js';
 
 const DAY = 86_400_000;
 
@@ -77,7 +78,7 @@ describe('Istoric landing (RN)', () => {
     expect(screen.getByTestId('stats-total')).toHaveTextContent('0');
   });
 
-  it('renders the session list + drills to the original index on tap', () => {
+  it('renders the session list + drills to the session ts on tap (PWA route key)', () => {
     const ts = Date.now() - 2 * DAY;
     act(() => {
       useWorkoutStore.setState({ sessionsHistory: [seededSession(ts)], streak: 3 });
@@ -94,8 +95,8 @@ describe('Istoric landing (RN)', () => {
     fireEvent.press(row);
     expect(push).not.toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('istoric-session-0-details'));
-    // sorted[0] === sessionsHistory[0] → originalIdx 0.
-    expect(push).toHaveBeenCalledWith('/app/istoric/0');
+    // Detail route keyed by session ts, as on the PWA.
+    expect(push).toHaveBeenCalledWith(`/app/istoric/${ts}`);
   });
 
   it('opens and closes record details in the Records tab', () => {
@@ -234,5 +235,60 @@ describe('IstoricDetail (RN)', () => {
 
     expect(replace).toHaveBeenCalledWith('/app/istoric');
     expect(useWorkoutStore.getState().sessionsHistory).toHaveLength(0);
+  });
+});
+
+describe('Istoric parity (RN)', () => {
+  it('records tab shows the PWA empty state with no PRs', () => {
+    DB.set('pr-records', []);
+    render(<Istoric />);
+    fireEvent.press(screen.getByTestId('istoric-tab-records'));
+    expect(screen.getByTestId('istoric-records-empty')).toBeTruthy();
+  });
+
+  it('detail shows seconds for a timed set, no 1RM, no edit, and the metric summary', () => {
+    const ts = Date.now() - DAY;
+    act(() => {
+      useWorkoutStore.setState({
+        sessionsHistory: [
+          {
+            title: 'Core',
+            meta: '1 exercitiu',
+            ts,
+            exercises: [
+              {
+                exerciseId: 'plank',
+                exerciseName: 'Plank',
+                peakOneRM: 0,
+                totalVolume: 0,
+                sets: [
+                  { kg: 0, reps: 0, durationSec: 60, rating: 'potrivit', timestamp: ts },
+                  { kg: 0, reps: 0, durationSec: 45, rating: 'greu', timestamp: ts },
+                ],
+              },
+            ],
+          },
+        ] as never,
+      });
+    });
+    mockSearchParams = { sessionId: String(ts) };
+    render(<IstoricDetail />);
+    expect(screen.getByText('60 s')).toBeTruthy();
+    expect(screen.queryByTestId('detail-ex-1rm')).toBeNull();
+    expect(screen.queryByTestId('detail-set-fix-plank-0')).toBeNull();
+    expect(screen.getByTestId('detail-ex-volume').props.children).toContain('60');
+  });
+
+  it('detail labels a reps PR by type and shows the training partner', () => {
+    const ts = Date.now() - DAY;
+    const s = seededSession(ts);
+    (s.exercises[0]!.sets[0] as Record<string, unknown>).prType = 'reps';
+    act(() => {
+      useWorkoutStore.setState({ sessionsHistory: [{ ...s, fromPartner: 'Alex' }] as never });
+    });
+    mockSearchParams = { sessionId: String(ts) };
+    render(<IstoricDetail />);
+    expect(screen.getByTestId('istoric-detail-from-partner')).toBeTruthy();
+    expect(screen.getByText(new RegExp(t('istoric.detail.prBadge.reps')))).toBeTruthy();
   });
 });

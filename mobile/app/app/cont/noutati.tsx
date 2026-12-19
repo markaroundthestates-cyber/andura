@@ -69,6 +69,25 @@ export default function Noutati(): React.JSX.Element {
           {t('announcements.intro')}
         </Text>
 
+        {/* LOADING — skeleton cards, only while nothing cached is shown (PWA). */}
+        {state === 'loading' && list.length === 0 && (
+          <View
+            testID="announcements-loading"
+            accessibilityLabel={t('announcements.loading')}
+            accessibilityState={{ busy: true }}
+            style={{ gap: 12 }}
+          >
+            {[0, 1, 2].map((i) => (
+              <PulseCard key={i} style={{ padding: 16 }}>
+                <View style={{ height: 12, width: 80, borderRadius: 4, backgroundColor: colors.line, marginBottom: 12 }} />
+                <View style={{ height: 16, width: '75%', borderRadius: 4, backgroundColor: colors.line, marginBottom: 8 }} />
+                <View style={{ height: 12, width: '100%', borderRadius: 4, backgroundColor: colors.line, marginBottom: 6 }} />
+                <View style={{ height: 12, width: '83%', borderRadius: 4, backgroundColor: colors.line }} />
+              </PulseCard>
+            ))}
+          </View>
+        )}
+
         {showError && (
           <PulseCard testID="announcements-error" style={{ padding: 16, flexDirection: 'row', gap: 12 }}>
             <WifiOff size={20} color={colors.ink3} style={{ marginTop: 2 }} />

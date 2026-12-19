@@ -11,6 +11,23 @@ import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { dark, status } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
+import {
+  READINESS_PR,
+  READINESS_HIGH,
+  READINESS_MED,
+  READINESS_LOW,
+} from '../../../src/engine/readiness.js';
+
+// Raw readiness score → the engine's qualitative band key, so the rest card
+// surfaces a label (coachEngine.readiness.labels.*) like the PWA, not a number.
+// Rest context never PRs, so the top band resolves to SOLID.
+function readinessBandKey(score: number): string {
+  if (score >= READINESS_PR) return 'SOLID';
+  if (score >= READINESS_HIGH) return 'NORMAL';
+  if (score >= READINESS_MED) return 'MODERATE';
+  if (score >= READINESS_LOW) return 'LIGHT';
+  return 'REST_RECOVER';
+}
 
 interface Props {
   onLightSession: () => void;
@@ -31,7 +48,13 @@ function composeCoachLine(restReason: CoachRestReason | null | undefined): strin
   const readinessPart =
     readinessScore === null
       ? ''
-      : t('coachRest.readinessSuffix', { score: readinessScore });
+      : (() => {
+          const labelKey = `coachEngine.readiness.labels.${readinessBandKey(readinessScore)}`;
+          const label = t(labelKey);
+          return t('coachRest.readinessSuffix', {
+            label: label && label !== labelKey ? label : '',
+          });
+        })();
   return `${groupsPart}${readinessPart}.`;
 }
 
@@ -44,6 +67,7 @@ export function CoachRestCard({
   const coachLine = composeCoachLine(restReason ?? null);
   return (
     <PulseCard
+      glow="aqua"
       style={{ padding: 18, marginBottom: 10 }}
       accessibilityLabel={t('coachRest.ariaLabel')}
     >

@@ -35,8 +35,20 @@ import { PersonalSection } from '../../../components/cont/PersonalSection';
 import { BodyCompSection } from '../../../components/cont/BodyCompSection';
 import { SkinfoldSection } from '../../../components/cont/SkinfoldSection';
 import { TrainingSection } from '../../../components/cont/TrainingSection';
+import { PreferencesSection } from '../../../components/cont/PreferencesSection';
+import { UserAvatar } from '../../../components/Avatar/UserAvatar';
+import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
+import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
 import { goBack } from '../../../lib/nav';
 import { dark, accent } from '../../../lib/tokens';
+
+// Body measurement sanity bounds (cm) — same as the PWA (founder 2026-06-12:
+// "waist 1000 cm si neck 430 cm si andura ma lasa").
+const BODY_MEASURE_BOUNDS = {
+  neck: { min: 25, max: 60 },
+  waist: { min: 50, max: 200 },
+  hip: { min: 50, max: 200 },
+} as const;
 
 export default function SettingsProfile() {
   const data = useOnboardingStore((s) => s.data);
@@ -46,6 +58,7 @@ export default function SettingsProfile() {
   const addWeightEntry = useProgresStore((s) => s.addWeightEntry);
   const lastBody = latestBodyMeasurements(bodyData);
   const profile = getUserProfileDisplay();
+  const avatarId = useSettingsStore((s) => s.avatarId ?? null);
 
   const [draft, setDraft] = useState<OnboardingData>(data);
   const [saved, setSaved] = useState(false);
@@ -114,6 +127,33 @@ export default function SettingsProfile() {
           : '';
   const bfNavyIncomplete = !bfManual && bfSkinfold == null && bfNavy == null && (!neck || !waist || !draft.height);
 
+  // Live body-measure check (PWA §body-measure-inline): flag absurd / swapped
+  // values while typing; Save stays the hard block below.
+  const measureOutOfRange = (raw: string, lo: number, hi: number): boolean => {
+    if (!raw.trim()) return false;
+    const n = Number(raw);
+    return Number.isFinite(n) && (n < lo || n > hi);
+  };
+  const waistInvalid = measureOutOfRange(waist, BODY_MEASURE_BOUNDS.waist.min, BODY_MEASURE_BOUNDS.waist.max);
+  const neckInvalid = measureOutOfRange(neck, BODY_MEASURE_BOUNDS.neck.min, BODY_MEASURE_BOUNDS.neck.max);
+  const hipInvalid =
+    draft.sex === 'f' && measureOutOfRange(hip, BODY_MEASURE_BOUNDS.hip.min, BODY_MEASURE_BOUNDS.hip.max);
+  const neckN = Number(neck);
+  const waistN = Number(waist);
+  const neckWaistSwapped =
+    !waistInvalid &&
+    !neckInvalid &&
+    neck.trim() !== '' &&
+    waist.trim() !== '' &&
+    Number.isFinite(neckN) &&
+    Number.isFinite(waistN) &&
+    neckN >= waistN;
+  const bodyMeasureError = neckWaistSwapped
+    ? t('settings.profile.bodyMeasureNeckWaist')
+    : waistInvalid || neckInvalid || hipInvalid
+      ? t('settings.profile.bodyMeasureRange')
+      : '';
+
   function update<K extends keyof OnboardingData>(key: K, value: OnboardingData[K]): void {
     setDraft((d) => ({ ...d, [key]: value }));
     setSaved(false);
@@ -135,12 +175,56 @@ export default function SettingsProfile() {
       toast.show({ message: t(heightCheck.messageKey, heightCheck.params), variant: 'warning' });
       return;
     }
+    // Body-composition gate (PWA): block an out-of-range or swapped neck/waist
+    // save instead of storing garbage that feeds an unreliable BF%.
+    const numOrNull = (raw: string): number | null => {
+      if (!raw.trim()) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    };
+    const neckNum = numOrNull(neck);
+    const waistNum = numOrNull(waist);
+    const hipNum = numOrNull(hip);
+    const outOfRange =
+      (neckNum !== null && (neckNum < BODY_MEASURE_BOUNDS.neck.min || neckNum > BODY_MEASURE_BOUNDS.neck.max)) ||
+      (waistNum !== null && (waistNum < BODY_MEASURE_BOUNDS.waist.min || waistNum > BODY_MEASURE_BOUNDS.waist.max)) ||
+      (draft.sex === 'f' && hipNum !== null && (hipNum < BODY_MEASURE_BOUNDS.hip.min || hipNum > BODY_MEASURE_BOUNDS.hip.max));
+    if (outOfRange) {
+      toast.show({ message: t('settings.profile.bodyMeasureRange'), variant: 'warning' });
+      return;
+    }
+    if (neckNum !== null && waistNum !== null && neckNum >= waistNum) {
+      toast.show({ message: t('settings.profile.bodyMeasureNeckWaist'), variant: 'warning' });
+      return;
+    }
     const priorWeight = getCurrentWeightKg();
+    const priorFrequency = data.frequency;
     (Object.keys(draft) as Array<keyof OnboardingData>).forEach((key) => {
+      // §focus-clock (PWA): focusPresetPickedAt is stamped by the focusPreset
+      // setter; writing the stale mount-time draft value back would rewind it.
+      if (key === 'focusPresetPickedAt') return;
       setField(key, draft[key]);
     });
+    // §focus-revert (PWA): advance the onboarding edit clock so the cloud-hydrate
+    // LWW treats THIS edit as newest and never reverts it on the next boot.
+    useOnboardingStore.setState({ completedAt: Date.now() });
+    // §freq-edit-reseed (PWA): a frequency change re-seeds the week calendar,
+    // unless the user personalised it (days differ from the old frequency's seed).
+    if (draft.frequency !== priorFrequency) {
+      void import('../../../../src/react/stores/scheduleStore')
+        .then((m) => {
+          const st = m.useScheduleStore.getState();
+          const seeded = m.defaultWeekForFrequency(priorFrequency);
+          if (st.days.some((d, i) => d !== seeded[i])) return;
+          st.resetWeekly();
+        })
+        .catch(() => {
+          // Best-effort re-seed.
+        });
+    }
     if (draft.weight !== null && draft.weight !== priorWeight) {
       addWeightEntry({ kg: draft.weight, date: todayIso() });
+      scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
     }
     const entry: {
       date: string;
@@ -188,7 +272,7 @@ export default function SettingsProfile() {
   }
 
   return (
-    <View testID="settings-profile" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-profile" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('settings.profile.title')}
         onBack={goBack}
@@ -197,21 +281,8 @@ export default function SettingsProfile() {
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 20 }}>
-          <View
-            testID="settings-profile-initial"
-            style={{ width: 80, height: 80, borderRadius: 40, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
-          >
-            <LinearGradient
-              colors={[accent.volt, accent.aqua]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.onAccent }}>
-                {profile.initial}
-              </Text>
-            </LinearGradient>
-          </View>
+          {/* The chosen avatar (same as the Cont hero), initial fallback — PWA. */}
+          <UserAvatar avatarId={avatarId} initial={profile.initial} size={80} halo testID="settings-profile-initial" />
         </View>
 
         <PersonalSection draft={draft} update={update} />
@@ -232,6 +303,10 @@ export default function SettingsProfile() {
           bfOverride={bfOverride}
           setBfOverride={setBfOverride}
           bfNavyIncomplete={bfNavyIncomplete}
+          waistInvalid={waistInvalid}
+          neckInvalid={neckInvalid}
+          hipInvalid={hipInvalid}
+          bodyMeasureError={bodyMeasureError}
         />
 
         <SkinfoldSection
@@ -251,6 +326,9 @@ export default function SettingsProfile() {
         />
 
         <TrainingSection draft={draft} update={update} />
+
+        {/* Refused movements + equipment profile (PWA PreferencesSection). */}
+        <PreferencesSection draft={draft} update={update} />
 
         <Pressable
           testID="settings-profile-save"

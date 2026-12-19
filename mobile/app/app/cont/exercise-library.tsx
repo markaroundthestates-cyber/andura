@@ -132,7 +132,9 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                         {muscleLabel(g.key)}
                       </Text>
                       <Text className="font-mono" style={{ fontSize: 12, color: colors.ink3 }}>
-                        {g.items.length}
+                        {g.items.length === 1
+                          ? t('exerciseLibrary.exerciseCount_one', { count: g.items.length })
+                          : t('exerciseLibrary.exerciseCount_other', { count: g.items.length })}
                       </Text>
                       <ChevronRight size={18} color={colors.ink3} />
                     </PressScale>
@@ -142,16 +144,19 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
             )}
           </>
         ) : (
-          <View style={{ gap: 10 }}>
+          <View testID={`exercise-library-list-${current.key}`} style={{ gap: 10 }}>
             {current.items.map((item) => {
               const display = toExerciseDisplay(item.engineName);
               const meta = LIBRARY[item.engineName];
               const isOpen = expanded === item.engineName;
               const isExcluded = missingList.includes(item.engineName);
+              const secondary = (meta?.muscle_target_secondary ?? []).map((m) => muscleLabel(m)).join(', ');
               return (
                 <PulseCard key={item.engineName} style={{ padding: 14 }}>
                   <PressScale
+                    testID={`exercise-library-item-${item.engineName}`}
                     accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
                     onPress={() => setExpanded(isOpen ? null : item.engineName)}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
                   >
@@ -172,12 +177,28 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                   </PressScale>
 
                   {isOpen && (
-                    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, gap: 10 }}>
+                    <View
+                      testID={`exercise-library-detail-${item.engineName}`}
+                      style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, gap: 10 }}
+                    >
                       <ExerciseMedia engineName={item.engineName} variant="card" />
-                      <Text style={{ fontSize: 12, color: colors.ink2 }}>
-                        {`${t('exerciseLibrary.detail.equipment')}: ${equipmentLabel(meta?.equipment_type)}`}
-                      </Text>
+                      {/* PWA detail grid: secondary muscles, equipment, tier. */}
+                      <View style={{ gap: 6 }}>
+                        {[
+                          { label: t('exerciseLibrary.detail.secondary'), value: secondary || t('exerciseLibrary.detail.none') },
+                          { label: t('exerciseLibrary.detail.equipment'), value: equipmentLabel(meta?.equipment_type) },
+                          { label: t('exerciseLibrary.detail.tier'), value: t(`exerciseLibrary.tier.${meta?.tier ?? 2}`) },
+                        ].map((row) => (
+                          <View key={row.label} style={{ flexDirection: 'row', gap: 12 }}>
+                            <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 0.6, color: colors.ink3 }}>
+                              {row.label}
+                            </Text>
+                            <Text style={{ flex: 1, fontSize: 12, color: colors.ink2 }}>{row.value}</Text>
+                          </View>
+                        ))}
+                      </View>
                       <PressScale
+                        testID={`exercise-library-cantdo-${item.engineName}`}
                         accessibilityRole="button"
                         onPress={() => {
                           if (isExcluded) {
@@ -206,7 +227,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                           <Ban size={14} color={colors.accent.ember} />
                         )}
                         <Text style={{ fontSize: 13, fontWeight: '600', color: isExcluded ? colors.brick : colors.accent.ember }}>
-                          {t(isExcluded ? 'exerciseLibrary.includeCta' : 'exerciseLibrary.excludeCta')}
+                          {t(isExcluded ? 'exerciseLibrary.detail.canDoAgain' : 'exerciseLibrary.detail.cantDo')}
                         </Text>
                       </PressScale>
                     </View>

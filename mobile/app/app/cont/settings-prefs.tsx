@@ -3,7 +3,7 @@
 // disabled) + week start (L/D) + LIVE language toggle (EN default / RO opt-in)
 // + Advanced drill-downs (reset-coach / redo-onboarding / schimba-faza / check-
 // update). Store wires + i18n setLocale kept verbatim; every testID preserved
-// (unit-*, week-start-*, language-*, advanced-*). Segmented toggles → Pressable
+// (unit-*, language-*, advanced-*; week start dropped — PWA is Monday-only). Segmented toggles → Pressable
 // rows with the Pulse gradient on the active half.
 //
 // FLAGS:
@@ -17,11 +17,26 @@
 //    row stays for parity and gets the expo-updates wire at W-Final.
 
 import { useState } from 'react';
-import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
+import { ScrollView, View, Text, Pressable, TextInput, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, HeartPulse } from 'lucide-react-native';
+import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, HeartPulse, Bug, Monitor, Share2 } from 'lucide-react-native';
+import { Toggle } from '../../../components/Toggle';
+import {
+  debugLog,
+  isDebugEnabled,
+  setDebugEnabled,
+  isCollectEnabled,
+  setCollectEnabled,
+} from '../../../../src/react/lib/debugLog';
+import {
+  getDesktopFeedUrl,
+  enableDesktopFeed,
+  disableDesktopFeed,
+  isFeedMetabolicOn,
+  setFeedMetabolic,
+  getMetabolicDashboardUrl,
+} from '../../../../src/react/lib/desktopFeed';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import type { WeekStart } from '../../../../src/react/stores/settingsStore';
 import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
 import type { MetabolicEventKind } from '../../../../src/engine/metabolic/events';
 import { getCurrentLocale, setLocale, t } from '../../../../src/i18n/index.js';
@@ -43,11 +58,6 @@ function checkForUpdatesAndApply(): void {
 const UNIT_OPTIONS: ReadonlyArray<{ value: 'kg' | 'lb'; labelKey: string }> = [
   { value: 'kg', labelKey: 'settings.prefs.units.kg' },
   { value: 'lb', labelKey: 'settings.prefs.units.lb' },
-];
-
-const WEEK_START_OPTIONS: ReadonlyArray<{ value: WeekStart; labelKey: string }> = [
-  { value: 'L', labelKey: 'settings.prefs.weekStart.monday' },
-  { value: 'D', labelKey: 'settings.prefs.weekStart.sunday' },
 ];
 
 type Locale = 'en' | 'ro';
@@ -129,8 +139,6 @@ function todayLocalIso(): string {
 
 export default function SettingsPrefs() {
   const setUnitSystem = useSettingsStore((s) => s.setUnitSystem);
-  const weekStart = useSettingsStore((s) => s.weekStart);
-  const setWeekStart = useSettingsStore((s) => s.setWeekStart);
 
   // Private Metabolic Events (V2 shadow — synced privately in wv2/nutrition).
   const metabolicEvents = useNutritionStore((s) => s.metabolicEvents ?? []);
@@ -146,6 +154,67 @@ export default function SettingsPrefs() {
   const [locale, setLocaleState] = useState<Locale>(() => getCurrentLocale() as Locale);
   const [hcBusy, setHcBusy] = useState(false);
 
+  // D107 — interaction-log (debug) + behavioral-log collection switches (PWA).
+  // Local-only flags (never cloud-synced); mirrored in state so the toggle flips now.
+  const [debugOn, setDebugOn] = useState<boolean>(() => isDebugEnabled());
+  const [collectOn, setCollectOn] = useState<boolean>(() => isCollectEnabled());
+  // Desktop feed (Crimson) — the URL is non-null exactly when the feed is ON.
+  const [feedUrl, setFeedUrl] = useState<string | null>(() => getDesktopFeedUrl());
+  const [feedBusy, setFeedBusy] = useState(false);
+  const [metabolicOn, setMetabolicOn] = useState<boolean>(() => isFeedMetabolicOn());
+  const [metabolicBusy, setMetabolicBusy] = useState(false);
+
+  async function handleToggleFeed(): Promise<void> {
+    setFeedBusy(true);
+    if (feedUrl !== null) {
+      if (await disableDesktopFeed()) setFeedUrl(null);
+      else toast.show({ message: t('settings.prefs.advanced.desktopFeedDisableFailed'), variant: 'error' });
+    } else {
+      const url = await enableDesktopFeed();
+      setFeedUrl(url);
+      setMetabolicOn(isFeedMetabolicOn());
+      if (url === null) toast.show({ message: t('settings.prefs.advanced.desktopFeedEnableFailed'), variant: 'error' });
+    }
+    setFeedBusy(false);
+  }
+
+  async function handleToggleMetabolic(): Promise<void> {
+    setMetabolicBusy(true);
+    const ok = await setFeedMetabolic(!metabolicOn);
+    setMetabolicOn(isFeedMetabolicOn());
+    if (!ok) toast.show({ message: t('settings.prefs.advanced.desktopFeedMetabolicFailed'), variant: 'error' });
+    setMetabolicBusy(false);
+  }
+
+  // No clipboard module in the APK: the Android share sheet carries "Copy".
+  async function handleCopyFeedUrl(): Promise<void> {
+    if (feedUrl === null) return;
+    try {
+      await Share.share({ message: feedUrl });
+    } catch {
+      toast.show({ message: t('settings.prefs.advanced.desktopFeedCopyFailed'), variant: 'error' });
+    }
+  }
+
+  // PWA downloads the slice as a .json file; native hands the same JSON to the
+  // share sheet (save to Drive / send) — last workout, last 3, or everything.
+  async function handleExportDebugLog(scope: 'last' | 'last3' | 'all'): Promise<void> {
+    try {
+      const events = await debugLog.snapshot();
+      if (events.length === 0) {
+        toast.show({ message: t('settings.prefs.advanced.debugLogEmpty'), variant: 'info' });
+        return;
+      }
+      const json = await debugLog.exportJson(scope);
+      // Android's share intent cannot carry much more than ~0.5 MB of text.
+      if (json.length > 500_000) throw new Error('debug-export-too-large');
+      await Share.share({ message: json, title: `andura-debug-${scope === 'all' ? 'full' : scope}.json` });
+      toast.show({ message: t('settings.prefs.advanced.debugLogDownloaded'), variant: 'success' });
+    } catch {
+      toast.show({ message: t('settings.prefs.advanced.debugLogDownloadFailed'), variant: 'error' });
+    }
+  }
+
   async function handleHealthConnectSync(): Promise<void> {
     if (hcBusy) return;
     setHcBusy(true);
@@ -154,15 +223,15 @@ export default function SettingsPrefs() {
     if (res.ok) {
       const msg =
         res.addedWeight > 0 || res.addedKcal > 0
-          ? `Health Connect: +${res.addedWeight} kg, +${res.addedKcal} kcal`
-          : 'Health Connect: up to date';
+          ? t('settings.prefs.advanced.healthConnectAdded', { kg: res.addedWeight, kcal: res.addedKcal })
+          : t('settings.prefs.advanced.healthConnectUpToDate');
       toast.show({ message: msg, variant: 'success' });
     } else if (res.reason === 'denied') {
-      toast.show({ message: 'Health Connect permissions not granted', variant: 'info' });
+      toast.show({ message: t('settings.prefs.advanced.healthConnectDenied'), variant: 'info' });
     } else if (res.reason === 'unavailable') {
-      toast.show({ message: 'Health Connect is not available on this device', variant: 'error' });
+      toast.show({ message: t('settings.prefs.advanced.healthConnectUnavailable'), variant: 'error' });
     } else if (res.reason === 'error') {
-      toast.show({ message: 'Health Connect sync failed', variant: 'error' });
+      toast.show({ message: t('settings.prefs.advanced.healthConnectFailed'), variant: 'error' });
     }
   }
   function handleLocaleChange(next: Locale): void {
@@ -184,7 +253,7 @@ export default function SettingsPrefs() {
   ];
 
   return (
-    <View testID="settings-prefs" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="settings-prefs" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.prefs.title')} onBack={goBack} testIdBack="settings-prefs-back" />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
@@ -208,22 +277,10 @@ export default function SettingsPrefs() {
         </View>
         <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 8, marginBottom: 16 }}>{t('settings.prefs.units.note')}</Text>
 
-        {/* WEEK START */}
-        <Heading>{t('settings.prefs.weekStart.heading')}</Heading>
-        <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: SURFACE_2, marginBottom: 16 }}>
-          {WEEK_START_OPTIONS.map((opt) => (
-            <Segment
-              key={opt.value}
-              testID={`week-start-${opt.value}`}
-              label={t(opt.labelKey)}
-              selected={weekStart === opt.value}
-              onPress={() => setWeekStart(opt.value)}
-            />
-          ))}
-        </View>
+        {/* WEEK START — removed: the PWA is Monday-only (calendar, meso weeks). */}
 
         {/* LANGUAGE */}
-        <Heading>{`${t('settings.prefs.language.heading')} / Language`}</Heading>
+        <Heading>{t('settings.prefs.language.bilingualHeading')}</Heading>
         <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: SURFACE_2, marginBottom: 16 }}>
           {LANGUAGE_OPTIONS.map((opt) => (
             <Segment
@@ -268,9 +325,9 @@ export default function SettingsPrefs() {
           >
             <HeartPulse size={20} color={dark.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>Health Connect</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.healthConnect')}</Text>
               <Text style={{ fontSize: 12, color: dark.ink2 }}>
-                {hcBusy ? 'Syncing weight & calories...' : 'Sync weight & calories directly on Android'}
+                {hcBusy ? t('settings.prefs.advanced.healthConnectSyncing') : t('settings.prefs.advanced.healthConnectDesc')}
               </Text>
             </View>
             <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
@@ -288,6 +345,92 @@ export default function SettingsPrefs() {
             </View>
             <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
           </Pressable>
+
+          {/* D107 — debug interaction-log + collection switches (PWA). */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+            <Bug size={20} color={dark.ink} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.debugLog')}</Text>
+              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.debugLogDesc')}</Text>
+            </View>
+            <Toggle
+              checked={debugOn}
+              onToggle={() => {
+                setDebugEnabled(!debugOn);
+                setDebugOn(!debugOn);
+              }}
+              ariaLabel={t('settings.prefs.advanced.debugLog')}
+              testId="advanced-debug-toggle"
+            />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+            <DownloadCloud size={20} color={dark.ink} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.collect')}</Text>
+              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.collectDesc')}</Text>
+            </View>
+            <Toggle
+              checked={collectOn}
+              onToggle={() => {
+                setCollectEnabled(!collectOn);
+                setCollectOn(!collectOn);
+              }}
+              ariaLabel={t('settings.prefs.advanced.collect')}
+              testId="advanced-collect-toggle"
+            />
+          </View>
+
+          {/* Desktop feed (Crimson) — opt-in; ON shows the feed URL + share/copy. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+            <Monitor size={20} color={dark.ink} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.desktopFeed')}</Text>
+              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedDesc')}</Text>
+            </View>
+            <Toggle
+              checked={feedUrl !== null}
+              disabled={feedBusy}
+              onToggle={() => void handleToggleFeed()}
+              ariaLabel={t('settings.prefs.advanced.desktopFeed')}
+              testId="advanced-desktop-feed-toggle"
+            />
+          </View>
+          {feedUrl !== null && (
+            <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+              <Text selectable testID="advanced-desktop-feed-url" className="font-mono" style={{ fontSize: 12, color: dark.ink2 }}>
+                {feedUrl}
+              </Text>
+              <Pressable
+                testID="advanced-desktop-feed-copy"
+                accessibilityRole="button"
+                onPress={() => void handleCopyFeedUrl()}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: dark.line, borderRadius: 8, paddingVertical: 8 }}
+              >
+                <Share2 size={16} color={dark.ink2} />
+                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedCopy')}</Text>
+              </Pressable>
+            </View>
+          )}
+          {feedUrl !== null && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.desktopFeedMetabolic')}</Text>
+                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedMetabolicDesc')}</Text>
+                {metabolicOn && (
+                  <Text selectable testID="advanced-desktop-feed-metabolic-url" className="font-mono" style={{ fontSize: 12, color: dark.ink2, marginTop: 4 }}>
+                    {getMetabolicDashboardUrl()}
+                  </Text>
+                )}
+              </View>
+              <Toggle
+                checked={metabolicOn}
+                disabled={metabolicBusy}
+                onToggle={() => void handleToggleMetabolic()}
+                ariaLabel={t('settings.prefs.advanced.desktopFeedMetabolic')}
+                testId="advanced-desktop-feed-metabolic-toggle"
+              />
+          </View>
+          )}
 
           {/* Private Metabolic Events — synced privately in wv2/nutrition, never published to public feed. */}
           <View testID="advanced-metabolic-events" style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
@@ -403,6 +546,25 @@ export default function SettingsPrefs() {
                 ))}
               </View>
             )}
+          </View>
+          {/* Debug log exports — last workout, last 3, full (PWA). */}
+          <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: dark.line }}>
+            {([
+              { scope: 'last' as const, testID: 'advanced-debug-copy', key: 'settings.prefs.advanced.debugLogDownloadLast' },
+              { scope: 'last3' as const, testID: 'advanced-debug-copy-last3', key: 'settings.prefs.advanced.debugLogCopyLast3' },
+              { scope: 'all' as const, testID: 'advanced-debug-copy-all', key: 'settings.prefs.advanced.debugLogCopyAll' },
+            ]).map((b) => (
+              <Pressable
+                key={b.scope}
+                testID={b.testID}
+                accessibilityRole="button"
+                onPress={() => void handleExportDebugLog(b.scope)}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: dark.line, borderRadius: 8, paddingVertical: 8 }}
+              >
+                <Share2 size={16} color={dark.ink2} />
+                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t(b.key)}</Text>
+              </Pressable>
+            ))}
           </View>
         </View>
       </ScrollView>

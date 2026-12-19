@@ -29,6 +29,9 @@ import {
   AEROBIC_CLASS_TYPES,
   AEROBIC_MINUTES_MIN,
   AEROBIC_MINUTES_MAX,
+  aerobicTodayIso,
+  aerobicMinDateIso,
+  clampAerobicDateIso,
   type AerobicClassType,
   type SubjectiveReadiness,
 } from '../../../src/react/stores/aerobicStore';
@@ -40,6 +43,74 @@ import { t } from '../../../src/i18n/index.js';
 function todayIso(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Class DATE — backward / retroactive logging (PWA ClassDatePicker). RN has no
+// date input: a YYYY-MM-DD field clamped on commit to [today-30d, today] by the
+// same store helper (the future is blocked).
+export function ClassDatePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (dateISO: string) => void;
+}): React.JSX.Element {
+  const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const today = aerobicTodayIso();
+  const isBackdated = value < today;
+  const commit = (): void => {
+    const next = clampAerobicDateIso(draft.trim());
+    setDraft(next);
+    setFocused(false);
+    onChange(next);
+  };
+  return (
+    <View testID="aerobic-date-field">
+      <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 16, marginBottom: 4 }}>
+        {t('antrenor.aerobic.dateLabel')}
+      </Text>
+      <TextInput
+        testID="aerobic-date-input"
+        accessibilityLabel={t('antrenor.aerobic.dateAriaLabel')}
+        accessibilityHint={`${aerobicMinDateIso()} - ${today}`}
+        value={focused ? draft : value}
+        onFocus={() => {
+          setDraft(value);
+          setFocused(true);
+        }}
+        onChangeText={setDraft}
+        onBlur={commit}
+        onSubmitEditing={commit}
+        keyboardType="numbers-and-punctuation"
+        placeholder="YYYY-MM-DD"
+        placeholderTextColor={dark.ink3}
+        style={{
+          width: 176,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: dark.lineStrong,
+          backgroundColor: dark.paper,
+          color: dark.ink,
+          fontFamily: 'SpaceMono',
+          fontSize: 16,
+        }}
+      />
+      <Text
+        testID="aerobic-date-hint"
+        style={{
+          fontSize: 12,
+          marginTop: 4,
+          color: isBackdated ? dark.aquaInk : dark.ink3,
+          fontWeight: isBackdated ? '600' : '400',
+        }}
+      >
+        {isBackdated ? t('antrenor.aerobic.dateBackdatedHint') : t('antrenor.aerobic.dateTodayHint')}
+      </Text>
+    </View>
+  );
 }
 
 const SUBJECTIVE_OPTIONS: ReadonlyArray<{ value: SubjectiveReadiness; labelKey: string }> = [
@@ -56,6 +127,8 @@ export function AerobicCoach(): React.JSX.Element {
   const frequency = useOnboardingStore((s) => s.data.frequency);
 
   const [loggerOpen, setLoggerOpen] = useState(false);
+  // Backward logging: the logger + the day's class list follow the picked date.
+  const [selectedDate, setSelectedDate] = useState<string>(dateISO);
 
   const classesThisWeek = countClassesThisWeek(sessions, new Date());
   const weeklyTarget = frequency != null ? Number(frequency) : null;
@@ -113,11 +186,15 @@ export function AerobicCoach(): React.JSX.Element {
 
       {/* Log a class CTA + inline logger. */}
       {loggerOpen ? (
-        <ClassLogger dateISO={dateISO} onDone={() => setLoggerOpen(false)} />
+        <ClassLogger dateISO={selectedDate} onDateChange={setSelectedDate} onDone={() => setLoggerOpen(false)} />
       ) : (
         <PressScale
           testID="aerobic-log-cta"
-          onPress={() => setLoggerOpen(true)}
+          onPress={() => {
+            // Re-default to today each open — no stale backdate carry-over (PWA).
+            setSelectedDate(todayIso());
+            setLoggerOpen(true);
+          }}
           style={{
             marginBottom: 16,
             backgroundColor: dark.brick,
@@ -137,7 +214,7 @@ export function AerobicCoach(): React.JSX.Element {
       )}
 
       {/* Today's logged classes — per-entry delete. */}
-      <TodayClassList dateISO={dateISO} />
+      <TodayClassList dateISO={selectedDate} />
 
       {/* Simplified SUBJECTIVE readiness — pure self-report, NO engine. */}
       <PulseCard tight testID="aerobic-readiness" style={{ padding: 16, marginBottom: 16 }}>
@@ -280,7 +357,16 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
  * memory). kcal computed live. Double-log-per-day guard. Exported for reuse by
  * BothModeAerobicCard ('both' mode shares the same logger).
  */
-export function ClassLogger({ dateISO, onDone }: { dateISO: string; onDone: () => void }): React.JSX.Element {
+export function ClassLogger({
+  dateISO,
+  onDateChange,
+  onDone,
+}: {
+  dateISO: string;
+  /** Backward-logging date picker hook — omit to hide the picker (fixed date). */
+  onDateChange?: (dateISO: string) => void;
+  onDone: () => void;
+}): React.JSX.Element {
   const lastDuration = useAerobicStore((s) => s.lastDuration);
   const logClass = useAerobicStore((s) => s.logClass);
   const sessions = useAerobicStore((s) => s.sessions);
@@ -314,6 +400,16 @@ export function ClassLogger({ dateISO, onDone }: { dateISO: string; onDone: () =
   return (
     <PulseCard tight testID="aerobic-logger" style={{ padding: 16, marginBottom: 16 }}>
       <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</Kicker>
+
+      {onDateChange && (
+        <ClassDatePicker
+          value={dateISO}
+          onChange={(next) => {
+            setConfirmAnother(false);
+            onDateChange(next);
+          }}
+        />
+      )}
 
       {/* Class type picker. */}
       <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 12, marginBottom: 8 }}>

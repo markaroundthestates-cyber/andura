@@ -124,7 +124,7 @@ export default function RestoreAccount() {
   }
 
   return (
-    <View testID="restore-account" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="restore-account" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
         title={t('confirm.restoreAccount.title')}
         onBack={handleBack}

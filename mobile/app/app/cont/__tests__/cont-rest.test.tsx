@@ -87,13 +87,29 @@ describe('W6b Cont rest — content screens', () => {
     expect(screen.getByTestId('support-feedback-mailto')).toBeTruthy();
   });
 
-  it('SettingsExport renders + export trigger reports success', async () => {
+  it('SettingsExport renders + export hands the JSON to the share sheet and reports success', async () => {
+    const { Share } = require('react-native');
+    const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     render(<SettingsExport />);
     expect(screen.getByTestId('settings-export')).toBeTruthy();
     await act(async () => {
       fireEvent.press(screen.getByTestId('settings-export-trigger'));
     });
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    expect(String((shareSpy.mock.calls[0]?.[0] as { message?: string } | undefined)?.message)).toContain('schemaVersion');
     expect(screen.getByTestId('settings-export-success')).toBeTruthy();
+    shareSpy.mockRestore();
+  });
+
+  it('SettingsExport reports an error (not a fake download) when sharing fails', async () => {
+    const { Share } = require('react-native');
+    const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('binder'));
+    render(<SettingsExport />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('settings-export-trigger'));
+    });
+    expect(screen.queryByTestId('settings-export-success')).toBeNull();
+    shareSpy.mockRestore();
   });
 
   it('SettingsImport renders the trigger (idle phase)', () => {

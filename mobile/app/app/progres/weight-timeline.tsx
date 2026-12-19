@@ -13,6 +13,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import Svg, { Path, Polyline, Circle, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { List, ChevronRight } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
+import { todDate } from '../../../../src/db.js';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -52,7 +53,13 @@ function buildChart(
   padding: number,
 ): { points: ChartPoint[]; polyline: string } {
   if (entries.length === 0) return { points: [], polyline: '' };
-  const ascending = [...entries].sort((a, b) => a.ts - b.ts);
+  // Chronological by entry `date` with `ts` tiebreaker (PWA): a back-dated
+  // weigh-in has the newest ts but an older date, so ts-order inverted the trend.
+  const ascending = [...entries].sort((a, b) => {
+    const dateCmp = (a.date ?? '').localeCompare(b.date ?? '');
+    if (dateCmp !== 0) return dateCmp;
+    return (a.ts ?? 0) - (b.ts ?? 0);
+  });
   const minKg = Math.min(...ascending.map((e) => e.kg));
   const maxKg = Math.max(...ascending.map((e) => e.kg));
   const range = maxKg - minKg || 1;
@@ -76,15 +83,27 @@ export default function WeightTimeline(): React.JSX.Element {
   const { colors } = useTheme();
   const weightLog = useProgresStore((s) => s.weightLog);
   const [range, setRange] = useState<RangeKey>('30');
+  // Measured chart width: Svg width="100%" does not track its parent on Android.
+  const [chartBoxW, setChartBoxW] = useState(0);
 
   const filtered = useMemo(() => {
     const tab = RANGES.find((r) => r.key === range);
     if (!tab || tab.days === null) return weightLog;
-    const cutoff = Date.now() - tab.days * MS_PER_DAY;
-    return weightLog.filter((e) => e.ts >= cutoff);
+    // Cut on entry `date` (local YYYY-MM-DD), not `ts` — PWA parity.
+    const cutoffDate = todDate(new Date(Date.now() - tab.days * MS_PER_DAY));
+    return weightLog.filter((e) => e.date >= cutoffDate);
   }, [weightLog, range]);
 
-  const sortedDesc = useMemo(() => [...filtered].sort((a, b) => b.ts - a.ts), [filtered]);
+  // Newest-first by `date` with `ts` tiebreaker (PWA) → KPI + delta read the latest by date.
+  const sortedDesc = useMemo(
+    () =>
+      [...filtered].sort((a, b) => {
+        const dateCmp = (b.date ?? '').localeCompare(a.date ?? '');
+        if (dateCmp !== 0) return dateCmp;
+        return (b.ts ?? 0) - (a.ts ?? 0);
+      }),
+    [filtered],
+  );
 
   const latest = sortedDesc[0];
   const earliest = sortedDesc[sortedDesc.length - 1];
@@ -206,9 +225,10 @@ export default function WeightTimeline(): React.JSX.Element {
               {t('progres.weightTimeline.chartEmpty')}
             </Text>
           ) : (
+            <View onLayout={(e) => setChartBoxW(Math.round(e.nativeEvent.layout.width))}>
             <Svg
-              width="100%"
-              height={chartH}
+              width={chartBoxW > 0 ? chartBoxW : chartW}
+              height={chartBoxW > 0 ? Math.round((chartBoxW * chartH) / chartW) : chartH}
               viewBox={`0 0 ${chartW} ${chartH}`}
               testID="weight-timeline-chart-svg"
               accessibilityRole="image"
@@ -261,6 +281,7 @@ export default function WeightTimeline(): React.JSX.Element {
                 );
               })}
             </Svg>
+            </View>
           )}
         </Animated.View>
 

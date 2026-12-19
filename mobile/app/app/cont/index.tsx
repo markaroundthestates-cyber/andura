@@ -282,20 +282,35 @@ export default function Cont() {
                     }}
                   >
                     <Icon size={20} color={color} />
+                    {/* PWA: unseen-count badge on the icon chip (gradient pill + count). */}
+                    {row.unseenBadge && unseenAnnouncements > 0 ? (
+                      <LinearGradient
+                        testID="cont-noutati-unseen"
+                        accessibilityLabel={t('announcements.unseenBadge', { count: unseenAnnouncements })}
+                        colors={[colors.brick, accent.aqua]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={{
+                          position: 'absolute',
+                          top: -4,
+                          right: -4,
+                          minWidth: 16,
+                          height: 16,
+                          paddingHorizontal: 4,
+                          borderRadius: 8,
+                          borderWidth: 2,
+                          borderColor: colors.paper,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 9, lineHeight: 11, color: colors.onAccent }}>
+                          {unseenAnnouncements}
+                        </Text>
+                      </LinearGradient>
+                    ) : null}
                   </View>
                   <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Manrope-SemiBold', color }}>{t(row.labelKey)}</Text>
-                  {row.unseenBadge && unseenAnnouncements > 0 ? (
-                    <View
-                      testID="cont-noutati-unseen"
-                      style={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: 4,
-                        backgroundColor: colors.brick,
-                        marginRight: 4,
-                      }}
-                    />
-                  ) : null}
                   <ChevronRight size={20} color={colors.ink3} strokeWidth={1.6} />
                 </PressableScale>
               );

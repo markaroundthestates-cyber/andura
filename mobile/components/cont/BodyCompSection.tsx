@@ -31,6 +31,11 @@ interface BodyCompSectionProps {
   bfOverride: string;
   setBfOverride: (v: string) => void;
   bfNavyIncomplete: boolean;
+  /** Live body-measure flags + message (PWA §body-measure-inline). */
+  waistInvalid?: boolean;
+  neckInvalid?: boolean;
+  hipInvalid?: boolean;
+  bodyMeasureError?: string;
 }
 
 export function BodyCompSection({
@@ -49,6 +54,10 @@ export function BodyCompSection({
   bfOverride,
   setBfOverride,
   bfNavyIncomplete,
+  waistInvalid = false,
+  neckInvalid = false,
+  hipInvalid = false,
+  bodyMeasureError = '',
 }: BodyCompSectionProps) {
   const bfOv = Number(bfOverride);
   const bfOutOfRange = bfManual && bfOverride.trim() !== '' && Number.isFinite(bfOv) && (bfOv < 3 || bfOv > 60);
@@ -58,14 +67,14 @@ export function BodyCompSection({
       <Kicker>{t('settings.profile.sectionBody')}</Kicker>
       <Card style={{ marginTop: 8, marginBottom: 4 }}>
         <LabelRow label={t('settings.profile.waist')}>
-          <NumberField testID="profile-waist-input" decimal value={waist} onChangeText={setWaist} />
+          <NumberField testID="profile-waist-input" decimal value={waist} onChangeText={setWaist} invalid={waistInvalid} />
         </LabelRow>
         <LabelRow label={t('settings.profile.neck')}>
-          <NumberField testID="profile-neck-input" decimal value={neck} onChangeText={setNeck} />
+          <NumberField testID="profile-neck-input" decimal value={neck} onChangeText={setNeck} invalid={neckInvalid} />
         </LabelRow>
         {draft.sex === 'f' && (
           <LabelRow label={t('settings.profile.hip')}>
-            <NumberField testID="profile-hip-input" decimal value={hip} onChangeText={setHip} />
+            <NumberField testID="profile-hip-input" decimal value={hip} onChangeText={setHip} invalid={hipInvalid} />
           </LabelRow>
         )}
         <LabelRow label={t('settings.profile.height')}>
@@ -117,6 +126,11 @@ export function BodyCompSection({
           </View>
         </LabelRow>
       </Card>
+      {bodyMeasureError ? (
+        <Text testID="profile-body-measure-error" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: dark.brick, marginBottom: 4, paddingHorizontal: 4 }}>
+          {bodyMeasureError}
+        </Text>
+      ) : null}
       {bfOutOfRange && (
         <Text testID="profile-bf-range-error" style={{ fontSize: 12, color: dark.brick, marginBottom: 4, paddingHorizontal: 4 }}>
           {t('settings.profile.bfRangeError')}

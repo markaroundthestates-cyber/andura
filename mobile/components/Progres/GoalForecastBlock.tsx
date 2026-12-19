@@ -35,6 +35,8 @@ export function GoalForecastBlock(): React.JSX.Element | null {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const targetWeight = useProgresStore((s) => s.targetObiectiv.weightKg);
   const [decline, setDecline] = useState<ReturnType<typeof getCutStrengthDecline>>(null);
+  // Measured divider width: Svg width="100%" does not track its parent on Android.
+  const [dividerW, setDividerW] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,10 +105,16 @@ export function GoalForecastBlock(): React.JSX.Element | null {
         </View>
       )}
       {hasEta && hasStrength && (
-        <View style={{ marginVertical: 12 }} pointerEvents="none">
-          <Svg height={1} width="100%" viewBox="0 0 300 1" preserveAspectRatio="none">
-            <Line x1="0" y1="0.5" x2="300" y2="0.5" stroke={colors.line} strokeWidth="1" strokeDasharray="4,4" />
-          </Svg>
+        <View
+          style={{ marginVertical: 12, height: 1 }}
+          pointerEvents="none"
+          onLayout={(e) => setDividerW(Math.round(e.nativeEvent.layout.width))}
+        >
+          {dividerW > 0 && (
+            <Svg height={1} width={dividerW}>
+              <Line x1="0" y1="0.5" x2={dividerW} y2="0.5" stroke={colors.line} strokeWidth="1" strokeDasharray="4,4" />
+            </Svg>
+          )}
         </View>
       )}
       {hasStrength && (
