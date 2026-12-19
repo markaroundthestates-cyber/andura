@@ -148,22 +148,27 @@ function _cloudText(v: unknown): string {
 
 // The (mine, cloud) pair each node last pushed for. Seeing the same pair again means the
 // other device keeps a different value for the same record (data from before the stamps):
-// pushing once more would only start the loop again.
-const _answered = new Map<string, string>();
+// pushing every time would only start the loop again. Not never, though: an older client (or a
+// late retry) can put the same cloud state back over a session it had not seen, and that
+// session then stayed on this device only. So the same pair is answered again after a while.
+const ANSWER_AGAIN_MS = 5 * 60_000;
+const _answered = new Map<string, { pair: string; at: number }>();
 // The last pair compared, as plain JSON: an idle pull (every 45 s) skips the costly text above.
 const _compared = new Map<string, string>();
 
 function _cloudBehind(s: SyncedStore, cloud: unknown): boolean {
   const local = s.select(s.store.getState());
   const raw = `${JSON.stringify(local)}|${JSON.stringify(cloud)}`;
-  if (_compared.get(s.node) === raw) return false;
+  const last = _answered.get(s.node);
+  const due = last !== undefined && Math.abs(Date.now() - last.at) >= ANSWER_AGAIN_MS;
+  if (_compared.get(s.node) === raw && !due) return false;
   _compared.set(s.node, raw);
   const mine = _cloudText(local);
   const theirs = _cloudText(cloud);
-  if (mine === theirs) return false;
+  if (mine === theirs) { _answered.delete(s.node); return false; }
   const pair = `${mine}|${theirs}`;
-  if (_answered.get(s.node) === pair) return false;
-  _answered.set(s.node, pair);
+  if (last?.pair === pair && !due) return false;
+  _answered.set(s.node, { pair, at: Date.now() });
   return true;
 }
 

@@ -798,3 +798,20 @@ describe('settings changed while the cloud was out of reach', () => {
     expect(useSettingsStore.getState().theme).toBe('clasic');
   });
 });
+
+it('a session an older client wrote out of the cloud again is sent again, not left on this device only', async () => {
+  seedAuth();
+  const theirs = { workout: { data: { sessionsHistory: [{ title: 'Pull', meta: '', ts: 1000 }] }, updatedAt: 1000 } };
+  useWorkoutStore.setState({ sessionsHistory: [{ title: 'Push', meta: '', ts: 2000 }] as never });
+  startStoreSyncSubscriptions();
+  stubFetch(theirs);
+  await hydrateStoresFromCloud();
+  expect(await flushPendingStorePushes(true)).toBe(true); // ours reached the cloud …
+  await hydrateStoresFromCloud(); // … and the other client put its own state back
+  expect(hasPendingStorePushes()).toBe(false); // no ping-pong
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 6 * 60_000);
+  await hydrateStoresFromCloud();
+  clock.mockRestore();
+  expect(hasPendingStorePushes()).toBe(true);
+});
