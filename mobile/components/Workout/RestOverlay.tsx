@@ -71,7 +71,8 @@ export function RestOverlay({
         borderRadius: 24,
         paddingHorizontal: 18,
         paddingVertical: 20,
-        backgroundColor: isDark ? 'rgba(15, 19, 32, 0.96)' : '#12141f',
+        // Opaque: Android elevation on a translucent fill paints a dark frame.
+        backgroundColor: isDark ? '#0f1320' : '#12141f',
         borderWidth: 1.5,
         borderColor: colors.brick,
         shadowColor: '#000',

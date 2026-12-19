@@ -1,0 +1,188 @@
+// ══ WORKOUT REST / TRANSITION / RELAUNCH — survives backgrounding + app kill ═
+// The rest and the next-exercise reveal live in the persisted workoutStore, so an
+// app killed (or backgrounded) mid-rest must come back on the same timeline as
+// the PWA: the countdown re-derives from the absolute end, an inter-exercise rest
+// that expired while the app was dead still ADVANCES (never re-opens the finished
+// lift for an extra set), a kill inside the transition splash still advances, and
+// a cursor left on a finished lift moves on. The OS rest alert is scheduled on
+// rest start and cancelled on skip.
+
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  usePathname: () => '/app/antrenor/workout',
+  useLocalSearchParams: () => ({}),
+  Redirect: ({ href }: { href: string }) => {
+    const { Text } = require('react-native');
+    return <Text testID="redirect">{href}</Text>;
+  },
+}));
+
+jest.mock('../../../../lib/restNotification', () => ({
+  scheduleRestEndNotification: jest.fn(() => Promise.resolve()),
+  cancelRestEndNotification: jest.fn(() => Promise.resolve()),
+}));
+
+import { router } from 'expo-router';
+import Workout from '../workout';
+import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
+import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
+import { DB } from '../../../../../src/db.js';
+import { scheduleRestEndNotification, cancelRestEndNotification } from '../../../../lib/restNotification';
+
+const EXERCISES = [
+  { id: 'ex-1', name: 'Tractiuni la helcometru', engineName: 'Wide-Grip Lat Pulldown', sets: 1, targetKg: 60, targetReps: 10, restSec: 90 },
+  { id: 'ex-2', name: 'Ramat cu gantera', engineName: 'One-Arm Dumbbell Row', sets: 2, targetKg: 24, targetReps: 10, restSec: 60 },
+];
+const PLAN = {
+  workoutTitle: 'Pull',
+  sessionType: 'PULL',
+  estimatedDuration: 45,
+  exerciseCount: 2,
+  volumeKg: 1200,
+  intensityMod: 'normal',
+  exercises: EXERCISES,
+};
+const SET = { kg: 60, reps: 10, rating: 'potrivit' as const, engineName: 'Wide-Grip Lat Pulldown', exerciseName: 'Tractiuni la helcometru', timestamp: Date.now() - 120_000 };
+
+let planSpy: jest.SpyInstance;
+
+function seedLiveSession(over: Partial<ReturnType<typeof useWorkoutStore.getState>>): number {
+  const start = Date.now() - 20 * 60_000;
+  useWorkoutStore.setState({
+    phase: 'logging',
+    sessionStart: start,
+    pausedSnapshot: null,
+    lastSession: null,
+    exIdx: 0,
+    setIdx: 0,
+    history: {},
+    prHit: false,
+    prData: null,
+    sessionsHistory: [],
+    sessionContext: null,
+    sessionPlanOptions: null,
+    liveSession: null,
+    sessionExercises: { sessionStart: start, list: EXERCISES as never },
+    performedExercises: {},
+    droppedExercises: {},
+    deferredExercises: {},
+    restEndsAt: null,
+    restInitialSec: 0,
+    pendingAdvance: false,
+    liveRec: null,
+    ...over,
+  });
+  return start;
+}
+
+beforeEach(() => {
+  (router.push as jest.Mock).mockClear();
+  (router.replace as jest.Mock).mockClear();
+  (scheduleRestEndNotification as jest.Mock).mockClear();
+  (cancelRestEndNotification as jest.Mock).mockClear();
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'gym' } }));
+  DB.set('logs', []);
+  planSpy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue(PLAN as never);
+});
+
+afterEach(() => {
+  planSpy.mockRestore();
+  jest.useRealTimers();
+});
+
+describe('Workout — rest + transition across remounts / app kill', () => {
+  it('a remount mid-rest keeps the remaining time (does not resolve instantly)', async () => {
+    seedLiveSession({
+      phase: 'rest',
+      history: { 0: [SET] },
+      exIdx: 0,
+      restEndsAt: Date.now() + 60_000,
+      restInitialSec: 90,
+      pendingAdvance: true,
+    });
+    render(<Workout />);
+    await screen.findByTestId('rest-overlay');
+    await act(async () => {});
+    expect(useWorkoutStore.getState().phase).toBe('rest');
+    expect(useWorkoutStore.getState().exIdx).toBe(0);
+  });
+
+  it('an inter-exercise rest that EXPIRED while the app was dead still advances to the next lift', async () => {
+    jest.useFakeTimers();
+    seedLiveSession({
+      phase: 'rest',
+      history: { 0: [SET] },
+      exIdx: 0,
+      restEndsAt: Date.now() - 5_000,
+      restInitialSec: 90,
+      pendingAdvance: true,
+    });
+    render(<Workout />);
+    // First tick resolves the expired rest → reveal → advance.
+    await act(async () => {
+      jest.advanceTimersByTime(1_100);
+    });
+    expect(useWorkoutStore.getState().phase).toBe('transition');
+    await act(async () => {
+      jest.advanceTimersByTime(1_600);
+    });
+    const st = useWorkoutStore.getState();
+    expect(st.exIdx).toBe(1);
+    expect(st.phase).toBe('logging');
+    // The finished lift was not re-opened for an extra set.
+    expect(st.history[0]).toHaveLength(1);
+    expect(screen.getByText('Ramat cu gantera')).toBeTruthy();
+  });
+
+  it('an app killed inside the transition splash still advances on relaunch', async () => {
+    jest.useFakeTimers();
+    seedLiveSession({ phase: 'transition', history: { 0: [SET] }, exIdx: 0 });
+    render(<Workout />);
+    await act(async () => {
+      jest.advanceTimersByTime(1_600);
+    });
+    expect(useWorkoutStore.getState().exIdx).toBe(1);
+    expect(useWorkoutStore.getState().phase).toBe('logging');
+  });
+
+  it('a cursor left on a finished last lift (Back from the rating) goes to post-rpe, no extra set', async () => {
+    seedLiveSession({
+      phase: 'logging',
+      exIdx: 1,
+      history: {
+        0: [SET],
+        1: [
+          { ...SET, kg: 24, engineName: 'One-Arm Dumbbell Row', exerciseName: 'Ramat cu gantera' },
+          { ...SET, kg: 24, engineName: 'One-Arm Dumbbell Row', exerciseName: 'Ramat cu gantera' },
+        ],
+      },
+    });
+    render(<Workout />);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/app/antrenor/post-rpe'));
+  });
+
+  it('logging a set schedules the OS rest alert; skipping the rest cancels it', async () => {
+    seedLiveSession({ phase: 'logging', exIdx: 1, history: { 0: [SET] } });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+
+    expect(useWorkoutStore.getState().phase).toBe('rest');
+    expect(scheduleRestEndNotification).toHaveBeenCalled();
+    const persisted = useWorkoutStore.getState();
+    expect(persisted.restEndsAt).not.toBeNull();
+    expect(persisted.pendingAdvance).toBe(false);
+
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    expect(cancelRestEndNotification).toHaveBeenCalled();
+    expect(useWorkoutStore.getState().phase).toBe('logging');
+    expect(useWorkoutStore.getState().restEndsAt).toBeNull();
+  });
+});

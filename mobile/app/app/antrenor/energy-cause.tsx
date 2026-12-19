@@ -2,12 +2,13 @@
 // RN twin of src/react/routes/screens/antrenor/EnergyCause.tsx. Cause picker
 // (6 granular options) + mandatory Skip (anti-force-typing D-LEGACY-010). Same
 // testIDs (energy-cause, energy-cause-back, energy-cause-skip, data-cause) +
-// i18n. The { energyLevel, intensityMod } context arrives as URL params (from
-// EnergyCheck) and is forwarded to WorkoutPreview along with the picked cause.
+// i18n. #69 pre-workout reframe (web parity): EnergyCheck already recorded the
+// self-report in the workoutStore sessionEnergy slice; the picked cause is merged
+// into it and the flow returns to the MAIN page (not straight to the preview).
 
 import { ScrollView, View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import {
   Moon,
   Utensils,
@@ -23,6 +24,7 @@ import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PressScale } from '../../../components/Press';
 import { useEntrance } from '../../../lib/motion';
 import { dark } from '../../../lib/tokens';
+import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { t } from '../../../../src/i18n/index.js';
 
 interface CauseOption {
@@ -59,23 +61,24 @@ function CauseRow({
 }
 
 export default function EnergyCause(): React.JSX.Element {
-  const { energyLevel, intensityMod } = useLocalSearchParams<{
-    energyLevel?: string;
-    intensityMod?: string;
-  }>();
+  const sessionEnergy = useWorkoutStore((s) => s.sessionEnergy);
+  const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
+
+  function recordCause(cause?: string): void {
+    // Keep the energyLevel/intensityMod EnergyCheck recorded; add the cause. A
+    // deep link with an empty slice defaults to the 'minus' report this drill is.
+    const base = sessionEnergy ?? { energyLevel: 'obosit' as const, intensityMod: 'minus' as const };
+    setSessionEnergy({ ...base, ...(cause !== undefined ? { cause } : {}) });
+  }
 
   function handleSelect(cause: string): void {
-    router.push({
-      pathname: gotoPath('workout-preview') as never,
-      params: { energyLevel, intensityMod, cause },
-    });
+    recordCause(cause);
+    router.navigate(gotoPath('antrenor') as never);
   }
 
   function handleSkip(): void {
-    router.push({
-      pathname: gotoPath('workout-preview') as never,
-      params: { energyLevel, intensityMod },
-    });
+    recordCause();
+    router.navigate(gotoPath('antrenor') as never);
   }
 
   return (

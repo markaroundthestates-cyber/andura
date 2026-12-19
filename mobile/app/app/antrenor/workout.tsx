@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   ScrollView,
   Text,
@@ -67,6 +68,8 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
 import { CoachNote } from '../../../components/Workout/CoachNote';
+import { QuarantineNotice } from '../../../components/Workout/QuarantineNotice';
+import { ActiveProbePrompt } from '../../../components/Workout/ActiveProbePrompt';
 import { PressScale } from '../../../components/Press';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../../src/react/lib/exerciseCues';
@@ -80,9 +83,12 @@ import { getExerciseMetadata } from '../../../../src/engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
 import {
   roundToEquipmentWeight,
+  getNextWeight,
+  getPrevWeight,
   getPrevWeightGym,
   getNextWeightGym,
 } from '../../../../src/config/weights.js';
+import { DB } from '../../../../src/db.js';
 import {
   ENGINE_WORKOUT_TITLE_FALLBACK,
   resolveIntensityFactors,
@@ -139,6 +145,7 @@ function WorkoutScreen(): React.JSX.Element {
   const pauseSession = useWorkoutStore((s) => s.pauseSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
   const markPRHit = useWorkoutStore((s) => s.markPRHit);
+  const setLiveRec = useWorkoutStore((s) => s.setLiveRec);
   const swapExercise = useWorkoutStore((s) => s.swapExercise);
   const editSessionSet = useWorkoutStore((s) => s.editSessionSet);
   const dropExercise = useWorkoutStore((s) => s.dropExercise);
@@ -241,6 +248,10 @@ function WorkoutScreen(): React.JSX.Element {
     return t(confidenceTierKey(tier), { exercise: currentExercise.name });
   }, [hasWorkout, currentExercise.confidence, currentExercise.name]);
 
+  // Opt-in calibration-set descriptor DP carried for this lift (flag-gated).
+  const activeProbe =
+    hasWorkout && isEnabled('dp_active_probing_v1') ? currentExercise.activeProbe ?? null : null;
+
   const intensityMod =
     sessionContext?.painContext !== null && sessionContext?.painContext !== undefined
       ? 'minus'
@@ -302,6 +313,8 @@ function WorkoutScreen(): React.JSX.Element {
   };
 
   const slotTarget = slotAt(currentSetIdx);
+  const shapeKey = setShape ? setShape.map((x) => x.kg + 'x' + x.reps).join(',') : '';
+  const currentEngineKey = currentExercise.engineName ?? currentExercise.name;
 
   // Next active (non-dropped, sets remaining) slot index after safeExIdx.
   const nextActiveIdx = useMemo(() => {
@@ -317,6 +330,31 @@ function WorkoutScreen(): React.JSX.Element {
   const isLastSetOfExercise = hasWorkout && currentSetIdx + 1 >= currentExercise.sets;
   const isLastExercise = hasWorkout && nextActiveIdx < 0;
 
+  // Web parity (Codex audit 12-15): a restore / "Ocupat" / a rest that expired
+  // while the app was dead / Back from the rating screen can leave the cursor on
+  // a lift already done ("Set 4/3") — which let an extra set be logged. Move to
+  // the next lift with work left, or to the rating when nothing is left.
+  const cursorOnFinished =
+    hasWorkout &&
+    exercises !== null &&
+    phase === 'logging' &&
+    !!exercises[safeExIdx] &&
+    (!!droppedExercises[safeExIdx] || (history[safeExIdx]?.length ?? 0) >= (exercises[safeExIdx]?.sets ?? 0));
+  // Set when this screen itself routes to post-rpe (final set / skip) so the
+  // effect below does not navigate a second time before the screen unmounts.
+  const leavingToRatingRef = useRef(false);
+  useEffect(() => {
+    if (!cursorOnFinished || exercises === null || leavingToRatingRef.current) return;
+    const open = (i: number): boolean =>
+      !droppedExercises[i] && (history[i]?.length ?? 0) < (exercises[i]?.sets ?? 0);
+    const idxs = exercises.map((_, i) => i);
+    const order = idxs.filter((i) => i > safeExIdx).concat(idxs.filter((i) => i < safeExIdx));
+    const to = order.find(open);
+    if (to !== undefined) advanceExercise(to);
+    else router.replace(gotoPath('post-rpe') as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cursorOnFinished]);
+
   const [kgInput, setKgInput] = useState<number>(slotTarget.kg);
   const [repsInput, setRepsInput] = useState<number>(slotTarget.reps);
   const [durationInput, setDurationInput] = useState<number>(currentExercise.targetSec ?? 30);
@@ -324,20 +362,25 @@ function WorkoutScreen(): React.JSX.Element {
   const [recReps, setRecReps] = useState<number>(slotTarget.reps);
   const [inputDirty, setInputDirty] = useState(false);
 
-  // Seed persisted rest state on mount (survives app switch / backgrounding).
-  const initialStore = useWorkoutStore.getState();
-  const initialRemaining =
-    initialStore.phase === 'rest' && initialStore.restEndsAt != null
-      ? Math.max(0, Math.ceil((initialStore.restEndsAt - Date.now()) / 1000))
-      : 0;
-  const [restCountdown, setRestCountdown] = useState<number>(initialRemaining);
-  const [restInitialSec, setRestInitialSec] = useState<number>(
-    initialRemaining > 0 ? (initialStore.restInitialSec ?? initialRemaining) : 0,
+  // Seed the rest from the persisted store (app killed / backgrounded / resumed
+  // mid-rest) — web parity. pendingAdvance is seeded whenever the session is
+  // resting, even when the rest already EXPIRED while the app was dead: an
+  // inter-exercise rest must still advance, never fall back to logging an extra
+  // set on the finished exercise.
+  const [restCountdown, setRestCountdown] = useState<number>(() => {
+    const s = useWorkoutStore.getState();
+    if (s.phase !== 'rest' || s.restEndsAt == null) return 0;
+    return Math.max(0, Math.ceil((s.restEndsAt - Date.now()) / 1000));
+  });
+  const [restInitialSec, setRestInitialSec] = useState<number>(() => {
+    const s = useWorkoutStore.getState();
+    return s.phase === 'rest' && s.restEndsAt != null ? s.restInitialSec : 0;
+  });
+  const pendingAdvanceRef = useRef<boolean>(
+    useWorkoutStore.getState().phase === 'rest' ? useWorkoutStore.getState().pendingAdvance : false,
   );
-  const pendingAdvanceRef = useRef<boolean>(initialRemaining > 0 ? initialStore.pendingAdvance : false);
   const nextActiveIdxRef = useRef<number>(nextActiveIdx);
   nextActiveIdxRef.current = nextActiveIdx;
-  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [exitSheetOpen, setExitSheetOpen] = useState(false);
   const [aaModalOpen, setAaModalOpen] = useState(false);
@@ -352,7 +395,12 @@ function WorkoutScreen(): React.JSX.Element {
   const [editing, setEditing] = useState(false);
   const [whyText, setWhyText] = useState<string | null>(null);
   const [adjustNotice, setAdjustNotice] = useState<string | null>(null);
-  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number } | null>(null);
+  // kind 'pr' = a real record over valid history (confetti); 'calibration' = a
+  // level-set over a cold-start seed / massive manual jump (calm, no PR anchor).
+  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number; kind: 'pr' | 'calibration' } | null>(null);
+  // Stable: PrFlash restarts its auto-dismiss timer whenever onClose changes, and
+  // the rest countdown re-renders this screen every second right after a PR set.
+  const closePrFlash = useCallback((): void => setPrFlash(null), []);
   const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => {
@@ -395,40 +443,46 @@ function WorkoutScreen(): React.JSX.Element {
     setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false });
   }, [setRestState]);
 
+  // Rest over → the next-exercise reveal. The advance itself is driven by the
+  // PERSISTED phase below (web parity), never a fire-and-forget timer: an app
+  // killed inside the 1.5 s splash used to come back stuck on it for good.
   const runTransitionToNext = useCallback((): void => {
     pendingAdvanceRef.current = false;
     clearRestState();
     setPhase('transition');
-    transitionTimeoutRef.current = setTimeout(() => {
-      transitionTimeoutRef.current = null;
-      const targetSlot = nextActiveIdxRef.current;
-      if (targetSlot >= 0) {
-        advanceExercise(targetSlot);
-      } else {
-        router.push(gotoPath('post-rpe') as never);
-      }
-    }, 1400);
-  }, [setPhase, advanceExercise, clearRestState]);
+  }, [setPhase, clearRestState]);
+
+  useEffect(() => {
+    if (phase !== 'transition') return undefined;
+    const id = setTimeout(() => {
+      // Land on the next slot with REAL work (skips done / dropped slots). With
+      // none left (-1) the store steps past the end and cursorOnFinished routes
+      // to post-rpe.
+      advanceExercise(nextActiveIdxRef.current);
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [phase, advanceExercise]);
 
   // Wall-clock rest countdown (§D175 — immune to OS background timer throttling).
+  // Each tick reads the absolute end; a return to the foreground ticks at once.
   useEffect(() => {
     if (phase !== 'rest') return undefined;
+    // Re-hydrate once from the store (a remount mid-rest may have raced the seed).
+    const s = useWorkoutStore.getState();
+    if (s.restEndsAt != null) {
+      pendingAdvanceRef.current = s.pendingAdvance;
+      if (s.restInitialSec > 0) setRestInitialSec(s.restInitialSec);
+    }
+    let resolved = false;
     const tick = (): void => {
+      if (resolved) return;
       const endsAt = useWorkoutStore.getState().restEndsAt;
-      if (endsAt == null) {
-        setRestCountdown((prev) => {
-          if (prev <= 1) {
-            if (pendingAdvanceRef.current) runTransitionToNext();
-            else setPhase('logging');
-            return 0;
-          }
-          return prev - 1;
-        });
-        return;
-      }
-      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+      // No absolute end (legacy persisted rest) → nothing to wait for.
+      const left = endsAt != null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
       setRestCountdown(left);
       if (left <= 0) {
+        resolved = true;
+        clearInterval(interval);
         if (pendingAdvanceRef.current) runTransitionToNext();
         else {
           clearRestState();
@@ -437,47 +491,60 @@ function WorkoutScreen(): React.JSX.Element {
       }
     };
     const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(interval);
+      sub.remove();
+    };
   }, [phase, setPhase, runTransitionToNext, clearRestState]);
 
   useKeepAwake();
 
+  // Leaving the screen ends the rest alert only when the session is no longer
+  // resting (finished / paused / discarded). A detour mid-rest (pain screen)
+  // keeps the OS alert — the rest is still running.
   useEffect(() => {
     return () => {
-      void cancelRestEndNotification();
-      if (transitionTimeoutRef.current !== null) {
-        clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = null;
-      }
+      const s = useWorkoutStore.getState();
+      if (s.phase !== 'rest' || s.sessionStart === null) void cancelRestEndNotification();
     };
   }, []);
 
-  // Reset kg/reps when exercise changes.
+  // Reset kg/reps when the exercise changes (web parity). A remount mid-rest (app
+  // killed / pain screen / resume) picks up the engine's in-session correction for
+  // THIS set (liveRec, saved after the last rated set) instead of the planned slot.
   useEffect(() => {
-    const openSlot = slotAt(history[safeExIdx]?.length ?? 0);
-    setKgInput(openSlot.kg);
-    setRepsInput(openSlot.reps);
+    const st = useWorkoutStore.getState();
+    const live =
+      st.liveRec &&
+      st.liveRec.sessionStart === st.sessionStart &&
+      st.liveRec.exIdx === safeExIdx &&
+      st.liveRec.ex === currentEngineKey &&
+      st.liveRec.setIdx === currentSetIdx &&
+      st.liveRec.base === slotTarget.kg
+        ? st.liveRec
+        : null;
+    const seed = live ? { kg: live.kg, reps: live.reps } : slotTarget;
+    setKgInput(seed.kg);
+    setRepsInput(seed.reps);
     setDurationInput(currentExercise.targetSec ?? 30);
-    setRecKg(openSlot.kg);
-    setRecReps(openSlot.reps);
-    setAdjustNotice(null);
+    setRecKg(seed.kg);
+    setRecReps(seed.reps);
+    setAdjustNotice(live?.msg ?? null);
+    // slotTarget reads the set index at the exercise change only; the post-log
+    // handler moves each next set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeExIdx, currentExercise.id, targetKg, currentExercise.targetReps, currentExercise.targetSec]);
+  }, [safeExIdx, currentExercise.id, targetKg, currentExercise.targetReps, currentExercise.targetSec, shapeKey]);
 
-  // Advance setShape target on new set when no in-session autoreg overrode it.
+  // Each new set begins at the pre-log target. Keyed on the lift identity too: a
+  // defer keeps the slot index but brings another lift in.
   useEffect(() => {
     setSetLogged(false);
     setEditing(false);
     setInputDirty(false);
-    if (setShape && currentSetIdx > 0 && adjustNotice === null) {
-      const nextSlot = slotAt(currentSetIdx);
-      setRecKg(nextSlot.kg);
-      setRecReps(nextSlot.reps);
-      setKgInput(nextSlot.kg);
-      setRepsInput(nextSlot.reps);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeExIdx, currentSetIdx]);
+  }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -519,6 +586,41 @@ function WorkoutScreen(): React.JSX.Element {
     });
   }, [hasWorkout, currentExercise.isBodyweight, currentExercise.engineName, currentExercise.name, isMetricExercise, kgInput]);
 
+  // D107 interaction log (web parity): exactly one `rec` event per set with the
+  // recommendation SHOWN. On an exercise transition (index or swap-in-place) the
+  // synced slot target is the truth; within an exercise recKg (autoreg) is.
+  const recEmitRef = useRef<{ identity: string; sig: string }>({ identity: '', sig: '' });
+  // Set when the in-session adjustment produced the next set's rec; consumed on emit.
+  const recFromInSessionRef = useRef(false);
+  useEffect(() => {
+    if (!hasWorkout) return;
+    const identity = `${safeExIdx}:${currentEngineKey}`;
+    const isTransition = identity !== recEmitRef.current.identity;
+    const shownKg = isTransition ? slotTarget.kg : recKg;
+    const shownReps = isTransition ? slotTarget.reps : recReps;
+    const sig = `${identity}:${currentSetIdx}:${shownKg}:${shownReps}`;
+    if (sig === recEmitRef.current.sig) return;
+    recEmitRef.current = { identity, sig };
+    let source: 'coldstart' | 'history' | 'in_session_adjustment' = 'history';
+    try {
+      if (!currentExercise.isBodyweight && currentExercise.name !== '') {
+        source = DP.getState(currentEngineKey).lastW === 0 ? 'coldstart' : 'history';
+      }
+    } catch {
+      /* capture must never break the screen */
+    }
+    if (recFromInSessionRef.current && !isTransition) source = 'in_session_adjustment';
+    recFromInSessionRef.current = false;
+    debugLog.event(
+      'rec',
+      { exercise: currentExercise.name, setIdx: currentSetIdx + 1, recKg: shownKg, recReps: shownReps, source },
+      { route: '/app/antrenor/workout', exercise: currentExercise.name, setIdx: currentSetIdx + 1, shownKg, shownReps },
+      sessionStart ?? undefined,
+      currentEngineKey,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safeExIdx, currentEngineKey, currentSetIdx, recKg, recReps]);
+
   function enterRest(sec: number, pendingAdvance: boolean): void {
     pendingAdvanceRef.current = pendingAdvance;
     const safeSec = Math.max(1, sec || 60);
@@ -534,75 +636,182 @@ function WorkoutScreen(): React.JSX.Element {
   }
 
   function performLogSet(rating: SetRating, userConfirmed = false): void {
-    const engineKey = currentExercise.engineName ?? currentExercise.name;
-    const effKg =
-      currentMetricType === 'time' || currentMetricType === 'distance'
-        ? 0
-        : currentExercise.isBodyweight
-          ? Math.max(
-              0,
-              Math.round(
-                ((Number(getCurrentWeightKg()) > 0
-                  ? Number(getCurrentWeightKg()) * (currentExercise.bwFraction ?? 0)
-                  : 0) +
-                  (Number.isFinite(kgInput) ? kgInput : 0)) *
-                  2,
-              ) / 2,
-            )
-          : kgInput;
+    // Web parity (Workout.tsx performLogSet): the SAME entry shape reaches
+    // history → PostRpe → the durable engine `logs` row. Bodyweight: kgInput is
+    // the ADDED load; the logged `kg` is the EFFECTIVE load (bodyweight x
+    // fraction + added) so PR / volume / DP read the real training load.
+    const engineKey = currentEngineKey;
+    const effKg = currentExercise.isBodyweight
+      ? Math.max(
+          0,
+          Math.round(
+            ((Number(getCurrentWeightKg()) > 0
+              ? Number(getCurrentWeightKg()) * (currentExercise.bwFraction ?? 0)
+              : 0) +
+              (Number.isFinite(kgInput) ? kgInput : 0)) *
+              2,
+          ) / 2,
+        )
+      : kgInput;
+
+    // Deterministic manual override: the load differs from the rec by at least
+    // half the equipment step around it, or the reps differ from the prescription.
+    const overrideThresholdKg = ((): number => {
+      try {
+        if (currentExercise.isBodyweight || !(recKg > 0)) return Infinity;
+        const up = getNextWeight(recKg, engineKey) - recKg;
+        const down = recKg - getPrevWeight(recKg, engineKey);
+        const step = Math.min(up > 0 ? up : Infinity, down > 0 ? down : Infinity);
+        return Number.isFinite(step) && step > 0 ? step / 2 : Infinity;
+      } catch {
+        return Infinity;
+      }
+    })();
+    const kgIsOverride =
+      Number.isFinite(overrideThresholdKg) && Math.abs(effKg - recKg) >= overrideThresholdKg;
+    const repsIsOverride = recReps > 0 && repsInput !== recReps;
+    const wasManualOverride = currentExercise.isBodyweight
+      ? inputDirty || repsIsOverride
+      : kgIsOverride || repsIsOverride;
+
+    // CALIBRATION set: a benchmark over a cold-start rec or a massive manual jump
+    // (>= 1.5x rec) is a level-set, not a record. Rides into the durable logs row
+    // so prEngine keeps it out of prevBest.
+    let setIsCalibration = false;
+    if (!currentExercise.isBodyweight) {
+      try {
+        const coldStartNow = DP.getState(engineKey).lastW === 0;
+        const massiveJump = recKg > 0 && effKg >= recKg * 1.5;
+        setIsCalibration = coldStartNow || massiveJump;
+      } catch {
+        /* never break logging */
+      }
+    }
 
     logSet(safeExIdx, {
       kg: effKg,
-      reps: isMetricExercise ? 0 : repsInput,
+      reps: repsInput,
       rating,
+      ...(setIsCalibration ? { calibration: true } : {}),
+      ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg } : {}),
+      // Engine identity captured at log time — the logs writeback keys on it.
       engineName: engineKey,
       exerciseName: currentExercise.name,
-      recKg,
       ...(currentExercise.isBodyweight ? { addedKg: kgInput } : {}),
       ...(isMetricExercise ? { durationSec: durationInput } : {}),
-      ...(userConfirmed ? { userConfirmed: true } : {}),
     });
 
-    if (!isMetricExercise) {
-      const exerciseHistory =
-        history[safeExIdx]?.map((h) => ({
+    debugLog.event(
+      'log',
+      {
+        exercise: currentExercise.name,
+        setIdx: currentSetIdx + 1,
+        prescribedKg: recKg,
+        prescribedReps: recReps,
+        recKg,
+        recReps,
+        enteredKg: effKg,
+        enteredReps: repsInput,
+        rating,
+        deltaKg: effKg - recKg,
+        deltaReps: repsInput - recReps,
+        wasManualOverride,
+        deloadBand: engineIntensityMod,
+        kg: effKg,
+        reps: repsInput,
+      },
+      { route: '/app/antrenor/workout', exercise: currentExercise.name, setIdx: currentSetIdx + 1, shownKg: recKg, shownReps: recReps },
+      sessionStart ?? undefined,
+      engineKey,
+    );
+
+    // PR detection against today's sets (plus sets kept from a swapped-away slot
+    // of the SAME lift) AND every prior session's logs — against today alone
+    // almost every session "beat" its own warm-up (false PR banner).
+    type PriorLog = { ex?: string; w?: number; reps?: string | number; baseline?: boolean; calibration?: boolean };
+    const exerciseHistory = [
+      ...[
+        ...(history[safeExIdx] ?? []),
+        ...Object.entries(history)
+          .filter(([k]) => Number(k) >= RETIRED_SLOT_BASE)
+          .flatMap(([, sets]) => sets.filter((h) => h.engineName === engineKey)),
+      ].map((h) => ({
+        ex: engineKey,
+        w: h.kg,
+        reps: h.reps,
+        ...(h.calibration ? { calibration: true } : {}),
+      })),
+      ...(DB.get<PriorLog[]>('logs') ?? [])
+        .filter((l) => l?.ex === engineKey)
+        .map((l) => ({
           ex: engineKey,
-          w: h.kg,
-          reps: h.reps,
-        })) ?? [];
-      const delta = getPRDelta(engineKey, { w: effKg, reps: repsInput }, exerciseHistory);
-      if (delta) {
+          w: Number(l.w),
+          reps: Number(l.reps),
+          ...(l.baseline ? { baseline: true } : {}),
+          ...(l.calibration ? { calibration: true } : {}),
+        })),
+    ];
+    const delta = getPRDelta(engineKey, { w: effKg, reps: repsInput }, exerciseHistory);
+    if (delta) {
+      if (setIsCalibration) {
+        // Calibration reper, not a record — no PR-wall anchor, no confetti.
+        if (delta.deltaKg > 0) {
+          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg, kind: 'calibration' });
+        }
+      } else {
         markPRHit({
           exercise: currentExercise.name,
           deltaKg: delta.deltaKg,
+          kg: delta.kg,
           type: delta.type,
           deltaPct: delta.deltaPct,
           oneRMEstimate: delta.oneRMEstimate,
         });
         if (delta.deltaKg > 0) {
-          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg });
+          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg, kind: 'pr' });
         }
       }
     }
 
+    // In-session autoregulation (DP.checkInSessionAdjust) + the set shape — only
+    // when a next set of the same exercise follows; loaded reps sets only.
     if (!isLastSetOfExercise && !currentExercise.isBodyweight && !isMetricExercise) {
+      const curSlot = slotAt(currentSetIdx);
+      const nextSlot = slotAt(currentSetIdx + 1);
+      // An opener he skipped is measured against the working set it leads to.
+      const vsWorking =
+        isEnabled('dp_insession_override_follow_v1') &&
+        setShape !== null &&
+        currentSetIdx === 0 &&
+        nextSlot.kg > curSlot.kg &&
+        wasManualOverride;
+      // What the next set will open on, kept for a remount during the rest.
+      const nextRec: { kg: number; reps: number; msg: string | null } = { kg: recKg, reps: recReps, msg: null };
       const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
       const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
-        recKg,
-        recReps,
+        recKg: vsWorking ? nextSlot.kg : recKg,
+        recReps: vsWorking ? nextSlot.reps : recReps,
         loggedKg: effKg,
+        wasManualOverride,
         setIdx: currentSetIdx + 1,
+        userConfirmed,
       }) as {
         adjust: boolean;
+        dir?: 'down' | 'up';
         newKg?: number;
         newReps?: number;
+        holdKg?: number;
         msg?: string;
       };
       if (adjust.adjust) {
+        if (adjust.dir === 'up' || adjust.dir === 'down') recFromInSessionRef.current = true;
         if (typeof adjust.newKg === 'number') setRecKg(adjust.newKg);
         if (typeof adjust.newReps === 'number') setRecReps(adjust.newReps);
+        if (typeof adjust.newKg === 'number') nextRec.kg = adjust.newKg;
+        if (typeof adjust.newReps === 'number') nextRec.reps = adjust.newReps;
+        nextRec.msg = adjust.msg ?? null;
         if (!inputDirty) {
           if (typeof adjust.newKg === 'number') setKgInput(adjust.newKg);
           if (typeof adjust.newReps === 'number') setRepsInput(adjust.newReps);
@@ -611,11 +820,73 @@ function WorkoutScreen(): React.JSX.Element {
       } else {
         setAdjustNotice(null);
       }
+      // The next set follows his shape (opener → top → back-offs). Climbing: the
+      // planned load (or the engine's higher climb); a hard set keeps the engine's
+      // ease. Backing off: the planned back-off, or the engine's ease when lower.
+      const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
+      if (setShape && (nextSlot.kg !== curSlot.kg || repsStep)) {
+        const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
+        const climbing = nextSlot.kg > curSlot.kg;
+        if (!(climbing && adjust.dir === 'down')) {
+          const work = climbing
+            ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
+            : Math.min(nextSlot.kg, engineKg ?? Infinity);
+          // Backing off onto the load he already chose, the reps follow what he did.
+          const followed =
+            isEnabled('dp_insession_override_follow_v1') &&
+            !climbing &&
+            engineKg !== null &&
+            work === engineKg &&
+            typeof adjust.newReps === 'number';
+          const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
+          setRecKg(work);
+          setRecReps(reps);
+          if (!inputDirty) {
+            setKgInput(work);
+            setRepsInput(reps);
+          }
+          const key = climbing
+            ? currentSetIdx === 0
+              ? 'workout.adjust.openerToWorking'
+              : 'workout.adjust.shapeUp'
+            : work === curSlot.kg
+              ? 'workout.adjust.shapeReps'
+              : 'workout.adjust.shapeDown';
+          const msg = followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps });
+          setAdjustNotice(msg);
+          nextRec.kg = work;
+          nextRec.reps = reps;
+          nextRec.msg = msg;
+        }
+      }
+
+      debugLog.event(
+        'adjust',
+        {
+          exercise: currentExercise.name,
+          setIdx: currentSetIdx + 1,
+          fromRecKg: recKg,
+          fromRecReps: recReps,
+          enteredKg: effKg,
+          rating,
+          toRecKg: adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : recKg,
+          toRecReps: adjust.adjust && typeof adjust.newReps === 'number' ? adjust.newReps : recReps,
+          dir: adjust.adjust ? (adjust.dir ?? 'up') : 'hold',
+          reason: adjust.adjust ? (adjust.msg ?? null) : 'no-adjust',
+        },
+        { route: '/app/antrenor/workout', exercise: currentExercise.name, setIdx: currentSetIdx + 1, shownKg: recKg, shownReps: recReps },
+        sessionStart ?? undefined,
+        engineKey,
+      );
+      if (sessionStart) {
+        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: engineKey, setIdx: currentSetIdx + 1, base: nextSlot.kg, ...nextRec });
+      }
     }
 
     if (isLastSetOfExercise) {
       if (isLastExercise) {
         clearRestState();
+        leavingToRatingRef.current = true;
         router.push(gotoPath('post-rpe') as never);
         return;
       }
@@ -748,6 +1019,7 @@ function WorkoutScreen(): React.JSX.Element {
   const advanceOrFinish = useCallback((): void => {
     void cancelRestEndNotification();
     if (isLastExercise) {
+      leavingToRatingRef.current = true;
       router.push(gotoPath('post-rpe') as never);
       return;
     }
@@ -943,7 +1215,8 @@ function WorkoutScreen(): React.JSX.Element {
 
   function startEditLoggedSet(idx: number): void {
     const entry = history[safeExIdx]?.[idx];
-    if (!entry) return;
+    // A metric set's axis is seconds — not editable as kg x reps (web parity).
+    if (!entry || entry.durationSec) return;
     setEditingSet(idx);
     setEditSetKg(String(entry.kg));
     setEditSetReps(String(entry.reps));
@@ -967,10 +1240,6 @@ function WorkoutScreen(): React.JSX.Element {
       }
       setExitSheetOpen(false);
       void cancelRestEndNotification();
-      if (transitionTimeoutRef.current !== null) {
-        clearTimeout(transitionTimeoutRef.current);
-        transitionTimeoutRef.current = null;
-      }
       if (action === 'pause') {
         pauseSession(workoutTitle);
         routeToCoachHub();
@@ -1009,10 +1278,11 @@ function WorkoutScreen(): React.JSX.Element {
       } as never),
     [currentExercise.engineName, currentExercise.name],
   );
-  const handleGoFinishEarly = useCallback(
-    (): void => router.push(gotoPath('finish-early-confirm') as never),
-    [],
-  );
+  const handleGoFinishEarly = useCallback((): void => {
+    // Finishing from mid-rest: the rest alert must not buzz on the rating screen.
+    void cancelRestEndNotification();
+    router.push(gotoPath('finish-early-confirm') as never);
+  }, []);
   const handleCancelSession = useCallback((): void => handleExit('discard'), [handleExit]);
 
   if (exercises === null) {
@@ -1400,6 +1670,11 @@ function WorkoutScreen(): React.JSX.Element {
 
             {confidenceLine !== null && <CoachNote testID="coach-confidence-note" message={confidenceLine} />}
 
+            {/* Opt-in calibration set (dp_active_probing_v1), offered on the FIRST set only. */}
+            {activeProbe !== null && currentSetIdx === 0 && (
+              <ActiveProbePrompt key={currentEngineKey} probe={activeProbe} />
+            )}
+
             <SetHistoryChips
               totalSets={currentExercise.sets}
               loggedSets={history[safeExIdx] ?? []}
@@ -1473,6 +1748,9 @@ function WorkoutScreen(): React.JSX.Element {
                 </PressScale>
               </PulseCard>
             )}
+
+            {/* Outlier-quarantined sets of this lift + one-tap "it was real". */}
+            <QuarantineNotice engineName={currentEngineKey} />
           </ScrollView>
 
           {/* Fixed Bottom Logging Dock (1:1 PWA V2 Coach Rail). */}
@@ -1601,10 +1879,11 @@ function WorkoutScreen(): React.JSX.Element {
 
       {prFlash && (
         <PrFlash
-          key={prFlash.exercise}
+          key={`${prFlash.kind}:${prFlash.exercise}`}
           exercise={prFlash.exercise}
           deltaKg={prFlash.deltaKg}
-          onClose={() => setPrFlash(null)}
+          variant={prFlash.kind}
+          onClose={closePrFlash}
         />
       )}
 

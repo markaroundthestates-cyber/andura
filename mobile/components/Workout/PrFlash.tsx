@@ -11,7 +11,7 @@
 import { useEffect } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { Trophy } from 'lucide-react-native';
+import { Target, Trophy } from 'lucide-react-native';
 import { ConfettiBurst } from '../ConfettiBurst';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { accent, dark, withAlpha } from '../../lib/tokens';
@@ -23,21 +23,29 @@ interface PrFlashProps {
   deltaKg: number;
   onClose: () => void;
   durationMs?: number;
+  /**
+   * 'pr' (default) = a real record over a valid history — confetti celebration.
+   * 'calibration' = a level-set over a bad cold-start seed / massive manual jump:
+   * NOT a record, so a calm "level set" reper (volt, no confetti) — web parity.
+   */
+  variant?: 'pr' | 'calibration';
 }
 
-export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600 }: PrFlashProps): React.JSX.Element {
+export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant = 'pr' }: PrFlashProps): React.JSX.Element {
   const reduced = useReducedMotion();
+  const isCalibration = variant === 'calibration';
+  const tone = isCalibration ? accent.volt : accent.ember;
   useEffect(() => {
-    haptic(40);
+    haptic(isCalibration ? 18 : 40);
     const tid = setTimeout(onClose, durationMs);
     return () => clearTimeout(tid);
-  }, [onClose, durationMs]);
+  }, [onClose, durationMs, isCalibration]);
 
   return (
     <Pressable
       testID="pr-flash"
       accessibilityRole="alert"
-      accessibilityLabel={t('workout.prFlash.ariaLabel')}
+      accessibilityLabel={isCalibration ? t('workout.calibrationFlash.ariaLabel') : t('workout.prFlash.ariaLabel')}
       onPress={onClose}
       style={{
         position: 'absolute',
@@ -52,9 +60,11 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600 }: PrFla
         backgroundColor: withAlpha(dark.paper, 0.94),
       }}
     >
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
-        <ConfettiBurst count={56} />
-      </View>
+      {!isCalibration && (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
+          <ConfettiBurst count={56} />
+        </View>
+      )}
       <Animated.View entering={reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={{ alignItems: 'center' }}>
         <View
           style={{
@@ -63,22 +73,24 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600 }: PrFla
             borderRadius: 48,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: withAlpha(accent.ember, 0.16),
+            // Translucent fill: no Android elevation (it paints a dark frame).
+            backgroundColor: withAlpha(tone, 0.16),
             borderWidth: 2,
-            borderColor: withAlpha(accent.ember, 0.45),
-            shadowColor: accent.ember,
+            borderColor: withAlpha(tone, 0.45),
+            shadowColor: tone,
             shadowOpacity: 0.6,
             shadowRadius: 50,
-            elevation: 12,
           }}
         >
-          <Trophy size={48} color={accent.ember} />
+          {isCalibration ? <Target size={48} color={tone} /> : <Trophy size={48} color={tone} />}
         </View>
-        <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: accent.ember, marginTop: 16 }}>
-          {t('workout.prFlash.title')}
+        <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }}>
+          {isCalibration ? t('workout.calibrationFlash.title') : t('workout.prFlash.title')}
         </Text>
         <Text testID="pr-flash-detail" style={{ fontSize: 16, color: dark.ink, marginTop: 8, textAlign: 'center' }}>
-          {t('workout.prFlash.detail', { exercise, deltaKg })}
+          {isCalibration
+            ? t('workout.calibrationFlash.detail', { exercise })
+            : t('workout.prFlash.detail', { exercise, deltaKg })}
         </Text>
       </Animated.View>
     </Pressable>
