@@ -39,6 +39,8 @@ import { t } from '../../../../src/i18n/index.js';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
 
+const FEED_AFTER_SAVE_MS = 8000;
+
 interface RatingMeta {
   rating: SessionRating;
   labelKey: string;
@@ -98,7 +100,12 @@ export default function PostRpe(): React.JSX.Element {
     const startTs = sessionStart ?? earliestSetTs;
     const dur = startTs !== null ? Math.max(1, Math.floor((Date.now() - startTs) / 60000)) : 0;
 
-    const planned = await getTodayWorkout(currentSessionPlanOptions());
+    // Only a live (training-together) session carries a real plan title; any other plan
+    // title is the engine fallback and every logged set already names its exercise. So
+    // Save reads the plan only then: the plan read alone (cache fingerprint, or a cold
+    // compose) held the A13 for seconds after the tap.
+    const planOptions = currentSessionPlanOptions();
+    const planned = planOptions.livePlan ? await getTodayWorkout(planOptions) : null;
     if (setsDone === 0) {
       submittingRef.current = false;
       toast.show({
@@ -206,9 +213,11 @@ export default function PostRpe(): React.JSX.Element {
     }
 
     refreshPRRecordsFromLogs();
-    void publishDesktopFeed();
 
     router.push(gotoPath('post-summary') as never);
+    // The desktop feed re-plans today (seconds on an A13): publish it once the summary
+    // is on screen, not in the same breath as the navigation.
+    setTimeout(() => { void publishDesktopFeed(); }, FEED_AFTER_SAVE_MS);
   }
 
   return (
