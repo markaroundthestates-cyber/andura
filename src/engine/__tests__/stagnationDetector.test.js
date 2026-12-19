@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { weeklyProgression, detectStagnation, detectGlobalStagnation } from '../stagnationDetector.js';
+import { weeklyProgression, detectStagnation, detectGlobalStagnation, groupRowsByName, rowsMatchingName } from '../stagnationDetector.js';
 
 // Helper: create log with specific week offset (weeks ago)
 function makeLog(ex, w, reps, weeksAgo) {
@@ -132,5 +132,37 @@ describe('detectGlobalStagnation', () => {
     const { maxStagnationWeeks, byExercise } = detectGlobalStagnation(logs);
     expect(maxStagnationWeeks).toBeGreaterThan(0);
     expect(byExercise['Bench']).toBeGreaterThanOrEqual(byExercise['Cable Row']);
+  });
+});
+
+describe('detectGlobalStagnation — each lift reads only its own rows (perf 2026-12-19)', () => {
+  // Interleaved rows: an alias + its canonical name, a case variant, an off-library
+  // name, a row without ts — the grouped read must answer exactly as a full scan.
+  const logs = [];
+  for (let wk = 8; wk >= 0; wk--) {
+    logs.push(makeLog(wk > 4 ? 'Chest Fly' : 'Cable Fly', 20 + (wk % 3), 10, wk));
+    logs.push(makeLog(wk % 2 ? 'lat pulldown' : 'Lat Pulldown', 60 + (wk % 2) * 2.5, 8, wk));
+    logs.push(makeLog('My Custom Lift', 50, 8, wk));
+    logs.push(makeLog('Bench', 100 - wk, 8, wk));
+  }
+  logs.push({ ex: 'Bench', w: 120, reps: 5 }); // no ts → ignored either way
+
+  it('matches the per-lift full scan, alias and case variants included', () => {
+    const exercises = [...new Set(logs.map((l) => l.ex).filter(Boolean))];
+    const expected = {};
+    let max = 0;
+    for (const ex of exercises) {
+      expected[ex] = detectStagnation(ex, logs).stagnationWeeks;
+      if (expected[ex] > max) max = expected[ex];
+    }
+    expect(detectGlobalStagnation(logs)).toEqual({ maxStagnationWeeks: max, byExercise: expected });
+  });
+
+  it('rowsMatchingName keeps the log order across several stored names', () => {
+    const groups = groupRowsByName(logs);
+    expect(rowsMatchingName('Cable Fly', logs, groups)).toEqual(logs.filter((l) => l.ex === 'Chest Fly' || l.ex === 'Cable Fly'));
+    expect(rowsMatchingName('Lat Pulldown', logs, groups)).toEqual(logs.filter((l) => l.ex.toLowerCase() === 'lat pulldown'));
+    expect(rowsMatchingName('Bench', logs, groups)).toBe(groups.get('Bench'));
+    expect(rowsMatchingName('Leg Press', logs, groups)).toEqual([]);
   });
 });

@@ -891,6 +891,25 @@ function equipmentOk(meta, available, name = '') {
   return available.has(type);
 }
 
+// Perf (2026-12-19, A13): every pool walked all ~660 library entries (allocating a
+// [name, meta] pair each) to keep the ~60 of its muscle — 18 pools per Coach tab. The
+// library is static (the bundled JSON), so its entries are grouped by primary muscle once,
+// each group in the library's order: the same candidates in the same order.
+/** @type {Map<unknown, Array<[string, any]>>|null} */
+let _libraryByGroup = null;
+/** @param {string} group @returns {Array<[string, any]>} */
+function libraryEntriesOf(group) {
+  if (_libraryByGroup === null) {
+    _libraryByGroup = new Map();
+    for (const entry of Object.entries(EXERCISE_METADATA)) {
+      const g = entry[1].muscle_target_primary;
+      const list = _libraryByGroup.get(g);
+      if (list) list.push(entry); else _libraryByGroup.set(g, [entry]);
+    }
+  }
+  return _libraryByGroup.get(group) ?? [];
+}
+
 /**
  * Build the candidate pool for a muscle group under equipment + tier filters.
  * Returns library entries with muscle_target_primary === group, sorted
@@ -982,8 +1001,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   // variant ever surfaces over a common lift). Hidden exercises stay in the
   // library, just never auto-offered; widen ACTIVE_STATUSES (one place) to revert.
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
-  for (const [name, meta] of Object.entries(EXERCISE_METADATA)) {
-    if (meta.muscle_target_primary !== group) continue;
+  for (const [name, meta] of libraryEntriesOf(group)) {
     if (meta.tier > maxTier) continue;
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
     if (!equipmentOk(meta, available, name)) continue;

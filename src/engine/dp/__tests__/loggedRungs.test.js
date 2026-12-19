@@ -2,7 +2,7 @@
 // care nu o are aparatul... nu e un caz izolat"; "61 in loc de 60 cat bag eu"). Real
 // loads from his account dump; the stale June ladder record is his real one.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loggedRungsFromRows } from '../loggedRungs.js';
+import { loggedRungsFromRows, loggedRungs, usedLoads, usedLoadsFromRows, recentLoads, recentLoadsFromRows, refusedRungs, refusedRungsFromRows } from '../loggedRungs.js';
 import { roundToEquipmentWeight, getNextWeight, getPrevWeight, getNextWeightGym, getEquipmentType } from '../../../config/weights.js';
 
 const rows = (ex, ws) => ws.map((w, i) => ({ ex, w, reps: 10, ts: 1_790_000_000_000 - i * 86_400_000 }));
@@ -178,5 +178,33 @@ describe('the learned step starts on his own pins (2026-11-14)', () => {
     expect(getNextWeightGym(50, 'Reverse Pec Deck')).toBe(54);
     flags({ dp_station_two_loads_v1: false });
     expect(getNextWeightGym(50, 'Reverse Pec Deck')).not.toBe(54);
+  });
+});
+
+describe('the stored-log readers use a per-name index (perf 2026-12-19)', () => {
+  // Interleaved lifts, a library alias + its current name (Chest Fly → Cable Fly), rows
+  // without ts / load, a null row: the indexed reads must answer exactly as the scans.
+  const DAY = 86_400_000;
+  const T0 = 1_790_000_000_000;
+  const log = [];
+  for (let i = 0; i < 60; i++) {
+    const ts = T0 - i * 2 * DAY;
+    log.push({ ex: 'Reverse Pec Deck', w: [41, 50, 54][i % 3], reps: 10, rpe: i % 4 ? 7.5 : 9, ts, session: ts, rk: i % 5 ? undefined : 45 });
+    log.push({ ex: i % 2 ? 'Chest Fly' : 'Cable Fly', w: 20 + (i % 4) * 2.5, reps: 12, rpe: 8, ts: ts + 1, session: ts });
+    log.push({ ex: 'Leg Curl', w: [82, 91, 100][i % 3], reps: 8, ts: ts + 2, session: ts });
+  }
+  log.push({ ex: 'Leg Curl', w: 120, reps: 5 }, null, { ex: 'Leg Curl', w: 0, ts: T0 });
+
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('logs', JSON.stringify(log)); });
+
+  it('loggedRungs / usedLoads / recentLoads / refusedRungs match their full-scan readers', () => {
+    const rowsCopy = JSON.parse(JSON.stringify(log));
+    const ease = (w) => w - 5;
+    for (const ex of ['Reverse Pec Deck', 'Cable Fly', 'Chest Fly', 'Leg Curl', 'Leg Press']) {
+      expect(loggedRungs(ex)).toEqual(loggedRungsFromRows(rowsCopy, ex));
+      expect(usedLoads(ex)).toEqual(usedLoadsFromRows(rowsCopy, ex));
+      expect(recentLoads(ex)).toEqual(recentLoadsFromRows(rowsCopy, ex));
+      expect(refusedRungs(ex, ease)).toEqual(refusedRungsFromRows(rowsCopy, ex, ease));
+    }
   });
 });
