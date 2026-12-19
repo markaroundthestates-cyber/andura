@@ -23,6 +23,7 @@ import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
 import { dark } from '../../../lib/tokens';
+import { disableNativePush } from '../../../lib/nativePush';
 
 // H1 shared-device PII leak fix — verbatim from web. Resets in-memory Zustand so
 // the UI shows empty state immediately, then the authoritative localStorage +
@@ -49,7 +50,10 @@ export default function LogoutConfirm() {
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
 
-  function handleConfirm(): void {
+  async function handleConfirm(): Promise<void> {
+    // Unregister this phone's push token while still signed in (it would otherwise
+    // keep receiving the old account's reminders). Bounded: sign-out never waits long.
+    await Promise.race([disableNativePush(), new Promise((r) => setTimeout(r, 3000))]);
     authSignOut();
     void signOutNativeGoogle();
     wipeLocalUserDataOnLogout();

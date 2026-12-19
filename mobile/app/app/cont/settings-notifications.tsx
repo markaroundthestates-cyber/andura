@@ -50,6 +50,8 @@ async function syncNotificationPrefs(): Promise<void> {
 }
 type PushResult = 'granted' | 'denied' | 'unsupported' | 'no-account' | 'error';
 async function enablePushNotifications(): Promise<PushResult> {
+  // The APK registers its FCM device token (lib/nativePush); the web module is web-only.
+  if (Platform.OS !== 'web') return (await import('../../../lib/nativePush')).enableNativePush();
   try {
     const m = await import('../../../../src/react/lib/pushNotifications');
     return m.enablePushNotifications();
@@ -58,6 +60,7 @@ async function enablePushNotifications(): Promise<PushResult> {
   }
 }
 async function disablePushNotifications(): Promise<void> {
+  if (Platform.OS !== 'web') return (await import('../../../lib/nativePush')).disableNativePush();
   try {
     const m = await import('../../../../src/react/lib/pushNotifications');
     await m.disablePushNotifications();

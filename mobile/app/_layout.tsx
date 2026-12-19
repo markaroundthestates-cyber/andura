@@ -29,6 +29,7 @@ import { livePullNow, flushBeforeBackground } from '../../src/react/lib/liveSync
 import { syncHealthConnect } from '../lib/healthConnect';
 import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
+import { installNativePush } from '../lib/nativePush';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -53,6 +54,8 @@ export default function RootLayout() {
       // Home-screen widget: listens for sync/sign-out; a snapshot from another day or
       // account is rebuilt once the Coach has planned today (plan cache warm).
       installAthleteWidget();
+      // Native push: keep this device's FCM token registered, route notification taps.
+      installNativePush();
       if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(6000);
     }, 0);
     return () => clearTimeout(timer);
