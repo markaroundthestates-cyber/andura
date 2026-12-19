@@ -59,6 +59,9 @@ export default function RootLayout() {
         }
       };
       step('updates', runLaunchUpdateCheck);
+      // First: a process Android started headless (Health Connect import) and kept is not a
+      // cold start, so a session open since then was never checked for age.
+      step('staleSession', closeStaleSession);
       step('reactBoot', runReactBoot);
       step('healthConnect', () => syncHealthConnect({ requestIfMissing: false }));
       // Overnight Health Connect import while the app is closed (replaces Andura Bridge).
