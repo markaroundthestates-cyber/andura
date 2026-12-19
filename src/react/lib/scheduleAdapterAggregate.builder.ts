@@ -217,9 +217,12 @@ const SPECIALIZATION_RECENT_SESSIONS = 12;
  *     group or Specialization defers — both windows MUST be fed).
  * Pure (reads persisted DB only). Empty → {lifetime:[], recent:[]} → engine stays
  * at its conservative no-target baseline (NU a fabricated signal).
+ * Perf (2026-12-19, A13): the shared READ-ONLY parse (DB.getShared) — every reader
+ * downstream (specialization detector, deload telemetry, ACWR) only reads the rows;
+ * a private DB.get re-parsed the whole log on every compose (5x per Coach tab).
  */
 function loggedSetsForWeakness(): { lifetime: LogRow[]; recent: LogRow[] } {
-  const lifetime = (DB.get('logs') as LogRow[] | null) ?? [];
+  const lifetime = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as LogRow[] | null) ?? [];
   if (lifetime.length === 0) return { lifetime: [], recent: [] };
   const distinctSessions = [
     ...new Set(
