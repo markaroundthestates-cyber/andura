@@ -3,6 +3,8 @@
 // keeps the first N writes, the app is loaded again from that disk and the user goes
 // on as he would. Nothing he logged may be lost or counted twice.
 
+export {};
+
 type Row = { id: string; doc: string };
 type Modules = {
   useWorkoutStore: typeof import('../../../src/react/stores/workoutStore').useWorkoutStore;
