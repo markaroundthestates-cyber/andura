@@ -125,8 +125,14 @@ export async function clearUserIndexedDB() {
     const dbModule = await import('../storage/db.js');
     const ns = dbModule.getNamespace();
     await dbModule.closeDb();
-    const Dexie = (await import('dexie')).default;
-    await Dexie.delete(`${dbModule.DB_NAME_PREFIX}_${ns}`);
+    if (typeof dbModule.wipeNamespace === 'function') {
+      // Native (db.native.js, op-sqlite): drop the per-user SQLite file. Dexie has no
+      // IndexedDB on Hermes, so the Dexie path left Tier 1 on the phone after a reset.
+      await dbModule.wipeNamespace(ns);
+    } else {
+      const Dexie = (await import('dexie')).default;
+      await Dexie.delete(`${dbModule.DB_NAME_PREFIX}_${ns}`);
+    }
     // cycle-10: the overflow archive is a SEPARATE per-UID DB (AnduraArchive_<ns>) — wipe
     // it too, else A's archived sessions survive A's reset/logout/account-switch and leak
     // into the next user's GDPR export on a shared device (cross-UID leak + Art.17 residue).

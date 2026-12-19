@@ -48,4 +48,24 @@ config.resolver.extraNodeModules = {
   '@sentry/browser': path.resolve(srcRoot, 'util', 'sentry-sdk', 'index.native.js'),
 };
 
+// Shared src/ modules import storage siblings WITH an explicit extension
+// (`./db.js`, `../storage/migrateAnonymousToAuth.js`); Metro then never tries the
+// `.native` variant, so the APK ran the Dexie/IndexedDB versions (tier rotation,
+// anonymous→auth migration) that cannot work on Hermes (2026-12-19). For a file
+// under src/ that has a `<name>.native.<ext>` sibling, use the sibling on native.
+const fs = require('fs');
+const _nativeSibling = new Map();
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const res = context.resolveRequest(context, moduleName, platform);
+  if (platform === 'web' || !res || res.type !== 'sourceFile') return res;
+  const file = res.filePath;
+  if (!file.startsWith(srcRoot + path.sep) || /\.native\.[jt]sx?$/.test(file)) return res;
+  if (!_nativeSibling.has(file)) {
+    const sibling = file.replace(/\.([jt]sx?)$/, '.native.$1');
+    _nativeSibling.set(file, sibling !== file && fs.existsSync(sibling) ? sibling : null);
+  }
+  const sibling = _nativeSibling.get(file);
+  return sibling ? { type: 'sourceFile', filePath: sibling } : res;
+};
+
 module.exports = withNativeWind(config, { input: './global.css' });
