@@ -393,15 +393,22 @@ const SYNCED: SyncedStore[] = [
     },
     apply: (remote) => {
       const d = (remote?.data ?? null) as Record<string, unknown> | null;
-      if (d == null || typeof d !== 'object') return;
+      if (d == null || typeof d !== 'object') return false;
       // LWW: only adopt remote prefs when the remote envelope is strictly newer
       // than this device's last local write. Without a local updatedAt we treat
       // local as "now" (a fresh device with default prefs has updatedAt 0 in
       // remote terms → remote wins only if it carries a real envelope).
-      const localAt = _localPrefsUpdatedAt;
+      // The clock above lives in memory: a change the cloud never got (no signal, app
+      // killed) is remembered on disk, else the next start put the old settings back.
+      const owedAt = _settingsOwedAt();
+      const localAt = Math.max(_localPrefsUpdatedAt, owedAt);
       if (typeof remote?.updatedAt === 'number' && remote.updatedAt > localAt) {
-        useSettingsStore.setState(d);
+        _adoptingSettings = true;
+        try { useSettingsStore.setState(d); } finally { _adoptingSettings = false; }
+        _clearSettingsOwed();
+        return false;
       }
+      return owedAt > 0;
     },
   },
 ];
@@ -419,6 +426,21 @@ export const SYNCED_WV2_NODES: readonly string[] = ['wv2/healthConnect', ...SYNC
 // hydrate can LWW. 0 on cold boot (default prefs) → remote envelope wins.
 let _localPrefsUpdatedAt = 0;
 
+// When the last settings change the cloud has not received was made (0 = none). On disk,
+// and under `wv2-` so a reset / logout / account switch clears it with the stores.
+const SETTINGS_OWED_KEY = 'wv2-settings-owed';
+let _adoptingSettings = false;
+function _settingsOwedAt(): number {
+  try { return Number(localStorage.getItem(SETTINGS_OWED_KEY)) || 0; } catch { return 0; }
+}
+function _clearSettingsOwed(): void {
+  try { if (_settingsOwedAt() > 0) localStorage.removeItem(SETTINGS_OWED_KEY); } catch { /* best effort */ }
+}
+function _markSettingsOwed(): void {
+  if (_adoptingSettings || _restoreOwed || !getUserPath()) return;
+  try { localStorage.setItem(SETTINGS_OWED_KEY, String(Date.now())); } catch { /* best effort */ }
+}
+
 // Signed out without a reload (the APK; the PWA reloads): the logout wipe resets every
 // store to its defaults, and those defaults are nobody's data. Until the next account's
 // first restore has been read, store pushes wait — a flush in that window (app sent to
@@ -430,6 +452,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('andura:signedout', () => {
     _restoreOwed = true;
     _localPrefsUpdatedAt = 0;
+    _clearSettingsOwed();
   });
 }
 
@@ -534,6 +557,8 @@ async function _push(s: SyncedStore): Promise<boolean> {
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.
   const ok = await fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt });
   if (ok) _pendingNodes.delete(s.node);
+  // A change made while this PATCH was on its way is still owed.
+  if (ok && s.node === 'settings' && _settingsOwedAt() <= updatedAt) _clearSettingsOwed();
   return ok;
 }
 
@@ -601,7 +626,10 @@ export function pushStoreNow(node: string): Promise<boolean> {
  */
 export function startStoreSyncSubscriptions(): () => void {
   stopStoreSyncSubscriptions();
-  _unsubscribers = SYNCED.map((s) => s.store.subscribe(() => _schedulePush(s)));
+  _unsubscribers = SYNCED.map((s) => s.store.subscribe(() => {
+    if (s.node === 'settings') _markSettingsOwed();
+    _schedulePush(s);
+  }));
   return stopStoreSyncSubscriptions;
 }
 

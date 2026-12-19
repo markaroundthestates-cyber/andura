@@ -61,7 +61,7 @@ import { anonMigrationPending } from '../../storage/anonMigrationGuard.js';
 import { readDeletionMarker } from './accountDeletion';
 import { runIdMigrationOnce } from '../../engine/idMigration.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { useWorkoutStore } from '../stores/workoutStore';
+import { useWorkoutStore, isLiveSessionStale } from '../stores/workoutStore';
 
 // Module-level idempotency guards. React 18 StrictMode double-invokes effects
 // in dev, and main.tsx + a returning-user path could both reach boot — these
@@ -120,6 +120,17 @@ function installMirrorGate(): void {
   });
 }
 
+/** A session parked after boot (a new workout over a pause, a stale one closed on resume)
+ *  is saved right away: the slot holds one, and the next boot may be days off. */
+export function installAbandonedRescue(): () => void {
+  return useWorkoutStore.subscribe((s, prev) => {
+    if (!s.abandonedSession || s.abandonedSession === prev.abandonedSession) return;
+    void import('./abandonedSession')
+      .then((m) => m.rescueAbandonedSession())
+      .catch((err) => logger.error('[Boot] abandoned session rescue failed:', err));
+  });
+}
+
 export async function runReactBoot(): Promise<void> {
   if (_bootStarted) return;
   _bootStarted = true;
@@ -167,6 +178,15 @@ export async function runReactBoot(): Promise<void> {
     } catch (err) {
       logger.error('[Boot] abandoned session rescue failed:', err);
     }
+  }
+
+  installAbandonedRescue();
+  // 3b''. The same for a page the browser kept in memory: reload, so the 6h rule and the
+  //    rescue run as on a cold start (native: mobile/lib/staleSession.ts).
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isLiveSessionStale()) window.location.reload();
+    });
   }
 
   // 3c. Live-sync PULL lifecycle (live_sync_poll_v1, 2026-07-03). The push subs

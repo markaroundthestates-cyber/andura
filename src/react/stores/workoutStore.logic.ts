@@ -203,7 +203,11 @@ export function persistSessionLogs(
     // ends up at index 0 (matches legacy unshift loop order). New entries
     // already iterated exIdx ascending + setIdx ascending; reverse to get
     // latest-set-first within session.
-    const merged = [...newEntries.slice().reverse(), ...existing].slice(0, LOGS_MAX);
+    // The rows land before the store does, with the learners in between (seconds on an
+    // A13): an app killed there reopens the same session and saves it a second time.
+    const own = new Set(newEntries.map((e) => `${e.ts}|${e.ex}`));
+    const prior = existing.filter((e) => !Number.isFinite(e.ts) || !own.has(`${e.ts}|${e.ex}`));
+    const merged = [...newEntries.slice().reverse(), ...prior].slice(0, LOGS_MAX);
     DB.set('logs', merged);
     // F3 #5 — learn the per-muscle recovery constant from the freshly-updated log
     // history (flag dp_learned_recovery_v1, default OFF → skipped → byte-identical).

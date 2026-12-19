@@ -30,6 +30,7 @@ import { syncHealthConnect } from '../lib/healthConnect';
 import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
+import { closeStaleSession } from '../lib/staleSession';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -58,6 +59,9 @@ export default function RootLayout() {
         }
       };
       step('updates', runLaunchUpdateCheck);
+      // First: a process Android started headless (Health Connect import) and kept is not a
+      // cold start, so a session open since then was never checked for age.
+      step('staleSession', closeStaleSession);
       step('reactBoot', runReactBoot);
       step('healthConnect', () => syncHealthConnect({ requestIfMissing: false }));
       // Overnight Health Connect import while the app is closed (replaces Andura Bridge).
@@ -79,6 +83,7 @@ export default function RootLayout() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next === 'active') {
+        closeStaleSession();
         void livePullNow('appstate_active');
         void syncHealthConnect({ requestIfMissing: false });
         if (athleteWidgetStale()) scheduleAthleteWidgetRefresh(4000);

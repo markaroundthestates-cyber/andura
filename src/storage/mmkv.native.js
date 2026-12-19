@@ -59,7 +59,14 @@ function makeSqliteStore() {
       // as Web Storage's setItem returns early on an unchanged value. A boot pull
       // rewrote ~1.2 MB of unchanged keys this way (logs, debug-recent, stores).
       if (data.get(key) === val) return;
-      exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [key, val]);
+      try {
+        exec('INSERT OR REPLACE INTO kv (id, doc) VALUES (?, ?)', [key, val]);
+      } catch (err) {
+        // Phone storage full (SQLITE_FULL): raise it under the Web Storage name, the one
+        // the soft-fail paths (DB.set, the workout store) recover from.
+        if (err instanceof Error && /disk is full/i.test(err.message)) err.name = 'QuotaExceededError';
+        throw err;
+      }
       const had = data.has(key);
       data.set(key, val);
       if (!had) keysCache = null;
