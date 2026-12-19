@@ -207,3 +207,79 @@ describe('DeloadWeekNotice', () => {
     expect(screen.queryByTestId('deload-notice')).toBeNull();
   });
 });
+
+describe('Aerobic class backward logging (PWA ClassDatePicker)', () => {
+  // Imported lazily so the gym suites above keep their module graph unchanged.
+  const { AerobicCoach } = require('../../../../components/Antrenor/AerobicCoach');
+  const { aerobicTodayIso } = require('../../../../../src/react/stores/aerobicStore');
+
+  it('clamps a future date to today and marks a past date as backdated', () => {
+    render(<AerobicCoach />);
+    fireEvent.press(screen.getByTestId('aerobic-log-cta'));
+    const input = screen.getByTestId('aerobic-date-input');
+    fireEvent(input, 'focus');
+    fireEvent.changeText(input, '2999-01-01');
+    fireEvent(input, 'blur');
+    expect(screen.getByTestId('aerobic-date-input').props.value).toBe(aerobicTodayIso());
+    expect(screen.getByTestId('aerobic-date-hint').props.children).toBe(t('antrenor.aerobic.dateTodayHint'));
+
+    const past = aerobicTodayIso(new Date(Date.now() - 3 * 86400000));
+    fireEvent(screen.getByTestId('aerobic-date-input'), 'focus');
+    fireEvent.changeText(screen.getByTestId('aerobic-date-input'), past);
+    fireEvent(screen.getByTestId('aerobic-date-input'), 'blur');
+    expect(screen.getByTestId('aerobic-date-input').props.value).toBe(past);
+    expect(screen.getByTestId('aerobic-date-hint').props.children).toBe(t('antrenor.aerobic.dateBackdatedHint'));
+  });
+});
+
+describe('Coach first-frame snapshot', () => {
+  const engineWrappersMod = require('../../../../../src/react/lib/coachDirectorAggregate');
+
+  beforeEach(() => {
+    pushMock.mockClear();
+    resetStores();
+    const days: ('training' | 'rest')[] = ['training', 'training', 'training', 'training', 'training', 'training', 'training'];
+    useScheduleStore.setState({ days: days as never, editMode: false, weekStartISO: weekStartIso() });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function coachOut(estimatedDuration: number) {
+    return {
+      readiness: null,
+      fatigue: null,
+      plannedWorkout: baseWorkout({ estimatedDuration }),
+      isRestDay: false,
+      patternsBanner: [],
+      prWallRecent: [],
+      alerts: [],
+      restReason: null,
+      source: 'engine',
+    };
+  }
+
+  it('reuses the last plan only while the plan inputs are unchanged', async () => {
+    const spy = jest.spyOn(engineWrappersMod, 'getCoachToday').mockResolvedValueOnce(coachOut(40));
+    const first = render(<Antrenor />);
+    await waitFor(() =>
+      expect(screen.getByTestId('coach-today-duration').props.children).toBe(
+        t('coachToday.durationRange', { lo: 30, hi: 50 }),
+      ),
+    );
+    first.unmount();
+
+    // Same inputs: the snapshot paints on the first frame while the recompute is pending.
+    spy.mockImplementation(() => new Promise(() => {}));
+    const second = render(<Antrenor />);
+    expect(screen.getByTestId('coach-today-duration').props.children).toBe(
+      t('coachToday.durationRange', { lo: 30, hi: 50 }),
+    );
+    second.unmount();
+
+    // A plan input changed (today's energy-check): the stale plan is not shown.
+    DB.set('readiness', { [tod()]: 55 });
+    render(<Antrenor />);
+    expect(screen.getByTestId('coach-today-duration').props.children).not.toBe(
+      t('coachToday.durationRange', { lo: 30, hi: 50 }),
+    );
+  });
+});

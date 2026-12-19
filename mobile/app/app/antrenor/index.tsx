@@ -25,6 +25,7 @@ import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
+import { planFingerprint } from '../../../../src/react/lib/planCache';
 import { getTodayReadiness } from '../../../../src/engine/readiness.js';
 import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
@@ -54,22 +55,43 @@ import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 const FOURTEEN_DAYS_MS = 14 * 86400000;
 const COACH_SNAPSHOT_KEY = 'wv2-rn-coach-snapshot-v1';
 const IS_JEST = typeof process !== 'undefined' && Boolean(process.env?.JEST_WORKER_ID);
-let _cachedCoach: CoachTodayOutput | null = null;
+// The first-frame snapshot (perf: the compose takes seconds on the A13) is only
+// trusted for the SAME day AND the same plan inputs (planCache fingerprint:
+// storage + session history + time budget + last rating). A day-only key showed
+// a plan composed before the energy-check / a new session / a time-budget pick
+// until the slow recompute landed — e.g. a 30-50 min band while the PWA, which
+// always composes fresh, already showed 28-48.
+type CoachSnapshot = { day: string; fp: string; data: CoachTodayOutput };
+let _cachedCoach: CoachSnapshot | null = null;
+
+function snapshotStillValid(snap: { day?: string; fp?: string } | null): boolean {
+  if (!snap || snap.day !== todayLocalKey() || typeof snap.fp !== 'string') return false;
+  return snap.fp === planFingerprint();
+}
 
 function todayLocalKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
+// Same-process snapshot: the fingerprint's per-key hashes are warm, so the check
+// is cheap enough for the first frame.
+function readMemoryCoachSnapshot(): CoachTodayOutput | null {
+  if (!_cachedCoach) return null;
+  return snapshotStillValid(_cachedCoach) ? _cachedCoach.data : null;
+}
+
+// Cold start: the first fingerprint hashes the whole store, so this runs just
+// after the first frame (the compose that follows reuses the warmed hashes).
 function readPersistedCoachSnapshot(): CoachTodayOutput | null {
-  if (_cachedCoach) return _cachedCoach;
+  if (_cachedCoach) return readMemoryCoachSnapshot();
   if (IS_JEST) return null;
   try {
     const raw = kv.getItem(COACH_SNAPSHOT_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { day?: string; data?: CoachTodayOutput };
-    if (parsed?.day === todayLocalKey() && parsed.data) {
-      _cachedCoach = parsed.data;
+    const parsed = JSON.parse(raw) as { day?: string; fp?: string; data?: CoachTodayOutput };
+    if (parsed?.data && snapshotStillValid(parsed)) {
+      _cachedCoach = { day: parsed.day as string, fp: parsed.fp as string, data: parsed.data };
       return parsed.data;
     }
   } catch {
@@ -79,10 +101,21 @@ function readPersistedCoachSnapshot(): CoachTodayOutput | null {
 }
 
 function writePersistedCoachSnapshot(data: CoachTodayOutput): void {
-  _cachedCoach = data;
+  let fp: string | null = null;
+  try {
+    fp = planFingerprint();
+  } catch {
+    fp = null;
+  }
+  if (fp === null) {
+    _cachedCoach = null;
+    return;
+  }
+  const snap: CoachSnapshot = { day: todayLocalKey(), fp, data };
+  _cachedCoach = snap;
   if (IS_JEST) return;
   try {
-    kv.setItem(COACH_SNAPSHOT_KEY, JSON.stringify({ day: todayLocalKey(), data }));
+    kv.setItem(COACH_SNAPSHOT_KEY, JSON.stringify(snap));
   } catch {
     // Soft-fail snapshot persistence.
   }
@@ -126,7 +159,15 @@ export default function Antrenor(): React.JSX.Element {
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
   const profileInitial = getUserProfileDisplay().initial;
 
-  const [coach, setCoach] = useState<CoachTodayOutput | null>(() => readPersistedCoachSnapshot());
+  const [coach, setCoach] = useState<CoachTodayOutput | null>(() => readMemoryCoachSnapshot());
+  useEffect(() => {
+    if (_cachedCoach || IS_JEST) return undefined;
+    const timer = setTimeout(() => {
+      const snap = readPersistedCoachSnapshot();
+      if (snap) setCoach((prev) => prev ?? snap);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const [coachError, setCoachError] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
