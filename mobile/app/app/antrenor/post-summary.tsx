@@ -10,7 +10,7 @@ import { Trophy, Check, Flame } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { DB } from '../../../../src/db.js';
-import { SendToFriendsButtons } from '../../../components/Workout/SendToFriendsButtons';
+import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
 import { gotoPath } from '../../../lib/nav';
@@ -330,7 +330,7 @@ export default function PostSummary(): React.JSX.Element {
       </ScrollView>
 
       <View testID="summary-finish-footer" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
-        {lastSession && <SendToFriendsButtons session={lastSession} />}
+        {lastSession && <SendToFriendsButtons session={lastSession} style={{ marginBottom: 8 }} />}
         <PulseButton testID="summary-finish" label={t('postSummary.finishCta')} onPress={handleFinish} />
       </View>
     </View>

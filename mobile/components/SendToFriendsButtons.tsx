@@ -1,22 +1,26 @@
-// ══ SEND TO FRIENDS (RN port) ═══════════════════════════════════════════════
-// RN twin of src/react/components/SendToFriendsButtons.tsx. One button per
-// training friend to send a finished session to his account (partner lib, same
-// cachedFriends / wasSentToFriend / sendSessionToFriend). Hidden when partner
-// sync is off, the session came from a friend, or there are no friends.
+// ══ SEND TO FRIENDS (RN port) — one "Trimite si lui <nume>" per friend ═════
+// RN twin of src/react/components/SendToFriendsButtons.tsx, shared by PostSummary
+// (right after a session) and the Istoric detail (forgot, or trained with someone
+// not picked). The MANUAL copy of a finished session to a training friend (same
+// partner lib: cachedFriends / wasSentToFriend / sendSessionToFriend). A friend it
+// already went to reads "Trimis lui <nume>"; nothing renders without friends or
+// with partner sync off; a session that came FROM a friend is never offered back.
+// Call sites space it via `style` (web className). testIDs: send-to-friends /
+// send-to-friend-{uid}.
 
 import { useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { Check, Send } from 'lucide-react-native';
-import { t } from '../../../src/i18n/index.js';
+import { t } from '../../src/i18n/index.js';
 import {
   cachedFriends,
   partnerEnabled,
   sendSessionToFriend,
   wasSentToFriend,
-} from '../../../src/react/lib/partner';
-import type { LastSessionSummary } from '../../../src/react/stores/workoutStore';
-import { PressScale } from '../Press';
-import { useTheme } from '../../lib/theme';
+} from '../../src/react/lib/partner';
+import type { LastSessionSummary } from '../../src/react/stores/workoutStore';
+import { PressScale } from './Press';
+import { useTheme } from '../lib/theme';
 
 export function SendToFriendsButtons({
   session,
