@@ -6,9 +6,10 @@
 // View/Text/Pressable + lucide-react-native icons + the shared pulse Sparkline/
 // Kicker/Pill. Engine wires + store-calls + i18n keys + testIDs preserved.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInUp, FadeIn } from 'react-native-reanimated';
 import { Scale, LineChart } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
@@ -68,6 +69,13 @@ export default function Progres(): React.JSX.Element {
   );
   const lastWeight = sortedWeightLog[sortedWeightLog.length - 1];
   const recoveryGroups = useMuscleRecoveryGroups();
+  // The home-screen widget's calorie tap opens Progres at the calorie zone (?zone=azi).
+  const { zone } = useLocalSearchParams<{ zone?: string }>();
+  const scrollRef = useRef<ScrollView>(null);
+  const [aziY, setAziY] = useState<number | null>(null);
+  useEffect(() => {
+    if (zone === 'azi' && aziY !== null) scrollRef.current?.scrollTo({ y: Math.max(0, aziY - 12), animated: true });
+  }, [zone, aziY]);
 
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const showRecoveryZone = trainingType !== 'aerobic' && recoveryGroups.length > 0;
@@ -84,6 +92,7 @@ export default function Progres(): React.JSX.Element {
 
   return (
     <ScrollView
+      ref={scrollRef}
       testID="progres-home"
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
@@ -130,7 +139,11 @@ export default function Progres(): React.JSX.Element {
       </Animated.View>
 
       {/* ── ZONE 4: AZI — merged "Target Today" hero. ─────────────────────── */}
-      <Animated.View entering={FadeInUp.duration(440).delay(340)} testID="progres-zone-azi">
+      <Animated.View
+        entering={FadeInUp.duration(440).delay(340)}
+        testID="progres-zone-azi"
+        onLayout={(e) => setAziY(e.nativeEvent.layout.y)}
+      >
         <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
         <TDEEStrip />
       </Animated.View>

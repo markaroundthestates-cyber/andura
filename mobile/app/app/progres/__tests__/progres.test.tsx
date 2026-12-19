@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 // back off the mocked `router` import for assertions.
 jest.mock('expo-router', () => ({
   __esModule: true,
+  useLocalSearchParams: () => ({}),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = require('react');

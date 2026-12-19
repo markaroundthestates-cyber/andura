@@ -6,6 +6,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   __esModule: true,
+  useLocalSearchParams: () => ({}),
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true },
   useFocusEffect: (cb: () => void) => {
     const { useEffect } = require('react');
