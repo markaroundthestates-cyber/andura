@@ -45,12 +45,12 @@ interface IntensityBanner {
 
 // What really happens to the weights: an adjusted day lists scaled kg, the energy check
 // alone never moves them (it only counts in the number of sets).
-function bannerFor(load: IntensityMod, adjustedByUser: boolean, energy: IntensityMod): IntensityBanner {
+function bannerFor(load: IntensityMod, adjustedByUser: boolean, energy: IntensityMod, lowered: boolean): IntensityBanner {
   if (load === 'plus') {
     return { accent: accent.volt, msg: t('workout.preview.intensityBanner.plus') };
   }
   if (load === 'minus') {
-    const key = adjustedByUser ? 'minus' : 'deload';
+    const key = !lowered ? 'minusSame' : adjustedByUser ? 'minus' : 'deload';
     return { accent: accent.ember, msg: t(`workout.preview.intensityBanner.${key}`) };
   }
   if (energy === 'plus') {
@@ -188,7 +188,6 @@ export default function WorkoutPreview(): React.JSX.Element {
     overrideKind === 'easier' ? 'minus' : overrideKind === 'harder' ? 'plus' : undefined;
   const engineIntensityMod: IntensityMod =
     painContext ? 'minus' : userIntensity ?? workout?.intensityMod ?? 'normal';
-  const banner = bannerFor(engineIntensityMod, !!painContext || userIntensity !== undefined, intensityMod);
   // The engine already sized the session (a deload cuts its sets), so the minutes are
   // its own number, the same one the Coach card shows.
   const duration = workout?.estimatedDuration ?? 0;
@@ -201,6 +200,9 @@ export default function WorkoutPreview(): React.JSX.Element {
   // The kg the session will ask for, not the plan before the deload / "Mai usor" scale.
   const displayExercises =
     listed && workout ? exercisesUnderLoad(listed, engineIntensityMod, workout) : listed;
+  // After a break the plan is already under his last load, so an ease may move nothing.
+  const lowered = !listed || listed.some((ex, i) => (displayExercises?.[i]?.targetKg ?? ex.targetKg) < ex.targetKg);
+  const banner = bannerFor(engineIntensityMod, !!painContext || userIntensity !== undefined, intensityMod, lowered);
   const warmupSteps = workout
     ? warmupUnderLoad(workout.warmup?.warmupSets ?? [], listed?.[0], engineIntensityMod, workout)
     : [];

@@ -645,10 +645,11 @@
         "ariaLabel": "Intensitate sesiune",
         "plus": "Azi lucrezi mai greu: greutatile din lista sunt deja urcate.",
         "minus": "Azi lucrezi mai usor: greutatile din lista sunt deja coborate. Focus pe forma.",
+        "minusSame": "Greutatile raman cele din plan azi. Focus pe forma.",
         "normal": "Sesiune normala - baseline. Coach ajusteaza in timpul sesiunii daca apare ceva.",
         "deload": "Saptamana de deload: greutatile din lista sunt deja coborate intentionat.",
         "energyHigh": "Energie buna: faci sesiunea completa, cu greutatile din plan.",
-        "energyLow": "Am tinut cont de energia ta la numarul de serii. Vrei greutati mai mici? Alege Mai usor din \"Vrei altceva azi?\"."
+        "energyLow": "Cu energie scazuta poti avea mai putine serii. Greutatile raman cele din plan. Vrei greutati mai mici? Alege Mai usor din \"Vrei altceva azi?\"."
       },
       "errorBanner": "Nu am putut incarca sesiunea de azi.",
       "emptyPlan": {
@@ -734,7 +735,7 @@
       "weak": "Slabit",
       "weakHint": "Mai putine serii daca se poate",
       "tired": "Obosit",
-      "tiredHint": "Sesiune mai scurta daca se poate"
+      "tiredHint": "Poti avea mai putine serii azi"
     },
     "options": {
       "low": "Joasa",

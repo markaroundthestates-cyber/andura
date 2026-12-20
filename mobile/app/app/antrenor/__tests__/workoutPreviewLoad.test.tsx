@@ -12,6 +12,7 @@ jest.mock('expo-router', () => ({
 
 import WorkoutPreview from '../workout-preview';
 import { t } from '../../../../../src/i18n/index.js';
+import { DB } from '../../../../../src/db.js';
 import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
 
 function plan(extra: Record<string, unknown> = {}): never {
@@ -45,6 +46,14 @@ it('"Mai usor" lists lighter kg, a low-energy check keeps the plan kg', async ()
   expect(await show({ overrideKind: 'easier', intensityMod: 'minus' })).toBe(false);
   screen.unmount();
   expect(await show({ intensityMod: 'minus' })).toBe(true);
+});
+
+it('"Mai usor" after a break (nothing left to lower) does not say the weights are lowered', async () => {
+  DB.set('logs', [{ ex: 'Wide-Grip Lat Pulldown', w: 100, reps: 10, rpe: 7.5, ts: Date.now() - 30 * 864e5 }]);
+  expect(await show({ overrideKind: 'easier', intensityMod: 'minus' })).toBe(true);
+  expect(screen.queryByText(t('workout.preview.intensityBanner.minus'))).toBeNull();
+  expect(screen.getByText(t('workout.preview.intensityBanner.minusSame'))).toBeTruthy();
+  DB.set('logs', []);
 });
 
 it('the banner never promises other weights after an energy check', async () => {

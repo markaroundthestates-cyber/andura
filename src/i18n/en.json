@@ -645,10 +645,11 @@
         "ariaLabel": "Session intensity",
         "plus": "You're going harder today: the weights below are already raised.",
         "minus": "You're going easier today: the weights below are already lowered. Focus on form.",
+        "minusSame": "The weights stay as planned today. Focus on form.",
         "normal": "Normal session - baseline. Coach adjusts during the session if anything comes up.",
         "deload": "Deload week: the weights below are already lowered on purpose.",
         "energyHigh": "Good energy: you do the full session at the planned weights.",
-        "energyLow": "The number of sets takes your energy into account. Want lighter weights? Pick Easier under \"Want something else today?\"."
+        "energyLow": "Low energy can mean a lower number of sets. The weights stay as planned. Want lighter weights? Pick Easier under \"Want something else today?\"."
       },
       "errorBanner": "Couldn't load today's session.",
       "emptyPlan": {
@@ -734,7 +735,7 @@
       "weak": "Drained",
       "weakHint": "Fewer sets where possible",
       "tired": "Exhausted",
-      "tiredHint": "Shorter session where possible"
+      "tiredHint": "You may get fewer sets today"
     },
     "options": {
       "low": "Low",

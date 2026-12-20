@@ -33,6 +33,7 @@ vi.mock('../../../lib/engineWrappers', () => ({
 import { WorkoutPreview } from '../../../routes/screens/antrenor/WorkoutPreview';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useScheduleStore } from '../../../stores/scheduleStore';
+import { DB } from '../../../../db.js';
 import { beforeEach as everyTest } from 'vitest';
 
 // Today is a training day unless a test says otherwise (the rest-day path adds
@@ -176,6 +177,19 @@ describe('WorkoutPreview — intensity banner variants', () => {
     harder.unmount();
     renderPreview({ painContext: { region: 'cot-stang', intensity: 2 }, intensityMod: 'minus' });
     expect(screen.getByRole('status', { name: /Session intensity/i }).textContent).toMatch(/already lowered\./);
+  });
+
+  // After a break the plan is already under his last load, so the ease has nothing left to cut.
+  it('"Mai usor" that moves no weight does not say the weights are lowered', async () => {
+    DB.set('logs', [{ ex: 'Smith OHP', w: 100, reps: 10, rpe: 7.5, ts: Date.now() - 30 * 864e5 }]);
+    const exercises = [{ id: 'a-0', name: 'Smith OHP', engineName: 'Smith OHP', sets: 3, targetReps: 9, targetKg: 65, restSec: 120 }];
+    vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValueOnce(makeWorkout({ exercises }));
+    renderPreview({ overrideKind: 'easier', intensityMod: 'minus' });
+    await waitFor(() => expect(screen.getByTestId('preview-exercise-list')).toHaveTextContent(/65 kg/));
+    const banner = screen.getByRole('status', { name: /Session intensity/i });
+    expect(banner.textContent).not.toMatch(/lowered/);
+    expect(banner.textContent).toMatch(/stay as planned/);
+    DB.set('logs', []);
   });
 
   it('renders banner baseline cand intensityMod=normal', () => {
