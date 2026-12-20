@@ -75,7 +75,8 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
           <ConfettiBurst count={56} />
         </View>
       )}
-      <Animated.View entering={reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
+      {/* Over a scene the text does not zoom in from nothing: it is simply there. */}
+      <Animated.View testID="pr-flash-text" entering={scene ? undefined : reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
         {!sceneOn && <View
           style={{
             width: 96,

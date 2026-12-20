@@ -102,6 +102,7 @@ describe('skins', () => {
     act(() => useSkinStore.getState().pick('alpha'));
     render(<PrFlash exercise="Bench Press" deltaKg={2.5} onClose={jest.fn()} />);
     expect(screen.getByTestId('pr-flash-detail')).toBeTruthy();
+    expect(screen.getByTestId('pr-flash-text').props.entering).toBeUndefined();
     expect(screen.queryByText('INVENTED')).toBeNull();
     loadAll('pr');
     expect(screen.getByText('INVENTED')).toBeTruthy();
