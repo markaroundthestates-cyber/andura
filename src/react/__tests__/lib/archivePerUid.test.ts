@@ -95,8 +95,8 @@ describe('archive is namespaced per-UID + survives no teardown path', () => {
     await asUser('devA');
     await archiveSession(sessionA());
     // enforceDataOwner detects a different stored owner and wipes local + IDB.
-    localStorage.setItem('data-owner-uid', 'someOtherUid');
-    await enforceDataOwner('anonymous_devA');
+    localStorage.setItem('data-owner-uid', 'anonymous_devA');
+    await enforceDataOwner('someOtherUid');
     _resetArchiveCacheForTest();
     const after = await getArchivedSessions();
     expect(after.map((s) => s.title)).not.toContain('Impins din piept');

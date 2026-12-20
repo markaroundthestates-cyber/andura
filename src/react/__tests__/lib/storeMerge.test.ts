@@ -194,6 +194,13 @@ describe('mergeLastWriteWins — profile/goals by updatedAt', () => {
 });
 
 describe('mergeDailyFields — kcal and protein of one day merge value by value (Codex fix-review 12-16 sync #4)', () => {
+  it('the same values under two entry stamps end identical on both devices (else they re-send the day forever)', () => {
+    const at = { dateISO: '2026-12-07', kcal: 2509, kcalTs: 100, protein: 84, proteinTs: 200 };
+    const a = [{ ...at, ts: 100 }];
+    const b = [{ ...at, ts: 200 }];
+    expect(mergeDailyFields(a, b)).toEqual(mergeDailyFields(b, a));
+  });
+
   const T0 = Date.parse('2026-12-14T08:00:00Z');
   const day = '2026-12-14';
 

@@ -27,6 +27,7 @@ import { fbGetUserChild, fbPatchUserChild, getUserPath } from '../../firebase.js
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
 import {
+  listOf,
   mergeArrayUnion,
   mergeArrayNewest,
   mergeStreakPair,
@@ -107,10 +108,68 @@ function reconcileTombstonedLogs(
 interface SyncedStore {
   node: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  store: { getState: () => any; setState: (partial: any) => void; subscribe: (fn: (s: any) => void) => () => void };
+  store: { getState: () => any; getInitialState: () => any; setState: (partial: any) => void; subscribe: (fn: (s: any) => void) => () => void };
   select: (state: unknown) => unknown;
-  /** `true` = this device holds an edit the cloud lacks: hydrate schedules its push. */
+  /** Does this device hold something the cloud lacks (hydrate then schedules its push)?
+   *  `true` / `false` = decided here; nothing returned = hydrate compares the merge with the cloud. */
   apply: (remote: RemoteEnvelope) => void | boolean;
+}
+
+// ── Pull without echo (audit 12-20 sync-4) ───────────────────────────────────
+// Every pull wrote the merged result back to the stores, the push subscription saw a
+// "change" and sent all seven nodes back: two open devices re-sent the whole history to
+// each other every 45 s, forever. A pull now writes only what differs, never triggers the
+// subscription, and pushes only when the merge holds something the cloud does not.
+let _adopting = false;
+
+/** Write a merge result into a store: nothing when equal, and never as a user edit. */
+function adopt(store: { getState: () => unknown; setState: (p: never) => void }, next: object): void {
+  const cur = store.getState() as Record<string, unknown>;
+  const changed = Object.entries(next).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(cur[k]));
+  if (!changed) return;
+  _adopting = true;
+  try { store.setState(next as never); } finally { _adopting = false; }
+}
+
+/** Order-free text of a value as RTDB keeps it (null / {} / [] vanish; record lists have no order). */
+function _cloudText(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  if (Array.isArray(v)) {
+    const items = v.map(_cloudText).filter((x) => x !== '');
+    if (v.some((x) => typeof x === 'object' || typeof x === 'number')) items.sort();
+    return items.length > 0 ? `[${items.join()}]` : '';
+  }
+  if (typeof v === 'object') {
+    const items = Object.entries(v).map(([k, x]) => [k, _cloudText(x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
+    return items.length > 0 ? `{${items.sort().join()}}` : '';
+  }
+  return JSON.stringify(v);
+}
+
+// The (mine, cloud) pair each node last pushed for. Seeing the same pair again means the
+// other device keeps a different value for the same record (data from before the stamps):
+// pushing every time would only start the loop again. Not never, though: an older client (or a
+// late retry) can put the same cloud state back over a session it had not seen, and that
+// session then stayed on this device only. So the same pair is answered again after a while.
+const ANSWER_AGAIN_MS = 5 * 60_000;
+const _answered = new Map<string, { pair: string; at: number }>();
+// The last pair compared, as plain JSON: an idle pull (every 45 s) skips the costly text above.
+const _compared = new Map<string, string>();
+
+function _cloudBehind(s: SyncedStore, cloud: unknown): boolean {
+  const local = s.select(s.store.getState());
+  const raw = `${JSON.stringify(local)}|${JSON.stringify(cloud)}`;
+  const last = _answered.get(s.node);
+  const due = last !== undefined && Math.abs(Date.now() - last.at) >= ANSWER_AGAIN_MS;
+  if (_compared.get(s.node) === raw && !due) return false;
+  _compared.set(s.node, raw);
+  const mine = _cloudText(local);
+  const theirs = _cloudText(cloud);
+  if (mine === theirs) { _answered.delete(s.node); return false; }
+  const pair = `${mine}|${theirs}`;
+  if (last?.pair === pair && !due) return false;
+  _answered.set(s.node, { pair, at: Date.now() });
+  return true;
 }
 
 // ── Per-store registry (data only — no ephemeral UI/coach state) ─────────────
@@ -139,8 +198,8 @@ const SYNCED: SyncedStore[] = [
       // Tombstones union both sides (a deletion on EITHER device must win — never
       // resurrect a session the user removed elsewhere). Applied to the merged
       // history below so a deleted session stays gone post-hydrate.
-      const localDeleted = Array.isArray(local.deletedSessionTs) ? local.deletedSessionTs : [];
-      const remoteDeleted = Array.isArray(d.deletedSessionTs) ? d.deletedSessionTs : [];
+      const localDeleted = listOf(local.deletedSessionTs);
+      const remoteDeleted = listOf(d.deletedSessionTs);
       const deletedSessionTs = Array.from(new Set([...localDeleted, ...remoteDeleted]));
       const deletedSet = new Set(deletedSessionTs);
       // Coerce ts non-finit (record cloud malformat / schema veche / cross-device)
@@ -183,7 +242,7 @@ const SYNCED: SyncedStore[] = [
       // unionSessions (pre-tombstone-filter) so the deleted session's set
       // timestamps are still visible to join against logs[].ts. Additive guard.
       reconcileTombstonedLogs(unionSessions, deletedSet);
-      useWorkoutStore.setState({ sessionsHistory, streak, lastStreakDate, lastSession, deletedSessionTs });
+      adopt(useWorkoutStore, { sessionsHistory, streak, lastStreakDate, lastSession, deletedSessionTs });
     },
   },
   // ── progresStore: weightLog (array, id=date/ts), bodyData (array, id=ts),
@@ -231,12 +290,15 @@ const SYNCED: SyncedStore[] = [
           : (typeof remote?.updatedAt === 'number' ? remote.updatedAt : 0);
       const targetObiectiv = mergeLastWriteWins(
         local.targetObiectiv,
-        d.targetObiectiv,
+        // RTDB drops null: a cleared goal arrives as absent, its stamp says it was cleared.
+        d.targetObiectiv || typeof d.targetObiectivUpdatedAt === 'number'
+          ? { weightKg: null, month: null, ...d.targetObiectiv }
+          : undefined,
         localTargetAt,
         remoteTargetAt,
       );
       const targetObiectivUpdatedAt = Math.max(localTargetAt, remoteTargetAt);
-      useProgresStore.setState({ weightLog, bodyData, targetObiectiv, targetObiectivUpdatedAt });
+      adopt(useProgresStore, { weightLog, bodyData, targetObiectiv, targetObiectivUpdatedAt });
     },
   },
   // ── onboardingStore: profile data + completed flag (LWW by envelope updatedAt).
@@ -265,7 +327,7 @@ const SYNCED: SyncedStore[] = [
       const completedAt = completed
         ? (remoteAt > localAt ? (d.completedAt ?? local.completedAt) : (local.completedAt ?? d.completedAt ?? null))
         : null;
-      useOnboardingStore.setState({ data, completed, completedAt: completedAt ?? null });
+      adopt(useOnboardingStore, { data, completed, completedAt: completedAt ?? null });
     },
   },
   // ── nutritionStore: dailyLog (array, id=dateISO) + private metabolicEvents (id, soft-delete LWW).
@@ -282,12 +344,12 @@ const SYNCED: SyncedStore[] = [
       const local = useNutritionStore.getState();
       const dailyLog = mergeDailyFields(local.dailyLog, d.dailyLog);
       const metabolicEvents = mergeArrayNewest(
-        Array.isArray(local.metabolicEvents) ? local.metabolicEvents : [],
-        Array.isArray(d.metabolicEvents) ? d.metabolicEvents : [],
+        local.metabolicEvents,
+        d.metabolicEvents,
         'id',
         (e) => e?.deletedAt ?? e?.ts,
       );
-      useNutritionStore.setState({ dailyLog, metabolicEvents });
+      adopt(useNutritionStore, { dailyLog, metabolicEvents });
     },
   },
   // ── aerobicStore: sessions (array, id=ts — never drop a logged class),
@@ -304,6 +366,8 @@ const SYNCED: SyncedStore[] = [
         sessions: st.sessions,
         lastDuration: st.lastDuration,
         subjectiveByDate: st.subjectiveByDate,
+        lastDurationAt: st.lastDurationAt ?? 0,
+        subjectiveAt: st.subjectiveAt ?? {},
         deletedTs: st.deletedTs,
       };
     },
@@ -314,8 +378,8 @@ const SYNCED: SyncedStore[] = [
       // Tombstones union both sides (a deletion on EITHER device must win — never
       // resurrect a class the user removed on another device). Filter the merged
       // sessions through it so a deleted class stays gone post-hydrate.
-      const localDeleted = Array.isArray(local.deletedTs) ? local.deletedTs : [];
-      const remoteDeleted = Array.isArray(d.deletedTs) ? d.deletedTs : [];
+      const localDeleted = listOf(local.deletedTs);
+      const remoteDeleted = listOf(d.deletedTs);
       const deletedTs = Array.from(new Set([...localDeleted, ...remoteDeleted]));
       const deletedSet = new Set(deletedTs);
       // sessions union by ts — every logged class kept (no double-count drop) —
@@ -323,22 +387,20 @@ const SYNCED: SyncedStore[] = [
       const sessions = mergeArrayUnion(local.sessions, d.sessions, 'ts').filter(
         (sess) => !deletedSet.has(sess?.ts),
       );
-      // lastDuration LWW by the envelope updatedAt (a single pre-fill scalar).
-      const lastDuration = mergeLastWriteWins(
-        local.lastDuration,
-        d.lastDuration,
-        Date.now() - 1, // local treated as recent; remote wins only when newer
-        remote?.updatedAt,
-      );
-      // subjectiveByDate is a keyed map (date → readiness) — object-union keeps
-      // every day's self-report from both devices, collisions LWW by envelope.
-      const subjectiveByDate = mergeObjectUnion(
-        local.subjectiveByDate,
-        d.subjectiveByDate,
-        Date.now() - 1,
-        remote?.updatedAt,
-      );
-      useAerobicStore.setState({ sessions, lastDuration, subjectiveByDate, deletedTs });
+      // lastDuration + each day's readiness: the later write wins, by its own stamp. Local
+      // used to count as "now", so two devices that disagreed never agreed again
+      // (audit 12-20 sync-3). Unstamped on both sides → local stays.
+      const lastDuration = mergeLastWriteWins(local.lastDuration, d.lastDuration, local.lastDurationAt, d.lastDurationAt);
+      const lastDurationAt = Math.max(local.lastDurationAt ?? 0, d.lastDurationAt ?? 0);
+      const subjectiveByDate = mergeObjectUnion(local.subjectiveByDate, d.subjectiveByDate, 1, 0);
+      const subjectiveAt = { ...local.subjectiveAt };
+      for (const [day, at] of Object.entries(d.subjectiveAt ?? {})) {
+        const value = d.subjectiveByDate?.[day];
+        if (value === undefined || typeof at !== 'number' || at <= (subjectiveAt[day] ?? 0)) continue;
+        subjectiveByDate[day] = value;
+        subjectiveAt[day] = at;
+      }
+      adopt(useAerobicStore, { sessions, lastDuration, lastDurationAt, subjectiveByDate, subjectiveAt, deletedTs });
     },
   },
   // ── scheduleStore: current-week training/rest days (LWW by envelope updatedAt;
@@ -366,10 +428,10 @@ const SYNCED: SyncedStore[] = [
         // push time, any device's re-push after its pull reverted it (Codex fix-review
         // 12-16 sync #2).
         if ((local.editedAt ?? 0) > remoteEditedAt) return true;
-        useScheduleStore.setState({ days: d.days, editedAt: remoteEditedAt });
+        adopt(useScheduleStore, { days: d.days, editedAt: remoteEditedAt });
       } else if (d.weekStartISO && d.weekStartISO > local.weekStartISO) {
         // Remote is a later week → adopt it wholesale (newer planning horizon).
-        useScheduleStore.setState({ weekStartISO: d.weekStartISO, days: d.days, editedAt: remoteEditedAt });
+        adopt(useScheduleStore, { weekStartISO: d.weekStartISO, days: d.days, editedAt: remoteEditedAt });
       }
       return false;
     },
@@ -394,14 +456,23 @@ const SYNCED: SyncedStore[] = [
     apply: (remote) => {
       const d = (remote?.data ?? null) as Record<string, unknown> | null;
       if (d == null || typeof d !== 'object') return;
-      // LWW: only adopt remote prefs when the remote envelope is strictly newer
-      // than this device's last local write. Without a local updatedAt we treat
-      // local as "now" (a fresh device with default prefs has updatedAt 0 in
-      // remote terms → remote wins only if it carries a real envelope).
-      const localAt = _localPrefsUpdatedAt;
-      if (typeof remote?.updatedAt === 'number' && remote.updatedAt > localAt) {
-        useSettingsStore.setState(d);
+      // Per preference: the later user change wins. Equal stamps (neither side changed it
+      // since the stamps exist, or an older client wrote it) fall back to the envelope:
+      // remote wins only when pushed after this device's last push.
+      const local = useSettingsStore.getState() as unknown as Record<string, unknown>;
+      const localTs = (local.fieldTs ?? {}) as Record<string, number>;
+      const remoteTs = (d.fieldTs && typeof d.fieldTs === 'object' ? d.fieldTs : {}) as Record<string, number>;
+      const envelopeNewer = typeof remote?.updatedAt === 'number' && remote.updatedAt > _localPrefsUpdatedAt;
+      const next: Record<string, unknown> = { fieldTs: { ...localTs, ...remoteTs } };
+      for (const k of new Set([...Object.keys(d), ...Object.keys(remoteTs)])) {
+        if (k === 'fieldTs') continue;
+        const l = localTs[k] ?? 0;
+        const r = typeof remoteTs[k] === 'number' ? remoteTs[k]! : 0;
+        if (r > l) next[k] = d[k] ?? null; // RTDB drops null: a cleared avatar arrives as absent
+        else if (l > r) (next.fieldTs as Record<string, number>)[k] = l;
+        else if (envelopeNewer && k in d) next[k] = d[k];
       }
+      adopt(useSettingsStore, next);
     },
   },
 ];
@@ -418,6 +489,19 @@ export const SYNCED_WV2_NODES: readonly string[] = ['wv2/healthConnect', ...SYNC
 // settingsStore has no per-field updatedAt; track the last local write time so
 // hydrate can LWW. 0 on cold boot (default prefs) → remote envelope wins.
 let _localPrefsUpdatedAt = 0;
+
+// Nodes (full path) whose cloud copy was read since this account opened here. A push replaces
+// the whole node, so an unread one waits: on a new phone whose first read failed, one weigh-in
+// replaced the whole weight history (sync-review 12-20). Signing out without a reload (the
+// APK) starts over: the wiped stores are nobody's data, and the prefs clock restarts so the
+// restore adopts the account's settings.
+const _read = new Set<string>();
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('andura:signedout', () => {
+    _read.clear();
+    _localPrefsUpdatedAt = 0;
+  });
+}
 
 // ── Hydrate (login + cold boot) ──────────────────────────────────────────────
 
@@ -438,16 +522,20 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         // Signed out (or into another account) while the GET was in flight: the
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
-        // No workout node in the cloud yet (read OK, node absent) while this device holds
-        // sessions: the first session's push was lost (offline + app killed). Send it now
-        // (Codex fix-review 12-16 sync combo a). A FAILED read (false) never pushes.
-        if (remote === null && s.node === 'workout' && useWorkoutStore.getState().sessionsHistory.length > 0) {
+        const firstRead = !_read.has(`${path}/${s.node}`);
+        if (remote !== false) _read.add(`${path}/${s.node}`);
+        // No such node in the cloud yet (read OK, node absent) while this device holds data:
+        // its first push was lost (offline + app killed). Send it now (Codex fix-review 12-16
+        // sync combo a). Only on the first read: a node that disappears later was deleted with
+        // the account on another device. A FAILED read (false) never pushes.
+        if (remote === null && firstRead && _cloudText(s.select(s.store.getState())) !== _cloudText(s.select(s.store.getInitialState()))) {
           _schedulePush(s);
           return;
         }
         if (remote === null) ready.add(s.node);
         if (remote == null || typeof remote !== 'object') return;
-        if (s.apply(remote as RemoteEnvelope) === true) _schedulePush(s);
+        const owes = s.apply(remote as RemoteEnvelope);
+        if (owes === true || (owes === undefined && _cloudBehind(s, (remote as RemoteEnvelope).data))) _schedulePush(s);
         ready.add(s.node);
       } catch {
         // Per-store graceful — a transient GET failure leaves local untouched.
@@ -491,8 +579,9 @@ interface WorkoutPushData {
 // sync #8). Union the cloud's deletions first; a failed read pushes as before.
 async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushData> {
   const cloud = await fbGetUserChild('wv2/workout/data/deletedSessionTs');
-  if (!Array.isArray(cloud) || cloud.length === 0) return data;
-  const deletedSessionTs = Array.from(new Set([...(data.deletedSessionTs ?? []), ...(cloud as number[])]));
+  const cloudGone = listOf(cloud as number[] | null);
+  if (cloudGone.length === 0) return data;
+  const deletedSessionTs = Array.from(new Set([...(data.deletedSessionTs ?? []), ...cloudGone]));
   const gone = new Set<number | undefined>(deletedSessionTs);
   return {
     ...data,
@@ -503,9 +592,16 @@ async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushDa
 }
 
 async function _push(s: SyncedStore): Promise<boolean> {
+  // No account: nothing is owed to anyone (the logout wipe's resets land here) — never
+  // keep it to send to whoever signs in next, and never stamp the prefs clock.
+  const path = getUserPath();
+  if (!path) { _pendingNodes.delete(s.node); return false; }
   _pendingNodes.add(s.node);
+  if (!_read.has(`${path}/${s.node}`)) return false; // sent after the next pull reads it
   let data = s.select(s.store.getState());
   if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
+  // Another account signed in during that read: this data is not theirs.
+  if (getUserPath() !== path) return false;
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.
@@ -555,12 +651,16 @@ function _schedulePush(s: SyncedStore): void {
  * pending debounced push for that node, then issues the PATCH immediately with a
  * fresh `updatedAt` (so its LWW timestamp wins). Returns the PATCH promise (the
  * caller may await it). No-op for an unknown node. Auth-gated via fbPatchUserChild.
+ * Only the onboarding reset may replace a node this device has not read.
  */
 export function pushStoreNow(node: string): Promise<boolean> {
   const s = SYNCED.find((x) => x.node === node);
   if (!s) return Promise.resolve(false);
   const existing = _timers.get(s.node);
   if (existing) { clearTimeout(existing); _timers.delete(s.node); }
+  const path = getUserPath();
+  if (!path) return Promise.resolve(false);
+  if (node !== 'onboarding' && !_read.has(`${path}/${node}`)) { _pendingNodes.add(node); return Promise.resolve(false); }
   const data = s.select(s.store.getState());
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
@@ -576,7 +676,7 @@ export function pushStoreNow(node: string): Promise<boolean> {
  */
 export function startStoreSyncSubscriptions(): () => void {
   stopStoreSyncSubscriptions();
-  _unsubscribers = SYNCED.map((s) => s.store.subscribe(() => _schedulePush(s)));
+  _unsubscribers = SYNCED.map((s) => s.store.subscribe(() => { if (!_adopting) _schedulePush(s); }));
   return stopStoreSyncSubscriptions;
 }
 
@@ -594,11 +694,17 @@ export function stopStoreSyncSubscriptions(): void {
 /** Account switch: forget pushes owed by the previous account (never re-sent to the new one). */
 export function clearPendingStorePushes(): void {
   _pendingNodes.clear();
+  _read.clear();
+  _answered.clear();
+  _compared.clear();
 }
 
 /** Test-only reset of module state. */
 export function __resetStoreSyncForTest(): void {
   stopStoreSyncSubscriptions();
   _localPrefsUpdatedAt = 0;
+  _read.clear();
   _pendingNodes.clear();
+  _answered.clear();
+  _compared.clear();
 }

@@ -37,6 +37,7 @@ vi.mock('../../../auth.js', () => ({
 // H1 account-switch guard — mock so we can assert it runs before the cloud sync.
 vi.mock('../../../util/dataReset.js', () => ({
   enforceDataOwner: vi.fn(async () => false),
+  ownedByAnother: vi.fn(() => false),
 }));
 // §56.5.2 soft-delete — mock the deletion-marker read so runPostAuthSync's
 // pre-restore check resolves to "no pending deletion" (normal sign-in) without a
@@ -242,11 +243,17 @@ describe('runPostAuthSync — restore on login', () => {
     expect(order).toContain('sync');
   });
 
-  it('signed out in another tab during the deletion-marker read: the data-owner guard never runs (Codex fix-review 12-16 sync #10)', async () => {
+  it('signed out in another tab during the deletion-marker read: the guard ran once, before it, and nothing syncs (Codex fix-review 12-16 sync #10)', async () => {
     mockGetAuthState.mockReturnValue({ uid: 'uid-a', idToken: 't', expiry: Date.now() + 1e6 } as never);
-    vi.mocked(readDeletionMarker).mockImplementationOnce(async () => { mockGetAuthState.mockReturnValue(null); return null; });
+    let guardedBefore = 0;
+    vi.mocked(readDeletionMarker).mockImplementationOnce(async () => {
+      guardedBefore = mockEnforceDataOwner.mock.calls.length;
+      mockGetAuthState.mockReturnValue(null);
+      return null;
+    });
     await runPostAuthSync();
-    expect(mockEnforceDataOwner).not.toHaveBeenCalled();
+    expect(guardedBefore).toBe(1);
+    expect(mockEnforceDataOwner).toHaveBeenCalledTimes(1);
     expect(initFirebaseSync).not.toHaveBeenCalled();
   });
 

@@ -144,6 +144,16 @@ function moveKeptSlot(s: WorkoutState, fromIdx: number, toIdx: number): WorkoutS
 // lastSession) when the rehydrated sessionStart is older than this window.
 const MAX_LIVE_SESSION_MS = 6 * 60 * 60 * 1000; // 6h
 
+// The same window for an app the OS kept in memory: rehydrate never runs there, so a
+// session left open on Monday was still "live" on Wednesday. Counted from the last set,
+// so a long session still being logged is never cut.
+export function isLiveSessionStale(now: number = Date.now()): boolean {
+  const { sessionStart, history } = useWorkoutStore.getState();
+  if (sessionStart === null) return false;
+  const last = Math.max(sessionStart, ...Object.values(history).flat().map((s) => s.timestamp ?? 0));
+  return now - last > MAX_LIVE_SESSION_MS;
+}
+
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
   persist(
     (set) => ({
@@ -179,7 +189,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       abandonedSession: null,
 
       startSession: (sessionStart) =>
-        set({
+        set((s) => ({
+          // Sets logged before that pause are real training: boot's rescue saves them on
+          // their own day. Throwing a pause away is what "discard" is for.
+          ...(s.pausedSnapshot && Object.values(s.pausedSnapshot.history).some((sets) => sets.length > 0)
+            ? { abandonedSession: { sessionStart: s.pausedSnapshot.sessionStart, history: s.pausedSnapshot.history } }
+            : {}),
           sessionStart,
           phase: 'logging',
           exIdx: 0,
@@ -205,7 +220,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           liveRec: null,
       droppedExercises: {},
       deferredExercises: {},
-        }),
+        })),
 
       // HIGH-CODE-05 fix: title preserved from caller (real workout name)
       // NU hardcoded 'Push' lie. Empty/whitespace title → non-localized marker

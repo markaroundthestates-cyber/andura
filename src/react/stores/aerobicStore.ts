@@ -207,6 +207,9 @@ interface AerobicState {
    * the user taps a chip.
    */
   subjectiveByDate: Record<string, SubjectiveReadiness>;
+  /** When `lastDuration` / each day's readiness was last set; the sync keeps the newest. */
+  lastDurationAt?: number;
+  subjectiveAt?: Record<string, number>;
   /**
    * Tombstones — the `ts` of every session the user explicitly DELETED. A logged
    * class can be mislogged (Daniel's wife: 2 aerobic classes by accident, no way
@@ -248,6 +251,8 @@ const DEFAULTS: AerobicState = {
   sessions: [],
   lastDuration: DEFAULT_AEROBIC_MINUTES,
   subjectiveByDate: {},
+  lastDurationAt: 0,
+  subjectiveAt: {},
   deletedTs: [],
 };
 
@@ -273,6 +278,7 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
           sessions: [...s.sessions, session],
           // Remember the duration the user just used (editable memory).
           lastDuration: minutes,
+          lastDurationAt: session.ts,
         }));
       },
       removeSession: (ts) => {
@@ -291,11 +297,15 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
         if (!Number.isFinite(minutes) || minutes < AEROBIC_MINUTES_MIN || minutes > AEROBIC_MINUTES_MAX) {
           return;
         }
-        set({ lastDuration: minutes });
+        set((s) => ({ lastDuration: minutes, lastDurationAt: Math.max(Date.now(), (s.lastDurationAt ?? 0) + 1) }));
       },
       setSubjectiveReadiness: (date, value) => {
         if (value !== 'rested' && value !== 'normal' && value !== 'tired') return;
-        set((s) => ({ subjectiveByDate: { ...s.subjectiveByDate, [date]: value } }));
+        set((s) => ({
+          subjectiveByDate: { ...s.subjectiveByDate, [date]: value },
+          // Never older than the choice it replaces (a clock set back after running ahead).
+          subjectiveAt: { ...s.subjectiveAt, [date]: Math.max(Date.now(), (s.subjectiveAt?.[date] ?? 0) + 1) },
+        }));
       },
       reset: () => set({ ...DEFAULTS }),
     }),
@@ -310,6 +320,8 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
         sessions: state.sessions,
         lastDuration: state.lastDuration,
         subjectiveByDate: state.subjectiveByDate,
+        lastDurationAt: state.lastDurationAt,
+        subjectiveAt: state.subjectiveAt,
         deletedTs: state.deletedTs,
       }) as Partial<AerobicState & AerobicActions>,
       // Migration hook (mirror the wv2 store pattern). v0/v1 → v2 is a safe

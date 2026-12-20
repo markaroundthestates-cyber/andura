@@ -36,6 +36,8 @@ interface SettingsState {
   bottomNavStyle: 'compact' | 'comfortable';
   acceptedDisclaimer: boolean;
   acceptedDisclaimerAt: number | null;
+  /** When each preference was last changed by the user; the sync keeps the newest per field. */
+  fieldTs?: Record<string, number>;
 }
 
 interface SettingsActions {
@@ -83,11 +85,23 @@ const DEFAULTS: SettingsState = {
   bottomNavStyle: 'comfortable',
   acceptedDisclaimer: false,
   acceptedDisclaimerAt: null,
+  fieldTs: {},
 };
 
 export const useSettingsStore = create<SettingsState & SettingsActions>()(
   persist(
-    (set) => ({
+    (rawSet) => {
+      // Every user change stamps the fields it touched. The sync compared push times, so
+      // any re-push from another device reverted a theme changed here seconds before, and
+      // an offline change was lost on the next open (audit 12-20 sync-1).
+      const set = (change: Partial<SettingsState> | ((s: SettingsState) => Partial<SettingsState>)) =>
+        rawSet((s) => {
+          const patch = typeof change === 'function' ? change(s) : change;
+          const fieldTs = { ...s.fieldTs };
+          for (const k of Object.keys(patch)) fieldTs[k] = Math.max(Date.now(), (fieldTs[k] ?? 0) + 1);
+          return { ...patch, fieldTs };
+        });
+      return {
       ...DEFAULTS,
       setTheme: (theme) => set({ theme }),
       setAccent: (accent) => set({ accent }),
@@ -98,7 +112,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setNotificationFrequency: (notificationFrequency) => set({ notificationFrequency }),
       toggleNotificationDay: (dayIdx) =>
         set((s) => {
-          if (dayIdx < 0 || dayIdx > 6) return s;
+          if (dayIdx < 0 || dayIdx > 6) return {};
           const next = [...s.notificationDays] as boolean[];
           next[dayIdx] = !next[dayIdx];
           return { notificationDays: next as unknown as WeekDayFlags };
@@ -111,8 +125,9 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setBottomNavStyle: (bottomNavStyle) => set({ bottomNavStyle }),
       acceptDisclaimer: () =>
         set({ acceptedDisclaimer: true, acceptedDisclaimerAt: Date.now() }),
-      reset: () => set(DEFAULTS),
-    }),
+      reset: () => rawSet(DEFAULTS),
+      };
+    },
     {
       name: 'wv2-settings-store',
       storage: createJSONStorage(() => localStorage),
@@ -136,6 +151,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         bottomNavStyle: state.bottomNavStyle,
         acceptedDisclaimer: state.acceptedDisclaimer,
         acceptedDisclaimerAt: state.acceptedDisclaimerAt,
+        fieldTs: state.fieldTs,
       }) as Partial<SettingsState & SettingsActions>,
     },
   ),

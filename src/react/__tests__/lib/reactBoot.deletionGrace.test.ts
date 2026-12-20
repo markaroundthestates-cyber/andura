@@ -24,6 +24,7 @@ vi.mock('../../../auth.js', () => ({
 }));
 vi.mock('../../../util/dataReset.js', () => ({
   enforceDataOwner: vi.fn(async () => false),
+  ownedByAnother: vi.fn(() => false),
 }));
 vi.mock('../../../storage/migrateAnonymousToAuth.js', () => ({
   migrateAnonymousToAuth: vi.fn(async () => undefined),
@@ -57,10 +58,11 @@ describe('runPostAuthSync — soft-delete marker seam', () => {
     readDeletionMarker.mockResolvedValue({ requestedAt, expired: false });
     await runPostAuthSync();
     expect(useAppStore.getState().pendingDeletionRestore).toEqual({ requestedAt, expired: false });
-    // Restore + hydrate + account-switch guard must NOT run for a pending-delete account.
+    // Restore + hydrate must NOT run for a pending-delete account; the local
+    // account-switch guard runs before the marker read.
     expect(initFirebaseSync).not.toHaveBeenCalled();
     expect(hydrateStoresFromCloud).not.toHaveBeenCalled();
-    expect(enforceDataOwner).not.toHaveBeenCalled();
+    expect(enforceDataOwner).toHaveBeenCalledTimes(1);
   });
 
   it('expired marker → still sets the flag (delete-now only) + skips restore', async () => {

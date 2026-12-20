@@ -15,6 +15,7 @@ import { useNutritionStore } from '../../stores/nutritionStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useAerobicStore } from '../../stores/aerobicStore';
 import { useScheduleStore } from '../../stores/scheduleStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 
 const UID = 'storesync-uid-1';
 
@@ -557,6 +558,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: false, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     useWorkoutStore.setState({ streak: 11 });
@@ -573,6 +575,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: false, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     expect(hasPendingStorePushes()).toBe(false);
@@ -585,7 +588,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(hasPendingStorePushes()).toBe(false);
   });
 
-  it('a device that has not pulled yet cannot push back a session deleted elsewhere (Codex fix-review 12-16 sync #8)', async () => {
+  it('a device that has not pulled since cannot push back a session deleted elsewhere (Codex fix-review 12-16 sync #8)', async () => {
     seedAuth();
     const X = Date.parse('2026-12-10T18:00:00Z');
     const KEEP = Date.parse('2026-12-12T18:00:00Z');
@@ -598,6 +601,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
       if (url.includes('wv2/workout/data/deletedSessionTs')) return { ok: true, json: async () => [X] } as Response;
       return { ok: true, json: async () => null } as Response;
     }));
+    await hydrateStoresFromCloud(); // a push waits for the first read
     useWorkoutStore.setState({ sessionsHistory: [{ title: 'Legs', meta: '', ts: X }, { title: 'Push', meta: '', ts: KEEP }] as never, deletedSessionTs: [] });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
@@ -637,6 +641,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: true, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     useWorkoutStore.setState({ streak: 12 });
@@ -755,4 +760,63 @@ describe('Health Connect inbox', () => {
     expect(useNutritionStore.getState().dailyLog).toEqual([]);
     expect(useProgresStore.getState().weightLog).toEqual([]);
   });
+});
+
+describe('settings changed while the cloud was out of reach', () => {
+  const remote = { settings: { data: { theme: 'clasic', unitSystem: 'metric' }, updatedAt: 5000 } };
+  const boot = async (): Promise<void> => { __resetStoreSyncForTest(); startStoreSyncSubscriptions(); await hydrateStoresFromCloud(); };
+
+  it('a change made offline survives the app being killed and is sent at the next start', async () => {
+    seedAuth();
+    useSettingsStore.setState({ theme: 'clasic' } as never);
+    startStoreSyncSubscriptions();
+    useSettingsStore.getState().setTheme('luxury' as never);
+    stubFetch(remote);
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('luxury');
+    expect(hasPendingStorePushes()).toBe(true);
+  });
+
+  it('once the change reached the cloud, a later change from another device is adopted', async () => {
+    seedAuth();
+    stubFetch({});
+    await hydrateStoresFromCloud(); // a push waits for the first read
+    startStoreSyncSubscriptions();
+    useSettingsStore.getState().setTheme('luxury' as never);
+    expect(await flushPendingStorePushes(true)).toBe(true);
+    // That device may still run a version without per-field stamps (it keeps the ones it pulled).
+    const { fieldTs } = useSettingsStore.getState();
+    stubFetch({ settings: { data: { ...remote.settings.data, fieldTs }, updatedAt: Date.now() + 1 } });
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
+    // Adopting is not an edit of his: nothing is owed afterwards.
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
+  });
+
+  it('a newer change from another device wins over an older unsent one', async () => {
+    seedAuth();
+    startStoreSyncSubscriptions();
+    useSettingsStore.getState().setTheme('luxury' as never);
+    stubFetch({ settings: { data: { theme: 'clasic', fieldTs: { theme: Date.now() + 60_000 } }, updatedAt: Date.now() + 60_000 } });
+    await boot();
+    expect(useSettingsStore.getState().theme).toBe('clasic');
+  });
+});
+
+it('a session an older client wrote out of the cloud again is sent again, not left on this device only', async () => {
+  seedAuth();
+  const theirs = { workout: { data: { sessionsHistory: [{ title: 'Pull', meta: '', ts: 1000 }] }, updatedAt: 1000 } };
+  useWorkoutStore.setState({ sessionsHistory: [{ title: 'Push', meta: '', ts: 2000 }] as never });
+  startStoreSyncSubscriptions();
+  stubFetch(theirs);
+  await hydrateStoresFromCloud();
+  expect(await flushPendingStorePushes(true)).toBe(true); // ours reached the cloud …
+  await hydrateStoresFromCloud(); // … and the other client put its own state back
+  expect(hasPendingStorePushes()).toBe(false); // no ping-pong
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 6 * 60_000);
+  await hydrateStoresFromCloud();
+  clock.mockRestore();
+  expect(hasPendingStorePushes()).toBe(true);
 });

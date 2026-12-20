@@ -16,7 +16,7 @@ import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
-import { markTombstone } from '../../util/tombstones.js';
+import { markTombstones } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
@@ -203,7 +203,11 @@ export function persistSessionLogs(
     // ends up at index 0 (matches legacy unshift loop order). New entries
     // already iterated exIdx ascending + setIdx ascending; reverse to get
     // latest-set-first within session.
-    const merged = [...newEntries.slice().reverse(), ...existing].slice(0, LOGS_MAX);
+    // The rows land before the store does, with the learners in between (seconds on an
+    // A13): an app killed there reopens the same session and saves it a second time.
+    const own = new Set(newEntries.map((e) => `${e.ts}|${e.ex}`));
+    const prior = existing.filter((e) => !Number.isFinite(e.ts) || !own.has(`${e.ts}|${e.ex}`));
+    const merged = [...newEntries.slice().reverse(), ...prior].slice(0, LOGS_MAX);
     DB.set('logs', merged);
     // F3 #5 — learn the per-muscle recovery constant from the freshly-updated log
     // history (flag dp_learned_recovery_v1, default OFF → skipped → byte-identical).
@@ -375,18 +379,22 @@ export function purgeDeletedSessionLogs(
 ): void {
   try {
     const logs = DB.get<LogEntry[]>('logs') ?? [];
-    if (logs.length === 0) {
-      // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
-      // re-keep the deleted record, making deletions impossible). Force a rebuild.
-      refreshPRRecordsFromLogs({ merge: false });
-      return;
-    }
     // Collect the deleted session's set timestamps (primary correlation key).
     const setTimestamps = new Set<number>();
     for (const ex of summary?.exercises ?? []) {
       for (const s of ex.sets) {
         if (typeof s.timestamp === 'number') setTimestamps.add(s.timestamp);
       }
+    }
+    // Tombstone every set, also the ones whose rows are not on this device: the session
+    // can arrive before its rows (two separate requests), and a row pulled after the
+    // delete came back for good on every device (audit 12-20 sync-5).
+    markTombstones(setTimestamps, 'logs');
+    if (logs.length === 0) {
+      // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
+      // re-keep the deleted record, making deletions impossible). Force a rebuild.
+      refreshPRRecordsFromLogs({ merge: false });
+      return;
     }
     const surviving = logs.filter(
       (l) => !setTimestamps.has(l.ts) && l.session !== ts,
@@ -395,7 +403,8 @@ export function purgeDeletedSessionLogs(
       // Tombstone every removed row (Codex audit 12-15, sync #7): when the session's
       // cloud push landed but the flat one did not, the summary was gone everywhere and
       // the cloud's `logs` brought the rows back — the engine learned a deleted workout.
-      for (const l of logs) if (setTimestamps.has(l.ts) || l.session === ts) markTombstone(l.ts, 'logs');
+      // One tombstone write for the whole session (was one per removed row).
+      markTombstones(logs.filter((l) => l.session === ts).map((l) => l.ts), 'logs');
       DB.set('logs', surviving);
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR

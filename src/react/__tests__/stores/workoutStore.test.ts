@@ -30,6 +30,7 @@ function resetStore(): void {
     lastStreakDate: null,
     sessionContext: null,
     refusalTriedByEx: {},
+    droppedExercises: {},
     sessionsHistory: [],
     deletedSessionTs: [],
   });
