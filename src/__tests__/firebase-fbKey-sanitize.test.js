@@ -56,6 +56,7 @@ describe('firebase — fbKey RTDB key sanitizer (sf.userConfig dot fix)', () => 
   });
 
   it('push (PATCH body) uses the sanitized node name, never the dotted key', async () => {
+    await syncFromFirebase(); // a push waits for the first read
     DB.set('sf.userConfig', { bio: { targetKg: 99 } });
     await syncToFirebase();
     const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];

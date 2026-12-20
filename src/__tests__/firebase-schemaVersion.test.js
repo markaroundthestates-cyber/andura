@@ -40,6 +40,7 @@ describe('firebase — §25-M2 user-doc schema version', () => {
 
   it('syncToFirebase PUT body carries _schemaVersion', async () => {
     fetchMock.mockResolvedValue(new Response('null', { status: 200 }));
+    await syncFromFirebase(); // a push waits for the first read
     await syncToFirebase();
     expect(fetchMock).toHaveBeenCalled();
     const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];

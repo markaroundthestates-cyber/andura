@@ -17,7 +17,7 @@
 //   3. SYNC_KEYS data still syncs (no regression of the actual backup).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { syncToFirebase, SYNC_KEYS } from '../firebase.js';
+import { syncToFirebase, syncFromFirebase, SYNC_KEYS } from '../firebase.js';
 import { DB } from '../db.js';
 import { AUTH_STORAGE_KEYS } from '../auth.js';
 
@@ -35,12 +35,13 @@ describe('firebase — FCM sibling nodes survive a normal sync', () => {
   /** @type {ReturnType<typeof vi.fn>} */
   let fetchMock;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     _seedAuth();
     fetchMock = vi.fn().mockResolvedValue(new Response('null', { status: 200 }));
     globalThis.fetch = fetchMock;
     delete window._suppressFirebaseSync;
+    await syncFromFirebase(); // a push waits for the first read
   });
 
   afterEach(() => {
