@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { AppState, Keyboard, Text } from 'react-native';
 import type { SkinPack, SkinSlot } from '../../lib/skins/types';
 
 // An invented pack: the engine must take a theme it has never heard of.
@@ -51,6 +51,7 @@ import { dark } from '../../lib/tokens';
 import { SkinScene, SkinWarm, _forgetBrokenScenes } from '../skins/SkinScene';
 import { SkinPicker } from '../skins/SkinPicker';
 import { PrFlash } from '../Workout/PrFlash';
+import { SkinStrip } from '../skins/SkinLoop';
 import { UserAvatar } from '../Avatar/UserAvatar';
 
 const flag = (on: boolean): void => kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: on }));
@@ -270,5 +271,92 @@ describe('a pack with a record clip', () => {
     mockReduced = true;
     flash();
     expect(screen.queryByTestId('skin-clip', hidden)).toBeNull();
+  });
+});
+
+describe('a pack with living clips', () => {
+  const pack = (): { live?: Record<string, number> } => PACKS.alpha as unknown as { live?: Record<string, number> };
+  beforeEach(() => {
+    pack().live = { home: 11, rest: 12, ready: 13, win: 14, active: 15 };
+    delete mockPlayer.currentTime;
+    act(() => useSkinStore.getState().pick('alpha'));
+  });
+  afterEach(() => {
+    delete pack().live;
+    mockReduced = false;
+  });
+  const loop = () => screen.queryByTestId('skin-loop', hidden);
+
+  it('Coach: a silent clip in a loop, its own particles, the stills only until its first frame', () => {
+    render(<SkinScene slot="home" />);
+    loadAll('home');
+    expect(loop()).toBeTruthy();
+    expect(mockPlayer).toMatchObject({ muted: true, loop: true, audioMixingMode: 'mixWithOthers' });
+    expect(screen.queryByTestId('skin-floating', hidden)).toBeNull();
+    const stills = () => screen.getByTestId('skin-stills', hidden);
+    expect(stills().props.style).toContainEqual({ opacity: 1 });
+    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+    expect(stills().props.style).toContainEqual({ opacity: 0 });
+  });
+
+  it('rest: breathing, then the last 10 s in step with the timer, back when the rest is extended', () => {
+    const { rerender } = render(<SkinScene slot="rest" restLeft={42} />);
+    expect(loop()!.props.player).toMatchObject({ loop: true });
+    rerender(<SkinScene slot="rest" restLeft={7} />);
+    expect(mockPlayer).toMatchObject({ loop: false, currentTime: 3 });
+    rerender(<SkinScene slot="rest" restLeft={40} />);
+    expect(mockPlayer).toMatchObject({ loop: true });
+  });
+
+  it('a record over the rest stops its clip; Lite and reduced motion keep the stills', () => {
+    render(<SkinScene slot="rest" restLeft={42} still />);
+    expect(loop()).toBeNull();
+    expect(pictures('rest').length).toBeGreaterThan(0);
+    screen.unmount();
+    act(() => useSkinStore.setState({ mode: 'lite' }));
+    render(<SkinScene slot="win" />);
+    expect(loop()).toBeNull();
+    screen.unmount();
+    act(() => useSkinStore.setState({ mode: 'full' }));
+    mockReduced = true;
+    render(<SkinScene slot="home" />);
+    expect(loop()).toBeNull();
+  });
+
+  it('the app away: no clip decodes', () => {
+    let onChange: (s: string) => void = () => undefined;
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, fn) => {
+      onChange = fn as (s: string) => void;
+      return { remove: jest.fn() } as never;
+    });
+    render(<SkinScene slot="home" />);
+    expect(loop()).toBeTruthy();
+    act(() => onChange('background'));
+    expect(loop()).toBeNull();
+    act(() => onChange('active'));
+    expect(loop()).toBeTruthy();
+    spy.mockRestore();
+  });
+
+  it('a strip lies behind the real header, plays once, and leaves it alone without a clip or with the keyboard up', () => {
+    const header = <Text testID="header">Bench</Text>;
+    const keys: Record<string, () => void> = {};
+    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((e, fn) => {
+      keys[e] = fn as () => void;
+      return { remove: jest.fn() } as never;
+    });
+    render(<SkinStrip kind="active" once bleed={20}>{header}</SkinStrip>);
+    expect(screen.getByTestId('skin-strip-active')).toBeTruthy();
+    expect(screen.getByTestId('header')).toBeTruthy();
+    expect(mockPlayer).toMatchObject({ loop: false });
+    act(() => keys.keyboardDidShow!());
+    expect(loop()).toBeNull();
+    expect(screen.getByTestId('header')).toBeTruthy();
+    screen.unmount();
+    render(<SkinStrip kind="progress" bleed={24}>{header}</SkinStrip>);
+    expect(screen.queryByTestId('skin-strip-progress')).toBeNull();
+    expect(loop()).toBeNull();
+    expect(screen.getByTestId('header')).toBeTruthy();
+    spy.mockRestore();
   });
 });

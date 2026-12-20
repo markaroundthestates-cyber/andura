@@ -15,7 +15,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useSkin, useSkinStore } from '../../lib/skins/skinStore';
-import { SCENE_H, SCENE_W, type SkinImage, type SkinPack, type SkinSlot, type SkinTrack } from '../../lib/skins/types';
+import { SCENE_H, SCENE_W, type LiveClip, type SkinImage, type SkinPack, type SkinSlot, type SkinTrack } from '../../lib/skins/types';
+import { SkinLoop, useLiveClip, useSeen } from './SkinLoop';
 import { withAlpha } from '../../lib/tokens';
 
 // A picture that failed once stays off until the app restarts.
@@ -144,9 +145,22 @@ interface SkinSceneProps {
   deadlineMs?: number;
   /** No scene after all: too late, or a picture failed. */
   onGone?: () => void;
+  /** Seconds left of the rest: its last ones bring the character back to alert. */
+  restLeft?: number;
+  /** Something else plays over the scene (a record): its clip stops. */
+  still?: boolean;
 }
 
-function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
+/** The last seconds of a rest, played by the ready clip in step with the timer. */
+const READY_S = 10;
+
+function liveKind(slot: SkinSlot, pack: SkinPack, restLeft: number | undefined): LiveClip | null {
+  if (slot === 'home' || slot === 'win') return slot;
+  if (slot !== 'rest') return null;
+  return restLeft !== undefined && restLeft <= READY_S && pack.live?.ready ? 'ready' : 'rest';
+}
+
+function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const lite = useSkinStore((s) => s.mode) === 'lite';
@@ -185,6 +199,12 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone]);
 
+  const kind = liveKind(slot, pack, restLeft);
+  const source = useLiveClip(kind ?? 'home');
+  const seen = useSeen();
+  const [live, setLive] = useState(false);
+  const clip = kind && source && seen && !still ? source : null;
+
   const appear = useAnimatedStyle(() => ({ opacity: fade.value }));
   if (gone) return null;
 
@@ -208,7 +228,19 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { p
       style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
     >
       <Animated.View style={[{ position: 'absolute', top: 0, left: (width - SCENE_W * scale) / 2, width: SCENE_W * scale, height: SCENE_H * scale }, appear]}>
-        {names.map((n) => (slot === 'home' && n === FLOATING && !reduced ? (
+        {clip && (
+          <SkinLoop
+            key={kind}
+            source={clip}
+            once={kind === 'ready'}
+            at={kind === 'ready' ? Math.max(0, READY_S - (restLeft ?? READY_S)) : undefined}
+            style={StyleSheet.absoluteFill}
+            onShown={() => setLive(true)}
+          />
+        )}
+        {/* The stills wait over the clip until its first frame; a clip has its own particles. */}
+        <View testID="skin-stills" style={[StyleSheet.absoluteFill, { opacity: clip && live ? 0 : 1 }]}>
+        {names.map((n) => (slot === 'home' && n === FLOATING && !reduced && !clip ? (
           <Floating key={n} img={pack.images[n]!} scale={scale} lift={LIFT[slot]} onLoad={onLoad(n)} onError={onError} />
         ) : (
           <Layer
@@ -222,6 +254,7 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { p
             onError={onError}
           />
         )))}
+        </View>
       </Animated.View>
       {veil && shown && (
         <LinearGradient

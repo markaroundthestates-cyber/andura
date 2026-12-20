@@ -37,6 +37,10 @@ export interface SkinTrack {
 
 export type SkinSlot = 'home' | 'rest' | 'win' | 'pr';
 
+/** The living clips of a pack, one per moment: full scenes (home, rest, ready, win) and
+ *  header strips (preview, active, last, progress). */
+export type LiveClip = 'home' | 'preview' | 'active' | 'last' | 'rest' | 'ready' | 'win' | 'progress';
+
 export interface SkinPack {
   id: string;
   name: string;
@@ -47,6 +51,8 @@ export interface SkinPack {
   decor: readonly string[];
   /** `video`: the record scene as a clip; the layers then serve Lite and reduced motion. */
   pr: { title: string; tracks: readonly SkinTrack[]; video?: number };
+  /** The pack's living clips; a moment without one keeps its still picture. */
+  live?: Partial<Record<LiveClip, number>>;
 }
 
 export const SCENE_W = 1080;

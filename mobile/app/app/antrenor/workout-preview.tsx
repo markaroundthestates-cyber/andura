@@ -30,6 +30,7 @@ import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../../src/react/stores/workoutStore';
 import { startLiveSession } from '../../../../src/react/lib/liveSession';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { withAlpha } from '../../../lib/tokens';
@@ -307,6 +308,7 @@ export default function WorkoutPreview(): React.JSX.Element {
           </View>
         )}
 
+        <SkinStrip kind="preview" bleed={20} lead={12}>
         <Animated.View
           entering={enterHero}
           testID="preview-hero"
@@ -346,6 +348,7 @@ export default function WorkoutPreview(): React.JSX.Element {
             </Text>
           )}
         </Animated.View>
+        </SkinStrip>
 
         <Animated.View
           entering={enterBanner}

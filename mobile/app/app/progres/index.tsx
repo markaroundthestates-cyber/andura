@@ -28,6 +28,7 @@ import { GoalPivotBanner } from '../../../components/Progres/GoalPivotBanner';
 import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
 import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { Pill } from '../../../components/pulse/Pill';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { useTheme } from '../../../lib/theme';
@@ -106,6 +107,7 @@ export default function Progres(): React.JSX.Element {
       contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
     >
       {/* Pulse header — display wordmark + italic tagline. */}
+      <SkinStrip kind="progress" bleed={24} lead={24}>
       <Animated.Text
         entering={FadeInUp.duration(420)}
         className="font-display"
@@ -120,6 +122,7 @@ export default function Progres(): React.JSX.Element {
       >
         {t('tabs.progres.subtitle')}
       </Animated.Text>
+      </SkinStrip>
 
       {/* ── ZONE 1: RECUPERARE — anatomical muscle recovery body map (PWA top). */}
       {showRecoveryZone && (
