@@ -20,6 +20,7 @@ import {
   clearUserIndexedDB,
   clearUserCloudData,
 } from '../../../../src/util/dataReset.js';
+import { forgetStaleReads } from '../../../../src/react/lib/storeSync';
 import { toast } from '../../../../src/react/lib/toast';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -31,9 +32,10 @@ import { dark } from '../../../lib/tokens';
 // preserves session + device-id + theme) + IndexedDB Tier 1 best-effort.
 function wipeAllLocalData(): void {
   try {
+    forgetStaleReads();
     useWorkoutStore.getState().reset();
     useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
+    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], abandonedSession: null });
     useNutritionStore.getState().reset();
     useOnboardingStore.getState().reset();
     useSettingsStore.getState().reset();
