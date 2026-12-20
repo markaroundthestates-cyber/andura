@@ -9,6 +9,7 @@ import Animated, {
   cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -99,6 +100,29 @@ function Layer({ img, track, clock, scale, lift, onLoad, onError }: LayerProps):
   );
 }
 
+/** The layer that floats on the home scene. */
+const FLOATING = 'particles';
+/** Time to rise by the picture's own height. */
+const FLOAT_MS = 40_000;
+
+/** Two copies one above the other rise by one height and start over: no visible jump. */
+function Floating({ img, scale, lift, onLoad, onError }: Omit<LayerProps, 'track' | 'clock'>): React.JSX.Element {
+  const h = img.height * scale;
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withRepeat(withTiming(1, { duration: FLOAT_MS, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(t);
+  }, [t]);
+  const rising = useAnimatedStyle(() => ({ transform: [{ translateY: -h * t.value }] }));
+  const size = { width: img.width * scale, height: h };
+  return (
+    <Animated.View testID="skin-floating" style={[{ position: 'absolute', left: img.x * scale, top: (img.y - lift) * scale, width: size.width, height: h * 2 }, rising]}>
+      <Image source={img.src} fadeDuration={0} resizeMode="stretch" style={size} onLoad={onLoad} onError={onError} />
+      <Image source={img.src} fadeDuration={0} resizeMode="stretch" style={size} />
+    </Animated.View>
+  );
+}
+
 /** Empty room at the top of a screen, so the character's face is not behind the first card. */
 export function SkinWindow({ height }: { height: number }): React.JSX.Element | null {
   return useSkin() ? <View style={{ height }} /> : null;
@@ -176,7 +200,9 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { p
       style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}
     >
       <Animated.View style={[{ position: 'absolute', top: 0, left: (width - SCENE_W * scale) / 2, width: SCENE_W * scale, height: SCENE_H * scale }, appear]}>
-        {names.map((n) => (
+        {names.map((n) => (slot === 'home' && n === FLOATING && !reduced ? (
+          <Floating key={n} img={pack.images[n]!} scale={scale} lift={LIFT[slot]} onLoad={onLoad(n)} onError={onError} />
+        ) : (
           <Layer
             key={n}
             img={pack.images[n]!}
@@ -187,7 +213,7 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { p
             onLoad={onLoad(n)}
             onError={onError}
           />
-        ))}
+        )))}
       </Animated.View>
       {veil && shown && (
         <LinearGradient

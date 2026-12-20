@@ -20,6 +20,9 @@ jest.mock('../../lib/skins/packs', () => {
   return { PACKS: { alpha: pack('alpha'), beta: pack('beta') } };
 });
 
+let mockReduced = false;
+jest.mock('../../lib/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
+
 import { kv } from '../../../src/storage/kv';
 import { DEV_FLAGS_KEY } from '../../../src/util/featureFlags.js';
 import { PACKS } from '../../lib/skins/packs';
@@ -79,6 +82,33 @@ describe('skins', () => {
     expect(onShown).not.toHaveBeenCalled();
     loadAll(slot);
     expect(onShown).toHaveBeenCalledTimes(1);
+  });
+
+  it('the home particles float; still for reduced motion, gone in Lite', () => {
+    const alpha = PACKS.alpha as { layers: Record<string, readonly string[]>; images: Record<string, unknown>; decor: readonly string[] };
+    const before = { ...alpha };
+    alpha.images = { ...alpha.images, particles: { src: 1, x: 0, y: 0, width: 100, height: 100 } };
+    alpha.layers = { ...alpha.layers, home: ['background', 'particles', 'hero'] };
+    alpha.decor = ['particles'];
+    try {
+      act(() => useSkinStore.getState().pick('alpha'));
+      const onShown = jest.fn();
+      const view = render(<SkinScene slot="home" onShown={onShown} />);
+      expect(screen.getByTestId('skin-floating', hidden).findAllByType('Image' as never)).toHaveLength(2);
+      act(() => pictures('home').forEach((p: { props: { onLoad?: () => void } }) => p.props.onLoad?.()));
+      expect(onShown).toHaveBeenCalledTimes(1);
+      act(() => useSkinStore.setState({ mode: 'lite' }));
+      expect(screen.queryByTestId('skin-floating', hidden)).toBeNull();
+      view.unmount();
+      mockReduced = true;
+      useSkinStore.setState({ mode: 'full' });
+      render(<SkinScene slot="home" />);
+      expect(pictures('home')).toHaveLength(3);
+      expect(screen.queryByTestId('skin-floating', hidden)).toBeNull();
+    } finally {
+      mockReduced = false;
+      Object.assign(alpha, before);
+    }
   });
 
   it('Lite leaves the effects out', () => {
