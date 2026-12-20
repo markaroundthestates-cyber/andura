@@ -2867,6 +2867,11 @@ export const FLAGS = Object.freeze({
   // metabolic_screen_v1 (Metabolic M3, 2026-12-20) — the maintenance screen in the APK,
   //   opened from Progress. Shows only with the two flags above also on. ON since 2026-12-20 (D188).
   metabolic_screen_v1: { rollout: 1.0, default: true },
+  // metabolic_forecast_ledger_v1 (Metabolic M2, 2026-12-20, D188) — every 14 days the newer
+  //   engine and the simple one write down where the weight will go; judged once, after 12
+  //   windows. engine/metabolic/ledger.ts. Needs the clean + honest flags. Private, never in
+  //   the feed, does not touch training.
+  metabolic_forecast_ledger_v1: { rollout: 1.0, default: true },
   // theme_engine_v1 (Theme Engine T2, 2026-12-20) — skin packs in the APK: colours and
   //   scenes only, training never reads it. Without packs in the build it shows nothing.
   theme_engine_v1: { rollout: 1.0, default: true },

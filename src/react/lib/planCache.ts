@@ -45,6 +45,7 @@ const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
   'wv2-rn-coach-snapshot-v1',
   'andura-desktop-feed',
   'andura-desktop-feed-metabolic',
+  'wv2-metabolic-store',
 ]);
 
 // Per-key value hash, reused while the stored string is unchanged.

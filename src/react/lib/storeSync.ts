@@ -43,6 +43,7 @@ import { useNutritionStore } from '../stores/nutritionStore';
 import { useScheduleStore } from '../stores/scheduleStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useAerobicStore } from '../stores/aerobicStore';
+import { useMetabolicStore } from '../stores/metabolicStore';
 
 // Debounce window for the push subscription. Matches firebase.js DB.set 3s
 // coalesce so a burst of edits (logging a workout set-by-set) produces one PATCH.
@@ -353,6 +354,26 @@ const SYNCED: SyncedStore[] = [
       adopt(useNutritionStore, { dailyLog, metabolicEvents });
     },
   },
+  // ── metabolicStore: the forecast ledger. Append-only on both sides; the FIRST write of an
+  //    id wins, on every device: a forecast made later may already know the outcome.
+  {
+    node: 'metabolic',
+    store: useMetabolicStore as unknown as SyncedStore['store'],
+    select: (s) => {
+      const st = s as ReturnType<typeof useMetabolicStore.getState>;
+      return { forecasts: st.forecasts, scores: st.scores };
+    },
+    apply: (remote) => {
+      const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useMetabolicStore.getState>>;
+      if (d == null || typeof d !== 'object') return;
+      const local = useMetabolicStore.getState();
+      const earliest = (e: { createdAt: number }): number => -e.createdAt;
+      adopt(useMetabolicStore, {
+        forecasts: mergeArrayNewest(local.forecasts, d.forecasts, 'id', earliest),
+        scores: mergeArrayNewest(local.scores, d.scores, 'id', earliest),
+      });
+    },
+  },
   // ── aerobicStore: sessions (array, id=ts — never drop a logged class),
   //    lastDuration (scalar, LWW by envelope updatedAt), subjectiveByDate (keyed
   //    object-map per local-ISO date, object-union LWW by envelope updatedAt).
@@ -511,6 +532,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     _localPrefsUpdatedAt = 0;
   });
   window.addEventListener('offline', () => { for (const k of _read) _stale.add(k); });
+}
+
+/** True when the cloud copy of all these nodes was read for this account and is not out of date. */
+export function cloudCopyRead(nodes: readonly string[]): boolean {
+  const path = getUserPath();
+  return !!path && nodes.every((n) => _read.has(`${path}/${n}`) && !_stale.has(`${path}/${n}`));
 }
 
 // ── Hydrate (login + cold boot) ──────────────────────────────────────────────

@@ -938,6 +938,7 @@
       "held": "The weigh-in from {date} looks off, so it waits until another one confirms it. It stays in your log.",
       "sureTitle": "How sure is this?",
       "sureBody": "It compares what you logged with how your weight moved over the last four weeks. Water, salt and forgotten snacks all blur it, and that is why you see a range.",
+      "testing": "A newer method is being tested in the background: {done} of {needed} checks done. Each takes two weeks, and it changes nothing here until it proves better.",
       "changed": "Something changed? Tell the app"
     },
     "tdee": {

@@ -18,6 +18,8 @@ jest.mock('../../../src/react/lib/storeSync', () => ({
   flushPendingStorePushes: jest.fn(async () => { calls.push('flush'); return true; }),
 }));
 jest.mock('../athleteWidget', () => ({ athleteWidgetStale: jest.fn(() => false), refreshAthleteWidgetLight: jest.fn(async () => undefined) }));
+const mockLedger = jest.fn(() => false);
+jest.mock('../../../src/react/lib/metabolicLedger', () => ({ runMetabolicLedger: () => mockLedger() }));
 const mockSync = jest.fn();
 jest.mock('../healthConnect', () => ({ syncHealthConnect: (...a: unknown[]) => mockSync(...a) }));
 
@@ -50,6 +52,21 @@ it('writes nothing of its own when Health Connect has nothing new', async () => 
   mockSync.mockImplementation(async () => { calls.push('import'); return { ok: true, addedWeight: 0, addedKcal: 0 }; });
   expect(await runBackgroundHealthImport()).toBe(false);
   expect(calls).toEqual(['hydrate', 'import', 'flush']);
+});
+
+it('the forecast ledger runs after the import and is sent; its failure never blocks the rest', async () => {
+  mockSync.mockImplementation(async () => {
+    calls.push('import');
+    useNutritionStore.setState({ dailyLog: [{ dateISO: '2026-12-22', kcal: 1410 } as never] });
+    return { ok: true, addedWeight: 0, addedKcal: 1 };
+  });
+  mockLedger.mockImplementationOnce(() => { calls.push('ledger'); return true; });
+  await runBackgroundHealthImport();
+  expect(calls).toEqual(['hydrate', 'import', 'ledger', 'push:metabolic', 'push:nutrition', 'flush']);
+  calls.length = 0;
+  mockLedger.mockImplementationOnce(() => { throw new Error('boom'); });
+  await runBackgroundHealthImport();
+  expect(calls).toEqual(['hydrate', 'import', 'push:nutrition', 'flush']);
 });
 
 it('does nothing when signed out', async () => {

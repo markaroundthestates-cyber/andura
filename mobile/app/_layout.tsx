@@ -28,6 +28,7 @@ import { runReactBoot } from '../../src/react/lib/reactBoot';
 import { livePullNow, flushBeforeBackground } from '../../src/react/lib/liveSync';
 import { syncHealthConnect } from '../lib/healthConnect';
 import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
+import { installMetabolicLedger } from '../lib/metabolicLedger';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
 import { closeStaleSession } from '../lib/staleSession';
@@ -62,6 +63,7 @@ export default function RootLayout() {
       // First: a process Android started headless (Health Connect import) and kept is not a
       // cold start, so a session open since then was never checked for age.
       step('staleSession', closeStaleSession);
+      step('metabolicLedger', installMetabolicLedger); // listens for the pull reactBoot starts
       step('reactBoot', runReactBoot);
       step('healthConnect', () => syncHealthConnect({ requestIfMissing: false }));
       // Overnight Health Connect import while the app is closed (replaces Andura Bridge).

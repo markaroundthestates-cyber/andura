@@ -18,6 +18,8 @@ jest.mock('../../../../../src/react/lib/metabolicScreen', () => ({
   readMetabolicView: () => mockView,
   isMetabolicScreenOn: () => mockOn,
 }));
+let mockProgress: unknown = null;
+jest.mock('../../../../../src/react/lib/metabolicLedger', () => ({ ledgerProgress: () => mockProgress }));
 
 import Metabolic from '../metabolic';
 import Progres from '../index';
@@ -51,6 +53,15 @@ it('estimate: number, range, explanation on tap, way to the events', async () =>
   expect(screen.getByTestId('metabolic-sure-body')).toBeTruthy();
   fireEvent.press(screen.getByTestId('metabolic-changed'));
   expect(mockPush).toHaveBeenCalledWith('/app/cont/settings-prefs');
+});
+
+it('the test in the background: only how far it is, inside the explanation', async () => {
+  mockProgress = { done: 3, needed: 12 };
+  await open({ kind: 'estimate', kcal: 1770, range: null, weighIns: 8, foodDays: 27, heldDate: null });
+  expect(screen.queryByTestId('metabolic-testing')).toBeNull();
+  fireEvent.press(screen.getByTestId('metabolic-sure'));
+  expect(screen.getByTestId('metabolic-testing').props.children).toContain('3 of 12 checks done');
+  mockProgress = null;
 });
 
 it('unknown range, adjusting, paused, thin and need each say why', async () => {

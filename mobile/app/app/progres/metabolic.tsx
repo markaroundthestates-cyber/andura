@@ -7,6 +7,7 @@ import { InteractionManager, Pressable, ScrollView, Text, View } from 'react-nat
 import { useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { readMetabolicView } from '../../../../src/react/lib/metabolicScreen';
+import { ledgerProgress } from '../../../../src/react/lib/metabolicLedger';
 import type { MetabolicView } from '../../../../src/react/lib/metabolicScreen';
 import { formatDateDMY } from '../../../../src/react/lib/format';
 import { SubHeader } from '../../../components/SubHeader';
@@ -19,12 +20,16 @@ import { t } from '../../../../src/i18n/index.js';
 export default function Metabolic(): React.JSX.Element {
   const { colors } = useTheme();
   const [view, setView] = useState<MetabolicView | null>(null);
+  const [testing, setTesting] = useState<ReturnType<typeof ledgerProgress>>(null);
   const [open, setOpen] = useState(false);
 
   // On every return (a weigh-in or an event may have been added), after the transition.
   useFocusEffect(
     useCallback(() => {
-      const task = InteractionManager.runAfterInteractions(() => setView(readMetabolicView()));
+      const task = InteractionManager.runAfterInteractions(() => {
+        setView(readMetabolicView());
+        setTesting(ledgerProgress());
+      });
       return () => task.cancel();
     }, []),
   );
@@ -55,6 +60,9 @@ export default function Metabolic(): React.JSX.Element {
               <Chevron size={18} color={colors.ink2} />
             </Pressable>
             {open && <Body testID="metabolic-sure-body" style={{ paddingHorizontal: 16, paddingBottom: 16 }}>{t('progres.metabolic.sureBody')}</Body>}
+            {open && testing && (
+              <Body testID="metabolic-testing" style={{ marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 }}>{t('progres.metabolic.testing', testing)}</Body>
+            )}
           </PulseCard>
         )}
         {view && (

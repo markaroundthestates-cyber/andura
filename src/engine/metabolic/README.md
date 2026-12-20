@@ -1,6 +1,6 @@
 # Metabolic Engine (phase F1)
 
-Pure, offline TypeScript. Nothing in the app imports it yet: no UI, no store
+Pure, offline TypeScript: no UI, no store
 access, no `Date.now()` — every input is explicit and days are array indices.
 
 ## Model
@@ -108,14 +108,14 @@ re-compared as new weigh-ins arrive. No tuning on the real data.
 
 `reading.ts` decides what today may show; the feed, the dashboard and the app screen all use it.
 
-- `metabolic_clean_input_v1` (off): a weigh-in over 10% away from the median of its
+- `metabolic_clean_input_v1`: a weigh-in over 10% away from the median of its
   neighbours is left out until another within 3% confirms it (`clean.ts`). The log is untouched
   and all models get the same series. Half-logged food days are used as logged, never guessed.
-- `metabolic_honest_status_v1` (off): `Validat` cannot come from the backtest, because the
+- `metabolic_honest_status_v1`: `Validat` cannot come from the backtest, because the
   backtest knows the calories eaten after the prediction date. A declared change suspends B2,
   its trend and the shadow engine together; afterwards B2 uses only the clean days.
 
-- `metabolic_screen_v1` (off): the APK screen. It needs the two flags above, rounds to
+- `metabolic_screen_v1`: the APK screen. It needs the two flags above, rounds to
   10 kcal and shows no rate, chart or backtest.
 
 ### Why the alarm does not hold the number
@@ -133,3 +133,27 @@ The CUSUM alarm for undeclared changes was measured on synthetic people with not
 
 It also caught a real +1 kg of water within 30 days only about half the time. So only a change
 the user declares holds the number; the alarm stays advisory.
+
+## Prospective ledger (`ledger.ts`, `metabolic_forecast_ledger_v1`) — DECLARED BEFORE THE FIRST FORECAST
+
+Declared 2026-12-20 (D188). It replaces nothing above: same 14-day windows, same error, same
+win rule. What is new is that the forecasts are written down before the outcome.
+
+- **Origins:** every other Monday, 2026-12-21 first. The forecast is written 1 or 2 days later
+  (the origin day must be closed) from data up to the origin only: later weigh-ins, food and
+  events are not read, not even to judge a typing slip. Written later than that = missed.
+- **Candidate:** V2 alone. **Reference:** the simple model. With unknown future food B2's
+  forecast is exactly the B1 trend line (its maintenance is the mean intake minus that slope),
+  so "best of B1 and B2" is one line here, not two.
+- **Scored** 17 days after the origin with the cleaned weigh-ins of days 1..14. A window
+  counts with at least 3.
+- **Verdict:** once, on the first 12 counted windows; later ones never change it. Win rule
+  unchanged (MAE at least 10% lower **and** 90% CI below 0). The outcome is "proven" or "not
+  proven", never "worse". Until then callers may show only how many windows are done.
+- **Reported next to it, without deciding:** coverage of the 80% interval, the error once the
+  food really eaten is put in, and how many windows had a declared change (0 = proven for
+  steady periods only).
+- **Nothing disappears:** missed, skipped, thin and other-version windows stay in the report.
+- **`LEDGER_MODEL`** changes with anything that changes the numbers; the count restarts. A
+  golden test fails first.
+- The first write of a window wins on every device. Events are not stored, only the regime.

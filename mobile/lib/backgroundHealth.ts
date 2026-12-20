@@ -23,6 +23,7 @@ import {
 import { useProgresStore } from '../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../src/react/stores/nutritionStore';
 import { syncHealthConnect } from './healthConnect';
+import { runMetabolicLedger } from '../../src/react/lib/metabolicLedger';
 import { finishHealthSync, scheduleHealthSync } from '../modules/health-sync';
 import { athleteWidgetStale, refreshAthleteWidgetLight } from './athleteWidget';
 
@@ -41,7 +42,12 @@ export async function runBackgroundHealthImport(): Promise<boolean> {
   const res = await syncHealthConnect({ requestIfMissing: false });
   const weightsChanged = res.ok && useProgresStore.getState().weightLog !== weightsBefore;
   const mealsChanged = res.ok && useNutritionStore.getState().dailyLog !== mealsBefore;
+  // Forecast ledger: after the import, so yesterday's weigh-in is in.
+  // Its failure must not keep the weigh-ins below from being sent.
+  let ledgerWritten = false;
+  try { ledgerWritten = runMetabolicLedger(); } catch { /* tried again by the next run */ }
   await Promise.all([
+    ledgerWritten ? pushStoreNow('metabolic') : Promise.resolve(true),
     weightsChanged ? pushStoreNow('progres') : Promise.resolve(true),
     mealsChanged ? pushStoreNow('nutrition') : Promise.resolve(true),
     // Anything the cloud pull itself scheduled (merges) leaves now, before the OS
