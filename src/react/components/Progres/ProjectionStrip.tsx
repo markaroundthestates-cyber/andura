@@ -14,10 +14,11 @@ import { TrendingUp } from 'lucide-react';
 import { readNutritionProjection, DEFAULT_HORIZON_DAYS } from '../../lib/nutritionProjection';
 import type { ProjectionResult } from '../../lib/nutritionProjection';
 import { useNutritionStore } from '../../stores/nutritionStore';
+import { formatKg } from '../../lib/format';
 import { t } from '../../../i18n/index.js';
 
 function fmtKg(n: number): string {
-  return n.toLocaleString('ro-RO', { maximumFractionDigits: 1 }).replace(/,/g, ' ');
+  return formatKg(Math.round(n * 10) / 10);
 }
 
 function horizonWeeksLabel(days: number): string {
