@@ -55,8 +55,17 @@ config.resolver.extraNodeModules = {
 // under src/ that has a `<name>.native.<ext>` sibling, use the sibling on native.
 const fs = require('fs');
 const _nativeSibling = new Map();
+// Skin packs are private artwork outside git: bundle them when they are on this machine,
+// the empty list otherwise (or with ANDURA_NO_SKINS=1, for a build meant for a store).
+const skinStub = path.join(projectRoot, 'lib', 'skins', 'packs.ts');
+const skinPacks = path.join(projectRoot, 'assets', 'skins', 'packs.js');
+const withSkins = fs.existsSync(skinPacks) && process.env.ANDURA_NO_SKINS !== '1';
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const res = context.resolveRequest(context, moduleName, platform);
+  if (withSkins && res?.type === 'sourceFile' && res.filePath === skinStub) {
+    return { type: 'sourceFile', filePath: skinPacks };
+  }
   if (platform === 'web' || !res || res.type !== 'sourceFile') return res;
   const file = res.filePath;
   if (!file.startsWith(srcRoot + path.sep) || /\.native\.[jt]sx?$/.test(file)) return res;

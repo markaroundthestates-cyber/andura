@@ -17,6 +17,9 @@ import { useEffect, useMemo } from 'react';
 import { useColorScheme } from 'nativewind';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import type { Theme, Accent } from '../../src/react/stores/settingsStore';
+import { useSkin } from './skins/skinStore';
+import { skinColors } from './skins/skinColors';
+import type { SkinPack } from './skins/types';
 import {
   accent,
   dark,
@@ -52,6 +55,9 @@ export interface ThemeColors {
   deep: string;
   aquaInk: string;
   emberInk: string;
+  /** The coach's quoted lines. */
+  quote: string;
+  quoteWarn: string;
   onAccent: string;
   /** Text/icon on a `brick` fill; `onAccent` is for the bright accents. */
   onBrick: string;
@@ -61,11 +67,15 @@ export interface ThemeColors {
   ctaPair: readonly [string, string];
   warn: string;
   /** base/s2 are opaque; the rest let the aurora through (panel = card, well = input
-   *  or inset, tile = faint cell, glass = unselected option, glass2 = segment track). */
+   *  or inset, tile = faint cell, glass = unselected option, glass2 = segment track,
+   *  card = PulseCard, sheet = bottom sheet, solid = opaque prompt, rest = rest card,
+   *  chrome = the bar over the workout, glow/vignette = page background, top/bottom). */
   surface: Record<keyof typeof surface, string>;
   status: Record<keyof typeof status, string>;
   mix: { brick16: string; brick55: string };
-  accent: typeof accent;
+  accent: Record<keyof typeof accent, string>;
+  /** Muscle recovery scale. */
+  recovery: { recovered: string; partial: string; fatigued: string };
   /** Resolve a web CSS-var string against THIS theme (e.g. varColor('--aqua')). */
   varColor: (cssVar: string) => string;
 }
@@ -77,6 +87,8 @@ const CTA: Record<Accent, readonly [string, string, ...string[]]> = {
   violet: [accent.violet, accent.aqua],
 };
 
+const RECOVERY = { recovered: accent.volt, partial: accent.gold, fatigued: accent.emberRed };
+
 const DARK_COLORS: ThemeColors = {
   ...dark,
   cta: CTA.volt,
@@ -85,6 +97,7 @@ const DARK_COLORS: ThemeColors = {
   status,
   mix: mixDark,
   accent,
+  recovery: RECOVERY,
   varColor: (v) => varColorBase(v, varMapDark),
 };
 
@@ -96,6 +109,7 @@ const LIGHT_COLORS: ThemeColors = {
   status: statusLight,
   mix: mixLight,
   accent,
+  recovery: RECOVERY,
   varColor: (v) => varColorBase(v, varMapLight),
 };
 
@@ -140,16 +154,27 @@ function applyAccent(base: ThemeColors, acc: Accent | undefined, isDark: boolean
   };
 }
 
+const skinCache = new Map<string, ThemeColors>();
+function colorsOf(skin: SkinPack): ThemeColors {
+  const hit = skinCache.get(skin.id);
+  if (hit) return hit;
+  const made = skinColors(skin.palette);
+  skinCache.set(skin.id, made);
+  return made;
+}
+
 /** Reactive theme hook. Re-renders the caller whenever the stored theme,
  *  accent, or OS color scheme changes. */
 export function useTheme(): { colors: ThemeColors; isDark: boolean } {
   const theme = useSettingsStore((s) => s.theme);
   const accentPref = useSettingsStore((s) => s.accent);
+  const skin = useSkin();
   const { colorScheme } = useColorScheme();
-  const isDark = resolveIsDark(theme, colorScheme);
+  // A skin brings its own dark palette; Light and the accent wait untouched until it is off.
+  const isDark = skin !== null || resolveIsDark(theme, colorScheme);
   const colors = useMemo(
-    () => applyAccent(isDark ? DARK_COLORS : LIGHT_COLORS, accentPref, isDark),
-    [isDark, accentPref],
+    () => (skin ? colorsOf(skin) : applyAccent(isDark ? DARK_COLORS : LIGHT_COLORS, accentPref, isDark)),
+    [skin, isDark, accentPref],
   );
   return { colors, isDark };
 }

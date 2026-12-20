@@ -1747,6 +1747,11 @@
     "appearance": {
       "heading": "Aspect",
       "accentLabel": "Culoare accent",
+      "skinLabel": "Tema cu personaj",
+      "skinNone": "Andura",
+      "skinFull": "Efecte complete",
+      "skinLite": "Lite",
+      "skinNote": "Temele cu personaje sunt mereu inchise la culoare. Accentul si modul tau revin odata cu Andura.",
       "accentVolt": "Volt",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",

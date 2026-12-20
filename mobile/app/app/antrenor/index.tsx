@@ -31,6 +31,7 @@ import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
+import { SkinWindow } from '../../../components/skins/SkinScene';
 import { rescheduleRestFromStore } from '../../../lib/restNotification';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
@@ -321,6 +322,8 @@ export default function Antrenor(): React.JSX.Element {
           {t('antrenor.subtitle')}
         </Text>
       </Animated.View>
+
+      <SkinWindow height={150} />
 
       {coachError && (
         <View

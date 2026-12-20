@@ -37,11 +37,7 @@ import { t } from '../../../src/i18n/index.js';
 // State → color token (red→orange→green spectrum, Pulse palette). Resolved from
 // the static token table (RN has no CSS vars). volt/gold/ember-red mirror the
 // web's --volt / --gold / --ember-red recovery ramp.
-const stateColor = (colors: ThemeColors): Record<RecoveryState, string> => ({
-  recovered: colors.accent.volt, //   --volt
-  partial: colors.accent.gold, //     --gold
-  fatigued: colors.accent.emberRed, // --ember-red
-});
+const stateColor = (colors: ThemeColors): Record<RecoveryState, string> => colors.recovery;
 
 // Legend order = severity ramp red→green so the gradient reads top→bottom.
 const LEGEND_ORDER: RecoveryState[] = ['fatigued', 'partial', 'recovered'];

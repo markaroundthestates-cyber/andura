@@ -46,6 +46,10 @@ describe('dataRegistry — key list integrity', () => {
     expect(overlap).toHaveLength(0);
   });
 
+  it('the theme picked on this phone survives a reset', () => {
+    expect(PRESERVE_ON_RESET_KEYS).toContain('andura-skin');
+  });
+
   it('PRESERVE_ON_RESET_KEYS does not overlap with USER_DATA_KEYS', () => {
     const overlap = PRESERVE_ON_RESET_KEYS.filter(k => USER_DATA_KEYS.includes(k));
     expect(overlap).toHaveLength(0);

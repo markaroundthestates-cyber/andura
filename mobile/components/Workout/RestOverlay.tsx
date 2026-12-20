@@ -72,7 +72,7 @@ export function RestOverlay({
         paddingHorizontal: 18,
         paddingVertical: 20,
         // Opaque: Android elevation on a translucent fill paints a dark frame.
-        backgroundColor: isDark ? '#0f1320' : '#12141f',
+        backgroundColor: colors.surface.rest,
         borderWidth: 1.5,
         borderColor: colors.brick,
         shadowColor: '#000',

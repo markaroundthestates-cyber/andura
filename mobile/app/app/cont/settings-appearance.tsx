@@ -23,6 +23,8 @@ import { SubHeader } from '../../../components/SubHeader';
 import { goBack } from '../../../lib/nav';
 import { accent as palette } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
+import { useSkin } from '../../../lib/skins/skinStore';
+import { SkinPicker } from '../../../components/skins/SkinPicker';
 
 const ACCENT_OPTIONS: ReadonlyArray<{ value: Accent; hex: string; labelKey: string }> = [
   { value: 'volt', hex: palette.volt, labelKey: 'cont.appearance.accentVolt' },
@@ -38,6 +40,8 @@ const NAV_STYLE_OPTIONS: ReadonlyArray<{ value: 'compact' | 'comfortable'; label
 
 export default function SettingsAppearance() {
   const { colors } = useTheme();
+  // Accent and mode do nothing while a character theme is on, so they step aside.
+  const skin = useSkin();
   const SURFACE_2 = colors.surface.s2;
 
   const accentSel = useSettingsStore((s) => s.accent);
@@ -68,6 +72,9 @@ export default function SettingsAppearance() {
           {t('settings.appearance.subtitle')}
         </Text>
 
+        <SkinPicker />
+
+        {!skin && <>
         {/* ACCENT — 4 Pulse swatches; selected gets glow + check. */}
         <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: colors.ink3, marginBottom: 12 }}>
           {t('cont.appearance.accentLabel')}
@@ -156,6 +163,8 @@ export default function SettingsAppearance() {
             </Pressable>
           ))}
         </View>
+
+        </>}
 
         {/* BOTTOM BAR — density (Comfortable / Compact). */}
         <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: colors.ink3, marginBottom: 12 }}>

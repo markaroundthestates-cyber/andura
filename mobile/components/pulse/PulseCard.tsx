@@ -35,7 +35,7 @@ export function PulseCard({
 }: PulseCardProps) {
   const { colors, isDark } = useTheme();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const cardBg = isDark ? 'rgba(24, 29, 46, 0.74)' : 'rgba(255, 255, 255, 0.88)';
+  const cardBg = colors.surface.card;
   const topSheen = isDark
     ? ['rgba(255,255,255,0.055)', 'rgba(255,255,255,0.0)']
     : ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.0)'];

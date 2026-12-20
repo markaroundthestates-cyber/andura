@@ -64,6 +64,7 @@ import { recordExerciseSkip } from '../../../../src/engine/dp/exercisePain.js';
 import { getEngineSignals } from '../../../../src/react/lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
+import { SkinScene } from '../../../components/skins/SkinScene';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -1367,6 +1368,7 @@ function WorkoutScreen(): React.JSX.Element {
 
   return (
     <View testID="workout" accessibilityValue={{ text: phase }} style={{ flex: 1, backgroundColor: 'transparent' }}>
+      {phase === 'rest' && <SkinScene slot="rest" />}
       <SessionTimer
         exerciseName={currentExercise.name}
         workoutTitle={workoutTitle}
@@ -1742,8 +1744,8 @@ function WorkoutScreen(): React.JSX.Element {
                 pointerEvents="none"
                 colors={[
                   'transparent',
-                  isDark ? 'rgba(9, 11, 19, 0.90)' : 'rgba(238, 240, 246, 0.94)',
-                  isDark ? 'rgba(9, 11, 19, 0.98)' : 'rgba(238, 240, 246, 0.99)',
+                  withAlpha(colors.paper, isDark ? 0.9 : 0.94),
+                  withAlpha(colors.paper, isDark ? 0.98 : 0.99),
                 ]}
                 locations={[0, 0.28, 1]}
                 style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}

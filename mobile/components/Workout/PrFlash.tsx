@@ -8,7 +8,7 @@
 // pr-flash-detail). The web radial-gradient backdrop is approximated with an
 // ember-tinted translucent fill (RN has no color-mix); glow via shadow.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Target, Trophy } from 'lucide-react-native';
@@ -16,6 +16,8 @@ import { ConfettiBurst } from '../ConfettiBurst';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { useSkin } from '../../lib/skins/skinStore';
+import { SkinScene } from '../skins/SkinScene';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
 
@@ -36,6 +38,11 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const isCalibration = variant === 'calibration';
+  // A real record plays the skin's scene. The text never waits for it: until the pictures
+  // are in (or if they miss the deadline) this is the usual flash in the skin's colours.
+  const skin = useSkin();
+  const scene = skin && !isCalibration ? skin : null;
+  const [sceneOn, setSceneOn] = useState(false);
   const tone = isCalibration ? colors.accent.volt : colors.accent.ember;
   useEffect(() => {
     haptic(isCalibration ? 18 : 40);
@@ -62,13 +69,14 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         backgroundColor: withAlpha(colors.paper, 0.94),
       }}
     >
-      {!isCalibration && (
+      {scene && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} />}
+      {!isCalibration && !sceneOn && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
           <ConfettiBurst count={56} />
         </View>
       )}
-      <Animated.View entering={reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={{ alignItems: 'center' }}>
-        <View
+      <Animated.View entering={reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
+        {!sceneOn && <View
           style={{
             width: 96,
             height: 96,
@@ -85,10 +93,15 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
           }}
         >
           {isCalibration ? <Target size={48} color={tone} /> : <Trophy size={48} color={tone} />}
-        </View>
+        </View>}
         <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }}>
           {isCalibration ? t('workout.calibrationFlash.title') : t('workout.prFlash.title')}
         </Text>
+        {sceneOn && scene && (
+          <Text className="font-display" style={{ fontSize: 15, fontWeight: '700', letterSpacing: 2.5, color: colors.ink2, marginTop: 4, textAlign: 'center' }}>
+            {scene.pr.title}
+          </Text>
+        )}
         <Text testID="pr-flash-detail" style={{ fontSize: 16, color: colors.ink, marginTop: 8, textAlign: 'center' }}>
           {isCalibration
             ? t('workout.calibrationFlash.detail', { exercise })

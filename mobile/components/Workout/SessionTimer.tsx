@@ -127,7 +127,7 @@ function SessionTimerImpl({
   }, [fillPct, reduced, fill]);
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
 
-  const chromeBg = isDark ? 'rgba(11, 14, 24, 0.86)' : 'rgba(238, 240, 246, 0.92)';
+  const chromeBg = colors.surface.chrome;
 
   return (
     <>
@@ -226,7 +226,7 @@ function SessionTimerImpl({
                 accessibilityViewIsModal
                 accessibilityLabel={t('workout.timer.menuAriaLabel')}
                 style={{
-                  backgroundColor: isDark ? 'rgba(18, 22, 36, 0.96)' : colors.paper,
+                  backgroundColor: colors.surface.sheet,
                   borderTopLeftRadius: 22,
                   borderTopRightRadius: 22,
                   borderTopWidth: 1,

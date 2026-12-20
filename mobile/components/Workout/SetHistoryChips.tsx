@@ -23,7 +23,7 @@ export function SetHistoryChips({
   onEditDone,
 }: SetHistoryChipsProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
-  const pendingBg = isDark ? 'rgba(33, 39, 60, 0.78)' : colors.surface.s2;
+  const pendingBg = isDark ? colors.surface.glass2 : colors.surface.s2;
 
   return (
     <View testID="set-history" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>

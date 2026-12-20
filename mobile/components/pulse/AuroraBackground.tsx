@@ -120,7 +120,7 @@ export function AuroraBackground() {
       {/* Top radial page depth (--bg-grad: radial-gradient(120% 80% at 50% -10%, #131830 0%, #090b13 60%)). */}
       <LinearGradient
         pointerEvents="none"
-        colors={isDark ? ['#131830', colors.paper] : ['#ffffff', colors.paper]}
+        colors={isDark ? [colors.surface.glow, colors.paper] : ['#ffffff', colors.paper]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 0.62 }}
         style={StyleSheet.absoluteFill}
@@ -172,7 +172,7 @@ export function AuroraBackground() {
       {/* Subtle bottom vignette — frames the aurora near the bottom nav. */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', isDark ? 'rgba(5,7,14,0.38)' : 'rgba(238,240,246,0.28)']}
+        colors={['transparent', colors.surface.vignette]}
         start={{ x: 0.5, y: 0.55 }}
         end={{ x: 0.5, y: 1 }}
         style={StyleSheet.absoluteFill}

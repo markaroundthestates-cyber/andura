@@ -19,6 +19,7 @@ import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
+import { SkinScene, SkinWindow } from '../../../components/skins/SkinScene';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
@@ -123,7 +124,9 @@ export default function PostSummary(): React.JSX.Element {
 
   return (
     <View testID="post-summary" style={{ flex: 1, backgroundColor: 'transparent' }}>
+      <SkinScene slot="win" />
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
+        <SkinWindow height={230} />
         <Animated.View entering={enterHeader} style={{ alignItems: 'center', marginBottom: 24 }}>
           <View
             style={{

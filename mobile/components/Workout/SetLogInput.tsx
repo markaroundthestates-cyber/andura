@@ -13,6 +13,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
 
@@ -63,7 +64,7 @@ function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: 9,
-        backgroundColor: isDark ? 'rgba(24, 29, 46, 0.85)' : colors.surface.base,
+        backgroundColor: isDark ? withAlpha(colors.surface.base, 0.85) : colors.surface.base,
         borderWidth: 1,
         borderColor: colors.line,
       }}
@@ -121,7 +122,7 @@ function DialTile({
         borderRadius: 16,
         paddingHorizontal: 10,
         paddingVertical: 10,
-        backgroundColor: isDark ? 'rgba(33, 39, 60, 0.78)' : colors.surface.s2,
+        backgroundColor: isDark ? colors.surface.glass2 : colors.surface.s2,
         borderWidth: 1,
         borderColor: colors.line,
       }}

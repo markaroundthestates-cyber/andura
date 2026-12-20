@@ -81,7 +81,7 @@ export const DYNAMIC_KEY_PREFIXES = [
 // local Tier-0 data belongs to; it must survive a reset so the SAME user is not
 // needlessly re-wiped on their next login, while a DIFFERENT uid still triggers
 // the account-switch wipe (see util/dataReset.js enforceDataOwner).
-export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid'];
+export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid', 'andura-skin'];
 
 // Coach Decision Log + derived behavioral state (ADR 011, 013, 014).
 // Semantic: derived behavioral history, not raw input.

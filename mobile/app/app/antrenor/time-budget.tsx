@@ -77,7 +77,7 @@ export default function TimeBudget(): React.JSX.Element {
       backgroundColor: selected
         ? withAlpha(colors.brick, 0.14)
         : isDark
-          ? 'rgba(18, 23, 38, 0.66)'
+          ? withAlpha(colors.surface.solid, 0.66)
           : 'rgba(255, 255, 255, 0.78)',
     } as const;
   }

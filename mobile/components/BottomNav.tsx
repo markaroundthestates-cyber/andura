@@ -69,7 +69,7 @@ export function BottomNav() {
       {/* Upward gradient bridge fade (PWA nav[data-nav-style]::before twin — 2.25rem = 36px). */}
       <LinearGradient
         pointerEvents="none"
-        colors={['transparent', isDark ? 'rgba(9,11,19,0.94)' : 'rgba(238,240,246,0.95)']}
+        colors={['transparent', withAlpha(colors.paper, isDark ? 0.94 : 0.95)]}
         style={{ position: 'absolute', left: 0, right: 0, top: -32, height: 32 }}
       />
       <View
@@ -84,7 +84,7 @@ export function BottomNav() {
           alignItems: 'center',
           borderTopWidth: 1,
           borderTopColor: colors.line,
-          backgroundColor: isDark ? 'rgba(9, 11, 19, 0.94)' : 'rgba(238, 240, 246, 0.96)',
+          backgroundColor: withAlpha(colors.paper, isDark ? 0.94 : 0.96),
         }}
       >
         {/* Spring-animated borderless soft glow tile + centered 2px top accent bar (PWA 1:1 — single soft wash, no double box). */}

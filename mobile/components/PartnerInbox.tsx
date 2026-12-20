@@ -378,7 +378,7 @@ function PartnerSheet({
             testID={testId}
             accessibilityViewIsModal
             style={{
-              backgroundColor: isDark ? 'rgba(18, 22, 36, 0.96)' : colors.paper,
+              backgroundColor: colors.surface.sheet,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               borderTopWidth: 1,

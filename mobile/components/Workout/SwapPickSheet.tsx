@@ -51,7 +51,7 @@ export function SwapPickSheet({
             accessibilityLabel={t('workout.swap.pickTitle', { group: muscleGroup })}
             style={{
               maxHeight: 540,
-              backgroundColor: isDark ? 'rgba(18, 22, 36, 0.96)' : colors.paper,
+              backgroundColor: colors.surface.sheet,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
               borderTopWidth: 1,

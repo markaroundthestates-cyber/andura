@@ -42,6 +42,8 @@ export const dark = {
   deep: '#45c8da',
   aquaInk: '#45c8da',
   emberInk: '#f5764a',
+  quote: '#6fe2d4',
+  quoteWarn: '#ffc28a',
   onAccent: '#0a0c14', // on a bright accent fill (accent.*, the CTA gradient)
   onBrick: '#0a0c14', //  on a `brick` fill
   warn: '#ffc24f',
@@ -62,6 +64,8 @@ export const light = {
   deep: '#0e6358',
   aquaInk: '#0e6358',
   emberInk: '#9a5505',
+  quote: '#0f6e63',
+  quoteWarn: '#8f6210',
   onAccent: '#0a0c14',
   onBrick: '#ffffff', // brick is a deep ink here, so dark text on it does not read
   warn: '#8f6210',
@@ -150,6 +154,13 @@ export const surface = {
   tile: 'rgba(255, 255, 255, 0.045)',
   glass: 'rgba(24, 29, 46, 0.72)',
   glass2: 'rgba(33, 39, 60, 0.78)',
+  card: 'rgba(24, 29, 46, 0.74)',
+  sheet: 'rgba(18, 22, 36, 0.96)',
+  solid: '#121624',
+  rest: '#0f1320',
+  chrome: 'rgba(11, 14, 24, 0.86)',
+  glow: '#131830',
+  vignette: 'rgba(5,7,14,0.38)',
 } as const;
 
 /** PULSE LIGHT elevated surfaces (global.css :root L138-140). RN drops the
@@ -162,6 +173,13 @@ export const surfaceLight = {
   tile: 'rgba(12, 16, 30, 0.05)',
   glass: 'rgba(255, 255, 255, 0.86)',
   glass2: 'rgba(12, 16, 30, 0.07)',
+  card: 'rgba(255, 255, 255, 0.88)',
+  sheet: '#eef0f6',
+  solid: '#ffffff',
+  rest: '#12141f',
+  chrome: 'rgba(238, 240, 246, 0.92)',
+  glow: '#ffffff',
+  vignette: 'rgba(238,240,246,0.28)',
 } as const;
 
 // ── varColor(cssVar) ────────────────────────────────────────────────────────
@@ -171,8 +189,13 @@ export const surfaceLight = {
 // DARK hex. Single source so every Antrenor component resolves identically.
 // Build a CSS-var → hex map for a given theme palette so `varColor` can resolve
 // the same web var strings against EITHER the dark or light palette at runtime.
-type Palette = typeof dark | typeof light;
-function buildVarMap(p: Palette, s: typeof surface | typeof surfaceLight, st: typeof status | typeof statusLight): Record<string, string> {
+type Palette = Record<keyof typeof dark, string>;
+export function buildVarMap(
+  p: Palette,
+  s: Record<'base' | 's2', string>,
+  st: Record<'neutralText' | 'dangerText', string>,
+  accent: Record<'volt' | 'voltDeep' | 'aqua' | 'aquaDeep' | 'ember' | 'emberDeep' | 'emberRed' | 'violet' | 'gold', string>,
+): Record<string, string> {
   return {
     '--volt': accent.volt,
     '--volt-deep': accent.voltDeep,
@@ -204,8 +227,8 @@ function buildVarMap(p: Palette, s: typeof surface | typeof surfaceLight, st: ty
   };
 }
 
-export const varMapDark = buildVarMap(dark, surface, status);
-export const varMapLight = buildVarMap(light, surfaceLight, statusLight);
+export const varMapDark = buildVarMap(dark, surface, status, accent);
+export const varMapLight = buildVarMap(light, surfaceLight, statusLight, accent);
 
 /** Resolve a web CSS-var color string to a Pulse hex. Accepts either a bare
  *  token name (`--aqua`) or the `var(--aqua)` wrapper. Optional `map` selects

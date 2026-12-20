@@ -1747,6 +1747,11 @@
     "appearance": {
       "heading": "Appearance",
       "accentLabel": "Accent color",
+      "skinLabel": "Character theme",
+      "skinNone": "Andura",
+      "skinFull": "Full effects",
+      "skinLite": "Lite",
+      "skinNote": "Character themes are always dark. Your accent and mode come back with Andura.",
       "accentVolt": "Volt",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",

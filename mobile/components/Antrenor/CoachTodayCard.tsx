@@ -52,7 +52,7 @@ function formatDaysSince(hours: number, days: number): string {
 }
 
 export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const startCtaAnchor = useTutorialAnchor('coach-today-start-cta');
   const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
   const rawWorkoutTitle = workout?.workoutTitle;
@@ -254,7 +254,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
           lineHeight: 23,
           letterSpacing: -0.1,
           fontSize: 15,
-          color: isDark ? '#6fe2d4' : '#0f6e63',
+          color: colors.quote,
         }}
       >
         {`“${coachQuote}”`}
@@ -272,7 +272,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
             borderTopColor: withAlpha(colors.accent.ember, 0.35),
             fontSize: 12,
             lineHeight: 17,
-            color: isDark ? '#ffc28a' : '#8f6210',
+            color: colors.quoteWarn,
           }}
         >
           {`“${laggingSignal}”`}

@@ -471,7 +471,7 @@ export default function WorkoutPreview(): React.JSX.Element {
                           borderColor: colors.paper,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: isDark ? 'rgba(13, 18, 30, 0.94)' : colors.paper,
+                          backgroundColor: isDark ? withAlpha(colors.paper2, 0.94) : colors.paper,
                         }}
                       >
                         <Text className="font-mono" style={{ fontSize: 10, fontWeight: '700', color: colors.brick }}>
