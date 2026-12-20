@@ -11,9 +11,10 @@ import type { ReactNode } from 'react';
 import { ScrollView, View, Text, Pressable } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import Animated, { FadeInUp, FadeIn } from 'react-native-reanimated';
-import { Scale, LineChart } from 'lucide-react-native';
+import { ChevronRight, Flame, Scale, LineChart } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { isMetabolicScreenOn } from '../../../../src/react/lib/metabolicScreen';
 import { goto } from '../../../lib/nav';
 import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
 import { ProjectionStrip } from '../../../components/Progres/ProjectionStrip';
@@ -152,6 +153,19 @@ export default function Progres(): React.JSX.Element {
       >
         <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
         <TDEEStrip />
+        {isMetabolicScreenOn() && (
+          <PressScale
+            testID="cta-metabolic"
+            accessibilityRole="button"
+            onPress={() => goto('metabolic')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 16,
+              borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong }}
+          >
+            <Flame size={20} color={colors.brick} />
+            <Text style={{ flex: 1, fontFamily: 'Manrope-SemiBold', fontSize: 15, color: colors.ink }}>{t('progres.metabolic.row')}</Text>
+            <ChevronRight size={18} color={colors.ink2} />
+          </PressScale>
+        )}
       </Animated.View>
 
       {/* ── ZONE 5: TENDINTA — weight trend Sparkline (>=2 points). ───────── */}

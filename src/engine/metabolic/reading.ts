@@ -36,9 +36,9 @@ export interface MetabolicReading {
 export function readMetabolic(
   series: MetabolicSeries,
   events: readonly DatedEvent[],
-  opts: { honest: boolean },
+  opts: { honest: boolean; backtest?: boolean },
 ): MetabolicReading {
-  const summary = summarize(series);
+  const summary = summarize(series, { backtest: opts.backtest ?? true });
   const index = new Map(series.dates.map((d, i) => [d, i] as const));
   const causal: MetabolicEvent[] = [];
   for (const e of events) {

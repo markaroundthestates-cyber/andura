@@ -115,6 +115,9 @@ re-compared as new weigh-ins arrive. No tuning on the real data.
   backtest knows the calories eaten after the prediction date. A declared change suspends B2,
   its trend and the shadow engine together; afterwards B2 uses only the clean days.
 
+- `metabolic_screen_v1` (off): the APK screen. It needs the two flags above, rounds to
+  10 kcal and shows no rate, chart or backtest.
+
 ### Why the alarm does not hold the number
 
 The CUSUM alarm for undeclared changes was measured on synthetic people with nothing changing

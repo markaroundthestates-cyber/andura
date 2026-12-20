@@ -2855,6 +2855,9 @@ export const FLAGS = Object.freeze({
   //   history, and a declared change suspended only one of three numbers. engine/metabolic/
   //   reading.ts. OFF like the one above. Does not touch training.
   metabolic_honest_status_v1: { rollout: 0, default: false },
+  // metabolic_screen_v1 (Metabolic M3, 2026-12-20) — the maintenance screen in the APK,
+  //   opened from Progress. Shows only with the two flags above also on. OFF.
+  metabolic_screen_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */

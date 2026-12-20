@@ -70,6 +70,7 @@ describe('readMetabolic — honest', () => {
     expect(now.hold).toBeNull();
     expect(now.figures.maintenance).toEqual(read(p, [], false).figures.maintenance);
     expect(now.figures.maintenance).not.toBeNull();
+    expect(readMetabolic(buildSeries(p.w, p.k, TODAY), [], { honest: true, backtest: false }).figures.maintenance).toEqual(now.figures.maintenance);
   });
 
   it('winning the backtest never reads as validated', () => {
