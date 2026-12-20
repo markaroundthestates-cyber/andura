@@ -1,0 +1,116 @@
+// Turns a pack's 11 colours into the full ThemeColors the app reads.
+import { buildVarMap, varColor, withAlpha } from '../tokens';
+import type { ThemeColors } from '../theme';
+import type { SkinPalette } from './types';
+
+type Rgb = [number, number, number];
+const parse = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
+const toHex = (c: Rgb): string => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
+/** `share` of b blended into a. */
+export function mixHex(a: string, b: string, share: number): string {
+  const x = parse(a);
+  const y = parse(b);
+  return toHex([0, 1, 2].map((i) => x[i]! + (y[i]! - x[i]!) * share) as Rgb);
+}
+
+export function contrast(a: string, b: string): number {
+  const lum = (hex: string): number => {
+    const [r, g, bl] = parse(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as Rgb;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Lightens a text colour until it reads (4.5:1) on every surface of a dark pack. */
+export function readable(color: string, surfaces: readonly string[]): string {
+  let out = color;
+  for (let i = 1; i <= 20 && surfaces.some((s) => contrast(out, s) < 4.5); i += 1) {
+    out = mixHex(color, '#ffffff', i / 20);
+  }
+  return out;
+}
+
+export function skinColors(p: SkinPalette): ThemeColors {
+  const surfaces = [p.background, p.surface, p.surface2];
+  const ink = (c: string): string => readable(c, surfaces);
+  const accent = ink(p.accent);
+  const danger = ink(p.danger);
+  // A second tone for the places Andura uses aqua: the accent, paled toward the text.
+  const pale = mixHex(accent, p.text, 0.5);
+
+  const base = {
+    paper: p.background,
+    paper2: p.surface,
+    ink: p.text,
+    ink2: ink(p.textMuted),
+    ink3: ink(mixHex(p.textMuted, p.background, 0.35)),
+    line: withAlpha(p.line, 0.32),
+    lineStrong: p.line,
+    brick: accent,
+    brickDark: danger,
+    olive: accent,
+    deep: pale,
+    aquaInk: pale,
+    emberInk: ink(p.warning),
+    quote: pale,
+    quoteWarn: ink(p.warning),
+    onAccent: p.accentText,
+    onBrick: p.accentText,
+    warn: ink(p.warning),
+  };
+  const surface: ThemeColors['surface'] = {
+    base: p.surface,
+    s2: p.surface2,
+    panel: withAlpha(p.surface, 0.82),
+    well: withAlpha(p.background, 0.65),
+    tile: withAlpha(p.text, 0.045),
+    glass: withAlpha(p.surface, 0.78),
+    glass2: withAlpha(p.surface2, 0.78),
+    card: withAlpha(p.surface, 0.84),
+    sheet: withAlpha(p.surface, 0.97),
+    solid: p.surface,
+    rest: p.surface,
+    chrome: withAlpha(p.background, 0.88),
+    glow: p.surface,
+    vignette: withAlpha(p.background, 0.38),
+  };
+  const status: ThemeColors['status'] = {
+    dangerBg: mixHex(p.background, danger, 0.16),
+    dangerBorder: mixHex(p.background, danger, 0.36),
+    dangerText: danger,
+    neutralBg: p.surface,
+    neutralBorder: mixHex(p.background, p.line, 0.6),
+    neutralText: ink(p.textMuted),
+    infoBg: mixHex(p.background, pale, 0.14),
+    infoBorder: mixHex(p.background, pale, 0.32),
+    infoText: pale,
+  };
+  const hues: ThemeColors['accent'] = {
+    volt: accent,
+    voltDeep: mixHex(accent, p.background, 0.25),
+    aqua: pale,
+    aquaDeep: mixHex(pale, p.background, 0.25),
+    ember: ink(p.warning),
+    emberDeep: mixHex(p.warning, p.background, 0.25),
+    violet: mixHex(accent, danger, 0.5),
+    gold: ink(p.warning),
+    emberRed: danger,
+  };
+  const varMap = buildVarMap(base, surface, status, hues);
+  return {
+    ...base,
+    surface,
+    status,
+    accent: hues,
+    cta: [mixHex(accent, '#ffffff', 0.35), accent, pale],
+    ctaPair: [accent, pale],
+    recovery: { recovered: ink(p.success), partial: ink(p.warning), fatigued: danger },
+    mix: { brick16: withAlpha(accent, 0.16), brick55: withAlpha(accent, 0.55) },
+    varColor: (v) => varColor(v, varMap),
+  };
+}

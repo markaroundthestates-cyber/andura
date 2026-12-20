@@ -1,0 +1,92 @@
+{
+  "name": "andura-mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "test": "jest"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "moduleDirectories": [
+      "node_modules",
+      "<rootDir>/node_modules"
+    ],
+    "setupFiles": [
+      "<rootDir>/jest.setupBefore.js"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.js"
+    ],
+    "moduleNameMapper": {
+      "^react-native-mmkv$": "<rootDir>/__mocks__/react-native-mmkv.js",
+      "^@op-engineering/op-sqlite$": "<rootDir>/__mocks__/@op-engineering/op-sqlite.js",
+      "^expo-updates$": "<rootDir>/__mocks__/expo-updates.js",
+      "^@react-native-google-signin/google-signin$": "<rootDir>/__mocks__/@react-native-google-signin/google-signin.js",
+      "^react-native-health-connect$": "<rootDir>/__mocks__/react-native-health-connect.js",
+      "^react$": "<rootDir>/node_modules/react",
+      "^react/(.*)$": "<rootDir>/node_modules/react/$1",
+      "^zustand$": "<rootDir>/node_modules/zustand",
+      "^zustand/(.*)$": "<rootDir>/node_modules/zustand/$1"
+    },
+    "transformIgnorePatterns": [
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|nativewind|react-native-css-interop|react-native-svg|react-native-reanimated|expo-linear-gradient|lucide-react-native|zustand))"
+    ]
+  },
+  "dependencies": {
+    "@expo-google-fonts/manrope": "^0.4.3",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/space-mono": "^0.4.2",
+    "@expo/metro-runtime": "~4.0.1",
+    "@expo/ngrok": "^4.1.3",
+    "@op-engineering/op-sqlite": "^16.2.0",
+    "@react-native-google-signin/google-signin": "^17.0.0",
+    "dexie": "^4.4.3",
+    "expo": "~52.0.0",
+    "expo-asset": "~11.0.5",
+    "expo-background-fetch": "~13.0.6",
+    "expo-constants": "~17.0.8",
+    "expo-document-picker": "~13.0.3",
+    "expo-file-system": "~18.0.12",
+    "expo-font": "~13.0.4",
+    "expo-haptics": "~14.0.1",
+    "expo-keep-awake": "~14.0.3",
+    "expo-linear-gradient": "~14.0.2",
+    "expo-linking": "~7.0.5",
+    "expo-notifications": "~0.29.14",
+    "expo-router": "~4.0.22",
+    "expo-sharing": "~13.0.1",
+    "expo-status-bar": "~2.0.0",
+    "expo-task-manager": "~12.0.6",
+    "expo-updates": "~0.27.5",
+    "expo-video": "~2.0.6",
+    "lucide-react-native": "^1.17.0",
+    "nativewind": "^4.2.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-native": "0.76.9",
+    "react-native-health-connect": "^3.6.0",
+    "react-native-reanimated": "~3.16.1",
+    "react-native-safe-area-context": "4.12.0",
+    "react-native-screens": "~4.4.0",
+    "react-native-svg": "15.8.0",
+    "react-native-web": "~0.19.13",
+    "zustand": "^5.0.14"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0",
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^29.5.14",
+    "@types/react": "~18.3.12",
+    "jest": "~29.7.0",
+    "jest-expo": "~52.0.6",
+    "prettier-plugin-tailwindcss": "^0.5.14",
+    "react-test-renderer": "18.3.1",
+    "tailwindcss": "^3.4.19",
+    "typescript": "~5.3.3"
+  }
+}

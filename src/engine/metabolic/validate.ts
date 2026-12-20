@@ -93,7 +93,7 @@ export function blockBootstrapCI90(
   return [quantile(means, 0.05), quantile(means, 0.95)];
 }
 
-function summarizeTrack(horizons: HorizonResult[], totalW: number, totalCovered: number, seed: number): TrackReport {
+export function summarizeTrack(horizons: HorizonResult[], totalW: number, totalCovered: number, seed: number): TrackReport {
   const maeEngine = mean(horizons.map((h) => h.errEngine));
   const maeB1 = mean(horizons.map((h) => h.errB1));
   const maeB2 = mean(horizons.map((h) => h.errB2));

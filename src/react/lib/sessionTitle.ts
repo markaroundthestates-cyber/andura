@@ -68,3 +68,26 @@ export function sessionDisplayTitle(session: TitledSession): string {
   const base = title !== '' ? title : t('postRpe.fallbackTitle');
   return type ? `${base} - ${t(`workout.sessionTitle.${type}`)}` : base;
 }
+
+// Engine group token -> postSummary.muscles.* key.
+const SUMMARY_KEY: Readonly<Record<string, string>> = {
+  piept: 'chest', spate: 'back', umeri: 'shoulders', biceps: 'biceps', triceps: 'triceps',
+  antebrate: 'forearms', core: 'abs', 'picioare-quads': 'quads',
+  'picioare-hamstrings': 'hamstrings', fese: 'glutes', gambe: 'calves',
+};
+
+/** Groups the logged sets really trained, most sets first; primary = half the top group or more. */
+export function sessionMuscles(session: TitledSession | null | undefined): Array<{ label: string; primary: boolean }> {
+  const sets: Record<string, number> = {};
+  for (const e of session?.exercises ?? []) {
+    const n = e.sets?.length ?? 0;
+    if (n === 0) continue;
+    for (const g of groupForExerciseBig11(e.engineName ?? e.exerciseName ?? '') as string[]) {
+      const key = SUMMARY_KEY[g];
+      if (key) sets[key] = (sets[key] ?? 0) + n;
+    }
+  }
+  const rows = Object.entries(sets).sort((a, b) => b[1] - a[1]);
+  const top = rows[0]?.[1] ?? 0;
+  return rows.map(([label, n]) => ({ label, primary: n >= top / 2 }));
+}

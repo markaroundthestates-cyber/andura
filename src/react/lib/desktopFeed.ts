@@ -21,6 +21,7 @@
 
 import { FIREBASE_URL, getUserPath } from '../../firebase.js';
 import { getAuthState, getIdToken } from '../../auth.js';
+import { exercisesUnderLoad } from './sessionLoad';
 import { getCurrentLocale } from '../../i18n/index.js';
 import { groupForExerciseBig11 } from '../../engine/muscleRecovery.js';
 import { BIG11_RO_TO_EN_MAP } from '../../engine/periodization/constants.js';
@@ -161,7 +162,14 @@ function writeMetabolicCache(on: boolean): void {
 /** Dashboard page for the current feed (the token rides in the hash, never sent to a server). */
 export function getMetabolicDashboardUrl(): string | null {
   const token = readCachedToken();
-  return token ? `${location.origin}/metabolic.html#${token}` : null;
+  // The native app has no `location` (Hermes throws a ReferenceError on the bare
+  // global — it crashed the native Settings > Preferences screen); fall back to the
+  // public site like auth.js does.
+  const origin =
+    typeof window !== 'undefined' && window.location && window.location.origin
+      ? window.location.origin
+      : 'https://andura.app';
+  return token ? `${origin}/metabolic.html#${token}` : null;
 }
 
 async function authedUrl(path: string): Promise<string | null> {
@@ -380,7 +388,7 @@ function coachLines(plan: PlannedWorkoutOutput, lang: string): string[] {
   // dp.js progression notes are Romanian-only engine prose → voiced only when the
   // app language is Romanian (title/coach must be in `lang`).
   if (lang === 'ro') {
-    for (const ex of plan.exercises ?? []) {
+    for (const ex of exercisesUnderLoad(plan.exercises ?? [], plan.intensityMod ?? 'normal', plan)) {
       const note = ex.recReason?.note;
       if (ex.engineName && typeof note === 'string' && note.trim() !== '') lines.push(`${ex.engineName}: ${note.trim()}`);
     }

@@ -37,7 +37,8 @@
 // .d.ts înainte de .js inference; @ts-expect-error directives no longer
 // needed.
 import { logger } from '../../util/logger.js';
-import { getReadinessVerdict, getComputedReadinessScore } from '../../engine/readiness.js';
+import { getReadinessVerdict } from '../../engine/readiness.js';
+import { readinessWithFuel } from './fuel';
 import { calculateFatigueScore } from '../../engine/fatigue.js';
 import { detectPR } from '../../engine/prEngine.js';
 import { whySummary } from '../../engine/whyEngine.js';
@@ -184,7 +185,7 @@ export { resolveSessionTitle, dateForWeekdayIndex } from './engineWrappers.sessi
 export function getUserReadinessScore(): number | null {
   const targetKcal = readUserMaintenanceTDEE();
   const targetProt = computeProteinTargetG(readUserWeightKg());
-  return getComputedReadinessScore(targetKcal, targetProt);
+  return readinessWithFuel(targetKcal, targetProt);
 }
 
 /**
@@ -1241,7 +1242,11 @@ export function getReturnAfterMissSignal(now: number = Date.now()): CoachReturnS
       if (days[idx] !== 'training') continue;
       if (!loggedKeysThisWeek.has(dayKeyFor(idx))) missedDays++;
     }
-    if (missedDays === 0) return null;
+    // A workout done on a rest day this week made one of them up: it was moved, not skipped.
+    for (let idx = 0; idx <= todayIdx; idx++) {
+      if (days[idx] === 'rest' && loggedKeysThisWeek.has(dayKeyFor(idx))) missedDays--;
+    }
+    if (missedDays <= 0) return null;
     return { missedDays };
   } catch (e) {
     logger.warn('[engineWrappers] getReturnAfterMissSignal failed:', e);

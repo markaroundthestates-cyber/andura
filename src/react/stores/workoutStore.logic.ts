@@ -10,7 +10,7 @@ import { listOf } from '../lib/storeMerge';
 import { isEnabled } from '../../util/featureFlags.js';
 import { learnRecovery, saveRecoveryConstants, RECOVERY_CONSTANTS_KEY, bodyweightTrendRecoveryFactor } from '../../engine/muscleMap.js';
 import { resolveActivePhase } from '../lib/phaseResolution';
-import { learnedStepFromLogs, saveLearnedStep, observeLoggedWeights, saveUserLadder } from '../../engine/dp/equipmentLadder.js';
+import { observeLoggedWeights, saveLaddersFromLoads } from '../../engine/dp/equipmentLadder.js';
 import { learnVolumeLandmarks, saveLearnedVolume, LEARNED_VOLUME_KEY } from '../../engine/periodization/learnedVolume.js';
 import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../engine/dp/fatigueCurve.js';
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
@@ -129,6 +129,10 @@ export const INSESSION_RATING_TO_RPE: Readonly<
 // → no-op): arhivarea nu blocheaza + nu arunca pe path-ul de finish session.
 export const SESSIONS_HISTORY_MAX = 500;
 
+// dp_meso_anchor_cap_v1 — ts of the first session ever, kept when the cap drops it (the
+// mesocycle weeks count from it). Device-local; another device uses completedAt.
+export const TRAINING_START_KEY = 'training-start-ts';
+
 export function buildLogEntriesFromSummary(
   summary: LastSessionSummary,
   sessionStart: number
@@ -243,26 +247,19 @@ export function persistSessionLogs(
         if (typeof l.ex !== 'string' || !l.ex || !(Number(l.w) > 0)) continue;
         (loadsByEx[l.ex] ??= []).push(Number(l.w));
       }
-      for (const [ex, loads] of Object.entries(loadsByEx)) {
-        // Per-user STATION LADDER (founder goal 2026-06-12, flag dp_user_ladder_v1):
-        // learn THIS user's real rungs (step + observed range) from their distinct
-        // logged loads on THIS station, responsive after ~3 distinct logs, so the
-        // rec snaps to THEIR gym — never the founder's hard-coded stacks. Writes the
-        // range fields into the SAME synced dp-equipment-ladder record. When ON this
-        // SUPERSEDES the strict modal-step-only write below (it records {step,range}).
-        // OFF → only the legacy step-only write runs → byte-identical.
-        let userLadderWritten = false;
-        if (isEnabled('dp_user_ladder_v1')) {
-          userLadderWritten = saveUserLadder(ex, loads).learned;
-        }
-        // Legacy modal-step-only learn (dp_learned_ladder_v1) — only refines the step
-        // granularity. Skip when the user-ladder write already recorded this record
-        // (it carries the step too) to avoid clobbering the range fields.
-        if (isEnabled('dp_learned_ladder_v1') && !userLadderWritten) {
-          const step = learnedStepFromLogs(loads);
-          if (step > 0) saveLearnedStep(ex, step, new Set(loads).size);
-        }
-      }
+      // Per-user STATION LADDER (founder goal 2026-06-12, flag dp_user_ladder_v1):
+      // learn THIS user's real rungs (step + observed range) from their distinct
+      // logged loads on THIS station, responsive after ~3 distinct logs, so the
+      // rec snaps to THEIR gym — never the founder's hard-coded stacks. Writes the
+      // range fields into the SAME synced dp-equipment-ladder record. When ON this
+      // SUPERSEDES the strict modal-step-only write (it records {step,range}).
+      // Legacy modal-step-only learn (dp_learned_ladder_v1) — only refines the step
+      // granularity, skipped where the user ladder recorded the exercise (never
+      // clobbers the range fields). One read + one write for every exercise.
+      saveLaddersFromLoads(loadsByEx, {
+        user: isEnabled('dp_user_ladder_v1'),
+        legacy: isEnabled('dp_learned_ladder_v1'),
+      });
     }
     // Gym-log arc 2026-06-11 — equipment-ladder TEMPLATE observations (flag
     // dp_equipment_ladder_v1). Every logged weight feeds the per-exercise
@@ -378,6 +375,7 @@ export function persistSessionLogs(
 export function purgeDeletedSessionLogs(
   summary: LastSessionSummary | undefined,
   ts: number,
+  remaining: ReadonlyArray<LastSessionSummary> = [],
 ): void {
   try {
     const logs = DB.get<LogEntry[]>('logs') ?? [];
@@ -411,8 +409,10 @@ export function purgeDeletedSessionLogs(
     }
     // merge:false — recompute from the SURVIVING logs only so a deleted-session PR
     // is genuinely removed (the finish path uses the default merge:true to survive
-    // the 5000-log prune; deletion must override that to allow removal).
-    refreshPRRecordsFromLogs({ merge: false });
+    // the 5000-log prune; deletion must override that to allow removal). A record older
+    // than the window has no log left to rebuild from: it stays unless this session set it.
+    const windowStart = Math.min(...logs.map((l) => l.ts));
+    refreshPRRecordsFromLogs({ merge: false, keep: (r) => r.ts < windowStart && !setTimestamps.has(r.ts), older: () => remaining.flatMap((x) => buildLogEntriesFromSummary(x, x.ts)) });
   } catch {
     // Soft-fail — storage / SSR jsdom edge. Leaving the logs as-is is safe; the
     // tombstone already removed the session from History. Zero-throw at the
@@ -432,6 +432,11 @@ export function archiveOverflowSessions(
 ): void {
   if (nextHistory.length <= max) return;
   const overflow = nextHistory.slice(0, nextHistory.length - max); // oldest head
+  try {
+    const first = overflow[0]?.ts;
+    const kept = DB.get<number>(TRAINING_START_KEY);
+    if (typeof first === 'number' && first > 0 && !(typeof kept === 'number' && kept <= first)) DB.set(TRAINING_START_KEY, first);
+  } catch { /* storage unavailable — the anchor falls back to the onboarding date */ }
   for (const s of overflow) {
     // Fire-and-forget — never block / throw on the finish path. archiveSession
     // already swallows its own errors.
@@ -494,6 +499,8 @@ export function nextStreak(
 ): number {
   if (lastStreakDate === null) return 1;
   const delta = diffCalendarDays(lastStreakDate, todayIso);
+  // One day back = flying west, or a session started before midnight after one saved past it.
+  if (delta === -1) return prevStreak;
   if (!Number.isFinite(delta) || delta < 0) return 1; // corrupt/future date → reset
   if (delta === 0) return prevStreak; // aceeasi zi → no-op (U-05: 2 sesiuni/zi != 2 zile)
   if (delta === 1) return prevStreak + 1; // ziua urmatoare → +1

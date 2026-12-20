@@ -21,8 +21,9 @@ export function getAdherenceScore(nowMs) {
   const prots = /** @type {any} */ (DB.get('prots')) || {};
   /** @type {Record<string, number>} */
   const ws = /** @type {any} */ (DB.get('weights')) || {};
+  // Read-only (filtered below): the shared parse — getEngineSignals ran this per logged set.
   /** @type {Array<{date?: string, baseline?: boolean, ex?: string}>} */
-  const logs = /** @type {any} */ (DB.get('logs')) || [];
+  const logs = /** @type {any} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs')) || [];
 
   // Map JS getDay() to PROG index
   // PROG: [0]=Luni(Mon), [1]=Marti(Tue), [2]=Mie(Wed), [3]=Joi(Thu),

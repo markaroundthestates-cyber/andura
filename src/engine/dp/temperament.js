@@ -74,9 +74,10 @@ let _readRaw = /** @type {string|null|undefined} */ (undefined);
 let _readAll = /** @type {Record<string, {bias:number, n:number}>} */ ({});
 function _getAllRead() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TEMPERAMENT_KEY) : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(TEMPERAMENT_KEY) : localStorage.getItem(TEMPERAMENT_KEY)) : null; } catch { raw = null; }
   if (raw === null || !isEnabled('dp_read_memo_v1')) return _getAll();
-  if (raw !== _readRaw) { _readRaw = raw; _readAll = _getAll(); }
+  if (raw !== _readRaw) _readAll = _getAll();
+  _readRaw = raw; // equal content: keep the newest reference (pointer compare next time)
   return _readAll;
 }
 
@@ -159,6 +160,30 @@ export function saveTemperament(key, state) {
   if (!state || !Number.isFinite(state.bias)) return { ok: false, error: 'invalid_state' };
   const all = _getAll();
   all[key] = { bias: clampBias(state.bias), n: Number(state.n) || 0 };
+  const res = DB.set(TEMPERAMENT_KEY, all);
+  return res && res.ok === false ? res : { ok: true };
+}
+
+/**
+ * saveTemperament over many keys with ONE read and ONE write: the stored JSON equals
+ * the key-by-key calls in the same order (an invalid entry is skipped, as there). The
+ * per-session learn saved each lift on its own — 37 dp-temperament writes plus 37
+ * LWW stamps per Save on the founder's account (Galaxy A13, 2026-12-19). DP.learnTemperament
+ * now saves after its loop; the reads are the same, since a lift's demoKg reads only ITS
+ * OWN bias (or the global one) through e1RMForSet, and both are saved after being read.
+ * @param {ReadonlyArray<[string, {bias:number, n:number}]>} entries
+ * @returns {{ok:boolean, error?:string}}
+ */
+export function saveTemperaments(entries) {
+  const all = _getAll();
+  let changed = false;
+  for (const [key, state] of entries) {
+    if (typeof key !== 'string' || !key) continue;
+    if (!state || !Number.isFinite(state.bias)) continue;
+    all[key] = { bias: clampBias(state.bias), n: Number(state.n) || 0 };
+    changed = true;
+  }
+  if (!changed) return { ok: true };
   const res = DB.set(TEMPERAMENT_KEY, all);
   return res && res.ok === false ? res : { ok: true };
 }

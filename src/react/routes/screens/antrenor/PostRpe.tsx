@@ -307,7 +307,9 @@ export function PostRpe(): JSX.Element {
       ...(isEnabled('dp_session_rating_on_summary_v1') ? { rating } : {}),
     };
     finishSession(summary);
-    incrementStreak();
+    // The day it was trained: finished past midnight, it still belongs to the evening it
+    // started, else that scheduled day counts as missed and the streak restarts.
+    incrementStreak(startTs ?? undefined);
     if (live) void endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt });
 
     // CRIT #3 — after finishSession persists new logs (workoutStore writeback),

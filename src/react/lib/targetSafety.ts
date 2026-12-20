@@ -69,8 +69,8 @@ export function daysUntilTarget(targetDate: string, now: Date = new Date()): num
     endMs = Date.UTC(Number(y), Number(m), 0);
   }
   if (!Number.isFinite(endMs)) return null;
-  // Normalize "now" la ora 0:00 UTC pentru a evita off-by-one zonal.
-  const startUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // The user's calendar day (the UTC one was yesterday until 02:00-03:00 in Romania).
+  const startUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.floor((endMs - startUtc) / (24 * 60 * 60 * 1000));
   return days;
 }

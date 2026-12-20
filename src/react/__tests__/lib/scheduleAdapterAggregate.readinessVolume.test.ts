@@ -65,9 +65,19 @@ describe('scaleSetsByReadiness — graded readiness ramp on SETS', () => {
     expect(out[0]!.sets).toBeGreaterThanOrEqual(MIN_SETS_PER_EX);
   });
 
-  it('REST band (score < 40) -> verdict 0 -> no-op (rest day is filtered upstream)', () => {
-    const out = scaleSetsByReadiness(session(), 20);
-    expect(out.map((e) => e.sets)).toEqual([3, 3, 3, 3]);
+  // The session of someone who trains anyway at the lowest energy was the FULL one (the
+  // rest verdict's 0 read as "no scaling"), so "Obosit" got more sets than "Slabit".
+  it('dp_rest_readiness_light_v1 on: lowest energy (score < 40) never gets more sets than the light band', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_rest_readiness_light_v1: true }));
+    const light = scaleSetsByReadiness(session(), 45).map((e) => e.sets);
+    const lowest = scaleSetsByReadiness(session(), 20).map((e) => e.sets);
+    expect(lowest).toEqual(light);
+    expect(lowest.reduce((a, b) => a + b, 0)).toBeLessThan(12);
+    localStorage.removeItem('_devFlags');
+  });
+
+  it('by default dp_rest_readiness_light_v1 is off -> the old no-op', () => {
+    expect(scaleSetsByReadiness(session(), 20).map((e) => e.sets)).toEqual([3, 3, 3, 3]);
   });
 
   it('does NOT mutate the input array', () => {

@@ -96,12 +96,20 @@ export function priorWorkOn(target, prior) {
 export function referencePrior(target, rows) {
   if (!Array.isArray(rows)) return null;
   const matches = loggedRowMatcher(target);
+  // Only the rows stored under a name the target matches can be its newest (in the log's
+  // order); several such names → the whole log, as before.
+  /** @type {ReadonlyArray<any>|null} */
+  let own = null;
+  for (const g of _index(rows).byName.values()) {
+    if (!matches(g[0])) continue;
+    if (own) { own = rows; break; }
+    own = g;
+  }
   let newest = null;
-  for (const r of rows) if (r && matches(r) && Number(r.w) > 0 && (!newest || Number(r.ts) > Number(newest.ts))) newest = r;
+  // The name match last: only a row that would be the newest so far needs it (same pick).
+  for (const r of own ?? []) if (r && Number(r.w) > 0 && (!newest || Number(r.ts) > Number(newest.ts)) && matches(r)) newest = r;
   if (!newest) return null;
-  const key = (r) => (r.session != null ? `s${r.session}` : `d${r.date}`);
-  const sk = key(newest);
-  const same = rows.filter((r) => r && key(r) === sk);
+  const same = sameSessionRows(rows, newest);
   let first = Infinity;
   for (const r of same) if (matches(r)) first = Math.min(first, Number(r.ts));
   const counts = new Map();
@@ -110,6 +118,43 @@ export function referencePrior(target, rows) {
     counts.set(r.ex, (counts.get(r.ex) || 0) + 1);
   }
   return [...counts].map(([name, sets]) => ({ name, sets }));
+}
+
+/**
+ * The rows of `ref`'s session, in order: those whose key — `${session}` when the row has
+ * a session, else `${date}` among the rows without one — equals `ref`'s. READ-ONLY (the
+ * index's own list).
+ * @param {ReadonlyArray<any>} rows @param {any} ref @returns {ReadonlyArray<any>}
+ */
+function sameSessionRows(rows, ref) {
+  const ix = _index(rows);
+  return (ref.session != null ? ix.bySession.get(`${ref.session}`) : ix.byDate.get(`${ref.date}`)) ?? [];
+}
+
+// Perf (2026-12-19, A13): every rec scanned the whole log twice (its newest row, then that
+// row's session). The rows are indexed once per log array (the memoized stored log, never
+// mutated) by stored name, by session key and — without a session — by date, each list in
+// the log's order. Two numbers print alike exactly when equal or both NaN, so the session
+// key is the old per-row comparison.
+let _ixRows = /** @type {ReadonlyArray<any>|null} */ (null);
+/** @type {{byName: Map<unknown, any[]>, bySession: Map<string, any[]>, byDate: Map<string, any[]>}} */
+let _ix = { byName: new Map(), bySession: new Map(), byDate: new Map() };
+
+/** @param {ReadonlyArray<any>} rows */
+function _index(rows) {
+  if (rows === _ixRows) return _ix;
+  /** @type {(m: Map<any, any[]>, k: unknown, r: any) => void} */
+  const add = (m, k, r) => { const g = m.get(k); if (g) g.push(r); else m.set(k, [r]); };
+  const ix = { byName: new Map(), bySession: new Map(), byDate: new Map() };
+  for (const r of rows) {
+    if (!r) continue;
+    add(ix.byName, r.ex, r);
+    if (r.session != null) add(ix.bySession, `${r.session}`, r);
+    else add(ix.byDate, `${r.date}`, r);
+  }
+  _ixRows = rows;
+  _ix = ix;
+  return ix;
 }
 
 /**

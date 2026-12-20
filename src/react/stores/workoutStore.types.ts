@@ -4,7 +4,7 @@
 // store (workoutStore.ts) re-exports every symbol here so external importers
 // resolve unchanged.
 
-import type { PlannedExercise } from '../lib/engineWrappers.types';
+import type { PlannedExercise, PlannedWorkoutOutput } from '../lib/engineWrappers.types';
 
 export type WorkoutPhase = 'logging' | 'rating' | 'rest' | 'transition' | 'idle';
 
@@ -411,7 +411,14 @@ export interface WorkoutState {
    * one exercise while the sets land on another's slot (2026-12-15: Kickback set 1,
    * then "Overhead set 2" on the same slot). null = no session.
    */
-  sessionExercises: { sessionStart: number; list: readonly PlannedExercise[] } | null;
+  sessionExercises: { sessionStart: number; list: readonly PlannedExercise[]; load?: SessionLoadState } | null;
+}
+
+/** How hard today's plan runs (deload / energy scale): a re-mount shows the eased kg from the first frame. */
+export interface SessionLoadState {
+  intensityMod: PlannedWorkoutOutput['intensityMod'];
+  energyAdjustment: PlannedWorkoutOutput['energyAdjustment'] | null;
+  deloadPctDecrement: number | null;
 }
 
 // ── §44-C1 Discriminated Union — WorkoutMode FSM tag ────────────────────────
@@ -499,12 +506,15 @@ export interface WorkoutActions {
    * timer (instead of resolving rest instantly + skipping the advance). Called by
    * Workout.tsx whenever it enters / extends / exits a rest. `restEndsAt` null
    * clears the rest (remaining = max(0, restEndsAt - now)). See WorkoutState
-   * restEndsAt/restInitialSec/pendingAdvance.
+   * restEndsAt/restInitialSec/pendingAdvance. `phase` (optional) moves the phase in
+   * the SAME write: entering/leaving a rest was two persisted writes of the whole
+   * store (sessionsHistory included, ~0.2 MB each on the founder's account).
    */
   setRestState: (rest: {
     restEndsAt: number | null;
     restInitialSec: number;
     pendingAdvance: boolean;
+    phase?: WorkoutPhase;
   }) => void;
   logSet: (exIdx: number, entry: ExerciseHistoryEntry) => void;
   // Bug 4 — optional explicit target slot. No arg keeps the raw exIdx+1 advance;
@@ -641,7 +651,7 @@ export interface WorkoutActions {
   /** Bring a later slot FORWARD to `toIdx` (reverse of deferExercise; clears its deferred marker). */
   bringExerciseForward: (fromIdx: number, toIdx: number) => void;
   /** Remember the session's exercise list as the screen runs it (see sessionExercises). */
-  setSessionExercises: (sessionStart: number, list: readonly PlannedExercise[]) => void;
+  setSessionExercises: (sessionStart: number, list: readonly PlannedExercise[], load?: SessionLoadState) => void;
 
   /**
    * Resets ACTIVE-session runtime state only — NOT cumulative history.

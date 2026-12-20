@@ -28,6 +28,7 @@
 
 import { loggedRowMatcher } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { DB } from '../../db.js';
 
 export const LOGGED_RUNGS_WINDOW = 24; // most recent sets of this exercise
 export const LOGGED_RUNGS_MIN_DISTINCT = 2;
@@ -41,7 +42,7 @@ let _rungsCache = new Map();
 
 function _rows() {
   let raw = null;
-  try { raw = typeof localStorage !== 'undefined' ? localStorage.getItem('logs') : null; } catch { raw = null; }
+  try { raw = typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem('logs') : localStorage.getItem('logs')) : null; } catch { raw = null; }
   if (raw !== _rawCache) {
     _rawCache = raw;
     _rungsCache = new Map();
@@ -51,8 +52,63 @@ function _rows() {
     } catch {
       _rowsCache = [];
     }
+  } else {
+    // Equal content, maybe a fresh copy (native storage copies on every read): keep the
+    // newest reference so later checks are pointer compares, not a 0.2 MB scan.
+    _rawCache = raw;
   }
   return _rowsCache;
+}
+
+/** @typedef {(rows: Array<any>, ex: string) => {newest: number, mine: Array<any>}} RowScan */
+
+/**
+ * The newest timestamp in `rows` (0 when none — the windows below are anchored on it)
+ * and the rows of `ex` (canonical match), in the log's order. PURE.
+ * @type {RowScan}
+ */
+function _scanRows(rows, ex) {
+  let newest = 0;
+  for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
+  const matches = loggedRowMatcher(ex);
+  return { newest, mine: rows.filter((l) => l && matches(l)) };
+}
+
+// Perf (2026-12-19, A13): every lift's rung reads scanned the whole log 7-8 times (the
+// newest row, then each window, per reader) — ~350k row visits per cold plan. Over the
+// stored log the newest timestamp is found once and the rows are grouped by stored name
+// (a row's match depends on its name alone; each group keeps the log's order), so a lift
+// reads only its own rows. Rebuilt whenever the stored log changes.
+let _idxRaw = /** @type {string|null|undefined} */ (undefined);
+let _idxNewest = 0;
+/** @type {Map<unknown, Array<any>>} */
+let _idxGroups = new Map();
+
+/** _scanRows over the stored log (`rows` = _rows()), read from the per-name index. @type {RowScan} */
+function _scanStored(rows, ex) {
+  if (_idxRaw !== _rawCache) {
+    _idxNewest = 0;
+    _idxGroups = new Map();
+    for (const l of rows) {
+      const t = Number(l && l.ts);
+      if (Number.isFinite(t) && t > _idxNewest) _idxNewest = t;
+      if (!l) continue;
+      let g = _idxGroups.get(l.ex);
+      if (!g) { g = []; _idxGroups.set(l.ex, g); }
+      g.push(l);
+    }
+  }
+  _idxRaw = _rawCache;
+  const matches = loggedRowMatcher(ex);
+  /** @type {Array<any>|null} */
+  let mine = null;
+  for (const g of _idxGroups.values()) {
+    if (!matches(g[0])) continue;
+    // Several stored names for one lift (a rename / a gym equivalence): the log's order.
+    if (mine) return { newest: _idxNewest, mine: rows.filter((l) => l && matches(l)) };
+    mine = g;
+  }
+  return { newest: _idxNewest, mine: mine ?? [] };
 }
 
 /**
@@ -61,21 +117,20 @@ function _rows() {
  * LOGGED_RUNGS_MIN_DISTINCT distinct loads exist. PURE given the logs.
  * @param {Array<{ex?: string, w?: number, ts?: number}>} rows
  * @param {string} ex
+ * @param {RowScan} [scan] internal: the stored log's index
  * @returns {number[]|null}
  */
-export function loggedRungsFromRows(rows, ex) {
+export function loggedRungsFromRows(rows, ex, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return null;
-  const matches = loggedRowMatcher(ex);
+  const { newest, mine: rowsOfEx } = scan(rows, ex);
   // dp_logged_loads_sacred_v1: only the last USED_WINDOW_DAYS count — a lift done twice
   // in four months kept June's old-gym 190-230 Leg Press loads in its 24-set window.
   let since = -Infinity;
   if (isEnabled('dp_logged_loads_sacred_v1')) {
-    let newest = 0;
-    for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
     since = newest - USED_WINDOW_DAYS * 86400000;
   }
-  const mine = rows
-    .filter((l) => l && !(Number(l.ts) < since) && matches(l) && Number.isFinite(Number(l.w)) && Number(l.w) > 0)
+  const mine = rowsOfEx
+    .filter((l) => !(Number(l.ts) < since) && Number.isFinite(Number(l.w)) && Number(l.w) > 0)
     .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))
     .slice(0, LOGGED_RUNGS_WINDOW);
   const distinct = [...new Set(mine.map((l) => round05(Number(l.w))))].sort((a, b) => a - b);
@@ -110,7 +165,7 @@ export function loggedRungsFromRows(rows, ex) {
 export function loggedRungs(ex) {
   const rows = _rows();
   if (_rungsCache.has(ex)) return /** @type {number[]|null} */ (_rungsCache.get(ex));
-  const r = loggedRungsFromRows(rows, ex);
+  const r = loggedRungsFromRows(rows, ex, _scanStored);
   _rungsCache.set(ex, r);
   return r;
 }
@@ -134,17 +189,16 @@ let _usedRaw = /** @type {string|null|undefined} */ (undefined);
  * USED_WINDOW_DAYS of the newest log in `rows`. PURE given the rows.
  * @param {Array<{ex?: string, w?: number, ts?: number}>} rows
  * @param {string} ex
+ * @param {RowScan} [scan] internal: the stored log's index
  * @returns {number[]}
  */
-export function usedLoadsFromRows(rows, ex) {
+export function usedLoadsFromRows(rows, ex, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return [];
-  let newest = 0;
-  for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
+  const { newest, mine } = scan(rows, ex);
   const since = newest - USED_WINDOW_DAYS * 86400000;
-  const matches = loggedRowMatcher(ex);
   const counts = new Map();
-  for (const l of rows) {
-    if (!l || !(Number(l.ts) >= since) || !matches(l)) continue;
+  for (const l of mine) {
+    if (!(Number(l.ts) >= since)) continue;
     const w = round05(Number(l.w));
     if (w > 0) counts.set(w, (counts.get(w) || 0) + 1);
   }
@@ -156,9 +210,10 @@ export function usedLoadsFromRows(rows, ex) {
  *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] @returns {number[]} */
 export function usedLoads(ex, gid, untagged) {
   const rows = _rows();
-  if (_usedRaw !== _rawCache) { _usedRaw = _rawCache; _usedCache = new Map(); }
+  if (_usedRaw !== _rawCache) _usedCache = new Map();
+  _usedRaw = _rawCache;
   const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
-  if (!_usedCache.has(key)) _usedCache.set(key, usedLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex));
+  if (!_usedCache.has(key)) _usedCache.set(key, gid ? usedLoadsFromRows(rows.filter((l) => l && (l.g === gid || (untagged && !l.g))), ex) : usedLoadsFromRows(rows, ex, _scanStored));
   return /** @type {number[]} */ (_usedCache.get(key));
 }
 
@@ -173,15 +228,14 @@ export const RECENT_MIN_SETS = 6;
  * Distinct recent loads on `ex` (`own`) and the ones set at least USED_MIN_SETS times
  * (`used`), ascending. PURE given the rows.
  * @param {Array<{ex?: string, w?: number, ts?: number}>} rows @param {string} ex
+ * @param {RowScan} [scan] internal: the stored log's index
  * @returns {{own: number[], used: number[]}}
  */
-export function recentLoadsFromRows(rows, ex) {
+export function recentLoadsFromRows(rows, ex, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return { own: [], used: [] };
-  let newest = 0;
-  for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
-  const matches = loggedRowMatcher(ex);
-  const within = (/** @type {number} */ days) => rows.filter((l) => l && Number(l.ts) >= newest - days * 86400000
-    && Number(l.w) > 0 && matches(l));
+  const { newest, mine } = scan(rows, ex);
+  const within = (/** @type {number} */ days) => mine.filter((l) => Number(l.ts) >= newest - days * 86400000
+    && Number(l.w) > 0);
   const recent = within(RECENT_DAYS);
   const counts = new Map();
   for (const l of recent.length >= RECENT_MIN_SETS ? recent : within(USED_WINDOW_DAYS)) {
@@ -201,10 +255,14 @@ let _recentRaw = /** @type {string|null|undefined} */ (undefined);
  *  @param {string} ex @param {string|null} [gid] @param {boolean} [untagged] */
 export function recentLoads(ex, gid, untagged) {
   const rows = _rows();
-  if (_recentRaw !== _rawCache) { _recentRaw = _rawCache; _recentCache = new Map(); }
+  if (_recentRaw !== _rawCache) _recentCache = new Map();
+  _recentRaw = _rawCache;
   const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
   let r = _recentCache.get(key);
-  if (!r) { r = recentLoadsFromRows(gid ? rows.filter((l) => l && (l.g === gid || (untagged && !l.g))) : rows, ex); _recentCache.set(key, r); }
+  if (!r) {
+    r = gid ? recentLoadsFromRows(rows.filter((l) => l && (l.g === gid || (untagged && !l.g))), ex) : recentLoadsFromRows(rows, ex, _scanStored);
+    _recentCache.set(key, r);
+  }
   return r;
 }
 
@@ -228,16 +286,15 @@ export function ownLoadsForGuard(ex) {
  * @param {Array<{ex?: string, w?: number, ts?: number, rpe?: number, rk?: number, session?: number}>} rows
  * @param {string} ex
  * @param {(w: number) => number} [easeStep] the station's raw one-step-down from w
+ * @param {RowScan} [scan] internal: the stored log's index
  * @returns {number[]}
  */
-export function refusedRungsFromRows(rows, ex, easeStep) {
+export function refusedRungsFromRows(rows, ex, easeStep, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return [];
-  let newest = 0;
-  for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
+  const { newest, mine: rowsOfEx } = scan(rows, ex);
   const since = newest - USED_WINDOW_DAYS * 86400000;
-  const matches = loggedRowMatcher(ex);
-  const mine = rows
-    .filter((l) => l && Number(l.ts) >= since && matches(l) && Number(l.w) > 0)
+  const mine = rowsOfEx
+    .filter((l) => Number(l.ts) >= since && Number(l.w) > 0)
     .sort((a, b) => Number(a.ts) - Number(b.ts));
   const logged = new Set(mine.map((l) => round05(Number(l.w))));
   const refused = new Set();
@@ -274,8 +331,9 @@ let _refusedCache = new Map();
 export function refusedRungs(ex, easeStep) {
   if (!isEnabled('dp_refused_rungs_v1') || typeof ex !== 'string' || !ex) return [];
   const rows = _rows();
-  if (_refusedRaw !== _rawCache) { _refusedRaw = _rawCache; _refusedCache = new Map(); }
-  if (!_refusedCache.has(ex)) _refusedCache.set(ex, refusedRungsFromRows(rows, ex, easeStep));
+  if (_refusedRaw !== _rawCache) _refusedCache = new Map();
+  _refusedRaw = _rawCache;
+  if (!_refusedCache.has(ex)) _refusedCache.set(ex, refusedRungsFromRows(rows, ex, easeStep, _scanStored));
   return /** @type {number[]} */ (_refusedCache.get(ex));
 }
 

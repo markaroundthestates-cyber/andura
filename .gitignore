@@ -6,6 +6,9 @@ dist/
 # §A035 test-restore script artefact reports (NU committed)
 test-restore-report-*.json
 
+# Theme packs: private artwork, built by mobile/scripts/skins.cjs
+mobile/assets/skins/
+
 # Security audit files — contain vulnerability details, do not publish
 docs/AUDIT_BULLETPROOF_*.md
 # Obsidian plugins + UI state (keep local only, don't pollute indexing)

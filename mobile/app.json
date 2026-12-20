@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "Andura",
+    "slug": "andura",
+    "version": "0.0.0",
+    "scheme": "andura",
+    "orientation": "portrait",
+    "icon": "./assets/icon/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#090b13"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.andura.mobile"
+    },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/adaptive-foreground.png",
+        "backgroundImage": "./assets/icon/adaptive-background.png",
+        "monochromeImage": "./assets/icon/adaptive-monochrome.png",
+        "backgroundColor": "#090b13"
+      },
+      "package": "app.andura.mobile",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_NUTRITION",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-router",
+      "expo-font",
+      "./plugins/withPulseFonts",
+      "expo-updates",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon/notification-icon.png",
+          "color": "#9fd84a"
+        }
+      ],
+      "@react-native-google-signin/google-signin",
+      "expo-background-fetch",
+      "./plugins/withHealthConnectAndroid",
+      "react-native-health-connect"
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "4203440d-0940-4c68-b9f5-2487eb8639b0"
+      }
+    },
+    "owner": "smigghhter"
+  }
+}

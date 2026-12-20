@@ -12,6 +12,7 @@
 //   3. Flag default boolean (false daca flag necunoscut)
 
 import { logger } from './logger.js';
+import { DB } from '../db.js';
 
 /**
  * @typedef {object} FlagDefinition
@@ -815,6 +816,15 @@ export const FLAGS = Object.freeze({
   //   stack or his own recent loads; an unmapped cable lift uses the pulley pins and only a
   //   pin machine / cable may borrow a pin stack. Pinned OFF in fp + sims.
   dp_station_ladder_v1: { rollout: 1, default: true },
+  // Gym test 2026-12-20 (founder): the readiness score reads yesterday's food from the
+  // nutrition store (its old keys had no writer); a heavy hinge he never does gives way to
+  // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
+  dp_readiness_food_v1: { rollout: 1, default: true },
+  dp_used_compound_v1: { rollout: 1, default: true },
+  // Same day: leg extension and leg curl get a stack each (photo of his machine); strength
+  // ceilings use the logged body weight, not the sample user's 111.4 kg. Pinned OFF too.
+  dp_leg_stations_v1: { rollout: 1, default: true },
+  dp_real_bodyweight_v1: { rollout: 1, default: true },
   // dp_disproved_set_v1 (2026-12-11) — one lone set >= 1.3x everything else on a lift he has
   //   trained again since is not capacity (Dan: 27 kg x 13 logged under hammer curls kept the
   //   rec at 28 kg over two sessions of 20x4 / 20x5). Pinned OFF in fp + sims.
@@ -895,6 +905,11 @@ export const FLAGS = Object.freeze({
   //   the LAST set of the session anchored DP.getState's lastW/lastReps on it. dp.js
   //   getState. Pinned OFF in fp + sims.
   dp_lone_last_anchor_v1: { rollout: 1, default: true },
+  // dp_stagnant_by_session_v1 (2026-12-21, Intelligence E0) — getState's isStagnant compared the
+  //   last 3 log ROWS, i.e. 3 sets of one session, so a plain 3x8 read as a plateau. It now
+  //   compares the top load of the last 3 sessions. Replay on the founder: 124 of 210 false.
+  //   Pinned OFF in fp + sims.
+  dp_stagnant_by_session_v1: { rollout: 1, default: true },
   // dp_gym_scoped_rungs_v1 (12-15 Codex audit, verified) — with 2+ gyms the loads logged at
   //   the old one became rungs of the new one (45 at A between B's 40 and 50). Log rows carry
   //   the gym (g); the measured stack joins only this gym's loads. workoutStore.logic +
@@ -917,6 +932,10 @@ export const FLAGS = Object.freeze({
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
   progres_cut_strength_v1: { rollout: 1, default: true },
+  // progres_lift_trend_v1 (2026-12-21, Intelligence A) — a folded card on Progres: where each
+  //   main lift went over 8 weeks (up / holding / down, real kg x reps, cut-aware wording).
+  //   Read-only narration; the plan is untouched. src/engine/progressTrend.ts.
+  progres_lift_trend_v1: { rollout: 1, default: true },
   // dp_pace_duration_v1 (2026-11-16, founder: Andura said 49 min for his Monday, he took 72)
   //   — the estimated duration is shown in the user's own pace (median real/estimated over
   //   his last 8 sessions, clamped 0.8-1.8). Display only; the time trim is unchanged.
@@ -1317,6 +1336,12 @@ export const FLAGS = Object.freeze({
   // OFF → the prior back-to-back multiply (byte-identical, pinned OFF in fp so the
   // frozen full-path hashOn stays byte-for-byte). KEEP-LOAD intact — sets only.
   dp_readiness_energy_min_v1: { rollout: 1, default: true },
+
+  // Claims audit 12-20: the lowest energy (REST verdict, multiplier 0) got the FULL session,
+  // more sets than the light band. ON → it trains the light session (×0.7). OFF → no-op.
+  // OFF by default: it can take a group under its weekly minimum (4 of 336 simulated
+  // sessions) — the founder decides. Pinned OFF in fp + calibration-sim.
+  dp_rest_readiness_light_v1: { rollout: 0, default: false },
 
   // #21 strength/bodyweight + cut/bulk aware (RISK MED — shifts the fatigue map for
   // users whose bodyweight is changing, path A; bounded by the existing recovery
@@ -2813,6 +2838,11 @@ export const FLAGS = Object.freeze({
   //   before a break anchored the comeback ramp for 3 visits (40s + one 70 → 55, 65). The
   //   pre-gap load skips the lone top set (loneTopSet). dp/returnGap.js. Pinned OFF in fp + sims.
   dp_pregap_skip_lone_v1: { rollout: 1, default: true },
+  // dp_return_anchor_chain_v1 (audit 12-20 engine-2) — breaks in a row stacked the comeback
+  //   deload: a lift trained every 3-4 weeks fell 60 → 40 → 30 → 20 → 10 with every set easy.
+  //   The load before the first break of the chain is the anchor. dp/returnGap.js. Pinned OFF
+  //   in fp + sims.
+  dp_return_anchor_chain_v1: { rollout: 1, default: true },
   // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — with one gym left (the other
   //   deleted) every logged row was a rung again, so the deleted gym's 45 came back between
   //   40 and 50. Rows tagged with another gym id are dropped; the fallback snap's logged
@@ -2824,6 +2854,36 @@ export const FLAGS = Object.freeze({
   //   template days this week and an earlier-scheduled cluster got none (recovered >= 72 h),
   //   today takes it (carryoverBalance.redundantDaySwap). Pinned OFF in fp + sims.
   dp_week_redundant_day_swap_v1: { rollout: 1, default: true },
+  // dp_week_start_local_v1 (audit 2026-12-20 sync-8) — the volume already done this week was
+  //   counted from Monday 00:00 UTC, not from the user's Monday: a session just after
+  //   midnight was left out (Romania), Sunday evening's counted as the new week (America).
+  //   scheduleAdapterAggregate.builder. Pinned OFF in fp + sims.
+  dp_week_start_local_v1: { rollout: 1, default: true },
+  // dp_meso_anchor_cap_v1 (audit 2026-12-20) — past 500 sessions (~2.5 years at 4 a week)
+  //   the store drops the oldest session on every finish and the mesocycle anchor slid
+  //   with it: the week stopped advancing (no scheduled deload for months, or one every
+  //   week). The first session's ts is kept. Pinned OFF in fp + sims.
+  dp_meso_anchor_cap_v1: { rollout: 1, default: true },
+  // metabolic_clean_input_v1 (Metabolic M1, 2026-12-20) — a weigh-in typed wrong (87 for 78)
+  //   moved the maintenance estimate by hundreds of kcal. A weigh-in over 10% away from its
+  //   neighbours waits until another one confirms it; the log keeps it. metabolicInput. OFF
+  //   until the founder turns the Metabolic screen on. Does not touch training.
+  metabolic_clean_input_v1: { rollout: 1.0, default: true },
+  // metabolic_honest_status_v1 (Metabolic M1, 2026-12-20) — "validated" came from replaying
+  //   history, and a declared change suspended only one of three numbers. engine/metabolic/
+  //   reading.ts. OFF like the one above. Does not touch training.
+  metabolic_honest_status_v1: { rollout: 1.0, default: true },
+  // metabolic_screen_v1 (Metabolic M3, 2026-12-20) — the maintenance screen in the APK,
+  //   opened from Progress. Shows only with the two flags above also on. ON since 2026-12-20 (D188).
+  metabolic_screen_v1: { rollout: 1.0, default: true },
+  // metabolic_forecast_ledger_v1 (Metabolic M2, 2026-12-20, D188) — every 14 days the newer
+  //   engine and the simple one write down where the weight will go; judged once, after 12
+  //   windows. engine/metabolic/ledger.ts. Needs the clean + honest flags. Private, never in
+  //   the feed, does not touch training.
+  metabolic_forecast_ledger_v1: { rollout: 1.0, default: true },
+  // theme_engine_v1 (Theme Engine T2, 2026-12-20) — skin packs in the APK: colours and
+  //   scenes only, training never reads it. Without packs in the build it shows nothing.
+  theme_engine_v1: { rollout: 1.0, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
@@ -2880,10 +2940,11 @@ let _devParsed = /** @type {Record<string, unknown>|null} */ (null);
 
 export function readDevFlags() {
   let raw;
-  try { raw = localStorage.getItem(DEV_FLAGS_KEY); }
+  // Through the read scope: one storage fetch per scope instead of one per flag check.
+  try { raw = DB.readItem ? DB.readItem(DEV_FLAGS_KEY) : localStorage.getItem(DEV_FLAGS_KEY); }
   catch { return null; }
   if (!raw) return null;
-  if (raw === _devRaw) return _devParsed;
+  if (raw === _devRaw) { _devRaw = raw; return _devParsed; } // newest reference: pointer compare next time
   _devRaw = raw;
   _devParsed = null;
   try {
@@ -2900,6 +2961,11 @@ export function readDevFlags() {
   }
 }
 
+// isEnabled per-snapshot memo (see isEnabled): the DB.scopeGen it belongs to + answers.
+let _flagGen = 0;
+/** @type {Map<unknown, boolean>} */
+let _flagMemo = new Map();
+
 /**
  * Determine whether a flag is enabled for a given user.
  *
@@ -2914,7 +2980,29 @@ export function readDevFlags() {
  * @param {Object<string, FlagDefinition>} [opts.flags=FLAGS] - Override registry (testing)
  * @returns {boolean}
  */
-export function isEnabled(flagId, userId, opts = {}) {
+export function isEnabled(flagId, userId, opts) {
+  // Perf (2026-12-19, A13): ~50k checks per cold plan. Inside a DB read scope the dev
+  // overrides are ONE pinned read (and FLAGS is static), so a flag's answer cannot
+  // change until the scope closes or a DB.set lands — both move DB.scopeGen. Answered
+  // once per snapshot; per-user rollout buckets and a passed registry are never kept.
+  if (userId === undefined && opts === undefined) {
+    const gen = DB.scopeGen ? DB.scopeGen() : 0;
+    if (gen !== 0) {
+      if (gen !== _flagGen) { _flagGen = gen; _flagMemo = new Map(); }
+      let on = _flagMemo.get(flagId);
+      if (on === undefined) {
+        on = _isEnabled(flagId, undefined, undefined);
+        const rollout = Object.prototype.hasOwnProperty.call(FLAGS, flagId) ? FLAGS[flagId].rollout : undefined;
+        if (!(typeof rollout === 'number' && rollout > 0 && rollout < 1)) _flagMemo.set(flagId, on);
+      }
+      return on;
+    }
+  }
+  return _isEnabled(flagId, userId, opts);
+}
+
+/** isEnabled without the per-snapshot memo. @param {string} flagId @param {string} [userId] @param {object} [opts] @returns {boolean} */
+function _isEnabled(flagId, userId, opts = {}) {
   const flags = opts.flags ?? FLAGS;
 
   // (1) Dev override — wins over rollout for testing flexibility.

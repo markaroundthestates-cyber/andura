@@ -268,7 +268,7 @@ export function applyEmphasisDeEmphasis(volumeMapEN, protectedGroupsRO, reductio
  * @param {Array<{ex: string, ts: number, w: number}>} logs - recovery LogEntry[]
  * @param {number} now - reference timestamp threaded into recovery (determinism)
  * @param {Array<{type?: string, ts?: number, date?: string}>} [aerobicSessions] - aerobicStore sessions
- * @param {{doseScaling?: boolean}} [opts] - forwarded to getRecoveryByGroup (dose-scaled hours)
+ * @param {{doseScaling?: boolean, resistanceState?: Object<string, string>}} [opts] - forwarded to applyRecoveryStateRedistribution (dose-scaled hours; optional precomputed state)
  * @returns {Object<string, number>|null} adjusted EN-keyed budget (null passes through)
  */
 export function applyRecoveryToVolumeBudget(volumeMapEN, logs, now, aerobicSessions, opts) {

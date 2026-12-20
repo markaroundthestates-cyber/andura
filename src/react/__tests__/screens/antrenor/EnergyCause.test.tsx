@@ -67,10 +67,10 @@ describe('EnergyCause — render', () => {
     expect(skip).toHaveTextContent(/Sari peste/i);
   });
 
-  it('renders helper copy "Alege una. Coach-ul foloseste raspunsul"', () => {
+  it('renders helper copy "Alege una"; the answer is not promised to change the plan', () => {
     renderEnergyCause();
     expect(screen.getByText(/Alege una/i)).toBeInTheDocument();
-    expect(screen.getByText(/Coach-ul foloseste raspunsul/i)).toBeInTheDocument();
+    expect(screen.getByText(/nu schimba sesiunea de azi/i)).toBeInTheDocument();
   });
 });
 

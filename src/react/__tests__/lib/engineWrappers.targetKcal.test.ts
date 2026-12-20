@@ -66,7 +66,7 @@ function setUserStats(
 }
 
 function isoInDays(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toLocaleDateString('sv');
 }
 
 describe('engineWrappers — coherent goal/phase ↔ kcal sizing', () => {

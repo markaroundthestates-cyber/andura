@@ -28,6 +28,8 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey } from '../../engine/sessionBuilder.js';
 import { buildExclusionTokens, isExcludedMovement } from '../../engine/movementExclusion.js';
 import { isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
+import { effectiveLoadKg, isBodyweightExercise } from '../../engine/bodyweightLoad.js';
+import { getCurrentWeightKg } from './userProfile';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
@@ -214,6 +216,25 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   return r.ok;
 }
 
+// A bodyweight set is stored as bodyweight + belt, so his pull-ups read 110 kg on a
+// 60 kg friend's records. Only the belt weight means the same on both phones: it
+// travels next to the kg, and the receiver puts it on his own bodyweight.
+type SharedSet = SessionExerciseBreakdown['sets'][number] & { addedKg?: number };
+
+function beltKg(name: string, s: { kg: number; durationSec?: number }): { addedKg?: number } {
+  const mine = Number(getCurrentWeightKg());
+  if (!isBodyweightExercise(name) || s.durationSec || !(mine > 0)) return {};
+  return { addedKg: s.kg - effectiveLoadKg(name, 0, mine) };
+}
+
+function onMyBodyweight(name: string, s: SharedSet): SessionExerciseBreakdown['sets'][number] {
+  const { addedKg, ...set } = s;
+  const mine = Number(getCurrentWeightKg());
+  return typeof addedKg === 'number' && Number.isFinite(addedKg) && isBodyweightExercise(name) && mine > 0
+    ? { ...set, kg: effectiveLoadKg(name, addedKg, mine) }
+    : set;
+}
+
 function toShared(summary: LastSessionSummary): SharedSession {
   return {
     title: summary.title,
@@ -229,6 +250,7 @@ function toShared(summary: LastSessionSummary): SharedSession {
         rating: s.rating,
         timestamp: s.timestamp,
         ...(s.durationSec ? { durationSec: s.durationSec } : {}),
+        ...beltKg(e.engineName ?? e.exerciseName, s),
       })),
       totalVolume: e.totalVolume,
       peakOneRM: e.peakOneRM,
@@ -379,11 +401,19 @@ export function planPartnerImport(session: SharedSession): { exercises: SessionE
 export async function acceptPartnerSession(msg: PartnerSessionMessage): Promise<boolean> {
   const { exercises: kept } = planPartnerImport(msg.session);
   if (kept.length > 0) {
-    const base = kept.map((e) => ({
-      ...e,
-      exerciseName: toExerciseDisplay(e.engineName ?? e.exerciseName).name,
-      sets: e.sets.map(({ isPR: _p, prType: _t, ...s }) => s),
-    }));
+    const base = kept.map((e) => {
+      const name = e.engineName ?? e.exerciseName;
+      const sets = e.sets.map(({ isPR: _p, prType: _t, ...s }) => onMyBodyweight(name, s));
+      return {
+        ...e,
+        exerciseName: toExerciseDisplay(name).name,
+        sets,
+        ...(isBodyweightExercise(name) ? {
+          totalVolume: sets.reduce((v, s) => v + s.kg * s.reps, 0),
+          peakOneRM: Math.round(Math.max(0, ...sets.map((s) => s.kg * (1 + s.reps / 30))) * 10) / 10,
+        } : {}),
+      };
+    });
     const exercises = enrichExercisesWithPR(base, (DB.get<LogEntry[]>('logs') ?? []) as LogEntry[]);
     const sets = exercises.reduce((n, e) => n + e.sets.length, 0);
     const volume = exercises.reduce((v, e) => v + e.sets.reduce((x, s) => x + s.kg * s.reps, 0), 0);

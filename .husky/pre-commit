@@ -1,7 +1,36 @@
 #!/usr/bin/env sh
-# §1-C4 + §21-H1 audit fix — pre-commit gate runs typecheck → lint → vitest.
+# §1-C4 + §21-H1 audit fix — pre-commit gate runs typecheck → lint → tests.
 # ESLint warn-only initial mode (warn-only, non-blocking; Track 7 ratchet).
-# Typecheck via `tsc --noEmit` blocks on TS errors (fast: ~3-5s).
+#
+# Fast gate (2026-12-19): the full ~10k-test vitest run took ~7 min locally
+# (capped at 4 forks; most of it is creating a jsdom environment per file), so a
+# commit now runs only the tests related to the staged files. The FULL suite runs
+# in .husky/pre-push and in CI on every push. The native app (mobile/, Jest) is
+# gated here too: typecheck + related tests (all of them when shared src/ changed,
+# since mobile imports it).
 npm run typecheck
 npm run lint --silent || echo "[lint] non-blocking warnings present — see eslint output, ratchet roadmap Track 7"
-npm run test:run
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+WEB=$(printf '%s\n' "$STAGED" | grep -E '\.(js|jsx|ts|tsx|json)$' | grep -v '^mobile/' || true)
+MOB=$(printf '%s\n' "$STAGED" | grep -E '^mobile/.*\.(js|jsx|ts|tsx|json)$' | sed 's#^mobile/##' || true)
+SHARED=$(printf '%s\n' "$STAGED" | grep -E '^src/' || true)
+
+if [ -n "$WEB" ]; then
+  # shellcheck disable=SC2086
+  npx vitest related --run --passWithNoTests --exclude '**/_engine_golden.harness.test.js' $WEB || exit 1
+fi
+
+# Branches without the native app (main) have no mobile/.
+if [ -d mobile ] && { [ -n "$MOB" ] || [ -n "$SHARED" ]; }; then
+  (
+    cd mobile || exit 1
+    npx tsc --noEmit || exit 1
+    if [ -n "$SHARED" ]; then
+      npx jest --maxWorkers=4 --silent || exit 1
+    else
+      # shellcheck disable=SC2086
+      npx jest --maxWorkers=4 --silent --passWithNoTests --findRelatedTests $MOB || exit 1
+    fi
+  ) || exit 1
+fi

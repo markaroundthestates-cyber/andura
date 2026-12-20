@@ -22,8 +22,20 @@
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa primul set.",
       "maintain": "Esti in definire, asa ca mentinem greutatea — nu fortam un record acum.",
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
-      "stagnantSet": "Te-ai blocat aici de cateva ori, asa ca adaug o serie in loc de greutate.",
-      "technique": "Cobor putin ca sa lucram pe forma — un pas inapoi pentru doi inainte."
+      "technique": "Cobor putin ca sa lucram pe forma — un pas inapoi pentru doi inainte.",
+      "increaseReps": "Ai pus usor ultima data, asa ca ramanem la aceeasi greutate si urc repetarile.",
+      "fillReps": "Ramanem la aceeasi greutate pana iti ies toate repetarile, apoi urcam.",
+      "hardSession": "Ultima sesiune a fost grea, asa ca azi ramanem la aceeasi greutate.",
+      "settle": "Ramanem la aceeasi greutate cat te asezi dupa ultima schimbare.",
+      "plateau": "Stai de cateva ori la aceeasi greutate, asa ca o pastram si tintim mai multe repetari.",
+      "returnDeload": "Revii dupa o pauza, asa ca pornim mai jos si urcam treptat.",
+      "today": "Greutatea de azi vine din ultimele tale sesiuni la exercitiul asta si din ce ai lucrat deja azi."
+    },
+    "load": {
+      "deload": "E saptamana de deload, asa ca greutatea e mai mica intentionat.",
+      "pain": "Ai spus ca te doare ceva, asa ca am coborat greutatea pe restul sesiunii.",
+      "easier": "Ai ales mai usor azi, asa ca am coborat greutatea din plan.",
+      "harder": "Ai ales mai greu azi, asa ca am urcat greutatea din plan."
     },
     "reasonMetric": {
       "increase": "Ai tinut usor ultima data, asa ca urc putin provocarea.",
@@ -33,7 +45,8 @@
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa prima tinuta.",
       "maintain": "Esti in definire, asa ca mentinem tinta — nu fortam un record acum.",
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
-      "stagnantSet": "Te-ai blocat aici de cateva ori, asa ca ajustez tinta tinutei.",
+      "plateau": "Stai de cateva ori la acelasi nivel, asa ca il pastram pana iti iese usor.",
+      "returnDeload": "Revii dupa o pauza, asa ca pornim mai usor si urcam treptat.",
       "technique": "Mai usor azi ca sa lucram pe tinuta — un pas inapoi pentru doi inainte."
     }
   },
@@ -243,7 +256,7 @@
         "normal": "Normal",
         "tired": "Obosit"
       },
-      "readinessTiredNote": "Ia-o usor azi. Tinem nutritia un pic mai bland."
+      "readinessTiredNote": "Ia-o usor azi. O clasa mai scurta e tot o clasa."
     }
   },
   "coachToday": {
@@ -322,7 +335,6 @@
     "title": "Saptamana de deload",
     "bodyScheduled": "Dupa 3 saptamani de crestere, saptamana asta e mai usoara intentionat: {lighter} si o repetare in plus in rezerva. Nu forta greutatile - asa recuperezi articulatiile si sistemul nervos, ca sa poti creste din nou. Tine o singura saptamana, apoi revii la greutatile normale.",
     "bodyReactive": "Ultimele antrenamente arata oboseala adunata, asa ca te las mai usor o perioada: {lighter} si o repetare in plus in rezerva. Nu forta greutatile; cand oboseala trece, revenim la normal.",
-    "lighterPct": "greutati cu ~{pct}% mai mici",
     "lighter": "greutati mai mici",
     "cta": "Am inteles"
   },
@@ -366,7 +378,9 @@
     "nextSet": "Urmeaza: {set}",
     "nextSetLoad": "{kg} × {reps}",
     "nextSetBodyweight": "{reps} repetari",
-    "upNextWithSet": "Urmeaza: {name} — {set}"
+    "upNextWithSet": "Urmeaza: {name} — {set}",
+    "notifTitle": "Pauza s-a terminat",
+    "notifBody": "E timpul pentru urmatorul set."
   },
   "coachRest": {
     "ariaLabel": "Coach-ul recomanda azi - recuperare",
@@ -629,9 +643,13 @@
       "budgetHonest": "Ai {budget} min; azi iti ajung ~{n}. Andura nu umple timpul cu volum in plus.",
       "intensityBanner": {
         "ariaLabel": "Intensitate sesiune",
-        "plus": "Coach urca intensitatea +15%. Mai grele cu o haltera, 1 rep in plus.",
-        "minus": "Coach reduce intensitatea -20%. Mai usor azi, focus pe forma.",
-        "normal": "Sesiune normala - baseline. Coach ajusteaza in timpul sesiunii daca apare ceva."
+        "plus": "Azi lucrezi mai greu: greutatile din lista sunt deja urcate.",
+        "minus": "Azi lucrezi mai usor: greutatile din lista sunt deja coborate. Focus pe forma.",
+        "minusSame": "Greutatile raman cele din plan azi. Focus pe forma.",
+        "normal": "Sesiune normala - baseline. Coach ajusteaza in timpul sesiunii daca apare ceva.",
+        "deload": "Saptamana de deload: greutatile din lista sunt deja coborate intentionat.",
+        "energyHigh": "Energie buna: faci sesiunea completa, cu greutatile din plan.",
+        "energyLow": "Cu energie scazuta poti avea mai putine serii. Greutatile raman cele din plan. Vrei greutati mai mici? Alege Mai usor din \"Vrei altceva azi?\"."
       },
       "errorBanner": "Nu am putut incarca sesiunea de azi.",
       "emptyPlan": {
@@ -688,9 +706,9 @@
     "body": "Coach respecta. Doar azi - maine reia planul.",
     "options": {
       "easierLabel": "Mai usor",
-      "easierDescription": "Intensitate redusa -20%",
+      "easierDescription": "Greutati mai mici azi",
       "harderLabel": "Mai greu",
-      "harderDescription": "Intensitate crescuta +15%",
+      "harderDescription": "Greutati mai mari azi",
       "differentMuscleLabel": "Alta grupa",
       "differentMuscleDescription": "Schimba target azi"
     },
@@ -701,7 +719,14 @@
   "energyCheck": {
     "subHeaderTitle": "Cum te simti?",
     "title": "Cum te simti azi?",
-    "subtitle": "Coach-ul ajusteaza intensitatea pe baza energiei tale.",
+    "subtitle": "Coach-ul tine cont de energia ta la sesiunea de azi.",
+    "fuel": {
+      "prefix": "Tin deja cont de: ",
+      "food": "ieri {kcal} kcal",
+      "foodLow": "ieri {kcal} kcal, sub ce mananci de obicei",
+      "foodHigh": "ieri {kcal} kcal, peste ce mananci de obicei",
+      "scale": "cantarul {kg} kg pe saptamana"
+    },
     "timeBudget": {
       "label": "Cat timp ai azi?",
       "minutes": "{n} min",
@@ -709,15 +734,15 @@
     },
     "levels": {
       "excellent": "Excelent",
-      "excellentHint": "Coach urca intensitatea +15%",
+      "excellentHint": "Sesiune completa, cu greutatile din plan",
       "good": "Bine",
       "goodHint": "Energie buna, sesiune completa",
       "normal": "Normal",
       "normalHint": "Sesiune standard, baseline",
       "weak": "Slabit",
-      "weakHint": "Coach reduce volumul putin",
+      "weakHint": "Mai putine serii daca se poate",
       "tired": "Obosit",
-      "tiredHint": "Coach reduce sesiunea imediat"
+      "tiredHint": "Poti avea mai putine serii azi"
     },
     "options": {
       "low": "Joasa",
@@ -769,7 +794,7 @@
     "submitCta": "Salveaza",
     "kicker": "O intrebare",
     "heading": "Cum a fost sesiunea?",
-    "intro": "Raspunsul tau calibreaza sesiunea de maine. O singura intrebare.",
+    "intro": "Daca a fost grea, urcam mai incet la urmatoarea sesiune. O singura intrebare.",
     "footer": "Raspunsul tau e singurul input pe care nu-l putem deduce singuri. Multumim.",
     "ratings": {
       "easyLabel": "Usoara",
@@ -834,8 +859,7 @@
       "quads": "Cvadriceps",
       "hamstrings": "Femurali",
       "glutes": "Fesieri",
-      "calves": "Gambe",
-      "fullBody": "Compound full body"
+      "calves": "Gambe"
     },
     "mariusDetail": {
       "heading": "Detaliu Marius",
@@ -845,8 +869,8 @@
       "oneRMLabel": "1RM {exercise} est."
     },
     "streakLine": "— mentine ritmul!",
-    "streakLabel_one": "{n} zi consecutiva",
-    "streakLabel_other": "{n} zile consecutive",
+    "streakLabel_one": "{n} antrenament",
+    "streakLabel_other": "{n} antrenamente la rand",
     "finishCta": "Terminat",
     "nof1": {
       "line": "Raspunzi mai bine la {respondsTo} pe {exercise} — am retinut.",
@@ -892,6 +916,31 @@
       "todayLabel": "Oboseala azi",
       "emptyHint": "Nu ai destule sesiuni inca. Estimarea apare dupa 2+ sesiuni."
     },
+    "metabolic": {
+      "title": "Metabolism",
+      "row": "What keeps my weight steady",
+      "loading": "Reading your logs...",
+      "needTitle": "Not enough data yet",
+      "needBody": "Your first estimate needs a bit more logging.",
+      "needFood": "Days of logged food left",
+      "needWeighIns": "Weigh-ins left",
+      "thinBody": "The last four weeks are too thin for an estimate. Weigh in at least once a week and log food on most days.",
+      "pausedTitle": "Estimate on hold",
+      "pausedBody": "No food logged for over two weeks. The estimate returns after two weeks of logging.",
+      "adjustingTitle": "Your body is adjusting",
+      "adjustingBody": "Water shifts hide the real picture right now.",
+      "adjustingLast": "Last stable estimate: {kcal} kcal, {date}.",
+      "estimateTitle": "About {kcal} kcal a day keeps your weight steady",
+      "range": "Likely between {lo} and {hi}.",
+      "rangeUnknown": "We can't tell the range yet.",
+      "basis": "From the last four weeks. Weigh-ins: {weighIns}. Days of logged food: {foodDays}.",
+      "unit": "Counted the way you log food, so it can differ from your daily target. An estimate, not a goal.",
+      "held": "The weigh-in from {date} looks off, so it waits until another one confirms it. It stays in your log.",
+      "sureTitle": "How sure is this?",
+      "sureBody": "It compares what you logged with how your weight moved over the last four weeks. Water, salt and forgotten snacks all blur it, and that is why you see a range.",
+      "testing": "A newer method is being tested in the background: {done} of {needed} checks done. Each takes two weeks, and it changes nothing here until it proves better.",
+      "changed": "Something changed? Tell the app"
+    },
     "tdee": {
       "label": "Energie zilnica",
       "value": "{kcal} kcal/zi",
@@ -915,7 +964,7 @@
       "scaleSurplus": "Din cantar: surplus ~{kcal} kcal/zi in ultimele {weeks} saptamani.",
       "scaleStable": "Din cantar: greutate stabila in ultimele {weeks} saptamani.",
       "logCta": "Apasa ca sa notezi cat ai mancat azi. Daca nu, coach-ul presupune ca ai atins tinta si se ajusteaza din evolutia greutatii.",
-      "aerobicInfo": "Antrenamentul de azi: {kcal} kcal arse — esti cu atat mai aproape de tinta.",
+      "aerobicInfo": "Cardio azi: ~{kcal} kcal arse. Tinta de mancare ramane aceeasi.",
       "safetyFloorNote": "Tinta a fost limitata la minimul sigur — nu recomandam sub acest prag. La acest ritm, obiectivul s-ar putea sa nu fie atins complet pana la termen.",
       "safetyCapNote": "Limitat pentru siguranta — ritm sustenabil.",
       "sources": {
@@ -943,7 +992,9 @@
       "deltaSince": "{delta} kg fata de saptamana trecuta",
       "noEntries": "Nu ai logat greutatea inca.",
       "trendTitle": "Evolutie greutate si BF",
-      "trendAriaLabel": "Evolutia greutatii si a grasimii in timp"
+      "trendAriaLabel": "Evolutia greutatii si a grasimii in timp",
+      "snapshotEmpty": "Nicio cantarire recenta inca.",
+      "snapshotHint": "Logheaza greutatea regulat pentru trendul saptamanal."
     },
     "logWeightToday": "Logheaza greutate azi",
     "lastWeighIn": "Ultima cantarire",
@@ -988,7 +1039,8 @@
       "saveCta": "Salveaza",
       "cancelCta": "Anuleaza",
       "kgError": "Kg intre 30 si 250.",
-      "dateError": "Data necesara."
+      "dateError": "Data necesara.",
+      "dateInvalid": "Data ca AAAA-LL-ZZ, cel mult azi."
     },
     "weightTimeline": {
       "title": "Greutate",
@@ -1036,6 +1088,18 @@
       "weightSuffix": "{kg} kg",
       "projectedBfSuffix": "(~{pct}% grasime)",
       "disclaimer": "Estimare la ritmul curent, nu o promisiune."
+    },
+    "liftTrend": {
+      "title": "Forta — ultimele 8 saptamani",
+      "summary": "{up} urca · {holding} se tin · {down} scad",
+      "up": "Urca {pct}%",
+      "holding": "Se tine",
+      "holdingCut": "Se tine, in deficit e o reusita",
+      "down": "Scade {pct}%",
+      "downCut": "Scade {pct}%, normal in deficit",
+      "line": "{fromKg} kg × {fromReps} → {toKg} kg × {toReps}",
+      "since": "Cel mai bun acum {weeks} sapt.",
+      "note": "Compara seriile tale, cu tot cu repetari. Un exercitiu apare dupa 4 sesiuni."
     },
     "goalForecast": {
       "etaLine": "La ritmul asta: {kg} kg pe la ~{date}.",
@@ -1156,7 +1220,7 @@
       "hard": "Greu"
     },
     "landing": {
-      "statDaysStreak": "Zile consecutive",
+      "statDaysStreak": "Antrenamente la rand",
       "statTotalSessions": "Sesiuni total",
       "statRecords": "Recorduri",
       "recordsHeading": "Recorduri ({n})",
@@ -1285,7 +1349,7 @@
   },
   "patterns": {
     "stagnation": "Stagnare la {exercise}",
-    "stagnationWeeks": "Stagnare {weeks} saptamani. Coach ajusteaza intensitatea.",
+    "stagnationWeeks": "Forta nu a mai crescut de {weeks} saptamani la cel putin un exercitiu.",
     "stagnationCutHold": "Forta stabila de {weeks} saptamani pe deficit — la cut asta e progres, nu stagnare.",
     "stagnationCutDown": "{lift}: ~{pct}% mai putin in {weeks} saptamani pe deficit — normal la ritmul asta. Tintele urmeaza acum ce ridici efectiv."
   },
@@ -1312,8 +1376,9 @@
   "reactivate": {
     "title": "Bun venit inapoi",
     "body": "N-am vorbit de {days} zile. Fara presiune - reluam usor, cu o sesiune ajustata.",
-    "startCta": "Incep usor",
-    "dismissCta": "Mai tarziu"
+    "startCta": "Reiau antrenamentul",
+    "dismissCta": "Mai tarziu",
+    "bodyShort": "N-am vorbit de {days} zile. Fara presiune - reluam de unde ai ramas."
   },
   "resumeSession": {
     "title": "Reia sesiunea",
@@ -1402,6 +1467,8 @@
         "futureSuffix": ", data viitoare"
       },
       "legend": {
+        "gym": "Sala",
+        "recovery": "Recuperare",
         "aerobic": "Aerobic",
         "hard": "Greu",
         "normal": "Normal",
@@ -1576,7 +1643,7 @@
   },
   "energyCause": {
     "subHeaderTitle": "Ce e mai greu azi?",
-    "body": "Alege una. Coach-ul foloseste raspunsul ca sa adapteze sesiunea.",
+    "body": "Alege una sau sari peste. Raspunsul nu schimba sesiunea de azi.",
     "skipCta": "Sari peste",
     "causes": {
       "sleep": "Dormit putin",
@@ -1618,7 +1685,7 @@
     "steps": {
       "energy": {
         "title": "Spune-i lui Andura cum te simti",
-        "body": "Apasa aici inainte de antrenament. Regleaza greutatile dupa energia ta de azi."
+        "body": "Apasa aici inainte de antrenament. Coach-ul tine cont de energia ta la sesiunea de azi."
       },
       "start": {
         "title": "Gata? Incepe sesiunea",
@@ -1700,6 +1767,11 @@
     "appearance": {
       "heading": "Aspect",
       "accentLabel": "Culoare accent",
+      "skinLabel": "Tema cu personaj",
+      "skinNone": "Andura",
+      "skinFull": "Efecte complete",
+      "skinLite": "Lite",
+      "skinNote": "Temele cu personaje sunt mereu inchise la culoare. Accentul si modul tau revin odata cu Andura.",
       "accentVolt": "Volt",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",
@@ -1786,7 +1858,7 @@
       "advanced": {
         "heading": "Avansat",
         "resetCoach": "Reseteaza coach",
-        "resetCoachDesc": "Reporneste invatarea AI de la zero",
+        "resetCoachDesc": "Uita tiparele observate, pastreaza antrenamentele",
         "redoOnboarding": "Refa onboarding",
         "redoOnboardingDesc": "Reia configurarea initiala",
         "schimbaFaza": "Schimba faza manual",
@@ -1825,7 +1897,15 @@
         "metabolicEventKind_intake_step": "Salt caloric",
         "metabolicEventKind_medication_change": "Schimbare medicatie",
         "metabolicEventKind_illness": "Boala",
-        "metabolicEventKind_travel_deload": "Deload / vacanta"
+        "metabolicEventKind_travel_deload": "Deload / vacanta",
+        "healthConnect": "Health Connect",
+        "healthConnectDesc": "Sincronizeaza greutatea si caloriile direct pe Android",
+        "healthConnectSyncing": "Sincronizez greutatea si caloriile...",
+        "healthConnectAdded": "Health Connect: +{kg} kg, +{kcal} kcal",
+        "healthConnectUpToDate": "Health Connect: totul e la zi",
+        "healthConnectDenied": "Permisiunile Health Connect nu au fost acordate",
+        "healthConnectUnavailable": "Health Connect nu e disponibil pe acest telefon",
+        "healthConnectFailed": "Sincronizarea Health Connect a esuat"
       }
     },
     "profile": {
@@ -1929,16 +2009,18 @@
       "quietHoursRange": "22:00 — 07:00",
       "events": {
         "sessionReminderTitle": "Reamintire sesiune",
-        "sessionReminderDesc": "Cu 30 min inainte de fereastra ta",
+        "sessionReminderDesc": "La ora aleasa de tine",
         "restTimerTitle": "Pauza intre seturi",
         "restTimerDesc": "Sunet scurt cand expira",
         "sessionMissedTitle": "Sarit sedinta",
-        "sessionMissedDesc": "Intreaba cum te simti",
+        "sessionMissedDesc": "La 90 de minute dupa ora aleasa, daca n-ai logat nimic",
         "dailyCoachTitle": "Mesaj zilnic de la antrenor",
         "dailyCoachDesc": "07:30 - text scurt",
         "weeklySummaryTitle": "Sumar saptamanal",
         "weeklySummaryDesc": "Duminica seara"
-      }
+      },
+      "permissionDeniedApp": "Notificarile Andura sunt oprite din setarile telefonului. Porneste-le de acolo.",
+      "permissionUnsupportedApp": "Telefonul asta nu poate primi notificari de la Andura."
     },
     "privacy": {
       "title": "Confidentialitate",
@@ -2023,7 +2105,7 @@
       "title": "Descarca datele tale",
       "body": "Primesti un fisier JSON cu tot ce ai logat.",
       "exportCta": "Descarca (JSON)",
-      "intro": "Iei toate datele tale Andura intr-un fisier JSON pe care il poti stoca local sau muta pe alt dispozitiv. Include profil + antrenamente + clase aerobice + nutritie + setari + calendar.",
+      "intro": "Iei toate datele tale Andura intr-un fisier JSON pe care il poti pastra. Pe alt telefon datele vin din cont, nu din acest fisier. Include profil + antrenamente + clase aerobice + nutritie + setari + calendar.",
       "contentHeading": "Continut export",
       "contentItems": [
         "Profil si Big 6 (varsta, gen, obiectiv, frecventa, experienta, greutate)",
@@ -2049,7 +2131,7 @@
         "Istoric nutritie zilnica (data + calorii + proteine)",
         "Poti selecta ambele fisiere CSV deodata"
       ],
-      "noDataError": "Nu am gasit date de importat in fisier. Verifica sa fie un export CSV cu coloana Data + calorii sau greutate.",
+      "noDataError": "Nu am gasit date de importat in fisier. Verifica sa fie un export CSV cu coloanele Date si Calories sau Weight.",
       "preview": {
         "weightDays": "{n} zile greutate",
         "nutritionDays": "{n} zile nutritie",
@@ -2159,12 +2241,12 @@
       "deleteCta": "Sterge contul",
       "warningBanner": "Actiunile de mai jos afecteaza contul tau. Citeste cu atentie pe pagina de confirmare inainte sa le executi.",
       "logoutRowTitle": "Iesi din cont",
-      "logoutRowSub": "Datele raman pe telefon.",
+      "logoutRowSub": "Datele se sterg de pe telefon. Raman in cont, daca ai unul.",
       "resetRowTitle": "Reseteaza toate datele",
-      "resetRowSub": "Sterge tot din telefon. Cont pastrat.",
+      "resetRowSub": "Sterge tot: de pe telefon si din cont. Contul ramane.",
       "deleteRowTitle": "Sterge contul",
-      "deleteRowSub": "Datele + cont sterse permanent, imediat.",
-      "gdprFooter": "GDPR Art. 17: la \"Sterge contul\", datele locale + backup Firebase RTDB se sterg automat (best-effort, propagare server <5 min)."
+      "deleteRowSub": "Telefonul se goleste imediat, contul dupa 30 de zile.",
+      "gdprFooter": "GDPR Art. 17: la \"Sterge contul\", datele de pe telefon se sterg imediat, iar copia din cont definitiv dupa 30 de zile. Pana atunci o poti recupera."
     },
     "confirms": {
       "logoutTitle": "Deconectare?",
@@ -2208,7 +2290,9 @@
       "cancelCta": "Anuleaza",
       "savingCta": "Salvez in cont...",
       "unsynced": "Ultimele antrenamente nu au ajuns inca in cont (nu e internet). Daca iesi acum, se pierd. Conecteaza-te la internet si incearca din nou.",
-      "acceptAnywayCta": "Iesi oricum"
+      "acceptAnywayCta": "Iesi oricum",
+      "noAccount1": "Nu ai cont: antrenamentele si recordurile sunt doar pe acest telefon.",
+      "noAccount2": "Daca iesi acum, se sterg definitiv. Ca sa le pastrezi, descarca-le intai din Cont > Descarca datele tale."
     },
     "deleteAccount": {
       "title": "Sterge contul",
@@ -2230,7 +2314,7 @@
     "resetData": {
       "title": "Reseteaza datele",
       "heading": "Resetezi toate datele?",
-      "body1": "Toate antrenamentele, evaluarile + masuratorile locale vor fi sterse.",
+      "body1": "Toate antrenamentele, evaluarile si masuratorile vor fi sterse, de pe telefon si din cont.",
       "body2": "Contul ramane activ. Aceasta actiune nu poate fi anulata.",
       "acceptCta": "Reseteaza datele",
       "cancelCta": "Anuleaza",
@@ -2240,14 +2324,14 @@
       "title": "Refa onboarding",
       "heading": "Atentie",
       "body1": "Vei relua configurarea initiala - obiective, nivel de experienta, disponibilitate.",
-      "body2": "Profilul actual se pastreaza, dar raspunsurile vechi vor fi suprascrise. Reversibil daca termini din nou onboarding-ul.",
+      "body2": "Profilul actual se goleste si il completezi din nou. Antrenamentele raman.",
       "acceptCta": "Confirma actiunea",
       "cancelCta": "Anuleaza"
     },
     "resetCoach": {
       "title": "Reseteaza coach",
       "heading": "Atentie",
-      "body1": "Aceasta actiune va sterge progresul AI invatat despre tine si va reporni coach-ul de la zero.",
+      "body1": "Coach-ul uita tiparele observate si starea ta de azi. Greutatile recomandate raman: ele vin din antrenamentele tale.",
       "body2": "Datele tale de antrenament raman intacte. Ireversibil.",
       "acceptCta": "Confirma actiunea",
       "cancelCta": "Anuleaza"
@@ -2449,6 +2533,9 @@
     "sendCtaSignup": "Creeaza cont",
     "sendingLabel": "Se trimite…",
     "googleCta": "Continua cu Google",
+    "googleLoginSubtitle": "Intra cu contul tau Google. Fara parola.",
+    "googleSignupSubtitle": "Creeaza-ti contul cu Google. Fara parola.",
+    "googleSigningIn": "Te conectez…",
     "dividerOr": "sau",
     "mockLoginCta": "Mock login (dev only)",
     "toSignupCta": "Nu ai cont? Creeaza unul",
@@ -2706,7 +2793,10 @@
     "offline": "Esti offline — datele se salveaza local. Sync reluat la conexiune."
   },
   "swUpdate": {
-    "updating": "Se actualizeaza..."
+    "updating": "Se actualizeaza...",
+    "upToDate": "Ai deja ultima versiune.",
+    "deferred": "Actualizarea e descarcata. Se aplica dupa antrenament.",
+    "checkFailed": "Nu am putut verifica actualizarile. Verifica conexiunea."
   },
   "toast": {
     "dismissAria": "Inchide notificare"
@@ -2875,6 +2965,8 @@
       "matrix_cable": "Scripete fin (triceps / fly / biceps)",
       "machine_plates": "Aparate cu discuri (impins / ramat)",
       "pec_deck": "Pec deck / rear delt",
+      "leg_extension": "Extensii picioare (leg extension)",
+      "leg_curl": "Flexii picioare (leg curl)",
       "leg_machine": "Leg extension / leg curl"
     }
   },
@@ -2964,5 +3056,15 @@
       "joinCta": "Hai cu {name}",
       "skipCta": "Nu azi"
     }
+  },
+  "athleteWidget": {
+    "feed": "Jurnal atlet",
+    "rest": "Zi de odihna",
+    "restSub": "Recuperare",
+    "done": "Terminat",
+    "active": "In desfasurare",
+    "remaining": "{n} kcal ramase",
+    "over": "{n} kcal peste",
+    "overShort": "peste"
   }
 }

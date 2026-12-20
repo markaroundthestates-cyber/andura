@@ -25,7 +25,8 @@ describe('DeloadWeekNotice', () => {
     const { unmount } = render(<DeloadWeekNotice workout={plan({})} />);
     expect(screen.getByTestId('deload-notice')).toBeTruthy();
     const body = screen.getByTestId('deload-notice-body').textContent ?? '';
-    expect(body).toContain('~13%');
+    expect(body).toContain('lighter weights');
+    expect(body).not.toContain('%'); // the real cut differs per lift (history floor)
     expect(body).toContain("Don't force the weights");
     expect(body).toContain('It lasts one week');
     fireEvent.click(screen.getByTestId('deload-notice-ok'));

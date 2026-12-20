@@ -26,6 +26,7 @@ import { useScheduleStore } from '../stores/scheduleStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useAerobicStore } from '../stores/aerobicStore';
 import { useCoachStore } from '../stores/coachStore';
+import { useMetabolicStore } from '../stores/metabolicStore';
 
 /**
  * Reset every wv2 Zustand store to its empty/default in-memory state. Best-
@@ -44,6 +45,7 @@ export function resetInMemoryStores(): void {
     useScheduleStore.getState().resetWeekly();
     useProgresStore.getState().reset();
     useAerobicStore.getState().reset();
+    useMetabolicStore.getState().reset();
     useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
   } catch {
     // Non-fatal — never block the caller (logout navigate / post-auth sync).

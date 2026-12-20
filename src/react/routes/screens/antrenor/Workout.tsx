@@ -42,6 +42,7 @@ import { isPerHandLoad } from '../../../lib/exerciseDisplay';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
+import { keptSessionList } from '../../../lib/sessionLimits';
 import { gotoPath } from '../../../lib/navigation';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -68,7 +69,7 @@ import { CoachNote } from '../../../components/Workout/CoachNote';
 import { ActiveProbePrompt } from '../../../components/Workout/ActiveProbePrompt';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { confidenceTier, confidenceTierKey } from '../../../lib/coachConfidence';
-import { whyForStatus, whyForStatusMetric } from '../../../lib/whyReason';
+import { whyForExercise, whyLoadFor } from '../../../lib/whyReason';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../lib/exerciseCues';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -78,7 +79,8 @@ import { platesPerSide } from '../../../../engine/plateMath.js';
 import { getExerciseMetadata } from '../../../../engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../lib/userTdee';
 import { roundToEquipmentWeight, getNextWeight, getPrevWeight, getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
-import { ENGINE_WORKOUT_TITLE_FALLBACK, resolveIntensityFactors } from '../../../lib/scheduleAdapterAggregate';
+import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
+import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
 import { useWakeLock } from './workout/useWakeLock';
 import { useWhyModalA11y } from './workout/useWhyModalA11y';
@@ -103,15 +105,6 @@ type SetRating = ExerciseHistoryEntry['rating'];
 // guard test there) so the two can never be edited apart. DISTINCT by design:
 // persisted greu = 8.5 (cross-session fatigue gates), in-session greu = 10 (the
 // live ease branch fires at RPE >= 9.5). Imported below.
-
-// dp_set_shape_v1 — set k of `sets` on the shape (resampled onto the set count). One rule
-// for the live target (slotAt) and the rest preview of the next lift (Codex fix-review
-// 12-16 ww #3).
-function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
-  const n = Math.max(1, sets);
-  const last = shape.length - 1;
-  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
-}
 
 export function Workout(): JSX.Element {
   const navigate = useNavigate();
@@ -212,12 +205,7 @@ export function Workout(): JSX.Element {
         // Resuming THIS session (re-mount / reload mid-workout) → the list as it was
         // run (defers, "Fa-l acum", swaps), so the index-keyed sets stay on the
         // exercise they were logged on. A fresh session → the plan.
-        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-        setExercises(
-          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-            ? kept.list
-            : planned?.exercises ?? [],
-        );
+        setExercises(keptSessionList() ?? planned?.exercises ?? []);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         // No real engine title (sentinel) → derive the localized title from the
         // engine SESSION TYPE (PUSH/PULL/...), so a paused PULL session reads
@@ -346,40 +334,11 @@ export function Workout(): JSX.Element {
   // and bodyweight branches pass the engine target straight through (already
   // equipment-snapped upstream by DP.recommend / getSmartRecommendation) — left
   // untouched per the engine-owns-snapping contract.
-  // F2 #4 — resolve the ±% scale FACTOR from the engine magnitude (reconcile),
-  // with the legacy flat constants as the fallback when the engine emits no
-  // matching direction (pure helper resolveIntensityFactors).
-  const { minus: minusFactor, plus: plusFactor } = resolveIntensityFactors(
-    energyAdjustment ?? null,
-    deloadPctDecrement,
-  );
-  // Live 07-15 (Daniel: "recomanda 6kg desi are istoric") — HISTORY FLOOR on the
-  // minus scale. A deload week lightens the load, but it must never read as the
-  // coach forgetting what the user lifts: the scaled target is floored at ONE real
-  // ladder rung below the last LOGGED working weight (the same visible-modest-ease
-  // rule every other ease uses). DB Lateral Raise: lastW 10 → x0.8 gave 6; floored
-  // at prevRung(10)=9. Cold start (lastW 0) / floor above the engine target → no-op.
-  const minusFlooredKg = (raw: number, ex: string = currentExercise.engineName ?? currentExercise.name): number => {
-    const scaled = roundToEquipmentWeight(raw * minusFactor, ex);
-    if (!isEnabled('deload_minus_history_floor_v1')) return scaled;
-    try {
-      const lastW = DP.getState(ex).lastW || 0;
-      if (!(lastW > 0)) return scaled;
-      const floorKg = Number(getPrevWeightGym(lastW, ex));
-      if (!Number.isFinite(floorKg) || floorKg <= 0) return scaled;
-      return Math.min(Math.max(scaled, floorKg), Math.max(raw, scaled));
-    } catch {
-      return scaled; // never block the screen on a ladder/state read failure
-    }
-  };
-  const targetKg =
-    currentExercise.isBodyweight
-      ? currentExercise.targetKg
-      : intensityMod === 'minus'
-      ? minusFlooredKg(currentExercise.targetKg)
-      : intensityMod === 'plus'
-      ? roundToEquipmentWeight(currentExercise.targetKg * plusFactor, currentExercise.engineName ?? currentExercise.name)
-      : currentExercise.targetKg;
+  // The scale itself (engine magnitude, history floor, equipment snap) lives in
+  // lib/sessionLoad: the preview and the day sheet show the same kg.
+  const loadContext = { energyAdjustment: energyAdjustment ?? null, deloadPctDecrement };
+  const targetKg = scaledTargetKg(currentExercise, intensityMod, loadContext);
+  const warmupSteps = warmupUnderLoad(warmupSets, exercises?.[0], intensityMod, loadContext);
   const currentSetIdx = hasWorkout ? history[safeExIdx]?.length ?? 0 : 0;
   // dp_opener_set_v1 / dp_set_shape_v1 (dp/opener.js) — his usual set SHAPE: the lighter
   // opener he climbs from, the top (targetKg), the back-offs after it. setTargets carries
@@ -1305,6 +1264,10 @@ export function Workout(): JSX.Element {
         }
       }
 
+      // The reps always open on the target shown: the count he typed for the LAST set is not
+      // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
+      setRepsInput(nextRec.reps);
+
       // D107 — capture the engine's post-input RE-RECOMMENDATION for the NEXT
       // set: "after you entered X and rated Y, Andura now recommends Z" (or that
       // it held). fromRecKg/fromRecReps = the rec active for the set just logged
@@ -1436,7 +1399,7 @@ export function Workout(): JSX.Element {
         kg: kgInput,
         reps: repsInput,
         timestamp: Date.now(),
-      }, thresholds, recKg);
+      }, thresholds, recKg, recReps);
       if (check.trigger && check.reason) {
         setAaReason(check.reason);
         setAaPendingRating(rating);
@@ -1744,9 +1707,13 @@ export function Workout(): JSX.Element {
       // framed why.reason.* copy ("urc greutatea") contradicts its seconds-only
       // prescription. Use the seconds/hold/carry-framed why.reasonMetric.* set for a
       // metric exercise; a reps exercise keeps the weight-framed copy unchanged.
-      const reasonKey = isMetricExercise
-        ? whyForStatusMetric(currentExercise.recReason?.status)
-        : whyForStatus(currentExercise.recReason?.status);
+      const reasonKey = whyForExercise(currentExercise, {
+        metric: isMetricExercise,
+        load: whyLoadFor(currentExercise, intensityMod, {
+          pain: sessionContext?.painContext != null,
+          userIntensity: sessionContext?.userIntensity,
+        }, loadContext),
+      });
       if (reasonKey !== null) {
         setWhyText(t(reasonKey, { exercise: currentExercise.name }));
         return;
@@ -1906,14 +1873,9 @@ export function Workout(): JSX.Element {
     return shapeSlot(shape, nextExercise.sets, history[nextActiveIdx]?.length ?? 0) ?? null;
   })();
   const nextExerciseOpenKg = nextExercise
-    ? nextExercise.isBodyweight
-      ? nextExercise.targetKg
-      : intensityMod === 'minus'
-      // Codex fix-review 12-16 ww #3 — the same history floor the live target applies.
-      ? minusFlooredKg(nextExercise.targetKg, nextExercise.engineName ?? nextExercise.name)
-      : intensityMod === 'plus'
-      ? roundToEquipmentWeight(nextExercise.targetKg * plusFactor, nextExercise.engineName ?? nextExercise.name)
-      : nextOpener?.kg ?? nextExercise.targetKg
+    ? intensityMod === 'normal'
+      ? nextOpener?.kg ?? nextExercise.targetKg
+      : scaledTargetKg(nextExercise, intensityMod, loadContext)
     : undefined;
   const nextExercisePerHand =
     !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
@@ -2002,7 +1964,7 @@ export function Workout(): JSX.Element {
     phase === 'logging' &&
     safeExIdx === 0 &&
     (history[safeExIdx]?.length ?? 0) === 0 &&
-    warmupSets.length > 0 &&
+    warmupSteps.length > 0 &&
     sessionStart !== null;
   const warmupActive = warmupCardShown && !warmupResolved;
 
@@ -2089,7 +2051,7 @@ export function Workout(): JSX.Element {
               of the context rail per the Coach Rail hierarchy. */}
           {warmupCardShown && sessionStart !== null && (
             <WarmupRampCard
-              steps={warmupSets}
+              steps={warmupSteps}
               sessionKey={sessionStart}
               // Warm-up-gating (2026-06-12): the card owns its done/skip/dismiss
               // memory; this flips the parent's warmupResolved so the LOGGING DOCK

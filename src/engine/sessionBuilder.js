@@ -891,6 +891,25 @@ function equipmentOk(meta, available, name = '') {
   return available.has(type);
 }
 
+// Perf (2026-12-19, A13): every pool walked all ~660 library entries (allocating a
+// [name, meta] pair each) to keep the ~60 of its muscle — 18 pools per Coach tab. The
+// library is static (the bundled JSON), so its entries are grouped by primary muscle once,
+// each group in the library's order: the same candidates in the same order.
+/** @type {Map<unknown, Array<[string, any]>>|null} */
+let _libraryByGroup = null;
+/** @param {string} group @returns {Array<[string, any]>} */
+function libraryEntriesOf(group) {
+  if (_libraryByGroup === null) {
+    _libraryByGroup = new Map();
+    for (const entry of Object.entries(EXERCISE_METADATA)) {
+      const g = entry[1].muscle_target_primary;
+      const list = _libraryByGroup.get(g);
+      if (list) list.push(entry); else _libraryByGroup.set(g, [entry]);
+    }
+  }
+  return _libraryByGroup.get(group) ?? [];
+}
+
 /**
  * Build the candidate pool for a muscle group under equipment + tier filters.
  * Returns library entries with muscle_target_primary === group, sorted
@@ -982,8 +1001,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   // variant ever surfaces over a common lift). Hidden exercises stay in the
   // library, just never auto-offered; widen ACTIVE_STATUSES (one place) to revert.
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
-  for (const [name, meta] of Object.entries(EXERCISE_METADATA)) {
-    if (meta.muscle_target_primary !== group) continue;
+  for (const [name, meta] of libraryEntriesOf(group)) {
     if (meta.tier > maxTier) continue;
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
     if (!equipmentOk(meta, available, name)) continue;
@@ -1151,15 +1169,15 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     const isProgressing = (name) => !!progressingNames && progressingNames.has(name);
     const scoreOf = (name) =>
       tierSelectScore(name, { hasLog: prNames.has(name), progressing: isProgressing(name) });
-    core.sort((a, b) => {
-      const sa = squatPrimacy(a.name, a.meta);
-      const sb = squatPrimacy(b.name, b.meta);
-      if (sa !== sb) return sb - sa; // squat leads the quad anchor (quads only)
-      const va = scoreOf(a.name);
-      const vb = scoreOf(b.name);
-      if (va !== vb) return vb - va; // higher score first
-      return seededKey(a.name, seed) - seededKey(b.name, seed);
+    // Perf (2026-12-19, A13): the three sort keys are pure per candidate — computed
+    // once each instead of on every comparison. Same comparator outcomes → same order.
+    const keyed = core.map((e) => ({ e, sp: squatPrimacy(e.name, e.meta), sc: scoreOf(e.name), sk: seededKey(e.name, seed) }));
+    keyed.sort((a, b) => {
+      if (a.sp !== b.sp) return b.sp - a.sp; // squat leads the quad anchor (quads only)
+      if (a.sc !== b.sc) return b.sc - a.sc; // higher score first
+      return a.sk - b.sk;
     });
+    for (let i = 0; i < keyed.length; i++) core[i] = keyed[i].e;
     // BACK pattern coverage (Wave 1.1) — a spate session must PREFER a mix, not 3
     // vertical pulls. Once a pull pattern (vertical-pull / horizontal-row) is already
     // represented in the chosen-so-far order, additional same-pattern candidates take
@@ -1503,7 +1521,9 @@ function backPullPattern(name, meta) {
  */
 function reorderBackForCoverage(core, scoreOf, seed) {
   if (core.length <= 1) return;
-  const remaining = core.slice();
+  // Perf (2026-12-19, A13): a candidate's pattern, score and seed key never change
+  // between passes — computed once each instead of once per pass (O(n²) before).
+  const remaining = core.map((e) => ({ e, pattern: backPullPattern(e.name, e.meta), score: scoreOf(e.name), key: seededKey(e.name, seed) }));
   const result = [];
   const covered = new Set(); // 'vertical' | 'row' already represented
   while (remaining.length > 0) {
@@ -1511,14 +1531,12 @@ function reorderBackForCoverage(core, scoreOf, seed) {
     let bestScore = -Infinity;
     let bestKey = Infinity;
     for (let i = 0; i < remaining.length; i++) {
-      const e = remaining[i];
-      const pattern = backPullPattern(e.name, e.meta);
+      const { pattern, score, key } = remaining[i];
       const penalty =
         (pattern === 'vertical' || pattern === 'row') && covered.has(pattern)
           ? BACK_COVERAGE_PENALTY
           : 0;
-      const eff = scoreOf(e.name) - penalty;
-      const key = seededKey(e.name, seed);
+      const eff = score - penalty;
       if (eff > bestScore || (eff === bestScore && key < bestKey)) {
         bestScore = eff;
         bestKey = key;
@@ -1526,9 +1544,9 @@ function reorderBackForCoverage(core, scoreOf, seed) {
       }
     }
     const [picked] = remaining.splice(bestIdx, 1);
-    const pat = backPullPattern(picked.name, picked.meta);
+    const pat = picked.pattern;
     if (pat === 'vertical' || pat === 'row') covered.add(pat);
-    result.push(picked);
+    result.push(picked.e);
   }
   core.length = 0;
   core.push(...result);
@@ -1611,6 +1629,12 @@ const MOVEMENT_TOKEN_RES = MOVEMENT_TOKEN_DEFS.map(([pattern, token]) => ({
 // re-deriving the whole list) appended ONLY when deepFamily is on.
 const BENCH_TOKEN_RE = new RegExp('(?:^|[^a-z])bench(?:$|[^a-z])');
 
+// movementKey memo (per name, then per muscle group) — see movementKey.
+/** @type {Map<string, Map<string, string>>} */
+const _mkBase = new Map();
+/** @type {Map<string, Map<string, string>>} */
+const _mkDeep = new Map();
+
 /**
  * Coarse movement-pattern key for an exercise: muscle_target_primary + the first
  * matching movement token in the name (word-boundary match, most-specific first).
@@ -1630,6 +1654,20 @@ const BENCH_TOKEN_RE = new RegExp('(?:^|[^a-z])bench(?:$|[^a-z])');
  */
 export function movementKey(name, meta, deepFamily = false) {
   const group = meta?.muscle_target_primary ?? 'unknown';
+  // Perf (2026-12-19, A13): ~1.8k calls per cold plan, each lowercasing the name and
+  // testing up to 40 regexes. The key is a pure function of (name, group, deepFamily):
+  // kept per name + group.
+  if (typeof name !== 'string' || typeof group !== 'string') return _movementKey(name, group, deepFamily);
+  const memo = deepFamily ? _mkDeep : _mkBase;
+  let byGroup = memo.get(name);
+  if (byGroup === undefined) { byGroup = new Map(); memo.set(name, byGroup); }
+  let key = byGroup.get(group);
+  if (key === undefined) { key = _movementKey(name, group, deepFamily); byGroup.set(group, key); }
+  return key;
+}
+
+/** @param {unknown} name @param {unknown} group @param {boolean} deepFamily @returns {string} */
+function _movementKey(name, group, deepFamily) {
   const lower = String(name).toLowerCase();
   for (const { token, re } of MOVEMENT_TOKEN_RES) {
     if (re.test(lower)) {

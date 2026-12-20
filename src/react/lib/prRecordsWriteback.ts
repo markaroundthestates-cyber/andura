@@ -15,7 +15,7 @@
 //   - src/react/lib/prHistoryAggregate.ts#getPRHistoryAll (downstream consumer)
 //   - src/react/lib/engineWrappers.ts#buildSilentMmiContext (MMI input)
 
-import { detectPR } from '../../engine/prEngine.js';
+import { detectPR, recordContradictedBy } from '../../engine/prEngine.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { loneTopSet } from '../../engine/dp/baseLookback.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -170,12 +170,29 @@ function epleyE1RM(kg: number, reps: number): number {
  *   full rebuild from the surviving logs only — a genuinely-deleted PR must be
  *   removable (a merge would make deletions impossible). This preserves the legacy
  *   destructive behavior for that path exactly.
+ * @param keep With merge:false, the standing records a rebuild must not lose: their
+ *   source log was already pruned out of the window, so the logs cannot restore them.
+ * @param older Rows of the sessions still in the history. Read only when a standing record
+ *   went away (its set was corrected or deleted): it had REPLACED the previous best of that
+ *   lift, and when that set left the logs window only the history still has it.
  */
 export function refreshPRRecordsFromLogs(
-  { merge = true }: { merge?: boolean } = {},
+  { merge = true, keep, older }: { merge?: boolean; keep?: (r: PRRecordEntry) => boolean; older?: () => LogEntry[] } = {},
 ): PRRecordEntry[] {
   try {
-    const logs = DB.get<LogEntry[]>('logs') ?? [];
+    let logs = DB.get<LogEntry[]>('logs') ?? [];
+    // A set corrected from Istoric does not keep the record its typo set.
+    const contradicted = recordContradictedBy(logs);
+    if (older) {
+      const inWindow = new Set(logs.map((l) => `${l.ts}|${l.ex}`));
+      const lost = new Set((DB.get<PRRecordEntry[]>('pr-records') ?? [])
+        .filter((r) => r && (contradicted(r) || (!merge && !keep?.(r) && !inWindow.has(`${r.ts}|${r.ex}`))))
+        .map((r) => r.ex));
+      if (lost.size > 0) {
+        const windowStart = logs.reduce((m, l) => Math.min(m, l.ts), Infinity);
+        logs = [...logs, ...older().filter((l) => l.ts < windowStart && lost.has(l.ex))];
+      }
+    }
     const prMap: Record<string, PRRecordEntry> = {};
     const e1rmMap: Record<string, number> = {};
     // dp_lone_set_unconfirmed_v1 (founder 2026-12-15) — one set far above everything else
@@ -197,10 +214,11 @@ export function refreshPRRecordsFromLogs(
     // MERGE: seed the map with the existing all-time records so a PR whose source
     // log has been pruned out of the 5000-window survives. The deleteSession path
     // (merge=false) skips this seed → a full rebuild that can drop a deleted PR.
-    if (merge) {
+    if (merge || keep) {
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
       for (const r of prior) {
-        if (!r || typeof r.ex !== 'string' || !r.kg) continue;
+        if (!r || typeof r.ex !== 'string' || !r.kg || contradicted(r)) continue;
+        if (!merge && !keep?.(r)) continue;
         if (lone.get(r.ex)?.ts === r.ts) continue;
         prMap[r.ex] = r;
         e1rmMap[r.ex] = epleyE1RM(r.kg, r.reps || 1);

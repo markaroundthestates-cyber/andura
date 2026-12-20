@@ -11,7 +11,7 @@
 // Sub-screen pattern Phase 6: sub-header back btn + heading + scroll body.
 
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useOnboardingStore, validateOnboardingField } from '../../../stores/onboardingStore';
@@ -97,6 +97,9 @@ export function SettingsProfile(): JSX.Element {
     ...data,
     weight: getCurrentWeightKg() ?? data.weight,
   }));
+  // The weight the form opened with: an import or a sync can change the log meanwhile, and
+  // an untouched field is not a weigh-in.
+  const shownWeight = useRef(draft.weight);
   const [saved, setSaved] = useState(false);
 
   // §F-pass2-settings-profile-03 — Compozitie corporala (mockup L2034-2047).
@@ -350,9 +353,10 @@ export function SettingsProfile(): JSX.Element {
     // U-10), deci suprascrie seed-ul/log-ul de azi → 110 onboard apoi 50 profil
     // = TDEE/BMR/BF%/proteine/Antrenor/Progres folosesc 50 imediat. Onboarding
     // ramane doar seed la cold-start. draft.weight deja validat range mai sus.
-    if (draft.weight !== null && draft.weight !== priorWeight) {
+    if (draft.weight !== null && draft.weight !== priorWeight && draft.weight !== shownWeight.current) {
       addWeightEntry({ kg: draft.weight, date: todayIso() });
       scheduleDesktopFeedPublish(); // metabolic block (opt-in) carries the weight log
+      shownWeight.current = draft.weight;
     }
     // §two-tier-bf A2 MED fix — talie/gat NU mai sunt discarded: persist in
     // progresStore.bodyData (sursa US-Navy din nutritionProjection). Scriem o

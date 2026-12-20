@@ -236,8 +236,15 @@ export interface EnergyMagnitude {
  * — or no memory yet — starts the settle window today, so the plan carries the first
  * weeks. Returns the later of that day and phase-change-date.
  */
+function localIso(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function effectivePhaseSince(phase: string, nowMs: number): string | null {
-  const today = new Date(nowMs).toLocaleDateString('sv');
+  const today = localIso(new Date(nowMs));
   type Seen = { phase?: string; since?: string } | null;
   let seen: Seen = null;
   let manual: string | null = null;
@@ -388,7 +395,7 @@ export function getPhaseOverrideKcalToday(): number | null {
     const dir = targetDirection(getCurrentWeightKg(), weightKg);
     if (!isPhaseTokenEnabledForDirection(phaseRaw as PhaseToken, dir)) return null;
     // Try today's phase-log entry first (snapshot at change-time, deterministic)
-    const todayISO = new Date().toLocaleDateString('sv');
+    const todayISO = localIso(new Date());
     const phaseLog = JSON.parse(localStorage.getItem('phase-log') ?? '[]') as Array<{
       date: string;
       kcalTarget: number;

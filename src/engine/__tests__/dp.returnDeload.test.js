@@ -281,3 +281,56 @@ describe('dp_pregap_skip_lone_v1 — a lone typo before the break does not ancho
     expect(DP._returnDeload(LP, NOW)?.preGapW).toBe(70);
   });
 });
+
+describe('dp_return_anchor_chain_v1 — breaks in a row do not stack the deload (audit engine-2)', () => {
+  const flags = (on) => localStorage.setItem('_devFlags', JSON.stringify({
+    dp_e1rm_v1: false, dp_strength_kalman_v1: false, dp_ceiling_v1: false,
+    dp_base_lookback_v1: false, dp_return_deload_sibling_v1: false, dp_return_anchor_chain_v1: on,
+  }));
+  /** One visit: three sets at w. */
+  const visit = (w, ts, extra = {}) => [2, 1, 0].map((s) => ({ ex: EX, w, reps: 10, rpe: 6.5, rk: w, set: s + 1, session: ts, ts: ts + s * 180000, ...extra }));
+  /** A lift rotated in every 4 weeks; he does exactly what is asked, every set easy. */
+  const follow = (visits) => {
+    store['logs'] = visit(200, NOW);
+    const kgs = [];
+    for (let i = 1; i <= visits; i++) {
+      const t = NOW + i * 4 * WEEK;
+      const { kg } = DP.getSmartRecommendation(EX, null, t);
+      kgs.push(kg);
+      store['logs'] = [...visit(kg, t), ...store['logs']];
+    }
+    return kgs;
+  };
+
+  it('a lift trained every 4 weeks, all sets easy, holds its comeback load', () => {
+    flags(true);
+    const kgs = follow(26); // two years
+    expect(kgs[0]).toBeLessThan(200);
+    expect(Math.min(...kgs)).toBe(kgs[0]);
+  });
+
+  it('a hard comeback set is real information: the anchor stays on it', () => {
+    flags(true);
+    store['logs'] = [...visit(140, NOW - 4 * WEEK, { rpe: 10 }), ...visit(200, NOW - 8 * WEEK)];
+    expect(DP._returnDeload(EX, NOW).preGapW).toBe(140);
+  });
+
+  it('going lighter than asked on the comeback keeps the anchor on it', () => {
+    flags(true);
+    store['logs'] = [...visit(100, NOW - 4 * WEEK, { rk: 140 }), ...visit(200, NOW - 8 * WEEK)];
+    expect(DP._returnDeload(EX, NOW).preGapW).toBe(100);
+  });
+
+  it('the longest break of the chain sets the depth', () => {
+    flags(true);
+    store['logs'] = [...visit(120, NOW - 4 * WEEK), ...visit(200, NOW - 30 * WEEK)];
+    const rd = DP._returnDeload(EX, NOW);
+    expect(rd.preGapW * rd.multiplier).toBeCloseTo(120, 5);
+  });
+
+  it('flag OFF: the legacy ratchet', () => {
+    flags(false);
+    const kgs = follow(6);
+    expect(kgs.at(-1)).toBeLessThan(kgs[0] / 2);
+  });
+});

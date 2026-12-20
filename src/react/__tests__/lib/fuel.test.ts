@@ -1,0 +1,57 @@
+// Founder 2026-12-20: "andura trebuie sa anticipeze nivelul meu de energie si din ce am
+// mancat cu o zi inainte si din evolutia greutatii".
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { useNutritionStore } from '../../stores/nutritionStore';
+import { useProgresStore } from '../../stores/progresStore';
+import { fuelSummary, readinessWithFuel, usualKcalBefore } from '../../lib/fuel';
+import { fuelLine } from '../../lib/fuelLine';
+
+const iso = (daysAgo: number): string => {
+  const d = new Date(2026, 11, 20 - daysAgo);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const eat = (yesterday: number | null, usual = 1350, days = 14): void => {
+  const log = Array.from({ length: days }, (_, i) => ({ dateISO: iso(i + 2), kcal: usual, protein: null, ts: 1 }));
+  if (yesterday !== null) log.push({ dateISO: iso(1), kcal: yesterday, protein: null, ts: 1 });
+  useNutritionStore.setState({ dailyLog: log } as never);
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 20, 12, 0));
+  useProgresStore.setState({ weightLog: [] });
+  useNutritionStore.setState({ dailyLog: [] });
+  localStorage.setItem('readiness', JSON.stringify({ [iso(0)]: 3 }));
+});
+afterEach(() => vi.useRealTimers());
+
+describe("yesterday's food in the readiness score", () => {
+  it('a usual day on a long cut costs nothing; an unusually low one does', () => {
+    eat(null);
+    const none = readinessWithFuel(1771, null);
+    eat(1347);
+    expect(readinessWithFuel(1771, null)).toBe(none);
+    eat(900);
+    expect(readinessWithFuel(1771, null)).toBe((none as number) - 20);
+  });
+  it('under a week of logs: maintenance is the only reference', () => {
+    eat(1347, 1350, 5);
+    expect(usualKcalBefore(iso(1))).toBeNull();
+    expect(readinessWithFuel(1771, null)).toBe(75);
+  });
+});
+
+describe('the line on the energy screen', () => {
+  it('says nothing when there is nothing', () => {
+    expect(fuelSummary()).toBeNull();
+    expect(fuelLine()).toBeNull();
+  });
+  it('names the low day and the scale trend', () => {
+    eat(900);
+    useProgresStore.setState({ weightLog: Array.from({ length: 6 }, (_, i) => ({ date: iso(i * 6 + 1), kg: 78 + i * 0.6, ts: 1 })) });
+    expect(fuelSummary()).toMatchObject({ kcal: 900, food: 'low', kgPerWeek: -0.7 });
+    expect(fuelLine()).toMatch(/900/);
+    expect(fuelLine()).toMatch(/-0\.7/);
+  });
+});

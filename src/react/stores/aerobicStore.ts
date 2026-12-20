@@ -155,7 +155,10 @@ function weekStartIso(date: Date): string {
   const mondayIdx = jsDow === 0 ? 6 : jsDow - 1;
   const monday = new Date(date);
   monday.setDate(monday.getDate() - mondayIdx);
-  return monday.toLocaleDateString('sv'); // YYYY-MM-DD local tz
+  const y = monday.getFullYear();
+  const m = String(monday.getMonth() + 1).padStart(2, '0');
+  const d = String(monday.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`; // YYYY-MM-DD local tz (Hermes-safe)
 }
 
 /**

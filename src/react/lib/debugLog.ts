@@ -30,7 +30,9 @@
 
 // The durable behavior store (storage/db.js → Dexie) loads on the first write/read, not
 // with this module (2026-11-16 perf pass: a static import put Dexie on every cold start).
-const idb = (): Promise<typeof import('../../storage/db.js')> => import('../../storage/db.js');
+// Extensionless on purpose: the native bundler picks behaviorStore.native.js (op-sqlite),
+// the web picks behaviorStore.js (Dexie) — the Dexie table API does not exist natively.
+const idb = (): Promise<typeof import('../../storage/behaviorStore')> => import('../../storage/behaviorStore');
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -190,10 +192,8 @@ async function pruneOld(): Promise<void> {
   if (now - _lastPruneAt < PRUNE_MIN_MS) return;
   _lastPruneAt = now;
   try {
-    const { getDb, STORES } = await idb();
-    const db = getDb();
-    const cutoff = now - RETENTION_DAYS * DAY_MS;
-    await db.table(STORES.BEHAVIOR_TIER1).where('t').below(cutoff).delete();
+    const { deleteBefore } = await idb();
+    await deleteBefore(now - RETENTION_DAYS * DAY_MS);
   } catch {
     /* prune failure is non-fatal — the window is a soft bound */
   }
@@ -202,9 +202,8 @@ async function pruneOld(): Promise<void> {
 /** Append one durable row to the behavior store + throttled prune. Best-effort. */
 async function appendDurable(e: BehaviorEvent): Promise<void> {
   try {
-    const { getDb, STORES } = await idb();
-    const db = getDb();
-    await db.table(STORES.BEHAVIOR_TIER1).put(e);
+    const { putEvent } = await idb();
+    await putEvent(e);
     await pruneOld();
   } catch {
     /* IDB unavailable (jsdom) / quota / serialization — drop silently */
@@ -252,9 +251,8 @@ function event(
  *  device's events back. Empty array on any failure. Async (IDB). */
 async function localSnapshot(): Promise<BehaviorEvent[]> {
   try {
-    const { getDb, STORES } = await idb();
-    const db = getDb();
-    const rows = (await db.table(STORES.BEHAVIOR_TIER1).toArray()) as BehaviorEvent[];
+    const { allEvents } = await idb();
+    const rows = (await allEvents()) as BehaviorEvent[];
     return rows.sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
   } catch {
     return [];
@@ -414,9 +412,8 @@ async function exportJson(scope: ExportScope = 'last'): Promise<string> {
 /** Wipe the durable behavior store (keeps the flags). Async (IDB). */
 async function clear(): Promise<void> {
   try {
-    const { getDb, STORES } = await idb();
-    const db = getDb();
-    await db.table(STORES.BEHAVIOR_TIER1).clear();
+    const { clearEvents } = await idb();
+    await clearEvents();
   } catch {
     /* never throw */
   }

@@ -30,6 +30,7 @@ import type { LastSessionSummary } from '../../stores/workoutStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { setMissingEquipmentExercises } from '../../../engine/schedule/scheduleAdapter.js';
 import { DB } from '../../../db.js';
+import { effectiveLoadKg } from '../../../engine/bodyweightLoad.js';
 
 // ── fake RTDB with the friend rules ───────────────────────────────────────────
 type Tree = Record<string, unknown>;
@@ -263,6 +264,36 @@ describe('training friends — a session travels', () => {
     expect((await checkPartnerInbox()).sessions).toEqual([]);
     await acceptPartnerSession(msg!);
     expect(useWorkoutStore.getState().sessionsHistory).toHaveLength(1);
+  });
+
+  it('bodyweight lifts arrive on MY bodyweight, not on the sender\'s', async () => {
+    await befriend();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 100 } }));
+    const his = effectiveLoadKg('Pull-up', 10, 100);
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', his, 6, 0)] }, 'friend');
+    switchTo('friend');
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 60 } }));
+    const { sessions: [msg] } = await checkPartnerInbox();
+    await acceptPartnerSession(msg!);
+    const mine = effectiveLoadKg('Pull-up', 10, 60);
+    expect(mine).toBeLessThan(his);
+    const pull = useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!;
+    expect(pull.sets.map((s) => s.kg)).toEqual([mine, mine, mine]);
+    expect(pull.totalVolume).toBe(3 * mine * 6);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
+  });
+
+  it('bodyweight lifts from a friend on the older app arrive with the kg he sent, as before', async () => {
+    await befriend();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } })); // no weight = nothing extra travels, like the older app
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', 110, 6, 0)] }, 'friend');
+    switchTo('friend');
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 60 } }));
+    const { sessions: [msg] } = await checkPartnerInbox();
+    expect(msg!.session.exercises[0]!.sets[0]).not.toHaveProperty('addedKg');
+    await acceptPartnerSession(msg!);
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets.map((s) => s.kg)).toEqual([110, 110, 110]);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
   });
 
   it('a stranger cannot send a session', async () => {

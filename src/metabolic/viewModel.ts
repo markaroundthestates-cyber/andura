@@ -22,6 +22,35 @@ export interface FeedMetabolicIn {
   phase: string | null;
   /** Publisher's local date; all date math uses it (falls back to this browser's local date). */
   refDate?: string;
+  /** The app's official reading (today.official === 1); without it the page computes its own. */
+  official?: OfficialReading;
+}
+
+export interface OfficialReading {
+  status: MetabolicStatus;
+  maintenance: MaintenanceRange | null;
+  trendKgWeek: number | null;
+  /** Set while a change the user declared suspends the estimate. */
+  hold: { lastStable: { value: number; asOfDate: string } | null } | null;
+}
+
+function readOfficial(raw: unknown): OfficialReading | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const t = raw as Record<string, unknown>;
+  if (t.official !== 1 || typeof t.status !== 'string' || !Object.prototype.hasOwnProperty.call(STATUS_LABELS, t.status)) return undefined;
+  const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const value = n(t.maintenance);
+  const half = n(t.maintenanceRange);
+  const last = t.lastStableMaintenance as { value?: unknown; asOfDate?: unknown } | undefined;
+  const lastValue = n(last?.value);
+  return {
+    status: t.status as MetabolicStatus,
+    maintenance: value === null ? null : { value, lo: half === null ? null : value - half, hi: half === null ? null : value + half },
+    trendKgWeek: n(t.trendKgWeek),
+    hold: typeof t.regime === 'string'
+      ? { lastStable: lastValue !== null && typeof last?.asOfDate === 'string' && DATE_RE.test(last.asOfDate) ? { value: lastValue, asOfDate: last.asOfDate } : null }
+      : null,
+  };
 }
 
 export type FeedRead = { kind: 'no-feed' } | { kind: 'no-block' } | { kind: 'ok'; ts: number; m: FeedMetabolicIn };
@@ -46,7 +75,7 @@ function datedList(raw: unknown): DatedValue[] {
 export function readFeed(raw: unknown): FeedRead {
   if (!raw || typeof raw !== 'object') return { kind: 'no-feed' };
   const feed = raw as { ts?: unknown; metabolic?: unknown };
-  const m = feed.metabolic as { weights?: unknown; kcal?: unknown; phase?: unknown; refDate?: unknown } | undefined;
+  const m = feed.metabolic as { weights?: unknown; kcal?: unknown; phase?: unknown; refDate?: unknown; today?: unknown } | undefined;
   if (!m || typeof m !== 'object') return { kind: 'no-block' };
   const ts = typeof feed.ts === 'number' && Number.isFinite(feed.ts) ? feed.ts : Date.now();
   const out: FeedMetabolicIn = {
@@ -55,6 +84,8 @@ export function readFeed(raw: unknown): FeedRead {
     phase: typeof m.phase === 'string' && m.phase.length <= 24 ? m.phase : null,
   };
   if (typeof m.refDate === 'string' && DATE_RE.test(m.refDate)) out.refDate = m.refDate;
+  const official = readOfficial(m.today);
+  if (official) out.official = official;
   return { kind: 'ok', ts, m: out };
 }
 
@@ -89,6 +120,8 @@ export interface DashboardVM {
   calibration: { days: number; weighIns: number } | null;
   /** 'paused' = food logging stopped: estimates suspended. */
   foodLog: FoodLogState;
+  /** Estimate on hold after a change the user declared in the app. */
+  hold: OfficialReading['hold'];
   /** Official estimate B2 (null while calibrating). */
   maintenance: MaintenanceRange | null;
   /** Kalman engine in shadow. */
@@ -109,9 +142,23 @@ export interface DashboardVM {
   summary: MetabolicSummary;
 }
 
+/** The app's reading wins over the page's own: same status, same number, same hold. */
+function applyOfficial(s: MetabolicSummary, o: OfficialReading | undefined): MetabolicSummary {
+  if (!o) return s;
+  if (o.hold || !o.maintenance) return { ...s, status: o.status, b2: null, engine: o.hold ? null : s.engine };
+  const b2 = s.b2 && {
+    ...s.b2,
+    maintenance: o.maintenance.value,
+    lo80: o.maintenance.lo ?? Number.NaN,
+    hi80: o.maintenance.hi ?? Number.NaN,
+    slope: o.trendKgWeek === null ? s.b2.slope : o.trendKgWeek / 7,
+  };
+  return { ...s, status: o.status, b2 };
+}
+
 export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
   const todayIso = m.refDate ?? localIso(ts);
-  const summary = summarize(buildSeries(m.weights, m.kcal, todayIso));
+  const summary = applyOfficial(summarize(buildSeries(m.weights, m.kcal, todayIso)), m.official);
   const calibrating = summary.status === 'Calibrare';
   const figures = todayFigures(summary);
   const maintenance: MaintenanceRange | null = figures.maintenance;
@@ -161,6 +208,7 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
         }
       : null,
     foodLog: summary.foodLog,
+    hold: m.official?.hold ?? null,
     maintenance,
     engine,
     todayKcal,

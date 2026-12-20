@@ -19,11 +19,14 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import type { PlannedExercise, PlannedWorkoutOutput, CoachAdaptation } from './engineWrappers';
 import { toExerciseDisplay } from './exerciseDisplay';
 import { DP } from '../../engine/dp.js';
+import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants } from '../../engine/dp/usedVariant.js';
+import { isExcludedMovement } from '../../engine/movementExclusion.js';
+import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
@@ -31,6 +34,7 @@ import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweigh
 import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
+import { cachedPlan } from './planCache';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import {
   emphasizedGroups as resolveEmphasizedGroups,
@@ -101,6 +105,13 @@ const DEFAULT_REST_SEC = 90;
 // (e.g. forta 240s). Only lower/glute compounds are floored — upper-body compounds
 // keep the goal ceiling. (Daniel live audit 2026-07-05: "pauza dupa squats e un joke".)
 const HEAVY_LOWER_REST_FLOOR_SEC = 150;
+
+// Synchronous engine work in one storage read scope: each stored key is fetched once
+// instead of on every memo check (native storage copies the value per read). Perf
+// 2026-12-19: a cold plan read the log ~3000 times. See DB.readScope.
+function readScoped<T>(fn: () => T): T {
+  return DB.readScope ? DB.readScope(fn) : fn();
+}
 
 // Post-session subjective rating of the LAST finished session, persisted by the
 // workout store (PostRpe → setLastRating). Read via getState() (safe outside
@@ -1341,6 +1352,23 @@ export function resolveIntensityFactors(
 }
 
 /**
+ * The set multiplier for a session the user is about to train. The REST verdict carries 0
+ * ("do not train"), which both scalers read as "no scaling": the most tired user got the
+ * full session while the light band got 0.7. Training anyway = the light session
+ * (dp_rest_readiness_light_v1).
+ */
+const LIGHT_SET_MULTIPLIER = 0.7; // readiness.js LIGHT band
+function readinessSetMultiplier(
+  score: number | null,
+  opts: { isInCut: boolean; hasHistory: boolean },
+): number {
+  const { volumeMultiplier } = getReadinessVerdict(score, opts);
+  return volumeMultiplier === 0 && isEnabled('dp_rest_readiness_light_v1')
+    ? LIGHT_SET_MULTIPLIER
+    : volumeMultiplier;
+}
+
+/**
  * F2 #1 — apply the readiness verdict's GRADED volumeMultiplier to the session
  * set counts. readiness.js getReadinessVerdict() emits a per-band multiplier
  * (PR_DAY 1.1 / NORMAL·SOLID 1.0 / MODERATE 0.85 / LIGHT 0.7 / REST 0) that was
@@ -1371,10 +1399,9 @@ export function scaleSetsByReadiness(
   isInCut = false,
   hasHistory = true,
 ): TrimmableExercise[] {
-  const { volumeMultiplier } = getReadinessVerdict(readinessScore, { isInCut, hasHistory });
-  // 1.0 (NORMAL / no-score) or a non-positive/non-finite guard → no-op
-  // (REST = 0 is a rest day the pipeline already filters upstream; never gut to
-  // zero here). Identity keeps the common case byte-identical.
+  const volumeMultiplier = readinessSetMultiplier(readinessScore, { isInCut, hasHistory });
+  // 1.0 (NORMAL / no-score) or a non-positive/non-finite guard → no-op.
+  // Identity keeps the common case byte-identical.
   if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0 || volumeMultiplier === 1) {
     return exercises.map((e) => ({ ...e }));
   }
@@ -1525,7 +1552,7 @@ export async function composePlannedWorkoutToday(
   } = {},
 ): Promise<PlannedWorkoutOutput | null> {
   try {
-    const userState = buildUserStateForPipeline();
+    const userState = readScoped(buildUserStateForPipeline);
     // "Different group" ephemeral override threaded into the engine (the engine
     // swaps today's scheduled cluster for the most-recovered alternative, in-memory
     // only). Default {} → byte-identical to the prior single-arg behavior.
@@ -1674,8 +1701,11 @@ export async function composePlannedWorkoutToday(
       ? onGymStations(plan.exercises ?? [])
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
-    const planExercises = isEnabled('dp_used_variant_v1') ? onUsedVariants(stationed) : stationed;
-    const mapped = planExercises.map((ex, idx) =>
+    const refusedNow = swapExclusions();
+    const planExercises = isEnabled('dp_used_variant_v1')
+      ? onUsedVariants(stationed, (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow))
+      : stationed;
+    const mapped = readScoped(() => planExercises.map((ex, idx) =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1690,7 +1720,7 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-    );
+    ));
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
     // userState slice the pipeline + specialization Gate 1 consume); null/unknown
@@ -1788,9 +1818,9 @@ export async function composePlannedWorkoutToday(
     // stressor governs, never their product). A SURPLUS (energyVol > 1) keeps the prior
     // sequential apply (a surplus must stay MRV-bounded + must NOT cancel a readiness
     // cut). OFF → the prior back-to-back multiply (byte-identical, pinned OFF in fp).
-    const readinessVolMult = getReadinessVerdict(readinessScore, {
+    const readinessVolMult = readinessSetMultiplier(readinessScore, {
       isInCut: readinessInCut, hasHistory: readinessHasHistory,
-    }).volumeMultiplier;
+    });
     const energyVolFactor = energyMod ? energyMod.volumeFactor : 1;
     const minCompose =
       isEnabled('dp_readiness_energy_min_v1') &&
@@ -1952,10 +1982,16 @@ export async function composePlannedWorkoutToday(
           if (dIdx === planDayIdx) return { exercises: trimmedExercises };
           const d = new Date(monday);
           d.setDate(monday.getDate() + dIdx);
-          const sib = await composePlannedWorkoutToday(d, {
-            ...baseOpts,
-            _mrvRecompute: true,
-          });
+          // Siblings are the same for every caller this week (today's card, each
+          // day preview, the workout screen): share them through the plan cache,
+          // which recomposes on any stored change, a new day or after 15 min.
+          const sibKey = `mrvsib|${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}|${JSON.stringify(baseOpts)}`;
+          const sib = await cachedPlan(sibKey, () =>
+            composePlannedWorkoutToday(d, {
+              ...baseOpts,
+              _mrvRecompute: true,
+            }),
+          );
           return sib ? { exercises: sib.exercises } : null;
         };
         const weekDelivered = await recomputeWeeklyDelivered({
@@ -1988,7 +2024,7 @@ export async function composePlannedWorkoutToday(
       leadTier === 1 &&
       !lead.isBodyweight &&
       getMetricType(lead.engineName ?? lead.name) === 'reps'
-        ? warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name })
+        ? readScoped(() => warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name }))
         : [];
     // Deload engine emits intensity_modifier object always (IDLE state =
     // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when

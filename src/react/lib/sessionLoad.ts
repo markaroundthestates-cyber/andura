@@ -1,0 +1,101 @@
+// ══ SESSION LOAD — the kg a deload / "Mai usor" / "Mai greu" day prescribes ══
+// One rule for every screen that shows today's weights. The Workout screen used to
+// own it alone, so on a deload week the preview and the day sheet listed the full
+// weights and the session then asked for lighter ones.
+
+import { DP } from '../../engine/dp.js';
+import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
+import { warmupRampFor } from '../../engine/warmupRamp.js';
+import { isEnabled } from '../../util/featureFlags.js';
+import { resolveIntensityFactors } from './scheduleAdapterAggregate';
+import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
+
+export type LoadMod = PlannedWorkoutOutput['intensityMod'];
+type LoadContext = Pick<PlannedWorkoutOutput, 'energyAdjustment' | 'deloadPctDecrement'>;
+
+/**
+ * Working kg for `ex` under `mod`. Bodyweight rows keep their ADDED weight. The
+ * 'minus' scale is floored at ONE real ladder rung below the last LOGGED working
+ * weight (deload_minus_history_floor_v1, founder 07-15: an ease never reads as the
+ * coach forgetting what he lifts); no history → no floor.
+ */
+export function scaledTargetKg(
+  ex: Pick<PlannedExercise, 'name' | 'targetKg'> & { engineName?: string; isBodyweight?: boolean },
+  mod: LoadMod,
+  ctx: LoadContext,
+): number {
+  const raw = ex.targetKg;
+  if (ex.isBodyweight || mod === 'normal') return raw;
+  const key = ex.engineName ?? ex.name;
+  const { minus, plus } = resolveIntensityFactors(ctx.energyAdjustment ?? null, ctx.deloadPctDecrement);
+  if (mod === 'plus') return roundToEquipmentWeight(raw * plus, key);
+  const scaled = roundToEquipmentWeight(raw * minus, key);
+  if (!isEnabled('deload_minus_history_floor_v1')) return scaled;
+  try {
+    const lastW = DP.getState(key).lastW || 0;
+    if (!(lastW > 0)) return scaled;
+    const floorKg = Number(getPrevWeightGym(lastW, key));
+    if (!Number.isFinite(floorKg) || floorKg <= 0) return scaled;
+    return Math.min(Math.max(scaled, floorKg), Math.max(raw, scaled));
+  } catch {
+    return scaled; // never block a screen on a ladder/state read failure
+  }
+}
+
+/**
+ * The exercise list as the session will actually run it. An adapted day runs straight
+ * sets (no lighter opener / back-offs), so the per-set shape is dropped with the scale.
+ */
+export function exercisesUnderLoad(
+  exercises: ReadonlyArray<PlannedExercise>,
+  mod: LoadMod,
+  ctx: LoadContext,
+): PlannedExercise[] {
+  if (mod === 'normal') return [...exercises];
+  return exercises.map((ex) => {
+    if (ex.isBodyweight) return ex;
+    const { setTargets: _shape, openKg: _openKg, openReps: _openReps, ...rest } = ex;
+    return { ...rest, targetKg: scaledTargetKg(ex, mod, ctx) };
+  });
+}
+
+/**
+ * The warm-up primers for the lead lift. The plan ramps toward the unscaled load, so on
+ * an adapted day the last primer (90%) could be heavier than the working set itself.
+ */
+export function warmupUnderLoad<T extends { kg: number; reps: number; pct: number }>(
+  steps: ReadonlyArray<T>,
+  lead: PlannedExercise | undefined,
+  mod: LoadMod,
+  ctx: LoadContext,
+): ReadonlyArray<T> {
+  if (mod === 'normal' || !lead || steps.length === 0) return steps;
+  return warmupRampFor(scaledTargetKg(lead, mod, ctx), { exerciseName: lead.engineName ?? lead.name }) as T[];
+}
+
+/**
+ * Set k of sets on the shape (resampled onto the set count). One rule for the live
+ * target, the rest preview of the next lift and the day sheet.
+ */
+export function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
+  const n = Math.max(1, sets);
+  const last = shape.length - 1;
+  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
+}
+
+/**
+ * Set `k` (0-based) as the Workout screen prescribes it on a normal day: the lighter
+ * opener / back-offs when the lift carries a shape, else the straight target.
+ */
+export function plannedSet(ex: PlannedExercise, k: number): { kg: number; reps: number } {
+  const straight = { kg: ex.targetKg, reps: ex.targetReps };
+  if (ex.isBodyweight) return straight;
+  const shape = ex.setTargets;
+  if (Array.isArray(shape) && shape.length >= 2) {
+    return shapeSlot(shape, ex.sets, k) ?? straight;
+  }
+  if (k === 0 && ex.sets > 1 && typeof ex.openKg === 'number' && ex.openKg > 0 && ex.openKg < ex.targetKg) {
+    return { kg: ex.openKg, reps: ex.openReps ?? ex.targetReps };
+  }
+  return straight;
+}

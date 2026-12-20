@@ -109,7 +109,8 @@ export const B2_RULES = {
   maxKcal: 6000,
 } as const;
 
-const B2_WINDOW = 28;
+/** Days of weigh-ins behind one B2 estimate. */
+export const B2_WINDOW = 28;
 
 /** fitB2 at the origin, or null when its data is too thin or the result implausible. */
 export function guardedB2(days: readonly DayInput[], origin: number): B2Fit | null {
@@ -164,7 +165,8 @@ export interface MetabolicSummary {
   validation: ValidationReport | null;
 }
 
-export function summarize(series: MetabolicSeries): MetabolicSummary {
+/** `backtest: false` skips the replay of history (slow on a phone, and the app never shows it). */
+export function summarize(series: MetabolicSeries, opts: { backtest?: boolean } = {}): MetabolicSummary {
   const { days } = series;
   const origin = days.length - 1;
   let weighIns = 0;
@@ -198,7 +200,7 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
       };
     }
   }
-  const validation = days.length > MIN_HISTORY + HORIZON ? validate(days) : null;
+  const validation = opts.backtest !== false && days.length > MIN_HISTORY + HORIZON ? validate(days) : null;
   const status = metabolicStatus({
     days: dataDays,
     weighIns,
@@ -221,6 +223,9 @@ export function summarize(series: MetabolicSeries): MetabolicSummary {
 export interface TodayFigures {
   /** B2 maintenance with its 80% range (null while calibrating); lo/hi null when the range is unknown. */
   maintenance: { value: number; lo: number | null; hi: number | null } | null;
+  /** Weigh-ins and logged days behind that number (0 without one). */
+  weighIns: number;
+  foodDays: number;
   /** B2 slope over the last 28 days, kg/week (null while calibrating). */
   trendKgWeek: number | null;
   /** Kalman shadow (null while calibrating). */
@@ -246,6 +251,8 @@ export function todayFigures(s: MetabolicSummary): TodayFigures {
             hi: Number.isFinite(b2.hi80) ? b2.hi80 : null,
           }
         : null,
+    weighIns: !calibrating && b2 ? b2.weighIns : 0,
+    foodDays: !calibrating && b2 ? b2.loggedDays : 0,
     trendKgWeek: !calibrating && s.b2 ? s.b2.slope * 7 : null,
     engine: calibrating ? null : s.engine,
     verdict: v ? v.verdict : null,

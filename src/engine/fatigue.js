@@ -4,7 +4,7 @@ import { DB } from '../db.js';
 
 export function calculateFatigueScore() {
   /** @type {Array<{baseline?: boolean, session?: string, ts?: number, notes?: string[], rpe?: number}>} */
-  const logs = /** @type {any} */ (DB.get('logs')) || [];
+  const logs = /** @type {any} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs')) || [];
   /** @type {Record<string, {sleep?: number}>} */
   const wb = /** @type {any} */ (DB.get('wellbeing')) || {};
 

@@ -254,3 +254,12 @@ describe('detectAggressiveLoad — over_recommendation (06.AA.010)', () => {
     );
   });
 });
+
+describe('rep_spike vs the target the app shows (2026-12-20)', () => {
+  const last = [{ kg: 50, reps: 5, timestamp: 0 }];
+  it('reps up to the target never warn; above it they still do', () => {
+    expect(detectAggressiveLoad(last, { kg: 50, reps: 8, timestamp: 0 }, undefined, 50, 8).trigger).toBe(false);
+    expect(detectAggressiveLoad(last, { kg: 50, reps: 9, timestamp: 0 }, undefined, 50, 8).reason).toBe('rep_spike');
+    expect(detectAggressiveLoad(last, { kg: 50, reps: 8, timestamp: 0 }, undefined, 50).reason).toBe('rep_spike');
+  });
+});

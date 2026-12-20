@@ -497,6 +497,34 @@ describe('buildUserStateForPipeline — meta-wire activates specialization for a
     expect(result.meta.target_muscle_group).toBe('biceps');
   });
 
+  // Perf 2026-12-19 — the detector inputs are the shared READ-ONLY parse of the log
+  // (DB.getShared), not a private copy per compose: the builder, the deload telemetry
+  // and the detector must only read it (frozen here → any write would throw).
+  it('T1: lifetimeLogs is the shared read-only parse — nothing on the way writes to it', async () => {
+    seedOnboarding({ age: 25, experience: 'avansat', goal: 'masa' });
+    DB.set('logs', [
+      ...weakBicepsLogRows(NOW - 7 * MS_PER_DAY),
+      ...weakBicepsLogRows(NOW - 1 * MS_PER_DAY),
+    ]);
+    const shared = DB.getShared?.('logs');
+    const deepFreeze = (v: unknown): void => {
+      if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+        Object.freeze(v);
+        for (const x of Object.values(v)) deepFreeze(x);
+      }
+    };
+    deepFreeze(shared);
+    const state = buildUserStateForPipeline();
+    expect(state.meta.lifetimeLogs).toBe(shared);
+    const result = await evaluateSpecialization({
+      user: {},
+      recentSessions: [],
+      profileTier: state.profileTier as string,
+      meta: state.meta,
+    });
+    expect(result.meta.target_muscle_group).toBe('biceps');
+  });
+
   it('T1: no logs → lifetimeLogs/recentLogs absent → engine target stays null (conservative)', async () => {
     seedOnboarding({ age: 25, experience: 'avansat', goal: 'masa' });
     const state = buildUserStateForPipeline();

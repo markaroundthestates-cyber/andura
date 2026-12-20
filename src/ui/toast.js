@@ -6,6 +6,7 @@ import { $ } from '../db.js';
  * @param {string} [color]
  */
 export function toast(msg, color = 'var(--accent)') {
+  if (typeof document === 'undefined') return;
   const t = $('toast'); if (!t) return;
   t.textContent = msg;
   t.style.background = color;

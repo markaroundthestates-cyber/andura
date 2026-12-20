@@ -1,0 +1,301 @@
+// ══ SESSION TIMER (RN port) — Workout header chrome ═══════════════════════
+// RN twin of src/react/components/Workout/SessionTimer.tsx. Frosted translucent
+// glass header, 6px rounded progress track in user's dynamic accent, and
+// Android-safe Modal bottom sheet (sibling backdrop Pressable — zero nested
+// Pressable touch-swallowing on Cancel session!).
+
+import { memo, useEffect, useState } from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
+import {
+  X,
+  MoreHorizontal,
+  AlertCircle,
+  SkipForward,
+  Flag,
+  Volume2,
+  VolumeX,
+  XCircle,
+} from 'lucide-react-native';
+import { SessionElapsed } from './SessionElapsed';
+import { PressScale } from '../Press';
+import { useReducedMotion } from '../../lib/useReducedMotion';
+import { useTheme } from '../../lib/theme';
+import { t } from '../../../src/i18n/index.js';
+
+interface SessionTimerProps {
+  exerciseName: string;
+  exIdx: number; // 0-indexed
+  totalExercises: number;
+  sessionStart: number | null;
+  onExit: () => void;
+  onPain?: () => void;
+  onSkipExercise?: () => void;
+  onFinishEarly?: () => void;
+  onToggleSound?: () => void;
+  onCancelSession?: () => void;
+  onMenuOpenChange?: (open: boolean) => void;
+  soundOn?: boolean;
+  workoutTitle?: string;
+  setsDone?: number;
+  setsTotal?: number;
+  exerciseCount?: number; // 1-indexed
+  exerciseTotal?: number;
+}
+
+interface MenuRowProps {
+  icon: React.JSX.Element;
+  title: string;
+  desc: string;
+  onPress: () => void;
+  testID: string;
+  danger?: boolean;
+}
+
+function MenuRow({ icon, title, desc, onPress, testID, danger }: MenuRowProps): React.JSX.Element {
+  const { colors } = useTheme();
+  return (
+    <PressScale
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 13, borderRadius: 12 }}
+    >
+      {icon}
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: danger ? colors.brickDark : colors.ink }}>{title}</Text>
+        <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 1 }}>{desc}</Text>
+      </View>
+    </PressScale>
+  );
+}
+
+function SessionTimerImpl({
+  exerciseName,
+  exIdx,
+  totalExercises,
+  sessionStart,
+  onExit,
+  onPain,
+  onSkipExercise,
+  onFinishEarly,
+  onToggleSound,
+  onCancelSession,
+  onMenuOpenChange,
+  soundOn = true,
+  workoutTitle,
+  setsDone,
+  setsTotal,
+  exerciseCount,
+  exerciseTotal,
+}: SessionTimerProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  function openMenu(): void {
+    setMenuOpen(true);
+    onMenuOpenChange?.(true);
+  }
+
+  function closeMenu(): void {
+    setMenuOpen(false);
+    onMenuOpenChange?.(false);
+  }
+
+  function handleAction(action?: () => void): void {
+    closeMenu();
+    if (action) {
+      // Allow Android Modal window dismiss to start cleanly before route transitions.
+      setTimeout(() => {
+        action();
+      }, 0);
+    }
+  }
+
+  const centerLabel = workoutTitle && workoutTitle.trim().length > 0 ? workoutTitle : exerciseName;
+
+  const showProgress = typeof setsTotal === 'number' && setsTotal > 0;
+  const fillPct = showProgress
+    ? Math.min(100, Math.max(0, Math.round(((setsDone ?? 0) / (setsTotal as number)) * 100)))
+    : 0;
+
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(fillPct);
+  useEffect(() => {
+    fill.value = reduced ? fillPct : withTiming(fillPct, { duration: 420, easing: Easing.out(Easing.cubic) });
+  }, [fillPct, reduced, fill]);
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
+
+  const chromeBg = colors.surface.chrome;
+
+  return (
+    <>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: chromeBg,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.line,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
+        }}
+      >
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text testID="workout-title" numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
+            {centerLabel}
+          </Text>
+          <Text testID="workout-progress" style={{ fontSize: 13, color: colors.ink2, marginTop: 1 }}>
+            {t('workoutHeader.exerciseProgress', { n: exIdx + 1, total: totalExercises })}{' '}
+            <SessionElapsed startedAt={sessionStart} />
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <PressScale
+            testID="workout-exit-trigger"
+            accessibilityRole="button"
+            accessibilityLabel={t('workout.timer.exitAriaLabel')}
+            onPress={onExit}
+            style={{ padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={20} color={colors.ink2} />
+          </PressScale>
+          <PressScale
+            testID="workout-menu-trigger"
+            accessibilityRole="button"
+            accessibilityLabel={t('workout.timer.menuAriaLabel')}
+            accessibilityState={{ expanded: menuOpen }}
+            onPress={openMenu}
+            style={{ padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <MoreHorizontal size={20} color={colors.ink2} />
+          </PressScale>
+        </View>
+      </View>
+
+      {showProgress && (
+        <View
+          testID="workout-progress-bar"
+          style={{
+            paddingHorizontal: 20,
+            paddingTop: 8,
+            paddingBottom: 11,
+            backgroundColor: chromeBg,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.line,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <Text testID="workout-progress-sets" className="uppercase" style={{ fontSize: 11, color: colors.ink2, fontWeight: '500', letterSpacing: 0.4 }}>
+              {(setsDone ?? 0) === 1 && (setsTotal as number) === 1
+                ? t('workout.progress.setsLabel_one', { done: setsDone ?? 0, total: setsTotal as number })
+                : t('workout.progress.setsLabel_other', { done: setsDone ?? 0, total: setsTotal as number })}
+            </Text>
+            <Text testID="workout-progress-ex" className="uppercase" style={{ fontSize: 11, color: colors.ink2, fontWeight: '500', letterSpacing: 0.4 }}>
+              {(() => {
+                const done = exerciseCount ?? exIdx + 1;
+                const total = exerciseTotal ?? totalExercises;
+                return done === 1 && total === 1
+                  ? t('workout.progress.exercisesLabel_one', { done, total })
+                  : t('workout.progress.exercisesLabel_other', { done, total });
+              })()}
+            </Text>
+          </View>
+          <View style={{ height: 6, backgroundColor: colors.paper2, borderRadius: 999, overflow: 'hidden' }}>
+            <Animated.View
+              testID="workout-progress-fill"
+              style={[{ height: '100%', borderRadius: 999, backgroundColor: colors.brick }, fillStyle]}
+            />
+          </View>
+        </View>
+      )}
+
+      {menuOpen && (
+        <OverlayModal onRequestClose={closeMenu}>
+          <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+            <Pressable
+              testID="workout-menu-backdrop"
+              onPress={closeMenu}
+              style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
+            />
+            <Animated.View>
+              <View
+                testID="workout-menu-sheet"
+                accessibilityViewIsModal
+                accessibilityLabel={t('workout.timer.menuAriaLabel')}
+                style={{
+                  backgroundColor: colors.surface.sheet,
+                  borderTopLeftRadius: 22,
+                  borderTopRightRadius: 22,
+                  borderTopWidth: 1,
+                  borderColor: colors.line,
+                  paddingTop: 16,
+                  paddingHorizontal: 16,
+                  paddingBottom: 26,
+                }}
+              >
+                <View
+                  style={{
+                    alignSelf: 'center',
+                    width: 36,
+                    height: 4,
+                    borderRadius: 2,
+                    backgroundColor: colors.lineStrong,
+                    opacity: 0.45,
+                    marginBottom: 12,
+                  }}
+                />
+                <Text className="uppercase" style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.8, color: colors.ink3, marginBottom: 8, paddingHorizontal: 12 }}>
+                  {t('workout.timer.menuHeading')}
+                </Text>
+
+                <MenuRow
+                  testID="workout-menu-pain"
+                  icon={<AlertCircle size={20} color={colors.ink} />}
+                  title={t('workout.timer.actions.pain')}
+                  desc={t('workout.timer.actions.painDesc')}
+                  onPress={() => handleAction(onPain)}
+                />
+                <MenuRow
+                  testID="workout-menu-skip"
+                  icon={<SkipForward size={20} color={colors.ink} />}
+                  title={t('workout.timer.actions.skip')}
+                  desc={t('workout.timer.actions.skipDesc')}
+                  onPress={() => handleAction(onSkipExercise)}
+                />
+                <MenuRow
+                  testID="workout-menu-finish-early"
+                  icon={<Flag size={20} color={colors.ink} />}
+                  title={t('workout.timer.actions.finishEarly')}
+                  desc={t('workout.timer.actions.finishEarlyDesc')}
+                  onPress={() => handleAction(onFinishEarly)}
+                />
+                {onToggleSound && (
+                  <MenuRow
+                    testID="workout-menu-sound"
+                    icon={soundOn ? <Volume2 size={20} color={colors.ink} /> : <VolumeX size={20} color={colors.ink} />}
+                    title={soundOn ? t('workout.timer.actions.soundOn') : t('workout.timer.actions.soundOff')}
+                    desc={t('workout.timer.actions.soundDesc')}
+                    onPress={() => handleAction(onToggleSound)}
+                  />
+                )}
+                <MenuRow
+                  testID="workout-menu-cancel"
+                  icon={<XCircle size={20} color={colors.brickDark} />}
+                  title={t('workout.timer.actions.cancel')}
+                  desc={t('workout.timer.actions.cancelDesc')}
+                  onPress={() => handleAction(onCancelSession)}
+                  danger
+                />
+              </View>
+            </Animated.View>
+          </View>
+        </OverlayModal>
+      )}
+    </>
+  );
+}
+
+export const SessionTimer = memo(SessionTimerImpl);

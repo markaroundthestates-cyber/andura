@@ -9,11 +9,13 @@
 
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { LastSessionSummary } from '../stores/workoutStore';
+import { SESSIONS_HISTORY_MAX, TRAINING_START_KEY } from '../stores/workoutStore.logic';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useAerobicStore } from '../stores/aerobicStore';
 import { MS_PER_DAY } from '../../constants.js';
 import { now as clockNow } from '../../engine/clock.js';
-import { getComputedReadinessScore, getTodayReadiness } from '../../engine/readiness.js';
+import { getTodayReadiness } from '../../engine/readiness.js';
+import { readinessWithFuel } from './fuel';
 import { doneVolumeByGroupThisWeek } from '../../engine/schedule/intraWeekVolume.js';
 import { getWeekStartIso, primaryEmphasizedGroup } from '../../engine/schedule/scheduleAdapter.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -70,6 +72,9 @@ const EMOJI_TO_DIRECTION: Readonly<Record<string, string>> = {
 // hysteresis — the profileTier_lastChange_ts field hint). Set only when the
 // resolved tier actually moves; read on the next run to stop the tier yo-yoing.
 const PROFILE_TIER_TS_KEY = 'profileTier_lastChange_ts';
+// The tier that change moved to, written once with the stamp; the window holds it.
+// Device-local like the stamp (neither is in the firebase.js sync lists).
+const PROFILE_TIER_CHANGE_TIER_KEY = 'profileTier_lastChange_tier';
 
 /**
  * Audit HIGH — readiness score cu tinta nutritionala REALA per-user (mentenanta
@@ -81,7 +86,7 @@ const PROFILE_TIER_TS_KEY = 'profileTier_lastChange_ts';
 export function readinessScoreForUser(): number | null {
   const targetKcal = readUserMaintenanceTDEE();
   const targetProt = computeProteinTargetG(readUserWeightKg());
-  return getComputedReadinessScore(targetKcal, targetProt);
+  return readinessWithFuel(targetKcal, targetProt);
 }
 
 /**
@@ -110,7 +115,11 @@ const MESOCYCLE_WEEKS = 4;
 
 /**
  * Earliest session timestamp = training start anchor. undefined when no
- * sessions yet (a brand-new user has no training history). Pure.
+ * sessions yet (a brand-new user has no training history).
+ * dp_meso_anchor_cap_v1 — a full history (SESSIONS_HISTORY_MAX) has lost its head: its
+ * oldest session moves forward with every finish, so the week count stood still. There the
+ * anchor is the start kept when the cap first dropped a session (archiveOverflowSessions),
+ * or, on a device that pulled a full history, the end of onboarding (synced).
  */
 function trainingStartTs(
   sessions: ReadonlyArray<LastSessionSummary>,
@@ -119,6 +128,10 @@ function trainingStartTs(
   for (const s of sessions) {
     const ts = Number(s?.ts);
     if (Number.isFinite(ts) && ts < earliest) earliest = ts;
+  }
+  if (sessions.length >= SESSIONS_HISTORY_MAX && isEnabled('dp_meso_anchor_cap_v1')) {
+    const start = DB.get<number>(TRAINING_START_KEY) ?? useOnboardingStore.getState().completedAt;
+    if (typeof start === 'number' && start > 0 && start < earliest) earliest = start;
   }
   return Number.isFinite(earliest) ? earliest : undefined;
 }
@@ -190,7 +203,7 @@ export { estimateBfFraction } from './bodyComp';
  */
 function distinctLoggedExerciseNames(): string[] {
   const logs =
-    (DB.get('logs') as Array<{ ex?: string; w?: number }> | null) ?? [];
+    ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ ex?: string; w?: number }> | null) ?? [];
   const names = new Set<string>();
   for (const l of logs) {
     if (l && typeof l.ex === 'string' && l.ex && l.w) names.add(l.ex);
@@ -217,9 +230,12 @@ const SPECIALIZATION_RECENT_SESSIONS = 12;
  *     group or Specialization defers — both windows MUST be fed).
  * Pure (reads persisted DB only). Empty → {lifetime:[], recent:[]} → engine stays
  * at its conservative no-target baseline (NU a fabricated signal).
+ * Perf (2026-12-19, A13): the shared READ-ONLY parse (DB.getShared) — every reader
+ * downstream (specialization detector, deload telemetry, ACWR) only reads the rows;
+ * a private DB.get re-parsed the whole log on every compose (5x per Coach tab).
  */
 function loggedSetsForWeakness(): { lifetime: LogRow[]; recent: LogRow[] } {
-  const lifetime = (DB.get('logs') as LogRow[] | null) ?? [];
+  const lifetime = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as LogRow[] | null) ?? [];
   if (lifetime.length === 0) return { lifetime: [], recent: [] };
   const distinctSessions = [
     ...new Set(
@@ -249,7 +265,7 @@ function loggedSetsForWeakness(): { lifetime: LogRow[]; recent: LogRow[] } {
 export function readStrongPerformanceSignal(now: number): { strong: boolean } | null {
   if (!isEnabled('dp_energy_perf_aware_v1')) return null;
   try {
-    const logs = (DB.get('logs') as Array<{ ts?: number; rpe?: number }> | null) ?? [];
+    const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ ts?: number; rpe?: number }> | null) ?? [];
     const prs = (DB.get('pr-records') as Array<{ ts?: number }> | null) ?? [];
     return detectStrongPerformance(logs, prs, now);
   } catch {
@@ -584,6 +600,7 @@ export function buildUserStateForPipeline(): {
       sex: onboardingData.sex,
       sessionCount: sessionsHistory.length,
       lastChangeTs,
+      lastChangeTier: DB.get<string>(PROFILE_TIER_CHANGE_TIER_KEY) ?? null,
       now,
       exerciseNames: prNames,
       getLogsFor: (ex: string) => DP.getLogs(ex, 12),
@@ -591,7 +608,16 @@ export function buildUserStateForPipeline(): {
         DP.e1RMForSet(w, Number(reps), rpe, ex),
     });
     profileTier = res.tier;
-    if (res.changed && res.lastChangeTs !== null) DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
+    // `changed` is measured against the SEED, so it stays true on every run once the
+    // behavioral tier differs from the self-report — re-stamping "now" each plan.
+    // Only the stamp's presence gates the hysteresis, so write it once: the churn
+    // rewrote storage mid-compose and threw away every cached plan (A13 2026-12-18).
+    // The tier it moved to is kept with it: the window holds that tier, so this plan,
+    // its sibling days and every later surface agree.
+    if (res.changed && res.lastChangeTs !== null && lastChangeTs === null) {
+      DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
+      DB.set(PROFILE_TIER_CHANGE_TIER_KEY, res.tier);
+    }
   }
   // F1 T1 — Specialization weakness-detector inputs (lifetimeLogs + recentLogs).
   // Same persisted `logs` channel, native shape, passed through unchanged.
@@ -679,7 +705,10 @@ export function buildUserStateForPipeline(): {
   // in [weekStartMs, now]. Threaded into getDailyWorkout via userState.weekContext,
   // where it is prorated + capped into TODAY's budget (recovery still overrides).
   // Cold start (no sessions this week) → volumeDone {} → makeup no-op downstream.
-  const weekStartMs = new Date(getWeekStartIso(new Date(now))).getTime();
+  // dp_week_start_local_v1 — a date-only string parses as UTC midnight: the week opened at
+  // 02:00-03:00 on Monday in Romania and on Sunday evening in America.
+  const weekStartDay = getWeekStartIso(new Date(now));
+  const weekStartMs = new Date(isEnabled('dp_week_start_local_v1') ? `${weekStartDay}T00:00:00` : weekStartDay).getTime();
   const weekContext = {
     volumeDone: doneVolumeByGroupThisWeek(sessionsHistory, weekStartMs, now) as Record<
       string,

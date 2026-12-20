@@ -205,7 +205,17 @@ function syncEngineCalendar(state: ScheduleState): void {
   const DAY_KEYS = ['L', 'M', 'M2', 'J', 'V', 'S', 'D'] as const;
   const dayConfigs = state.days.map((kind, idx) => ({ day: DAY_KEYS[idx] ?? 'L', active: kind === 'training' }));
   void import('../../engine/schedule/scheduleAdapter.js')
-    .then((mod) => { (mod as { commitCalendarEdit?: (d: typeof dayConfigs) => unknown }).commitCalendarEdit?.(dayConfigs); })
+    .then((mod) => {
+      const m = mod as {
+        commitCalendarEdit?: (d: typeof dayConfigs) => unknown;
+        getCalendarOverride?: () => { selectedDays?: unknown } | null;
+      };
+      // Same days for this week = nothing to write. The commit carries a timestamp, so
+      // rewriting it on every launch moved the plan fingerprint (planCache): the saved
+      // Coach snapshot never matched and the plan was composed again.
+      if (JSON.stringify(m.getCalendarOverride?.()?.selectedDays) === JSON.stringify(dayConfigs)) return;
+      m.commitCalendarEdit?.(dayConfigs);
+    })
     .catch(() => { /* the next change retries */ });
 }
 syncEngineCalendar(useScheduleStore.getState());

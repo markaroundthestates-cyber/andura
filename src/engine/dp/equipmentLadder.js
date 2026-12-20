@@ -165,6 +165,49 @@ export function saveLearnedStep(engineName, step, n, loads) {
   if (typeof engineName !== 'string' || !engineName) return { ok: false, error: 'bad_key' };
   if (!(Number(step) > 0)) return { ok: false, error: 'bad_step' };
   const all = _getAll();
+  all[engineName] = _ladderRecord(step, n, loads);
+  const res = DB.set(EQUIPMENT_LADDER_KEY, all);
+  return res && res.ok === false ? res : { ok: true };
+}
+
+/**
+ * The per-session ladder learn (persistSessionLogs) over every exercise with ONE read
+ * and ONE write. The end state equals the per-exercise calls it replaces — the user
+ * ladder (saveUserLadder) when trusted, else the legacy modal step (saveLearnedStep),
+ * which never clobbers a user-ladder record: the same records on the same keys in the
+ * same order. Per exercise was one dp-equipment-ladder write plus its LWW stamp (33 +
+ * 33 per Save on the founder's account, Galaxy A13 2026-12-19).
+ * @param {Record<string, ReadonlyArray<number>>} loadsByEx logged loads per EN canonical name
+ * @param {{user: boolean, legacy: boolean}} on dp_user_ladder_v1 / dp_learned_ladder_v1
+ * @returns {{ok:boolean, error?:string}}
+ */
+export function saveLaddersFromLoads(loadsByEx, on) {
+  const all = _getAll();
+  let changed = false;
+  for (const [ex, loads] of Object.entries(loadsByEx)) {
+    if (!ex) continue;
+    const summary = on.user ? learnUserLadderFromLogs(loads) : null;
+    if (summary) {
+      all[ex] = _ladderRecord(summary.step, summary.nDistinct, loads);
+      changed = true;
+    } else if (on.legacy) {
+      const step = learnedStepFromLogs(loads);
+      if (step > 0) {
+        all[ex] = _ladderRecord(step, new Set(loads).size);
+        changed = true;
+      }
+    }
+  }
+  if (!changed) return { ok: true };
+  const res = DB.set(EQUIPMENT_LADDER_KEY, all);
+  return res && res.ok === false ? res : { ok: true };
+}
+
+/**
+ * One stored ladder record: {step,n} plus the observed range when `loads` is given.
+ * @param {number} step @param {number} n @param {ReadonlyArray<number>} [loads]
+ */
+function _ladderRecord(step, n, loads) {
   /** @type {{step:number, n:number, min?:number, max?:number, nDistinct?:number, modalGaps?:number}} */
   const rec = { step: Number(step), n: Number(n) || 0 };
   if (Array.isArray(loads)) {
@@ -183,9 +226,7 @@ export function saveLearnedStep(engineName, step, n, loads) {
       rec.modalGaps = modalGaps;
     }
   }
-  all[engineName] = rec;
-  const res = DB.set(EQUIPMENT_LADDER_KEY, all);
-  return res && res.ok === false ? res : { ok: true };
+  return rec;
 }
 
 /**

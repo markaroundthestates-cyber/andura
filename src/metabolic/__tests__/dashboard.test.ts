@@ -359,3 +359,26 @@ describe('token switch (Codex review 12-16)', () => {
     location.hash = '';
   });
 });
+
+describe('official reading from the app', () => {
+  it('on hold: says so with the last stable number, predicts nothing', () => {
+    const { weights, kcal } = synthFeed(70);
+    const r = readFeed({ v: 1, ts: TS, metabolic: { v: 1, weights, kcal, refDate: TODAY, today: { official: 1, status: 'Provizoriu', regime: 'TRANSITION', lastStableMaintenance: { value: 2310, asOfDate: '2026-12-11' } } } });
+    if (r.kind !== 'ok') throw new Error(r.kind);
+    const vm = buildDashboard(r.ts, r.m);
+    const root = document.createElement('div');
+    render(root, { kind: 'ok', vm });
+    expect(root.querySelector('[data-testid="hold"]')?.textContent).toContain('2,310 kcal, Dec 11');
+    expect(root.querySelector('[data-testid="maintenance"]')).toBeNull();
+    expect(root.textContent).toContain('Predictions resume when the estimate is stable again.');
+    expect(labPrediction(vm, 2000, 14)).toEqual({ b2: null, engine: null });
+  });
+
+  it('junk or an unknown status falls back to the page\'s own reading', () => {
+    const { weights, kcal } = synthFeed(70);
+    for (const today of [null, 7, { official: 1, status: 'toString' }, { status: 'Validat' }]) {
+      const r = readFeed({ v: 1, ts: TS, metabolic: { weights, kcal, today } });
+      expect(r.kind === 'ok' && r.m.official).toBe(undefined);
+    }
+  });
+});

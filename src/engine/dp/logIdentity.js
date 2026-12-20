@@ -13,6 +13,7 @@ import { resolveExerciseName } from '../exerciseLibrary.js';
 import { resolveCanonical } from '../exerciseAliases.js';
 import { gymEquivalentFor, activeGym } from './gymProfile.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { DB } from '../../db.js';
 
 // dp_same_lift_variants_v1 (founder 2026-10-10: "lat pulldown si wide grip lat
 // pulldown... sunt una si aceeasi") — library entries that are ONE lift (same machine,
@@ -39,16 +40,27 @@ function canonicalIdentity(ex) {
   // dp_read_memo_v1 — resolved thousands of times per plan (every stored row, every
   // transfer / deload scan), each re-reading the flags + the gym profile: kept per
   // name while the dev flags and the active gym's equivalences are the same.
-  if (!isEnabled('dp_read_memo_v1')) return resolveIdentity(ex);
-  const flags = ['dp_same_lift_variants_v1', 'dp_gym_exercise_equivalents_v1', 'dp_read_alias_fold_v1', 'dp_library_chains_v1']
-    .map((f) => (isEnabled(f) ? '1' : '0')).join('');
-  const eq = activeGym()?.equivalents ?? null;
-  if (flags !== _idFlags || eq !== _idEq) { _idFlags = flags; _idEq = eq; _idMemo = new Map(); }
+  // Perf (2026-12-19, A13): inside a DB read scope the flags and the gym profile are
+  // pinned reads (a DB.set moves DB.scopeGen), so they are checked once per snapshot.
+  const gen = DB.scopeGen ? DB.scopeGen() : 0;
+  if (gen === 0 || gen !== _idGen) {
+    _idGen = gen;
+    _idOn = isEnabled('dp_read_memo_v1');
+    if (_idOn) {
+      const flags = ['dp_same_lift_variants_v1', 'dp_gym_exercise_equivalents_v1', 'dp_read_alias_fold_v1', 'dp_library_chains_v1']
+        .map((f) => (isEnabled(f) ? '1' : '0')).join('');
+      const eq = activeGym()?.equivalents ?? null;
+      if (flags !== _idFlags || eq !== _idEq) { _idFlags = flags; _idEq = eq; _idMemo = new Map(); }
+    }
+  }
+  if (!_idOn) return resolveIdentity(ex);
   let c = _idMemo.get(ex);
   if (c === undefined) { c = resolveIdentity(ex); _idMemo.set(ex, c); }
   return c;
 }
 
+let _idGen = 0;
+let _idOn = false;
 let _idFlags = /** @type {string|null|undefined} */ (undefined);
 let _idEq = /** @type {unknown} */ (undefined);
 /** @type {Map<string, string|null>} */
@@ -181,10 +193,12 @@ let _memoIdGen = /** @type {Map<string, string|null>|null} */ (null);
 let _memoRows = [];
 /** @type {Map<string, Array<{ex?: string, w?: number, ts?: number}>>} */
 let _memoByEx = new Map();
+/** @type {Map<unknown, Array<{ex?: string, w?: number, ts?: number}>>|null|undefined} */
+let _memoGroups; // _memoRows grouped by stored name: undefined = not built yet, null = a null row
 
 /** @param {string} k @returns {string|null} */
 function _raw(k) {
-  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null; } catch { return null; }
+  try { return typeof localStorage !== 'undefined' ? (DB.readItem ? DB.readItem(k) : localStorage.getItem(k)) : null; } catch { return null; }
 }
 
 /**
@@ -200,8 +214,12 @@ function _refreshRows() {
   const flags = _raw('_devFlags');
   canonicalIdentity('Lat Pulldown'); // refreshes the identity memo generation
   if (raw !== _memoRaw || gyms !== _memoGyms || flags !== _memoFlags || _memoIdGen !== _idMemo) {
-    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags; _memoIdGen = _idMemo; _memoByEx = new Map();
+    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags; _memoIdGen = _idMemo; _memoByEx = new Map(); _memoGroups = undefined;
     try { const p = JSON.parse(raw || 'null'); _memoRows = Array.isArray(p) ? p : []; } catch { _memoRows = []; }
+  } else {
+    // Equal content, maybe a fresh copy (native storage copies on every read): keep the
+    // newest reference so the next check is a pointer compare, not a 0.2 MB scan.
+    _memoRaw = raw; _memoGyms = gyms; _memoFlags = flags;
   }
   return true;
 }
@@ -221,11 +239,50 @@ export function matchedLogs(ex) {
   let hit = _memoByEx.get(ex);
   if (!hit) {
     const matches = loggedRowMatcher(ex);
-    hit = _memoRows.filter((l) => matches(l) && Number.isFinite(l.w) && Number(l.w) > 0)
+    hit = _rowsMatching(matches).filter((l) => Number.isFinite(l.w) && Number(l.w) > 0)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
     _memoByEx.set(ex, hit);
   }
   return hit;
+}
+
+// Perf (2026-12-19, A13): each lift's first read scanned every stored row (~60 lifts x
+// ~1500 rows per cold plan). A row's match depends on its stored name alone, so the rows
+// are grouped by name once per stored log (each group in the log's order) and a lift
+// reads only its groups; several stored names for one lift (an alias, a gym equivalence)
+// — or a null row, which the scan throws on — take the ordered full filter as before.
+/** @param {(l: {ex?: string}) => boolean} matches */
+function _rowsMatching(matches) {
+  if (_memoGroups === undefined) {
+    _memoGroups = new Map();
+    for (const l of _memoRows) {
+      if (l == null) { _memoGroups = null; break; }
+      let g = _memoGroups.get(l.ex);
+      if (!g) { g = []; _memoGroups.set(l.ex, g); }
+      g.push(l);
+    }
+  }
+  if (_memoGroups === null) return _memoRows.filter(matches);
+  /** @type {Array<{ex?: string, w?: number, ts?: number}>|null} */
+  let hit = null;
+  for (const g of _memoGroups.values()) {
+    if (!matches(/** @type {{ex?: string}} */ (g[0]))) continue;
+    if (hit) return _memoRows.filter(matches);
+    hit = g;
+  }
+  return hit ?? [];
+}
+
+/**
+ * The first n rows matchedLogs holds for ex, WITHOUT the per-row copies DP.getLogs makes,
+ * for DP's read-only internal readers (return deload, capacity floors, training age, cap
+ * yield). Perf (2026-12-19, A13): ~20k row copies per cold plan. Callers must never mutate
+ * the rows nor hand them out. Null when the memo is off / nothing is stored (the caller
+ * then reads DP.getLogs). @param {string} ex @param {number} n
+ */
+export function readOnlyLogs(ex, n) {
+  const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null;
+  return memo ? memo.slice(0, n) : null;
 }
 
 let _namesKey = /** @type {string|null} */ (null);
@@ -251,6 +308,26 @@ export function loggedExerciseNames() {
     try { const p = JSON.parse(raw); rows = Array.isArray(p) ? p : []; } catch { rows = []; }
     for (const l of rows) { if (l && l.ex && l.w) names.add(canonicalLoggedName(l.ex)); }
     _names = [...names];
+  } else {
+    _namesKey = raw; // equal content: adopt the newest reference (see _refreshRows)
   }
   return [..._names];
+}
+
+/**
+ * Top load of each of the newest `n` sessions, from newest-first SET rows (one row per set:
+ * the first three rows are usually one session). Session id, else the date, keys a session;
+ * a row with neither stands alone.
+ * @param {ReadonlyArray<{w?: number, session?: number, date?: string, ts?: number}>} rows
+ * @param {number} n
+ * @returns {number[]}
+ */
+export function lastSessionTops(rows, n) {
+  const tops = new Map();
+  rows.forEach((r, i) => {
+    const key = r.session ?? r.date ?? r.ts ?? -1 - i;
+    if (tops.size === n && !tops.has(key)) return;
+    tops.set(key, Math.max(tops.get(key) ?? 0, r.w ?? 0));
+  });
+  return [...tops.values()];
 }

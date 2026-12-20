@@ -2,7 +2,7 @@
 // cu refresh ca sa nu arate date eronate"). The name resolution, the logged-names list
 // and the temperament view are memoized — and must follow every change at once.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { canonicalLoggedName, loggedExerciseNames, matchedLogs } from '../logIdentity.js';
+import { canonicalLoggedName, loggedExerciseNames, matchedLogs, loggedRowMatcher } from '../logIdentity.js';
 import { temperamentBias } from '../temperament.js';
 
 const gym = (equivalents) => localStorage.setItem('dp-gyms', JSON.stringify({
@@ -43,5 +43,35 @@ describe('read memo follows every change', () => {
   it('nothing stored locally → null, the caller reads through DB as before', () => {
     expect(loggedExerciseNames()).toBeNull();
     expect(matchedLogs('Lat Pulldown')).toBeNull();
+  });
+});
+
+describe('matchedLogs reads each lift from a per-name index (perf 2026-12-19)', () => {
+  beforeEach(() => localStorage.clear());
+  // Interleaved lifts, an alias pair (Chest Fly → Cable Fly), zero / missing loads, equal ts.
+  const log = [];
+  for (let i = 0; i < 40; i++) {
+    log.push({ ex: 'Lat Pulldown', w: 50 + (i % 3) * 5, reps: 8, ts: 1000 - i });
+    log.push({ ex: i % 2 ? 'Chest Fly' : 'Cable Fly', w: i % 7 ? 20 : 0, reps: 12, ts: 1000 - i });
+    log.push({ ex: 'Converging Chest Press', w: 60, reps: 8, ts: 1000 - (i % 5) });
+    log.push({ ex: 'Flat Chest Press Machine', reps: 8, w: i % 9 ? 70 : undefined, ts: 900 - i });
+  }
+  const scan = (ex) => log.filter((l) => loggedRowMatcher(ex)(l) && Number.isFinite(l.w) && Number(l.w) > 0)
+    .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+  it('answers exactly as the full scan, aliases and equal timestamps included', () => {
+    localStorage.setItem('logs', JSON.stringify(log));
+    for (const ex of ['Lat Pulldown', 'Cable Fly', 'Chest Fly', 'Converging Chest Press', 'Flat Chest Press Machine', 'Leg Press']) {
+      expect(matchedLogs(ex)).toEqual(scan(ex));
+    }
+  });
+
+  it('a new gym equivalence joins the other name\'s rows at once', () => {
+    localStorage.setItem('logs', JSON.stringify(log));
+    gym({});
+    const before = matchedLogs('Flat Chest Press Machine')?.length;
+    gym({ 'Converging Chest Press': 'Flat Chest Press Machine' });
+    expect(matchedLogs('Flat Chest Press Machine')).toEqual(scan('Flat Chest Press Machine'));
+    expect(matchedLogs('Flat Chest Press Machine')?.length).toBeGreaterThan(before ?? 0);
   });
 });

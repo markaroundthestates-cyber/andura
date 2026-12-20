@@ -47,6 +47,7 @@ import { DB } from '../../../../db.js';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../lib/coachVoice';
+import { sessionMuscles } from '../../../lib/sessionTitle';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 import { useCountUp } from '../../../hooks/useCountUp';
@@ -85,54 +86,6 @@ function parseMeta(meta: string | undefined): ParsedMeta {
 
 function formatKg(kg: number): string {
   return kg.toLocaleString('ro-RO').replace(/\./g, ' ').replace(/,/g, '.');
-}
-
-// §F-post-summary-03 muscle group derivation. Phase 3 keyword-match din
-// session title (e.g., "Push (piept si umeri)" → Piept + Umeri + Triceps).
-// Phase 5+ wires direct la lastSession.exercises muscleGroups engine field.
-// Returns ordered list cu primary (brick dot) first + secondary (ink-3 dot).
-interface MuscleGroup {
-  label: string;
-  primary: boolean;
-}
-
-// Muscle group derivation returns i18n keys (postSummary.muscles.*) so the
-// rendered label tracks the active locale; the data-muscle attribute keeps
-// the engine-friendly canonical key so tests / analytics aren't broken.
-function deriveMuscleGroups(title: string | undefined): MuscleGroup[] {
-  if (!title) return [];
-  const lower = title.toLowerCase();
-  // Mockup L1676-1679 reference set for Push session = Piept/Umeri/Triceps/Abs.
-  // Keyword inference per session type (Push/Pull/Legs/Full).
-  if (lower.includes('push') || lower.includes('piept')) {
-    return [
-      { label: 'chest', primary: true },
-      { label: 'shoulders', primary: true },
-      { label: 'triceps', primary: true },
-      { label: 'abs', primary: false },
-    ];
-  }
-  if (lower.includes('pull') || lower.includes('spate')) {
-    return [
-      { label: 'back', primary: true },
-      { label: 'biceps', primary: true },
-      { label: 'forearms', primary: false },
-    ];
-  }
-  if (lower.includes('legs') || lower.includes('picioare')) {
-    return [
-      { label: 'quads', primary: true },
-      { label: 'hamstrings', primary: true },
-      { label: 'glutes', primary: true },
-      { label: 'calves', primary: false },
-    ];
-  }
-  if (lower.includes('full') || lower.includes('total')) {
-    return [
-      { label: 'fullBody', primary: true },
-    ];
-  }
-  return [];
 }
 
 interface StatCellProps {
@@ -227,7 +180,7 @@ export function PostSummary(): JSX.Element {
     navigate(gotoPath('antrenor'));
   }
 
-  const muscleGroups = deriveMuscleGroups(lastSession?.title);
+  const muscleGroups = sessionMuscles(lastSession);
 
   return (
     <section

@@ -22,8 +22,20 @@
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first set.",
       "maintain": "You're cutting, so we maintain — no need to chase a record now.",
       "onTarget": "You're right in the sweet spot — we hold and build the base.",
-      "stagnantSet": "You've stalled here a few times, so I add a set instead of weight.",
-      "technique": "Easing down to work on form — one step back for two forward."
+      "technique": "Easing down to work on form — one step back for two forward.",
+      "increaseReps": "You handled it easily last time, so we keep the weight and go up in reps.",
+      "fillReps": "We keep the same weight until you get all the reps, then we go up.",
+      "hardSession": "Last session was hard, so today we hold the same weight.",
+      "settle": "We keep the same weight while you settle in after the last change.",
+      "plateau": "You've been at this weight a few times, so we keep it and aim for more reps.",
+      "returnDeload": "You're coming back after a break, so we start lower and build back up.",
+      "today": "Today's weight comes from your last sessions on this exercise and from what you already did today."
+    },
+    "load": {
+      "deload": "It's a deload week, so the weight is lighter on purpose.",
+      "pain": "You said something hurts, so I lowered the weight for the rest of the session.",
+      "easier": "You picked an easier day, so I lowered the plan's weight.",
+      "harder": "You picked a harder day, so I raised the plan's weight."
     },
     "reasonMetric": {
       "increase": "You held it easily last time, so I'm nudging the challenge up.",
@@ -33,7 +45,8 @@
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first hold.",
       "maintain": "You're cutting, so we maintain the target — no need to chase a record now.",
       "onTarget": "You're right in the sweet spot — we hold and build the base.",
-      "stagnantSet": "You've stalled here a few times, so I adjust the hold target.",
+      "plateau": "You've been at this level a few times, so we keep it until it feels easy.",
+      "returnDeload": "You're coming back after a break, so we start easier and build back up.",
       "technique": "Easing up today to work on the hold — one step back for two forward."
     }
   },
@@ -243,7 +256,7 @@
         "normal": "Normal",
         "tired": "Tired"
       },
-      "readinessTiredNote": "Take it easy today. We'll keep your nutrition a touch gentler."
+      "readinessTiredNote": "Take it easy today. A shorter class is still a class."
     }
   },
   "coachToday": {
@@ -322,7 +335,6 @@
     "title": "Deload week",
     "bodyScheduled": "After 3 weeks of building, this week is lighter on purpose: {lighter} and one more rep in reserve. Don't force the weights - this is how your joints and nervous system recover so you can grow again. It lasts one week, then you're back to your normal weights.",
     "bodyReactive": "Your last workouts show accumulated fatigue, so I'm keeping things lighter for a while: {lighter} and one more rep in reserve. Don't force the weights; once the fatigue clears, we go back to normal.",
-    "lighterPct": "~{pct}% lighter weights",
     "lighter": "lighter weights",
     "cta": "Got it"
   },
@@ -366,7 +378,9 @@
     "nextSet": "Next: {set}",
     "nextSetLoad": "{kg} × {reps}",
     "nextSetBodyweight": "{reps} reps",
-    "upNextWithSet": "Up next: {name} — {set}"
+    "upNextWithSet": "Up next: {name} — {set}",
+    "notifTitle": "Rest is over",
+    "notifBody": "Time for your next set."
   },
   "coachRest": {
     "ariaLabel": "Coach recommendation today — recovery",
@@ -629,9 +643,13 @@
       "budgetHonest": "You have {budget} min; today's session needs ~{n}. Andura doesn't pad it with extra volume.",
       "intensityBanner": {
         "ariaLabel": "Session intensity",
-        "plus": "Coach is bumping intensity +15%. Heavier by one dumbbell, 1 rep extra.",
-        "minus": "Coach is trimming intensity -20%. Lighter today, focus on form.",
-        "normal": "Normal session - baseline. Coach adjusts during the session if anything comes up."
+        "plus": "You're going harder today: the weights below are already raised.",
+        "minus": "You're going easier today: the weights below are already lowered. Focus on form.",
+        "minusSame": "The weights stay as planned today. Focus on form.",
+        "normal": "Normal session - baseline. Coach adjusts during the session if anything comes up.",
+        "deload": "Deload week: the weights below are already lowered on purpose.",
+        "energyHigh": "Good energy: you do the full session at the planned weights.",
+        "energyLow": "Low energy can mean a lower number of sets. The weights stay as planned. Want lighter weights? Pick Easier under \"Want something else today?\"."
       },
       "errorBanner": "Couldn't load today's session.",
       "emptyPlan": {
@@ -688,9 +706,9 @@
     "body": "Coach respects that. Today only — the plan resumes tomorrow.",
     "options": {
       "easierLabel": "Easier",
-      "easierDescription": "Intensity reduced -20%",
+      "easierDescription": "Lighter weights today",
       "harderLabel": "Harder",
-      "harderDescription": "Intensity raised +15%",
+      "harderDescription": "Heavier weights today",
       "differentMuscleLabel": "Different group",
       "differentMuscleDescription": "Change today's target"
     },
@@ -701,7 +719,14 @@
   "energyCheck": {
     "subHeaderTitle": "How do you feel?",
     "title": "How do you feel today?",
-    "subtitle": "The coach adjusts intensity based on your energy.",
+    "subtitle": "The coach takes your energy into account for today's session.",
+    "fuel": {
+      "prefix": "Already counted: ",
+      "food": "{kcal} kcal yesterday",
+      "foodLow": "{kcal} kcal yesterday, below your usual",
+      "foodHigh": "{kcal} kcal yesterday, above your usual",
+      "scale": "scale {kg} kg per week"
+    },
     "timeBudget": {
       "label": "How much time today?",
       "minutes": "{n} min",
@@ -709,15 +734,15 @@
     },
     "levels": {
       "excellent": "Excellent",
-      "excellentHint": "Coach bumps intensity +15%",
+      "excellentHint": "Full session, at the planned weights",
       "good": "Good",
       "goodHint": "Solid energy, full session",
       "normal": "Normal",
       "normalHint": "Standard session, baseline",
       "weak": "Drained",
-      "weakHint": "Coach trims volume a bit",
+      "weakHint": "Fewer sets where possible",
       "tired": "Exhausted",
-      "tiredHint": "Coach cuts the session right away"
+      "tiredHint": "You may get fewer sets today"
     },
     "options": {
       "low": "Low",
@@ -769,7 +794,7 @@
     "submitCta": "Save",
     "kicker": "One question",
     "heading": "How was your session?",
-    "intro": "Your answer calibrates tomorrow's session. Just one question.",
+    "intro": "If it was hard, we climb slower next session. Just one question.",
     "footer": "Your answer is the only input we can't infer on our own. Thank you.",
     "ratings": {
       "easyLabel": "Easy",
@@ -834,8 +859,7 @@
       "quads": "Quads",
       "hamstrings": "Hamstrings",
       "glutes": "Glutes",
-      "calves": "Calves",
-      "fullBody": "Full body compound"
+      "calves": "Calves"
     },
     "mariusDetail": {
       "heading": "Marius detail",
@@ -845,8 +869,8 @@
       "oneRMLabel": "1RM {exercise} est."
     },
     "streakLine": "— keep the rhythm!",
-    "streakLabel_one": "{n} day in a row",
-    "streakLabel_other": "{n} days in a row",
+    "streakLabel_one": "{n} workout",
+    "streakLabel_other": "{n} workouts in a row",
     "finishCta": "Done",
     "nof1": {
       "line": "You respond better to {respondsTo} on {exercise} — noted.",
@@ -892,6 +916,31 @@
       "todayLabel": "Fatigue today",
       "emptyHint": "Not enough sessions yet. The estimate appears after 2+ sessions."
     },
+    "metabolic": {
+      "title": "Metabolism",
+      "row": "What keeps my weight steady",
+      "loading": "Reading your logs...",
+      "needTitle": "Not enough data yet",
+      "needBody": "Your first estimate needs a bit more logging.",
+      "needFood": "Days of logged food left",
+      "needWeighIns": "Weigh-ins left",
+      "thinBody": "The last four weeks are too thin for an estimate. Weigh in at least once a week and log food on most days.",
+      "pausedTitle": "Estimate on hold",
+      "pausedBody": "No food logged for over two weeks. The estimate returns after two weeks of logging.",
+      "adjustingTitle": "Your body is adjusting",
+      "adjustingBody": "Water shifts hide the real picture right now.",
+      "adjustingLast": "Last stable estimate: {kcal} kcal, {date}.",
+      "estimateTitle": "About {kcal} kcal a day keeps your weight steady",
+      "range": "Likely between {lo} and {hi}.",
+      "rangeUnknown": "We can't tell the range yet.",
+      "basis": "From the last four weeks. Weigh-ins: {weighIns}. Days of logged food: {foodDays}.",
+      "unit": "Counted the way you log food, so it can differ from your daily target. An estimate, not a goal.",
+      "held": "The weigh-in from {date} looks off, so it waits until another one confirms it. It stays in your log.",
+      "sureTitle": "How sure is this?",
+      "sureBody": "It compares what you logged with how your weight moved over the last four weeks. Water, salt and forgotten snacks all blur it, and that is why you see a range.",
+      "testing": "A newer method is being tested in the background: {done} of {needed} checks done. Each takes two weeks, and it changes nothing here until it proves better.",
+      "changed": "Something changed? Tell the app"
+    },
     "tdee": {
       "label": "Daily energy",
       "value": "{kcal} kcal/day",
@@ -915,7 +964,7 @@
       "scaleSurplus": "From the scale: ~{kcal} kcal/day surplus over the last {weeks} weeks.",
       "scaleStable": "From the scale: stable weight over the last {weeks} weeks.",
       "logCta": "Tap to log what you ate today. If you don't, the coach assumes you hit the target and adjusts from your weight trend.",
-      "aerobicInfo": "Today's training: {kcal} kcal burned — you're that much closer to your goal.",
+      "aerobicInfo": "Cardio today: ~{kcal} kcal burned. Your food target stays the same.",
       "safetyFloorNote": "Target limited to the safe minimum — we won't recommend below this. At this rate your goal may not be fully reached by the deadline.",
       "safetyCapNote": "Limited for safety — a sustainable pace.",
       "sources": {
@@ -943,7 +992,9 @@
       "deltaSince": "{delta} kg since last week",
       "noEntries": "No weight logged yet.",
       "trendTitle": "Weight & BF trend",
-      "trendAriaLabel": "Weight and body fat trend over time"
+      "trendAriaLabel": "Weight and body fat trend over time",
+      "snapshotEmpty": "No recent weight entries yet.",
+      "snapshotHint": "Log your weight regularly to see the weekly trend."
     },
     "logWeightToday": "Log weight today",
     "lastWeighIn": "Last weigh-in",
@@ -988,7 +1039,8 @@
       "saveCta": "Save",
       "cancelCta": "Cancel",
       "kgError": "Kg between 30 and 250.",
-      "dateError": "Date required."
+      "dateError": "Date required.",
+      "dateInvalid": "Use YYYY-MM-DD, today or earlier."
     },
     "weightTimeline": {
       "title": "Weight",
@@ -1036,6 +1088,18 @@
       "weightSuffix": "{kg} kg",
       "projectedBfSuffix": "(~{pct}% body fat)",
       "disclaimer": "Estimate at the current pace, not a promise."
+    },
+    "liftTrend": {
+      "title": "Strength — last 8 weeks",
+      "summary": "{up} up · {holding} holding · {down} down",
+      "up": "Up {pct}%",
+      "holding": "Holding",
+      "holdingCut": "Holding, a win on a cut",
+      "down": "Down {pct}%",
+      "downCut": "Down {pct}%, normal on a cut",
+      "line": "{fromKg} kg × {fromReps} → {toKg} kg × {toReps}",
+      "since": "Best {weeks} wk ago",
+      "note": "Compares your sets, reps included. A lift shows up after 4 sessions."
     },
     "goalForecast": {
       "etaLine": "At this pace: {kg} kg by ~{date}.",
@@ -1156,7 +1220,7 @@
       "hard": "Hard"
     },
     "landing": {
-      "statDaysStreak": "Day streak",
+      "statDaysStreak": "Workouts in a row",
       "statTotalSessions": "Total sessions",
       "statRecords": "Records",
       "recordsHeading": "Records ({n})",
@@ -1285,7 +1349,7 @@
   },
   "patterns": {
     "stagnation": "Stagnation on {exercise}",
-    "stagnationWeeks": "Stagnation for {weeks} weeks. Coach is adjusting the intensity.",
+    "stagnationWeeks": "Strength hasn't gone up for {weeks} weeks on at least one exercise.",
     "stagnationCutHold": "Strength held for {weeks} weeks in a deficit — on a cut that's progress, not stagnation.",
     "stagnationCutDown": "{lift}: down ~{pct}% over {weeks} weeks in a deficit — expected at this pace. Your targets now follow what you actually lift."
   },
@@ -1312,8 +1376,9 @@
   "reactivate": {
     "title": "Welcome back",
     "body": "We haven't talked in {days} days. No pressure - we'll ease back in with an adjusted session.",
-    "startCta": "Start light",
-    "dismissCta": "Later"
+    "startCta": "Back to training",
+    "dismissCta": "Later",
+    "bodyShort": "We haven't talked in {days} days. No pressure - we pick up where you left off."
   },
   "resumeSession": {
     "title": "Resume session",
@@ -1402,6 +1467,8 @@
         "futureSuffix": ", upcoming date"
       },
       "legend": {
+        "gym": "Gym",
+        "recovery": "Recovery",
         "aerobic": "Aerobic",
         "hard": "Hard",
         "normal": "Normal",
@@ -1576,7 +1643,7 @@
   },
   "energyCause": {
     "subHeaderTitle": "What's hardest today?",
-    "body": "Pick one. The coach uses your answer to adapt the session.",
+    "body": "Pick one or skip. Your answer doesn't change today's session.",
     "skipCta": "Skip",
     "causes": {
       "sleep": "Slept little",
@@ -1618,7 +1685,7 @@
     "steps": {
       "energy": {
         "title": "Tell Andura how you feel",
-        "body": "Tap here before training. It tunes today's weights to your energy."
+        "body": "Tap here before training. The coach takes your energy into account for today's session."
       },
       "start": {
         "title": "Ready? Start the session",
@@ -1700,6 +1767,11 @@
     "appearance": {
       "heading": "Appearance",
       "accentLabel": "Accent color",
+      "skinLabel": "Character theme",
+      "skinNone": "Andura",
+      "skinFull": "Full effects",
+      "skinLite": "Lite",
+      "skinNote": "Character themes are always dark. Your accent and mode come back with Andura.",
       "accentVolt": "Volt",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",
@@ -1786,7 +1858,7 @@
       "advanced": {
         "heading": "Advanced",
         "resetCoach": "Reset coach",
-        "resetCoachDesc": "Restart AI learning from scratch",
+        "resetCoachDesc": "Forgets noticed patterns, keeps your workouts",
         "redoOnboarding": "Redo onboarding",
         "redoOnboardingDesc": "Re-run the initial setup",
         "schimbaFaza": "Switch phase manually",
@@ -1825,7 +1897,15 @@
         "metabolicEventKind_intake_step": "Calorie step",
         "metabolicEventKind_medication_change": "Medication change",
         "metabolicEventKind_illness": "Illness",
-        "metabolicEventKind_travel_deload": "Deload / travel"
+        "metabolicEventKind_travel_deload": "Deload / travel",
+        "healthConnect": "Health Connect",
+        "healthConnectDesc": "Sync weight & calories directly on Android",
+        "healthConnectSyncing": "Syncing weight & calories...",
+        "healthConnectAdded": "Health Connect: +{kg} kg, +{kcal} kcal",
+        "healthConnectUpToDate": "Health Connect: up to date",
+        "healthConnectDenied": "Health Connect permissions not granted",
+        "healthConnectUnavailable": "Health Connect is not available on this device",
+        "healthConnectFailed": "Health Connect sync failed"
       }
     },
     "profile": {
@@ -1929,16 +2009,18 @@
       "quietHoursRange": "22:00 — 07:00",
       "events": {
         "sessionReminderTitle": "Session reminder",
-        "sessionReminderDesc": "30 min before your training window",
+        "sessionReminderDesc": "At the time you pick",
         "restTimerTitle": "Rest between sets",
         "restTimerDesc": "Short beep when it ends",
         "sessionMissedTitle": "Missed session",
-        "sessionMissedDesc": "Asks how you're doing",
+        "sessionMissedDesc": "90 minutes after the time you pick, if nothing is logged",
         "dailyCoachTitle": "Daily message from the coach",
         "dailyCoachDesc": "07:30 - short text",
         "weeklySummaryTitle": "Weekly summary",
         "weeklySummaryDesc": "Sunday evening"
-      }
+      },
+      "permissionDeniedApp": "Andura notifications are turned off in your phone settings. Turn them on there.",
+      "permissionUnsupportedApp": "This phone can't receive notifications from Andura."
     },
     "privacy": {
       "title": "Privacy",
@@ -2023,7 +2105,7 @@
       "title": "Download your data",
       "body": "Get a JSON file with everything you've logged.",
       "exportCta": "Download (JSON)",
-      "intro": "Take all your Andura data in a single JSON file you can store locally or move to another device. Includes profile + workouts + aerobic classes + nutrition + settings + calendar.",
+      "intro": "Take all your Andura data in a single JSON file you can keep. On another phone your data comes from your account, not from this file. Includes profile + workouts + aerobic classes + nutrition + settings + calendar.",
       "contentHeading": "What's included",
       "contentItems": [
         "Profile and Big 6 (age, sex, goal, frequency, experience, weight)",
@@ -2159,12 +2241,12 @@
       "deleteCta": "Delete account",
       "warningBanner": "The actions below affect your account. Read the confirmation page carefully before running them.",
       "logoutRowTitle": "Sign out",
-      "logoutRowSub": "Your data stays on the phone.",
+      "logoutRowSub": "Data is cleared from the phone. It stays in your account, if you have one.",
       "resetRowTitle": "Reset all data",
-      "resetRowSub": "Erase everything on this phone. Account kept.",
+      "resetRowSub": "Erases everything: phone and account copy. The account stays.",
       "deleteRowTitle": "Delete account",
-      "deleteRowSub": "Account + data deleted permanently, immediately.",
-      "gdprFooter": "GDPR Art. 17: on \"Delete account,\" local data + the Firebase RTDB backup are erased automatically (best-effort, server propagation <5 min)."
+      "deleteRowSub": "Phone cleared right away, account after 30 days.",
+      "gdprFooter": "GDPR Art. 17: on \"Delete account,\" the data on your phone is erased right away and the copy in your account for good after 30 days. Until then you can recover it."
     },
     "confirms": {
       "logoutTitle": "Log out?",
@@ -2208,7 +2290,9 @@
       "cancelCta": "Cancel",
       "savingCta": "Saving to your account...",
       "unsynced": "Your latest workouts haven't reached your account yet (no connection). If you sign out now, they're lost. Connect to the internet and try again.",
-      "acceptAnywayCta": "Sign out anyway"
+      "acceptAnywayCta": "Sign out anyway",
+      "noAccount1": "You don't have an account: your workouts and records are only on this phone.",
+      "noAccount2": "If you leave now, they are erased for good. To keep them, download them first from Account > Download data."
     },
     "deleteAccount": {
       "title": "Delete account",
@@ -2230,7 +2314,7 @@
     "resetData": {
       "title": "Reset data",
       "heading": "Reset all data?",
-      "body1": "All workouts, ratings, and local measurements will be erased.",
+      "body1": "All workouts, ratings, and measurements will be erased, from this phone and from your account.",
       "body2": "Your account stays active. This action cannot be undone.",
       "acceptCta": "Reset data",
       "cancelCta": "Cancel",
@@ -2240,14 +2324,14 @@
       "title": "Redo onboarding",
       "heading": "Heads up",
       "body1": "You'll redo the initial setup - goals, experience level, availability.",
-      "body2": "Your current profile is kept, but old answers will be overwritten. Reversible if you finish onboarding again.",
+      "body2": "Your current profile is cleared and you fill it in again. Your workouts stay.",
       "acceptCta": "Confirm",
       "cancelCta": "Cancel"
     },
     "resetCoach": {
       "title": "Reset coach",
       "heading": "Heads up",
-      "body1": "This will erase the AI progress learned about you and restart the coach from scratch.",
+      "body1": "The coach forgets the patterns it noticed and today's state. Recommended weights stay: they come from your workouts.",
       "body2": "Your training data stays intact. Irreversible.",
       "acceptCta": "Confirm",
       "cancelCta": "Cancel"
@@ -2449,6 +2533,9 @@
     "sendCtaSignup": "Create account",
     "sendingLabel": "Sending…",
     "googleCta": "Continue with Google",
+    "googleLoginSubtitle": "Sign in with your Google account. No password.",
+    "googleSignupSubtitle": "Create your account with Google. No password.",
+    "googleSigningIn": "Signing in…",
     "dividerOr": "or",
     "mockLoginCta": "Mock login (dev only)",
     "toSignupCta": "No account? Create one",
@@ -2706,7 +2793,10 @@
     "offline": "You're offline — data is saved locally. Sync resumes when reconnected."
   },
   "swUpdate": {
-    "updating": "Updating..."
+    "updating": "Updating...",
+    "upToDate": "You have the latest version.",
+    "deferred": "Update downloaded. It applies after your session.",
+    "checkFailed": "Could not check for updates. Check your connection."
   },
   "toast": {
     "dismissAria": "Close notification"
@@ -2875,6 +2965,8 @@
       "matrix_cable": "Fine cable (triceps / fly / biceps)",
       "machine_plates": "Plate-loaded machines (press / row)",
       "pec_deck": "Pec deck / rear delt",
+      "leg_extension": "Leg extension",
+      "leg_curl": "Leg curl",
       "leg_machine": "Leg extension / leg curl"
     }
   },
@@ -2964,5 +3056,15 @@
       "joinCta": "Train with {name}",
       "skipCta": "Not today"
     }
+  },
+  "athleteWidget": {
+    "feed": "Athlete feed",
+    "rest": "Rest day",
+    "restSub": "Recovery",
+    "done": "Done",
+    "active": "In session",
+    "remaining": "{n} kcal remaining",
+    "over": "{n} kcal over",
+    "overShort": "over"
   }
 }

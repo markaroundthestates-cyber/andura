@@ -1,0 +1,71 @@
+// ══ SET RATING BUTTONS (RN port) — "how did it feel?" card ════════════════
+// RN twin of src/react/components/Workout/SetRatingButtons.tsx.
+
+import { View, Text } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { PulseCard } from '../pulse/PulseCard';
+import { Kicker } from '../pulse/Kicker';
+import { PressScale } from '../Press';
+import { useReducedMotion } from '../../lib/useReducedMotion';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme, themeInk } from '../../lib/theme';
+import { t } from '../../../src/i18n/index.js';
+
+type SetRating = 'usor' | 'potrivit' | 'greu';
+
+interface SetRatingButtonsProps {
+  onRate: (rating: SetRating) => void;
+}
+
+interface RatingMeta {
+  rating: SetRating;
+  accent: 'volt' | 'aqua' | 'ember';
+  labelKey: string;
+}
+
+const RATING_META: readonly RatingMeta[] = [
+  { rating: 'usor', accent: 'volt', labelKey: 'setRating.options.usor' },
+  { rating: 'potrivit', accent: 'aqua', labelKey: 'setRating.options.potrivit' },
+  { rating: 'greu', accent: 'ember', labelKey: 'setRating.options.greu' },
+];
+
+export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.Element {
+  const { colors, isDark } = useTheme();
+  const reduced = useReducedMotion();
+  return (
+    <Animated.View entering={reduced ? undefined : FadeIn.duration(220)}>
+      <PulseCard testID="setrating-feel-card" style={{ padding: 14, marginBottom: 4 }}>
+        <View style={{ alignItems: 'center', marginBottom: 10 }}>
+          <Kicker>{t('setRating.prompt')}</Kicker>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {RATING_META.map((opt) => (
+            <PressScale
+              key={opt.rating}
+              testID={`setrating-${opt.rating}`}
+              accessibilityRole="button"
+              accessibilityLabel={t(opt.labelKey)}
+              onPress={() => onRate(opt.rating)}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                gap: 5,
+                paddingVertical: 13,
+                minHeight: 44,
+                borderRadius: 15,
+                backgroundColor: isDark ? withAlpha(colors.accent[opt.accent], 0.10) : colors.paper,
+                borderWidth: 1,
+                borderColor: withAlpha(colors.accent[opt.accent], 0.35),
+              }}
+            >
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent[opt.accent] }} />
+              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: themeInk(colors, opt.accent) }}>
+                {t(opt.labelKey)}
+              </Text>
+            </PressScale>
+          ))}
+        </View>
+      </PulseCard>
+    </Animated.View>
+  );
+}

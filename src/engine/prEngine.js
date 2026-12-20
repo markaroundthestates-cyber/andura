@@ -96,6 +96,30 @@ export function detectPR(exercise, set, history) {
 }
 
 /**
+ * A record whose own set was corrected afterwards: the log still has that set (same lift,
+ * same ts) but no row carries the record's kg x reps. Returns the predicate, so the logs
+ * are indexed once. A record with no log row left (pruned window) is never contradicted.
+ *
+ * @param {ReadonlyArray<{ ex?: string, ts?: number, w?: number, reps?: number|string }>} logs
+ * @returns {(record: { ex: string, ts: number, kg: number, reps: number }) => boolean}
+ */
+export function recordContradictedBy(logs) {
+  /** @type {Map<string, Array<{ w: number, reps: number }>>} */
+  const bySet = new Map();
+  for (const l of Array.isArray(logs) ? logs : []) {
+    if (!l || !l.ex || !Number.isFinite(l.ts)) continue;
+    const key = `${l.ts}|${l.ex}`;
+    const row = { w: Number(l.w), reps: parseInt(String(l.reps), 10) || 1 };
+    const rows = bySet.get(key);
+    if (rows) rows.push(row); else bySet.set(key, [row]);
+  }
+  return (record) => {
+    const rows = bySet.get(`${record.ts}|${record.ex}`);
+    return !!rows && !rows.some((x) => x.w === Number(record.kg) && x.reps === (Number(record.reps) || 1));
+  };
+}
+
+/**
  * Bugatti-tone message text for a PR detection. Used by the badge UI.
  * Wording is factual, no emoji, no exclamation marks.
  *

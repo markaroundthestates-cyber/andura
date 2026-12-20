@@ -24,9 +24,15 @@ export const USER_DATA_KEYS = [
   'wv2-equipment-missing-exercises',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
+  // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
+  // the tier it moved to (device-local hysteresis). A start-over must not inherit them:
+  // the new account's first sessions would sit on the previous life's tier.
+  'profileTier_lastChange_ts', 'profileTier_lastChange_tier',
   // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day
   // (synced last-write-wins, firebase.js LWW_SYNC_KEYS).
   'meso-deload-pull',
+  // dp_meso_anchor_cap_v1 — the first session's ts once the history cap dropped it.
+  'training-start-ts',
   // dp_energy_scale_v1 — the effective phase last seen + since when (scale settle window).
   'energy-phase-seen',
   // training-friends local cache (friends, unsent outbox, sent marks, own display name,
@@ -75,7 +81,7 @@ export const DYNAMIC_KEY_PREFIXES = [
 // local Tier-0 data belongs to; it must survive a reset so the SAME user is not
 // needlessly re-wiped on their next login, while a DIFFERENT uid still triggers
 // the account-switch wipe (see util/dataReset.js enforceDataOwner).
-export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid'];
+export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid', 'andura-skin'];
 
 // Coach Decision Log + derived behavioral state (ADR 011, 013, 014).
 // Semantic: derived behavioral history, not raw input.

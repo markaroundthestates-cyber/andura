@@ -62,7 +62,9 @@ export type GotoScreen =
   // PARITY-CONFIRM-MODALS Wave 2f — program change drill-down (PAR-003)
   | 'program-change-confirm'
   // PARITY-MISSING-SCREENS Wave 2e — NEW screens (PAR-001/004)
-  | 'pr-wall' | 'weight-timeline';
+  | 'pr-wall' | 'weight-timeline'
+  // Maintenance estimate (APK only, flag metabolic_screen_v1)
+  | 'metabolic';
 
 /**
  * Map mockup screen name la React Router path.
@@ -111,6 +113,7 @@ export function gotoPath(screen: GotoScreen): string {
 
   // PARITY-MISSING-SCREENS Wave 2e — Progres + Istoric standalone sub-screens
   if (screen === 'weight-timeline') return '/app/progres/weight-timeline';
+  if (screen === 'metabolic') return '/app/progres/metabolic';
   if (screen === 'pr-wall') return '/app/istoric/pr-wall';
 
   // Exercise Library — Cont › General drill-down (CORE_AUTO by muscle group).

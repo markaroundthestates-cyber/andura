@@ -90,6 +90,9 @@ export async function livePullNow(reason: string): Promise<void> {
   try {
     await syncFromFirebase();
     await hydrateStoresFromCloud();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('andura:synced'));
+    }
     // sync_push_retry_v1 — then send what this device wrote but never landed (a
     // session finished on a dead signal stayed local for over an hour).
     if (isEnabled('sync_push_retry_v1')) {
@@ -155,7 +158,9 @@ export function startLiveSync(): () => void {
   if (typeof window === 'undefined') return () => {};
   if (!isEnabled('live_sync_poll_v1')) return () => {};
   _started = true;
-  document.addEventListener('visibilitychange', _onVisibilityChange);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', _onVisibilityChange);
+  }
   window.addEventListener('online', _onOnline);
   window.addEventListener('focus', _onFocus);
   window.addEventListener('pageshow', _onPageShow);
@@ -172,7 +177,9 @@ export function startLiveSync(): () => void {
 /** Tear down all live-sync listeners + the interval timer. */
 export function stopLiveSync(): void {
   if (typeof window !== 'undefined') {
-    document.removeEventListener('visibilitychange', _onVisibilityChange);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', _onVisibilityChange);
+    }
     window.removeEventListener('online', _onOnline);
     window.removeEventListener('focus', _onFocus);
     window.removeEventListener('pageshow', _onPageShow);

@@ -5,6 +5,7 @@ import { buildEngineContext } from '../../../coach/orchestrator/contextBuilder.j
 import { runPipeline } from '../../../coach/orchestrator/index.js';
 import { logger } from '../../../util/logger.js';
 import { captureException } from '../../../util/sentry.js';
+import { DB } from '../../../db.js';
 import {
   periodizationAdapter,
   goalAdaptationAdapter,
@@ -199,6 +200,22 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     return null;
   }
 
+  // Everything after the pipeline is synchronous: run it in one storage read scope
+  // (each stored key fetched once instead of thousands of times on native).
+  const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse };
+  return DB.readScope
+    ? DB.readScope(() => planFromPipeline(userState, options, results, pre))
+    : planFromPipeline(userState, options, results, pre);
+}
+
+/**
+ * The synchronous remainder of getDailyWorkout once the engine pipeline resolved.
+ * @param {any} userState
+ * @param {any} options
+ * @param {any} results
+ * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, availableCoarse: any}} pre
+ */
+function planFromPipeline(userState, options, results, { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse }) {
   if (!Array.isArray(results) || results.length === 0) return null;
 
   // Hard halt detection — first hard error short-circuits pipeline downstream
@@ -315,6 +332,11 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   ) {
     return null;
   }
+  // The recovery rows of the logged sessions. Every reader below (carryover, week tail,
+  // done-early swap, extra day, alternative group, recovery cut, imbalances, ...) reads
+  // these same rows and none mutates them: flattened once per plan (perf 2026-12-19,
+  // was up to six times).
+  const recoveryLogs = flattenSessionsToRecoveryLogs(userState?.recentSessions);
   // CROSS-WEEK CARRYOVER BALANCE (dp_carryover_balance_v1, 2026-06-15) — a region
   // SCHEDULED last microcycle that got ZERO real working sets (the user skipped the
   // end of the week, so e.g. v-taper's single LAST lower day was missed) is
@@ -330,7 +352,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // rows) → owed [] → every consumer is byte-identical to today.
   const owedClusters = isEnabled('dp_carryover_balance_v1')
     ? detectOwedClusters({
-      recoveryLogs: flattenSessionsToRecoveryLogs(userState?.recentSessions),
+      recoveryLogs,
       activeWeek,
       focusPreset,
       splitRebalance,
@@ -342,14 +364,14 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // 4-day week; a Sunday push before a Monday push). Threaded to every consumer that
   // re-derives the day→cluster map, like owedClusters, so the whole week agrees.
   const weekTail = isEnabled('dp_week_tail_spacing_v1')
-    ? detectWeekTail({ recoveryLogs: flattenSessionsToRecoveryLogs(userState?.recentSessions), nowMs: date.getTime() })
+    ? detectWeekTail({ recoveryLogs, nowMs: date.getTime() })
     : null;
   // dp_week_done_early_swap_v1 — a past day of THIS week already trained today's
   // cluster (off-app / rogue) while its own cluster went untrained → today takes the
   // skipped cluster, planned as that day (makeup spread below uses fromDay).
   const doneEarly = isEnabled('dp_week_done_early_swap_v1')
     ? detectDoneEarlySwap({
-      recoveryLogs: flattenSessionsToRecoveryLogs(userState?.recentSessions),
+      recoveryLogs,
       activeWeek,
       todayIdx: dayIdx,
       focusPreset,
@@ -368,7 +390,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     ? pickExtraDayCluster({
       activeWeek,
       dayIdx,
-      recoveryState: getRecoveryByGroup(flattenSessionsToRecoveryLogs(userState?.recentSessions), undefined, date.getTime()),
+      recoveryState: getRecoveryByGroup(recoveryLogs, undefined, date.getTime()),
       focusPreset,
       splitRebalance,
       owedClusters,
@@ -384,9 +406,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // the later resistanceState (Coach Voice attribution) recomputes them under the
   // SAME clock, so the values agree. No override requested → effectiveCluster IS
   // the scheduledCluster (zero change).
-  const overrideRecoveryLogs = wantDifferentMuscle
-    ? flattenSessionsToRecoveryLogs(userState?.recentSessions)
-    : [];
+  const overrideRecoveryLogs = wantDifferentMuscle ? recoveryLogs : [];
   const overrideRecoveryState =
     wantDifferentMuscle && overrideRecoveryLogs.length > 0
       ? getRecoveryByGroup(overrideRecoveryLogs, undefined, date.getTime())
@@ -528,10 +548,23 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // (recovered→partial ×0.80), never deepens an already-stressed one — so a hard
   // spin class (legs) makes today's leg budget lighter. No aerobic → identical.
   const baseVolumeTargetsRaw = blueprints.periodization?.volume_target_pct ?? null;
-  const recoveryLogs = flattenSessionsToRecoveryLogs(userState?.recentSessions);
   const aerobicSessions = Array.isArray(userState?.aerobicSessions)
     ? userState.aerobicSessions
     : undefined;
+  // The dose-scaled resistance recovery state at this plan's clock. The weekly allocation,
+  // the recovery cut and the Coach Voice attribution below all read it from the same
+  // inputs: computed once (perf 2026-12-19, was three times per day), and each reader
+  // gets its own copy of the flat group → state map.
+  /** @type {Record<string, 'recovered'|'partial'|'fatigued'>|null} */
+  let doseRecoveryMemo = null;
+  const doseRecoveryState = () => {
+    if (doseRecoveryMemo === null) {
+      doseRecoveryMemo = getRecoveryByGroup(recoveryLogs, undefined, date.getTime(), {
+        doseScaling: isEnabled('dp_recovery_dose_v1'),
+      });
+    }
+    return { ...doseRecoveryMemo };
+  };
 
   // ── F6a #30: weekly volume allocation by recovery (flag-gated, NO-OP OFF) ──
   // RE-SKINS the EXISTING M1 redistribution at the WEEK level: a group whose
@@ -548,9 +581,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
           // dp_recovery_dose_v1 (gym-log arc 2026-06-11): the recovery window
           // stretches with dose × unaccustomedness, so a big-volume session on
           // a long-rested muscle reads 'partial' (real DOMS) instead of fresh.
-          getRecoveryByGroup(recoveryLogs, undefined, date.getTime(), {
-            doseScaling: isEnabled('dp_recovery_dose_v1'),
-          }),
+          doseRecoveryState(),
         )
       : baseVolumeTargetsRaw;
 
@@ -876,7 +907,10 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     recoveryLogs,
     date.getTime(),
     aerobicSessions,
-    { doseScaling: isEnabled('dp_recovery_dose_v1') },
+    {
+      doseScaling: isEnabled('dp_recovery_dose_v1'),
+      resistanceState: recoveryLogs.length > 0 ? doseRecoveryState() : undefined,
+    },
   );
 
   // Coach Voice — derive the structured adaptations log from the SAME maps the
@@ -884,12 +918,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // recovery STATES (resistance-only vs merged-with-aerobic) drive the
   // recovery-cut cause attribution (a spin class vs a heavy session). Both
   // recompute cheaply + deterministically under the same clock the plan used.
-  const resistanceState =
-    recoveryLogs.length > 0
-      ? getRecoveryByGroup(recoveryLogs, undefined, date.getTime(), {
-          doseScaling: isEnabled('dp_recovery_dose_v1'),
-        })
-      : {};
+  const resistanceState = recoveryLogs.length > 0 ? doseRecoveryState() : {};
   const mergedState = aerobicSessions
     ? mergeAerobicRecovery(resistanceState, aerobicSessions, date.getTime())
     : resistanceState;

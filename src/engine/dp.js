@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../const
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -35,7 +35,7 @@ import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
 import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
-import { temperamentBias, temperamentBiasFromLogs, saveTemperament, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
+import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
 import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
@@ -44,7 +44,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { getMetricType } from './metricType.js';
-import { getUserConfig } from '../config/user.js';
+import { engineBodyweightKg } from './bodyweight.js';
 import { t } from '../i18n/index.js';
 
 export const DP = {
@@ -557,7 +557,7 @@ export const DP = {
   // byte-unchanged for a brand-new user.
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
-  _demoLogs(ex) { const l = this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _demoLogs(ex) { const l = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
 
   /**
    * @param {string} ex
@@ -642,28 +642,17 @@ export const DP = {
   },
 
   // ══ BUILD #3 — realistic ceiling source helpers (F3 spec §3) ════════════════
-  // Current bodyweight (kg) for ceiling normalization. Reads the logged weights
-  // series (latest) with the userConfig startKg as the fallback — the same source
-  // SYS.getCurrentKg uses. Pure read; returns 0 when unresolvable.
+  // Current bodyweight (kg) for ceiling normalization (engine/bodyweight.js); 0 when unknown.
   /** @returns {number} */
   _currentBodyweightKg() {
-    const ws = /** @type {any} */ (DB.get('weights')) || {};
-    const dates = Object.keys(ws).sort((a, b) => a.localeCompare(b));
-    if (dates.length) {
-      const last = dates[dates.length - 1];
-      const w = last != null ? Number(ws[last]) : NaN;
-      if (Number.isFinite(w) && w > 0) return w;
-    }
-    const cfg = getUserConfig();
-    const start = cfg && cfg.bio ? Number(cfg.bio.startKg ?? cfg.bio.currentKgFallback) : NaN;
-    return Number.isFinite(start) && start > 0 ? start : 0;
+    return engineBodyweightKg();
   },
 
   // Training age = distinct calendar-day sessions logged for this exercise (a
   // proxy for the attainable fraction of the ceiling). Reads the exercise's own logs.
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const logs = this.getLogs(ex, 12);
+    const logs = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -751,7 +740,7 @@ export const DP = {
   _effectiveMaxKg(ex, repTarget) {
     const flat0 = resolveMaxKg({ curated: /** @type {Record<string, number>} */ (this.MAX_KG)[ex], meta: getExerciseMetadata(ex), flagOn: isEnabled('dp_load_model_v1') });
     // dp_cap_yields_to_repeated_v1: a stale cap yields to a load repeated in >= 2 sessions (dp/followRecent.js).
-    const flat = flat0 > 0 && isEnabled('dp_cap_yields_to_repeated_v1') ? yieldedCap(flat0, this.getLogs(ex, 24)) : flat0;
+    const flat = flat0 > 0 && isEnabled('dp_cap_yields_to_repeated_v1') ? yieldedCap(flat0, readOnlyLogs(ex, 24) ?? this.getLogs(ex, 24)) : flat0;
     if (!isEnabled('dp_ceiling_v1')) return flat;
     const ceil = this.roundToStep(this._ceilingKg(ex, repTarget), ex);
     if (!(ceil > 0)) return flat; // ceiling unavailable → keep the flat cap
@@ -838,6 +827,7 @@ export const DP = {
       (byEx[ex] ??= []).push(l);
     }
     const globalObs = [];
+    const learned = /** @type {Array<[string, {bias:number, n:number}]>} */ ([]); // one write after the loop (saveTemperaments)
     for (const ex of Object.keys(byEx)) {
       const rMin = this.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
       const demoKg = this._demonstratedWorkingW_e1rm(ex, rMin) || this._demonstratedWorkingW(ex, rMin);
@@ -846,13 +836,12 @@ export const DP = {
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)) // oldest-first
         .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
       const perEx = temperamentBiasFromLogs(sets);
-      if (perEx) saveTemperament(ex, perEx); // quota-guarded; never throws
+      if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);
     }
-    if (globalObs.length) {
-      const g = temperamentBiasFromLogs(globalObs);
-      if (g) saveTemperament(TEMPERAMENT_GLOBAL_KEY, g);
-    }
+    const g = globalObs.length ? temperamentBiasFromLogs(globalObs) : null;
+    if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
+    if (learned.length) saveTemperaments(learned); // quota-guarded; never throws
   },
 
   // ══ BUILD #2 — Kalman strength posterior demoW (F3 spec §2) ══════════════════
@@ -1323,30 +1312,30 @@ export const DP = {
     const ms = nowMs == null ? clockNow() : nowMs;
     // dp_return_deload_sessions_v1 (Codex audit 12-15, weight #3/#9) — see dp/returnGap.js.
     const perSession = isEnabled('dp_return_deload_sessions_v1');
-    // Read enough history to see the gap boundary + the few comeback sessions.
-    const logs = this.getLogs(ex, perSession ? 40 : 12); // newest-first, ts DESC
+    const chain = perSession && isEnabled('dp_return_anchor_chain_v1'); // dp/returnGap.js
+    const rows = chain ? 120 : perSession ? 40 : 12;
+    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
     if (logs.length < 1) return null;
 
     const gapMinMs = this.RETURN_GAP_MIN_WEEKS * this._WEEK_MS;
-    const found = findReturnGap(logs, ms, gapMinMs, perSession);
+    // Depth scales with the gap between the mild and deep anchors (longer → deeper),
+    // then ramps back toward full by RETURN_RAMP_STEP per comeback session.
+    const multAt = (/** @type {number} */ gMs, /** @type {number} */ n) => {
+      const span = Math.max(1, this.RETURN_DELOAD_DEEP_WEEKS - this.RETURN_GAP_MIN_WEEKS);
+      const frac = Math.min(1, Math.max(0, (gMs / this._WEEK_MS - this.RETURN_GAP_MIN_WEEKS) / span));
+      return Math.min(1, this.RETURN_DELOAD_MILD - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP) + n * this.RETURN_RAMP_STEP);
+    };
+    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null);
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
-    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => this.getLogs(n, 1))) return null;
+    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
-    // Depth scales linearly with gap length between the mild and deep anchors,
-    // clamped to the band (monotonic: longer gap → deeper start).
-    const span = Math.max(1, this.RETURN_DELOAD_DEEP_WEEKS - this.RETURN_GAP_MIN_WEEKS);
-    const frac = Math.min(1, Math.max(0,
-      (gapWeeks - this.RETURN_GAP_MIN_WEEKS) / span));
-    const startMult = this.RETURN_DELOAD_MILD
-      - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP);
-    // Ramp back toward full by RETURN_RAMP_STEP per comeback session.
-    const multiplier = Math.min(1, startMult + session * this.RETURN_RAMP_STEP);
+    const multiplier = multAt(gapMs, session);
     // Window complete once the multiplier has climbed back to (≈) full.
     if (multiplier >= 1) return null;
     return { multiplier, preGapW, gapWeeks, session, done: false };
@@ -1379,8 +1368,8 @@ export const DP = {
     const lastReps = typeof lastLog.reps === 'string' ? parseInt(lastLog.reps) : (lastLog.reps ?? (rMin ?? 8));
     const lastRPE = lastLog.rpe || 7;
 
-    // Check stagnation (same weight last 3+ sessions)
-    const last3W = logs.slice(0,3).map((l) => l.w);
+    // Check stagnation (same weight last 3+ sessions; rows are SETS, see lastSessionTops)
+    const last3W = isEnabled('dp_stagnant_by_session_v1') ? lastSessionTops(this.getLogs(ex, 24), 3) : logs.slice(0,3).map((l) => l.w);
     let isStagnant = last3W.length >= 3 && last3W.every(w => w === last3W[0]);
     // F6c #31 — noise-aware refinement (flag dp_trend_signal_v1, default OFF →
     // byte-identical). The legacy raw-kg equality test cannot tell a real plateau

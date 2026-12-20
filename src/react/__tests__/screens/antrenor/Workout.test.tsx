@@ -1415,18 +1415,13 @@ describe('Workout — why-exercise help button (F-workout-05)', async () => {
     expect(screen.queryByTestId('why-modal')).not.toBeInTheDocument();
   });
 
-  // RE-C3 — why-modal recommendationKg = targetKg ADAPTAT pe engine intensityMod
-  // (deload), NU baseline. Pe deload minus, Bench Press 22.5 → 18 (-20%) —
-  // explainerul consistent cu tinta din SetLogInput (kgInput).
-  it('why-modal primeste targetKg adaptat pe engine deload minus + snap (22.5 → 20)', async () => {
+  // On a deload the kg on screen is the scaled one (22.5 → 20), so the reason is the
+  // deload, not a guess from the plan's own status.
+  it('why-modal pe deload spune ca greutatea e mai mica intentionat', async () => {
     vi.mocked(getTodayWorkout).mockResolvedValueOnce({ ...PHASE_5_FIXTURE, intensityMod: 'minus' });
     await renderWorkoutAndWait();
     fireEvent.click(screen.getByTestId('wv2-why-trigger'));
-    expect(getWhyExerciseSummary).toHaveBeenCalledWith({
-      name: 'Bench Press',
-      recommendationKg: 20,
-      lastWeightKg: null,
-    });
+    expect(screen.getByTestId('why-modal')).toHaveTextContent(/saptamana de deload|deload week/i);
   });
 
   // U-04 (MED) — focus management paritate ExitConfirmSheet (WCAG 2.1.1/2.4.3).
