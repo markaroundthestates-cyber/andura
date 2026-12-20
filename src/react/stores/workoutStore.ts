@@ -133,7 +133,7 @@ function moveKeptSlot(s: WorkoutState, fromIdx: number, toIdx: number): WorkoutS
   const list = kept.list.slice();
   const [moved] = list.splice(fromIdx, 1);
   list.splice(toIdx, 0, moved!);
-  return { sessionStart: kept.sessionStart, list };
+  return { ...kept, list };
 }
 
 // APP-LIFECYCLE-01 — max age of a persisted in-progress live session before it
@@ -582,8 +582,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           };
         }),
 
-      setSessionExercises: (sessionStart, list) =>
-        set({ sessionExercises: { sessionStart, list: [...list] } }),
+      setSessionExercises: (sessionStart, list, load) =>
+        set({ sessionExercises: { sessionStart, list: [...list], ...(load ? { load } : {}) } }),
 
       // Founder 2026-11-02 ("cumsa sa am optiunea sa ma duc inapoi la exercitiu" —
       // his busy Machine Shoulder Press was deferred to the end, the machine freed

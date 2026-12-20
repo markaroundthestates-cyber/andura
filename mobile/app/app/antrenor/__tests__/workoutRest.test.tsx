@@ -103,6 +103,22 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+describe('Workout — resumed on a deload day', () => {
+  it('shows the eased weight from the first frame, not the full one until the plan is composed', async () => {
+    seedLiveSession({});
+    planSpy.mockResolvedValue({ ...PLAN, intensityMod: 'minus', deloadPctDecrement: 12.5 } as never);
+    const first = render(<Workout />);
+    await act(async () => {});
+    const kg = (): string => JSON.stringify(screen.getByTestId('setlog-tinta-kg').props.children);
+    const eased = kg();
+    expect(eased).not.toContain('60');
+    first.unmount();
+    planSpy.mockReturnValue(new Promise(() => {}) as never); // still composing
+    render(<Workout />);
+    expect(kg()).toBe(eased);
+  });
+});
+
 describe('Workout — a pain report mid-session', () => {
   it('lower back pain: the deadlift still waiting is gone on the way back to the session', async () => {
     const rdl = { ...EXERCISES[1], id: 'ex-rdl', name: 'Indreptari romanesti', engineName: 'Romanian Deadlift' };

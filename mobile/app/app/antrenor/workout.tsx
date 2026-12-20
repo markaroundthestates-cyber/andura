@@ -162,9 +162,15 @@ function WorkoutScreen(): React.JSX.Element {
 
   const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(keptSessionList);
   const [workoutTitle, setWorkoutTitle] = useState<string>('');
-  const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>('normal');
-  const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(null);
-  const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(null);
+  // The load this session already ran under, kept with its list: the plan takes a moment
+  // to compose, and until then a resumed deload showed (and logged) the full weights.
+  const [keptLoad] = useState(() => {
+    const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
+    return kept && kept.sessionStart === liveStart ? kept.load : undefined;
+  });
+  const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>(keptLoad?.intensityMod ?? 'normal');
+  const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(keptLoad?.energyAdjustment ?? null);
+  const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(keptLoad?.deloadPctDecrement ?? null);
   const [warmupSets, setWarmupSets] = useState<ReadonlyArray<WarmupStep>>([]);
   const [warmupResolved, setWarmupResolved] = useState<boolean>(() =>
     isWarmupResolved(useWorkoutStore.getState().sessionStart),
@@ -203,9 +209,13 @@ function WorkoutScreen(): React.JSX.Element {
   useEffect(() => {
     const start = useWorkoutStore.getState().sessionStart;
     if (exercises !== null && exercises.length > 0 && start !== null) {
-      useWorkoutStore.getState().setSessionExercises(start, exercises);
+      useWorkoutStore.getState().setSessionExercises(start, exercises, {
+        intensityMod: engineIntensityMod,
+        energyAdjustment: energyAdjustment ?? null,
+        deloadPctDecrement,
+      });
     }
-  }, [exercises, sessionStart]);
+  }, [exercises, sessionStart, engineIntensityMod, energyAdjustment, deloadPctDecrement]);
 
   useEffect(() => {
     setWarmupResolved(isWarmupResolved(sessionStart));
