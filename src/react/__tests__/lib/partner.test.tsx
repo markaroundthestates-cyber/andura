@@ -283,6 +283,19 @@ describe('training friends — a session travels', () => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
   });
 
+  it('bodyweight lifts from a friend on the older app arrive with the kg he sent, as before', async () => {
+    await befriend();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } })); // no weight = nothing extra travels, like the older app
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', 110, 6, 0)] }, 'friend');
+    switchTo('friend');
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 60 } }));
+    const { sessions: [msg] } = await checkPartnerInbox();
+    expect(msg!.session.exercises[0]!.sets[0]).not.toHaveProperty('addedKg');
+    await acceptPartnerSession(msg!);
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets.map((s) => s.kg)).toEqual([110, 110, 110]);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
+  });
+
   it('a stranger cannot send a session', async () => {
     await befriend();
     switchTo('other');

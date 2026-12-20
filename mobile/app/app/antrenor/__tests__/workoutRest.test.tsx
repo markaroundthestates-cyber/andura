@@ -137,6 +137,24 @@ describe('Workout — a pain report mid-session', () => {
   });
 });
 
+describe('Workout — pain on the lift he is in the middle of', () => {
+  it('its logged sets stay and the screen moves on', async () => {
+    const rdl = { ...EXERCISES[0], id: 'ex-rdl', name: 'Indreptari romanesti', engineName: 'Romanian Deadlift', sets: 3 };
+    const done = [1, 2].map((n) => ({ ...SET, engineName: rdl.engineName, exerciseName: rdl.name, timestamp: Date.now() - n * 60_000 }));
+    const start = seedLiveSession({ setIdx: 2, history: { 0: done } as never });
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: [rdl, EXERCISES[0]] as never } });
+    DB.set('pain-cdl', [{ type: 'pain', region: 'lombar', intensity: 3, ts: Date.now() }]);
+    try {
+      render(<Workout />);
+      await waitFor(() => expect(useWorkoutStore.getState().exIdx).toBe(1), { timeout: 4000 });
+      expect(useWorkoutStore.getState().history[0]).toEqual(done);
+      expect(useWorkoutStore.getState().sessionExercises!.list[0]).toMatchObject({ engineName: 'Romanian Deadlift', sets: 2 });
+    } finally {
+      DB.set('pain-cdl', []);
+    }
+  });
+});
+
 describe('Workout — rest + transition across remounts / app kill', () => {
   it('a remount mid-rest keeps the remaining time (does not resolve instantly)', async () => {
     seedLiveSession({

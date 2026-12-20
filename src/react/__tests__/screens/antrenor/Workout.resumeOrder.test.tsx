@@ -72,6 +72,18 @@ describe('a mid-session re-mount keeps the list the session runs', () => {
     expect([list[0], list[2]]).toEqual([EX.kickback, EX.lateral]);
   });
 
+  it('pain on the lift he is in the middle of: its logged sets stay, the screen moves on', async () => {
+    const rdl = { id: 'rdl-1', name: 'Indreptari romanesti', engineName: 'Romanian Deadlift', sets: 3, targetReps: 8, targetKg: 80, restSec: 120 };
+    const done = [1, 2].map((n) => ({ ...kickbackSet1, kg: 80, reps: 8, timestamp: START + n * 60000, exerciseName: rdl.name, engineName: rdl.engineName }));
+    midSession({ sessionStart: START, list: [rdl, EX.lateral] });
+    useWorkoutStore.setState({ history: { 0: done } as never, setIdx: 2, deferredExercises: {} });
+    localStorage.setItem('pain-cdl', JSON.stringify([{ type: 'pain', region: 'lombar', intensity: 3, ts: Date.now() }]));
+    await mountWorkout();
+    await waitFor(() => expect(screen.getByTestId('wv2-exname')).toHaveTextContent(EX.lateral.name), { timeout: 4000 });
+    expect(useWorkoutStore.getState().history[0]).toEqual(done);
+    expect(useWorkoutStore.getState().sessionExercises!.list[0]).toMatchObject({ engineName: 'Romanian Deadlift', sets: 2 });
+  });
+
   it('a list kept from ANOTHER session is ignored (the plan wins)', async () => {
     midSession({ sessionStart: START - 86400000, list: [EX.kickback, EX.overhead, EX.lateral] });
     await mountWorkout();
