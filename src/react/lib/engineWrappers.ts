@@ -69,6 +69,7 @@ import { useScheduleStore, weekStartIso } from '../stores/scheduleStore';
 import { useAerobicStore } from '../stores/aerobicStore';
 import { composePlannedWorkoutToday } from './scheduleAdapterAggregate';
 import { cachedPlan } from './planCache';
+import { resolveActivePhase } from './phaseResolution';
 // Piesa 1 nutrition-brain fix — real per-user maintenance TDEE base (omoara
 // baza flat 2640). Multiplicatorul de faza se aplica pe TDEE-ul real per-user.
 import {
@@ -203,7 +204,9 @@ export function getReadiness(opts: { isInCut?: boolean } = {}): ReadinessOutput 
     // score 85) NU vede 'Zi de PR' — n-are nimic de batut. Mirror fatigue.js
     // 'DATE INSUFICIENTE' gate. sessionsHistory.length === 0 → hasHistory=false.
     const hasHistory = useWorkoutStore.getState().sessionsHistory.length > 0;
-    const verdict = getReadinessVerdict(score, { ...opts, hasHistory });
+    // On a cut the card never says 'PR day'; the plan already resolves the phase itself.
+    const isInCut = opts.isInCut ?? resolveActivePhase() === 'CUT';
+    const verdict = getReadinessVerdict(score, { isInCut, hasHistory });
     if (!verdict || verdict.label == null) return null;
     return {
       score,

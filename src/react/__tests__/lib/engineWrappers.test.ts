@@ -73,6 +73,14 @@ describe('engineWrappers — getReadiness', () => {
     expect(getReadinessVerdict).toHaveBeenCalledWith(75, { isInCut: true, hasHistory: false });
   });
 
+  it.each([['CUT', true], ['MAINTENANCE', false]])('faza activa %s ajunge la verdict fara opts', (phase, isInCut) => {
+    localStorage.setItem('phase-override', JSON.stringify(phase));
+    vi.mocked(getComputedReadinessScore).mockReturnValue(85);
+    getReadiness();
+    localStorage.removeItem('phase-override');
+    expect(getReadinessVerdict).toHaveBeenCalledWith(85, { isInCut, hasHistory: false });
+  });
+
   it('returns null daca verdict label null', () => {
     vi.mocked(getComputedReadinessScore).mockReturnValue(50);
     vi.mocked(getReadinessVerdict).mockReturnValue({
