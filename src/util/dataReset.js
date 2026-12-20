@@ -17,6 +17,7 @@ import {
   DYNAMIC_KEY_PREFIXES,
   PRESERVE_ON_RESET_KEYS,
 } from './dataRegistry.js';
+import { UNSENT_KEY } from './unsent.js';
 
 /**
  * Unprefixed legacy data keys NOT covered by the dataRegistry arrays but written
@@ -51,6 +52,7 @@ import {
 // real within that window). Local-only + never cloud-synced (deliberately out of
 // SYNC_KEYS) — same category as the entries above.
 const EXTRA_DATA_KEYS = Object.freeze([
+  UNSENT_KEY,
   'pain-cdl',
   'andura-debug-log',
   'andura-debug',

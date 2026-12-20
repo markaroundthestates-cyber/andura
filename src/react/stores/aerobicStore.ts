@@ -278,7 +278,7 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
           sessions: [...s.sessions, session],
           // Remember the duration the user just used (editable memory).
           lastDuration: minutes,
-          lastDurationAt: session.ts,
+          lastDurationAt: Math.max(session.ts, (s.lastDurationAt ?? 0) + 1),
         }));
       },
       removeSession: (ts) => {

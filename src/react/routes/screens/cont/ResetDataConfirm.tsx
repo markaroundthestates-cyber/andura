@@ -18,6 +18,7 @@ import { useProgresStore } from '../../../stores/progresStore';
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { clearUserDataKeys, clearUserIndexedDB, clearUserCloudData } from '../../../../util/dataReset.js';
+import { forgetStaleReads } from '../../../lib/storeSync';
 import { gotoPath } from '../../../lib/navigation';
 import { toast } from '../../../lib/toast';
 import { t } from '../../../../i18n/index.js';
@@ -32,11 +33,12 @@ import { t } from '../../../../i18n/index.js';
 // start, stays logged in (distinct from account delete which signs out).
 function wipeAllLocalData(): void {
   try {
+    forgetStaleReads();
     // 1. In-memory Zustand resets so the UI reflects empty state immediately
     //    (without waiting for a reload to re-hydrate from the now-cleared keys).
     useWorkoutStore.getState().reset();
     useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
+    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], abandonedSession: null });
     useNutritionStore.getState().reset();
     useOnboardingStore.getState().reset();
     useSettingsStore.getState().reset();

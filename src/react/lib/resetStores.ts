@@ -36,7 +36,8 @@ export function resetInMemoryStores(): void {
   try {
     useWorkoutStore.getState().reset();
     useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
+    // The deletion list and a parked session are the account's too: they followed into the next one.
+    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], deletedSessionTs: [], abandonedSession: null });
     useNutritionStore.getState().reset();
     useOnboardingStore.getState().reset();
     useSettingsStore.getState().reset();

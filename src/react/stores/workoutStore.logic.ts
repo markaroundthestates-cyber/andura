@@ -6,6 +6,7 @@
 
 import { DB, todTs } from '../../db.js';
 import { archiveSession } from '../lib/dexieMigration';
+import { listOf } from '../lib/storeMerge';
 import { isEnabled } from '../../util/featureFlags.js';
 import { learnRecovery, saveRecoveryConstants, RECOVERY_CONSTANTS_KEY, bodyweightTrendRecoveryFactor } from '../../engine/muscleMap.js';
 import { resolveActivePhase } from '../lib/phaseResolution';
@@ -198,7 +199,8 @@ export function persistSessionLogs(
   try {
     const newEntries = buildLogEntriesFromSummary(summary, sessionStart);
     if (newEntries.length === 0) return;
-    const existing = DB.get<LogEntry[]>('logs') ?? [];
+    // listOf: a log restored with holes (or as an object) must still take this workout.
+    const existing = listOf(DB.get<LogEntry[]>('logs'));
     // Newest-first: prepend new entries reversed so chronologically-latest set
     // ends up at index 0 (matches legacy unshift loop order). New entries
     // already iterated exIdx ascending + setIdx ascending; reverse to get

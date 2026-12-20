@@ -23,9 +23,10 @@
 //   - firebase.js fbGetUserChild / fbPatchUserChild (auth-aware GET/PATCH)
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
-import { fbGetUserChild, fbPatchUserChild, getUserPath } from '../../firebase.js';
+import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath } from '../../firebase.js';
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
+import { adoptUnsent, clearUnsent, markUnsent, ownUnsentNodes, unsentNodes } from '../../util/unsent.js';
 import {
   listOf,
   mergeArrayUnion,
@@ -390,7 +391,11 @@ const SYNCED: SyncedStore[] = [
       // lastDuration + each day's readiness: the later write wins, by its own stamp. Local
       // used to count as "now", so two devices that disagreed never agreed again
       // (audit 12-20 sync-3). Unstamped on both sides → local stays.
-      const lastDuration = mergeLastWriteWins(local.lastDuration, d.lastDuration, local.lastDurationAt, d.lastDurationAt);
+      // A client older than the stamps sends none: its value beats a default nobody chose here.
+      const untouched = !local.lastDurationAt && local.lastDuration === useAerobicStore.getInitialState().lastDuration;
+      const lastDuration = untouched && d.lastDurationAt === undefined && typeof d.lastDuration === 'number'
+        ? d.lastDuration
+        : mergeLastWriteWins(local.lastDuration, d.lastDuration, local.lastDurationAt, d.lastDurationAt);
       const lastDurationAt = Math.max(local.lastDurationAt ?? 0, d.lastDurationAt ?? 0);
       const subjectiveByDate = mergeObjectUnion(local.subjectiveByDate, d.subjectiveByDate, 1, 0);
       const subjectiveAt = { ...local.subjectiveAt };
@@ -496,14 +501,21 @@ let _localPrefsUpdatedAt = 0;
 // APK) starts over: the wiped stores are nobody's data, and the prefs clock restarts so the
 // restore adopts the account's settings.
 const _read = new Set<string>();
+// Read once, but out of date: a later read failed or the device went offline, so another
+// device may have written since. Such a node is read again right before it is replaced.
+const _stale = new Set<string>();
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('andura:signedout', () => {
     _read.clear();
+    _stale.clear();
     _localPrefsUpdatedAt = 0;
   });
+  window.addEventListener('offline', () => { for (const k of _read) _stale.add(k); });
 }
 
 // ── Hydrate (login + cold boot) ──────────────────────────────────────────────
+
+function _markRead(key: string): void { _read.add(key); _stale.delete(key); }
 
 /**
  * Pull every synced store's remote node and MERGE into local (no clobber). Runs
@@ -523,7 +535,9 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
         const firstRead = !_read.has(`${path}/${s.node}`);
-        if (remote !== false) _read.add(`${path}/${s.node}`);
+        const key = `${path}/${s.node}`;
+        if (remote === false) _stale.add(key);
+        else if (remote === null || typeof remote !== 'object') _markRead(key);
         // No such node in the cloud yet (read OK, node absent) while this device holds data:
         // its first push was lost (offline + app killed). Send it now (Codex fix-review 12-16
         // sync combo a). Only on the first read: a node that disappears later was deleted with
@@ -535,6 +549,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         if (remote === null) ready.add(s.node);
         if (remote == null || typeof remote !== 'object') return;
         const owes = s.apply(remote as RemoteEnvelope);
+        _markRead(key); // after the merge: one that threw must not open the node to a replace
         if (owes === true || (owes === undefined && _cloudBehind(s, (remote as RemoteEnvelope).data))) _schedulePush(s);
         ready.add(s.node);
       } catch {
@@ -567,6 +582,15 @@ const _timers = new Map<string, ReturnType<typeof setTimeout>>();
 // sync_push_retry_v1 — nodes whose last debounced PATCH did not land (failed or not
 // yet answered); liveSync re-pushes them on resume / reconnect / the foreground tick.
 const _pendingNodes = new Set<string>();
+// Bumped per change: an answer settles only the change it carried, not a later one that failed.
+const _version = new Map<string, number>();
+const _versionOf = (s: SyncedStore): number => _version.get(s.node) ?? 0;
+
+function _settle(s: SyncedStore, path: string, version: number): void {
+  if (_versionOf(s) !== version) return;
+  _pendingNodes.delete(s.node);
+  clearUnsent(path, s.node);
+}
 
 interface WorkoutPushData {
   sessionsHistory?: Array<{ ts?: number }>;
@@ -576,9 +600,10 @@ interface WorkoutPushData {
 
 // The PATCH replaces the whole workout `data`: a device that has not pulled yet dropped
 // the cloud's deletion list and sent the deleted session back (Codex fix-review 12-16
-// sync #8). Union the cloud's deletions first; a failed read pushes as before.
-async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushData> {
-  const cloud = await fbGetUserChild('wv2/workout/data/deletedSessionTs');
+// sync #8). Union the cloud's deletions first; null = they could not be read, so wait.
+async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushData | null> {
+  const cloud = await fbGetUserChild('wv2/workout/data/deletedSessionTs', false);
+  if (cloud === false) return null;
   const cloudGone = listOf(cloud as number[] | null);
   if (cloudGone.length === 0) return data;
   const deletedSessionTs = Array.from(new Set([...(data.deletedSessionTs ?? []), ...cloudGone]));
@@ -597,22 +622,37 @@ async function _push(s: SyncedStore): Promise<boolean> {
   const path = getUserPath();
   if (!path) { _pendingNodes.delete(s.node); return false; }
   _pendingNodes.add(s.node);
-  if (!_read.has(`${path}/${s.node}`)) return false; // sent after the next pull reads it
+  const key = `${path}/${s.node}`;
+  if (!_read.has(key)) return false; // sent after the next pull reads it
+  if (_stale.has(key)) {
+    const remote = await fbGetUserChild(`wv2/${s.node}`, false);
+    if (remote === false || getUserPath() !== path) return false;
+    if (remote !== null && typeof remote === 'object') s.apply(remote as RemoteEnvelope);
+    _markRead(key);
+  }
+  const version = _versionOf(s);
   let data = s.select(s.store.getState());
   if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
   // Another account signed in during that read: this data is not theirs.
-  if (getUserPath() !== path) return false;
+  if (data === null || getUserPath() !== path) return false;
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.
   const ok = await fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt });
-  if (ok) _pendingNodes.delete(s.node);
+  if (ok) _settle(s, path, version);
   return ok;
+}
+
+/** Stores owed from before a restart. */
+function _unsentStores(): SyncedStore[] {
+  const nodes = ownUnsentNodes(getUserPath());
+  return SYNCED.filter((s) => nodes.includes(s.node));
 }
 
 /** True while a store change has not reached the cloud (debouncing or failed). */
 export function hasPendingStorePushes(): boolean {
-  return _timers.size > 0 || _pendingNodes.size > 0;
+  return _timers.size > 0 || _pendingNodes.size > 0
+    || unsentNodes(getUserPath()).some((n) => SYNCED.some((s) => s.node === n));
 }
 
 /**
@@ -621,7 +661,8 @@ export function hasPendingStorePushes(): boolean {
  * would hold a finished session on the phone). Resolves true when all landed.
  */
 export async function flushPendingStorePushes(now = false): Promise<boolean> {
-  const nodes = SYNCED.filter((s) => _pendingNodes.has(s.node) || (now && _timers.has(s.node)));
+  const owed = _unsentStores();
+  const nodes = SYNCED.filter((s) => _pendingNodes.has(s.node) || (_timers.has(s.node) ? now : owed.includes(s)));
   for (const s of nodes) {
     const t = _timers.get(s.node);
     if (t) { clearTimeout(t); _timers.delete(s.node); }
@@ -631,6 +672,8 @@ export async function flushPendingStorePushes(now = false): Promise<boolean> {
 }
 
 function _schedulePush(s: SyncedStore): void {
+  _version.set(s.node, _versionOf(s) + 1);
+  markUnsent(getUserPath(), s.node);
   const existing = _timers.get(s.node);
   if (existing) clearTimeout(existing);
   _timers.set(
@@ -664,7 +707,13 @@ export function pushStoreNow(node: string): Promise<boolean> {
   const data = s.select(s.store.getState());
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
-  return fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt });
+  const version = _versionOf(s);
+  _pendingNodes.add(node);
+  markUnsent(path, node);
+  return fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt }).then((ok: boolean) => {
+    if (ok) _settle(s, path, version);
+    return ok;
+  });
 }
 
 /**
@@ -676,6 +725,7 @@ export function pushStoreNow(node: string): Promise<boolean> {
  */
 export function startStoreSyncSubscriptions(): () => void {
   stopStoreSyncSubscriptions();
+  adoptUnsent(getUserPath());
   _unsubscribers = SYNCED.map((s) => s.store.subscribe(() => { if (!_adopting) _schedulePush(s); }));
   return stopStoreSyncSubscriptions;
 }
@@ -691,12 +741,18 @@ export function stopStoreSyncSubscriptions(): void {
   _timers.clear();
 }
 
+/** The user wiped the data: never merge the old cloud copy back in before a push. */
+export function forgetStaleReads(): void { _stale.clear(); forgetStaleRead(); }
+
 /** Account switch: forget pushes owed by the previous account (never re-sent to the new one). */
 export function clearPendingStorePushes(): void {
   _pendingNodes.clear();
   _read.clear();
+  _stale.clear();
   _answered.clear();
   _compared.clear();
+  // The old account's push time would make the new one's unstamped preferences look older.
+  _localPrefsUpdatedAt = 0;
 }
 
 /** Test-only reset of module state. */
@@ -704,6 +760,8 @@ export function __resetStoreSyncForTest(): void {
   stopStoreSyncSubscriptions();
   _localPrefsUpdatedAt = 0;
   _read.clear();
+  _stale.clear();
+  _version.clear();
   _pendingNodes.clear();
   _answered.clear();
   _compared.clear();

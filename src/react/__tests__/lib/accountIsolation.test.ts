@@ -6,7 +6,10 @@ import { AUTH_STORAGE_KEYS, signOut } from '../../../auth.js';
 import { DATA_OWNER_UID_KEY, wipeUserDataOnLogout, enforceDataOwner } from '../../../util/dataReset.js';
 import { runPostAuthSync, __resetReactBootGuards } from '../../lib/reactBoot';
 import { hydrateStoresFromCloud, flushPendingStorePushes, startStoreSyncSubscriptions, stopStoreSyncSubscriptions, __resetStoreSyncForTest } from '../../lib/storeSync';
+import { syncFromFirebase, syncToFirebase } from '../../../firebase.js';
+import { resetInMemoryStores } from '../../lib/resetStores';
 import { useWorkoutStore } from '../../stores/workoutStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { closeDb, getNamespace, tier1Add, tier1All, STORES } from '../../../storage/db.js';
 
 const A = 'isoUidA';
@@ -21,6 +24,7 @@ function signIn(uid: string): void {
 }
 
 let writes: Array<{ url: string; body: string }> = [];
+let answers: Record<string, unknown> = {};
 let holds: Array<{ match: string; gate: Promise<void> }> = [];
 function hold(match: string): () => void {
   let open: () => void = () => {};
@@ -40,6 +44,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   writes = [];
   holds = [];
+  answers = {};
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if ((init?.method || 'GET') !== 'GET') {
       writes.push({ url, body: String(init?.body ?? '') });
@@ -47,7 +52,8 @@ beforeEach(async () => {
     }
     const h = holds.find((x) => url.includes(x.match));
     if (h) await h.gate;
-    return { ok: true, json: async () => null } as Response;
+    const a = Object.keys(answers).find((k) => url.includes(k));
+    return { ok: true, json: async () => (a ? answers[a] : null) } as Response;
   }));
 });
 afterEach(() => {
@@ -91,6 +97,54 @@ describe('late answers', () => {
     open();
     await boot;
     expect(localStorage.getItem(DATA_OWNER_UID_KEY)).toBe(B);
+  });
+});
+
+describe('switching accounts without a reload', () => {
+  it('A\'s deletions and parked session do not follow into B', async () => {
+    useWorkoutStore.setState({ deletedSessionTs: [1000], abandonedSession: { sessionStart: 5, history: {} } });
+    resetInMemoryStores();
+    expect(useWorkoutStore.getState().deletedSessionTs).toEqual([]);
+    expect(useWorkoutStore.getState().abandonedSession).toBeNull();
+  });
+
+  it('while A\'s own sync is still out, no pull or push mixes A into B', async () => {
+    signIn(A);
+    localStorage.setItem(DATA_OWNER_UID_KEY, A);
+    localStorage.setItem('logs', JSON.stringify([{ ex: A_SESSION.title, ts: 1 }]));
+    useWorkoutStore.setState({ sessionsHistory: [A_SESSION] });
+    startStoreSyncSubscriptions();
+    const open = hold('deletion');
+    const bootA = runPostAuthSync();
+    await new Promise((r) => setTimeout(r, 0));
+    signIn(B);
+    const bootB = runPostAuthSync();
+    answers[`users/${B}/wv2/workout.json`] = { data: { sessionsHistory: [{ title: 'B', meta: '', ts: 2000 }] }, updatedAt: 1 };
+    answers[`users/${B}.json`] = { logs: [{ ex: 'B', ts: 2 }] };
+    await syncFromFirebase();
+    await syncToFirebase();
+    await hydrateStoresFromCloud();
+    await flushPendingStorePushes(true);
+    expect(leaked()).toEqual([]);
+    open();
+    await bootA;
+    await bootB;
+    await flushPendingStorePushes(true);
+    expect(leaked()).toEqual([]);
+    expect(useWorkoutStore.getState().sessionsHistory.map((s) => s.ts)).toEqual([2000]);
+  });
+
+  it('B keeps the preferences saved before the stamps existed', async () => {
+    signIn(A);
+    localStorage.setItem(DATA_OWNER_UID_KEY, A);
+    startStoreSyncSubscriptions();
+    await hydrateStoresFromCloud();
+    useSettingsStore.getState().setTheme('dark');
+    await flushPendingStorePushes(true);
+    signIn(B);
+    answers[`users/${B}/wv2/settings.json`] = { data: { telemetryOptIn: false }, updatedAt: 100 };
+    await runPostAuthSync();
+    expect(useSettingsStore.getState().telemetryOptIn).toBe(false);
   });
 });
 

@@ -25,6 +25,7 @@ vi.mock('../../../util/logsMigration.js', () => ({
   migrateLogsUtcToLocal: vi.fn(() => ({ skipped: true, reason: 'already-migrated' })),
 }));
 vi.mock('../../../firebase.js', () => ({
+  getUserPath: () => null,
   initFirebaseSync: vi.fn(async () => undefined),
 }));
 vi.mock('../../../migrations/2026-05-02-auth-path-migration.js', () => ({
