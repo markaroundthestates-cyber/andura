@@ -1321,8 +1321,9 @@ export const FLAGS = Object.freeze({
 
   // Claims audit 12-20: the lowest energy (REST verdict, multiplier 0) got the FULL session,
   // more sets than the light band. ON → it trains the light session (×0.7). OFF → no-op.
-  // Pinned OFF in fp + calibration-sim.
-  dp_rest_readiness_light_v1: { rollout: 1, default: true },
+  // OFF by default: it can take a group under its weekly minimum (4 of 336 simulated
+  // sessions) — the founder decides. Pinned OFF in fp + calibration-sim.
+  dp_rest_readiness_light_v1: { rollout: 0, default: false },
 
   // #21 strength/bodyweight + cut/bulk aware (RISK MED — shifts the fatigue map for
   // users whose bodyweight is changing, path A; bounded by the existing recovery
