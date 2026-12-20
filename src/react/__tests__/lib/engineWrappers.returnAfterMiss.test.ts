@@ -60,6 +60,19 @@ describe('engineWrappers — getReturnAfterMissSignal (no-shame return)', () => 
     expect(getReturnAfterMissSignal(NOW)).toBeNull();
   });
 
+  it('a workout moved to a rest day is not a skipped one', () => {
+    // Monday's session done on Tuesday (rest), then today's: nothing was skipped.
+    useScheduleStore.setState({ days: ['training', 'rest', 'training', 'rest', 'training', 'rest', 'rest'] });
+    useWorkoutStore.setState({ sessionsHistory: [session(TUE), session(WED)] });
+    expect(getReturnAfterMissSignal(NOW)).toBeNull();
+  });
+
+  it('two missed, one of them made up on a rest day → one skipped', () => {
+    useScheduleStore.setState({ days: ['training', 'training', 'rest', 'rest', 'training', 'rest', 'rest'] });
+    useWorkoutStore.setState({ sessionsHistory: [session(WED)] });
+    expect(getReturnAfterMissSignal(NOW)?.missedDays).toBe(1);
+  });
+
   it('cold start (zero sessions ever) → null (not a "return")', () => {
     useWorkoutStore.setState({ sessionsHistory: [] });
     expect(getReturnAfterMissSignal(NOW)).toBeNull();
