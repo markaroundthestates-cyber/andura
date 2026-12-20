@@ -109,7 +109,8 @@ export const B2_RULES = {
   maxKcal: 6000,
 } as const;
 
-const B2_WINDOW = 28;
+/** Days of weigh-ins behind one B2 estimate. */
+export const B2_WINDOW = 28;
 
 /** fitB2 at the origin, or null when its data is too thin or the result implausible. */
 export function guardedB2(days: readonly DayInput[], origin: number): B2Fit | null {

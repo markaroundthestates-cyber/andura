@@ -103,3 +103,30 @@ On the first real-data backtest the engine did not meet the pre-declared win rul
 (too few non-overlapping horizons to separate the models). The fixed-maintenance
 baseline (B2) is the official estimate; the engine runs in shadow and is
 re-compared as new weigh-ins arrive. No tuning on the real data.
+
+## One official reading (M1)
+
+`reading.ts` decides what today may show; the feed, the dashboard and the app screen all use it.
+
+- `metabolic_clean_input_v1` (off): a weigh-in over 10% away from the median of its
+  neighbours is left out until another within 3% confirms it (`clean.ts`). The log is untouched
+  and all models get the same series. Half-logged food days are used as logged, never guessed.
+- `metabolic_honest_status_v1` (off): `Validat` cannot come from the backtest, because the
+  backtest knows the calories eaten after the prediction date. A declared change suspends B2,
+  its trend and the shadow engine together; afterwards B2 uses only the clean days.
+
+### Why the alarm does not hold the number
+
+The CUSUM alarm for undeclared changes was measured on synthetic people with nothing changing
+(500 runs of 180 days each, water noise around the trend):
+
+| Scale noise, weigh-ins | False alarms per year | Time without a number |
+|---|---|---|
+| 0.4 kg, daily | 0 | 0% |
+| 0.7 kg, 3 a week | 0.8 | 4% |
+| 0.7 kg, daily | 3.1 | 12% |
+| 1.0 kg, 3 a week | 7.8 | 37% |
+| 1.0 kg, daily | 20.6 | 63% |
+
+It also caught a real +1 kg of water within 30 days only about half the time. So only a change
+the user declares holds the number; the alarm stays advisory.

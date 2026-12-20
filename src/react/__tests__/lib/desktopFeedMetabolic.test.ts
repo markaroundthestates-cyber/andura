@@ -41,7 +41,7 @@ import { useNutritionStore } from '../../stores/nutritionStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { localKey } from '../../lib/useSessionsByDate';
 import { energyBand } from '../../../engine/metabolic/summary';
-import { buildDashboard } from '../../../metabolic/viewModel';
+import { buildDashboard, readFeed } from '../../../metabolic/viewModel';
 
 // Wed 2 Dec 2026 15:40 local.
 const NOW = new Date(2026, 11, 2, 15, 40, 12).getTime();
@@ -277,6 +277,61 @@ describe('metabolic block — ON', () => {
     // Strict privacy invariant: zero event kinds, IDs, or labels in serialized public feed.
     const raw = JSON.stringify(m);
     expect(raw).not.toMatch(/creatine|medication|reverse|illness|travel_deload|metabolicEvents/i);
+  });
+});
+
+describe('metabolic block — clean input + honest status (flags, off by default)', () => {
+  const on = (...flags: string[]) => localStorage.setItem('_devFlags', JSON.stringify(Object.fromEntries(flags.map((f) => [f, true]))));
+  const dashboard = (m: unknown) => {
+    const r = readFeed(JSON.parse(JSON.stringify({ v: 1, ts: NOW, metabolic: m })));
+    if (r.kind !== 'ok') throw new Error(r.kind);
+    return buildDashboard(r.ts, r.m);
+  };
+
+  it('off: no marker, a slip still goes through; on clean data the cleaning changes nothing', () => {
+    seedHistory();
+    const before = buildMetabolicBlock(NOW);
+    expect(before.today).not.toHaveProperty('official');
+    on('metabolic_clean_input_v1');
+    expect(buildMetabolicBlock(NOW)).toEqual(before);
+  });
+
+  it('a slip is left out of the feed and stays in the log', () => {
+    seedHistory();
+    const clean = buildMetabolicBlock(NOW).today!.maintenance!;
+    useProgresStore.setState((st) => ({ weightLog: st.weightLog.map((w) => (w.date === dayIso(-3) ? { ...w, kg: 93.9 } : w)) }));
+    const slipped = buildMetabolicBlock(NOW).today!.maintenance;
+    on('metabolic_clean_input_v1');
+    const m = buildMetabolicBlock(NOW);
+    expect(m.weights.some(([d]) => d === dayIso(-3))).toBe(false);
+    expect(Math.abs(m.today!.maintenance! - clean)).toBeLessThan(60);
+    expect(slipped).not.toBe(m.today!.maintenance);
+    expect(useProgresStore.getState().weightLog.some((w) => w.kg === 93.9)).toBe(true);
+  });
+
+  it('a declared change: nothing but the hold is published, and the page shows the same', () => {
+    seedHistory();
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'medication_change');
+    on('metabolic_honest_status_v1');
+    const m = buildMetabolicBlock(NOW);
+    expect(m.today).toMatchObject({ official: 1, regime: 'TRANSITION' });
+    for (const k of ['maintenance', 'trendKgWeek', 'engine', 'engineRange']) expect(m.today).not.toHaveProperty(k);
+    expect(JSON.stringify(m)).not.toMatch(/medication|metabolicEvents/i);
+    const vm = dashboard(m);
+    expect(vm.hold?.lastStable).toEqual(m.today!.lastStableMaintenance);
+    expect([vm.maintenance, vm.trendKgWeek, vm.engine, vm.yesterday]).toEqual([null, null, null, null]);
+  });
+
+  it('a deleted event holds nothing; page and feed agree on number and status', () => {
+    seedHistory();
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'illness');
+    useNutritionStore.getState().removeMetabolicEvent(useNutritionStore.getState().metabolicEvents![0]!.id);
+    on('metabolic_honest_status_v1');
+    const m = buildMetabolicBlock(NOW);
+    const vm = dashboard(m);
+    expect(vm.hold).toBeNull();
+    expect(vm.maintenance?.value).toBe(m.today!.maintenance);
+    expect(vm.status).toBe(m.today!.status);
   });
 });
 

@@ -75,6 +75,9 @@ function overview(vm: DashboardVM): HTMLElement {
     );
   } else if (vm.foodLog === 'paused') {
     rows.push(h('p', { class: 'sub', 'data-testid': 'food-paused' }, 'Food logging paused: no logged day in the last 2 weeks. Estimates resume after 2 weeks of logging again.'));
+  } else if (vm.hold) {
+    const last = vm.hold.lastStable;
+    rows.push(h('p', { class: 'sub', 'data-testid': 'hold' }, 'Your body is adjusting: water shifts hide the real picture right now.' + (last ? ` Last stable estimate: ${fmtKcal(last.value)} kcal, ${fmtDayMonth(last.asOfDate)}.` : '')));
   } else if (vm.calibration) {
     const need: string[] = [];
     if (vm.calibration.days > 0) need.push(`${vm.calibration.days} more days of logged food`);
@@ -246,7 +249,7 @@ function projectionChart(start: number, end: number, lo: number | null, hi: numb
 
 function lab(vm: DashboardVM, previous: HTMLElement | null): HTMLElement {
   const fit = vm.summary.b2;
-  if (!fit || !vm.maintenance) return card('Projection', 'lab', h('p', { class: 'sub' }, 'Predictions start after calibration.'));
+  if (!fit || !vm.maintenance) return card('Projection', 'lab', h('p', { class: 'sub' }, vm.hold ? 'Predictions resume when the estimate is stable again.' : 'Predictions start after calibration.'));
   const start = fit.atOrigin;
   const maintenance = fit.maintenance;
   const saved = (id: string) => previous?.querySelector<HTMLInputElement>(`[data-testid="${id}"]`)?.value;

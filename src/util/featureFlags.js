@@ -2846,6 +2846,15 @@ export const FLAGS = Object.freeze({
   //   with it: the week stopped advancing (no scheduled deload for months, or one every
   //   week). The first session's ts is kept. Pinned OFF in fp + sims.
   dp_meso_anchor_cap_v1: { rollout: 1, default: true },
+  // metabolic_clean_input_v1 (Metabolic M1, 2026-12-20) — a weigh-in typed wrong (87 for 78)
+  //   moved the maintenance estimate by hundreds of kcal. A weigh-in over 10% away from its
+  //   neighbours waits until another one confirms it; the log keeps it. metabolicInput. OFF
+  //   until the founder turns the Metabolic screen on. Does not touch training.
+  metabolic_clean_input_v1: { rollout: 0, default: false },
+  // metabolic_honest_status_v1 (Metabolic M1, 2026-12-20) — "validated" came from replaying
+  //   history, and a declared change suspended only one of three numbers. engine/metabolic/
+  //   reading.ts. OFF like the one above. Does not touch training.
+  metabolic_honest_status_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */
