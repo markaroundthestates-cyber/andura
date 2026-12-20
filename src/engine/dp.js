@@ -648,11 +648,11 @@ export const DP = {
     return engineBodyweightKg();
   },
 
-  // Training age = distinct calendar-day sessions logged for this exercise (a
-  // proxy for the attainable fraction of the ceiling). Reads the exercise's own logs.
+  // Training age = distinct calendar-day sessions logged for this exercise (a proxy for the
+  // ceiling's attainable fraction). Rows are SETS: 12 rows were ~4 days (dp_training_age_all_v1).
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const logs = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12);
+    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);

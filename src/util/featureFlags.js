@@ -940,6 +940,12 @@ export const FLAGS = Object.freeze({
   //   that never reset: every later plateau on that lift skipped it and went to the drop set.
   //   It is now remembered by the load of its plateau. dp/logIdentity.js. Pinned OFF in fp + sims.
   dp_extra_sets_per_plateau_v1: { rollout: 1, default: true },
+  // dp_training_age_all_v1 (audit 2026-12-21) — the strength ceiling's training age counted
+  //   the distinct days in the last 12 log ROWS (sets), ~4 days, so a lifter of a year read
+  //   as a beginner (ceiling ~58% of the band instead of ~80%+). Now every logged day of the
+  //   lift. Founder replay: 0 of 294 recs change (his demonstrated loads beat the ceiling).
+  //   Pinned OFF in fp + sims.
+  dp_training_age_all_v1: { rollout: 1, default: true },
   // dp_pace_duration_v1 (2026-11-16, founder: Andura said 49 min for his Monday, he took 72)
   //   — the estimated duration is shown in the user's own pace (median real/estimated over
   //   his last 8 sessions, clamped 0.8-1.8). Display only; the time trim is unchanged.
