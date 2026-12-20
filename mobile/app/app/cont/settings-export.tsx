@@ -34,7 +34,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
 import { shareTextFile } from '../../../lib/nativeFiles';
-import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 // S-02 — unprefixed legacy keys (GDPR Art. 20). Verbatim from web.
 const LEGACY_DATA_KEYS: readonly string[] = [...USER_DATA_KEYS, ...CDL_KEYS, 'pain-cdl'];
@@ -140,6 +140,7 @@ async function saveExportFile(filename: string, content: string): Promise<void> 
 }
 
 export default function SettingsExport({ embedded = false }: { embedded?: boolean } = {}) {
+  const { colors } = useTheme();
   const [exportStatus, setExportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [size, setSize] = useState<number>(0);
 
@@ -169,13 +170,13 @@ export default function SettingsExport({ embedded = false }: { embedded?: boolea
       )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
-        <Text style={{ fontSize: 14, color: dark.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.export.intro')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.export.intro')}</Text>
 
         <Card style={{ padding: 16, marginBottom: 16 }}>
-          <Kicker color={dark.ink3}>{t('settings.export.contentHeading')}</Kicker>
+          <Kicker color={colors.ink3}>{t('settings.export.contentHeading')}</Kicker>
           <View style={{ gap: 6, marginTop: 8 }}>
             {contentItems.map((it, i) => (
-              <Text key={i} style={{ fontSize: 14, color: dark.ink }}>{`•  ${it}`}</Text>
+              <Text key={i} style={{ fontSize: 14, color: colors.ink }}>{`•  ${it}`}</Text>
             ))}
           </View>
         </Card>
@@ -187,23 +188,23 @@ export default function SettingsExport({ embedded = false }: { embedded?: boolea
           style={{ borderRadius: 999, overflow: 'hidden' }}
         >
           <LinearGradient
-            colors={[accent.volt, accent.aqua]}
+            colors={[colors.accent.volt, colors.accent.aqua]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 }}
           >
-            <Download size={16} color={dark.onAccent} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('settings.export.exportCta')}</Text>
+            <Download size={16} color={colors.onAccent} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.export.exportCta')}</Text>
           </LinearGradient>
         </Pressable>
 
         {exportStatus === 'success' && (
-          <Text testID="settings-export-success" accessibilityRole="text" style={{ fontSize: 14, color: dark.ink2, textAlign: 'center', marginTop: 12 }}>
+          <Text testID="settings-export-success" accessibilityRole="text" style={{ fontSize: 14, color: colors.ink2, textAlign: 'center', marginTop: 12 }}>
             {t('settings.export.successHint', { kb: Math.ceil(size / 1024) })}
           </Text>
         )}
         {exportStatus === 'error' && (
-          <Text testID="settings-export-error" accessibilityRole="alert" style={{ fontSize: 14, color: dark.brickDark, textAlign: 'center', marginTop: 12 }}>
+          <Text testID="settings-export-error" accessibilityRole="alert" style={{ fontSize: 14, color: colors.brickDark, textAlign: 'center', marginTop: 12 }}>
             {t('settings.export.errorHint')}
           </Text>
         )}

@@ -100,7 +100,7 @@ import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/w
 import { BUSY_SYNC_MS, endLive } from '../../../../src/react/lib/liveSession';
 import { toast } from '../../../../src/react/lib/toast';
 import { debugLog } from '../../../../src/react/lib/debugLog';
-import { accent, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import {
   scheduleRestEndNotification,
@@ -1408,11 +1408,11 @@ function WorkoutScreen(): React.JSX.Element {
               importantForAccessibility="no-hide-descendants"
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}
             >
-              <Kicker color={accent.aqua}>
+              <Kicker color={colors.aquaInk}>
                 {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
               </Kicker>
               <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: colors.ink3 }}>
-                <Text style={{ fontWeight: '600', color: accent.aqua }}>
+                <Text style={{ fontWeight: '600', color: colors.aquaInk }}>
                   {liveVolumeDisplay.toLocaleString('en-US')}
                 </Text>{' '}
                 {t('workout.liveVolumeLabel')}
@@ -1428,7 +1428,7 @@ function WorkoutScreen(): React.JSX.Element {
 
             {/* Exercise Hero + SET X/Y accent pill (1:1 PWA Coach Rail). */}
             <View testID="wv2-exname" style={{ marginBottom: 18 }}>
-              <Kicker color={accent.aqua}>{t('workout.currentExercise')}</Kicker>
+              <Kicker color={colors.aquaInk}>{t('workout.currentExercise')}</Kicker>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 6 }}>
                 <Text
                   className="font-display"
@@ -1454,12 +1454,12 @@ function WorkoutScreen(): React.JSX.Element {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: 18,
-                    backgroundColor: withAlpha(accent.aqua, 0.16),
+                    backgroundColor: withAlpha(colors.accent.aqua, 0.16),
                     borderWidth: 1,
-                    borderColor: withAlpha(accent.aqua, 0.4),
+                    borderColor: withAlpha(colors.accent.aqua, 0.4),
                   }}
                 >
-                  <HelpCircle size={16} color={accent.aqua} />
+                  <HelpCircle size={16} color={colors.aquaInk} />
                 </PressScale>
               </View>
               {currentExercise.sub ? (
@@ -1702,7 +1702,7 @@ function WorkoutScreen(): React.JSX.Element {
                   onPress={saveEditLoggedSet}
                   style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onAccent }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
                     {t('workout.editSet.save')}
                   </Text>
                 </PressScale>

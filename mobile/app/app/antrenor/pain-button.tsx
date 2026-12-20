@@ -29,7 +29,7 @@ import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { edgeFlash } from '../../../../src/react/lib/motion';
 import { haptic } from '../../../lib/motion';
 import { useTheme } from '../../../lib/theme';
-import { accent, radius, withAlpha } from '../../../lib/tokens';
+import { radius, withAlpha } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
 export type BodyRegion =
@@ -200,8 +200,8 @@ export default function PainButton(): React.JSX.Element {
                   paddingHorizontal: 14,
                   borderRadius: radius.sm,
                   borderWidth: 1,
-                  backgroundColor: selected ? withAlpha(accent.ember, 0.22) : colors.surface.base,
-                  borderColor: selected ? accent.ember : colors.line,
+                  backgroundColor: selected ? withAlpha(colors.accent.ember, 0.22) : colors.surface.base,
+                  borderColor: selected ? colors.accent.ember : colors.line,
                 }}
               >
                 <Text
@@ -235,8 +235,8 @@ export default function PainButton(): React.JSX.Element {
                     borderRadius: radius.sm,
                     borderWidth: 1,
                     alignItems: 'center',
-                    backgroundColor: selected ? accent.ember : colors.surface.base,
-                    borderColor: selected ? accent.ember : colors.line,
+                    backgroundColor: selected ? colors.accent.ember : colors.surface.base,
+                    borderColor: selected ? colors.accent.ember : colors.line,
                   }}
                 >
                   <Text
@@ -264,7 +264,7 @@ export default function PainButton(): React.JSX.Element {
         </PressScale>
         {showClearPin && (
           <PressScale testID="pain-clear-pin" accessibilityRole="button" onPress={handleClearPin} style={{ paddingVertical: 12, marginTop: 4 }}>
-            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: accent.voltDeep }}>
+            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: colors.accent.voltDeep }}>
               {t('painButton.clearPinCta')}
             </Text>
           </PressScale>

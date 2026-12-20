@@ -167,7 +167,6 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
       accessibilityLabel={t('sessionPill.ariaLabel')}
       accessibilityState={{ busy: active }}
       onPress={handleTap}
-      className="bg-brick"
       style={{
         position: 'absolute',
         left: 16,
@@ -183,14 +182,14 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
         backgroundColor: colors.brick,
       }}
     >
-      <Play size={14} color={colors.onAccent} />
+      <Play size={14} color={colors.onBrick} />
       <Text
         numberOfLines={1}
-        style={{ flex: 1, fontSize: 14, fontWeight: '600', color: colors.onAccent }}
+        style={{ flex: 1, fontSize: 14, fontWeight: '600', color: colors.onBrick }}
       >
         {label}
       </Text>
-      <ChevronRight size={14} color={colors.onAccent} style={{ opacity: 0.7 }} />
+      <ChevronRight size={14} color={colors.onBrick} style={{ opacity: 0.7 }} />
     </Pressable>
   );
 }

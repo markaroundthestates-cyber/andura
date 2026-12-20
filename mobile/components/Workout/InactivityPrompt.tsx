@@ -58,7 +58,7 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
           onPress={onContinue}
           style={{ flex: 1, backgroundColor: colors.brick, borderRadius: 10, paddingVertical: 10 }}
         >
-          <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
             {t('inactivity.continueCta')}
           </Text>
         </PressScale>

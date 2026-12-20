@@ -22,7 +22,7 @@ import { ScheduleDayPreviewSheet } from './Calendar/ScheduleDayPreviewSheet';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PulseCard } from './pulse/PulseCard';
 import { PressScale } from './Press';
-import { accent, surface, withAlpha } from '../lib/tokens';
+import { withAlpha } from '../lib/tokens';
 import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
 
@@ -94,7 +94,7 @@ export function Calendar7Day(): React.JSX.Element {
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 12,
-              backgroundColor: surface.s2,
+              backgroundColor: colors.surface.s2,
               borderWidth: 1,
               borderColor: colors.line,
             }}
@@ -124,10 +124,10 @@ export function Calendar7Day(): React.JSX.Element {
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: trainingDay ? colors.brick : surface.s2,
+                  backgroundColor: trainingDay ? colors.brick : colors.surface.s2,
                   borderWidth: isToday ? 2 : 1,
                   borderColor: isToday
-                    ? withAlpha(accent.aqua, 0.8)
+                    ? withAlpha(colors.accent.aqua, 0.8)
                     : trainingDay
                       ? colors.brick
                       : colors.line,
@@ -137,7 +137,7 @@ export function Calendar7Day(): React.JSX.Element {
                   style={{
                     fontSize: 12,
                     fontWeight: '700',
-                    color: trainingDay ? colors.onAccent : colors.ink3,
+                    color: trainingDay ? colors.onBrick : colors.ink3,
                   }}
                 >
                   {label}
@@ -156,7 +156,7 @@ export function Calendar7Day(): React.JSX.Element {
             </Text>
             <PressScale testID="calendar-save" onPress={handleSave} style={{ marginTop: 12, borderRadius: 12, overflow: 'hidden' }}>
               <LinearGradient
-                colors={[colors.brick, accent.aqua]}
+                colors={colors.ctaPair}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{ paddingVertical: 10, alignItems: 'center' }}

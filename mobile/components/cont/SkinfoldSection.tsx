@@ -8,7 +8,7 @@ import { View, Text } from 'react-native';
 import type { OnboardingData } from '../../../src/react/stores/onboardingStore';
 import { t } from '../../../src/i18n/index.js';
 import { Toggle } from '../Toggle';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { Card, LabelRow, NumberField } from './fields';
 
 interface SkinfoldSectionProps {
@@ -42,6 +42,7 @@ export function SkinfoldSection({
   sfSuprailiac,
   setSfSuprailiac,
 }: SkinfoldSectionProps) {
+  const { colors } = useTheme();
   return (
     <View>
       <Card>
@@ -82,7 +83,7 @@ export function SkinfoldSection({
           </View>
         </Card>
       )}
-      <Text style={{ fontSize: 12, color: dark.ink3, marginBottom: 16, marginTop: 4, paddingHorizontal: 4 }}>
+      <Text style={{ fontSize: 12, color: colors.ink3, marginBottom: 16, marginTop: 4, paddingHorizontal: 4 }}>
         {t('settings.profile.skinfoldHint')}
       </Text>
     </View>

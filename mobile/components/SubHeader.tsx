@@ -29,8 +29,8 @@ export function SubHeader({
   const { colors } = useTheme();
   return (
     <View
-      className="flex-row items-center border-b border-line bg-paper"
-      style={{ gap: 12, padding: 16, backgroundColor: colors.paper, borderBottomColor: colors.line }}
+      className="flex-row items-center border-b"
+      style={{ borderColor: colors.line, gap: 12, padding: 16, backgroundColor: colors.paper, borderBottomColor: colors.line }}
     >
       <Pressable
         testID={testIdBack}

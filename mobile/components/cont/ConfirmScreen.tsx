@@ -19,10 +19,8 @@ import { SubHeader } from '../SubHeader';
 import { Card } from './fields';
 import { Entrance } from '../motion/Entrance';
 import { PressableScale } from '../motion/PressableScale';
-import { dark, accent, withAlpha } from '../../lib/tokens';
-
-// global.css [data-theme="dark"] L216 --danger (Pulse ember-red, 7.85:1 AA).
-const DANGER = '#ff7d6a';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 export type ConfirmAccentVariant = 'gradient' | 'danger';
 
@@ -72,8 +70,9 @@ export function ConfirmScreen({
   cancelLabel,
   cancelTestID,
 }: ConfirmScreenProps) {
+  const { colors } = useTheme();
   return (
-    <View testID={testID} style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID={testID} style={{ flex: 1, backgroundColor: colors.paper }}>
       <SubHeader title={title} onBack={onCancel} testIdBack={backTestID} danger={dangerHeader} />
 
       <ScrollView
@@ -92,9 +91,9 @@ export function ConfirmScreen({
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 20,
-              backgroundColor: dangerDisc ? withAlpha(DANGER, 0.14) : dark.paper2,
+              backgroundColor: dangerDisc ? withAlpha(colors.brickDark, 0.14) : colors.paper2,
               borderWidth: dangerDisc ? 1 : 0,
-              borderColor: dangerDisc ? withAlpha(DANGER, 0.3) : 'transparent',
+              borderColor: dangerDisc ? withAlpha(colors.brickDark, 0.3) : 'transparent',
             }}
           >
             {icon}
@@ -102,7 +101,7 @@ export function ConfirmScreen({
 
           <Text
             className="font-display"
-            style={{ fontSize: 24, fontWeight: '600', color: dark.ink, marginBottom: 12, textAlign: 'center' }}
+            style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 12, textAlign: 'center' }}
           >
             {heading}
           </Text>
@@ -110,7 +109,7 @@ export function ConfirmScreen({
           {body.map((para, i) => (
             <Text
               key={i}
-              style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}
+              style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}
             >
               {para}
             </Text>
@@ -127,15 +126,15 @@ export function ConfirmScreen({
             >
               {acceptVariant === 'gradient' ? (
                 <LinearGradient
-                  colors={[accent.volt, accent.aqua]}
+                  colors={[colors.accent.volt, colors.accent.aqua]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={{ paddingVertical: 16, alignItems: 'center' }}
                 >
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{acceptLabel}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{acceptLabel}</Text>
                 </LinearGradient>
               ) : (
-                <View style={{ paddingVertical: 16, alignItems: 'center', backgroundColor: DANGER }}>
+                <View style={{ paddingVertical: 16, alignItems: 'center', backgroundColor: colors.brickDark }}>
                   <Text style={{ fontSize: 16, fontWeight: '600', color: '#ffffff' }}>{acceptLabel}</Text>
                 </View>
               )}
@@ -150,11 +149,11 @@ export function ConfirmScreen({
                 alignItems: 'center',
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: dark.line,
-                backgroundColor: dark.paper2,
+                borderColor: colors.line,
+                backgroundColor: colors.paper2,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: '500', color: dark.ink }}>{cancelLabel}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '500', color: colors.ink }}>{cancelLabel}</Text>
             </PressableScale>
           </View>
         </Card>

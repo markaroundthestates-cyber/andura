@@ -9,7 +9,7 @@ import { View, Text } from 'react-native';
 import type { CoachRestReason } from '../../../src/react/lib/engineWrappers';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark, status } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import {
   READINESS_PR,
@@ -64,6 +64,7 @@ export function CoachRestCard({
   restReason,
   durationMinutes = 15,
 }: Props): React.JSX.Element {
+  const { colors } = useTheme();
   const coachLine = composeCoachLine(restReason ?? null);
   return (
     <PulseCard
@@ -73,39 +74,39 @@ export function CoachRestCard({
     >
       <Text
         className="font-mono uppercase"
-        style={{ fontSize: 12, fontWeight: '600', letterSpacing: 1, color: status.neutralText }}
+        style={{ fontSize: 12, fontWeight: '600', letterSpacing: 1, color: colors.status.neutralText }}
       >
         {t('coachRest.kicker')}
       </Text>
-      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 4, color: dark.ink }}>
+      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 4, color: colors.ink }}>
         {t('coachRest.title')}
       </Text>
-      <Text className="font-serif" style={{ fontStyle: 'italic', marginTop: 6, lineHeight: 21, fontSize: 14, color: dark.ink2 }}>
+      <Text className="font-serif" style={{ fontStyle: 'italic', marginTop: 6, lineHeight: 21, fontSize: 14, color: colors.ink2 }}>
         {`“${coachLine}”`}
       </Text>
       <View style={{ flexDirection: 'row', gap: 14, marginTop: 14 }}>
-        <Text testID="coach-rest-duration" style={{ fontSize: 14, color: dark.ink2 }}>
+        <Text testID="coach-rest-duration" style={{ fontSize: 14, color: colors.ink2 }}>
           {t('coachRest.durationLabel', { min: durationMinutes })}
         </Text>
-        <Text style={{ fontSize: 14, color: dark.ink2 }}>{t('coachRest.optional')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('coachRest.optional')}</Text>
       </View>
       <PressScale
         onPress={onLightSession}
         style={{
           marginTop: 14,
           borderWidth: 1,
-          borderColor: dark.line,
+          borderColor: colors.line,
           borderRadius: 999,
           paddingVertical: 10,
           alignItems: 'center',
         }}
       >
-        <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>
+        <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
           {t('coachRest.lightSessionCta')}
         </Text>
       </PressScale>
       <PressScale onPress={onOverride} style={{ marginTop: 10, alignItems: 'center' }}>
-        <Text style={{ fontSize: 14, color: dark.ink2, textDecorationLine: 'underline' }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, textDecorationLine: 'underline' }}>
           {t('coachRest.overrideCta')}
         </Text>
       </PressScale>

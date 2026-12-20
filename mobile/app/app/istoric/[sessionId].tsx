@@ -22,7 +22,7 @@ import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
-import { dark, accent } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
@@ -128,18 +128,18 @@ export default function IstoricDetail() {
     return (
       <View
         testID="istoric-detail-missing"
-        style={{ flex: 1, backgroundColor: dark.paper, padding: 24, alignItems: 'center', justifyContent: 'center' }}
+        style={{ flex: 1, backgroundColor: colors.paper, padding: 24, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 16, textAlign: 'center' }}>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 16, textAlign: 'center' }}>
           {t('istoric.detail.missing')}
         </Text>
         <Pressable
           testID="istoric-detail-back-missing"
           accessibilityRole="button"
           onPress={handleBack}
-          style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: dark.brick, borderRadius: 14 }}
+          style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.brick, borderRadius: 14 }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
             {t('istoric.detail.backToHistory')}
           </Text>
         </Pressable>
@@ -180,17 +180,17 @@ export default function IstoricDetail() {
       <Animated.View entering={FadeInUp.duration(440)}>
       <PulseCard style={{ padding: 16, marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <History size={16} color={accent.aqua} />
-          <Kicker color={accent.aqua}>{t('istoric.detail.sessionKicker')}</Kicker>
+          <History size={16} color={colors.aquaInk} />
+          <Kicker color={colors.aquaInk}>{t('istoric.detail.sessionKicker')}</Kicker>
         </View>
-        <Text testID="istoric-detail-date" style={{ fontSize: 16, color: dark.ink }}>
+        <Text testID="istoric-detail-date" style={{ fontSize: 16, color: colors.ink }}>
           {formatDate(session.ts)} · {formatTime(session.ts)}
         </Text>
-        <Text testID="istoric-detail-meta" style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>
+        <Text testID="istoric-detail-meta" style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>
           {session.meta}
         </Text>
         {session.fromPartner && (
-          <Text testID="istoric-detail-from-partner" style={{ fontSize: 14, color: dark.ink2, marginTop: 4 }}>
+          <Text testID="istoric-detail-from-partner" style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>
             {t('partner.history.with', { name: session.fromPartner })}
           </Text>
         )}
@@ -229,14 +229,14 @@ export default function IstoricDetail() {
               style={{ padding: 16, marginBottom: 12 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink, flexShrink: 1 }}>{ex.exerciseName}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, flexShrink: 1 }}>{ex.exerciseName}</Text>
                 {!isMetric && (
-                  <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: dark.ink2 }}>
+                  <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                     {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
                   </Text>
                 )}
               </View>
-              <Text testID="detail-ex-volume" style={{ fontSize: 12, color: dark.ink2, marginBottom: 8 }}>
+              <Text testID="detail-ex-volume" style={{ fontSize: 12, color: colors.ink2, marginBottom: 8 }}>
                 {isMetric
                   ? maxLoad > 0
                     ? t('istoric.detail.exerciseMetricSummary', {
@@ -254,11 +254,11 @@ export default function IstoricDetail() {
                     })}
               </Text>
               {/* Sets table — header row + one row per set. */}
-              <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: dark.line, paddingBottom: 4 }}>
-                <Text style={tableHead}>{t('istoric.detail.table.set')}</Text>
-                <Text style={tableHead}>{t('istoric.detail.table.kg')}</Text>
-                <Text style={tableHead}>{t('istoric.detail.table.reps')}</Text>
-                <Text style={tableHead}>{t('istoric.detail.table.rating')}</Text>
+              <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line, paddingBottom: 4 }}>
+                <Text style={[tableHead, { color: colors.ink2 }]}>{t('istoric.detail.table.set')}</Text>
+                <Text style={[tableHead, { color: colors.ink2 }]}>{t('istoric.detail.table.kg')}</Text>
+                <Text style={[tableHead, { color: colors.ink2 }]}>{t('istoric.detail.table.reps')}</Text>
+                <Text style={[tableHead, { color: colors.ink2 }]}>{t('istoric.detail.table.rating')}</Text>
               </View>
               {ex.sets.map((s, setIdx) => {
                 const isEditing = editing?.exerciseId === ex.exerciseId && editing?.setIdx === setIdx;
@@ -277,7 +277,7 @@ export default function IstoricDetail() {
                           keyboardType="decimal-pad"
                           value={editKg}
                           onChangeText={(v) => setEditKg(sanitizeNum(v.replace(',', '.'), true))}
-                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
+                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <TextInput
                           testID={`detail-edit-reps-${ex.exerciseId}-${setIdx}`}
@@ -285,7 +285,7 @@ export default function IstoricDetail() {
                           keyboardType="number-pad"
                           value={editReps}
                           onChangeText={(v) => setEditReps(sanitizeNum(v, false))}
-                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: 'rgba(9,11,19,0.75)', color: colors.ink, fontSize: 13 }}
+                          style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <Pressable
                           testID={`detail-edit-save-${ex.exerciseId}-${setIdx}`}
@@ -294,7 +294,7 @@ export default function IstoricDetail() {
                           onPress={() => saveEdit(session.ts)}
                           style={{ padding: 8, borderRadius: 8, backgroundColor: colors.brick }}
                         >
-                          <Check size={14} color={colors.onAccent} />
+                          <Check size={14} color={colors.onBrick} />
                         </Pressable>
                         <Pressable
                           testID={`detail-edit-cancel-${ex.exerciseId}-${setIdx}`}
@@ -323,7 +323,7 @@ export default function IstoricDetail() {
                                 alignItems: 'center',
                                 borderWidth: 1,
                                 borderColor: active ? colors.brick : colors.line,
-                                backgroundColor: active ? 'rgba(69,200,218,0.16)' : 'transparent',
+                                backgroundColor: active ? withAlpha(colors.accent.aqua, 0.16) : 'transparent',
                               }}
                             >
                               <Text style={{ fontSize: 11, fontWeight: '600', color: active ? colors.brick : colors.ink2 }}>
@@ -342,17 +342,17 @@ export default function IstoricDetail() {
                     testID={`detail-set-${ex.exerciseId}-${setIdx}`}
                     style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}
                   >
-                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>
+                    <Text style={[tableCell, s.isPR ? [prCell, { color: colors.olive }] : { color: colors.ink }]}>
                       {setIdx + 1}{s.isPR ? prBadgeLabel(s.prType) : ''}
                     </Text>
-                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{s.kg}</Text>
+                    <Text style={[tableCell, s.isPR ? [prCell, { color: colors.olive }] : { color: colors.ink }]}>{s.kg}</Text>
                     {/* A time/carry set persisted its seconds: "60 s", not 0 reps (PWA). */}
-                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>
+                    <Text style={[tableCell, s.isPR ? [prCell, { color: colors.olive }] : { color: colors.ink }]}>
                       {s.durationSec
                         ? t('istoric.detail.table.secondsCell', { seconds: s.durationSec })
                         : s.reps}
                     </Text>
-                    <Text style={[tableCell, s.isPR ? prCell : { color: colors.ink }]}>{ratingLabel(s.rating)}</Text>
+                    <Text style={[tableCell, s.isPR ? [prCell, { color: colors.olive }] : { color: colors.ink }]}>{ratingLabel(s.rating)}</Text>
                     {/* Edit is for reps sets only (a metric set's axis is seconds). */}
                     {!s.durationSec ? (
                       <Pressable
@@ -376,7 +376,7 @@ export default function IstoricDetail() {
           })}
         </View>
       ) : (
-        <Text testID="istoric-detail-legacy" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic', textAlign: 'center' }}>
+        <Text testID="istoric-detail-legacy" style={{ fontSize: 12, color: colors.ink2, fontStyle: 'italic', textAlign: 'center' }}>
           {t('istoric.detail.legacyFallback')}
         </Text>
       )}
@@ -388,15 +388,15 @@ export default function IstoricDetail() {
         {confirmDelete ? (
           <View
             style={{
-              backgroundColor: dark.paper2,
+              backgroundColor: colors.paper2,
               borderWidth: 1,
-              borderColor: dark.line,
+              borderColor: colors.line,
               borderRadius: 22,
               padding: 16,
               gap: 12,
             }}
           >
-            <Text testID="istoric-detail-delete-question" style={{ fontSize: 14, color: dark.ink, textAlign: 'center' }}>
+            <Text testID="istoric-detail-delete-question" style={{ fontSize: 14, color: colors.ink, textAlign: 'center' }}>
               {t('istoric.detail.deleteConfirmQuestion')}
             </Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -408,14 +408,14 @@ export default function IstoricDetail() {
                   flex: 1,
                   paddingHorizontal: 16,
                   paddingVertical: 12,
-                  backgroundColor: dark.paper2,
+                  backgroundColor: colors.paper2,
                   borderWidth: 1,
-                  borderColor: dark.lineStrong,
+                  borderColor: colors.lineStrong,
                   borderRadius: 12,
                   alignItems: 'center',
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
                   {t('istoric.detail.deleteConfirmNo')}
                 </Text>
               </Pressable>
@@ -429,14 +429,14 @@ export default function IstoricDetail() {
                   gap: 8,
                   paddingHorizontal: 16,
                   paddingVertical: 12,
-                  backgroundColor: dark.brick,
+                  backgroundColor: colors.brick,
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Trash2 size={16} color={dark.onAccent} />
-                <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>
+                <Trash2 size={16} color={colors.onBrick} />
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
                   {t('istoric.detail.deleteConfirmYes')}
                 </Text>
               </Pressable>
@@ -452,8 +452,8 @@ export default function IstoricDetail() {
             }}
             style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Trash2 size={16} color={dark.brickDark} />
-            <Text style={{ fontSize: 14, fontWeight: '600', color: dark.brickDark }}>
+            <Trash2 size={16} color={colors.brickDark} />
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brickDark }}>
               {t('istoric.detail.deleteCta')}
             </Text>
           </Pressable>
@@ -464,29 +464,30 @@ export default function IstoricDetail() {
 }
 
 function DetailStat({ value, label, testId }: { value: string; label: string; testId: string }) {
+  const { colors } = useTheme();
   return (
     <View
       testID={testId}
       style={{
         flex: 1,
-        backgroundColor: dark.paper2,
+        backgroundColor: colors.paper2,
         borderWidth: 1,
-        borderColor: dark.line,
+        borderColor: colors.line,
         borderRadius: 22,
         padding: 12,
         alignItems: 'center',
       }}
     >
-      <Text className="font-mono" style={{ fontSize: 10, letterSpacing: 1, color: dark.ink3, textTransform: 'uppercase' }}>
+      <Text className="font-mono" style={{ fontSize: 10, letterSpacing: 1, color: colors.ink3, textTransform: 'uppercase' }}>
         {label}
       </Text>
-      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', color: dark.ink, marginTop: 4 }}>
+      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', color: colors.ink, marginTop: 4 }}>
         {value}
       </Text>
     </View>
   );
 }
 
-const tableHead = { flex: 1, fontSize: 12, color: dark.ink2 } as const;
+const tableHead = { flex: 1, fontSize: 12 } as const;
 const tableCell = { flex: 1, fontSize: 14 } as const;
-const prCell = { color: accent.volt, fontWeight: '600' } as const;
+const prCell = { fontWeight: '600' } as const;

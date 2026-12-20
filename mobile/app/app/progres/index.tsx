@@ -34,16 +34,16 @@ import { useTheme } from '../../../lib/theme';
 import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
-import { dark, accent } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
 
 // Zone heading — quiet mono eyebrow over each section (11px uppercase ink3).
 function ZoneHeading({ children, testID }: { children: string; testID: string }): ReactNode {
+  const { colors } = useTheme();
   return (
     <Text
       testID={testID}
-      className="font-mono font-semibold text-ink3 uppercase"
-      style={{ fontSize: 11, letterSpacing: 1.5, marginBottom: 12 }}
+      className="font-mono font-semibold uppercase"
+      style={{ color: colors.ink3, fontSize: 11, letterSpacing: 1.5, marginBottom: 12 }}
     >
       {children}
     </Text>
@@ -107,15 +107,15 @@ export default function Progres(): React.JSX.Element {
       {/* Pulse header — display wordmark + italic tagline. */}
       <Animated.Text
         entering={FadeInUp.duration(420)}
-        className="font-display text-ink"
-        style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 30, marginBottom: 2 }}
+        className="font-display"
+        style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 30, marginBottom: 2 }}
       >
         {t('tabs.progres.title')}
       </Animated.Text>
       <Animated.Text
         entering={FadeInUp.duration(420).delay(60)}
-        className="font-body text-ink2"
-        style={{ fontSize: 14, fontStyle: 'italic', marginBottom: 4 }}
+        className="font-body"
+        style={{ color: colors.ink2, fontSize: 14, fontStyle: 'italic', marginBottom: 4 }}
       >
         {t('tabs.progres.subtitle')}
       </Animated.Text>
@@ -179,15 +179,15 @@ export default function Progres(): React.JSX.Element {
             accessibilityLabel={t('progres.weight.trendAriaLabel')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Kicker color={accent.aqua}>{t('progres.weight.trendTitle')}</Kicker>
+              <Kicker color={colors.aquaInk}>{t('progres.weight.trendTitle')}</Kicker>
               {trendDelta !== null && (
-                <Pill color={trendDelta <= 0 ? accent.volt : accent.ember}>
+                <Pill color={trendDelta <= 0 ? colors.olive : colors.emberInk}>
                   {trendDelta > 0 ? '+' : ''}
                   {trendDelta} kg
                 </Pill>
               )}
             </View>
-            <Sparkline data={sparkData} color={accent.aqua} />
+            <Sparkline data={sparkData} color={colors.aquaInk} />
           </PulseCard>
         </Animated.View>
       )}
@@ -198,8 +198,8 @@ export default function Progres(): React.JSX.Element {
         {alerts.length > 0 && (
           <Text
             testID="alerte-azi-label"
-            className="text-ink2 uppercase font-semibold"
-            style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
+            className="uppercase font-semibold"
+            style={{ color: colors.ink2, fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
           >
             {t('progres.alertsToday')}
           </Text>
@@ -225,11 +225,11 @@ export default function Progres(): React.JSX.Element {
               borderRadius: 14,
               backgroundColor: colors.paper2,
               borderWidth: 1,
-              borderColor: dark.lineStrong,
+              borderColor: colors.lineStrong,
             }}
           >
-            <LineChart size={20} color={dark.ink} />
-            <Text className="font-semibold text-ink" style={{ fontSize: 16, color: dark.ink }}>
+            <LineChart size={20} color={colors.ink} />
+            <Text className="font-semibold" style={{ fontSize: 16, color: colors.ink }}>
               {t('progres.viewWeightTrend')}
             </Text>
           </PressScale>

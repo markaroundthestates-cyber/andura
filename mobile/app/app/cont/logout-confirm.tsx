@@ -26,7 +26,7 @@ import { hasPendingStorePushes, flushPendingStorePushes } from '../../../../src/
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { disableNativePush } from '../../../lib/nativePush';
 
 // H1 shared-device PII leak fix — verbatim from web. Resets in-memory Zustand so
@@ -55,10 +55,9 @@ function wipeLocalUserDataOnLogout(): void {
 // (offline), warn and ask before signing out (PWA LogoutConfirm parity).
 const FLUSH_TIMEOUT_MS = 5000;
 const owesCloud = (): boolean => hasPendingPush() || hasPendingStorePushes();
-// global.css --danger (same as ConfirmScreen's danger accent).
-const DANGER = '#ff7d6a';
 
 export default function LogoutConfirm() {
+  const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
   // "Incearca fara cont": nothing is in the cloud, so the wipe below loses everything.
@@ -117,7 +116,7 @@ export default function LogoutConfirm() {
       title={t('confirm.logout.title')}
       backTestID="logout-confirm-back"
       onCancel={handleCancel}
-      icon={<LogOut size={28} color={dark.ink} />}
+      icon={<LogOut size={28} color={colors.ink} />}
       heading={t('confirm.logout.heading')}
       body={hasAccount
         ? [t('confirm.logout.body1'), t('confirm.logout.body2')]
@@ -139,7 +138,7 @@ export default function LogoutConfirm() {
         <Text
           testID="logout-unsynced"
           accessibilityRole="alert"
-          style={{ fontSize: 14, fontWeight: '600', color: DANGER, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}
+          style={{ fontSize: 14, fontWeight: '600', color: colors.brickDark, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}
         >
           {t('confirm.logout.unsynced')}
         </Text>

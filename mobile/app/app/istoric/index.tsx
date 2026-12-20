@@ -19,7 +19,7 @@ import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
 import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
-import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 // §F-istoric-08 — weekday + month labels via i18n. Guard NaN/Invalid → em-dash.
@@ -34,6 +34,7 @@ function formatDate(ts: number): string {
 }
 
 export default function Istoric() {
+  const { colors } = useTheme();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   // Subscribe to streak via selector so the trio re-renders on change.
   useWorkoutStore((s) => s.streak);
@@ -64,16 +65,16 @@ export default function Istoric() {
       <Animated.Text
         entering={FadeInUp.duration(420)}
         className="font-display"
-        style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginBottom: 16 }}
+        style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}
       >
         {t('tabs.istoric.title')}
       </Animated.Text>
 
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-        <HistStat icon={Flame} color={accent.volt} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
-        <HistStat icon={History} color={accent.aqua} glow="aqua" value={stats.totalSessions + archivedCount} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
-        <HistStat icon={Trophy} color={accent.ember} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
+        <HistStat icon={Flame} color={colors.olive} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
+        <HistStat icon={History} color={colors.aquaInk} glow="aqua" value={stats.totalSessions + archivedCount} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
+        <HistStat icon={Trophy} color={colors.emberInk} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
       </View>
 
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
@@ -84,15 +85,15 @@ export default function Istoric() {
         <RatingsStrip90Day />
       </Animated.View>
 
-      <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: 'rgba(33,39,60,0.78)', borderRadius: 28, padding: 4, marginBottom: 16 }}>
+      <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: colors.surface.glass2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
         {(['sessions', 'records'] as const).map((key) => (
           <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => {
               if (key !== tab) setExpanded(false);
               setTab(key);
             }}
-            style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 24, backgroundColor: tab === key ? accent.volt : 'transparent' }}>
-            <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 12, color: tab === key ? dark.onAccent : dark.ink2 }}>
+            style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 24, backgroundColor: tab === key ? colors.accent.volt : 'transparent' }}>
+            <Text style={{ fontFamily: 'SpaceMono-Bold', fontSize: 12, color: tab === key ? colors.onAccent : colors.ink2 }}>
               {t(key === 'sessions' ? 'istoric.landing.segSessions' : 'istoric.landing.segRecords')}
             </Text>
           </Pressable>
@@ -113,15 +114,15 @@ export default function Istoric() {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 16,
-              backgroundColor: dark.paper2,
+              backgroundColor: colors.paper2,
             }}
           >
-            <Trophy size={28} color={dark.brick} />
+            <Trophy size={28} color={colors.brick} />
           </View>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4, textAlign: 'center' }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 4, textAlign: 'center' }}>
             {t('istoric.prWallScreen.emptyTitle')}
           </Text>
-          <Text style={{ fontSize: 14, color: dark.ink2, maxWidth: 280, textAlign: 'center' }}>
+          <Text style={{ fontSize: 14, color: colors.ink2, maxWidth: 280, textAlign: 'center' }}>
             {t('istoric.prWallScreen.emptyBody')}
           </Text>
         </Animated.View>
@@ -130,8 +131,8 @@ export default function Istoric() {
         <Animated.View entering={FadeInUp.duration(240)} testID="istoric-pr-wall">
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Trophy size={16} color={accent.ember} />
-              <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>
+              <Trophy size={16} color={colors.emberInk} />
+              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
                 {t('istoric.landing.recordsHeading', { n: prHistory.length })}
               </Text>
             </View>
@@ -142,11 +143,11 @@ export default function Istoric() {
                 <Pressable testID={`pr-row-${idx}`} accessibilityRole="button" accessibilityState={{ expanded: openRecord === idx }}
                   onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
                   style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }}>
-                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Manrope-Medium', color: dark.ink }}>{pr.exerciseName}</Text>
-                  <ChevronDown size={16} color={dark.ink3} style={{ transform: [{ rotate: openRecord === idx ? '180deg' : '0deg' }] }} />
+                  <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Manrope-Medium', color: colors.ink }}>{pr.exerciseName}</Text>
+                  <ChevronDown size={16} color={colors.ink3} style={{ transform: [{ rotate: openRecord === idx ? '180deg' : '0deg' }] }} />
                 </Pressable>
                 {openRecord === idx && (
-                  <Text testID={`pr-row-detail-${idx}`} className="font-mono" style={{ fontSize: 13, color: dark.ink2, paddingHorizontal: 12, paddingBottom: 12 }}>
+                  <Text testID={`pr-row-detail-${idx}`} className="font-mono" style={{ fontSize: 13, color: colors.ink2, paddingHorizontal: 12, paddingBottom: 12 }}>
                     {t('istoric.landing.recordSummary', { kg: pr.kg, reps: pr.reps, oneRM: pr.oneRMEstimate })}
                   </Text>
                 )}
@@ -166,15 +167,15 @@ export default function Istoric() {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 16,
-              backgroundColor: dark.paper2,
+              backgroundColor: colors.paper2,
             }}
           >
-            <History size={28} color={dark.brick} />
+            <History size={28} color={colors.brick} />
           </View>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4, textAlign: 'center' }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 4, textAlign: 'center' }}>
             {t('istoric.landing.emptyTitle')}
           </Text>
-          <Text style={{ fontSize: 14, color: dark.ink2, maxWidth: 280, textAlign: 'center' }}>
+          <Text style={{ fontSize: 14, color: colors.ink2, maxWidth: 280, textAlign: 'center' }}>
             {t('istoric.landing.emptyBody')}
           </Text>
         </Animated.View>
@@ -190,10 +191,10 @@ export default function Istoric() {
       {count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
           style={{ padding: 14, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
-          <Text style={{ fontFamily: 'Manrope-SemiBold', color: dark.brickDark }}>
+          <Text style={{ fontFamily: 'Manrope-SemiBold', color: colors.brickDark }}>
             {expanded ? t('istoric.landing.showLess') : t('istoric.landing.showAllCount', { n: count })}
           </Text>
-          <ChevronDown size={16} color={dark.brickDark} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+          <ChevronDown size={16} color={colors.brickDark} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
         </Pressable>
       )}
     </ScrollView>
@@ -220,6 +221,7 @@ function HistStat({
   testId: string;
   delayMs: number;
 }) {
+  const { colors } = useTheme();
   const display = useCountUp(value);
   return (
     <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
@@ -233,10 +235,10 @@ function HistStat({
         }}
       >
         <Icon size={18} color={color} />
-        <Text testID={testId} className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink, marginTop: 6 }}>
+        <Text testID={testId} className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 6 }}>
           {display}
         </Text>
-        <Text style={{ fontSize: 11, color: dark.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+        <Text style={{ fontSize: 11, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
       </PulseCard>
     </Animated.View>
   );

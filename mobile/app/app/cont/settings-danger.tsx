@@ -18,7 +18,7 @@ import { Entrance } from '../../../components/motion/Entrance';
 import { PressableScale } from '../../../components/motion/PressableScale';
 import { goto } from '../../../lib/nav';
 import type { GotoScreen } from '../../../lib/nav';
-import { dark, status } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 interface DangerRow {
@@ -60,6 +60,7 @@ const ROWS: readonly DangerRow[] = [
 ];
 
 export default function SettingsDanger(): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View testID="settings-danger" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader
@@ -82,12 +83,12 @@ export default function SettingsDanger(): React.JSX.Element {
               borderRadius: 16,
               borderWidth: 1,
               marginBottom: 16,
-              backgroundColor: status.dangerBg,
-              borderColor: status.dangerBorder,
+              backgroundColor: colors.status.dangerBg,
+              borderColor: colors.status.dangerBorder,
             }}
           >
-            <AlertTriangle size={20} color={status.dangerText} style={{ marginTop: 2 }} />
-            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: status.dangerText }}>
+            <AlertTriangle size={20} color={colors.status.dangerText} style={{ marginTop: 2 }} />
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colors.status.dangerText }}>
               {t('settings.danger.warningBanner')}
             </Text>
           </View>
@@ -100,15 +101,15 @@ export default function SettingsDanger(): React.JSX.Element {
               borderRadius: 16,
               overflow: 'hidden',
               borderWidth: 1,
-              borderColor: dark.line,
-              backgroundColor: dark.paper2,
+              borderColor: colors.line,
+              backgroundColor: colors.paper2,
               marginBottom: 16,
             }}
           >
             {ROWS.map((row, idx) => {
               const Icon = row.Icon;
               const isLast = idx === ROWS.length - 1;
-              const color = row.danger ? dark.brickDark : dark.ink;
+              const color = row.danger ? colors.brickDark : colors.ink;
               return (
                 <PressableScale
                   key={row.id}
@@ -122,13 +123,13 @@ export default function SettingsDanger(): React.JSX.Element {
                     paddingHorizontal: 16,
                     paddingVertical: 14,
                     borderBottomWidth: isLast ? 0 : 1,
-                    borderBottomColor: dark.line,
+                    borderBottomColor: colors.line,
                   }}
                 >
                   <Icon size={20} color={color} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '600', color }}>{t(row.titleKey)}</Text>
-                    <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 2 }}>{t(row.subKey)}</Text>
+                    <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2 }}>{t(row.subKey)}</Text>
                   </View>
                 </PressableScale>
               );
@@ -138,7 +139,7 @@ export default function SettingsDanger(): React.JSX.Element {
 
         {/* GDPR footer. */}
         <Entrance delay={140}>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: dark.ink2 }}>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink2 }}>
             {t('settings.danger.gdprFooter')}
           </Text>
         </Entrance>

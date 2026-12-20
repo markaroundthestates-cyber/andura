@@ -13,7 +13,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 interface FaqItem {
   qKey: string;
@@ -55,6 +55,7 @@ const FAQ: ReadonlyArray<FaqSection> = [
 ];
 
 export default function SettingsFaq({ embedded = false }: { embedded?: boolean } = {}) {
+  const { colors } = useTheme();
   const [openId, setOpenId] = useState<string | null>(null);
 
   function toggle(id: string): void {
@@ -72,14 +73,14 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
       )}
 
       <BodyScroll embedded={embedded} contentStyle={{ padding: 20 }}>
-        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 16 }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 16 }}>
           {t('settings.faq.header')}
         </Text>
 
         {FAQ.map((section) => (
           <View key={section.sectionId} style={{ marginBottom: 16 }}>
             <View style={{ marginBottom: 8 }}>
-              <Kicker color={dark.ink3}>{t(section.titleKey)}</Kicker>
+              <Kicker color={colors.ink3}>{t(section.titleKey)}</Kicker>
             </View>
             <Card>
               {section.items.map((item, idx) => {
@@ -87,7 +88,7 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
                 const open = openId === id;
                 const isLast = idx === section.items.length - 1;
                 return (
-                  <View key={id} style={isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: dark.line }}>
+                  <View key={id} style={isLast ? undefined : { borderBottomWidth: 1, borderBottomColor: colors.line }}>
                     <Pressable
                       testID={`faq-q-${id}`}
                       accessibilityRole="button"
@@ -95,17 +96,17 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
                       onPress={() => toggle(id)}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 }}
                     >
-                      <HelpCircle size={20} color={dark.ink} />
-                      <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: dark.ink }}>{t(item.qKey)}</Text>
+                      <HelpCircle size={20} color={colors.ink} />
+                      <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: colors.ink }}>{t(item.qKey)}</Text>
                       {open ? (
-                        <ChevronDown size={20} color={dark.ink2} strokeWidth={1.6} />
+                        <ChevronDown size={20} color={colors.ink2} strokeWidth={1.6} />
                       ) : (
-                        <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+                        <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
                       )}
                     </Pressable>
                     {open && (
                       <View style={{ paddingHorizontal: 16, paddingBottom: 12, marginTop: -4 }}>
-                        <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21 }}>{t(item.aKey)}</Text>
+                        <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21 }}>{t(item.aKey)}</Text>
                       </View>
                     )}
                   </View>
@@ -115,11 +116,11 @@ export default function SettingsFaq({ embedded = false }: { embedded?: boolean }
           </View>
         ))}
 
-        <Text style={{ fontSize: 12, color: dark.ink3, textAlign: 'center', marginTop: 24, lineHeight: 18 }}>
+        <Text style={{ fontSize: 12, color: colors.ink3, textAlign: 'center', marginTop: 24, lineHeight: 18 }}>
           {t('settings.faq.footerHint')}{' '}
           <Text
             onPress={() => goto('settings-support')}
-            style={{ color: dark.brick, fontWeight: '500', textDecorationLine: 'underline' }}
+            style={{ color: colors.brick, fontWeight: '500', textDecorationLine: 'underline' }}
           >
             {t('settings.faq.footerCtaLabel')}
           </Text>

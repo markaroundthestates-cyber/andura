@@ -37,7 +37,7 @@ import {
 } from '../../../src/react/stores/aerobicStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
-import { accent, dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 function todayIso(): string {
@@ -55,6 +55,7 @@ export function ClassDatePicker({
   value: string;
   onChange: (dateISO: string) => void;
 }): React.JSX.Element {
+  const { colors } = useTheme();
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   const today = aerobicTodayIso();
@@ -67,7 +68,7 @@ export function ClassDatePicker({
   };
   return (
     <View testID="aerobic-date-field">
-      <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 16, marginBottom: 4 }}>
+      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 16, marginBottom: 4 }}>
         {t('antrenor.aerobic.dateLabel')}
       </Text>
       <TextInput
@@ -84,16 +85,16 @@ export function ClassDatePicker({
         onSubmitEditing={commit}
         keyboardType="numbers-and-punctuation"
         placeholder="YYYY-MM-DD"
-        placeholderTextColor={dark.ink3}
+        placeholderTextColor={colors.ink3}
         style={{
           width: 176,
           paddingHorizontal: 12,
           paddingVertical: 8,
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: dark.lineStrong,
-          backgroundColor: dark.paper,
-          color: dark.ink,
+          borderColor: colors.lineStrong,
+          backgroundColor: colors.paper,
+          color: colors.ink,
           fontFamily: 'SpaceMono',
           fontSize: 16,
         }}
@@ -103,7 +104,7 @@ export function ClassDatePicker({
         style={{
           fontSize: 12,
           marginTop: 4,
-          color: isBackdated ? dark.aquaInk : dark.ink3,
+          color: isBackdated ? colors.aquaInk : colors.ink3,
           fontWeight: isBackdated ? '600' : '400',
         }}
       >
@@ -120,6 +121,7 @@ const SUBJECTIVE_OPTIONS: ReadonlyArray<{ value: SubjectiveReadiness; labelKey: 
 ];
 
 export function AerobicCoach(): React.JSX.Element {
+  const { colors } = useTheme();
   const dateISO = todayIso();
   const sessions = useAerobicStore((s) => s.sessions);
   const subjectiveByDate = useAerobicStore((s) => s.subjectiveByDate);
@@ -147,14 +149,14 @@ export function AerobicCoach(): React.JSX.Element {
     >
       {/* Header — kicker + display title + animated mark. */}
       <View style={{ marginBottom: 16 }}>
-        <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.kicker')}</Kicker>
+        <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.kicker')}</Kicker>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-          <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: dark.ink }}>
+          <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: colors.ink }}>
             {t('tabs.antrenor.title')}
           </Text>
           <PulseMark size={34} />
         </View>
-        <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: dark.ink2, marginTop: 2 }}>
+        <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 2 }}>
           {t('antrenor.aerobic.subtitle')}
         </Text>
       </View>
@@ -169,16 +171,16 @@ export function AerobicCoach(): React.JSX.Element {
             width: 56,
             height: 56,
             borderRadius: 16,
-            backgroundColor: dark.paper,
+            backgroundColor: colors.paper,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Activity size={28} color={accent.aquaDeep} />
+          <Activity size={28} color={colors.accent.aquaDeep} />
         </View>
         <View style={{ flex: 1 }}>
-          <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
-          <Text testID="aerobic-week-val" style={{ fontSize: 30, fontWeight: '700', color: dark.ink, marginTop: 4 }}>
+          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
+          <Text testID="aerobic-week-val" style={{ fontSize: 30, fontWeight: '700', color: colors.ink, marginTop: 4 }}>
             {weekText}
           </Text>
         </View>
@@ -197,7 +199,7 @@ export function AerobicCoach(): React.JSX.Element {
           }}
           style={{
             marginBottom: 16,
-            backgroundColor: dark.brick,
+            backgroundColor: colors.brick,
             borderRadius: 16,
             paddingVertical: 16,
             flexDirection: 'row',
@@ -206,8 +208,8 @@ export function AerobicCoach(): React.JSX.Element {
             gap: 8,
           }}
         >
-          <Plus size={20} color={dark.onAccent} />
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
+          <Plus size={20} color={colors.onBrick} />
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
             {t('antrenor.aerobic.logCta')}
           </Text>
         </PressScale>
@@ -219,10 +221,10 @@ export function AerobicCoach(): React.JSX.Element {
       {/* Simplified SUBJECTIVE readiness — pure self-report, NO engine. */}
       <PulseCard tight testID="aerobic-readiness" style={{ padding: 16, marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <HeartPulse size={16} color={accent.aquaDeep} />
-          <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.readinessKicker')}</Kicker>
+          <HeartPulse size={16} color={colors.accent.aquaDeep} />
+          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.readinessKicker')}</Kicker>
         </View>
-        <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 12 }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 12 }}>
           {t('antrenor.aerobic.readinessQuestion')}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -241,17 +243,17 @@ export function AerobicCoach(): React.JSX.Element {
                   borderRadius: 12,
                   borderWidth: 1,
                   alignItems: 'center',
-                  borderColor: selected ? dark.brick : dark.lineStrong,
-                  backgroundColor: selected ? dark.paper2 : dark.paper2,
+                  borderColor: selected ? colors.brick : colors.lineStrong,
+                  backgroundColor: selected ? colors.paper2 : colors.paper2,
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>{t(labelKey)}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t(labelKey)}</Text>
               </PressScale>
             );
           })}
         </View>
         {subjective === 'tired' && (
-          <Text testID="aerobic-readiness-tired-note" style={{ fontSize: 12, color: dark.ink3, marginTop: 12, lineHeight: 16 }}>
+          <Text testID="aerobic-readiness-tired-note" style={{ fontSize: 12, color: colors.ink3, marginTop: 12, lineHeight: 16 }}>
             {t('antrenor.aerobic.readinessTiredNote')}
           </Text>
         )}
@@ -268,6 +270,7 @@ export function AerobicCoach(): React.JSX.Element {
  * class is logged today. Exported so 'both' mode reuses the same list.
  */
 export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Element | null {
+  const { colors } = useTheme();
   const sessions = useAerobicStore((s) => s.sessions);
   const removeSession = useAerobicStore((s) => s.removeSession);
   const [confirmTs, setConfirmTs] = useState<number | null>(null);
@@ -278,8 +281,8 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
   return (
     <PulseCard tight testID="aerobic-today-list" style={{ padding: 16, marginBottom: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <Activity size={16} color={accent.aquaDeep} />
-        <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.todayKicker')}</Kicker>
+        <Activity size={16} color={colors.accent.aquaDeep} />
+        <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.todayKicker')}</Kicker>
       </View>
       <View style={{ gap: 8 }}>
         {today.map((s) => (
@@ -293,12 +296,12 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
               gap: 12,
               padding: 12,
               borderRadius: 12,
-              backgroundColor: dark.paper2,
+              backgroundColor: colors.paper2,
               borderWidth: 1,
-              borderColor: dark.lineStrong,
+              borderColor: colors.lineStrong,
             }}
           >
-            <Text style={{ flex: 1, fontSize: 14, color: dark.ink }}>
+            <Text style={{ flex: 1, fontSize: 14, color: colors.ink }}>
               {t('antrenor.aerobic.todayItem', {
                 type: t(`antrenor.aerobic.types.${s.type}`),
                 minutes: s.minutes,
@@ -313,12 +316,12 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
                     paddingHorizontal: 12,
                     paddingVertical: 6,
                     borderRadius: 8,
-                    backgroundColor: dark.paper,
+                    backgroundColor: colors.paper,
                     borderWidth: 1,
-                    borderColor: dark.lineStrong,
+                    borderColor: colors.lineStrong,
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: dark.ink }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.ink }}>
                     {t('antrenor.aerobic.deleteConfirmNo')}
                   </Text>
                 </PressScale>
@@ -328,9 +331,9 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
                     removeSession(s.ts);
                     setConfirmTs(null);
                   }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: dark.brick }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: dark.paper }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.paper }}>
                     {t('antrenor.aerobic.deleteConfirmYes')}
                   </Text>
                 </PressScale>
@@ -342,7 +345,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
                 onPress={() => setConfirmTs(s.ts)}
                 style={{ padding: 8, borderRadius: 8 }}
               >
-                <Trash2 size={16} color={dark.ink2} />
+                <Trash2 size={16} color={colors.ink2} />
               </PressScale>
             )}
           </View>
@@ -367,6 +370,7 @@ export function ClassLogger({
   onDateChange?: (dateISO: string) => void;
   onDone: () => void;
 }): React.JSX.Element {
+  const { colors } = useTheme();
   const lastDuration = useAerobicStore((s) => s.lastDuration);
   const logClass = useAerobicStore((s) => s.logClass);
   const sessions = useAerobicStore((s) => s.sessions);
@@ -399,7 +403,7 @@ export function ClassLogger({
 
   return (
     <PulseCard tight testID="aerobic-logger" style={{ padding: 16, marginBottom: 16 }}>
-      <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</Kicker>
+      <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</Kicker>
 
       {onDateChange && (
         <ClassDatePicker
@@ -412,7 +416,7 @@ export function ClassLogger({
       )}
 
       {/* Class type picker. */}
-      <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 12, marginBottom: 8 }}>
+      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 12, marginBottom: 8 }}>
         {t('antrenor.aerobic.typeLabel')}
       </Text>
       <View style={{ gap: 8 }}>
@@ -431,21 +435,21 @@ export function ClassLogger({
                 padding: 12,
                 borderRadius: 12,
                 borderWidth: 1,
-                borderColor: selected ? dark.brick : dark.lineStrong,
-                backgroundColor: dark.paper2,
+                borderColor: selected ? colors.brick : colors.lineStrong,
+                backgroundColor: colors.paper2,
               }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
                 {t(`antrenor.aerobic.types.${ct}`)}
               </Text>
-              {selected && <Check size={14} color={dark.brick} strokeWidth={2.6} />}
+              {selected && <Check size={14} color={colors.brick} strokeWidth={2.6} />}
             </PressScale>
           );
         })}
       </View>
 
       {/* Duration (min) — editable, pre-filled from memory. */}
-      <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 16, marginBottom: 4 }}>
+      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 16, marginBottom: 4 }}>
         {t('antrenor.aerobic.durationLabel')}
       </Text>
       <TextInput
@@ -460,10 +464,10 @@ export function ClassLogger({
           paddingHorizontal: 12,
           paddingVertical: 8,
           borderWidth: 1,
-          borderColor: dark.lineStrong,
+          borderColor: colors.lineStrong,
           borderRadius: 12,
-          backgroundColor: dark.paper,
-          color: dark.ink,
+          backgroundColor: colors.paper,
+          color: colors.ink,
           fontSize: 16,
         }}
       />
@@ -471,9 +475,9 @@ export function ClassLogger({
       {/* Live kcal preview. */}
       <View testID="aerobic-kcal-preview" style={{ marginTop: 12, flexDirection: 'row' }}>
         {kcalPreview != null ? (
-          <Pill color={dark.aquaInk}>{t('antrenor.aerobic.kcalPreview', { kcal: kcalPreview })}</Pill>
+          <Pill color={colors.aquaInk}>{t('antrenor.aerobic.kcalPreview', { kcal: kcalPreview })}</Pill>
         ) : (
-          <Text style={{ fontSize: 12, color: dark.ink3 }}>{t('antrenor.aerobic.kcalUnknown')}</Text>
+          <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('antrenor.aerobic.kcalUnknown')}</Text>
         )}
       </View>
 
@@ -481,30 +485,30 @@ export function ClassLogger({
       {confirmAnother && (
         <View
           testID="aerobic-already-logged"
-          style={{ marginTop: 16, padding: 12, borderRadius: 12, backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.lineStrong }}
+          style={{ marginTop: 16, padding: 12, borderRadius: 12, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
             {t('antrenor.aerobic.alreadyLoggedTitle')}
           </Text>
-          <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 4 }}>
+          <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
             {t('antrenor.aerobic.alreadyLoggedBody')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
             <PressScale
               testID="aerobic-already-logged-no"
               onPress={() => setConfirmAnother(false)}
-              style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: dark.paper, borderWidth: 1, borderColor: dark.lineStrong, borderRadius: 12, alignItems: 'center' }}
+              style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
                 {t('antrenor.aerobic.alreadyLoggedNo')}
               </Text>
             </PressScale>
             <PressScale
               testID="aerobic-already-logged-yes"
               onPress={commit}
-              style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: dark.brick, borderRadius: 12, alignItems: 'center' }}
+              style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.brick, borderRadius: 12, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
                 {t('antrenor.aerobic.alreadyLoggedYes')}
               </Text>
             </PressScale>
@@ -516,9 +520,9 @@ export function ClassLogger({
         <PressScale
           testID="aerobic-logger-cancel"
           onPress={onDone}
-          style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.lineStrong, borderRadius: 12, alignItems: 'center' }}
+          style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, alignItems: 'center' }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
             {t('antrenor.aerobic.cancelCta')}
           </Text>
         </PressScale>
@@ -534,13 +538,13 @@ export function ClassLogger({
             gap: 8,
             paddingHorizontal: 20,
             paddingVertical: 12,
-            backgroundColor: dark.brick,
+            backgroundColor: colors.brick,
             borderRadius: 12,
             opacity: minutesValid ? 1 : 0.6,
           }}
         >
-          <Check size={16} color={dark.onAccent} />
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
+          <Check size={16} color={colors.onBrick} />
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
             {t('antrenor.aerobic.saveCta')}
           </Text>
         </PressScale>

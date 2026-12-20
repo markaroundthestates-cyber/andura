@@ -87,7 +87,7 @@ export default function AppShellLayout() {
   // 1b. Hold redirect while initial cloud hydration is in flight.
   if (hydrating && !onboardingCompleted) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-paper" style={{ backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+      <SafeAreaView edges={['top', 'bottom']} className="flex-1" style={{ backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         <ActivityIndicator size="large" color={colors.brick} />
         <Text style={{ color: colors.ink2, fontSize: 14 }}>Syncing your account...</Text>
       </SafeAreaView>

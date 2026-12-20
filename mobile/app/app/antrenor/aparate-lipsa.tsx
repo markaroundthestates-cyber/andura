@@ -202,7 +202,7 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
                     borderColor: colors.lineStrong,
                   }}
                 >
-                  {selected && <Check size={15} color={colors.onAccent} strokeWidth={3} />}
+                  {selected && <Check size={15} color={colors.onBrick} strokeWidth={3} />}
                 </View>
                 <Text className="font-sans font-semibold" style={{ fontSize: 14, color: selected ? colors.ink : colors.ink2 }}>
                   {label}

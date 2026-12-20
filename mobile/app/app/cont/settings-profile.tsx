@@ -40,7 +40,7 @@ import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
 import { goBack } from '../../../lib/nav';
-import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 // Body measurement sanity bounds (cm) — same as the PWA (founder 2026-06-12:
@@ -52,6 +52,7 @@ const BODY_MEASURE_BOUNDS = {
 } as const;
 
 export default function SettingsProfile() {
+  const { colors } = useTheme();
   const data = useOnboardingStore((s) => s.data);
   const setField = useOnboardingStore((s) => s.setField);
   const bodyData = useProgresStore((s) => s.bodyData);
@@ -348,13 +349,13 @@ export default function SettingsProfile() {
           style={{ borderRadius: 999, overflow: 'hidden', marginTop: 12 }}
         >
           <LinearGradient
-            colors={[accent.volt, accent.aqua]}
+            colors={[colors.accent.volt, colors.accent.aqua]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 }}
           >
-            <Check size={16} color={dark.onAccent} />
-            <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
+            <Check size={16} color={colors.onAccent} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
               {t('settings.profile.confirmEditCta')}
             </Text>
           </LinearGradient>
@@ -364,7 +365,7 @@ export default function SettingsProfile() {
           <Text
             testID="settings-profile-saved"
             accessibilityRole="text"
-            style={{ fontSize: 14, color: dark.ink2, textAlign: 'center', marginTop: 12 }}
+            style={{ fontSize: 14, color: colors.ink2, textAlign: 'center', marginTop: 12 }}
           >
             {t('settings.profile.profileSavedStatus')}
           </Text>

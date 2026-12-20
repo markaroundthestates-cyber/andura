@@ -23,7 +23,7 @@ import { setPhaseOverride } from '../../../src/util/phaseOverride.js';
 import { SYS } from '../../../src/engine/sys.js';
 import { haptic } from '../../lib/motion';
 import { useTheme } from '../../lib/theme';
-import { accent, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
@@ -107,11 +107,11 @@ export function GoalPivotBanner(): React.JSX.Element | null {
       accessibilityLabel={t('coachPivot.ariaLabel')}
       style={{ padding: 18, marginBottom: 20 }}
     >
-      <Kicker color={accent.ember}>{t('coachPivot.kicker')}</Kicker>
+      <Kicker color={colors.emberInk}>{t('coachPivot.kicker')}</Kicker>
       {confirming === null ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
-            <Sparkles size={16} color={accent.ember} style={{ marginTop: 2 }} />
+            <Sparkles size={16} color={colors.emberInk} style={{ marginTop: 2 }} />
             <Text
               testID="goal-pivot-banner-text"
               style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}
@@ -131,8 +131,8 @@ export function GoalPivotBanner(): React.JSX.Element | null {
                 }}
                 style={{
                   ...outlineBtn,
-                  borderColor: withAlpha(accent.ember, 0.45),
-                  backgroundColor: withAlpha(accent.ember, 0.08),
+                  borderColor: withAlpha(colors.accent.ember, 0.45),
+                  backgroundColor: withAlpha(colors.accent.ember, 0.08),
                 }}
               >
                 <TrendingUp size={16} color={colors.ink} />

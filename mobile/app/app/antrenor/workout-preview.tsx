@@ -32,14 +32,14 @@ import { startLiveSession } from '../../../../src/react/lib/liveSession';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
-import { accent, withAlpha } from '../../../lib/tokens';
-import { useTheme } from '../../../lib/theme';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme, themeInk } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 type IntensityMod = 'plus' | 'normal' | 'minus';
 
 interface IntensityBanner {
-  accent: string;
+  accent: 'volt' | 'aqua' | 'ember';
   msg: string;
 }
 
@@ -47,19 +47,19 @@ interface IntensityBanner {
 // alone never moves them (it only counts in the number of sets).
 function bannerFor(load: IntensityMod, adjustedByUser: boolean, energy: IntensityMod, lowered: boolean): IntensityBanner {
   if (load === 'plus') {
-    return { accent: accent.volt, msg: t('workout.preview.intensityBanner.plus') };
+    return { accent: 'volt', msg: t('workout.preview.intensityBanner.plus') };
   }
   if (load === 'minus') {
     const key = !lowered ? 'minusSame' : adjustedByUser ? 'minus' : 'deload';
-    return { accent: accent.ember, msg: t(`workout.preview.intensityBanner.${key}`) };
+    return { accent: 'ember', msg: t(`workout.preview.intensityBanner.${key}`) };
   }
   if (energy === 'plus') {
-    return { accent: accent.volt, msg: t('workout.preview.intensityBanner.energyHigh') };
+    return { accent: 'volt', msg: t('workout.preview.intensityBanner.energyHigh') };
   }
   if (energy === 'minus') {
-    return { accent: accent.ember, msg: t('workout.preview.intensityBanner.energyLow') };
+    return { accent: 'ember', msg: t('workout.preview.intensityBanner.energyLow') };
   }
-  return { accent: accent.aqua, msg: t('workout.preview.intensityBanner.normal') };
+  return { accent: 'aqua', msg: t('workout.preview.intensityBanner.normal') };
 }
 
 function formatVolume(kg: number): string {
@@ -360,11 +360,11 @@ export default function WorkoutPreview(): React.JSX.Element {
             borderRadius: 16,
             borderWidth: 1,
             marginBottom: 16,
-            backgroundColor: isDark ? withAlpha(banner.accent, 0.12) : withAlpha(banner.accent, 0.10),
-            borderColor: withAlpha(banner.accent, 0.35),
+            backgroundColor: isDark ? withAlpha(colors.accent[banner.accent], 0.12) : withAlpha(colors.accent[banner.accent], 0.10),
+            borderColor: withAlpha(colors.accent[banner.accent], 0.35),
           }}
         >
-          <Zap size={18} color={banner.accent} fill={banner.accent} style={{ marginTop: 2 }} />
+          <Zap size={18} color={themeInk(colors, banner.accent)} fill={themeInk(colors, banner.accent)} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: colors.ink }}>{banner.msg}</Text>
         </Animated.View>
 

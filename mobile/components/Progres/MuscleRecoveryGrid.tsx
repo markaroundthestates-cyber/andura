@@ -20,8 +20,8 @@ import {
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { DB } from '../../../src/db.js';
 import { Ring } from '../pulse/Ring';
-import { dark } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 
 // Engine state → ring fill (visual encoding of the discrete state, NOT a measured
 // percentage). Aligned with the mockup color thresholds (volt/aqua/ember).
@@ -33,11 +33,11 @@ const STATE_FILL: Record<RecoveryState, number> = {
 
 // Ring color token per state. The web used CSS vars (--volt/--aqua/--ember); RN
 // resolves them statically from the Pulse token table.
-const STATE_COLOR: Record<RecoveryState, string> = {
-  recovered: dark.olive, //  --volt
-  partial: dark.aquaInk, //  --aqua
-  fatigued: dark.emberInk, // --ember
-};
+const stateColor = (colors: ThemeColors): Record<RecoveryState, string> => ({
+  recovered: colors.olive, //  --volt
+  partial: colors.aquaInk, //  --aqua
+  fatigued: colors.emberInk, // --ember
+});
 
 const PAIN_CDL_KEY = 'pain-cdl';
 
@@ -120,6 +120,7 @@ export function useMuscleRecoveryGroups(): RecoveryGroup[] {
 }
 
 export function MuscleRecoveryGrid(): React.JSX.Element | null {
+  const { colors } = useTheme();
   const groups = useMuscleRecoveryGroups();
 
   // No groups (engine threw / empty taxonomy) → render nothing.
@@ -128,14 +129,14 @@ export function MuscleRecoveryGrid(): React.JSX.Element | null {
   return (
     <View
       testID="muscle-recovery-grid"
-      className="bg-paper-2 border border-line p-4 mb-4"
-      style={{ borderRadius: 22 }}
+      className="border p-4 mb-4"
+      style={{ backgroundColor: colors.paper2, borderColor: colors.line, borderRadius: 22 }}
       accessibilityLabel={t('progres.recovery.ariaLabel')}
     >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {groups.map(({ group, label, state }) => {
           const fill = STATE_FILL[state];
-          const color = STATE_COLOR[state];
+          const color = stateColor(colors)[state];
           return (
             <View
               key={group}
@@ -152,14 +153,14 @@ export function MuscleRecoveryGrid(): React.JSX.Element | null {
                 />
               </Ring>
               <Text
-                className="text-ink font-semibold text-center"
-                style={{ fontSize: 10.5, marginTop: 6, lineHeight: 13 }}
+                className="font-semibold text-center"
+                style={{ color: colors.ink, fontSize: 10.5, marginTop: 6, lineHeight: 13 }}
               >
                 {label}
               </Text>
               <Text
-                className="font-mono uppercase text-ink3"
-                style={{ fontSize: 9, letterSpacing: 0.6, marginTop: 2 }}
+                className="font-mono uppercase"
+                style={{ color: colors.ink3, fontSize: 9, letterSpacing: 0.6, marginTop: 2 }}
               >
                 {t(`progres.recovery.state.${state}`)}
               </Text>

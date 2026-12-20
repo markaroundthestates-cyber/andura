@@ -23,7 +23,8 @@ import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { saveReadiness } from '../../../../src/engine/readiness.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { dark, varColor, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
@@ -68,6 +69,7 @@ function EnergyRow({
 }
 
 export default function EnergyCheck(): React.JSX.Element {
+  const { colors } = useTheme();
   const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
   const [selected, setSelected] = useState<EnergyOption | null>(null);
 
@@ -92,14 +94,14 @@ export default function EnergyCheck(): React.JSX.Element {
         testIdBack="energy-check-back"
       />
       <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <Text className="font-display" style={{ fontSize: 22, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+        <Text className="font-display" style={{ fontSize: 22, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
           {t('energyCheck.title')}
         </Text>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('energyCheck.subtitle')}</Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>{t('energyCheck.subtitle')}</Text>
 
         <View style={{ gap: 12 }}>
           {ENERGY_OPTIONS.map((opt, i) => {
-            const dotColor = varColor(opt.color);
+            const dotColor = colors.varColor(opt.color);
             const isPicked = selected?.level === opt.level;
             return (
               <EnergyRow key={opt.level} index={i} onPress={() => setSelected(opt)}>
@@ -109,7 +111,7 @@ export default function EnergyCheck(): React.JSX.Element {
                     alignItems: 'center',
                     gap: 16,
                     padding: 16,
-                    borderColor: isPicked ? dotColor : dark.line,
+                    borderColor: isPicked ? dotColor : colors.line,
                     backgroundColor: isPicked ? withAlpha(dotColor, 0.14) : undefined,
                   }}
                 >
@@ -126,10 +128,10 @@ export default function EnergyCheck(): React.JSX.Element {
                     }}
                   />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text className="font-display" style={{ fontSize: 16, fontWeight: '600', color: dark.ink }}>
+                    <Text className="font-display" style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
                       {t(opt.labelKey)}
                     </Text>
-                    <Text style={{ fontSize: 14, color: dark.ink2 }}>{t(opt.hintKey)}</Text>
+                    <Text style={{ fontSize: 14, color: colors.ink2 }}>{t(opt.hintKey)}</Text>
                   </View>
                   {isPicked && <Check size={18} color={dotColor} />}
                 </PulseCard>
@@ -144,7 +146,7 @@ export default function EnergyCheck(): React.JSX.Element {
             label={t('common.continue')}
             disabled={selected === null}
             onPress={handleContinue}
-            trailingIcon={<ArrowRight size={16} color={dark.onAccent} />}
+            trailingIcon={<ArrowRight size={16} color={colors.onAccent} />}
           />
         </View>
       </ScrollView>

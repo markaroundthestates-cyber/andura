@@ -24,7 +24,6 @@ import { sanitizeNum } from '../../../src/react/components/ui/NumberField';
 import { kv } from '../../../src/storage/kv';
 import { PulseCard } from '../pulse/PulseCard';
 import { useTheme } from '../../lib/theme';
-import { accent } from '../../lib/tokens';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function localizeEta(weeks: number): string {
@@ -336,7 +335,7 @@ export function ObiectivCard(): React.JSX.Element {
       {eta?.kind === 'at-target' && (
         <Text
           testID="obiectiv-at-target"
-          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: accent.volt }}
+          style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, fontFamily: 'Manrope-Medium', color: colors.olive }}
         >
           {t('obiectiv.atTarget')}
         </Text>

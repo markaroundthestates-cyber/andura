@@ -25,7 +25,7 @@ import { signInWithGoogleIdToken } from '../../../src/auth.js';
 import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
 import { signInWithNativeGoogle } from '../../lib/googleAuth';
 import { PulseMark } from '../../components/pulse/PulseMark';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t, tArray } from '../../../src/i18n/index.js';
 
 const APP_HOME = '/app/antrenor';
@@ -45,6 +45,7 @@ async function awaitRestoreOrTimeout(): Promise<void> {
 }
 
 export default function Auth(): React.JSX.Element {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ mode?: string; error?: string }>();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
@@ -109,7 +110,7 @@ export default function Auth(): React.JSX.Element {
   const showMockLogin = __DEV__;
 
   return (
-    <SafeAreaView className="flex-1 bg-paper" style={{ backgroundColor: dark.paper }} testID="auth">
+    <SafeAreaView className="flex-1" style={{ backgroundColor: colors.paper }} testID="auth">
       <Pressable
         onPress={() => router.replace('/')}
         accessibilityRole="button"
@@ -117,7 +118,7 @@ export default function Auth(): React.JSX.Element {
         testID="auth-back-splash"
         style={{ position: 'absolute', top: 12, left: 12, padding: 8, zIndex: 10 }}
       >
-        <ArrowLeft size={20} color={dark.ink2} />
+        <ArrowLeft size={20} color={colors.ink2} />
       </Pressable>
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>
@@ -127,11 +128,11 @@ export default function Auth(): React.JSX.Element {
           </View>
           <Text
             className="font-display font-bold"
-            style={{ color: dark.brick, fontSize: 30, marginBottom: 8, textAlign: 'center' }}
+            style={{ color: colors.brick, fontSize: 30, marginBottom: 8, textAlign: 'center' }}
           >
             {mode === 'signup' ? t('auth.signupTitle') : t('auth.loginTitle')}
           </Text>
-          <Text className="text-ink2" style={{ fontSize: 14, marginBottom: 24, textAlign: 'center', lineHeight: 20 }}>
+          <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 24, textAlign: 'center', lineHeight: 20 }}>
             {mode === 'signup' ? t('auth.googleSignupSubtitle') : t('auth.googleLoginSubtitle')}
           </Text>
 
@@ -148,21 +149,20 @@ export default function Auth(): React.JSX.Element {
                   height: 18,
                   borderRadius: 4,
                   borderWidth: 2,
-                  borderColor: consent ? dark.brick : dark.lineStrong,
-                  backgroundColor: consent ? dark.brick : 'transparent',
+                  borderColor: consent ? colors.brick : colors.lineStrong,
+                  backgroundColor: consent ? colors.brick : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                {consent && <Text style={{ color: dark.onAccent, fontSize: 12, fontWeight: '700' }}>✓</Text>}
+                {consent && <Text style={{ color: colors.onBrick, fontSize: 12, fontWeight: '700' }}>✓</Text>}
               </Pressable>
-              <Text className="text-ink2" style={{ flex: 1, fontSize: 12, lineHeight: 18 }}>
+              <Text style={{ color: colors.ink2, flex: 1, fontSize: 12, lineHeight: 18 }}>
                 {t('auth.consent.labelPrefix')}{' '}
                 <Text
                   onPress={() => router.push('/terms')}
                   testID="auth-consent-terms-link"
-                  className="text-brick"
-                  style={{ textDecorationLine: 'underline' }}
+                  style={{ color: colors.brick, textDecorationLine: 'underline' }}
                 >
                   {t('auth.consent.termsLink')}
                 </Text>{' '}
@@ -170,8 +170,7 @@ export default function Auth(): React.JSX.Element {
                 <Text
                   onPress={() => router.push('/privacy')}
                   testID="auth-consent-privacy-link"
-                  className="text-brick"
-                  style={{ textDecorationLine: 'underline' }}
+                  style={{ color: colors.brick, textDecorationLine: 'underline' }}
                 >
                   {t('auth.consent.privacyLink')}
                 </Text>
@@ -185,8 +184,7 @@ export default function Auth(): React.JSX.Element {
             disabled={googleDisabled}
             testID="auth-google"
             accessibilityRole="button"
-            className="bg-brick"
-            style={{
+            style={{ backgroundColor: colors.brick,
               width: '100%',
               paddingVertical: 16,
               borderRadius: 14,
@@ -198,11 +196,11 @@ export default function Auth(): React.JSX.Element {
             }}
           >
             {signingIn ? (
-              <ActivityIndicator size="small" color={dark.onAccent} />
+              <ActivityIndicator size="small" color={colors.onBrick} />
             ) : (
               <GoogleGlyph />
             )}
-            <Text className="font-semibold" style={{ fontSize: 16, color: dark.onAccent }}>
+            <Text className="font-semibold" style={{ fontSize: 16, color: colors.onBrick }}>
               {signingIn ? t('auth.googleSigningIn') : t('auth.googleCta')}
             </Text>
           </Pressable>
@@ -211,8 +209,7 @@ export default function Auth(): React.JSX.Element {
             <Text
               testID="auth-error"
               accessibilityRole="alert"
-              className="text-brick-dark"
-              style={{ marginTop: 12, fontSize: 14, textAlign: 'center' }}
+              style={{ color: colors.brickDark, marginTop: 12, fontSize: 14, textAlign: 'center' }}
             >
               {showVerifyError
                 ? t('auth.errorVerify')
@@ -227,7 +224,7 @@ export default function Auth(): React.JSX.Element {
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 16, paddingVertical: 8, alignItems: 'center' }}
             >
-              <Text className="font-semibold" style={{ fontSize: 14, color: dark.aquaInk }}>
+              <Text className="font-semibold" style={{ fontSize: 14, color: colors.aquaInk }}>
                 {t('auth.toSignupCta')}
               </Text>
             </Pressable>
@@ -238,9 +235,9 @@ export default function Auth(): React.JSX.Element {
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 12, paddingVertical: 8, alignItems: 'center' }}
             >
-              <Text className="text-ink2" style={{ fontSize: 14 }}>
+              <Text style={{ color: colors.ink2, fontSize: 14 }}>
                 {t('auth.toLoginPrefix')}{' '}
-                <Text className="text-brick" style={{ textDecorationLine: 'underline' }}>
+                <Text style={{ color: colors.brick, textDecorationLine: 'underline' }}>
                   {t('auth.toLoginAction')}
                 </Text>
               </Text>
@@ -254,26 +251,26 @@ export default function Auth(): React.JSX.Element {
                 onPress={handleSkipAuth}
                 testID="auth-skip"
                 accessibilityRole="button"
-                className="bg-paper-2 border border-line-strong"
-                style={{ width: '100%', marginTop: 12, paddingVertical: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+                className="border"
+                style={{ backgroundColor: colors.paper2, borderColor: colors.lineStrong, width: '100%', marginTop: 12, paddingVertical: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
               >
-                <FlaskConical size={16} color={dark.ink2} />
-                <Text className="text-ink2" style={{ fontSize: 14 }}>{t('auth.skip.cta')}</Text>
+                <FlaskConical size={16} color={colors.ink2} />
+                <Text style={{ color: colors.ink2, fontSize: 14 }}>{t('auth.skip.cta')}</Text>
               </Pressable>
-              <Text testID="auth-skip-risk-note" className="text-ink3" style={{ marginTop: 8, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>
+              <Text testID="auth-skip-risk-note" style={{ color: colors.ink3, marginTop: 8, fontSize: 12, lineHeight: 18, textAlign: 'center' }}>
                 {t('auth.skip.riskNote')}
               </Text>
 
               {showMockLogin && (
                 <Pressable onPress={handleMockLogin} testID="auth-mock" accessibilityRole="button" style={{ width: '100%', marginTop: 12, paddingVertical: 8, alignItems: 'center' }}>
-                  <Text className="text-ink2" style={{ fontSize: 12, textDecorationLine: 'underline' }}>{t('auth.mockLoginCta')}</Text>
+                  <Text style={{ color: colors.ink2, fontSize: 12, textDecorationLine: 'underline' }}>{t('auth.mockLoginCta')}</Text>
                 </Pressable>
               )}
             </>
           )}
 
           {mode === 'login' && (
-            <Text testID="auth-terms-footer" className="text-ink3" style={{ marginTop: 24, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
+            <Text testID="auth-terms-footer" style={{ color: colors.ink3, marginTop: 24, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
               {t('auth.termsFooter.prefix')}{' '}
               <Text onPress={() => setLegalDoc('terms')} testID="auth-terms-link" style={{ textDecorationLine: 'underline' }}>
                 {t('auth.termsFooter.terms')}
@@ -294,6 +291,7 @@ export default function Auth(): React.JSX.Element {
 }
 
 function Divider({ testID }: { testID: string }): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View
       testID={testID}
@@ -301,9 +299,9 @@ function Divider({ testID }: { testID: string }): React.JSX.Element {
       importantForAccessibility="no-hide-descendants"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 12 }}
     >
-      <View style={{ flex: 1, height: 1, backgroundColor: dark.line }} />
-      <Text className="font-mono uppercase text-ink3" style={{ fontSize: 11, letterSpacing: 1 }}>{t('auth.dividerOr')}</Text>
-      <View style={{ flex: 1, height: 1, backgroundColor: dark.line }} />
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+      <Text className="font-mono uppercase" style={{ color: colors.ink3, fontSize: 11, letterSpacing: 1 }}>{t('auth.dividerOr')}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
     </View>
   );
 }
@@ -321,6 +319,7 @@ function GoogleGlyph(): React.JSX.Element {
 
 // Legal doc modal — key points only (full SSOT = Cont screens + andura.app/terms).
 function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose: () => void }): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (!doc) return null;
   const isTerms = doc === 'terms';
   const bullets = tArray(isTerms ? 'auth.legal.terms.bullets' : 'auth.legal.privacy.bullets');
@@ -336,42 +335,40 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
         <View
           testID="auth-legal-modal"
           accessibilityViewIsModal
-          className="bg-paper"
-          style={{ width: '100%', maxWidth: 448, maxHeight: '80%', borderRadius: 22, padding: 24 }}
+          style={{ backgroundColor: colors.paper, width: '100%', maxWidth: 448, maxHeight: '80%', borderRadius: 22, padding: 24 }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <Text className="font-bold text-ink" style={{ fontSize: 16 }}>
+            <Text className="font-bold" style={{ color: colors.ink, fontSize: 16 }}>
               {isTerms ? t('auth.legal.terms.title') : t('auth.legal.privacy.title')}
             </Text>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('auth.legal.closeAriaLabel')} testID="auth-legal-close" style={{ padding: 4 }}>
-              <X size={20} color={dark.ink2} />
+              <X size={20} color={colors.ink2} />
             </Pressable>
           </View>
 
           <ScrollView style={{ flexShrink: 1 }}>
-            <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 22, marginBottom: 10 }}>
+            <Text style={{ color: colors.ink2, fontSize: 14, lineHeight: 22, marginBottom: 10 }}>
               {isTerms ? t('auth.legal.terms.intro') : t('auth.legal.privacy.intro')}
             </Text>
             {bullets.map((line, i) => (
               <View key={i} style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-                <Text className="text-ink2" style={{ fontSize: 14 }}>{'•'}</Text>
-                <Text className="text-ink2" style={{ flex: 1, fontSize: 14, lineHeight: 22 }}>{line}</Text>
+                <Text style={{ color: colors.ink2, fontSize: 14 }}>{'•'}</Text>
+                <Text style={{ color: colors.ink2, flex: 1, fontSize: 14, lineHeight: 22 }}>{line}</Text>
               </View>
             ))}
-            <Text className="text-ink2" style={{ fontSize: 12, marginTop: 16, lineHeight: 18 }}>
+            <Text style={{ color: colors.ink2, fontSize: 12, marginTop: 16, lineHeight: 18 }}>
               {t('auth.legal.fullTextLabel')}{' '}
               <Text
                 onPress={() => { void Linking.openURL('https://andura.app/terms'); }}
                 testID="auth-legal-live-link"
-                className="text-brick"
-                style={{ textDecorationLine: 'underline' }}
+                style={{ color: colors.brick, textDecorationLine: 'underline' }}
               >
                 {t('auth.legal.fullTextLink')}
               </Text>
               {!isTerms && (
-                <Text className="text-ink2">
+                <Text style={{ color: colors.ink2 }}>
                   {' '}{t('auth.legal.gdprPrefix')}{' '}
-                  <Text onPress={() => { void Linking.openURL('mailto:privacy@andura.app'); }} className="text-brick" style={{ textDecorationLine: 'underline' }}>
+                  <Text onPress={() => { void Linking.openURL('mailto:privacy@andura.app'); }} style={{ color: colors.brick, textDecorationLine: 'underline' }}>
                     {t('auth.legal.gdprEmail')}
                   </Text>
                 </Text>

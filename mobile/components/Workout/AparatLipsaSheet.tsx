@@ -17,7 +17,8 @@ import {
   setMissingEquipment,
 } from '../../../src/engine/schedule/scheduleAdapter.js';
 import { PressScale } from '../Press';
-import { accent, dark, surface, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 export interface EquipmentItem {
@@ -45,6 +46,7 @@ interface AparatLipsaSheetProps {
 }
 
 export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetProps): React.JSX.Element | null {
+  const { colors } = useTheme();
   // Re-hydrate from persistence each open (Cont-side changes surface; cancel
   // doesn't leak the prior open's draft).
   const [missing, setMissing] = useState<Set<string>>(new Set());
@@ -87,10 +89,10 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
           testID="aparat-lipsa-sheet"
           accessibilityViewIsModal
           accessibilityLabel={t('workout.aparatLipsaSheet.title')}
-          style={{ backgroundColor: dark.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, flexShrink: 1 }}
+          style={{ backgroundColor: colors.paper, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, flexShrink: 1 }}
         >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4 }}>{t('workout.aparatLipsaSheet.title')}</Text>
-          <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 16 }}>{t('workout.aparatLipsaSheet.subtitle')}</Text>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 4 }}>{t('workout.aparatLipsaSheet.title')}</Text>
+          <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 16 }}>{t('workout.aparatLipsaSheet.subtitle')}</Text>
           <ScrollView style={{ flexShrink: 1, marginBottom: 16 }}>
             <View style={{ gap: 8 }}>
               {APARAT_LIPSA_ITEMS.map((item) => {
@@ -110,9 +112,9 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
                       gap: 12,
                       padding: 12,
                       borderRadius: 12,
-                      backgroundColor: selected ? withAlpha(accent.volt, 0.1) : surface.base,
+                      backgroundColor: selected ? withAlpha(colors.accent.volt, 0.1) : colors.surface.base,
                       borderWidth: 1,
-                      borderColor: selected ? accent.volt : dark.line,
+                      borderColor: selected ? colors.accent.volt : colors.line,
                     }}
                   >
                     <View
@@ -122,14 +124,14 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
                         borderRadius: 5,
                         alignItems: 'center',
                         justifyContent: 'center',
-                        backgroundColor: selected ? accent.volt : 'transparent',
+                        backgroundColor: selected ? colors.accent.volt : 'transparent',
                         borderWidth: selected ? 0 : 1,
-                        borderColor: dark.lineStrong,
+                        borderColor: colors.lineStrong,
                       }}
                     >
-                      {selected && <Check size={14} color={dark.onAccent} strokeWidth={2.6} />}
+                      {selected && <Check size={14} color={colors.onAccent} strokeWidth={2.6} />}
                     </View>
-                    <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{label}</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{label}</Text>
                   </PressScale>
                 );
               })}
@@ -139,12 +141,12 @@ export function AparatLipsaSheet({ open, onConfirm, onClose }: AparatLipsaSheetP
             testID="aparat-lipsa-sheet-save"
             accessibilityRole="button"
             onPress={handleSave}
-            style={{ paddingVertical: 12, backgroundColor: accent.volt, borderRadius: 14, minHeight: 44, justifyContent: 'center' }}
+            style={{ paddingVertical: 12, backgroundColor: colors.accent.volt, borderRadius: 14, minHeight: 44, justifyContent: 'center' }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('workout.aparatLipsaSheet.saveCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('workout.aparatLipsaSheet.saveCta')}</Text>
           </PressScale>
           <PressScale testID="aparat-lipsa-sheet-close" accessibilityRole="button" onPress={onClose} style={{ paddingVertical: 10, marginTop: 8 }}>
-            <Text style={{ textAlign: 'center', fontSize: 14, color: dark.ink2 }}>{t('workout.aparatLipsaSheet.closeCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 14, color: colors.ink2 }}>{t('workout.aparatLipsaSheet.closeCta')}</Text>
           </PressScale>
         </View>
         </View>

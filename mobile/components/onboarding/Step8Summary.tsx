@@ -20,12 +20,13 @@ import {
 } from 'lucide-react-native';
 import type { OnboardingData } from '../../../src/react/stores/onboardingStore';
 import { goalLabel } from './shared';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 type IconType = ComponentType<LucideProps>;
 
 export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Element {
+  const { colors } = useTheme();
   const empty = t('onboarding.confirm.empty');
   const sexValue =
     data.sex === 'm' ? t('onboarding.confirm.values.sexM')
@@ -62,12 +63,12 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
 
   return (
     <View>
-      <Text className="font-bold text-ink" style={{ fontSize: 24, marginBottom: 8 }}>{t('onboarding.steps.9.title')}</Text>
-      <Text className="text-ink2" style={{ fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{t('onboarding.steps.9.desc')}</Text>
+      <Text className="font-bold" style={{ color: colors.ink, fontSize: 24, marginBottom: 8 }}>{t('onboarding.steps.9.title')}</Text>
+      <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{t('onboarding.steps.9.desc')}</Text>
       <View
         testID="onb-summary"
-        className="bg-paper-2 border border-line"
-        style={{ borderRadius: 22, overflow: 'hidden' }}
+        className="border"
+        style={{ backgroundColor: colors.paper2, borderColor: colors.line, borderRadius: 22, overflow: 'hidden' }}
       >
         {rows.map(({ Icon, label, value }, idx) => (
           <View
@@ -79,12 +80,12 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
               paddingHorizontal: 16,
               paddingVertical: 12,
               borderBottomWidth: idx < rows.length - 1 ? 1 : 0,
-              borderBottomColor: dark.line,
+              borderBottomColor: colors.line,
             }}
           >
-            <Icon size={16} color={dark.brick} />
-            <Text className="text-ink2" style={{ flex: 1, fontSize: 14 }}>{label}</Text>
-            <Text className="font-medium text-ink" style={{ fontSize: 14 }}>{String(value)}</Text>
+            <Icon size={16} color={colors.brick} />
+            <Text style={{ color: colors.ink2, flex: 1, fontSize: 14 }}>{label}</Text>
+            <Text className="font-medium" style={{ color: colors.ink, fontSize: 14 }}>{String(value)}</Text>
           </View>
         ))}
       </View>

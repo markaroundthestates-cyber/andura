@@ -7,12 +7,14 @@
 import { View, Text } from 'react-native';
 import { BigNumberField, type NumericStepProps } from './BigNumberField';
 import { t } from '../../../src/i18n/index.js';
+import { useTheme } from '../../lib/theme';
 
 function StepHeading({ title, desc }: { title: string; desc: string }): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View>
-      <Text className="font-bold text-ink" style={{ fontSize: 24, marginBottom: 8 }}>{title}</Text>
-      <Text className="text-ink2" style={{ fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{desc}</Text>
+      <Text className="font-bold" style={{ color: colors.ink, fontSize: 24, marginBottom: 8 }}>{title}</Text>
+      <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{desc}</Text>
     </View>
   );
 }

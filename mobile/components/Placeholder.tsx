@@ -6,17 +6,18 @@
 // nav-shell assertions.
 
 import { View, Text } from 'react-native';
-import { dark } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 
 export function Placeholder({ name, route }: { name: string; route: string }) {
+  const { colors } = useTheme();
   return (
     <View
       testID={`screen-${route}`}
-      className="flex-1 items-center justify-center bg-paper"
-      style={{ padding: 24, gap: 8 }}
+      className="flex-1 items-center justify-center"
+      style={{ backgroundColor: colors.paper, padding: 24, gap: 8 }}
     >
-      <Text className="font-display text-2xl font-bold text-brick">{name}</Text>
-      <Text className="font-mono text-ink2" style={{ fontSize: 12, color: dark.ink2 }}>
+      <Text className="font-display text-2xl font-bold" style={{ color: colors.brick }}>{name}</Text>
+      <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
         {route}
       </Text>
     </View>

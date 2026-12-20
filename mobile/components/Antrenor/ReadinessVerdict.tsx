@@ -6,7 +6,7 @@
 
 import { View, Text } from 'react-native';
 import type { ReadinessOutput } from '../../../src/react/lib/engineWrappers';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export function ReadinessVerdict({ readiness }: Props): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (!readiness) return null;
   const i18nLabelKey = readiness.key
     ? `coachEngine.readiness.labels.${readiness.key}`
@@ -32,12 +33,12 @@ export function ReadinessVerdict({ readiness }: Props): React.JSX.Element | null
     >
       <Text
         className="font-display"
-        style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: dark.ink2 }}
+        style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink2 }}
       >
         {resolvedLabel}
       </Text>
       {readiness.canPR && (
-        <Text style={{ fontSize: 13, color: dark.ink2, marginTop: 2 }}>
+        <Text style={{ fontSize: 13, color: colors.ink2, marginTop: 2 }}>
           {t('coachEngine.readiness.canPrSuffix').replace(/^\s*·\s*/, '')}
         </Text>
       )}

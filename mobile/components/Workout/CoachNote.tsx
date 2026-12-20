@@ -6,7 +6,8 @@
 
 import { View, Text } from 'react-native';
 import { Brain } from 'lucide-react-native';
-import { accent, dark, surface, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 interface CoachNoteProps {
   testID: string;
@@ -14,6 +15,7 @@ interface CoachNoteProps {
 }
 
 export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View
       testID={testID}
@@ -25,13 +27,13 @@ export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Elemen
         padding: 12,
         marginBottom: 12,
         borderRadius: 16,
-        backgroundColor: surface.base,
+        backgroundColor: colors.surface.base,
         borderWidth: 1,
-        borderColor: withAlpha(accent.volt, 0.32),
+        borderColor: withAlpha(colors.accent.volt, 0.32),
       }}
     >
-      <Brain size={16} color={accent.voltDeep} style={{ marginTop: 2 }} />
-      <Text className="font-serif" style={{ flex: 1, fontStyle: 'italic', fontSize: 14, color: dark.ink }}>
+      <Brain size={16} color={colors.accent.voltDeep} style={{ marginTop: 2 }} />
+      <Text className="font-serif" style={{ flex: 1, fontStyle: 'italic', fontSize: 14, color: colors.ink }}>
         {message}
       </Text>
     </View>

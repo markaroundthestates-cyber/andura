@@ -12,17 +12,18 @@ import { t, tArray } from '../../../../src/i18n/index.js';
 import { SubHeader } from '../../../components/SubHeader';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
-import { dark, accent, surface } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 type ActiveDoc = 'tc' | 'medical';
 
 function BulletList({ items }: { items: string[] }) {
+  const { colors } = useTheme();
   return (
     <View style={{ gap: 8, marginBottom: 12 }}>
       {items.map((it, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-          <Text style={{ color: dark.brick }}>{'•'}</Text>
-          <Text style={{ flex: 1, fontSize: 14, color: dark.ink2, lineHeight: 21 }}>{it}</Text>
+          <Text style={{ color: colors.brick }}>{'•'}</Text>
+          <Text style={{ flex: 1, fontSize: 14, color: colors.ink2, lineHeight: 21 }}>{it}</Text>
         </View>
       ))}
     </View>
@@ -30,6 +31,7 @@ function BulletList({ items }: { items: string[] }) {
 }
 
 export default function SettingsTerms({ embedded = false }: { embedded?: boolean } = {}) {
+  const { colors } = useTheme();
   const [active, setActive] = useState<ActiveDoc>('tc');
 
   const tcItems = tArray('settings.terms.tcItems');
@@ -51,11 +53,11 @@ export default function SettingsTerms({ embedded = false }: { embedded?: boolean
           alignItems: 'center',
           justifyContent: 'center',
           gap: 6,
-          backgroundColor: on ? accent.volt : 'transparent',
+          backgroundColor: on ? colors.accent.volt : 'transparent',
         }}
       >
-        <Icon size={16} color={on ? dark.onAccent : dark.ink2} />
-        <Text style={{ fontSize: 14, fontWeight: '600', color: on ? dark.onAccent : dark.ink2 }}>{label}</Text>
+        <Icon size={16} color={on ? colors.onAccent : colors.ink2} />
+        <Text style={{ fontSize: 14, fontWeight: '600', color: on ? colors.onAccent : colors.ink2 }}>{label}</Text>
       </Pressable>
     );
   };
@@ -78,8 +80,8 @@ export default function SettingsTerms({ embedded = false }: { embedded?: boolean
             borderRadius: 14,
             padding: 4,
             borderWidth: 1,
-            borderColor: dark.line,
-            backgroundColor: surface.s2,
+            borderColor: colors.line,
+            backgroundColor: colors.surface.s2,
           }}
         >
           {tab('tc', 'terms-tab-tc', FileText, t('settings.terms.tabTerms'))}
@@ -91,18 +93,18 @@ export default function SettingsTerms({ embedded = false }: { embedded?: boolean
         {active === 'tc' ? (
           <Card style={{ padding: 18 }}>
             <View testID="terms-tc-content">
-              <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+              <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
                 {t('settings.terms.tcHeading')}
               </Text>
-              <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.tcIntro')}</Text>
-              <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.tcAcceptIntro')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.tcIntro')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.tcAcceptIntro')}</Text>
               <BulletList items={tcItems} />
-              <Text style={{ fontSize: 12, color: dark.ink3, marginTop: 16 }}>
+              <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 16 }}>
                 {t('settings.terms.tcVersion')}{' '}
                 <Text
                   testID="terms-tc-live-link"
                   onPress={() => { void Linking.openURL('https://andura.app/terms'); }}
-                  style={{ color: dark.brick, textDecorationLine: 'underline' }}
+                  style={{ color: colors.brick, textDecorationLine: 'underline' }}
                 >
                   {t('settings.terms.tcLiveLinkLabel')}
                 </Text>
@@ -113,14 +115,14 @@ export default function SettingsTerms({ embedded = false }: { embedded?: boolean
         ) : (
           <Card style={{ padding: 18 }}>
             <View testID="terms-medical-content">
-              <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: dark.ink, marginBottom: 8 }}>
+              <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
                 {t('settings.terms.medicalScreenHeading')}
               </Text>
-              <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalIntro')}</Text>
-              <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalConsultIntro')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalIntro')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalConsultIntro')}</Text>
               <BulletList items={medicalItems} />
-              <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalListenBody')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink3, marginTop: 16 }}>{t('settings.terms.medicalAccepted')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 12 }}>{t('settings.terms.medicalListenBody')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 16 }}>{t('settings.terms.medicalAccepted')}</Text>
             </View>
           </Card>
         )}

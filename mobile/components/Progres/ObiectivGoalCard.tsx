@@ -92,8 +92,8 @@ export function ObiectivGoalCard(): React.JSX.Element {
   return (
     <View testID="obiectiv-goal-card" style={{ marginBottom: 20 }} accessibilityLabel={t('obiectiv.goalCardAriaLabel')}>
       <Text
-        className="uppercase font-semibold text-ink2"
-        style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
+        className="uppercase font-semibold"
+        style={{ color: colors.ink2, fontSize: 12, letterSpacing: 0.4, marginBottom: 8 }}
       >
         {t('obiectiv.goalTypeHeading')}
       </Text>
@@ -124,7 +124,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: selected ? colors.brick : colors.line,
-                backgroundColor: selected ? withAlpha(colors.brick, 0.12) : 'rgba(24, 29, 46, 0.72)',
+                backgroundColor: selected ? withAlpha(colors.brick, 0.12) : colors.surface.glass,
                 shadowColor: selected ? colors.brick : 'transparent',
                 shadowOffset: { width: 0, height: 0 },
                 shadowOpacity: selected ? 0.42 : 0,
@@ -137,7 +137,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
               <Icon size={19} color={selected ? colors.brick : colors.ink2} />
               <Text
                 numberOfLines={2}
-                className="font-semibold text-ink text-center"
+                className="font-semibold text-center"
                 style={{ fontSize: 10.5, lineHeight: 13, color: colors.ink, textAlign: 'center' }}
               >
                 {title}

@@ -10,7 +10,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { Activity } from 'lucide-react-native';
 import { View, Text } from 'react-native';
 import { getFatigue, type FatigueOutput } from '../../../src/react/lib/engineWrappers';
-import { dark, accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 function localizedFatigue(f: FatigueOutput): { label: string } {
@@ -25,6 +25,7 @@ function localizedFatigue(f: FatigueOutput): { label: string } {
 }
 
 export function FatigueStrip(): React.JSX.Element {
+  const { colors } = useTheme();
   const fatigue = getFatigue();
   const scoreOutOfTen = fatigue ? Math.round(fatigue.score / 10) : null;
   const localized = fatigue ? localizedFatigue(fatigue) : null;
@@ -36,28 +37,28 @@ export function FatigueStrip(): React.JSX.Element {
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('progres.fatigue.ariaLabel')}
     >
-      <Activity size={24} color={accent.aqua} />
+      <Activity size={24} color={colors.aquaInk} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          className="uppercase font-semibold text-ink2"
-          style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+          className="uppercase font-semibold"
+          style={{ color: colors.ink2, fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
         >
           {t('progres.fatigue.todayLabel')}
         </Text>
         {fatigue && localized ? (
           <>
-            <Text className="font-bold text-ink font-mono" style={{ fontSize: 20 }}>
+            <Text className="font-bold font-mono" style={{ color: colors.ink, fontSize: 20 }}>
               {scoreOutOfTen}
-              <Text className="font-normal text-ink2" style={{ fontSize: 14 }}>
+              <Text className="font-normal" style={{ color: colors.ink2, fontSize: 14 }}>
                 /10
               </Text>
             </Text>
-            <Text testID="fatigue-sub-label" className="text-ink2" style={{ fontSize: 12, marginTop: 2 }}>
+            <Text testID="fatigue-sub-label" style={{ color: colors.ink2, fontSize: 12, marginTop: 2 }}>
               {localized.label}
             </Text>
           </>
         ) : (
-          <Text testID="fatigue-empty" className="text-ink2" style={{ fontSize: 14 }}>
+          <Text testID="fatigue-empty" style={{ color: colors.ink2, fontSize: 14 }}>
             {t('progres.fatigue.emptyHint')}
           </Text>
         )}

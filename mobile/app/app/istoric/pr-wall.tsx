@@ -13,7 +13,7 @@ import { router } from 'expo-router';
 import { Award, ChevronRight } from 'lucide-react-native';
 import { getPRHistoryAll } from '../../../../src/react/lib/prHistoryAggregate';
 import { SubHeader } from '../../../components/SubHeader';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
 // Wave E3 i18n: months via months.short. Guard NaN/Invalid → em-dash.
@@ -28,6 +28,7 @@ function formatPrDate(ts: number): string {
 }
 
 export default function PrWall() {
+  const { colors } = useTheme();
   const prList = getPRHistoryAll();
 
   const now = new Date();
@@ -40,7 +41,7 @@ export default function PrWall() {
   const distinctExercises = new Set(prList.map((pr) => pr.exerciseId)).size;
 
   return (
-    <View testID="pr-wall" style={{ flex: 1, backgroundColor: dark.paper }}>
+    <View testID="pr-wall" style={{ flex: 1, backgroundColor: colors.paper }}>
       <SubHeader
         title={t('istoric.prWallScreen.title')}
         onBack={() => router.replace('/app/istoric')}
@@ -48,7 +49,7 @@ export default function PrWall() {
       />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16 }}>
-        <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 16, lineHeight: 21 }}>
+        <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 16, lineHeight: 21 }}>
           {t('istoric.prWallScreen.description')}
         </Text>
 
@@ -68,15 +69,15 @@ export default function PrWall() {
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 16,
-                backgroundColor: dark.paper2,
+                backgroundColor: colors.paper2,
               }}
             >
-              <Award size={28} color={dark.brick} />
+              <Award size={28} color={colors.brick} />
             </View>
-            <Text style={{ fontSize: 16, fontWeight: '600', color: dark.ink, marginBottom: 4, textAlign: 'center' }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 4, textAlign: 'center' }}>
               {t('istoric.prWallScreen.emptyTitle')}
             </Text>
-            <Text style={{ fontSize: 14, color: dark.ink2, maxWidth: 280, textAlign: 'center' }}>
+            <Text style={{ fontSize: 14, color: colors.ink2, maxWidth: 280, textAlign: 'center' }}>
               {t('istoric.prWallScreen.emptyBody')}
             </Text>
           </View>
@@ -91,9 +92,9 @@ export default function PrWall() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 12,
-                  backgroundColor: dark.paper2,
+                  backgroundColor: colors.paper2,
                   borderWidth: 1,
-                  borderColor: dark.line,
+                  borderColor: colors.line,
                   borderRadius: 22,
                   padding: 12,
                 }}
@@ -104,23 +105,23 @@ export default function PrWall() {
                     height: 40,
                     borderRadius: 12,
                     borderWidth: 1,
-                    borderColor: dark.line,
-                    backgroundColor: dark.paper,
+                    borderColor: colors.line,
+                    backgroundColor: colors.paper,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Award size={20} color={dark.brick} />
+                  <Award size={20} color={colors.brick} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+                  <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
                     {pr.exerciseName}
                   </Text>
-                  <Text className="font-mono" style={{ fontSize: 12, color: dark.ink2, marginTop: 2 }}>
+                  <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2, marginTop: 2 }}>
                     {t('istoric.prWallScreen.rowLine', { kg: pr.kg, reps: pr.reps, date: formatPrDate(pr.sessionTs) })}
                   </Text>
                 </View>
-                <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+                <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
               </Animated.View>
             ))}
           </View>
@@ -131,22 +132,23 @@ export default function PrWall() {
 }
 
 function StatTile({ value, label, testId }: { value: number; label: string; testId: string }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{
         flex: 1,
-        backgroundColor: dark.paper2,
+        backgroundColor: colors.paper2,
         borderWidth: 1,
-        borderColor: dark.line,
+        borderColor: colors.line,
         borderRadius: 22,
         padding: 12,
         alignItems: 'center',
       }}
     >
-      <Text testID={testId} className="font-mono" style={{ fontSize: 24, fontWeight: '700', color: dark.ink }}>
+      <Text testID={testId} className="font-mono" style={{ fontSize: 24, fontWeight: '700', color: colors.ink }}>
         {value}
       </Text>
-      <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
     </View>
   );
 }

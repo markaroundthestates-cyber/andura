@@ -52,7 +52,7 @@ export function AaFrictionModal({
           testID="aa-friction-modal"
           accessibilityViewIsModal
           accessibilityLabel={t('perSetSafety.title')}
-          className="bg-paper-2 border border-line"
+          className="border"
           style={{ width: '100%', maxWidth: 448, borderRadius: 22, padding: 24, backgroundColor: colors.paper2, borderColor: colors.line }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
@@ -79,10 +79,9 @@ export function AaFrictionModal({
             testID="aa-friction-pause"
             accessibilityRole="button"
             onPress={onAcknowledge}
-            className="bg-brick"
             style={{ paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8, backgroundColor: colors.brick }}
           >
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
               {t('perSetSafety.pauseCta')}
             </Text>
           </Pressable>

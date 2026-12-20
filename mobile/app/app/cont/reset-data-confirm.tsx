@@ -25,7 +25,7 @@ import { toast } from '../../../../src/react/lib/toast';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 // A2 H-1 — verbatim from web. In-memory Zustand resets so the UI reflects empty
 // state immediately, then the authoritative localStorage wipe (clearUserDataKeys
@@ -51,6 +51,7 @@ function wipeAllLocalData(): void {
 }
 
 export default function ResetDataConfirm() {
+  const { colors } = useTheme();
   function handleConfirm(): void {
     wipeAllLocalData();
     // Tier 2 cloud DELETE — surface a toast on failure (so a silent cloud-wipe
@@ -73,7 +74,7 @@ export default function ResetDataConfirm() {
       title={t('confirm.resetData.title')}
       backTestID="reset-confirm-back"
       onCancel={handleCancel}
-      icon={<RotateCcw size={28} color={dark.ink} />}
+      icon={<RotateCcw size={28} color={colors.ink} />}
       heading={t('confirm.resetData.heading')}
       body={[t('confirm.resetData.body1'), t('confirm.resetData.body2')]}
       acceptLabel={t('confirm.resetData.acceptCta')}

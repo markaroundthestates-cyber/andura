@@ -47,7 +47,7 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
-import { dark, accent } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -181,7 +181,7 @@ export default function Cont() {
           >
             <UserAvatar avatarId={avatarId} initial={profile.initial} size={54} halo />
             <LinearGradient
-              colors={[colors.brick, accent.aqua]}
+              colors={colors.ctaPair}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -215,9 +215,9 @@ export default function Cont() {
               </Text>
             ) : null}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(159,216,74,0.16)', borderWidth: 1, borderColor: 'rgba(159,216,74,0.45)' }}>
-            <Flame size={13} color={accent.volt} />
-            <Text style={{ fontFamily: 'SpaceMono-Bold', textTransform: 'uppercase', fontSize: 11, color: accent.volt }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: withAlpha(colors.accent.volt, 0.16), borderWidth: 1, borderColor: withAlpha(colors.accent.volt, 0.45) }}>
+            <Flame size={13} color={colors.olive} />
+            <Text style={{ fontFamily: 'SpaceMono-Bold', textTransform: 'uppercase', fontSize: 11, color: colors.olive }}>
               {`${streak} ${streakUnit}`}
             </Text>
           </View>
@@ -287,7 +287,7 @@ export default function Cont() {
                       <LinearGradient
                         testID="cont-noutati-unseen"
                         accessibilityLabel={t('announcements.unseenBadge', { count: unseenAnnouncements })}
-                        colors={[colors.brick, accent.aqua]}
+                        colors={colors.ctaPair}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={{

@@ -29,7 +29,7 @@ import { router } from 'expo-router';
 import { useAppStore } from '../../src/react/stores/appStore';
 import { isAuthenticated as readAuthFromStorage } from '../../src/auth.js';
 import { PulseMark } from '../components/pulse/PulseMark';
-import { dark, accent } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { t } from '../../src/i18n/index.js';
 
@@ -37,9 +37,10 @@ import { t } from '../../src/i18n/index.js';
 // wordmark rise to read, short enough to not feel like a wait).
 const ADVANCE_MS = 2600;
 
-const DOT_COLORS = [accent.volt, accent.aqua, accent.ember] as const;
+const DOT_COLORS = ['volt', 'aqua', 'ember'] as const;
 
 export default function Splash(): React.JSX.Element {
+  const { colors } = useTheme();
   // §01.009 audit fix parity — a returning user's session is the stored Firebase
   // token (readAuthFromStorage), NOT appStore.isAuthenticated (session-scope,
   // not persisted). Splash sits ABOVE the auth gate, so read the real token
@@ -65,7 +66,7 @@ export default function Splash(): React.JSX.Element {
   }, []);
 
   return (
-    <SafeAreaView className="flex-1 bg-paper" style={{ backgroundColor: dark.paper }}>
+    <SafeAreaView className="flex-1" style={{ backgroundColor: colors.paper }}>
       <Pressable
         onPress={advance}
         accessibilityRole="button"
@@ -78,15 +79,15 @@ export default function Splash(): React.JSX.Element {
         {/* Gradient "Andura" wordmark — see FIDELITY FLAG (renders in accent). */}
         <Text
           className="font-display"
-          style={{ color: dark.brick, fontSize: 42, fontWeight: '700', lineHeight: 44, letterSpacing: 5, textAlign: 'center' }}
+          style={{ color: colors.brick, fontSize: 42, fontWeight: '700', lineHeight: 44, letterSpacing: 5, textAlign: 'center' }}
         >
           {t('splash.appName')}
         </Text>
 
         {/* Tagline — mono eyebrow per the web tone (two-line keys, i18n parity). */}
         <Text
-          className="font-mono uppercase text-ink3"
-          style={{ fontSize: 11, letterSpacing: 2.4, lineHeight: 18, textAlign: 'center' }}
+          className="font-mono uppercase"
+          style={{ color: colors.ink3, fontSize: 11, letterSpacing: 2.4, lineHeight: 18, textAlign: 'center' }}
         >
           {t('splash.taglineLine1')} {t('splash.taglineLine2')}
         </Text>
@@ -97,15 +98,14 @@ export default function Splash(): React.JSX.Element {
           importantForAccessibility="no-hide-descendants"
           style={{ flexDirection: 'row', gap: 7, marginTop: 20 }}
         >
-          {DOT_COLORS.map((color, i) => (
-            <SplashDot key={i} color={color} index={i} />
+          {DOT_COLORS.map((key, i) => (
+            <SplashDot key={i} color={colors.accent[key]} index={i} />
           ))}
         </View>
 
         <Text
           testID="splash-trust-footer"
-          className="text-ink3"
-          style={{ marginTop: 24, fontSize: 11, lineHeight: 18, textAlign: 'center' }}
+          style={{ color: colors.ink3, marginTop: 24, fontSize: 11, lineHeight: 18, textAlign: 'center' }}
         >
           {t('splash.trustFooter')}
         </Text>

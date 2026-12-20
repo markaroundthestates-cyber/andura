@@ -10,9 +10,10 @@ import { pushStoreNow } from '../../../../src/react/lib/storeSync';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto, gotoReplace } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 export default function RedoOnboardingConfirm() {
+  const { colors } = useTheme();
   function handleConfirm(): void {
     useOnboardingStore.getState().reset();
     // Push the reset (completed:false) now, bypassing the debounce: a cloud hydrate
@@ -32,7 +33,7 @@ export default function RedoOnboardingConfirm() {
       title={t('confirm.redoOnboarding.title')}
       backTestID="redo-onboarding-confirm-back"
       onCancel={handleCancel}
-      icon={<RotateCcw size={28} color={dark.ink} />}
+      icon={<RotateCcw size={28} color={colors.ink} />}
       heading={t('confirm.redoOnboarding.heading')}
       body={[t('confirm.redoOnboarding.body1'), t('confirm.redoOnboarding.body2')]}
       acceptLabel={t('confirm.redoOnboarding.acceptCta')}

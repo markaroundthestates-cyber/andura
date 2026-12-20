@@ -44,8 +44,7 @@ function ShimmerTile({ style, testID }: { style: object; testID?: string }) {
   return (
     <View
       testID={testID}
-      className="bg-paper-2"
-      style={[{ overflow: 'hidden', backgroundColor: colors.paper2 }, style]}
+      style={[{ backgroundColor: colors.paper2 }, { overflow: 'hidden', backgroundColor: colors.paper2 }, style]}
     >
       <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, width: width }, sweep]}>
         <LinearGradient
@@ -71,7 +70,6 @@ export function LoadingSkeleton({ lines = 3, testId = 'loading-skeleton' }: Load
       testID={testId}
       accessibilityState={{ busy: true }}
       accessibilityLabel={t('loadingSkeleton.ariaLabel')}
-      className="bg-paper"
       style={{ flex: 1, padding: 24, backgroundColor: colors.paper }}
     >
       <ShimmerTile style={{ height: 28, width: 128, borderRadius: 6, marginBottom: 24 }} />

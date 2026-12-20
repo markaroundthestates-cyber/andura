@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { View, Text } from 'react-native';
 import { FlaskConical } from 'lucide-react-native';
 import { PressScale } from '../Press';
-import { accent, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -47,13 +47,13 @@ export function ActiveProbePrompt({ probe, testID = 'active-probe-prompt' }: Act
         padding: 12,
         marginBottom: 12,
         borderRadius: 16,
-        backgroundColor: withAlpha(accent.volt, 0.11),
+        backgroundColor: withAlpha(colors.accent.volt, 0.11),
         borderWidth: 1,
-        borderColor: withAlpha(accent.volt, 0.32),
+        borderColor: withAlpha(colors.accent.volt, 0.32),
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-        <FlaskConical size={16} color={accent.voltDeep} style={{ marginTop: 2 }} />
+        <FlaskConical size={16} color={colors.accent.voltDeep} style={{ marginTop: 2 }} />
         <Text className="font-serif" style={{ flex: 1, fontStyle: 'italic', fontSize: 14, color: colors.ink }}>
           {state === 'accepted' ? t(noteKey) : t('workout.activeProbe.prompt')}
         </Text>
@@ -69,9 +69,9 @@ export function ActiveProbePrompt({ probe, testID = 'active-probe-prompt' }: Act
             testID="active-probe-accept"
             accessibilityRole="button"
             onPress={() => setState('accepted')}
-            style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: accent.volt }}
+            style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.accent.volt }}
           >
-            <Text style={{ fontSize: 12, fontWeight: '600', color: '#08130a' }}>{t('workout.activeProbe.accept')}</Text>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onAccent }}>{t('workout.activeProbe.accept')}</Text>
           </PressScale>
           <PressScale
             testID="active-probe-dismiss"

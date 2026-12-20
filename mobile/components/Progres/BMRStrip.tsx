@@ -15,7 +15,7 @@ import { useProgresStore } from '../../../src/react/stores/progresStore';
 import type { Sex } from '../../../src/react/stores/onboardingStore';
 import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
 import { useCountUp } from '../../lib/useCountUp';
-import { dark, accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // Romanian population height averages — BMR fallback ONLY for pre-v3 users with
@@ -37,6 +37,7 @@ function computeMifflinStJeorBMR(
 }
 
 export function BMRStrip(): React.JSX.Element {
+  const { colors } = useTheme();
   const sex = useOnboardingStore((s) => s.data.sex);
   const age = useOnboardingStore((s) => s.data.age);
   const height = useOnboardingStore((s) => s.data.height);
@@ -54,23 +55,23 @@ export function BMRStrip(): React.JSX.Element {
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       accessibilityLabel={t('bodyComp.bmrStrip.ariaLabel')}
     >
-      <Flame size={24} color={accent.volt} />
+      <Flame size={24} color={colors.olive} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          className="uppercase font-semibold text-ink2"
-          style={{ fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
+          className="uppercase font-semibold"
+          style={{ color: colors.ink2, fontSize: 12, letterSpacing: 0.4, marginBottom: 4 }}
         >
           {t('bodyComp.bmrStrip.label')}
         </Text>
         {bmr !== null ? (
-          <Text testID="bmr-value" className="font-bold text-ink font-mono" style={{ fontSize: 20 }}>
+          <Text testID="bmr-value" className="font-bold font-mono" style={{ color: colors.ink, fontSize: 20 }}>
             {bmrDisplay.toLocaleString('ro-RO').replace(/,/g, ' ')}{' '}
-            <Text className="font-normal text-ink2" style={{ fontSize: 14 }}>
+            <Text className="font-normal" style={{ color: colors.ink2, fontSize: 14 }}>
               {t('bodyComp.bmrStrip.valueSuffix')}
             </Text>
           </Text>
         ) : (
-          <Text testID="bmr-empty" className="text-ink2" style={{ fontSize: 14 }}>
+          <Text testID="bmr-empty" style={{ color: colors.ink2, fontSize: 14 }}>
             {t('bodyComp.bmrStrip.emptyHint')}
           </Text>
         )}

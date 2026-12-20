@@ -72,7 +72,7 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
             alignItems: 'center',
           }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
             {t('resumeSession.resumeCta')}
           </Text>
         </PressScale>

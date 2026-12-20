@@ -17,7 +17,7 @@ import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 type PhaseOption = 'AUTO' | 'CUT' | 'MAINTENANCE' | 'BULK' | 'STRENGTH';
 
@@ -36,6 +36,7 @@ const PHASE_RO_TO_KEY: Record<string, string> = {
 };
 
 export default function SchimbaFazaConfirm() {
+  const { colors } = useTheme();
   const initial: PhaseOption = (getPhaseOverride() as PhaseOption | null) ?? 'AUTO';
   const [selected, setSelected] = useState<PhaseOption>(initial);
 
@@ -62,7 +63,7 @@ export default function SchimbaFazaConfirm() {
       title={t('confirm.schimbaFaza.title')}
       backTestID="schimba-faza-confirm-back"
       onCancel={handleCancel}
-      icon={<GitBranch size={28} color={dark.ink} />}
+      icon={<GitBranch size={28} color={colors.ink} />}
       heading={t('confirm.schimbaFaza.heading')}
       body={[t('confirm.schimbaFaza.body1'), t('confirm.schimbaFaza.body2')]}
       acceptLabel={t('confirm.schimbaFaza.acceptCta')}
@@ -95,7 +96,7 @@ export default function SchimbaFazaConfirm() {
                 paddingHorizontal: 16,
                 paddingVertical: 12,
                 borderBottomWidth: idx < PHASE_OPTIONS.length - 1 ? 1 : 0,
-                borderBottomColor: dark.line,
+                borderBottomColor: colors.line,
               }}
             >
               <View style={{ flex: 1 }}>
@@ -103,15 +104,15 @@ export default function SchimbaFazaConfirm() {
                   style={{
                     fontSize: 14,
                     fontWeight: isSelected ? '600' : '500',
-                    color: isSelected ? dark.brick : dark.ink,
+                    color: isSelected ? colors.brick : colors.ink,
                   }}
                 >
                   {t(opt.labelKey)}
                 </Text>
-                <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 2 }}>{hint}</Text>
+                <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2 }}>{hint}</Text>
               </View>
               {isSelected && (
-                <Text style={{ color: dark.brick, marginLeft: 8 }} accessibilityElementsHidden>
+                <Text style={{ color: colors.brick, marginLeft: 8 }} accessibilityElementsHidden>
                   {'•'}
                 </Text>
               )}

@@ -20,7 +20,6 @@ import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFee
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { goto } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
@@ -87,14 +86,14 @@ export default function LogWeight(): React.JSX.Element {
         >
           <ArrowLeft size={20} color={colors.ink2} />
         </Pressable>
-        <Text className="font-display font-bold text-ink" style={{ fontSize: 24, color: colors.ink }}>
+        <Text className="font-display font-bold" style={{ fontSize: 24, color: colors.ink }}>
           {t('progres.logWeight.title')}
         </Text>
       </View>
 
       <Animated.View entering={FadeInUp.duration(440)} style={{ flex: 1, gap: 20 }}>
         <View>
-          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
+          <Text className="font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
             {t('progres.logWeight.kgLabel')}
           </Text>
           {/* Pulse hero input — big display weight value on translucent glass surface. */}
@@ -107,10 +106,10 @@ export default function LogWeight(): React.JSX.Element {
               placeholderTextColor={colors.ink3}
               testID="weight-kg-input"
               accessibilityLabel={t('progres.logWeight.kgLabel')}
-              className="font-display font-bold text-ink"
+              className="font-display font-bold"
               style={{ width: '100%', textAlign: 'center', fontSize: 48, color: colors.ink }}
             />
-            <Text className="font-mono uppercase text-ink2" style={{ fontSize: 11, letterSpacing: 2, marginTop: 6, color: colors.ink2 }}>
+            <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 2, marginTop: 6, color: colors.ink2 }}>
               kg
             </Text>
           </PulseCard>
@@ -122,7 +121,7 @@ export default function LogWeight(): React.JSX.Element {
         </View>
 
         <View>
-          <Text className="text-ink2 font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
+          <Text className="font-medium" style={{ fontSize: 14, marginBottom: 8, color: colors.ink2 }}>
             {t('progres.logWeight.dateLabel')}
           </Text>
           <TextInput
@@ -137,7 +136,7 @@ export default function LogWeight(): React.JSX.Element {
               borderRadius: 14,
               fontSize: 16,
               color: colors.ink,
-              backgroundColor: 'rgba(16, 20, 34, 0.76)',
+              backgroundColor: colors.surface.panel,
               borderWidth: 1,
               borderColor: colors.line,
             }}
@@ -149,7 +148,7 @@ export default function LogWeight(): React.JSX.Element {
           )}
         </View>
 
-        <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 20, color: colors.ink2 }}>
+        <Text style={{ fontSize: 14, lineHeight: 20, color: colors.ink2 }}>
           {t('progres.logWeight.helper')}
         </Text>
 

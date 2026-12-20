@@ -27,11 +27,12 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
 import { pickTextFiles } from '../../../lib/nativeFiles';
-import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 type Phase = 'idle' | 'preview' | 'done' | 'error';
 
 export default function SettingsImport({ embedded = false }: { embedded?: boolean } = {}) {
+  const { colors } = useTheme();
   const [phase, setPhase] = useState<Phase>('idle');
   const [preview, setPreview] = useState<ParseResult | null>(null);
 
@@ -85,13 +86,13 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
       )}
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
-        <Text style={{ fontSize: 14, color: dark.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.import.intro')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink, lineHeight: 21, marginBottom: 16 }}>{t('settings.import.intro')}</Text>
 
         <Card style={{ padding: 16, marginBottom: 16 }}>
-          <Kicker color={dark.ink3}>{t('settings.import.whatHeading')}</Kicker>
+          <Kicker color={colors.ink3}>{t('settings.import.whatHeading')}</Kicker>
           <View style={{ gap: 6, marginTop: 8 }}>
             {whatItems.map((it, i) => (
-              <Text key={i} style={{ fontSize: 14, color: dark.ink }}>{`•  ${it}`}</Text>
+              <Text key={i} style={{ fontSize: 14, color: colors.ink }}>{`•  ${it}`}</Text>
             ))}
           </View>
         </Card>
@@ -105,17 +106,17 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
               style={{ borderRadius: 999, overflow: 'hidden' }}
             >
               <LinearGradient
-                colors={[accent.volt, accent.aqua]}
+                colors={[colors.accent.volt, colors.accent.aqua]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 }}
               >
-                <Upload size={16} color={dark.onAccent} />
-                <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('settings.import.importCta')}</Text>
+                <Upload size={16} color={colors.onAccent} />
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.import.importCta')}</Text>
               </LinearGradient>
             </Pressable>
             {phase === 'error' && (
-              <Text testID="settings-import-error" accessibilityRole="alert" style={{ fontSize: 14, color: dark.brickDark, textAlign: 'center', marginTop: 12 }}>
+              <Text testID="settings-import-error" accessibilityRole="alert" style={{ fontSize: 14, color: colors.brickDark, textAlign: 'center', marginTop: 12 }}>
                 {t('settings.import.noDataError')}
               </Text>
             )}
@@ -125,13 +126,13 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
         {phase === 'preview' && preview != null && (
           <View testID="settings-import-preview">
             <Card style={{ padding: 16, marginBottom: 16 }}>
-              <Text testID="settings-import-summary-weight" style={{ fontSize: 14, color: dark.ink, marginBottom: 4 }}>
+              <Text testID="settings-import-summary-weight" style={{ fontSize: 14, color: colors.ink, marginBottom: 4 }}>
                 {t('settings.import.preview.weightDays', { n: preview.weightEntries.length })}
               </Text>
-              <Text testID="settings-import-summary-nutrition" style={{ fontSize: 14, color: dark.ink, marginBottom: 4 }}>
+              <Text testID="settings-import-summary-nutrition" style={{ fontSize: 14, color: colors.ink, marginBottom: 4 }}>
                 {t('settings.import.preview.nutritionDays', { n: preview.dailyEntries.length })}
               </Text>
-              <Text testID="settings-import-summary-skipped" style={{ fontSize: 14, color: dark.ink2 }}>
+              <Text testID="settings-import-summary-skipped" style={{ fontSize: 14, color: colors.ink2 }}>
                 {t('settings.import.preview.skippedRows', { n: preview.skipped.length })}
               </Text>
             </Card>
@@ -142,12 +143,12 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
               style={{ borderRadius: 999, overflow: 'hidden' }}
             >
               <LinearGradient
-                colors={[accent.volt, accent.aqua]}
+                colors={[colors.accent.volt, colors.accent.aqua]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{ paddingVertical: 12, alignItems: 'center' }}
               >
-                <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('settings.import.preview.confirmCta')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.import.preview.confirmCta')}</Text>
               </LinearGradient>
             </Pressable>
             <Pressable
@@ -156,14 +157,14 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
               onPress={() => { setPreview(null); setPhase('idle'); }}
               style={{ paddingVertical: 12, marginTop: 8, alignItems: 'center' }}
             >
-              <Text style={{ fontSize: 14, color: dark.ink2 }}>{t('settings.import.preview.cancelCta')}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('settings.import.preview.cancelCta')}</Text>
             </Pressable>
           </View>
         )}
 
         {phase === 'done' && preview != null && (
           <View testID="settings-import-done" style={{ alignItems: 'center' }}>
-            <Text accessibilityRole="text" style={{ fontSize: 14, color: dark.ink, textAlign: 'center' }}>
+            <Text accessibilityRole="text" style={{ fontSize: 14, color: colors.ink, textAlign: 'center' }}>
               {t('settings.import.doneMessage', {
                 weightN: preview.weightEntries.length,
                 nutritionN: preview.dailyEntries.length,
@@ -176,12 +177,12 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
               style={{ borderRadius: 999, overflow: 'hidden', marginTop: 16, width: '100%' }}
             >
               <LinearGradient
-                colors={[accent.volt, accent.aqua]}
+                colors={[colors.accent.volt, colors.accent.aqua]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={{ paddingVertical: 12, alignItems: 'center' }}
               >
-                <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>{t('settings.import.doneBackCta')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.import.doneBackCta')}</Text>
               </LinearGradient>
             </Pressable>
           </View>

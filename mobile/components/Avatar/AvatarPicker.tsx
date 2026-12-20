@@ -69,7 +69,7 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
                     justifyContent: 'center',
                   }}
                 >
-                  <Check size={11} color={colors.onAccent} strokeWidth={3} />
+                  <Check size={11} color={colors.onBrick} strokeWidth={3} />
                 </View>
               )}
             </Pressable>

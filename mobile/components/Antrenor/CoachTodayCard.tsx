@@ -34,7 +34,7 @@ import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { useTheme } from '../../lib/theme';
-import { accent, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
 import { useTutorialAnchor } from '../Tutorial/anchors';
 import { t } from '../../../src/i18n/index.js';
@@ -240,7 +240,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       style={{ padding: 18, marginBottom: 10 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >
-      <Kicker color={accent.volt}>{t('coachToday.kicker')}</Kicker>
+      <Kicker color={colors.olive}>{t('coachToday.kicker')}</Kicker>
       <Text className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
         {title}
       </Text>
@@ -269,7 +269,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
             marginTop: 8,
             paddingTop: 8,
             borderTopWidth: 1,
-            borderTopColor: withAlpha(accent.ember, 0.35),
+            borderTopColor: withAlpha(colors.accent.ember, 0.35),
             fontSize: 12,
             lineHeight: 17,
             color: isDark ? '#ffc28a' : '#8f6210',
@@ -281,7 +281,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       {metaRow}
       {coachWhyLine && (
         <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
-          <Sparkles size={16} color={accent.volt} style={{ marginTop: 2 }} />
+          <Sparkles size={16} color={colors.olive} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 22, color: colors.ink2 }}>{coachWhyLine}</Text>
         </View>
       )}
@@ -292,13 +292,13 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       )}
       {returnLine && (
         <View testID="coach-return-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
-          <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
+          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{returnLine}</Text>
         </View>
       )}
       {weekMakeupNote && (
         <View testID="coach-week-makeup-note" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
-          <Sparkles size={16} color={accent.aqua} style={{ marginTop: 2 }} />
+          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
         </View>
       )}
@@ -334,8 +334,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
             }}
             style={{
               borderWidth: 1,
-              borderColor: withAlpha(accent.volt, 0.45),
-              backgroundColor: withAlpha(accent.volt, 0.11),
+              borderColor: withAlpha(colors.accent.volt, 0.45),
+              backgroundColor: withAlpha(colors.accent.volt, 0.11),
               borderRadius: 999,
               paddingVertical: 15,
               flexDirection: 'row',
@@ -344,8 +344,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
               gap: 8,
             }}
           >
-            <CheckCircle2 size={18} color={accent.volt} />
-            <Text style={{ fontSize: 16, fontFamily: 'Manrope-SemiBold', color: accent.volt, lineHeight: 24 }}>
+            <CheckCircle2 size={18} color={colors.olive} />
+            <Text style={{ fontSize: 16, fontFamily: 'Manrope-SemiBold', color: colors.olive, lineHeight: 24 }}>
               {t('coachToday.sessionLogged')}
             </Text>
           </PressScale>
@@ -356,7 +356,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
                 onPress={handleDeleteToday}
                 style={{
                   borderWidth: 1,
-                  borderColor: withAlpha(accent.ember, 0.45),
+                  borderColor: withAlpha(colors.accent.ember, 0.45),
                   borderRadius: 999,
                   paddingVertical: 12,
                   flexDirection: 'row',
@@ -365,8 +365,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
                   gap: 8,
                 }}
               >
-                <Trash2 size={16} color={accent.ember} />
-                <Text style={{ fontSize: 14, fontFamily: 'Manrope-SemiBold', color: accent.ember }}>
+                <Trash2 size={16} color={colors.emberInk} />
+                <Text style={{ fontSize: 14, fontFamily: 'Manrope-SemiBold', color: colors.emberInk }}>
                   {t('coachToday.deleteSessionToday')}
                 </Text>
               </PressScale>

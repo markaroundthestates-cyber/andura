@@ -28,7 +28,7 @@ import Animated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import { formatMMSS } from '../../../src/react/lib/format';
-import { accent, dark, varColor } from '../../lib/tokens';
+import { dark } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
@@ -36,9 +36,9 @@ import { useReducedMotion } from '../../lib/useReducedMotion';
 const RING_URGENT_COLOR = '#ff4757';
 
 // Pure-function color state — exported for an independent test fixture.
-export function getRingColor(progressRatio: number, normalColor: string = accent.volt): string {
+export function getRingColor(progressRatio: number, normalColor: string = dark.brick, warnColor: string = dark.warn): string {
   if (progressRatio >= 0.9) return RING_URGENT_COLOR;
-  if (progressRatio >= 0.7) return varColor('--warn');
+  if (progressRatio >= 0.7) return warnColor;
   return normalColor;
 }
 
@@ -57,7 +57,7 @@ export function SVGCountdownRing({
   remainingSec,
   diameter = 64,
   strokeWidth = 4,
-  timeColor = dark.ink,
+  timeColor,
 }: SVGCountdownRingProps): React.JSX.Element {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
@@ -69,7 +69,7 @@ export function SVGCountdownRing({
     totalSec > 0 ? Math.min(1, Math.max(0, 1 - remainingSec / totalSec)) : 0;
   const dashOffset = progressRatio * circumference;
   const mmss = formatMMSS(remainingSec);
-  const ringColor = getRingColor(progressRatio, colors.brick);
+  const ringColor = getRingColor(progressRatio, colors.brick, colors.warn);
   const isUrgent = progressRatio >= 0.9;
 
   // Urgent pulse (web @keyframes pulse-urgent) — opacity 1 → 0.55 loop. Reduced

@@ -15,7 +15,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { ClassLogger, TodayClassList } from './AerobicCoach';
 import { useAerobicStore, countClassesThisWeek } from '../../../src/react/stores/aerobicStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
-import { accent, dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 function todayIso(): string {
@@ -24,6 +24,7 @@ function todayIso(): string {
 }
 
 export function BothModeAerobicCard(): React.JSX.Element {
+  const { colors } = useTheme();
   const sessions = useAerobicStore((s) => s.sessions);
   const frequency = useOnboardingStore((s) => s.data.frequency);
   const [loggerOpen, setLoggerOpen] = useState(false);
@@ -40,10 +41,10 @@ export function BothModeAerobicCard(): React.JSX.Element {
     <PulseCard tight testID="both-aerobic-card" style={{ padding: 16, marginVertical: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-          <HeartPulse size={16} color={accent.aquaDeep} />
-          <Kicker color={dark.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
+          <HeartPulse size={16} color={colors.accent.aquaDeep} />
+          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
         </View>
-        <Text testID="both-aerobic-week-val" style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+        <Text testID="both-aerobic-week-val" style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
           {weekText}
         </Text>
       </View>
@@ -62,9 +63,9 @@ export function BothModeAerobicCard(): React.JSX.Element {
             marginTop: 4,
             paddingHorizontal: 16,
             paddingVertical: 12,
-            backgroundColor: dark.paper2,
+            backgroundColor: colors.paper2,
             borderWidth: 1,
-            borderColor: dark.lineStrong,
+            borderColor: colors.lineStrong,
             borderRadius: 12,
             flexDirection: 'row',
             alignItems: 'center',
@@ -72,8 +73,8 @@ export function BothModeAerobicCard(): React.JSX.Element {
             gap: 8,
           }}
         >
-          <Plus size={16} color={dark.ink} />
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+          <Plus size={16} color={colors.ink} />
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
             {t('antrenor.aerobic.logCta')}
           </Text>
         </PressScale>

@@ -10,23 +10,24 @@
 import { View, Text } from 'react-native';
 import { AlertTriangle, Info } from 'lucide-react-native';
 import type { ProactiveAlert } from '../../../src/react/lib/engineWrappers';
-import { dark, status, surface } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 interface AlertsBannerProps {
   alerts: readonly ProactiveAlert[];
 }
 
 export function AlertsBanner({ alerts }: AlertsBannerProps): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (alerts.length === 0) return null;
   return (
     <View testID="alerts-banner" style={{ marginBottom: 16, gap: 8 }}>
       {alerts.map((a) => {
         const tint =
           a.severity === 'urgent'
-            ? { backgroundColor: status.dangerBg, borderColor: status.dangerBorder }
+            ? { backgroundColor: colors.status.dangerBg, borderColor: colors.status.dangerBorder }
             : a.severity === 'warn'
-              ? { backgroundColor: status.neutralBg, borderColor: status.neutralBorder }
-              : { backgroundColor: surface.s2, borderColor: dark.line };
+              ? { backgroundColor: colors.status.neutralBg, borderColor: colors.status.neutralBorder }
+              : { backgroundColor: colors.surface.s2, borderColor: colors.line };
         const isAlertRow = a.severity === 'urgent' || a.severity === 'warn';
         return (
           <View
@@ -44,11 +45,11 @@ export function AlertsBanner({ alerts }: AlertsBannerProps): React.JSX.Element |
             }}
           >
             {isAlertRow ? (
-              <AlertTriangle size={16} color={dark.ink} style={{ marginTop: 2 }} />
+              <AlertTriangle size={16} color={colors.ink} style={{ marginTop: 2 }} />
             ) : (
-              <Info size={16} color={dark.ink2} style={{ marginTop: 2 }} />
+              <Info size={16} color={colors.ink2} style={{ marginTop: 2 }} />
             )}
-            <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: dark.ink }}>{a.text}</Text>
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: colors.ink }}>{a.text}</Text>
           </View>
         );
       })}

@@ -11,7 +11,8 @@ import { Flame, Battery, Sparkles, type LucideIcon } from 'lucide-react-native';
 import type { ReadinessOutput, FatigueOutput } from '../../../src/react/lib/engineWrappers';
 import { useCountUp } from '../../lib/useCountUp';
 import { PulseCard } from '../pulse/PulseCard';
-import { dark, varColor, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 function localizedFatigueLabel(f: FatigueOutput | null): string {
@@ -95,19 +96,20 @@ interface StatTileProps {
 }
 
 function StatTile({ label, value, sublabel, Icon, accentVar, testID, sublabelTestID }: StatTileProps): React.JSX.Element {
-  const accentColor = varColor(accentVar);
+  const { colors } = useTheme();
+  const accentColor = colors.varColor(accentVar);
   return (
     <PulseCard tight style={{ flex: 1, padding: 12, alignItems: 'center' }}>
       <View style={{ position: 'absolute', top: 8, right: 8 }}>
         <Icon size={14} color={withAlpha(accentColor, 0.8)} />
       </View>
-      <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 0.8, fontWeight: '500', color: dark.ink2 }}>
+      <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 0.8, fontWeight: '500', color: colors.ink2 }}>
         {label}
       </Text>
-      <Text testID={testID} style={{ fontSize: 24, fontWeight: '700', color: dark.ink, marginTop: 4 }}>
+      <Text testID={testID} style={{ fontSize: 24, fontWeight: '700', color: colors.ink, marginTop: 4 }}>
         {String(value)}
       </Text>
-      <Text testID={sublabelTestID} style={{ fontSize: 12, color: dark.ink2, marginTop: 2 }}>
+      <Text testID={sublabelTestID} style={{ fontSize: 12, color: colors.ink2, marginTop: 2 }}>
         {sublabel}
       </Text>
     </PulseCard>

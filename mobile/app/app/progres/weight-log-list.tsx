@@ -9,7 +9,8 @@ import { Scale } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
-import { dark, accent, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
 const MONTH_RO_SHORT = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'noi', 'dec'];
@@ -29,6 +30,7 @@ function formatDate(iso: string): string {
 }
 
 export default function WeightLogList(): React.JSX.Element {
+  const { colors } = useTheme();
   const weightLog = useProgresStore((s) => s.weightLog);
   // Newest-first by entry `date`, `ts` tiebreaker (PWA): a back-dated weigh-in
   // must not sit on top as the latest row.
@@ -47,7 +49,7 @@ export default function WeightLogList(): React.JSX.Element {
       />
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Text className="text-ink2" style={{ fontSize: 12, marginBottom: 16, lineHeight: 17 }}>
+        <Text style={{ color: colors.ink2, fontSize: 12, marginBottom: 16, lineHeight: 17 }}>
           {t('progres.weightLogList.intro')}
         </Text>
 
@@ -61,21 +63,21 @@ export default function WeightLogList(): React.JSX.Element {
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 16,
-                backgroundColor: withAlpha(dark.brick, 0.18),
+                backgroundColor: withAlpha(colors.brick, 0.18),
               }}
             >
-              <Scale size={28} color={dark.brick} />
+              <Scale size={28} color={colors.brick} />
             </View>
-            <Text className="font-semibold text-ink" style={{ fontSize: 16, marginBottom: 4 }}>
+            <Text className="font-semibold" style={{ color: colors.ink, fontSize: 16, marginBottom: 4 }}>
               {t('progres.weightLogList.emptyTitle')}
             </Text>
-            <Text className="text-ink2" style={{ fontSize: 14, textAlign: 'center', maxWidth: 280 }}>
+            <Text style={{ color: colors.ink2, fontSize: 14, textAlign: 'center', maxWidth: 280 }}>
               {t('progres.weightLogList.emptyBody')}
             </Text>
           </View>
         ) : (
           <>
-            <View className="bg-paper-2 border border-line" style={{ borderRadius: 22, overflow: 'hidden' }}>
+            <View className="border" style={{ backgroundColor: colors.paper2, borderColor: colors.line, borderRadius: 22, overflow: 'hidden' }}>
               {sorted.map((entry, idx) => (
                 <Animated.View
                   key={`${entry.date}-${entry.ts}`}
@@ -87,22 +89,22 @@ export default function WeightLogList(): React.JSX.Element {
                     alignItems: 'center',
                     paddingHorizontal: 16,
                     paddingVertical: 14,
-                    ...(idx < sorted.length - 1 ? { borderBottomWidth: 1, borderColor: dark.line } : {}),
+                    ...(idx < sorted.length - 1 ? { borderBottomWidth: 1, borderColor: colors.line } : {}),
                   }}
                 >
-                  <Text className="font-medium text-ink" style={{ fontSize: 14 }}>
+                  <Text className="font-medium" style={{ color: colors.ink, fontSize: 14 }}>
                     {formatDate(entry.date)}
                   </Text>
                   <Text
                     className="font-mono"
-                    style={{ fontSize: 14, color: idx === 0 ? accent.aqua : dark.ink2 }}
+                    style={{ fontSize: 14, color: idx === 0 ? colors.aquaInk : colors.ink2 }}
                   >
                     {entry.kg.toFixed(1)} kg
                   </Text>
                 </Animated.View>
               ))}
             </View>
-            <Text className="text-ink3" style={{ fontSize: 11, marginTop: 14, textAlign: 'center' }}>
+            <Text style={{ color: colors.ink3, fontSize: 11, marginTop: 14, textAlign: 'center' }}>
               {t('progres.weightLogList.distinctNote')}
             </Text>
           </>

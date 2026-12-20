@@ -40,7 +40,7 @@ import {
 } from '../../src/auth.js';
 import { runPostAuthSync } from '../../src/react/lib/reactBoot';
 import { kv } from '../../src/storage/kv';
-import { dark } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { t } from '../../src/i18n/index.js';
 
@@ -103,6 +103,7 @@ function splitUrl(url: string | null): { search: string; hash: string } {
 }
 
 export default function AuthCallback(): React.JSX.Element {
+  const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const [error, setError] = useState<string | null>(null);
   // The deep-link URL that opened the app (native). null until resolved; on web
@@ -175,17 +176,17 @@ export default function AuthCallback(): React.JSX.Element {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-paper"
-      style={{ backgroundColor: dark.paper }}
+      className="flex-1"
+      style={{ backgroundColor: colors.paper }}
       testID="auth-callback"
     >
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Spinner spinning={!error} />
         <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ alignItems: 'center' }}>
-          <Text className="font-semibold text-ink" style={{ fontSize: 16, marginBottom: 4, textAlign: 'center' }}>
+          <Text className="font-semibold" style={{ color: colors.ink, fontSize: 16, marginBottom: 4, textAlign: 'center' }}>
             {error ? t('authCallback.errorTitle') : t('authCallback.verifyingTitle')}
           </Text>
-          <Text className="text-ink2" style={{ fontSize: 14, textAlign: 'center' }}>
+          <Text style={{ color: colors.ink2, fontSize: 14, textAlign: 'center' }}>
             {error ? t('authCallback.errorBody') : t('authCallback.verifyingBody')}
           </Text>
         </View>
@@ -197,6 +198,7 @@ export default function AuthCallback(): React.JSX.Element {
 // Loading spinner — rotates while verifying; a static ring once an error lands
 // (web parity: a spinning ring + "Eroare" is a mixed signal for Gigel).
 function Spinner({ spinning }: { spinning: boolean }): React.JSX.Element {
+  const { colors } = useTheme();
   const reduced = useReducedMotion();
   const rot = useSharedValue(0);
 
@@ -223,8 +225,8 @@ function Spinner({ spinning }: { spinning: boolean }): React.JSX.Element {
           height: 48,
           borderRadius: 24,
           borderWidth: 4,
-          borderColor: dark.line,
-          borderTopColor: dark.brick,
+          borderColor: colors.line,
+          borderTopColor: colors.brick,
         },
         style,
       ]}

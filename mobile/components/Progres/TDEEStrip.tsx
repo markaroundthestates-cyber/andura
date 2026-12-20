@@ -36,7 +36,7 @@ import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import { useAerobicStore, aerobicKcalForDate } from '../../../src/react/stores/aerobicStore';
 import { DB } from '../../../src/db.js';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../lib/athleteWidget';
 
@@ -82,6 +82,7 @@ function getCurrentPhaseLabel(): string {
 }
 
 export function TDEEStrip(): React.JSX.Element {
+  const { colors } = useTheme();
   const dateISO = todayIso();
   const [target, setTarget] = useState<NutritionTarget | null>(null);
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
@@ -218,9 +219,9 @@ export function TDEEStrip(): React.JSX.Element {
         style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}
       >
         <View testID="tdee-faza-badge">
-          <Pill color={dark.emberInk}>{t('progres.tdee.phaseLabel', { phase: phaseLabel })}</Pill>
+          <Pill color={colors.emberInk}>{t('progres.tdee.phaseLabel', { phase: phaseLabel })}</Pill>
         </View>
-        <Text testID="tdee-mesocycle-week" className="text-ink2" style={{ fontSize: 12 }}>
+        <Text testID="tdee-mesocycle-week" style={{ color: colors.ink2, fontSize: 12 }}>
           {t('progres.tdee.weekInMeso', { n: weekInMeso })}
         </Text>
       </View>
@@ -228,7 +229,7 @@ export function TDEEStrip(): React.JSX.Element {
       {/* Full-width HERO target (stable goal-based recommended intake). */}
       <View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-          <Kicker color={dark.aquaInk}>
+          <Kicker color={colors.aquaInk}>
             {showComparison ? t('progres.tdee.todayVsTarget') : t('progres.tdee.targetToday')}
           </Kicker>
           <Pressable
@@ -239,7 +240,7 @@ export function TDEEStrip(): React.JSX.Element {
             disabled={kcalEdit}
             style={{ padding: 4 }}
           >
-            <Pencil size={14} color={dark.ink2} />
+            <Pencil size={14} color={colors.ink2} />
           </Pressable>
         </View>
 
@@ -250,30 +251,30 @@ export function TDEEStrip(): React.JSX.Element {
             keyboardType="numeric"
             accessibilityLabel={t('progres.tdee.kcalInputAriaLabel')}
             testID="nutri-kcal-input"
-            className="font-mono text-ink"
+            className="font-mono"
             style={{
               padding: 8,
               borderWidth: 1,
-              borderColor: dark.lineStrong,
+              borderColor: colors.lineStrong,
               borderRadius: 14,
               fontSize: 24,
-              color: dark.ink,
+              color: colors.ink,
             }}
           />
         ) : showComparison ? (
           <View testID="tdee-current-vs-target">
-            <Text testID="nutri-kcal-val" className="font-display font-bold text-ink" style={{ fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
+            <Text testID="nutri-kcal-val" className="font-display font-bold" style={{ color: colors.ink, fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
               {fmtNum(loggedKcal ?? 0)}
-              <Text className="font-semibold text-ink2" style={{ fontSize: 18 }}> kcal</Text>
+              <Text className="font-semibold" style={{ color: colors.ink2, fontSize: 18 }}> kcal</Text>
             </Text>
-            <Text className="text-ink2" style={{ fontSize: 14, marginTop: 6 }}>
+            <Text style={{ color: colors.ink2, fontSize: 14, marginTop: 6 }}>
               {t('progres.tdee.withTarget', { kcal: fmtNum(comparisonBase as number), delta: deltaLabel })}
             </Text>
           </View>
         ) : (
-          <Text testID="nutri-kcal-val" className="font-display font-bold text-ink" style={{ fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
+          <Text testID="nutri-kcal-val" className="font-display font-bold" style={{ color: colors.ink, fontSize: 54, lineHeight: 58, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
             {displayKcalChip != null ? fmtNum(displayKcalChip) : '—'}
-            <Text className="font-semibold text-ink2" style={{ fontSize: 18 }}> kcal</Text>
+            <Text className="font-semibold" style={{ color: colors.ink2, fontSize: 18 }}> kcal</Text>
           </Text>
         )}
 
@@ -289,19 +290,19 @@ export function TDEEStrip(): React.JSX.Element {
               keyboardType="numeric"
               accessibilityLabel={t('progres.tdee.proteinInputAriaLabel')}
               testID="nutri-protein-input"
-              className="font-mono text-ink"
+              className="font-mono"
               style={{
                 width: 96,
                 padding: 6,
                 borderWidth: 1,
-                borderColor: dark.lineStrong,
+                borderColor: colors.lineStrong,
                 borderRadius: 8,
                 fontSize: 14,
-                color: dark.ink,
+                color: colors.ink,
               }}
             />
           ) : (
-            <Text testID="nutri-protein-val" className="font-semibold text-ink" style={{ fontSize: 14 }}>
+            <Text testID="nutri-protein-val" className="font-semibold" style={{ color: colors.ink, fontSize: 14 }}>
               {displayProteinChip != null
                 ? t('progres.tdee.withProtein', { g: fmtNum(displayProteinChip) })
                 : `· ${t('progres.tdee.proteinLabel')}`}
@@ -315,10 +316,10 @@ export function TDEEStrip(): React.JSX.Element {
             disabled={proteinEdit}
             style={{ padding: 4 }}
           >
-            <Pencil size={12} color={dark.ink2} />
+            <Pencil size={12} color={colors.ink2} />
           </Pressable>
           {target && (
-            <Text testID="tdee-source" className="text-ink3" style={{ fontSize: 12 }}>
+            <Text testID="tdee-source" style={{ color: colors.ink3, fontSize: 12 }}>
               {kcalIsManual ? sourceLabel('manual') : sourceLabel(target.source)}
             </Text>
           )}
@@ -334,7 +335,7 @@ export function TDEEStrip(): React.JSX.Element {
               paddingHorizontal: 16,
               paddingVertical: 8,
               borderRadius: 8,
-              backgroundColor: dark.brick,
+              backgroundColor: colors.brick,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -342,8 +343,8 @@ export function TDEEStrip(): React.JSX.Element {
               alignSelf: 'flex-start',
             }}
           >
-            <Check size={16} color={dark.onAccent} />
-            <Text className="font-semibold" style={{ fontSize: 14, color: dark.onAccent }}>
+            <Check size={16} color={colors.onBrick} />
+            <Text className="font-semibold" style={{ fontSize: 14, color: colors.onBrick }}>
               {t('progres.tdee.saveCta')}
             </Text>
           </Pressable>
@@ -351,30 +352,30 @@ export function TDEEStrip(): React.JSX.Element {
       </View>
 
       {/* Explainer under the hero. */}
-      <Text testID="tdee-explainer" className="text-ink3" style={{ fontSize: 12, marginTop: 12, lineHeight: 16 }}>
+      <Text testID="tdee-explainer" style={{ color: colors.ink3, fontSize: 12, marginTop: 12, lineHeight: 16 }}>
         {t('progres.tdee.explainer')}
       </Text>
 
       {scaleNote && (
-        <Text testID="tdee-scale-note" className="text-ink2" style={{ fontSize: 12, marginTop: 8, lineHeight: 16 }}>
+        <Text testID="tdee-scale-note" style={{ color: colors.ink2, fontSize: 12, marginTop: 8, lineHeight: 16 }}>
           {scaleNote}
         </Text>
       )}
 
       {aerobicInfo > 0 && (
-        <Text testID="tdee-aerobic-info" style={{ fontSize: 12, marginTop: 8, lineHeight: 16, color: dark.aquaInk }}>
+        <Text testID="tdee-aerobic-info" style={{ fontSize: 12, marginTop: 8, lineHeight: 16, color: colors.aquaInk }}>
           {t('progres.tdee.aerobicInfo', { kcal: fmtNum(aerobicInfo) })}
         </Text>
       )}
 
       {!hasLoggedToday && (
-        <Text testID="tdee-log-cta" style={{ fontSize: 12, marginTop: 12, lineHeight: 16, color: dark.aquaInk }}>
+        <Text testID="tdee-log-cta" style={{ fontSize: 12, marginTop: 12, lineHeight: 16, color: colors.aquaInk }}>
           {t('progres.tdee.logCta')}
         </Text>
       )}
 
       {hasLoggedToday && (
-        <Text testID="tdee-logged-note" style={{ fontSize: 12, marginTop: 12, lineHeight: 16, color: dark.aquaInk }}>
+        <Text testID="tdee-logged-note" style={{ fontSize: 12, marginTop: 12, lineHeight: 16, color: colors.aquaInk }}>
           {t('progres.tdee.loggedNote')}
         </Text>
       )}
@@ -385,15 +386,15 @@ export function TDEEStrip(): React.JSX.Element {
           accessibilityRole="text"
           style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 10 }}
         >
-          <AlertCircle size={14} color={dark.brick} style={{ marginTop: 2 }} />
-          <Text className="text-brick" style={{ fontSize: 12, lineHeight: 16, flex: 1 }}>
+          <AlertCircle size={14} color={colors.brick} style={{ marginTop: 2 }} />
+          <Text style={{ color: colors.brick, fontSize: 12, lineHeight: 16, flex: 1 }}>
             {t('tdeeStrip.healthyFloorMsg')}
           </Text>
         </View>
       )}
 
       {!kcalIsManual && target?.safetyLimited && (
-        <Text testID="tdee-safety-limit-note" className="text-ink2" style={{ fontSize: 12, marginTop: 8, lineHeight: 16 }}>
+        <Text testID="tdee-safety-limit-note" style={{ color: colors.ink2, fontSize: 12, marginTop: 8, lineHeight: 16 }}>
           {target.safetyLimited === 'floored'
             ? t('progres.tdee.safetyFloorNote')
             : t('progres.tdee.safetyCapNote')}

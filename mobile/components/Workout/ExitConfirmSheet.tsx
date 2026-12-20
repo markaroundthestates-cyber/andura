@@ -73,7 +73,7 @@ export function ExitConfirmSheet({
               onPress={() => onChoose('continue')}
               style={{ paddingVertical: 13, backgroundColor: colors.brick, borderRadius: 14, marginBottom: 10 }}
             >
-              <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+              <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
                 {t('exitSheet.continueCta')}
               </Text>
             </PressScale>

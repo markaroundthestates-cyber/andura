@@ -29,8 +29,8 @@ import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark, accent, withAlpha } from '../../lib/tokens';
-import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // Wave E3 i18n parity — month + day labels + cell semantics flow through t().
@@ -68,10 +68,10 @@ function aggregateDayRating(ratings: Array<SessionRating | null>): SessionRating
 }
 
 // Tier → Pulse dot color (volt/aqua/ember). null = zi libera (no mark).
-function tierDotColor(tier: string): string | null {
-  if (tier === 'l1') return accent.volt;
-  if (tier === 'l2') return accent.aqua;
-  if (tier === 'l3') return accent.ember;
+function tierDotColor(tier: string, colors: ThemeColors): string | null {
+  if (tier === 'l1') return colors.accent.volt;
+  if (tier === 'l2') return colors.accent.aqua;
+  if (tier === 'l3') return colors.accent.ember;
   return null;
 }
 
@@ -83,8 +83,8 @@ function glowDot(color: string, hollow = false) {
     borderRadius: 3,
     backgroundColor: hollow ? 'transparent' : color,
     borderWidth: hollow ? 1.5 : 0,
-    borderColor: hollow ? accent.aqua : 'transparent',
-    shadowColor: hollow ? accent.aqua : color,
+    borderColor: hollow ? color : 'transparent',
+    shadowColor: hollow ? color : color,
     shadowOpacity: 0.8,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 0 },
@@ -159,7 +159,7 @@ export function CalendarHeatmap() {
         <Text
           testID="cal-month-label"
           className="font-display"
-          style={{ color: dark.ink, fontSize: 16, fontFamily: 'SpaceGrotesk-SemiBold' }}
+          style={{ color: colors.ink, fontSize: 16, fontFamily: 'SpaceGrotesk-SemiBold' }}
         >
           {monthLabel} {calY}
         </Text>
@@ -175,7 +175,7 @@ export function CalendarHeatmap() {
               borderRadius: 9,
               borderWidth: 1,
               borderColor: colors.line,
-              backgroundColor: 'rgba(9, 11, 19, 0.65)',
+              backgroundColor: colors.surface.well,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -193,7 +193,7 @@ export function CalendarHeatmap() {
               borderRadius: 9,
               borderWidth: 1,
               borderColor: colors.line,
-              backgroundColor: 'rgba(9, 11, 19, 0.65)',
+              backgroundColor: colors.surface.well,
               alignItems: 'center',
               justifyContent: 'center',
             }}
@@ -215,7 +215,7 @@ export function CalendarHeatmap() {
               fontSize: 10,
               fontWeight: '600',
               letterSpacing: 1,
-              color: accent.aqua,
+              color: colors.aquaInk,
               paddingVertical: 4,
             }}
           >
@@ -243,7 +243,7 @@ export function CalendarHeatmap() {
               const hasSession = sessionsByDate.has(cell.key ?? '');
               const hasAerobic = cell.key !== null && aerobicDates.has(cell.key);
               const tier = hasSession ? ratingToTierClass(cell.rating) : 'zi-libera';
-              const dotColor = tierDotColor(tier);
+              const dotColor = tierDotColor(tier, colors);
               const isToday = cell.key === todayKey;
               const isFuture = cell.key !== null && cell.key > todayKey;
               const numColor = isFuture
@@ -270,7 +270,7 @@ export function CalendarHeatmap() {
                     borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: isFuture ? 'transparent' : 'rgba(255, 255, 255, 0.045)',
+                    backgroundColor: isFuture ? 'transparent' : colors.surface.tile,
                     borderWidth: isToday ? 2 : 0,
                     borderColor: isToday ? colors.brick : 'transparent',
                   }}
@@ -296,7 +296,7 @@ export function CalendarHeatmap() {
                         <View testID={`cal-dot-${cell.day}`} style={glowDot(dotColor)} />
                       )}
                       {hasAerobic && (
-                        <View testID={`cal-aerobic-${cell.day}`} style={glowDot(accent.violet, true)} />
+                        <View testID={`cal-aerobic-${cell.day}`} style={glowDot(colors.accent.violet, true)} />
                       )}
                     </View>
                   ) : !isFuture && !isToday ? (
@@ -343,14 +343,14 @@ export function CalendarHeatmap() {
           rowGap: 8,
           paddingTop: 10,
           borderTopWidth: 1,
-          borderTopColor: dark.line,
+          borderTopColor: colors.line,
         }}
       >
-        <LegendItem color={accent.volt} label={t('calendar.heatmap.legend.easy')} />
-        <LegendItem color={accent.aqua} label={t('calendar.heatmap.legend.normal')} />
-        <LegendItem color={accent.ember} label={t('calendar.heatmap.legend.hard')} />
-        <LegendItem testID="cal-legend-aerobic" color={accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
-        <LegendItem color={dark.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={dark.lineStrong} />
+        <LegendItem color={colors.olive} label={t('calendar.heatmap.legend.easy')} />
+        <LegendItem color={colors.aquaInk} label={t('calendar.heatmap.legend.normal')} />
+        <LegendItem color={colors.emberInk} label={t('calendar.heatmap.legend.hard')} />
+        <LegendItem testID="cal-legend-aerobic" color={colors.accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
+        <LegendItem color={colors.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={colors.lineStrong} />
       </View>
     </PulseCard>
   );
@@ -371,6 +371,7 @@ function LegendItem({
   hollow?: boolean;
   borderColor?: string;
 }) {
+  const { colors } = useTheme();
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View
@@ -387,7 +388,7 @@ function LegendItem({
           shadowOffset: { width: 0, height: 0 },
         }}
       />
-      <Text className="font-mono" style={{ fontSize: 10, color: dark.ink2 }}>
+      <Text className="font-mono" style={{ fontSize: 10, color: colors.ink2 }}>
         {label}
       </Text>
     </View>

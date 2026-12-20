@@ -52,7 +52,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       testID={`toast-${item.id}`}
       accessibilityRole="alert"
       accessibilityLiveRegion={variantLive(item.variant)}
-      className="flex-row items-center border border-line bg-paper-2"
+      className="flex-row items-center border"
       style={{
         gap: 8,
         paddingHorizontal: 12,

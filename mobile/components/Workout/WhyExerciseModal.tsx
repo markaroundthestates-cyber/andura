@@ -63,7 +63,7 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
               onPress={onClose}
               style={{ padding: 13, backgroundColor: colors.brick, borderRadius: 14, minHeight: 44, justifyContent: 'center' }}
             >
-              <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+              <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
                 {t('workout.whyDismiss')}
               </Text>
             </PressScale>

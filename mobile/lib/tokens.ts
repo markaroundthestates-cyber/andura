@@ -42,7 +42,8 @@ export const dark = {
   deep: '#45c8da',
   aquaInk: '#45c8da',
   emberInk: '#f5764a',
-  onAccent: '#0a0c14',
+  onAccent: '#0a0c14', // on a bright accent fill (accent.*, the CTA gradient)
+  onBrick: '#0a0c14', //  on a `brick` fill
   warn: '#ffc24f',
 } as const;
 
@@ -62,6 +63,7 @@ export const light = {
   aquaInk: '#0e6358',
   emberInk: '#9a5505',
   onAccent: '#0a0c14',
+  onBrick: '#ffffff', // brick is a deep ink here, so dark text on it does not read
   warn: '#8f6210',
 } as const;
 
@@ -143,6 +145,11 @@ export const statusLight = {
 export const surface = {
   base: '#181d2e', //  --surface  rgba(24,29,46,0.72) → opaque
   s2: '#21273c', //    --surface-2 rgba(33,39,60,0.78) → opaque
+  panel: 'rgba(16, 20, 34, 0.76)',
+  well: 'rgba(9, 11, 19, 0.65)',
+  tile: 'rgba(255, 255, 255, 0.045)',
+  glass: 'rgba(24, 29, 46, 0.72)',
+  glass2: 'rgba(33, 39, 60, 0.78)',
 } as const;
 
 /** PULSE LIGHT elevated surfaces (global.css :root L138-140). RN drops the
@@ -150,6 +157,11 @@ export const surface = {
 export const surfaceLight = {
   base: '#ffffff', //  --surface  rgba(255,255,255,0.86) → opaque white card
   s2: '#f4f6fb', //    --surface-2 rgba(244,246,251,0.92) → opaque
+  panel: 'rgba(255, 255, 255, 0.86)',
+  well: 'rgba(255, 255, 255, 0.72)',
+  tile: 'rgba(12, 16, 30, 0.05)',
+  glass: 'rgba(255, 255, 255, 0.86)',
+  glass2: 'rgba(12, 16, 30, 0.07)',
 } as const;
 
 // ── varColor(cssVar) ────────────────────────────────────────────────────────

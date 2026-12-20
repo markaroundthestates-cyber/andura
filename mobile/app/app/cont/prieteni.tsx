@@ -23,7 +23,7 @@ import {
   type FriendRequest,
   type RequestResult,
 } from '../../../../src/react/lib/partner';
-import { dark, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -101,7 +101,7 @@ export default function Prieteni(): React.JSX.Element {
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: 'rgba(9, 11, 19, 0.72)',
+    backgroundColor: colors.surface.well,
     color: colors.ink,
     fontSize: 14,
   } as const;
@@ -142,12 +142,12 @@ export default function Prieteni(): React.JSX.Element {
                   onPress={() => void handleAnswer(r, true)}
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.brick, opacity: busy || !nameOk ? 0.5 : 1 }}
                 >
-                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.onAccent }}>{t('partner.request.acceptCta')}</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.onBrick }}>{t('partner.request.acceptCta')}</Text>
                 </PressScale>
                 <PressScale
                   disabled={busy}
                   onPress={() => void handleAnswer(r, false)}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: dark.lineStrong }}
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong }}
                 >
                   <Text style={{ fontSize: 13, color: colors.ink }}>{t('partner.request.declineCta')}</Text>
                 </PressScale>

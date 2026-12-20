@@ -79,7 +79,7 @@ export function AnomalyConfirmModal({
               marginBottom: 10,
             }}
           >
-            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{fixLabel}</Text>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>{fixLabel}</Text>
           </PressScale>
           <PressScale
             testID="anomaly-confirm-confirm"

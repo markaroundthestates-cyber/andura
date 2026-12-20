@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
-import { dark, accent } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 export interface NumericStepProps {
   value: number | null;
@@ -45,6 +45,7 @@ export function BigNumberField({
   inputMode,
   enterKeyHint,
 }: BigNumberFieldProps): React.JSX.Element {
+  const { colors } = useTheme();
   // Typed text: the number alone drops a trailing "." and "82.5" becomes 825.
   const [text, setText] = useState(value == null ? '' : String(value));
   return (
@@ -62,7 +63,7 @@ export function BigNumberField({
             onChange(Number.isFinite(n) ? n : null);
           }}
           placeholder={placeholder}
-          placeholderTextColor={dark.ink3}
+          placeholderTextColor={colors.ink3}
           keyboardType={inputMode === 'decimal' ? 'decimal-pad' : 'number-pad'}
           returnKeyType={enterKeyHint === 'done' ? 'done' : 'next'}
           // Web parity (web BigNumberField input autoComplete="off"): RNW defaults
@@ -72,32 +73,31 @@ export function BigNumberField({
           autoComplete="off"
           accessibilityLabel={ariaLabel}
           testID={testId}
-          className="font-mono font-bold text-ink"
+          className="font-mono font-bold"
           style={{
             width: 150,
             textAlign: 'center',
             fontSize: 58,
             lineHeight: 60,
-            color: dark.ink,
+            color: colors.ink,
             borderBottomWidth: 2,
-            borderBottomColor: accent.volt,
+            borderBottomColor: colors.accent.volt,
             paddingBottom: 4,
           }}
         />
-        <Text className="font-display font-semibold text-ink2" style={{ fontSize: 22 }}>{unit}</Text>
+        <Text className="font-display font-semibold" style={{ color: colors.ink2, fontSize: 22 }}>{unit}</Text>
       </View>
       {error ? (
         <Text
           nativeID={errorId}
           accessibilityRole="alert"
           testID={`${testId.replace('-input', '')}-error`}
-          className="text-brick-dark"
-          style={{ fontSize: 14, textAlign: 'center' }}
+          style={{ color: colors.brickDark, fontSize: 14, textAlign: 'center' }}
         >
           {error}
         </Text>
       ) : (
-        <Text className="text-ink3" style={{ fontSize: 12, textAlign: 'center' }}>{helper}</Text>
+        <Text style={{ color: colors.ink3, fontSize: 12, textAlign: 'center' }}>{helper}</Text>
       )}
     </View>
   );

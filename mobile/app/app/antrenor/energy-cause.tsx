@@ -23,7 +23,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PressScale } from '../../../components/Press';
 import { useEntrance } from '../../../lib/motion';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -61,6 +61,7 @@ function CauseRow({
 }
 
 export default function EnergyCause(): React.JSX.Element {
+  const { colors } = useTheme();
   const sessionEnergy = useWorkoutStore((s) => s.sessionEnergy);
   const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
 
@@ -82,26 +83,26 @@ export default function EnergyCause(): React.JSX.Element {
   }
 
   return (
-    <View className="bg-paper" style={{ flex: 1 }} testID="energy-cause">
+    <View style={{ backgroundColor: colors.paper, flex: 1 }} testID="energy-cause">
       <SubHeader
         title={t('energyCause.subHeaderTitle')}
         onBack={goBack}
         testIdBack="energy-cause-back"
       />
       <ScrollView contentContainerStyle={{ padding: 24 }}>
-        <Text style={{ fontSize: 16, color: dark.ink2, marginBottom: 24 }}>{t('energyCause.body')}</Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>{t('energyCause.body')}</Text>
         <View style={{ gap: 10 }}>
           {CAUSE_OPTIONS.map(({ labelKey, cause, Icon }, i) => (
             <CauseRow key={cause} index={i} onPress={() => handleSelect(cause)}>
               <PulseCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-                <Icon size={16} color={dark.brick} />
-                <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t(labelKey)}</Text>
+                <Icon size={16} color={colors.brick} />
+                <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t(labelKey)}</Text>
               </PulseCard>
             </CauseRow>
           ))}
         </View>
         <PressScale testID="energy-cause-skip" onPress={handleSkip} style={{ marginTop: 24, paddingVertical: 12, alignItems: 'center' }}>
-          <Text style={{ fontSize: 14, color: dark.ink2 }}>{t('energyCause.skipCta')}</Text>
+          <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('energyCause.skipCta')}</Text>
         </PressScale>
       </ScrollView>
     </View>

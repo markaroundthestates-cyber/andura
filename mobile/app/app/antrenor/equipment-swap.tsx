@@ -22,7 +22,7 @@ import type { PlannedExercise } from '../../../../src/react/lib/engineWrappers';
 import { recomposeWithBusyTypes } from '../../../../src/react/lib/substitution';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
-import { accent, radius, withAlpha } from '../../../lib/tokens';
+import { radius, withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -140,12 +140,12 @@ export default function EquipmentSwap(): React.JSX.Element {
                       justifyContent: 'space-between',
                       padding: 16,
                       borderRadius: radius.sm,
-                      backgroundColor: isBusy ? withAlpha(accent.ember, 0.12) : undefined,
-                      borderColor: isBusy ? accent.ember : colors.line,
+                      backgroundColor: isBusy ? withAlpha(colors.accent.ember, 0.12) : undefined,
+                      borderColor: isBusy ? colors.accent.ember : colors.line,
                     }}
                   >
                     <Text style={{ fontSize: 16, fontWeight: '500', color: colors.ink }}>{e.name}</Text>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: isBusy ? accent.ember : colors.ink2 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: isBusy ? colors.emberInk : colors.ink2 }}>
                       {isBusy ? t('equipmentSwap.statusBusy') : t('equipmentSwap.statusFree')}
                     </Text>
                   </PulseCard>

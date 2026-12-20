@@ -84,7 +84,7 @@ export function DeloadWeekNotice({ workout }: { workout: PlannedWorkoutOutput | 
             onPress={close}
             style={{ paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: colors.brick }}
           >
-            <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.onAccent }}>
+            <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.onBrick }}>
               {t('deloadNotice.cta')}
             </Text>
           </PressScale>

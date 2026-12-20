@@ -12,7 +12,6 @@ import { Check, Pencil, Minus, Plus } from 'lucide-react-native';
 import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { PressScale } from '../Press';
-import { accent } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
@@ -316,7 +315,7 @@ export function SetLogInput({
           />
         </View>
         {secError && (
-          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: accent.emberRed }}>
+          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: colors.accent.emberRed }}>
             {secError}
           </Text>
         )}
@@ -473,7 +472,7 @@ export function SetLogInput({
             plusTestID="kg-plus"
           />
           {kgInvalid && (
-            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: accent.emberRed }}>
+            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
               {t('setLog.kgError')}
             </Text>
           )}
@@ -493,7 +492,7 @@ export function SetLogInput({
             plusTestID="reps-plus"
           />
           {repsInvalid && (
-            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: accent.emberRed }}>
+            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
               {t('setLog.repsError')}
             </Text>
           )}

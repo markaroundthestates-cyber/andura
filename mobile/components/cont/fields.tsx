@@ -15,7 +15,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import type { ReactNode } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { accent, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 
 // ── LabelRow — row text on the left, control on the right ────────────────────
@@ -141,7 +141,7 @@ export function SegmentedField<V extends string>({
           >
             {selected ? (
               <LinearGradient
-                colors={[accent.volt, accent.aqua]}
+                colors={[colors.accent.volt, colors.accent.aqua]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={{ paddingHorizontal: 12, paddingVertical: 7 }}

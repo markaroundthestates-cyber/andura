@@ -69,7 +69,7 @@ export function SetHistoryChips({
               onPress={() => onEditDone(i)}
               style={chipStyle}
             >
-              <Check size={14} color={colors.onAccent} strokeWidth={2.6} />
+              <Check size={14} color={colors.onBrick} strokeWidth={2.6} />
             </Pressable>
           );
         }
@@ -82,7 +82,7 @@ export function SetHistoryChips({
             style={chipStyle}
           >
             {isDone ? (
-              <Check size={14} color={colors.onAccent} strokeWidth={2.6} />
+              <Check size={14} color={colors.onBrick} strokeWidth={2.6} />
             ) : (
               <Text style={{ fontSize: 13, fontWeight: '600', color: isActive ? colors.brick : colors.ink2 }}>
                 {i + 1}

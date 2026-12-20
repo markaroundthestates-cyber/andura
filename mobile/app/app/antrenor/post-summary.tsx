@@ -20,7 +20,7 @@ import { ConfettiBurst } from '../../../components/ConfettiBurst';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
-import { accent, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import type { SessionRating } from './post-rpe';
 
@@ -140,7 +140,7 @@ export default function PostSummary(): React.JSX.Element {
               elevation: 12,
             }}
           >
-            <Check size={32} color={colors.onAccent} strokeWidth={2.6} />
+            <Check size={32} color={colors.onBrick} strokeWidth={2.6} />
           </View>
           <Text testID="summary-heading" className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 4, marginBottom: 4 }}>
             {t('postSummary.heading')}
@@ -170,18 +170,18 @@ export default function PostSummary(): React.JSX.Element {
               padding: 16,
               marginBottom: 16,
               borderRadius: 16,
-              backgroundColor: withAlpha(accent.ember, 0.12),
+              backgroundColor: withAlpha(colors.accent.ember, 0.12),
               borderWidth: 1,
-              borderColor: withAlpha(accent.ember, 0.45),
+              borderColor: withAlpha(colors.accent.ember, 0.45),
             }}
           >
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: '50%', top: 0 }}>
               <ConfettiBurst />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Trophy size={24} color={accent.ember} />
+              <Trophy size={24} color={colors.emberInk} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ fontSize: 16, fontWeight: '600', color: accent.ember }}>{t('postSummary.prNew')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.emberInk }}>{t('postSummary.prNew')}</Text>
                 <Text testID="summary-pr-detail" style={{ fontSize: 14, color: colors.ink2 }}>
                   {prData
                     ? // The ACTUAL achieved weight, not the delta (a reps/volume PR
@@ -200,7 +200,7 @@ export default function PostSummary(): React.JSX.Element {
               <View testID="summary-pr-enrichment" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                 <Text
                   testID="summary-pr-type-label"
-                  style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: withAlpha(accent.ember, 0.18), color: accent.ember }}
+                  style={{ fontSize: 12, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontWeight: '600', backgroundColor: withAlpha(colors.accent.ember, 0.18), color: colors.emberInk }}
                 >
                   {prData.type === 'weight'
                     ? t('postSummary.prTypeLabel.weight')

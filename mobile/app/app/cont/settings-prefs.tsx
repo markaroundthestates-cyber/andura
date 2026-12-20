@@ -43,7 +43,8 @@ import { getCurrentLocale, setLocale, t } from '../../../../src/i18n/index.js';
 import { toast } from '../../../../src/react/lib/toast';
 import { SubHeader } from '../../../components/SubHeader';
 import { goto, goBack } from '../../../lib/nav';
-import { dark, accent } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 import { checkAndMaybeApply } from '../../../lib/updates';
 import { syncHealthConnect } from '../../../lib/healthConnect';
 import { shareTextFile } from '../../../lib/nativeFiles';
@@ -67,7 +68,6 @@ const LANGUAGE_OPTIONS: ReadonlyArray<{ value: Locale; labelKey: string }> = [
   { value: 'ro', labelKey: 'settings.prefs.language.romanian' },
 ];
 
-const SURFACE_2 = 'rgba(33,39,60,0.78)';
 
 // Segmented toggle row — active half carries the Pulse gradient.
 function Segment({
@@ -85,11 +85,12 @@ function Segment({
   testID: string;
   sublabel?: string;
 }) {
+  const { colors } = useTheme();
   const inner = (
     <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}>
-      <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? dark.onAccent : dark.ink2 }}>{label}</Text>
+      <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? colors.onAccent : colors.ink2 }}>{label}</Text>
       {sublabel ? (
-        <Text className="font-mono uppercase" style={{ fontSize: 9, letterSpacing: 0.5, opacity: 0.7, color: selected ? dark.onAccent : dark.ink2 }}>
+        <Text className="font-mono uppercase" style={{ fontSize: 9, letterSpacing: 0.5, opacity: 0.7, color: selected ? colors.onAccent : colors.ink2 }}>
           {sublabel}
         </Text>
       ) : null}
@@ -105,7 +106,7 @@ function Segment({
       style={{ flex: 1, minHeight: 44, borderRadius: 11, overflow: 'hidden', opacity: disabled ? 0.6 : 1 }}
     >
       {selected ? (
-        <LinearGradient colors={[accent.volt, accent.aqua]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
+        <LinearGradient colors={[colors.accent.volt, colors.accent.aqua]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
           {inner}
         </LinearGradient>
       ) : (
@@ -116,8 +117,9 @@ function Segment({
 }
 
 function Heading({ children }: { children: string }) {
+  const { colors } = useTheme();
   return (
-    <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: dark.ink3, marginBottom: 12 }}>
+    <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: colors.ink3, marginBottom: 12 }}>
       {children}
     </Text>
   );
@@ -139,6 +141,7 @@ function todayLocalIso(): string {
 }
 
 export default function SettingsPrefs() {
+  const { colors } = useTheme();
   const setUnitSystem = useSettingsStore((s) => s.setUnitSystem);
 
   // Private Metabolic Events (V2 shadow — synced privately in wv2/nutrition).
@@ -258,7 +261,7 @@ export default function SettingsPrefs() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
         {/* UNITS */}
         <Heading>{t('settings.prefs.units.heading')}</Heading>
-        <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: SURFACE_2 }}>
+        <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: colors.surface.glass2 }}>
           {UNIT_OPTIONS.map((opt) => {
             const disabled = opt.value === 'lb';
             const selected = opt.value === 'kg';
@@ -274,13 +277,13 @@ export default function SettingsPrefs() {
             );
           })}
         </View>
-        <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 8, marginBottom: 16 }}>{t('settings.prefs.units.note')}</Text>
+        <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 8, marginBottom: 16 }}>{t('settings.prefs.units.note')}</Text>
 
         {/* WEEK START — removed: the PWA is Monday-only (calendar, meso weeks). */}
 
         {/* LANGUAGE */}
         <Heading>{t('settings.prefs.language.bilingualHeading')}</Heading>
-        <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: SURFACE_2, marginBottom: 16 }}>
+        <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: colors.surface.glass2, marginBottom: 16 }}>
           {LANGUAGE_OPTIONS.map((opt) => (
             <Segment
               key={opt.value}
@@ -295,7 +298,7 @@ export default function SettingsPrefs() {
 
         {/* ADVANCED */}
         <Heading>{t('settings.prefs.advanced.heading')}</Heading>
-        <View style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden' }}>
           {advancedRows.map((row) => {
             const Icon = row.Icon;
             return (
@@ -304,14 +307,14 @@ export default function SettingsPrefs() {
                 testID={row.testID}
                 accessibilityRole="button"
                 onPress={() => goto(row.target)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}
               >
-                <Icon size={20} color={dark.ink} />
+                <Icon size={20} color={colors.ink} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t(row.titleKey)}</Text>
-                  <Text style={{ fontSize: 12, color: dark.ink2 }}>{t(row.descKey)}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t(row.titleKey)}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>{t(row.descKey)}</Text>
                 </View>
-                <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+                <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
               </Pressable>
             );
           })}
@@ -320,37 +323,37 @@ export default function SettingsPrefs() {
             accessibilityRole="button"
             disabled={hcBusy}
             onPress={() => { void handleHealthConnectSync(); }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line, opacity: hcBusy ? 0.6 : 1 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line, opacity: hcBusy ? 0.6 : 1 }}
           >
-            <HeartPulse size={20} color={dark.ink} />
+            <HeartPulse size={20} color={colors.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.healthConnect')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink2 }}>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.healthConnect')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink2 }}>
                 {hcBusy ? t('settings.prefs.advanced.healthConnectSyncing') : t('settings.prefs.advanced.healthConnectDesc')}
               </Text>
             </View>
-            <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+            <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
           </Pressable>
           <Pressable
             testID="advanced-check-update"
             accessibilityRole="button"
             onPress={() => checkForUpdatesAndApply()}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}
           >
-            <DownloadCloud size={20} color={dark.ink} />
+            <DownloadCloud size={20} color={colors.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.checkUpdate')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.checkUpdateDesc')}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.checkUpdate')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.checkUpdateDesc')}</Text>
             </View>
-            <ChevronRight size={20} color={dark.ink2} strokeWidth={1.6} />
+            <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
           </Pressable>
 
           {/* D107 — debug interaction-log + collection switches (PWA). */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
-            <Bug size={20} color={dark.ink} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            <Bug size={20} color={colors.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.debugLog')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.debugLogDesc')}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.debugLog')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.debugLogDesc')}</Text>
             </View>
             <Toggle
               checked={debugOn}
@@ -362,11 +365,11 @@ export default function SettingsPrefs() {
               testId="advanced-debug-toggle"
             />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
-            <DownloadCloud size={20} color={dark.ink} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            <DownloadCloud size={20} color={colors.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.collect')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.collectDesc')}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.collect')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.collectDesc')}</Text>
             </View>
             <Toggle
               checked={collectOn}
@@ -380,11 +383,11 @@ export default function SettingsPrefs() {
           </View>
 
           {/* Desktop feed (Crimson) — opt-in; ON shows the feed URL + share/copy. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
-            <Monitor size={20} color={dark.ink} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+            <Monitor size={20} color={colors.ink} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.desktopFeed')}</Text>
-              <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedDesc')}</Text>
+              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.desktopFeed')}</Text>
+              <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.desktopFeedDesc')}</Text>
             </View>
             <Toggle
               checked={feedUrl !== null}
@@ -395,28 +398,28 @@ export default function SettingsPrefs() {
             />
           </View>
           {feedUrl !== null && (
-            <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
-              <Text selectable testID="advanced-desktop-feed-url" className="font-mono" style={{ fontSize: 12, color: dark.ink2 }}>
+            <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+              <Text selectable testID="advanced-desktop-feed-url" className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                 {feedUrl}
               </Text>
               <Pressable
                 testID="advanced-desktop-feed-copy"
                 accessibilityRole="button"
                 onPress={() => void handleCopyFeedUrl()}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: dark.line, borderRadius: 8, paddingVertical: 8 }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}
               >
-                <Share2 size={16} color={dark.ink2} />
-                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedCopy')}</Text>
+                <Share2 size={16} color={colors.ink2} />
+                <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.desktopFeedCopy')}</Text>
               </Pressable>
             </View>
           )}
           {feedUrl !== null && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: dark.line }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>{t('settings.prefs.advanced.desktopFeedMetabolic')}</Text>
-                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t('settings.prefs.advanced.desktopFeedMetabolicDesc')}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>{t('settings.prefs.advanced.desktopFeedMetabolic')}</Text>
+                <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('settings.prefs.advanced.desktopFeedMetabolicDesc')}</Text>
                 {metabolicOn && (
-                  <Text selectable testID="advanced-desktop-feed-metabolic-url" className="font-mono" style={{ fontSize: 12, color: dark.ink2, marginTop: 4 }}>
+                  <Text selectable testID="advanced-desktop-feed-metabolic-url" className="font-mono" style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
                     {getMetabolicDashboardUrl()}
                   </Text>
                 )}
@@ -433,10 +436,10 @@ export default function SettingsPrefs() {
 
           {/* Private Metabolic Events — synced privately in wv2/nutrition, never published to public feed. */}
           <View testID="advanced-metabolic-events" style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-            <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink }}>
+            <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
               {t('settings.prefs.advanced.metabolicEventsTitle')}
             </Text>
-            <Text style={{ fontSize: 12, color: dark.ink2, marginTop: 2 }}>
+            <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2 }}>
               {t('settings.prefs.advanced.metabolicEventsDesc')}
             </Text>
 
@@ -445,16 +448,16 @@ export default function SettingsPrefs() {
                 value={evDate}
                 onChangeText={setEvDate}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={dark.ink3}
+                placeholderTextColor={colors.ink3}
                 testID="metabolic-event-date"
                 accessibilityLabel={t('settings.prefs.advanced.metabolicEventsDateAria')}
                 style={{
                   flex: 1,
                   fontSize: 13,
-                  color: dark.ink,
-                  backgroundColor: dark.paper,
+                  color: colors.ink,
+                  backgroundColor: colors.paper,
                   borderWidth: 1,
-                  borderColor: dark.line,
+                  borderColor: colors.line,
                   borderRadius: 10,
                   paddingHorizontal: 10,
                   paddingVertical: 8,
@@ -469,13 +472,13 @@ export default function SettingsPrefs() {
                   }
                 }}
                 style={{
-                  backgroundColor: dark.brick,
+                  backgroundColor: colors.brick,
                   borderRadius: 10,
                   paddingHorizontal: 14,
                   paddingVertical: 9,
                 }}
               >
-                <Text style={{ fontSize: 12, fontWeight: '600', color: dark.onAccent }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
                   {t('settings.prefs.advanced.metabolicEventsAdd')}
                 </Text>
               </Pressable>
@@ -496,11 +499,11 @@ export default function SettingsPrefs() {
                       paddingVertical: 6,
                       borderRadius: 999,
                       borderWidth: 1,
-                      borderColor: selected ? dark.brick : dark.line,
-                      backgroundColor: selected ? 'rgba(229,72,77,0.16)' : dark.paper,
+                      borderColor: selected ? colors.brick : colors.line,
+                      backgroundColor: selected ? withAlpha(colors.brickDark, 0.16) : colors.paper,
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: selected ? '600' : '400', color: selected ? dark.ink : dark.ink2 }}>
+                    <Text style={{ fontSize: 11, fontWeight: selected ? '600' : '400', color: selected ? colors.ink : colors.ink2 }}>
                       {eventLabel(k)}
                     </Text>
                   </Pressable>
@@ -518,16 +521,16 @@ export default function SettingsPrefs() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 8,
-                      backgroundColor: dark.paper,
+                      backgroundColor: colors.paper,
                       borderWidth: 1,
-                      borderColor: dark.line,
+                      borderColor: colors.line,
                       borderRadius: 10,
                       paddingHorizontal: 10,
                       paddingVertical: 8,
                     }}
                   >
-                    <Text style={{ flex: 1, fontSize: 12, color: dark.ink }}>
-                      <Text className="font-mono" style={{ color: dark.ink2 }}>{ev.date}</Text>
+                    <Text style={{ flex: 1, fontSize: 12, color: colors.ink }}>
+                      <Text className="font-mono" style={{ color: colors.ink2 }}>{ev.date}</Text>
                       {' · '}
                       {eventLabel(ev.kind)}
                     </Text>
@@ -537,7 +540,7 @@ export default function SettingsPrefs() {
                       onPress={() => removeMetabolicEvent(ev.id)}
                       style={{ paddingHorizontal: 6, paddingVertical: 2 }}
                     >
-                      <Text style={{ fontSize: 12, color: dark.ink2, textDecorationLine: 'underline' }}>
+                      <Text style={{ fontSize: 12, color: colors.ink2, textDecorationLine: 'underline' }}>
                         {t('settings.prefs.advanced.metabolicEventsDelete')}
                       </Text>
                     </Pressable>
@@ -547,7 +550,7 @@ export default function SettingsPrefs() {
             )}
           </View>
           {/* Debug log exports — last workout, last 3, full (PWA). */}
-          <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: dark.line }}>
+          <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.line }}>
             {([
               { scope: 'last' as const, testID: 'advanced-debug-copy', key: 'settings.prefs.advanced.debugLogDownloadLast' },
               { scope: 'last3' as const, testID: 'advanced-debug-copy-last3', key: 'settings.prefs.advanced.debugLogCopyLast3' },
@@ -558,10 +561,10 @@ export default function SettingsPrefs() {
                 testID={b.testID}
                 accessibilityRole="button"
                 onPress={() => void handleExportDebugLog(b.scope)}
-                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: dark.line, borderRadius: 8, paddingVertical: 8 }}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}
               >
-                <Share2 size={16} color={dark.ink2} />
-                <Text style={{ fontSize: 12, color: dark.ink2 }}>{t(b.key)}</Text>
+                <Share2 size={16} color={colors.ink2} />
+                <Text style={{ fontSize: 12, color: colors.ink2 }}>{t(b.key)}</Text>
               </Pressable>
             ))}
           </View>

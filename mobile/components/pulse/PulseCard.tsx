@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 import { View, StyleSheet, type ViewStyle, type StyleProp, type LayoutChangeEvent } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { accent, radius } from '../../lib/tokens';
+import { radius } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 
 export type PulseGlowVariant = boolean | 'volt' | 'aqua' | 'ember';
@@ -43,12 +43,12 @@ export function PulseCard({
   const washColor: string | null = !glow
     ? null
     : glow === 'volt'
-      ? accent.volt
+      ? colors.accent.volt
       : glow === 'ember'
-        ? accent.ember
+        ? colors.accent.ember
         : glow === 'aqua'
-          ? accent.aqua
-          : accent.aqua;
+          ? colors.accent.aqua
+          : colors.accent.aqua;
   const washPeak = isDark ? (glow === 'volt' ? 0.24 : 0.22) : 0.14;
   const gradId = `pulse-card-wash-${uid}`;
   // Measured card size for the wash: Svg width/height '100%' did not track the card on

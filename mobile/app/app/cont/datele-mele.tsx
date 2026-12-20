@@ -31,7 +31,7 @@ export default function DateleMele(): React.JSX.Element {
             gap: 4,
             padding: 4,
             borderRadius: 999,
-            backgroundColor: 'rgba(16, 20, 34, 0.76)',
+            backgroundColor: colors.surface.panel,
             borderWidth: 1,
             borderColor: colors.line,
           }}
@@ -61,7 +61,7 @@ export default function DateleMele(): React.JSX.Element {
                 <Text
                   numberOfLines={1}
                   className="font-mono font-semibold"
-                  style={{ fontSize: 11.5, color: active ? colors.onAccent : colors.ink2 }}
+                  style={{ fontSize: 11.5, color: active ? colors.onBrick : colors.ink2 }}
                 >
                   {seg.label}
                 </Text>

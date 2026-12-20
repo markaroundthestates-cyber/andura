@@ -26,7 +26,7 @@ import { PressScale } from '../Press';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { formatKg } from '../../../src/react/lib/format';
-import { dark, accent } from '../../lib/tokens';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 export interface SessionRow {
@@ -47,10 +47,10 @@ interface VirtualSessionListProps {
 }
 
 // Rating → i18n label + Pulse color (reuses istoric.ratingsStrip.{easy,right,hard}).
-function ratingChip(rating: SessionRating): { label: string; color: string } {
-  if (rating === 'usor') return { label: t('istoric.ratingsStrip.easy'), color: accent.volt };
-  if (rating === 'greu') return { label: t('istoric.ratingsStrip.hard'), color: accent.ember };
-  return { label: t('istoric.ratingsStrip.right'), color: accent.aqua };
+function ratingChip(rating: SessionRating, colors: ThemeColors): { label: string; color: string } {
+  if (rating === 'usor') return { label: t('istoric.ratingsStrip.easy'), color: colors.olive };
+  if (rating === 'greu') return { label: t('istoric.ratingsStrip.hard'), color: colors.emberInk };
+  return { label: t('istoric.ratingsStrip.right'), color: colors.aquaInk };
 }
 
 function sessionHasPR(session: SessionRow): boolean {
@@ -72,8 +72,9 @@ function SessionCard({
   formatDate: (ts: number) => string;
   onSelect: (ts: number) => void;
 }) {
+  const { colors } = useTheme();
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
-  const chip = rating ? ratingChip(rating) : null;
+  const chip = rating ? ratingChip(rating, colors) : null;
   const hasPR = sessionHasPR(session);
   const hasNumeric =
     session.durationMin !== undefined ||
@@ -100,7 +101,7 @@ function SessionCard({
                 <Text
                   numberOfLines={1}
                   className="font-display"
-                  style={{ fontSize: 15.5, fontWeight: '600', color: dark.ink, flexShrink: 1 }}
+                  style={{ fontSize: 15.5, fontWeight: '600', color: colors.ink, flexShrink: 1 }}
                 >
                   {sessionDisplayTitle(session)}
                 </Text>
@@ -109,16 +110,16 @@ function SessionCard({
                     testID={`istoric-session-${idx}-pr`}
                     accessibilityLabel={t('istoric.landing.prBadgeAria')}
                   >
-                    <Trophy size={15} color={accent.ember} />
+                    <Trophy size={15} color={colors.emberInk} />
                   </View>
                 )}
               </View>
-              <Text className="font-mono" style={{ fontSize: 11, color: dark.ink3, marginTop: 2 }}>
+              <Text className="font-mono" style={{ fontSize: 11, color: colors.ink3, marginTop: 2 }}>
                 {formatDate(session.ts)}
               </Text>
             </View>
             {chip && <Pill color={chip.color}>{chip.label}</Pill>}
-            <ChevronDown size={20} color={dark.ink2} strokeWidth={1.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+            <ChevronDown size={20} color={colors.ink2} strokeWidth={1.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
           </View>
         </PressScale>
         {open && (
@@ -126,31 +127,31 @@ function SessionCard({
             {hasNumeric ? (
               <View style={{ flexDirection: 'row', gap: 16 }}>
                 {session.durationMin !== undefined && (
-                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
-                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.durationMin}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>
+                    <Text className="font-mono" style={{ color: colors.ink, fontWeight: '700' }}>{session.durationMin}</Text>
                     {' '}{t('istoric.landing.cardMinutes')}
                   </Text>
                 )}
                 {session.sets !== undefined && (
-                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
-                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{session.sets}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>
+                    <Text className="font-mono" style={{ color: colors.ink, fontWeight: '700' }}>{session.sets}</Text>
                     {' '}{t('istoric.landing.cardSets')}
                   </Text>
                 )}
                 {session.volumeKg !== undefined && (
-                  <Text style={{ fontSize: 12, color: dark.ink2 }}>
-                    <Text className="font-mono" style={{ color: dark.ink, fontWeight: '700' }}>{formatKg(session.volumeKg)}</Text>
+                  <Text style={{ fontSize: 12, color: colors.ink2 }}>
+                    <Text className="font-mono" style={{ color: colors.ink, fontWeight: '700' }}>{formatKg(session.volumeKg)}</Text>
                     {' '}{t('istoric.landing.cardKg')}
                   </Text>
                 )}
               </View>
             ) : (
-              <Text style={{ fontSize: 14, color: dark.ink2, marginTop: 8 }}>{session.meta}</Text>
+              <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>{session.meta}</Text>
             )}
             <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(session.ts)}
               style={{ flexDirection: 'row', gap: 4, marginTop: 12, alignItems: 'center' }}>
-              <Text style={{ color: dark.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
-              <ChevronRight size={16} color={dark.brickDark} />
+              <Text style={{ color: colors.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
+              <ChevronRight size={16} color={colors.brickDark} />
             </PressScale>
           </View>
         )}

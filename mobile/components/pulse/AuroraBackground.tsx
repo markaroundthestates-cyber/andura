@@ -14,13 +14,13 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { accent, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 
 interface BlobSpec {
   id: string;
-  color: string;
+  color: 'volt' | 'aqua' | 'ember' | 'violet';
   opacity: number;
   w: number;
   h: number;
@@ -34,14 +34,16 @@ interface BlobSpec {
 }
 
 const BLOBS: readonly BlobSpec[] = [
-  { id: 'volt', color: accent.volt, opacity: 0.55, w: 0.72, h: 0.56, top: -0.18, left: -0.18, dx: 0.28, dy: 0.22, durationMs: 4500 },
-  { id: 'aqua', color: accent.aqua, opacity: 0.48, w: 0.82, h: 0.62, bottom: -0.22, right: -0.20, dx: -0.30, dy: -0.20, durationMs: 5500 },
-  { id: 'ember', color: accent.ember, opacity: 0.29, w: 0.60, h: 0.55, top: 0.24, left: 0.26, dx: 0.22, dy: -0.26, durationMs: 4000 },
-  { id: 'violet', color: accent.violet, opacity: 0.30, w: 0.55, h: 0.50, top: -0.10, right: -0.10, dx: -0.24, dy: 0.26, durationMs: 5250 },
-  { id: 'aqua-low', color: accent.aqua, opacity: 0.29, w: 0.58, h: 0.52, bottom: -0.12, left: -0.08, dx: 0.26, dy: -0.18, durationMs: 3750 },
+  { id: 'volt', color: 'volt', opacity: 0.55, w: 0.72, h: 0.56, top: -0.18, left: -0.18, dx: 0.28, dy: 0.22, durationMs: 4500 },
+  { id: 'aqua', color: 'aqua', opacity: 0.48, w: 0.82, h: 0.62, bottom: -0.22, right: -0.20, dx: -0.30, dy: -0.20, durationMs: 5500 },
+  { id: 'ember', color: 'ember', opacity: 0.29, w: 0.60, h: 0.55, top: 0.24, left: 0.26, dx: 0.22, dy: -0.26, durationMs: 4000 },
+  { id: 'violet', color: 'violet', opacity: 0.30, w: 0.55, h: 0.50, top: -0.10, right: -0.10, dx: -0.24, dy: 0.26, durationMs: 5250 },
+  { id: 'aqua-low', color: 'aqua', opacity: 0.29, w: 0.58, h: 0.52, bottom: -0.12, left: -0.08, dx: 0.26, dy: -0.18, durationMs: 3750 },
 ];
 
 function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
+  const { colors } = useTheme();
+  const stop = colors.accent[spec.color];
   const { width, height } = useWindowDimensions();
   // Approximate the CSS blur with a feathered gradient around the same centre.
   const w = width * spec.w;
@@ -89,11 +91,11 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
       <Svg width={svgDim} height={svgDim} viewBox="0 0 200 200">
         <Defs>
           <RadialGradient id={gradId} cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={spec.color} stopOpacity={peakOpacity} />
-            <Stop offset="26%" stopColor={spec.color} stopOpacity={peakOpacity * 0.72} />
-            <Stop offset="54%" stopColor={spec.color} stopOpacity={peakOpacity * 0.34} />
-            <Stop offset="78%" stopColor={spec.color} stopOpacity={peakOpacity * 0.09} />
-            <Stop offset="100%" stopColor={spec.color} stopOpacity={0} />
+            <Stop offset="0%" stopColor={stop} stopOpacity={peakOpacity} />
+            <Stop offset="26%" stopColor={stop} stopOpacity={peakOpacity * 0.72} />
+            <Stop offset="54%" stopColor={stop} stopOpacity={peakOpacity * 0.34} />
+            <Stop offset="78%" stopColor={stop} stopOpacity={peakOpacity * 0.09} />
+            <Stop offset="100%" stopColor={stop} stopOpacity={0} />
           </RadialGradient>
         </Defs>
         <Circle cx="100" cy="100" r="100" fill={`url(#${gradId})`} />
@@ -139,7 +141,7 @@ export function AuroraBackground() {
           <Path
             d={Array.from({ length: Math.ceil(width / 48) }, (_, i) => 'M' + (i * 48 + 0.5) + ' 0V' + height).join(' ')
               + ' ' + Array.from({ length: Math.ceil(height / 48) }, (_, i) => 'M0 ' + (i * 48 + 0.5) + 'H' + width).join(' ')}
-            fill="none" stroke={accent.aqua} strokeWidth={1} strokeOpacity={isDark ? 0.072 : 0.08}
+            fill="none" stroke={colors.accent.aqua} strokeWidth={1} strokeOpacity={isDark ? 0.072 : 0.08}
           />
         </Svg>
       </View>
@@ -152,9 +154,9 @@ export function AuroraBackground() {
       <LinearGradient
         pointerEvents="none"
         colors={[
-          withAlpha(accent.volt, isDark ? 0.08 : 0.08),
+          withAlpha(colors.accent.volt, isDark ? 0.08 : 0.08),
           'transparent',
-          withAlpha(accent.aqua, isDark ? 0.07 : 0.04),
+          withAlpha(colors.accent.aqua, isDark ? 0.07 : 0.04),
         ]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}

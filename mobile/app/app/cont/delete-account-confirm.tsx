@@ -22,12 +22,10 @@ import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../s
 import { markAccountForDeletion, readDeletionMarker } from '../../../../src/react/lib/accountDeletion';
 import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { t } from '../../../../src/i18n/index.js';
+import { useTheme } from '../../../lib/theme';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { gotoReplace } from '../../../lib/nav';
 import { disownHealthConnect } from '../../../lib/healthConnect';
-
-// global.css dark --danger (Pulse ember-red).
-const DANGER = '#ff7d6a';
 
 // §56.5.2 — upper bound on the awaited cloud marker WRITE (verbatim from web).
 const REMOTE_MARK_TIMEOUT_MS = 8000;
@@ -62,6 +60,7 @@ async function wipeLocalDeviceDB(uid: string): Promise<void> {
 }
 
 export default function DeleteAccountConfirm() {
+  const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   // RN has no URL query (web navigate('/auth?reason=...')); the reason is a
   // diagnostic hint only — the auth screen behavior is identical. We keep the
@@ -131,7 +130,7 @@ export default function DeleteAccountConfirm() {
       backTestID="delete-confirm-back"
       onCancel={handleCancel}
       dangerHeader
-      icon={<Trash2 size={28} color={DANGER} />}
+      icon={<Trash2 size={28} color={colors.brickDark} />}
       dangerDisc
       heading={t('confirm.deleteAccount.heading')}
       body={[t('confirm.deleteAccount.body1'), t('confirm.deleteAccount.body2')]}
@@ -146,7 +145,7 @@ export default function DeleteAccountConfirm() {
         <Text
           testID="delete-confirm-error"
           accessibilityRole="alert"
-          style={{ fontSize: 14, color: DANGER, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
+          style={{ fontSize: 14, color: colors.brickDark, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
         >
           {error}
         </Text>

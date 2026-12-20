@@ -30,7 +30,8 @@ import { localKey } from '../../../src/react/lib/useSessionsByDate';
 import type { DayKind } from '../../../src/react/stores/scheduleStore';
 import { ExerciseMedia } from '../ExerciseMedia';
 import { Kicker } from '../pulse/Kicker';
-import { accent, dark, radius, surface, withAlpha } from '../../lib/tokens';
+import { radius, withAlpha } from '../../lib/tokens';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { exercisesUnderLoad, plannedSet } from '../../../src/react/lib/sessionLoad';
 import { isPerHandLoad } from '../../../src/react/lib/exerciseDisplay';
 import { t } from '../../../src/i18n/index.js';
@@ -118,6 +119,7 @@ function resolveTitle(workout: PlannedWorkoutOutput): string {
 }
 
 function IndexBadge({ n }: { n: number }) {
+  const { colors } = useTheme();
   return (
     <View
       style={{
@@ -128,27 +130,27 @@ function IndexBadge({ n }: { n: number }) {
         height: 20,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: dark.paper,
+        borderColor: colors.paper,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: withAlpha(dark.brick, 0.16),
+        backgroundColor: withAlpha(colors.brick, 0.16),
       }}
     >
-      <Text className="font-mono" style={{ fontSize: 10, fontWeight: '700', color: dark.brick }}>
+      <Text className="font-mono" style={{ fontSize: 10, fontWeight: '700', color: colors.brick }}>
         {n}
       </Text>
     </View>
   );
 }
 
-const listStyle = {
-  backgroundColor: surface.base,
+const listStyle = (colors: ThemeColors) => ({
+  backgroundColor: colors.surface.base,
   borderWidth: 1,
-  borderColor: dark.line,
+  borderColor: colors.line,
   borderRadius: radius.DEFAULT,
   overflow: 'hidden' as const,
   marginBottom: 16,
-};
+});
 
 export function ScheduleDayPreviewSheet({
   open,
@@ -157,6 +159,7 @@ export function ScheduleDayPreviewSheet({
   dayLabel,
   onClose,
 }: ScheduleDayPreviewSheetProps): React.JSX.Element | null {
+  const { colors } = useTheme();
   const [workout, setWorkout] = useState<PlannedWorkoutOutput | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loggedSession, setLoggedSession] = useState<LastSessionSummary | null>(null);
@@ -237,8 +240,8 @@ export function ScheduleDayPreviewSheet({
   const hasLogged = loggedSession !== null && loggedExercises.length > 0;
   const isMissed = isPast && !isRest && !hasLogged;
 
-  const bodyText = { fontSize: 14, lineHeight: 21, color: dark.ink2, marginTop: 8 } as const;
-  const titleText = { fontSize: 20, fontWeight: '700' as const, color: dark.ink, marginTop: 4 };
+  const bodyText = { fontSize: 14, lineHeight: 21, color: colors.ink2, marginTop: 8 } as const;
+  const titleText = { fontSize: 20, fontWeight: '700' as const, color: colors.ink, marginTop: 4 };
 
   return (
     <OverlayModal visible={open} onRequestClose={onClose}>
@@ -257,7 +260,7 @@ export function ScheduleDayPreviewSheet({
           accessibilityViewIsModal
           accessibilityLabel={t('calendar.dayPreview.ariaLabel')}
           style={{
-            backgroundColor: dark.paper,
+            backgroundColor: colors.paper,
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,
             padding: 20,
@@ -265,7 +268,7 @@ export function ScheduleDayPreviewSheet({
           }}
         >
           <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
-            <Kicker color={accent.volt}>
+            <Kicker color={colors.olive}>
               {t('calendar.dayPreview.title', { day: dayLabel, kind: kindLabel })}
             </Kicker>
 
@@ -279,7 +282,7 @@ export function ScheduleDayPreviewSheet({
             {hasLogged && (
               <>
                 <View style={{ marginTop: 4 }}>
-                  <Kicker color={accent.aqua}>{t('calendar.dayPreview.doneTitle')}</Kicker>
+                  <Kicker color={colors.aquaInk}>{t('calendar.dayPreview.doneTitle')}</Kicker>
                 </View>
                 <Text testID="schedule-day-preview-done-title" className="font-display" style={titleText}>
                   {loggedSession.title}
@@ -291,14 +294,14 @@ export function ScheduleDayPreviewSheet({
             {hasSession && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 8, marginBottom: 4 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Layers size={14} color={dark.ink2} />
-                  <Text style={{ fontSize: 14, color: dark.ink2 }}>
+                  <Layers size={14} color={colors.ink2} />
+                  <Text style={{ fontSize: 14, color: colors.ink2 }}>
                     {t('calendar.dayPreview.metaCount', { n: exercises.length })}
                   </Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Clock size={14} color={dark.ink2} />
-                  <Text style={{ fontSize: 14, color: dark.ink2 }}>
+                  <Clock size={14} color={colors.ink2} />
+                  <Text style={{ fontSize: 14, color: colors.ink2 }}>
                     {t('calendar.dayPreview.metaDurationRange', {
                       lo: Math.max(0, workout.estimatedDuration - 10),
                       hi: workout.estimatedDuration + 10,
@@ -318,7 +321,7 @@ export function ScheduleDayPreviewSheet({
               <Text
                 testID="schedule-day-preview-loading"
                 accessibilityLiveRegion="polite"
-                style={{ ...bodyText, fontStyle: 'italic', color: dark.ink3 }}
+                style={{ ...bodyText, fontStyle: 'italic', color: colors.ink3 }}
               >
                 {t('workout.preview.loading')}
               </Text>
@@ -342,7 +345,7 @@ export function ScheduleDayPreviewSheet({
                 <View style={{ marginTop: 12, marginBottom: 8 }}>
                   <Kicker>{t('calendar.dayPreview.exercisesHeading')}</Kicker>
                 </View>
-                <View testID="schedule-day-preview-list" style={listStyle}>
+                <View testID="schedule-day-preview-list" style={listStyle(colors)}>
                   {exercises.map((ex, i) => {
                     const isOpen = expandedIdx === i;
                     const setCount = Number.isFinite(ex.sets) && ex.sets > 0 ? ex.sets : 1;
@@ -350,7 +353,7 @@ export function ScheduleDayPreviewSheet({
                       <View
                         key={ex.id}
                         testID="schedule-day-preview-exercise"
-                        style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: dark.line }}
+                        style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.line }}
                       >
                         <PressScale
                           testID={`schedule-day-preview-exercise-toggle-${i}`}
@@ -368,18 +371,18 @@ export function ScheduleDayPreviewSheet({
                             <IndexBadge n={i + 1} />
                           </View>
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+                            <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
                               {ex.name}
                             </Text>
                             {ex.sub && (
-                              <Text style={{ fontSize: 12, color: dark.ink3, marginTop: 2 }}>{ex.sub}</Text>
+                              <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 2 }}>{ex.sub}</Text>
                             )}
-                            <Text className="font-mono" style={{ fontSize: 12, color: dark.ink3, marginTop: 2 }}>
+                            <Text className="font-mono" style={{ fontSize: 12, color: colors.ink3, marginTop: 2 }}>
                               {exerciseDetail(ex)}
                             </Text>
                           </View>
                           <View style={{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }}>
-                            <ChevronDown size={16} color={dark.ink3} />
+                            <ChevronDown size={16} color={colors.ink3} />
                           </View>
                         </PressScale>
                         {isOpen && (
@@ -393,7 +396,7 @@ export function ScheduleDayPreviewSheet({
                                   key={si}
                                   testID={`schedule-day-preview-set-${i}-${si}`}
                                   className="font-mono"
-                                  style={{ fontSize: 12, color: dark.ink2 }}
+                                  style={{ fontSize: 12, color: colors.ink2 }}
                                 >
                                   {perSetLabel(ex, si + 1)}
                                 </Text>
@@ -412,12 +415,12 @@ export function ScheduleDayPreviewSheet({
                                 minHeight: 44,
                                 borderRadius: radius.sm,
                                 borderWidth: 1,
-                                borderColor: dark.line,
-                                backgroundColor: surface.base,
+                                borderColor: colors.line,
+                                backgroundColor: colors.surface.base,
                               }}
                             >
-                              <Ban size={16} color={accent.ember} />
-                              <Text style={{ fontSize: 14, fontWeight: '500', color: accent.ember }}>
+                              <Ban size={16} color={colors.emberInk} />
+                              <Text style={{ fontSize: 14, fontWeight: '500', color: colors.emberInk }}>
                                 {t('calendar.dayPreview.cantDo')}
                               </Text>
                             </PressScale>
@@ -431,14 +434,14 @@ export function ScheduleDayPreviewSheet({
                   <Text
                     testID="schedule-day-preview-swapped"
                     accessibilityLiveRegion="polite"
-                    style={{ fontSize: 14, lineHeight: 21, color: dark.ink2, marginBottom: 12 }}
+                    style={{ fontSize: 14, lineHeight: 21, color: colors.ink2, marginBottom: 12 }}
                   >
                     {t('calendar.dayPreview.swapped', { name: swappedName })}
                   </Text>
                 )}
                 <Text
                   testID="schedule-day-preview-live-note"
-                  style={{ fontSize: 14, fontStyle: 'italic', lineHeight: 21, color: dark.ink3, marginBottom: 12 }}
+                  style={{ fontSize: 14, fontStyle: 'italic', lineHeight: 21, color: colors.ink3, marginBottom: 12 }}
                 >
                   {t('calendar.dayPreview.liveNote')}
                 </Text>
@@ -451,7 +454,7 @@ export function ScheduleDayPreviewSheet({
                 <View style={{ marginTop: 12, marginBottom: 8 }}>
                   <Kicker>{t('calendar.dayPreview.performedHeading')}</Kicker>
                 </View>
-                <View testID="schedule-day-preview-logged-list" style={listStyle}>
+                <View testID="schedule-day-preview-logged-list" style={listStyle(colors)}>
                   {loggedExercises.map((ex, i) => (
                     <View
                       key={ex.exerciseId}
@@ -462,7 +465,7 @@ export function ScheduleDayPreviewSheet({
                         gap: 12,
                         padding: 12,
                         borderTopWidth: i === 0 ? 0 : 1,
-                        borderTopColor: dark.line,
+                        borderTopColor: colors.line,
                       }}
                     >
                       <View style={{ position: 'relative' }}>
@@ -474,7 +477,7 @@ export function ScheduleDayPreviewSheet({
                         <IndexBadge n={i + 1} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+                        <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
                           {ex.exerciseName}
                         </Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 2, marginTop: 2 }}>
@@ -483,7 +486,7 @@ export function ScheduleDayPreviewSheet({
                               key={si}
                               testID="schedule-day-preview-logged-set"
                               className="font-mono"
-                              style={{ fontSize: 12, color: dark.ink3 }}
+                              style={{ fontSize: 12, color: colors.ink3 }}
                             >
                               {t('calendar.dayPreview.performedSet', { kg: s.kg, reps: s.reps })}
                             </Text>
@@ -502,7 +505,7 @@ export function ScheduleDayPreviewSheet({
               onPress={onClose}
               style={{ marginTop: 4, paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}
             >
-              <Text style={{ textAlign: 'center', fontSize: 14, color: dark.ink2 }}>
+              <Text style={{ textAlign: 'center', fontSize: 14, color: colors.ink2 }}>
                 {t('calendar.dayPreview.closeCta')}
               </Text>
             </PressScale>

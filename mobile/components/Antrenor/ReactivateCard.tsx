@@ -8,7 +8,7 @@ import { Hand } from 'lucide-react-native';
 import type { LastSessionSummary } from '../../../src/react/stores/workoutStore';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import { DP } from '../../../src/engine/dp.js';
 
@@ -22,19 +22,20 @@ interface Props {
 }
 
 export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): React.JSX.Element {
+  const { colors } = useTheme();
   const daysAgo = Math.floor((Date.now() - lastSession.ts) / 86400000);
   return (
     <PulseCard
-      style={{ padding: 16, marginBottom: 16, borderColor: dark.lineStrong }}
+      style={{ padding: 16, marginBottom: 16, borderColor: colors.lineStrong }}
       accessibilityLabel={t('reactivate.title')}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <Hand size={20} color={dark.brick} testID="reactivate-icon" />
-        <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: dark.ink }}>
+        <Hand size={20} color={colors.brick} testID="reactivate-icon" />
+        <Text className="font-display" style={{ fontSize: 16, fontWeight: '700', color: colors.ink }}>
           {t('reactivate.title')}
         </Text>
       </View>
-      <Text style={{ fontSize: 14, lineHeight: 21, color: dark.ink2 }}>
+      <Text style={{ fontSize: 14, lineHeight: 21, color: colors.ink2 }}>
         {t(daysAgo >= EASED_RETURN_DAYS ? 'reactivate.body' : 'reactivate.bodyShort', { days: daysAgo })}
       </Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -42,14 +43,14 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): Reac
           onPress={onStart}
           style={{
             flex: 1,
-            backgroundColor: dark.brick,
+            backgroundColor: colors.brick,
             borderRadius: 8,
             paddingHorizontal: 12,
             paddingVertical: 10,
             alignItems: 'center',
           }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.paper }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.paper }}>
             {t('reactivate.startCta')}
           </Text>
         </PressScale>
@@ -57,14 +58,14 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): Reac
           onPress={onDismiss}
           style={{
             borderWidth: 1,
-            borderColor: dark.line,
+            borderColor: colors.line,
             borderRadius: 8,
             paddingHorizontal: 14,
             paddingVertical: 10,
             alignItems: 'center',
           }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '500', color: dark.ink2 }}>
+          <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink2 }}>
             {t('reactivate.dismissCta')}
           </Text>
         </PressScale>

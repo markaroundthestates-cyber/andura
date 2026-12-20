@@ -13,7 +13,7 @@ import type { ErrorInfo, ReactNode } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { captureException } from '../../src/util/sentry.js';
 import { logger } from '../../src/util/logger.js';
-import { dark } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
 
 interface ErrorBoundaryProps {
@@ -58,45 +58,51 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   override render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <View
-          testID="error-boundary"
-          accessibilityRole="alert"
-          className="bg-paper"
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}
-        >
-          <Text style={{ fontSize: 20, fontWeight: '600', color: dark.ink, marginBottom: 8, textAlign: 'center' }}>
-            {this.props.fallbackTitle ?? t('errorBoundary.title')}
-          </Text>
-          <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 24, maxWidth: 280, textAlign: 'center' }}>
-            {t('errorBoundary.body')}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
-            <Pressable
-              testID="error-reset"
-              accessibilityRole="button"
-              onPress={this.handleReset}
-              className="bg-brick"
-              style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14 }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: dark.paper }}>
-                {t('errorBoundary.retryCta')}
-              </Text>
-            </Pressable>
-            <Pressable
-              testID="error-reload"
-              accessibilityRole="button"
-              onPress={this.handleReset}
-              className="bg-paper-2 border border-line-strong"
-              style={{ paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
-                {t('errorBoundary.reloadCta')}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        <ErrorFallback title={this.props.fallbackTitle} onReset={this.handleReset} />
       );
     }
     return this.props.children;
   }
+}
+
+// A function component, so the fallback can read the active theme.
+function ErrorFallback({ title, onReset }: { title: string | undefined; onReset: () => void }): React.JSX.Element {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID="error-boundary"
+      accessibilityRole="alert"
+      style={{ backgroundColor: colors.paper, flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}
+    >
+      <Text style={{ fontSize: 20, fontWeight: '600', color: colors.ink, marginBottom: 8, textAlign: 'center' }}>
+        {title ?? t('errorBoundary.title')}
+      </Text>
+      <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 24, maxWidth: 280, textAlign: 'center' }}>
+        {t('errorBoundary.body')}
+      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
+        <Pressable
+          testID="error-reset"
+          accessibilityRole="button"
+          onPress={onReset}
+          style={{ backgroundColor: colors.brick, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14 }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
+            {t('errorBoundary.retryCta')}
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="error-reload"
+          accessibilityRole="button"
+          onPress={onReset}
+          className="border"
+          style={{ backgroundColor: colors.paper2, borderColor: colors.lineStrong, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
+            {t('errorBoundary.reloadCta')}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }

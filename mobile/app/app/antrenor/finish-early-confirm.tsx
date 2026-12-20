@@ -11,7 +11,6 @@ import { gotoPath } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { dark } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -50,13 +49,13 @@ export default function FinishEarlyConfirm(): React.JSX.Element {
             onPress={handleConfirm}
             style={{ paddingVertical: 16, backgroundColor: colors.brick, borderRadius: 14 }}
           >
-            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('confirm.finishEarly.acceptCta')}</Text>
+            <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onBrick }}>{t('confirm.finishEarly.acceptCta')}</Text>
           </PressScale>
           <PressScale
             testID="finish-early-confirm-cancel"
             accessibilityRole="button"
             onPress={handleCancel}
-            style={{ paddingVertical: 16, borderWidth: 1, borderColor: dark.lineStrong, borderRadius: 14 }}
+            style={{ paddingVertical: 16, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 14 }}
           >
             <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '500', color: colors.ink2 }}>{t('confirm.finishEarly.cancelCta')}</Text>
           </PressScale>

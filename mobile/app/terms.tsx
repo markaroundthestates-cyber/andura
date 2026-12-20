@@ -9,7 +9,7 @@ import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 import { router } from 'expo-router';
-import { dark } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
 
 interface Section {
@@ -34,6 +34,7 @@ const SECTION_KEYS: ReadonlyArray<{ headingKey: string; bodyKey: string }> = [
 ];
 
 export default function Terms(): React.JSX.Element {
+  const { colors } = useTheme();
   function handleBack(): void {
     if (router.canGoBack()) router.back();
     else router.replace('/auth');
@@ -45,7 +46,7 @@ export default function Terms(): React.JSX.Element {
   }));
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-paper" style={{ backgroundColor: dark.paper }} testID="terms-page">
+    <SafeAreaView edges={['top', 'bottom']} className="flex-1" style={{ backgroundColor: colors.paper }} testID="terms-page">
       <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
         <Pressable
           onPress={handleBack}
@@ -54,29 +55,29 @@ export default function Terms(): React.JSX.Element {
           testID="terms-back"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}
         >
-          <ArrowLeft size={20} color={dark.ink2} />
-          <Text className="text-ink2" style={{ fontSize: 14 }}>{t('legalPage.back')}</Text>
+          <ArrowLeft size={20} color={colors.ink2} />
+          <Text style={{ color: colors.ink2, fontSize: 14 }}>{t('legalPage.back')}</Text>
         </Pressable>
 
-        <Text className="font-display font-bold text-ink" style={{ fontSize: 24, marginBottom: 8 }}>
+        <Text className="font-display font-bold" style={{ color: colors.ink, fontSize: 24, marginBottom: 8 }}>
           {t('legalPage.termsTitle')}
         </Text>
-        <Text className="text-ink2" style={{ fontSize: 12, marginBottom: 24 }}>
+        <Text style={{ color: colors.ink2, fontSize: 12, marginBottom: 24 }}>
           {t('legalPage.versionLine')}
         </Text>
 
-        <Text className="text-ink" style={{ fontSize: 14, lineHeight: 22, marginBottom: 16 }}>
+        <Text style={{ color: colors.ink, fontSize: 14, lineHeight: 22, marginBottom: 16 }}>
           {t('legalPage.termsIntro')}
         </Text>
 
         {sections.map((s) => (
           <View key={s.heading} style={{ marginBottom: 16 }}>
-            <Text className="font-semibold text-ink" style={{ fontSize: 16, marginBottom: 6 }}>{s.heading}</Text>
-            <Text className="text-ink2" style={{ fontSize: 14, lineHeight: 22 }}>{s.body}</Text>
+            <Text className="font-semibold" style={{ color: colors.ink, fontSize: 16, marginBottom: 6 }}>{s.heading}</Text>
+            <Text style={{ color: colors.ink2, fontSize: 14, lineHeight: 22 }}>{s.body}</Text>
           </View>
         ))}
 
-        <Text className="text-ink2" style={{ fontSize: 12, lineHeight: 20, marginTop: 8 }}>
+        <Text style={{ color: colors.ink2, fontSize: 12, lineHeight: 20, marginTop: 8 }}>
           {t('legalPage.termsQuestions')} privacy@andura.app
         </Text>
       </ScrollView>

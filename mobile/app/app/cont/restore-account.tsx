@@ -29,13 +29,11 @@ import { SubHeader } from '../../../components/SubHeader';
 import { Card } from '../../../components/cont/fields';
 import { gotoReplace } from '../../../lib/nav';
 import { disownHealthConnect } from '../../../lib/healthConnect';
-import { dark, accent, withAlpha } from '../../../lib/tokens';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 // Upper bound on the awaited cloud op (verbatim from web).
 const CLOUD_OP_TIMEOUT_MS = 8000;
-// global.css dark --danger (Pulse ember-red).
-const DANGER = '#ff7d6a';
-
 function wipeAllLocalData(): void {
   try {
     // Every in-memory store (the weight log / progres included), as on web.
@@ -65,6 +63,7 @@ async function wipeLocalDeviceDB(uid: string): Promise<void> {
 }
 
 export default function RestoreAccount() {
+  const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setPendingDeletionRestore = useAppStore((s) => s.setPendingDeletionRestore);
   const pending = useAppStore((s) => s.pendingDeletionRestore);
@@ -149,28 +148,28 @@ export default function RestoreAccount() {
               alignItems: 'center',
               justifyContent: 'center',
               marginBottom: 20,
-              backgroundColor: withAlpha(accent.volt, 0.14),
+              backgroundColor: withAlpha(colors.accent.volt, 0.14),
               borderWidth: 1,
-              borderColor: withAlpha(accent.volt, 0.3),
+              borderColor: withAlpha(colors.accent.volt, 0.3),
             }}
           >
-            <RotateCcw size={28} color={dark.brick} />
+            <RotateCcw size={28} color={colors.brick} />
           </View>
 
           <Text
             className="font-display"
-            style={{ fontSize: 24, fontWeight: '600', color: dark.ink, marginBottom: 12, textAlign: 'center' }}
+            style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 12, textAlign: 'center' }}
           >
             {t('confirm.restoreAccount.heading')}
           </Text>
-          <Text style={{ fontSize: 14, color: dark.ink2, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}>
+          <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 21, marginBottom: 8, textAlign: 'center' }}>
             {expired ? t('confirm.restoreAccount.bodyExpired') : t('confirm.restoreAccount.body')}
           </Text>
           {error && (
             <Text
               testID="restore-account-error"
               accessibilityRole="alert"
-              style={{ fontSize: 14, color: DANGER, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
+              style={{ fontSize: 14, color: colors.brickDark, lineHeight: 21, marginTop: 12, textAlign: 'center' }}
             >
               {error}
             </Text>
@@ -182,9 +181,9 @@ export default function RestoreAccount() {
                 testID="restore-account-restore"
                 accessibilityRole="button"
                 onPress={() => { void handleRestore(); }}
-                style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 999, backgroundColor: accent.volt }}
+                style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 999, backgroundColor: colors.accent.volt }}
               >
-                <Text style={{ fontSize: 16, fontWeight: '600', color: dark.onAccent }}>
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
                   {t('confirm.restoreAccount.restoreCta')}
                 </Text>
               </Pressable>
@@ -198,11 +197,11 @@ export default function RestoreAccount() {
                 alignItems: 'center',
                 borderRadius: 999,
                 borderWidth: 1,
-                borderColor: dark.line,
-                backgroundColor: dark.paper2,
+                borderColor: colors.line,
+                backgroundColor: colors.paper2,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: '500', color: dark.brickDark }}>
+              <Text style={{ fontSize: 16, fontWeight: '500', color: colors.brickDark }}>
                 {t('confirm.restoreAccount.deleteNowCta')}
               </Text>
             </Pressable>

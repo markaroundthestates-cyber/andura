@@ -7,8 +7,8 @@ import { PulseCard } from '../pulse/PulseCard';
 import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
-import { accent, withAlpha } from '../../lib/tokens';
-import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme, themeInk } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 type SetRating = 'usor' | 'potrivit' | 'greu';
@@ -19,14 +19,14 @@ interface SetRatingButtonsProps {
 
 interface RatingMeta {
   rating: SetRating;
-  accent: string;
+  accent: 'volt' | 'aqua' | 'ember';
   labelKey: string;
 }
 
 const RATING_META: readonly RatingMeta[] = [
-  { rating: 'usor', accent: accent.volt, labelKey: 'setRating.options.usor' },
-  { rating: 'potrivit', accent: accent.aqua, labelKey: 'setRating.options.potrivit' },
-  { rating: 'greu', accent: accent.ember, labelKey: 'setRating.options.greu' },
+  { rating: 'usor', accent: 'volt', labelKey: 'setRating.options.usor' },
+  { rating: 'potrivit', accent: 'aqua', labelKey: 'setRating.options.potrivit' },
+  { rating: 'greu', accent: 'ember', labelKey: 'setRating.options.greu' },
 ];
 
 export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.Element {
@@ -53,13 +53,13 @@ export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.E
                 paddingVertical: 13,
                 minHeight: 44,
                 borderRadius: 15,
-                backgroundColor: isDark ? withAlpha(opt.accent, 0.10) : colors.paper,
+                backgroundColor: isDark ? withAlpha(colors.accent[opt.accent], 0.10) : colors.paper,
                 borderWidth: 1,
-                borderColor: withAlpha(opt.accent, 0.35),
+                borderColor: withAlpha(colors.accent[opt.accent], 0.35),
               }}
             >
-              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: opt.accent }} />
-              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: opt.accent }}>
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent[opt.accent] }} />
+              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: themeInk(colors, opt.accent) }}>
                 {t(opt.labelKey)}
               </Text>
             </PressScale>

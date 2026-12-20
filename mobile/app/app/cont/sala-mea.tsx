@@ -106,7 +106,7 @@ export default function SalaMea(): React.JSX.Element {
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: 'rgba(9, 11, 19, 0.72)',
+    backgroundColor: colors.surface.well,
     color: colors.ink,
     fontSize: 14,
   } as const;

@@ -19,7 +19,7 @@ import { Entrance } from '../../components/motion/Entrance';
 import { PressableScale } from '../../components/motion/PressableScale';
 import { Kicker } from '../../components/pulse/Kicker';
 import { toast } from '../../../src/react/lib/toast';
-import { dark, accent, mix } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import { Step1, Step6, Step7Height } from '../../components/onboarding/NumericSteps';
 import { Step2, StepTrainingType, Step3, Step4, Step5 } from '../../components/onboarding/ChoiceSteps';
@@ -40,6 +40,7 @@ const TOTAL_STEPS = 9;
 type StepN = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 export default function Onboarding(): React.JSX.Element {
+  const { colors } = useTheme();
   const { step } = useLocalSearchParams<{ step: string }>();
   const stepNum = Math.max(1, Math.min(TOTAL_STEPS, parseInt(step ?? '1', 10))) as StepN;
   const data = useOnboardingStore((s) => s.data);
@@ -109,7 +110,7 @@ export default function Onboarding(): React.JSX.Element {
   }
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} className="flex-1 bg-paper" style={{ backgroundColor: dark.paper }} testID={`onboarding-step-${stepNum}`}>
+    <SafeAreaView edges={['top', 'bottom']} className="flex-1" style={{ backgroundColor: colors.paper }} testID={`onboarding-step-${stepNum}`}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }}>
         {/* Progress dots + "N din TOTAL" counter. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 32 }}>
@@ -127,20 +128,20 @@ export default function Onboarding(): React.JSX.Element {
                     height: 8,
                     borderRadius: 4,
                     transform: isCurrent ? [{ scale: 1.5 }] : undefined,
-                    backgroundColor: isCurrent ? dark.ink : isDone ? dark.brick : dark.line,
+                    backgroundColor: isCurrent ? colors.ink : isDone ? colors.brick : colors.line,
                   }}
                 />
               );
             })}
           </View>
-          <Text className="font-medium text-ink3" style={{ fontSize: 12 }}>
+          <Text className="font-medium" style={{ color: colors.ink3, fontSize: 12 }}>
             {t('onboarding.progress', { current: stepNum, total: TOTAL_STEPS })}
           </Text>
         </View>
 
         {/* Kicker eyebrow. */}
         <View style={{ marginBottom: 4 }}>
-          <Kicker color={accent.aqua}>{t('onboarding.stepKicker', { n: stepNum })}</Kicker>
+          <Kicker color={colors.aquaInk}>{t('onboarding.stepKicker', { n: stepNum })}</Kicker>
         </View>
 
         {/* Active step body. Keyed by stepNum so the entrance (fade + slide-up)
@@ -166,17 +167,16 @@ export default function Onboarding(): React.JSX.Element {
               onPress={back}
               testID="onb-back"
               accessibilityRole="button"
-              className="bg-paper-2 border border-line-strong"
-              style={{ paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
+              className="border"
+              style={{ backgroundColor: colors.paper2, borderColor: colors.lineStrong, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Text className="font-semibold text-ink" style={{ fontSize: 14 }}>{t('onboarding.backCta')}</Text>
+              <Text className="font-semibold" style={{ color: colors.ink, fontSize: 14 }}>{t('onboarding.backCta')}</Text>
             </PressableScale>
           )}
           <PressableScale
             onPress={next}
             testID="onb-next"
             accessibilityRole="button"
-            className="bg-brick"
             style={{
               flex: 1,
               paddingHorizontal: 20,
@@ -185,11 +185,11 @@ export default function Onboarding(): React.JSX.Element {
               alignItems: 'center',
               justifyContent: 'center',
               borderWidth: isLast ? 1 : 0,
-              borderColor: isLast ? dark.brick : 'transparent',
-              backgroundColor: isLast ? mix.brick16Dark : dark.brick,
+              borderColor: isLast ? colors.brick : 'transparent',
+              backgroundColor: isLast ? colors.mix.brick16 : colors.brick,
             }}
           >
-            <Text className="font-semibold" style={{ fontSize: 16, color: isLast ? dark.brick : dark.onAccent }}>
+            <Text className="font-semibold" style={{ fontSize: 16, color: isLast ? colors.brick : colors.onBrick }}>
               {isLast ? t('onboarding.finishCta') : t('onboarding.continueCta')}
             </Text>
           </PressableScale>

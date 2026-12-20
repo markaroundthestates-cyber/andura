@@ -13,7 +13,6 @@ import {
   readCachedAnnouncements,
   type Announcement,
 } from '../../../../src/react/lib/announcements';
-import { accent } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
@@ -133,8 +132,8 @@ export default function Noutati(): React.JSX.Element {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                 {item.pinned ? (
                   <View testID={`announcement-pinned-${item.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Pin size={12} color={accent.aqua} />
-                    <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1, color: accent.aqua }}>
+                    <Pin size={12} color={colors.aquaInk} />
+                    <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1, color: colors.aquaInk }}>
                       {t('announcements.pinned')}
                     </Text>
                   </View>

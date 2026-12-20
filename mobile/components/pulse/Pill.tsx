@@ -40,7 +40,7 @@ export function Pill({ children, color, solid = false }: PillProps) {
       <Text
         className="font-mono uppercase"
         style={{
-          color: solid ? colors.onAccent : c,
+          color: solid ? (c === colors.brick ? colors.onBrick : colors.onAccent) : c,
           fontSize: 10.5,
           letterSpacing: 0.6,
         }}

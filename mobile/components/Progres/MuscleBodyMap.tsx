@@ -31,21 +31,17 @@ import type { RecoveryState } from '../../../src/engine/muscleRecovery.js';
 import { getFatigue } from '../../../src/react/lib/engineWrappers';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { dark, accent } from '../../lib/tokens';
-import { useTheme } from '../../lib/theme';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // State → color token (red→orange→green spectrum, Pulse palette). Resolved from
 // the static token table (RN has no CSS vars). volt/gold/ember-red mirror the
 // web's --volt / --gold / --ember-red recovery ramp.
-const STATE_COLOR: Record<RecoveryState, string> = {
-  recovered: accent.volt, //   --volt
-  partial: accent.gold, //     --gold
-  fatigued: accent.emberRed, // --ember-red
-};
-
-// Neutral/cold tint (no recovery data) — muted line color, no claim.
-const NEUTRAL_FILL = dark.lineStrong;
+const stateColor = (colors: ThemeColors): Record<RecoveryState, string> => ({
+  recovered: colors.accent.volt, //   --volt
+  partial: colors.accent.gold, //     --gold
+  fatigued: colors.accent.emberRed, // --ember-red
+});
 
 // Legend order = severity ramp red→green so the gradient reads top→bottom.
 const LEGEND_ORDER: RecoveryState[] = ['fatigued', 'partial', 'recovered'];
@@ -65,6 +61,7 @@ const BOX_H = 225;
 
 export function MuscleBodyMap(): React.JSX.Element | null {
   const { colors } = useTheme();
+  const stateColors = stateColor(colors);
   const groups = useMuscleRecoveryGroups();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   // Sex from the SAME source the BodyFat/US-Navy strip reads. null → male.
@@ -135,7 +132,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
               borderColor: colors.line,
               borderRadius: 999,
               padding: 3,
-              backgroundColor: 'rgba(9, 11, 19, 0.55)',
+              backgroundColor: colors.surface.well,
             }}
           >
             {(['front', 'back'] as const).map((v) => {
@@ -151,7 +148,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                     paddingHorizontal: 13,
                     paddingVertical: 5,
                     borderRadius: 999,
-                    backgroundColor: active ? accent.volt : 'transparent',
+                    backgroundColor: active ? colors.accent.volt : 'transparent',
                   }}
                 >
                   <Text
@@ -211,7 +208,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                 {glows.map((glow, i) => {
                   const state = stateByGroup[glow.group];
                   const drawCold = isCold || state === undefined;
-                  const color = drawCold ? NEUTRAL_FILL : STATE_COLOR[state];
+                  const color = drawCold ? colors.lineStrong : stateColors[state];
                   const gid = `bodymap-glow-${i}`;
                   return (
                     <RadialGradient key={gid} id={gid} cx="50%" cy="50%" r="50%">
@@ -263,7 +260,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
           >
             <Text
               numberOfLines={1}
-              className="uppercase text-ink3 font-semibold"
+              className="uppercase font-semibold"
               style={{ fontSize: 9.5, letterSpacing: 0.5, color: colors.ink3, flexShrink: 0 }}
             >
               {t('progres.recovery.bodyMap.legendTitle')}
@@ -272,7 +269,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
               <Text
                 testID="recovery-fatigue-line"
                 numberOfLines={1}
-                className="text-ink2 font-semibold"
+                className="font-semibold"
                 style={{ fontSize: 9.5, color: colors.ink2, flexShrink: 1, textAlign: 'right' }}
               >
                 {t('progres.recovery.fatigueLine', {
@@ -291,10 +288,10 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                     width: 10,
                     height: 10,
                     borderRadius: 5,
-                    backgroundColor: STATE_COLOR[state],
+                    backgroundColor: stateColors[state],
                   }}
                 />
-                <Text className="text-ink2" style={{ fontSize: 11 }}>
+                <Text style={{ color: colors.ink2, fontSize: 11 }}>
                   {stateLabel(state)}
                 </Text>
               </View>
@@ -322,16 +319,16 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                         width: 6,
                         height: 6,
                         borderRadius: 3,
-                        backgroundColor: isCold ? NEUTRAL_FILL : STATE_COLOR[state],
+                        backgroundColor: isCold ? colors.lineStrong : stateColors[state],
                       }}
                     />
-                    <Text className="text-ink" style={{ fontSize: 10.5 }} numberOfLines={1}>
+                    <Text style={{ color: colors.ink, fontSize: 10.5 }} numberOfLines={1}>
                       {label}
                     </Text>
                   </View>
                   <Text
-                    className="text-ink3 uppercase"
-                    style={{ fontSize: 10.5, letterSpacing: 0.6 }}
+                    className="uppercase"
+                    style={{ color: colors.ink3, fontSize: 10.5, letterSpacing: 0.6 }}
                   >
                     {stateLabel(state)}
                   </Text>
@@ -340,7 +337,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
             })}
           </View>
           {isCold && (
-            <Text testID="body-map-empty" className="text-ink3" style={{ fontSize: 10, marginTop: 8, lineHeight: 13 }}>
+            <Text testID="body-map-empty" style={{ color: colors.ink3, fontSize: 10, marginTop: 8, lineHeight: 13 }}>
               {t('progres.recovery.bodyMap.empty')}
             </Text>
           )}

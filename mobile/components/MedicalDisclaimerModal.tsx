@@ -42,7 +42,6 @@ export function MedicalDisclaimerModal({
           testID="disclaimer-modal"
           accessibilityViewIsModal
           accessibilityLabel={t('medicalDisclaimer.title')}
-          className="bg-paper"
           style={{ width: '100%', maxWidth: 448, maxHeight: '80%', borderRadius: 16, padding: 24, backgroundColor: colors.paper }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
@@ -70,7 +69,6 @@ export function MedicalDisclaimerModal({
             testID="disclaimer-acknowledge"
             accessibilityRole="button"
             onPress={onAcknowledge}
-            className="bg-brick"
             style={{ paddingVertical: 12, borderRadius: 14, alignItems: 'center', marginBottom: 8, backgroundColor: colors.brick }}
           >
             <Text style={{ fontSize: 16, fontWeight: '600', color: colors.paper }}>

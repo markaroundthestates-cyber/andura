@@ -30,30 +30,32 @@ import {
 } from 'lucide-react-native';
 import type { Frequency, Experience, TrainingType } from '../../../src/react/stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
-import { dark, mix } from '../../lib/tokens';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 type IconType = ComponentType<LucideProps>;
 
 function StepHeading({ title, desc }: { title: string; desc: string }): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View>
-      <Text className="font-bold text-ink" style={{ fontSize: 24, marginBottom: 8 }}>{title}</Text>
-      <Text className="text-ink2" style={{ fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{desc}</Text>
+      <Text className="font-bold" style={{ color: colors.ink, fontSize: 24, marginBottom: 8 }}>{title}</Text>
+      <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 24, lineHeight: 20 }}>{desc}</Text>
     </View>
   );
 }
 
 // Selected-row visual (web .ob-row-selected + .option-selected-ring).
-function rowStyle(selected: boolean, autoHint = false): { borderColor: string; backgroundColor: string; borderWidth: number } {
-  if (selected) return { borderColor: dark.brick, backgroundColor: mix.brick16Dark, borderWidth: 1 };
-  if (autoHint) return { borderColor: dark.brick, backgroundColor: dark.paper2, borderWidth: 2 };
-  return { borderColor: dark.lineStrong, backgroundColor: dark.paper2, borderWidth: 1 };
+function rowStyle(colors: ThemeColors, selected: boolean, autoHint = false): { borderColor: string; backgroundColor: string; borderWidth: number } {
+  if (selected) return { borderColor: colors.brick, backgroundColor: colors.mix.brick16, borderWidth: 1 };
+  if (autoHint) return { borderColor: colors.brick, backgroundColor: colors.paper2, borderWidth: 2 };
+  return { borderColor: colors.lineStrong, backgroundColor: colors.paper2, borderWidth: 1 };
 }
 
 // Circular brick check badge (web .ob-check.on). Reserves the slot so rows don't
 // shift on select.
 function CheckBadge({ on }: { on: boolean }): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View
       accessibilityElementsHidden
@@ -64,25 +66,26 @@ function CheckBadge({ on }: { on: boolean }): React.JSX.Element {
         borderRadius: 11,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: on ? dark.brick : 'transparent',
+        backgroundColor: on ? colors.brick : 'transparent',
         borderWidth: on ? 0 : 1,
-        borderColor: dark.line,
+        borderColor: colors.line,
       }}
     >
-      {on && <Check size={14} color={dark.onAccent} strokeWidth={2.6} />}
+      {on && <Check size={14} color={colors.onBrick} strokeWidth={2.6} />}
     </View>
   );
 }
 
 // ── Step 2: sex (2-tile grid) ───────────────────────────────────────────────
 export function Step2({ value, onChange }: OptionStepProps<'m' | 'f'>): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View>
       <StepHeading title={t('onboarding.steps.2.title')} desc={t('onboarding.steps.2.desc')} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {(['m', 'f'] as const).map((v) => {
           const selected = value === v;
-          const s = rowStyle(selected);
+          const s = rowStyle(colors, selected);
           return (
             <PressableScale
               key={v}
@@ -104,8 +107,8 @@ export function Step2({ value, onChange }: OptionStepProps<'m' | 'f'>): React.JS
               <View style={{ position: 'absolute', top: 12, right: 12 }}>
                 <CheckBadge on={selected} />
               </View>
-              <User size={32} color={selected ? dark.brick : dark.ink2} />
-              <Text className="font-display font-semibold text-ink" style={{ fontSize: 16 }}>
+              <User size={32} color={selected ? colors.brick : colors.ink2} />
+              <Text className="font-display font-semibold" style={{ color: colors.ink, fontSize: 16 }}>
                 {v === 'm' ? t('onboarding.options.sex.m') : t('onboarding.options.sex.f')}
               </Text>
             </PressableScale>
@@ -140,7 +143,8 @@ function EnrichedRow({
   testID: string;
   accessibilityLabel?: string;
 }): React.JSX.Element {
-  const s = rowStyle(selected, autoHint);
+  const { colors } = useTheme();
+  const s = rowStyle(colors, selected, autoHint);
   return (
     <PressableScale
       onPress={onPress}
@@ -158,13 +162,13 @@ function EnrichedRow({
       }}
     >
       {leading}
-      {Icon && <Icon size={20} color={selected || autoHint ? dark.brick : dark.ink2} />}
+      {Icon && <Icon size={20} color={selected || autoHint ? colors.brick : colors.ink2} />}
       <View style={{ flex: 1 }}>
-        <Text className="font-medium text-ink" style={{ fontSize: 15 }}>
+        <Text className="font-medium" style={{ color: colors.ink, fontSize: 15 }}>
           {label}
-          {badge ? <Text className="font-semibold text-brick" style={{ fontSize: 12 }}>{`  ${badge}`}</Text> : null}
+          {badge ? <Text className="font-semibold" style={{ color: colors.brick, fontSize: 12 }}>{`  ${badge}`}</Text> : null}
         </Text>
-        <Text className="text-ink3" style={{ fontSize: 12, marginTop: 2 }}>{subtitle}</Text>
+        <Text style={{ color: colors.ink3, fontSize: 12, marginTop: 2 }}>{subtitle}</Text>
       </View>
       <CheckBadge on={selected} />
     </PressableScale>
@@ -244,6 +248,7 @@ const FREQ_OPTIONS: ReadonlyArray<{ value: Frequency; labelKey: string; subtitle
 ];
 
 export function Step4({ value, onChange }: OptionStepProps<Frequency>): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View>
       <StepHeading title={t('onboarding.steps.5.title')} desc={t('onboarding.steps.5.desc')} />
@@ -263,9 +268,9 @@ export function Step4({ value, onChange }: OptionStepProps<Frequency>): React.JS
                 <View
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
-                  style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: dark.paper }}
+                  style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.paper }}
                 >
-                  <Text className="font-mono font-bold" style={{ fontSize: 16, color: selected ? dark.brick : dark.ink2 }}>{v}</Text>
+                  <Text className="font-mono font-bold" style={{ fontSize: 16, color: selected ? colors.brick : colors.ink2 }}>{v}</Text>
                 </View>
               }
             />

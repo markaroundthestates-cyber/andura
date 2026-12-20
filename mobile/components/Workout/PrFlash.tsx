@@ -14,7 +14,8 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Target, Trophy } from 'lucide-react-native';
 import { ConfettiBurst } from '../ConfettiBurst';
 import { useReducedMotion } from '../../lib/useReducedMotion';
-import { accent, dark, withAlpha } from '../../lib/tokens';
+import { withAlpha } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
 
@@ -32,9 +33,10 @@ interface PrFlashProps {
 }
 
 export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant = 'pr' }: PrFlashProps): React.JSX.Element {
+  const { colors } = useTheme();
   const reduced = useReducedMotion();
   const isCalibration = variant === 'calibration';
-  const tone = isCalibration ? accent.volt : accent.ember;
+  const tone = isCalibration ? colors.accent.volt : colors.accent.ember;
   useEffect(() => {
     haptic(isCalibration ? 18 : 40);
     const tid = setTimeout(onClose, durationMs);
@@ -57,7 +59,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         alignItems: 'center',
         justifyContent: 'center',
         padding: 32,
-        backgroundColor: withAlpha(dark.paper, 0.94),
+        backgroundColor: withAlpha(colors.paper, 0.94),
       }}
     >
       {!isCalibration && (
@@ -87,7 +89,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }}>
           {isCalibration ? t('workout.calibrationFlash.title') : t('workout.prFlash.title')}
         </Text>
-        <Text testID="pr-flash-detail" style={{ fontSize: 16, color: dark.ink, marginTop: 8, textAlign: 'center' }}>
+        <Text testID="pr-flash-detail" style={{ fontSize: 16, color: colors.ink, marginTop: 8, textAlign: 'center' }}>
           {isCalibration
             ? t('workout.calibrationFlash.detail', { exercise })
             : t('workout.prFlash.detail', { exercise, deltaKg })}

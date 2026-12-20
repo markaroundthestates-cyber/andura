@@ -69,7 +69,7 @@ async function disablePushNotifications(): Promise<void> {
   }
 }
 import { goBack } from '../../../lib/nav';
-import { dark, accent } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 type NotifPermission = 'default' | 'granted' | 'denied' | 'unsupported' | 'no-account';
 
@@ -125,17 +125,18 @@ function writeNotifEventEnabled(key: string, value: boolean): void {
   }
 }
 
-const SURFACE_2 = 'rgba(33,39,60,0.78)';
 
 function Heading({ children, id }: { children: string; id?: string }) {
+  const { colors } = useTheme();
   return (
-    <Text nativeID={id} className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: dark.ink3, marginBottom: 12 }}>
+    <Text nativeID={id} className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, fontWeight: '600', color: colors.ink3, marginBottom: 12 }}>
       {children}
     </Text>
   );
 }
 
 export default function SettingsNotifications() {
+  const { colors } = useTheme();
   const enabled = useSettingsStore((s) => s.notificationsEnabled);
   const frequency = useSettingsStore((s) => s.notificationFrequency);
   const days = useSettingsStore((s) => s.notificationDays);
@@ -213,25 +214,25 @@ export default function SettingsNotifications() {
       <SubHeader title={t('settings.notifications.title')} onBack={goBack} testIdBack="settings-notifications-back" />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
-        <Text style={{ fontSize: 14, color: dark.ink2, marginBottom: 16 }}>{t('settings.notifications.intro')}</Text>
+        <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 16 }}>{t('settings.notifications.intro')}</Text>
 
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backgroundColor: dark.paper2,
+            backgroundColor: colors.paper2,
             borderWidth: 1,
-            borderColor: dark.line,
+            borderColor: colors.line,
             borderRadius: 14,
             padding: 16,
             marginBottom: 8,
           }}
         >
-          <Text style={{ fontSize: 14, color: dark.ink, flexShrink: 1 }}>
+          <Text style={{ fontSize: 14, color: colors.ink, flexShrink: 1 }}>
             {t('settings.notifications.masterToggleLabel')}
             {togglePending ? (
-              <Text testID="notif-master-pending" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic' }}>
+              <Text testID="notif-master-pending" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: colors.ink2, fontStyle: 'italic' }}>
                 {`  ${t('settings.notifications.applyingHint')}`}
               </Text>
             ) : null}
@@ -252,7 +253,7 @@ export default function SettingsNotifications() {
           <PermissionNotice testID="notif-no-account-warning" text={t('settings.notifications.permissionNoAccount')} />
         )}
         {permission === 'unsupported' && Platform.OS === 'web' && (
-          <Text testID="notif-unsupported-warning" style={{ fontSize: 12, color: dark.ink2, fontStyle: 'italic', marginBottom: 16 }}>
+          <Text testID="notif-unsupported-warning" style={{ fontSize: 12, color: colors.ink2, fontStyle: 'italic', marginBottom: 16 }}>
             {t('settings.notifications.permissionUnsupportedApp')}
           </Text>
         )}
@@ -260,7 +261,7 @@ export default function SettingsNotifications() {
 
         {/* FREQUENCY */}
         <Heading>{t('settings.notifications.frequencyHeading')}</Heading>
-        <View style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
+        <View style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
           {FREQUENCY_OPTIONS.map((opt, idx) => {
             const selected = frequency === opt.value;
             return (
@@ -278,12 +279,12 @@ export default function SettingsNotifications() {
                   paddingHorizontal: 16,
                   paddingVertical: 12,
                   borderBottomWidth: idx < FREQUENCY_OPTIONS.length - 1 ? 1 : 0,
-                  borderBottomColor: dark.line,
+                  borderBottomColor: colors.line,
                   opacity: enabled ? 1 : 0.5,
                 }}
               >
-                <Text style={{ fontSize: 14, fontWeight: selected ? '600' : '400', color: selected ? dark.brick : dark.ink }}>{t(opt.labelKey)}</Text>
-                {selected && <Text style={{ color: dark.brick }}>•</Text>}
+                <Text style={{ fontSize: 14, fontWeight: selected ? '600' : '400', color: selected ? colors.brick : colors.ink }}>{t(opt.labelKey)}</Text>
+                {selected && <Text style={{ color: colors.brick }}>•</Text>}
               </Pressable>
             );
           })}
@@ -306,12 +307,12 @@ export default function SettingsNotifications() {
                 style={{ flex: 1, borderRadius: 999, overflow: 'hidden', opacity: enabled ? 1 : 0.5 }}
               >
                 {on ? (
-                  <LinearGradient colors={[accent.volt, accent.aqua]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, alignItems: 'center' }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: dark.onAccent }}>{label}</Text>
+                  <LinearGradient colors={[colors.accent.volt, colors.accent.aqua]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.onAccent }}>{label}</Text>
                   </LinearGradient>
                 ) : (
-                  <View style={{ paddingVertical: 8, alignItems: 'center', backgroundColor: SURFACE_2, borderWidth: 1, borderColor: dark.line, borderRadius: 999 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink2 }}>{label}</Text>
+                  <View style={{ paddingVertical: 8, alignItems: 'center', backgroundColor: colors.surface.glass2, borderWidth: 1, borderColor: colors.line, borderRadius: 999 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink2 }}>{label}</Text>
                   </View>
                 )}
               </Pressable>
@@ -321,7 +322,7 @@ export default function SettingsNotifications() {
 
         {/* REMINDER TIME */}
         <Heading>{t('settings.notifications.reminderTimeHeading')}</Heading>
-        <View style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, padding: 16, marginBottom: 16 }}>
+        <View style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, padding: 16, marginBottom: 16 }}>
           <TextInput
             testID="notif-time-input"
             value={timeDraft ?? time}
@@ -334,17 +335,17 @@ export default function SettingsNotifications() {
               void syncNotificationPrefs();
             }}
             placeholder="HH:MM"
-            placeholderTextColor={dark.ink3}
+            placeholderTextColor={colors.ink3}
             accessibilityLabel={t('settings.notifications.reminderTimeAria')}
             className="font-mono"
             style={{
-              backgroundColor: SURFACE_2,
+              backgroundColor: colors.surface.glass2,
               borderRadius: 12,
               borderWidth: 1,
-              borderColor: dark.line,
+              borderColor: colors.line,
               paddingHorizontal: 12,
               paddingVertical: 8,
-              color: dark.ink,
+              color: colors.ink,
               fontSize: 16,
               opacity: enabled ? 1 : 0.5,
             }}
@@ -353,7 +354,7 @@ export default function SettingsNotifications() {
 
         {/* TRAINING events */}
         <Heading>{t('settings.notifications.trainingHeading')}</Heading>
-        <View testID="notif-events-antrenament" style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
+        <View testID="notif-events-antrenament" style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
           {NOTIF_EVENTS_ANTRENAMENT.map((ev, idx) => (
             <NotifEventRow key={ev.key} event={ev} checked={eventStates[ev.key] ?? ev.defaultOn} onToggle={() => toggleEvent(ev.key)} disabled={!enabled} isLast={idx === NOTIF_EVENTS_ANTRENAMENT.length - 1} />
           ))}
@@ -361,7 +362,7 @@ export default function SettingsNotifications() {
 
         {/* COACHING events */}
         <Heading>{t('settings.notifications.coachingHeading')}</Heading>
-        <View testID="notif-events-coaching" style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
+        <View testID="notif-events-coaching" style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden', marginBottom: 16 }}>
           {NOTIF_EVENTS_COACHING.map((ev, idx) => (
             <NotifEventRow key={ev.key} event={ev} checked={eventStates[ev.key] ?? ev.defaultOn} onToggle={() => toggleEvent(ev.key)} disabled={!enabled} isLast={idx === NOTIF_EVENTS_COACHING.length - 1} />
           ))}
@@ -369,10 +370,10 @@ export default function SettingsNotifications() {
 
         {/* QUIET HOURS (read-only info) */}
         <Heading>{t('settings.notifications.quietHoursHeading')}</Heading>
-        <View testID="notif-quiet-hours" style={{ backgroundColor: dark.paper2, borderWidth: 1, borderColor: dark.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <View testID="notif-quiet-hours" style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text style={{ fontSize: 14, color: dark.ink }}>{t('settings.notifications.doNotDisturb')}</Text>
-            <Text className="font-mono" style={{ fontSize: 14, color: dark.ink2 }}>{t('settings.notifications.quietHoursRange')}</Text>
+            <Text style={{ fontSize: 14, color: colors.ink }}>{t('settings.notifications.doNotDisturb')}</Text>
+            <Text className="font-mono" style={{ fontSize: 14, color: colors.ink2 }}>{t('settings.notifications.quietHoursRange')}</Text>
           </View>
         </View>
       </ScrollView>
@@ -381,14 +382,15 @@ export default function SettingsNotifications() {
 }
 
 function PermissionNotice({ testID, text }: { testID: string; text: string }) {
+  const { colors } = useTheme();
   return (
     <View
       testID={testID}
       accessibilityRole="text"
-      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: dark.line, backgroundColor: SURFACE_2, marginBottom: 16 }}
+      style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface.glass2, marginBottom: 16 }}
     >
-      <AlertCircle size={16} color={dark.ink} />
-      <Text style={{ flex: 1, fontSize: 12, color: dark.ink2, lineHeight: 18 }}>{text}</Text>
+      <AlertCircle size={16} color={colors.ink} />
+      <Text style={{ flex: 1, fontSize: 12, color: colors.ink2, lineHeight: 18 }}>{text}</Text>
     </View>
   );
 }
@@ -402,6 +404,7 @@ interface NotifEventRowProps {
 }
 
 function NotifEventRow({ event, checked, disabled, isLast, onToggle }: NotifEventRowProps) {
+  const { colors } = useTheme();
   const title = t(event.titleKey);
   return (
     <View
@@ -412,13 +415,13 @@ function NotifEventRow({ event, checked, disabled, isLast, onToggle }: NotifEven
         paddingHorizontal: 16,
         paddingVertical: 14,
         borderBottomWidth: isLast ? 0 : 1,
-        borderBottomColor: dark.line,
+        borderBottomColor: colors.line,
         opacity: disabled ? 0.5 : 1,
       }}
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink, marginBottom: 2 }}>{title}</Text>
-        <Text style={{ fontSize: 12, color: dark.ink2 }}>{t(event.descKey)}</Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, marginBottom: 2 }}>{title}</Text>
+        <Text style={{ fontSize: 12, color: colors.ink2 }}>{t(event.descKey)}</Text>
       </View>
       <Toggle checked={checked} onToggle={onToggle} ariaLabel={title} testId={event.testId} disabled={disabled} />
     </View>

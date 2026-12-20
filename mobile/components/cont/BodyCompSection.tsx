@@ -12,7 +12,7 @@ import { t } from '../../../src/i18n/index.js';
 import { Kicker } from '../pulse/Kicker';
 import { Pill } from '../pulse/Pill';
 import { Toggle } from '../Toggle';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { Card, LabelRow, NumberField } from './fields';
 
 interface BodyCompSectionProps {
@@ -59,6 +59,7 @@ export function BodyCompSection({
   hipInvalid = false,
   bodyMeasureError = '',
 }: BodyCompSectionProps) {
+  const { colors } = useTheme();
   const bfOv = Number(bfOverride);
   const bfOutOfRange = bfManual && bfOverride.trim() !== '' && Number.isFinite(bfOv) && (bfOv < 3 || bfOv > 60);
 
@@ -93,15 +94,15 @@ export function BodyCompSection({
             paddingHorizontal: 16,
             paddingVertical: 12,
             borderBottomWidth: 1,
-            borderBottomColor: dark.line,
+            borderBottomColor: colors.line,
           }}
         >
-          <Text style={{ fontSize: 14, color: dark.ink }}>{t('settings.profile.bfAuto')}</Text>
+          <Text style={{ fontSize: 14, color: colors.ink }}>{t('settings.profile.bfAuto')}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Text testID="profile-bf-auto" className="font-display" style={{ fontSize: 18, fontWeight: '700', color: dark.ink }}>
+            <Text testID="profile-bf-auto" className="font-display" style={{ fontSize: 18, fontWeight: '700', color: colors.ink }}>
               {bfAuto != null ? `${bfAuto}%` : '—'}
             </Text>
-            <Pill color={dark.ink3}>
+            <Pill color={colors.ink3}>
               <Text testID="profile-bf-source">{bfSource}</Text>
             </Pill>
           </View>
@@ -127,21 +128,21 @@ export function BodyCompSection({
         </LabelRow>
       </Card>
       {bodyMeasureError ? (
-        <Text testID="profile-body-measure-error" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: dark.brick, marginBottom: 4, paddingHorizontal: 4 }}>
+        <Text testID="profile-body-measure-error" accessibilityLiveRegion="polite" style={{ fontSize: 12, color: colors.brick, marginBottom: 4, paddingHorizontal: 4 }}>
           {bodyMeasureError}
         </Text>
       ) : null}
       {bfOutOfRange && (
-        <Text testID="profile-bf-range-error" style={{ fontSize: 12, color: dark.brick, marginBottom: 4, paddingHorizontal: 4 }}>
+        <Text testID="profile-bf-range-error" style={{ fontSize: 12, color: colors.brick, marginBottom: 4, paddingHorizontal: 4 }}>
           {t('settings.profile.bfRangeError')}
         </Text>
       )}
       {bfNavyIncomplete && (
-        <Text testID="profile-bf-hint" style={{ fontSize: 12, color: dark.ink2, marginBottom: 4, paddingHorizontal: 4 }}>
+        <Text testID="profile-bf-hint" style={{ fontSize: 12, color: colors.ink2, marginBottom: 4, paddingHorizontal: 4 }}>
           {t('settings.profile.bfHint')}
         </Text>
       )}
-      <Text style={{ fontSize: 12, color: dark.ink3, marginBottom: 16, paddingHorizontal: 4 }}>
+      <Text style={{ fontSize: 12, color: colors.ink3, marginBottom: 16, paddingHorizontal: 4 }}>
         {t('settings.profile.bodyCompFooter')}
       </Text>
     </View>

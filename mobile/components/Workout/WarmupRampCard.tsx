@@ -182,7 +182,7 @@ export function WarmupRampCard({
             alignItems: 'center',
           }}
         >
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.onBrick }}>
             {t('workout.warmupCard.stepDone', { kg: step.kg, reps: step.reps })}
           </Text>
         </PressScale>

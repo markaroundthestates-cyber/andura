@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
   Easing,
 } from 'react-native-reanimated';
-import { accent } from '../lib/tokens';
+import { useTheme } from '../lib/theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
 
 interface Particle {
@@ -23,10 +23,10 @@ interface Particle {
   dy: number;
   rot: number;
   scale: number;
-  color: string;
+  color: (typeof COLOR_KEYS)[number];
 }
 
-const COLORS: readonly string[] = [accent.volt, accent.aqua, accent.ember, accent.gold];
+const COLOR_KEYS = ['volt', 'aqua', 'ember', 'gold'] as const;
 let particleCounter = 0;
 
 function makeParticles(count: number): Particle[] {
@@ -38,12 +38,13 @@ function makeParticles(count: number): Particle[] {
     const dy = Math.sin(angle) * magnitude + 60;
     const rot = (Math.random() - 0.5) * 540;
     const scale = 0.7 + Math.random() * 0.6;
-    out.push({ id: ++particleCounter, dx, dy, rot, scale, color: COLORS[i % COLORS.length] ?? accent.volt });
+    out.push({ id: ++particleCounter, dx, dy, rot, scale, color: COLOR_KEYS[i % COLOR_KEYS.length] ?? 'volt' });
   }
   return out;
 }
 
 function ConfettiParticle({ p }: { p: Particle }) {
+  const { colors } = useTheme();
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
@@ -62,7 +63,7 @@ function ConfettiParticle({ p }: { p: Particle }) {
   return (
     <Animated.View
       style={[
-        { position: 'absolute', width: 8, height: 8, borderRadius: 2, backgroundColor: p.color },
+        { position: 'absolute', width: 8, height: 8, borderRadius: 2, backgroundColor: colors.accent[p.color] },
         style,
       ]}
     />

@@ -9,7 +9,6 @@ import { formatMMSS } from '../../../src/react/lib/format';
 import type { LiveTraining } from '../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
-import { accent } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 
 export function LiveStrip({
@@ -41,7 +40,7 @@ export function LiveStrip({
         <Text
           testID="live-cue"
           accessibilityLiveRegion="polite"
-          style={{ fontSize: 14, fontWeight: '600', color: accent.volt, marginBottom: 6 }}
+          style={{ fontSize: 14, fontWeight: '600', color: colors.olive, marginBottom: 6 }}
         >
           {t('live.yourTurn')}
         </Text>

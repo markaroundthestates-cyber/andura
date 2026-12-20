@@ -17,7 +17,7 @@ import type {
 import { t } from '../../../src/i18n/index.js';
 import { FOCUS_PRESETS } from '../../../src/engine/schedule/scheduleAdapter.js';
 import { Kicker } from '../pulse/Kicker';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { Card, LabelRow, SegmentedField } from './fields';
 
 function frequencyLabel(f: Frequency): string {
@@ -53,6 +53,7 @@ interface TrainingSectionProps {
 }
 
 export function TrainingSection({ draft, update }: TrainingSectionProps) {
+  const { colors } = useTheme();
   const focus: FocusPreset = draft.focusPreset ?? 'balanced';
   return (
     <View>
@@ -112,11 +113,11 @@ export function TrainingSection({ draft, update }: TrainingSectionProps) {
           />
         </LabelRow>
       </Card>
-      <Text style={{ fontSize: 12, color: dark.ink3, marginBottom: 4, paddingHorizontal: 4 }}>
+      <Text style={{ fontSize: 12, color: colors.ink3, marginBottom: 4, paddingHorizontal: 4 }}>
         {t(FOCUS_OPTIONS.find((o) => o.id === focus)?.descKey ?? 'settings.profile.focusBalancedDesc')}
       </Text>
       {focusDeEmphasizes(focus) && (
-        <Text testID="profile-focus-deemph-note" style={{ fontSize: 12, color: dark.ink2, marginBottom: 16, paddingHorizontal: 4 }}>
+        <Text testID="profile-focus-deemph-note" style={{ fontSize: 12, color: colors.ink2, marginBottom: 16, paddingHorizontal: 4 }}>
           {t('settings.profile.focusDeEmphNote')}
         </Text>
       )}

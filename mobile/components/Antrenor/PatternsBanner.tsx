@@ -6,21 +6,22 @@
 import { View, Text } from 'react-native';
 import { AlertCircle, Info } from 'lucide-react-native';
 import type { PatternBanner } from '../../../src/react/lib/engineWrappers';
-import { dark, status, surface } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 interface PatternsBannerProps {
   banners: readonly PatternBanner[];
 }
 
 export function PatternsBanner({ banners }: PatternsBannerProps): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (banners.length === 0) return null;
   return (
     <View testID="patterns-banner" style={{ marginBottom: 16, gap: 8 }}>
       {banners.map((b) => {
         const tint =
           b.severity === 'warn'
-            ? { backgroundColor: status.neutralBg, borderColor: status.neutralBorder }
-            : { backgroundColor: surface.s2, borderColor: dark.line };
+            ? { backgroundColor: colors.status.neutralBg, borderColor: colors.status.neutralBorder }
+            : { backgroundColor: colors.surface.s2, borderColor: colors.line };
         return (
           <View
             key={b.id}
@@ -37,11 +38,11 @@ export function PatternsBanner({ banners }: PatternsBannerProps): React.JSX.Elem
             }}
           >
             {b.severity === 'warn' ? (
-              <AlertCircle size={16} color={dark.ink} style={{ marginTop: 2 }} />
+              <AlertCircle size={16} color={colors.ink} style={{ marginTop: 2 }} />
             ) : (
-              <Info size={16} color={dark.ink2} style={{ marginTop: 2 }} />
+              <Info size={16} color={colors.ink2} style={{ marginTop: 2 }} />
             )}
-            <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: dark.ink }}>{b.text}</Text>
+            <Text style={{ flex: 1, fontSize: 14, lineHeight: 19, color: colors.ink }}>{b.text}</Text>
           </View>
         );
       })}

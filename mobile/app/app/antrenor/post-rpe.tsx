@@ -33,8 +33,8 @@ import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { DB, todTs } from '../../../../src/db.js';
 import { toast } from '../../../../src/react/lib/toast';
 import { Kicker } from '../../../components/pulse/Kicker';
-import { accent, withAlpha } from '../../../lib/tokens';
-import { useTheme } from '../../../lib/theme';
+import { withAlpha } from '../../../lib/tokens';
+import { useTheme, themeInk } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
@@ -46,13 +46,13 @@ interface RatingMeta {
   rating: SessionRating;
   labelKey: string;
   descriptionKey: string;
-  accent: string;
+  accent: 'volt' | 'aqua' | 'ember';
 }
 
 const RATING_META: readonly RatingMeta[] = [
-  { rating: 'usoara', labelKey: 'postRpe.ratings.easyLabel', descriptionKey: 'postRpe.ratings.easyDescription', accent: accent.volt },
-  { rating: 'normala', labelKey: 'postRpe.ratings.rightLabel', descriptionKey: 'postRpe.ratings.rightDescription', accent: accent.aqua },
-  { rating: 'grea', labelKey: 'postRpe.ratings.hardLabel', descriptionKey: 'postRpe.ratings.hardDescription', accent: accent.ember },
+  { rating: 'usoara', labelKey: 'postRpe.ratings.easyLabel', descriptionKey: 'postRpe.ratings.easyDescription', accent: 'volt' },
+  { rating: 'normala', labelKey: 'postRpe.ratings.rightLabel', descriptionKey: 'postRpe.ratings.rightDescription', accent: 'aqua' },
+  { rating: 'grea', labelKey: 'postRpe.ratings.hardLabel', descriptionKey: 'postRpe.ratings.hardDescription', accent: 'ember' },
 ];
 
 function formatKg(kg: number): string {
@@ -227,7 +227,7 @@ export default function PostRpe(): React.JSX.Element {
   return (
     <View testID="post-rpe" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
-        <Kicker color={accent.aqua}>{t('postRpe.kicker')}</Kicker>
+        <Kicker color={colors.aquaInk}>{t('postRpe.kicker')}</Kicker>
         <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 8, marginBottom: 8 }}>
           {t('postRpe.heading')}
         </Text>
@@ -252,13 +252,13 @@ export default function PostRpe(): React.JSX.Element {
                     alignItems: 'center',
                     gap: 16,
                     padding: 20,
-                    backgroundColor: selected ? withAlpha(opt.accent, 0.12) : undefined,
+                    backgroundColor: selected ? withAlpha(colors.accent[opt.accent], 0.12) : undefined,
                     borderWidth: 1.5,
-                    borderColor: selected ? opt.accent : colors.line,
+                    borderColor: selected ? colors.accent[opt.accent] : colors.line,
                   }}
                 >
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                    <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: selected ? opt.accent : colors.ink }}>
+                    <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: selected ? themeInk(colors, opt.accent) : colors.ink }}>
                       {t(opt.labelKey)}
                     </Text>
                     <Text style={{ fontSize: 14, color: colors.ink2 }}>{t(opt.descriptionKey)}</Text>
@@ -271,8 +271,8 @@ export default function PostRpe(): React.JSX.Element {
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
-                      borderColor: selected ? opt.accent : colors.lineStrong,
-                      backgroundColor: selected ? opt.accent : 'transparent',
+                      borderColor: selected ? colors.accent[opt.accent] : colors.lineStrong,
+                      backgroundColor: selected ? colors.accent[opt.accent] : 'transparent',
                     }}
                   >
                     {selected && <Check size={16} color={colors.onAccent} strokeWidth={2.6} />}
@@ -306,7 +306,7 @@ export default function PostRpe(): React.JSX.Element {
                 }}
                 style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.brick, borderRadius: 12 }}
               >
-                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onAccent }}>{t('postRpe.alreadyLoggedYes')}</Text>
+                <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onBrick }}>{t('postRpe.alreadyLoggedYes')}</Text>
               </PressScale>
             </View>
           </PulseCard>

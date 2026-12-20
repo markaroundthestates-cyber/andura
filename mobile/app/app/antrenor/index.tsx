@@ -32,7 +32,6 @@ import { t } from '../../../../src/i18n/index.js';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 import { rescheduleRestFromStore } from '../../../lib/restNotification';
-import { accent, status } from '../../../lib/tokens';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
@@ -333,8 +332,8 @@ export default function Antrenor(): React.JSX.Element {
             borderRadius: 12,
             borderWidth: 1,
             marginBottom: 16,
-            backgroundColor: status.dangerBg,
-            borderColor: status.dangerBorder,
+            backgroundColor: colors.status.dangerBg,
+            borderColor: colors.status.dangerBorder,
           }}
         >
           <Text style={{ fontSize: 16, color: colors.ink }}>{t('antrenor.errorBanner')}</Text>
@@ -382,7 +381,7 @@ export default function Antrenor(): React.JSX.Element {
             />
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Kicker color={accent.aqua}>{t('readinessVerdictWidget.ariaLabel')}</Kicker>
+            <Kicker color={colors.aquaInk}>{t('readinessVerdictWidget.ariaLabel')}</Kicker>
             {readiness ? (
               <>
                 <View style={{ marginTop: 6 }}>
@@ -400,7 +399,7 @@ export default function Antrenor(): React.JSX.Element {
                       paddingHorizontal: 11,
                       paddingVertical: 5,
                       borderRadius: 999,
-                      backgroundColor: accent.volt,
+                      backgroundColor: colors.accent.volt,
                     }}
                   >
                     <Zap size={12} color={colors.onAccent} fill={colors.onAccent} />

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { formatMMSS } from '../../../src/react/lib/format';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 
 interface SessionElapsedProps {
   /** Session start epoch ms (workoutStore.sessionStart). Null = no live session. */
@@ -17,6 +17,7 @@ interface SessionElapsedProps {
 }
 
 export function SessionElapsed({ startedAt }: SessionElapsedProps): React.JSX.Element {
+  const { colors } = useTheme();
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function SessionElapsed({ startedAt }: SessionElapsedProps): React.JSX.El
   }, [startedAt]);
 
   return (
-    <Text testID="workout-elapsed" style={{ color: dark.ink2 }}>
+    <Text testID="workout-elapsed" style={{ color: colors.ink2 }}>
       {' '}
       · {formatMMSS(elapsed)}
     </Text>

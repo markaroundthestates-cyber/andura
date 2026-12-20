@@ -7,7 +7,7 @@
 
 import { View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
-import { dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface TransitionScreenProps {
@@ -16,6 +16,7 @@ interface TransitionScreenProps {
 }
 
 export function TransitionScreen({ nextExerciseName, coachLine }: TransitionScreenProps): React.JSX.Element {
+  const { colors } = useTheme();
   return (
     <View
       testID="transition-screen"
@@ -28,26 +29,26 @@ export function TransitionScreen({ nextExerciseName, coachLine }: TransitionScre
         right: 0,
         bottom: 0,
         zIndex: 40,
-        backgroundColor: dark.paper,
+        backgroundColor: colors.paper,
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
       }}
     >
-      <Animated.Text entering={FadeInUp.duration(300)} style={{ fontSize: 24, fontWeight: '600', color: dark.ink, marginBottom: 8 }}>
+      <Animated.Text entering={FadeInUp.duration(300)} style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 8 }}>
         {t('workout.transition.next')}
       </Animated.Text>
       <Animated.Text
         entering={FadeInUp.duration(300).delay(120)}
         testID="transition-next-name"
-        style={{ fontSize: 16, color: dark.ink2 }}
+        style={{ fontSize: 16, color: colors.ink2 }}
       >
         {nextExerciseName ?? '—'}
       </Animated.Text>
       <Animated.Text
         entering={FadeInUp.duration(300).delay(240)}
         className="font-serif"
-        style={{ fontSize: 14, fontStyle: 'italic', color: dark.ink2, marginTop: 16, textAlign: 'center' }}
+        style={{ fontSize: 14, fontStyle: 'italic', color: colors.ink2, marginTop: 16, textAlign: 'center' }}
       >
         {`“${coachLine}”`}
       </Animated.Text>

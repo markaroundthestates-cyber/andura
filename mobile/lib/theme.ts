@@ -53,8 +53,16 @@ export interface ThemeColors {
   aquaInk: string;
   emberInk: string;
   onAccent: string;
+  /** Text/icon on a `brick` fill; `onAccent` is for the bright accents. */
+  onBrick: string;
+  /** Primary button gradient. Bright in both themes: its label is `onAccent`. */
+  cta: readonly [string, string, ...string[]];
+  /** Two-stop version, for avatars and small buttons. */
+  ctaPair: readonly [string, string];
   warn: string;
-  surface: { base: string; s2: string };
+  /** base/s2 are opaque; the rest let the aurora through (panel = card, well = input
+   *  or inset, tile = faint cell, glass = unselected option, glass2 = segment track). */
+  surface: Record<keyof typeof surface, string>;
   status: Record<keyof typeof status, string>;
   mix: { brick16: string; brick55: string };
   accent: typeof accent;
@@ -62,8 +70,17 @@ export interface ThemeColors {
   varColor: (cssVar: string) => string;
 }
 
+const CTA: Record<Accent, readonly [string, string, ...string[]]> = {
+  volt: ['#c8f582', accent.volt, '#6dd8b8'],
+  aqua: ['#82eef8', accent.aqua, '#7ee0a2'],
+  ember: [accent.ember, accent.aqua],
+  violet: [accent.violet, accent.aqua],
+};
+
 const DARK_COLORS: ThemeColors = {
   ...dark,
+  cta: CTA.volt,
+  ctaPair: [accent.volt, accent.aqua],
   surface,
   status,
   mix: mixDark,
@@ -73,6 +90,8 @@ const DARK_COLORS: ThemeColors = {
 
 const LIGHT_COLORS: ThemeColors = {
   ...light,
+  cta: CTA.volt,
+  ctaPair: [accent.volt, accent.aqua],
   surface: surfaceLight,
   status: statusLight,
   mix: mixLight,
@@ -111,6 +130,8 @@ function applyAccent(base: ThemeColors, acc: Accent | undefined, isDark: boolean
   return {
     ...base,
     brick: primary,
+    cta: CTA[acc],
+    ctaPair: [ACCENT_HEX_DARK[acc], accent.aqua],
     mix: {
       brick16: withAlpha(primary, 0.16),
       brick55: withAlpha(primary, 0.55),
@@ -131,6 +152,12 @@ export function useTheme(): { colors: ThemeColors; isDark: boolean } {
     [isDark, accentPref],
   );
   return { colors, isDark };
+}
+
+/** The accent hue as readable text/icon colour: same as the raw accent on dark, the
+ *  deeper ink on light. Fills keep `colors.accent`. */
+export function themeInk(colors: ThemeColors, hue: 'volt' | 'aqua' | 'ember'): string {
+  return hue === 'volt' ? colors.olive : hue === 'aqua' ? colors.aquaInk : colors.emberInk;
 }
 
 /** Imperative palette read for non-reactive call sites (selectors / one-shot

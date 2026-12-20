@@ -9,9 +9,10 @@ import { resetCoachState } from '../../../../src/util/coachReset.js';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { goto } from '../../../lib/nav';
-import { dark } from '../../../lib/tokens';
+import { useTheme } from '../../../lib/theme';
 
 export default function ResetCoachConfirm() {
+  const { colors } = useTheme();
   function handleConfirm(): void {
     resetCoachState();
     goto('settings-prefs');
@@ -27,7 +28,7 @@ export default function ResetCoachConfirm() {
       title={t('confirm.resetCoach.title')}
       backTestID="reset-coach-confirm-back"
       onCancel={handleCancel}
-      icon={<RefreshCcw size={28} color={dark.ink} />}
+      icon={<RefreshCcw size={28} color={colors.ink} />}
       heading={t('confirm.resetCoach.heading')}
       body={[t('confirm.resetCoach.body1'), t('confirm.resetCoach.body2')]}
       acceptLabel={t('confirm.resetCoach.acceptCta')}

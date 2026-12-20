@@ -142,7 +142,7 @@ export function PartnerInbox(): React.JSX.Element | null {
             marginBottom: 10,
           }}
         >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
             {t('live.invite.joinCta', { name: invite.plan.hostName })}
           </Text>
         </PressScale>
@@ -236,7 +236,7 @@ export function PartnerInbox(): React.JSX.Element | null {
             opacity: busy || (needsName && name.trim() === '') ? 0.55 : 1,
           }}
         >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
             {t('partner.request.acceptCta')}
           </Text>
         </PressScale>
@@ -329,7 +329,7 @@ export function PartnerInbox(): React.JSX.Element | null {
             opacity: busy ? 0.55 : 1,
           }}
         >
-          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
             {t('partner.inbox.addCta')}
           </Text>
         </PressScale>

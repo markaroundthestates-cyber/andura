@@ -8,7 +8,7 @@
 
 import { View, Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { accent, dark } from '../../lib/tokens';
+import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -16,10 +16,11 @@ interface Props {
 }
 
 export function PRNotificationBanner({ prHit }: Props): React.JSX.Element | null {
+  const { colors } = useTheme();
   if (!prHit) return null;
   return (
     <LinearGradient
-      colors={[accent.volt, accent.aqua]}
+      colors={[colors.accent.volt, colors.accent.aqua]}
       start={{ x: 0, y: 1 }}
       end={{ x: 1, y: 0 }}
       accessibilityRole="text"
@@ -29,11 +30,11 @@ export function PRNotificationBanner({ prHit }: Props): React.JSX.Element | null
     >
       <Text
         className="font-display uppercase"
-        style={{ fontSize: 14, fontWeight: '700', letterSpacing: 1.2, color: dark.onAccent }}
+        style={{ fontSize: 14, fontWeight: '700', letterSpacing: 1.2, color: colors.onAccent }}
       >
         {t('prNotification.title')}
       </Text>
-      <Text style={{ fontSize: 12, marginTop: 4, opacity: 0.9, color: dark.onAccent }}>
+      <Text style={{ fontSize: 12, marginTop: 4, opacity: 0.9, color: colors.onAccent }}>
         {t('prNotification.body')}
       </Text>
     </LinearGradient>

@@ -21,7 +21,7 @@ import { pluralRo } from '../../../src/react/lib/pluralRo';
 import { useCountUp } from '../../lib/useCountUp';
 import { Kicker } from '../pulse/Kicker';
 import { PulseCard } from '../pulse/PulseCard';
-import { dark, accent } from '../../lib/tokens';
+import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function formatSessionsCount(n: number): string {
@@ -40,11 +40,11 @@ const WINDOW_DAYS = 90;
 type Counts = { usor: number; potrivit: number; greu: number; unrated: number; total: number };
 
 // Bar color per rating (mirrors the web ratingBgClass tokens).
-function ratingBarColor(rating: SessionRating | null): string {
-  if (rating === 'usor') return accent.volt;
-  if (rating === 'greu') return accent.ember;
-  if (rating === 'potrivit') return dark.lineStrong;
-  return dark.line; // null → unrated (distinct lighter)
+function ratingBarColor(rating: SessionRating | null, colors: ThemeColors): string {
+  if (rating === 'usor') return colors.accent.volt;
+  if (rating === 'greu') return colors.accent.ember;
+  if (rating === 'potrivit') return colors.lineStrong;
+  return colors.line; // null → unrated (distinct lighter)
 }
 
 interface ComputedBuckets {
@@ -89,6 +89,7 @@ function FeltCount({
   testId: string;
   ariaLabel: string;
 }) {
+  const { colors } = useTheme();
   const display = useCountUp(value);
   const pct = max > 0 ? (value / max) * 100 : 0;
   return (
@@ -100,7 +101,7 @@ function FeltCount({
       >
         {display}
       </Text>
-      <Text style={{ color: dark.ink2, fontSize: 12.5, marginTop: 2, textAlign: 'center' }}>
+      <Text style={{ color: colors.ink2, fontSize: 12.5, marginTop: 2, textAlign: 'center' }}>
         {label}
       </Text>
       <View
@@ -110,7 +111,7 @@ function FeltCount({
           height: 6,
           borderRadius: 999,
           width: '100%',
-          backgroundColor: dark.paper,
+          backgroundColor: colors.paper,
           overflow: 'hidden',
         }}
       >
@@ -121,6 +122,7 @@ function FeltCount({
 }
 
 export function RatingsStrip90Day() {
+  const { colors } = useTheme();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const { weeks, counts } = computeBuckets(sessionsHistory);
   const maxCount = Math.max(counts.usor, counts.potrivit, counts.greu, 1);
@@ -135,15 +137,15 @@ export function RatingsStrip90Day() {
       >
         <PulseCard testID="ratings-empty" style={{ padding: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-            <Kicker color={accent.aqua}>{t('istoric.ratingsStrip.heading')}</Kicker>
-            <Text className="font-mono" style={{ fontSize: 10, color: dark.ink3 }}>
+            <Kicker color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Kicker>
+            <Text className="font-mono" style={{ fontSize: 10, color: colors.ink3 }}>
               {t('istoric.ratingsStrip.window')}
             </Text>
           </View>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: dark.ink }}>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
             {t('istoric.ratingsStrip.emptyTitle')}
           </Text>
-          <Text style={{ fontSize: 12.5, color: dark.ink2, marginTop: 4, lineHeight: 18 }}>
+          <Text style={{ fontSize: 12.5, color: colors.ink2, marginTop: 4, lineHeight: 18 }}>
             {t('istoric.ratingsStrip.emptyHint')}
           </Text>
         </PulseCard>
@@ -159,8 +161,8 @@ export function RatingsStrip90Day() {
     >
       <PulseCard style={{ padding: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-          <Kicker color={accent.aqua}>{t('istoric.ratingsStrip.heading')}</Kicker>
-          <Text className="font-mono" style={{ fontSize: 10, color: dark.ink3 }}>
+          <Kicker color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Kicker>
+          <Text className="font-mono" style={{ fontSize: 10, color: colors.ink3 }}>
             {t('istoric.ratingsStrip.window')}
           </Text>
         </View>
@@ -180,7 +182,7 @@ export function RatingsStrip90Day() {
                   key={ci}
                   testID={`rh-cell-${idx}-${ci}`}
                   accessibilityElementsHidden
-                  style={{ height: 7, borderRadius: 2, backgroundColor: ratingBarColor(rating) }}
+                  style={{ height: 7, borderRadius: 2, backgroundColor: ratingBarColor(rating, colors) }}
                 />
               ))}
             </View>
@@ -192,7 +194,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.easy')}
             value={counts.usor}
             max={maxCount}
-            color={accent.volt}
+            color={colors.olive}
             testId="count-usor"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupEasy', { count: formatSessionsCount(counts.usor) })}
           />
@@ -200,7 +202,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.right')}
             value={counts.potrivit}
             max={maxCount}
-            color={accent.aqua}
+            color={colors.aquaInk}
             testId="count-potrivit"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupRight', { count: formatSessionsCount(counts.potrivit) })}
           />
@@ -208,7 +210,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.hard')}
             value={counts.greu}
             max={maxCount}
-            color={accent.ember}
+            color={colors.emberInk}
             testId="count-greu"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupHard', { count: formatSessionsCount(counts.greu) })}
           />
@@ -216,10 +218,10 @@ export function RatingsStrip90Day() {
 
         <Text
           testID="ratings-footer"
-          style={{ fontSize: 11.5, color: dark.ink3, marginTop: 14, lineHeight: 17, textAlign: 'center' }}
+          style={{ fontSize: 11.5, color: colors.ink3, marginTop: 14, lineHeight: 17, textAlign: 'center' }}
         >
           {t('istoric.ratingsStrip.footerLead')}{' '}
-          <Text style={{ color: dark.ink2, fontWeight: '700' }}>{formatSessionsCount(counts.total)}</Text>{' '}
+          <Text style={{ color: colors.ink2, fontWeight: '700' }}>{formatSessionsCount(counts.total)}</Text>{' '}
           {t('istoric.ratingsStrip.footerCountSuffix')}
         </Text>
       </PulseCard>

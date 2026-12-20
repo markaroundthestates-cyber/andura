@@ -95,7 +95,7 @@ export function MissingEquipmentConfirmSheet({
                 marginBottom: 10,
               }}
             >
-              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
+              <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
                 {t(k.confirmCta)}
               </Text>
             </PressScale>

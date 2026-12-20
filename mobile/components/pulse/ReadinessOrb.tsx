@@ -23,7 +23,6 @@ import Animated, {
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useCountUp } from '../../lib/useCountUp';
-import { accent } from '../../lib/tokens';
 import { Ring } from './Ring';
 
 interface ReadinessOrbProps {
@@ -152,7 +151,7 @@ export function ReadinessOrb({ score = 80, label = '' }: ReadinessOrbProps) {
         shouldRasterizeIOS
         style={[{ position: 'absolute', width: a1Box, height: a1Box, opacity: 0.55 }, aura1Style]}
       >
-        <ConicAura size={182} blur={7} color={accent.aqua} stops={AURA1_STOPS} id="orb-aura1-blur" />
+        <ConicAura size={182} blur={7} color={colors.aquaInk} stops={AURA1_STOPS} id="orb-aura1-blur" />
       </Animated.View>
       <Animated.View
         pointerEvents="none"
@@ -160,7 +159,7 @@ export function ReadinessOrb({ score = 80, label = '' }: ReadinessOrbProps) {
         shouldRasterizeIOS
         style={[{ position: 'absolute', width: a2Box, height: a2Box, opacity: 0.4 }, aura2Style]}
       >
-        <ConicAura size={160} blur={6} color={accent.volt} stops={AURA2_STOPS} id="orb-aura2-blur" />
+        <ConicAura size={160} blur={6} color={colors.olive} stops={AURA2_STOPS} id="orb-aura2-blur" />
       </Animated.View>
       {/* Breathing core: radial-gradient(circle, aqua 24%, transparent 70%), opacity .45↔1. */}
       <Animated.View
@@ -171,8 +170,8 @@ export function ReadinessOrb({ score = 80, label = '' }: ReadinessOrbProps) {
         <Svg width={118} height={118} viewBox="0 0 118 118">
           <Defs>
             <RadialGradient id="orb-core" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={accent.aqua} stopOpacity={0.24} />
-              <Stop offset="70%" stopColor={accent.aqua} stopOpacity={0} />
+              <Stop offset="0%" stopColor={colors.accent.aqua} stopOpacity={0.24} />
+              <Stop offset="70%" stopColor={colors.accent.aqua} stopOpacity={0} />
             </RadialGradient>
           </Defs>
           <Circle cx={59} cy={59} r={59} fill="url(#orb-core)" />
