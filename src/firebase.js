@@ -872,7 +872,9 @@ export function suppressInvalidations(fn) {
 DB.set = function(key, val) {
   _origSet(key, val);
   if (!_lwwPulling && _lwwActive(key) && isEnabled('sync_lww_settings_v1')) {
-    _origSet(LWW_TS_KEY, { ..._lwwStamps(), [key]: Date.now() });
+    // Never older than the write it replaces (a clock set back after running ahead).
+    const stamps = _lwwStamps();
+    _origSet(LWW_TS_KEY, { ...stamps, [key]: Math.max(Date.now(), (stamps[key] ?? 0) + 1) });
   }
   if (COACH_RELEVANT_KEYS.includes(key)) {
     scheduleInvalidation();

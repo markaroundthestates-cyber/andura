@@ -300,13 +300,14 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
         if (!Number.isFinite(minutes) || minutes < AEROBIC_MINUTES_MIN || minutes > AEROBIC_MINUTES_MAX) {
           return;
         }
-        set({ lastDuration: minutes, lastDurationAt: Date.now() });
+        set((s) => ({ lastDuration: minutes, lastDurationAt: Math.max(Date.now(), (s.lastDurationAt ?? 0) + 1) }));
       },
       setSubjectiveReadiness: (date, value) => {
         if (value !== 'rested' && value !== 'normal' && value !== 'tired') return;
         set((s) => ({
           subjectiveByDate: { ...s.subjectiveByDate, [date]: value },
-          subjectiveAt: { ...s.subjectiveAt, [date]: Date.now() },
+          // Never older than the choice it replaces (a clock set back after running ahead).
+          subjectiveAt: { ...s.subjectiveAt, [date]: Math.max(Date.now(), (s.subjectiveAt?.[date] ?? 0) + 1) },
         }));
       },
       reset: () => set({ ...DEFAULTS }),
