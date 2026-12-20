@@ -108,7 +108,7 @@ function reconcileTombstonedLogs(
 interface SyncedStore {
   node: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  store: { getState: () => any; setState: (partial: any) => void; subscribe: (fn: (s: any) => void) => () => void };
+  store: { getState: () => any; getInitialState: () => any; setState: (partial: any) => void; subscribe: (fn: (s: any) => void) => () => void };
   select: (state: unknown) => unknown;
   /** Does this device hold something the cloud lacks (hydrate then schedules its push)?
    *  `true` / `false` = decided here; nothing returned = hydrate compares the merge with the cloud. */
@@ -522,11 +522,13 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         // Signed out (or into another account) while the GET was in flight: the
         // answer belongs to the old account and must not land in this one.
         if (getUserPath() !== path) return;
+        const firstRead = !_read.has(`${path}/${s.node}`);
         if (remote !== false) _read.add(`${path}/${s.node}`);
-        // No workout node in the cloud yet (read OK, node absent) while this device holds
-        // sessions: the first session's push was lost (offline + app killed). Send it now
-        // (Codex fix-review 12-16 sync combo a). A FAILED read (false) never pushes.
-        if (remote === null && s.node === 'workout' && useWorkoutStore.getState().sessionsHistory.length > 0) {
+        // No such node in the cloud yet (read OK, node absent) while this device holds data:
+        // its first push was lost (offline + app killed). Send it now (Codex fix-review 12-16
+        // sync combo a). Only on the first read: a node that disappears later was deleted with
+        // the account on another device. A FAILED read (false) never pushes.
+        if (remote === null && firstRead && _cloudText(s.select(s.store.getState())) !== _cloudText(s.select(s.store.getInitialState()))) {
           _schedulePush(s);
           return;
         }
