@@ -236,9 +236,13 @@ describe('a pack with a record clip', () => {
     const onClose = flash();
     expect(screen.getByTestId('skin-clip', hidden)).toBeTruthy();
     expect(screen.queryByTestId('skin-scene-pr', hidden)).toBeNull();
+    // The text waits for nothing and does not move when the clip starts.
+    const place = screen.getByTestId('pr-flash-text').props.style;
+    expect(place).toMatchObject({ position: 'absolute' });
     expect(mockPlayer).toMatchObject({ muted: true, loop: false, audioMixingMode: 'mixWithOthers' });
     act(() => { jest.advanceTimersByTime(800); });
     act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+    expect(screen.getByTestId('pr-flash-text').props.style).toEqual(place);
     act(() => { jest.advanceTimersByTime(2500); });
     expect(onClose).not.toHaveBeenCalled();
     act(() => { jest.advanceTimersByTime(200); });
@@ -251,6 +255,7 @@ describe('a pack with a record clip', () => {
     act(() => { jest.advanceTimersByTime(1300); });
     expect(screen.queryByTestId('skin-clip', hidden)).toBeNull();
     expect(screen.getByTestId('pr-flash-detail')).toBeTruthy();
+    expect(screen.getByTestId('pr-flash-text').props.style).not.toMatchObject({ position: 'absolute' });
     act(() => { jest.advanceTimersByTime(1400); });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

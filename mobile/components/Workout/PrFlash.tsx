@@ -58,8 +58,10 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
   }, [isCalibration]);
   // A clip counts from its first frame, so a slow start does not cut its end.
   const clipOn = sceneOn && clip !== null;
+  // A clip's text stands in its final place from the start: it must not jump when the clip begins.
+  const staged = sceneOn || (scene !== null && clip !== null && !sceneGone);
   const { width, height } = useWindowDimensions();
-  const textTop = clipOn ? CLIP_TEXT_Y * Math.max(width / SCENE_W, height / SCENE_H) : '62%';
+  const textTop = staged && clip ? CLIP_TEXT_Y * Math.max(width / SCENE_W, height / SCENE_H) : '62%';
   useEffect(() => {
     const tid = setTimeout(onClose, durationMs);
     return () => clearTimeout(tid);
@@ -92,8 +94,8 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         </View>
       )}
       {/* Over a scene the text does not zoom in from nothing: it is simply there. */}
-      <Animated.View testID="pr-flash-text" entering={scene ? undefined : reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: textTop, left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
-        {!sceneOn && <View
+      <Animated.View testID="pr-flash-text" entering={scene ? undefined : reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={staged ? { position: 'absolute', top: textTop, left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
+        {!staged && <View
           style={{
             width: 96,
             height: 96,
@@ -114,7 +116,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }}>
           {isCalibration ? t('workout.calibrationFlash.title') : t('workout.prFlash.title')}
         </Text>
-        {sceneOn && scene && (
+        {staged && scene && (
           <Text className="font-display" style={{ fontSize: 15, fontWeight: '700', letterSpacing: 2.5, color: colors.ink2, marginTop: 4, textAlign: 'center' }}>
             {scene.pr.title}
           </Text>
