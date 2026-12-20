@@ -905,6 +905,11 @@ export const FLAGS = Object.freeze({
   //   the LAST set of the session anchored DP.getState's lastW/lastReps on it. dp.js
   //   getState. Pinned OFF in fp + sims.
   dp_lone_last_anchor_v1: { rollout: 1, default: true },
+  // dp_stagnant_by_session_v1 (2026-12-21, Intelligence E0) — getState's isStagnant compared the
+  //   last 3 log ROWS, i.e. 3 sets of one session, so a plain 3x8 read as a plateau. It now
+  //   compares the top load of the last 3 sessions. Replay on the founder: 124 of 210 false.
+  //   Pinned OFF in fp + sims.
+  dp_stagnant_by_session_v1: { rollout: 1, default: true },
   // dp_gym_scoped_rungs_v1 (12-15 Codex audit, verified) — with 2+ gyms the loads logged at
   //   the old one became rungs of the new one (45 at A between B's 40 and 50). Log rows carry
   //   the gym (g); the measured stack joins only this gym's loads. workoutStore.logic +

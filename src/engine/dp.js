@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../const
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -1368,8 +1368,8 @@ export const DP = {
     const lastReps = typeof lastLog.reps === 'string' ? parseInt(lastLog.reps) : (lastLog.reps ?? (rMin ?? 8));
     const lastRPE = lastLog.rpe || 7;
 
-    // Check stagnation (same weight last 3+ sessions)
-    const last3W = logs.slice(0,3).map((l) => l.w);
+    // Check stagnation (same weight last 3+ sessions; rows are SETS, see lastSessionTops)
+    const last3W = isEnabled('dp_stagnant_by_session_v1') ? lastSessionTops(this.getLogs(ex, 24), 3) : logs.slice(0,3).map((l) => l.w);
     let isStagnant = last3W.length >= 3 && last3W.every(w => w === last3W[0]);
     // F6c #31 — noise-aware refinement (flag dp_trend_signal_v1, default OFF →
     // byte-identical). The legacy raw-kg equality test cannot tell a real plateau

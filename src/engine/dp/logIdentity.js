@@ -313,3 +313,21 @@ export function loggedExerciseNames() {
   }
   return [..._names];
 }
+
+/**
+ * Top load of each of the newest `n` sessions, from newest-first SET rows (one row per set:
+ * the first three rows are usually one session). Session id, else the date, keys a session;
+ * a row with neither stands alone.
+ * @param {ReadonlyArray<{w?: number, session?: number, date?: string, ts?: number}>} rows
+ * @param {number} n
+ * @returns {number[]}
+ */
+export function lastSessionTops(rows, n) {
+  const tops = new Map();
+  rows.forEach((r, i) => {
+    const key = r.session ?? r.date ?? r.ts ?? -1 - i;
+    if (tops.size === n && !tops.has(key)) return;
+    tops.set(key, Math.max(tops.get(key) ?? 0, r.w ?? 0));
+  });
+  return [...tops.values()];
+}
