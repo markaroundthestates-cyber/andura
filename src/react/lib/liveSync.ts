@@ -128,6 +128,7 @@ export async function flushBeforeBackground(): Promise<void> {
 }
 
 function _onOnline(): void {
+  _lastPullAt = 0; // what was read before going offline is out of date: never throttled
   void livePullNow('reconnect');
 }
 

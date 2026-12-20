@@ -29,6 +29,8 @@ import { COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.j
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
+import { ownedByAnother } from './util/dataReset.js';
+import { clearUnsent, markUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret
 // VITE_FIREBASE_RTDB_URL). The prior hardcoded PROD RTDB fallback was REMOVED:
@@ -88,6 +90,13 @@ export function getUserPath() {
   const auth = getAuthState();
   if (auth?.uid) return `users/${auth.uid}`;
   return null;
+}
+
+/** The account's path, or null while this device still holds another account's data (a switch
+ *  whose wipe has not run yet): nothing is read into that data and none of it is sent. */
+function _syncPath() {
+  const auth = getAuthState();
+  return auth?.uid && !ownedByAnother(auth.uid) ? getUserPath() : null;
 }
 
 // §25-M2 audit fix — forward-compat schema version stamped on the user-doc
@@ -465,7 +474,7 @@ export async function buildAuthUrl(fullPath) {
  *   can tell a failed read from a node that does not exist (null)
  */
 export async function fbGetUserChild(relPath, failed = null) {
-  const userPath = getUserPath();
+  const userPath = _syncPath();
   if (!userPath) return failed;
   return fbGet(`${userPath}/${relPath}`, failed);
 }
@@ -473,7 +482,7 @@ export async function fbGetUserChild(relPath, failed = null) {
 /** @param {string} relPath @param {Record<string, unknown>} data */
 export async function fbPatchUserChild(relPath, data) {
   if (window._suppressFirebaseSync) return false;
-  const userPath = getUserPath();
+  const userPath = _syncPath();
   if (!userPath) return false;
   return fbPatch(`${userPath}/${relPath}`, data);
 }
@@ -520,6 +529,7 @@ export async function clearFirebaseKeys(keys) {
 // write or a cold start, and resuming the app only PULLS. Writes bump a version; a
 // successful push records the version it carried; liveSync flushes what is pending.
 let _dirtyVersion = 0;
+const FLAT_NODE = 'flat';
 let _pushedVersion = 0;
 
 // The account whose document was read since it opened here. A push replaces whole keys, so it
@@ -527,12 +537,19 @@ let _pushedVersion = 0;
 // whole log in the cloud (sync-review 12-20). What waits stays pending.
 /** @type {string | null} */
 let _readPath = null;
+// That read is out of date (a later one failed, or the device went offline): another device may
+// have written since, so a push reads again first (review 12-20).
+let _readStale = false;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('andura:signedout', () => { _readPath = null; });
+  window.addEventListener('offline', () => { _readStale = true; });
 }
 
+/** The user wiped the data: the cloud copy is not news to merge back before the next push. */
+export function forgetStaleRead() { _readStale = false; }
+
 /** True when a local write has not reached the cloud yet. */
-export function hasPendingPush() { return _dirtyVersion > _pushedVersion; }
+export function hasPendingPush() { return _dirtyVersion > _pushedVersion || unsentNodes(getUserPath()).includes(FLAT_NODE); }
 
 /** Push again when a local write has not reached the cloud yet. */
 export async function flushPendingPush() {
@@ -553,12 +570,14 @@ export async function syncToFirebase() {
     return false;
   }
   try {
-    const userPath = getUserPath();
+    const userPath = _syncPath();
     if (!userPath) {
       logger.debug('[Firebase] syncToFirebase: no auth + no fallback, skipping');
       return false;
     }
     if (_readPath !== userPath) return false;
+    if (_readStale) await syncFromFirebase();
+    if (_readStale || _syncPath() !== userPath) return false;
     /** @type {Record<string, unknown>} */
     const payload = {};
     SYNC_KEYS.forEach(k => {
@@ -593,12 +612,22 @@ export async function syncToFirebase() {
     const carried = _dirtyVersion;
     const ok = await fbPatch(userPath, payload);
     if (ok && carried > _pushedVersion) _pushedVersion = carried;
+    if (ok && carried === _dirtyVersion) clearUnsent(userPath, FLAT_NODE, true);
     if (ok && Object.keys(mirrored).length > 0) _origSet(LWW_SENT_KEY, { ..._lwwSent(), ...mirrored });
     return ok;
   } catch (e) { logger.warn('Firebase sync failed:', e); return false; }
 }
 
 const _FB_READ_FAILED = Symbol('fb_read_failed');
+
+// Lists the app reads as arrays. RTDB returns one with gaps as {"0":…,"9":…} or with nulls;
+// restored as it came on an empty phone, the log refused every later workout (review 12-20).
+const LIST_KEYS = ['logs', 'pr-records', 'coach-decisions', 'phase-log'];
+/** @param {string} k @param {any} v */
+function _asList(k, v) {
+  if (!LIST_KEYS.includes(k) || v === null || typeof v !== 'object') return v;
+  return (Array.isArray(v) ? v : Object.values(v)).filter((e) => e !== null && typeof e === 'object');
+}
 
 /**
  * Mobile-resilient fallback when whole-tree `GET /users/<uid>.json` times out or
@@ -652,7 +681,7 @@ export async function syncFromFirebase() {
     return false;
   }
   try {
-    const userPath = getUserPath();
+    const userPath = _syncPath();
     if (!userPath) {
       logger.debug('[Firebase] syncFromFirebase: no auth + no fallback, skipping');
       return false;
@@ -663,9 +692,8 @@ export async function syncFromFirebase() {
     }
     // Signed out / switched while the GET was in flight → not this account's data.
     if (getUserPath() !== userPath) return false;
-    if (remote === _FB_READ_FAILED) return false;
-    _readPath = userPath;
-    if (!remote) return false;
+    if (remote === _FB_READ_FAILED) { _readStale = true; return false; }
+    if (!remote) { _readPath = userPath; _readStale = false; return false; }
 
     // Defensive: a well-formed user-doc is a plain object keyed by SYNC_KEYS +
     // metadata. A corrupted/hostile remote scalar or array must NOT reach the
@@ -693,6 +721,13 @@ export async function syncFromFirebase() {
     let owes = false;
     _lwwPulling = true;
     try { suppressInvalidations(() => {
+      // Repair a damaged list on this device first: compared as it is, it looks different from
+      // the cloud on every pull and is sent again each time.
+      LIST_KEYS.forEach((k) => {
+        const raw = DB.get(k);
+        const list = _asList(k, raw);
+        if (list !== raw && (!Array.isArray(raw) || list.length !== raw.length)) DB.set(k, list);
+      });
       SYNC_KEYS.forEach(k => {
         // Read from the sanitized remote node name (matches the push side), but
         // keep writing to the original localStorage key `k`.
@@ -728,7 +763,7 @@ export async function syncFromFirebase() {
         // safe). Decode back to the exact {name -> value} object BEFORE the merge
         // so DP reads its per-exercise factor by the original name. Tolerant of the
         // legacy plain-object shape (decode returns non-arrays untouched).
-        let remoteVal = _fromCloud(k, remote[rk]);
+        let remoteVal = _asList(k, _fromCloud(k, remote[rk]));
         const local = DB.get(k);
         if (local == null) { DB.set(k, remoteVal); return; }
         // A sparse array comes back from RTDB as {"0":…,"7":…}: merged as an object it
@@ -774,6 +809,8 @@ export async function syncFromFirebase() {
         }
       });
     }); } finally { _lwwPulling = false; }
+    _readPath = userPath;
+    _readStale = false;
     if (lwwOn) _origSet(LWW_TS_KEY, stamps);
     if (lwwOn) {
       // A mirror at or past this device's stamp: the cloud holds that write, nothing to re-send.
@@ -888,6 +925,7 @@ DB.set = function(key, val) {
 
 function _schedulePush() {
   _dirtyVersion++;
+  markUnsent(getUserPath(), FLAT_NODE);
   if (_syncTimer) clearTimeout(_syncTimer);
   // Already sent meanwhile (a pull flushed it)? Then nothing is left to send.
   _syncTimer = setTimeout(flushPendingPush, 3000);
