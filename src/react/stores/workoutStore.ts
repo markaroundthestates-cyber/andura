@@ -105,6 +105,7 @@ import {
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
 import type { ExerciseHistoryEntry } from './workoutStore.types';
 
 // dp_keep_swapped_sets_v1 (Codex audit 12-15, session #2) — sets already logged on a
@@ -133,7 +134,7 @@ function moveKeptSlot(s: WorkoutState, fromIdx: number, toIdx: number): WorkoutS
   const list = kept.list.slice();
   const [moved] = list.splice(fromIdx, 1);
   list.splice(toIdx, 0, moved!);
-  return { sessionStart: kept.sessionStart, list };
+  return { ...kept, list };
 }
 
 // APP-LIFECYCLE-01 — max age of a persisted in-progress live session before it
@@ -427,7 +428,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             !Number.isFinite(edit.reps) || !Number.isInteger(edit.reps) || edit.reps <= 0
           ) return {};
           const newSets = sets!.map((h, i) => (i === setIdx ? { ...h, kg: edit.kg, reps: edit.reps } : h));
-          return { history: { ...s.history, [exIdx]: newSets } };
+          // The set that raised the record banner was wrong: the banner goes with it.
+          const pr = s.prData;
+          const raisedBanner = s.prHit && pr?.exercise === target.exerciseName && pr?.kg === target.kg
+            && (edit.kg !== target.kg || edit.reps !== target.reps);
+          return { history: { ...s.history, [exIdx]: newSets }, ...(raisedBanner ? { prHit: false, prData: null } : {}) };
         }),
 
       // EDIT-LOG — correct a mis-logged set in a FINISHED session: summary
@@ -450,7 +455,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             try {
               const logs = (DB.get('logs') as LogEntry[] | null) ?? [];
               const newLogs = applySetEditToLogs(logs, setTs as number, edit);
-              if (newLogs) DB.set('logs', newLogs.map((r) => (r.ts === setTs ? { ...r, editedAt } : r)));
+              if (newLogs) {
+                DB.set('logs', newLogs.map((r) => (r.ts === setTs ? { ...r, editedAt } : r)));
+                // The record a typo set goes with it; a set corrected upwards counts at once.
+                refreshPRRecordsFromLogs();
+              }
             } catch { /* logs write must never block the summary fix */ }
           }
           return {
@@ -589,8 +598,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           };
         }),
 
-      setSessionExercises: (sessionStart, list) =>
-        set({ sessionExercises: { sessionStart, list: [...list] } }),
+      setSessionExercises: (sessionStart, list, load) =>
+        set({ sessionExercises: { sessionStart, list: [...list], ...(load ? { load } : {}) } }),
 
       // Founder 2026-11-02 ("cumsa sa am optiunea sa ma duc inapoi la exercitiu" —
       // his busy Machine Shoulder Press was deferred to the end, the machine freed

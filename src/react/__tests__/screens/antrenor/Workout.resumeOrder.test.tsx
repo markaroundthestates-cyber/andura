@@ -62,6 +62,16 @@ describe('a mid-session re-mount keeps the list the session runs', () => {
     expect(screen.getByTestId('wv2-exname')).toHaveTextContent(EX.kickback.name);
   });
 
+  it('lower back pain reported mid-session: the deadlift still waiting is gone on the way back', async () => {
+    const rdl = { id: 'rdl-1', name: 'Indreptari romanesti', engineName: 'Romanian Deadlift', sets: 3, targetReps: 8, targetKg: 80, restSec: 120 };
+    midSession({ sessionStart: START, list: [EX.kickback, rdl, EX.lateral] });
+    localStorage.setItem('pain-cdl', JSON.stringify([{ type: 'pain', region: 'lombar', intensity: 3, ts: Date.now() }]));
+    await mountWorkout();
+    await waitFor(() => expect(useWorkoutStore.getState().sessionExercises!.list[1]!.engineName).not.toBe('Romanian Deadlift'));
+    const list = useWorkoutStore.getState().sessionExercises!.list;
+    expect([list[0], list[2]]).toEqual([EX.kickback, EX.lateral]);
+  });
+
   it('a list kept from ANOTHER session is ignored (the plan wins)', async () => {
     midSession({ sessionStart: START - 86400000, list: [EX.kickback, EX.overhead, EX.lateral] });
     await mountWorkout();

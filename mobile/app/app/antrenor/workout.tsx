@@ -47,6 +47,7 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
@@ -148,16 +149,17 @@ function WorkoutScreen(): React.JSX.Element {
     setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
   }, []);
 
-  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(() => {
-    const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-    return kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-      ? kept.list
-      : null;
-  });
+  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(keptSessionList);
   const [workoutTitle, setWorkoutTitle] = useState<string>('');
-  const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>('normal');
-  const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(null);
-  const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(null);
+  // The load this session already ran under, kept with its list: the plan takes a moment
+  // to compose, and until then a resumed deload showed (and logged) the full weights.
+  const [keptLoad] = useState(() => {
+    const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
+    return kept && kept.sessionStart === liveStart ? kept.load : undefined;
+  });
+  const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>(keptLoad?.intensityMod ?? 'normal');
+  const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(keptLoad?.energyAdjustment ?? null);
+  const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(keptLoad?.deloadPctDecrement ?? null);
   const [warmupSets, setWarmupSets] = useState<ReadonlyArray<WarmupStep>>([]);
   const [warmupResolved, setWarmupResolved] = useState<boolean>(() =>
     isWarmupResolved(useWorkoutStore.getState().sessionStart),
@@ -173,12 +175,7 @@ function WorkoutScreen(): React.JSX.Element {
     let cancelled = false;
     getTodayWorkout(currentSessionPlanOptions()).then((planned) => {
       if (!cancelled) {
-        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-        setExercises(
-          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-            ? kept.list
-            : planned?.exercises ?? [],
-        );
+        setExercises(keptSessionList() ?? planned?.exercises ?? []);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         const rawTitle = planned?.workoutTitle;
         setWorkoutTitle(
@@ -201,9 +198,13 @@ function WorkoutScreen(): React.JSX.Element {
   useEffect(() => {
     const start = useWorkoutStore.getState().sessionStart;
     if (exercises !== null && exercises.length > 0 && start !== null) {
-      useWorkoutStore.getState().setSessionExercises(start, exercises);
+      useWorkoutStore.getState().setSessionExercises(start, exercises, {
+        intensityMod: engineIntensityMod,
+        energyAdjustment: energyAdjustment ?? null,
+        deloadPctDecrement,
+      });
     }
-  }, [exercises, sessionStart]);
+  }, [exercises, sessionStart, engineIntensityMod, energyAdjustment, deloadPctDecrement]);
 
   useEffect(() => {
     setWarmupResolved(isWarmupResolved(sessionStart));

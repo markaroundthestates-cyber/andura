@@ -28,6 +28,7 @@ import { logger } from './util/logger.js';
 import { COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.js';
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
+import { recordContradictedBy } from './engine/prEngine.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret
 // VITE_FIREBASE_RTDB_URL). The prior hardcoded PROD RTDB fallback was REMOVED:
@@ -303,12 +304,15 @@ function _lwwStamps() {
 // Epley e1RM (kg*(1+reps/30)); tie → newer ts. The cross-device array merge dedups
 // by `ts`, so two devices that each set a PR for the same exercise (distinct ts)
 // both survive — this restores the store's one-per-exercise curation invariant.
+// A record whose set was corrected since (the log row says another load) is dropped first,
+// or the other device's stale copy wins the max and comes back for good.
 function dedupPrRecordsByEx(records) {
   if (!Array.isArray(records)) return records;
+  const contradicted = recordContradictedBy(DB.get('logs') ?? []);
   const byEx = new Map();
   const e1rm = (kg, reps) => (kg > 0 && reps > 0 ? kg * (1 + reps / 30) : 0);
   for (const r of records) {
-    if (!r || typeof r.ex !== 'string' || r.ex.length === 0) continue;
+    if (!r || typeof r.ex !== 'string' || r.ex.length === 0 || contradicted(r)) continue;
     const prev = byEx.get(r.ex);
     if (!prev) { byEx.set(r.ex, r); continue; }
     const a = e1rm(r.kg, r.reps);

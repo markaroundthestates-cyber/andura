@@ -4,7 +4,7 @@
 // store (workoutStore.ts) re-exports every symbol here so external importers
 // resolve unchanged.
 
-import type { PlannedExercise } from '../lib/engineWrappers.types';
+import type { PlannedExercise, PlannedWorkoutOutput } from '../lib/engineWrappers.types';
 
 export type WorkoutPhase = 'logging' | 'rating' | 'rest' | 'transition' | 'idle';
 
@@ -411,7 +411,14 @@ export interface WorkoutState {
    * one exercise while the sets land on another's slot (2026-12-15: Kickback set 1,
    * then "Overhead set 2" on the same slot). null = no session.
    */
-  sessionExercises: { sessionStart: number; list: readonly PlannedExercise[] } | null;
+  sessionExercises: { sessionStart: number; list: readonly PlannedExercise[]; load?: SessionLoadState } | null;
+}
+
+/** How hard today's plan runs (deload / energy scale): a re-mount shows the eased kg from the first frame. */
+export interface SessionLoadState {
+  intensityMod: PlannedWorkoutOutput['intensityMod'];
+  energyAdjustment: PlannedWorkoutOutput['energyAdjustment'] | null;
+  deloadPctDecrement: number | null;
 }
 
 // ── §44-C1 Discriminated Union — WorkoutMode FSM tag ────────────────────────
@@ -644,7 +651,7 @@ export interface WorkoutActions {
   /** Bring a later slot FORWARD to `toIdx` (reverse of deferExercise; clears its deferred marker). */
   bringExerciseForward: (fromIdx: number, toIdx: number) => void;
   /** Remember the session's exercise list as the screen runs it (see sessionExercises). */
-  setSessionExercises: (sessionStart: number, list: readonly PlannedExercise[]) => void;
+  setSessionExercises: (sessionStart: number, list: readonly PlannedExercise[], load?: SessionLoadState) => void;
 
   /**
    * Resets ACTIVE-session runtime state only — NOT cumulative history.

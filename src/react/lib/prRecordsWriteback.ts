@@ -15,7 +15,7 @@
 //   - src/react/lib/prHistoryAggregate.ts#getPRHistoryAll (downstream consumer)
 //   - src/react/lib/engineWrappers.ts#buildSilentMmiContext (MMI input)
 
-import { detectPR } from '../../engine/prEngine.js';
+import { detectPR, recordContradictedBy } from '../../engine/prEngine.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { loneTopSet } from '../../engine/dp/baseLookback.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -201,8 +201,10 @@ export function refreshPRRecordsFromLogs(
     // (merge=false) skips this seed → a full rebuild that can drop a deleted PR.
     if (merge || keep) {
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
+      // A set corrected from Istoric does not keep the record its typo set.
+      const contradicted = recordContradictedBy(logs);
       for (const r of prior) {
-        if (!r || typeof r.ex !== 'string' || !r.kg) continue;
+        if (!r || typeof r.ex !== 'string' || !r.kg || contradicted(r)) continue;
         if (!merge && !keep?.(r)) continue;
         if (lone.get(r.ex)?.ts === r.ts) continue;
         prMap[r.ex] = r;

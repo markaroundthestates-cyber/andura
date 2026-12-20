@@ -551,6 +551,18 @@ describe('sync invariant — deleting a PR session keeps the remaining record (C
 
     expect(DB.get('pr-records')).toEqual([pr90]);
   });
+
+  it('a set corrected on the phone takes the false record off the PC that still holds it', async () => {
+    DB.set('logs', [...s2, ...s1]);
+    DB.set('pr-records', [pr100]);
+    const fixed = s2.map((r) => (r.ts === pr100.ts ? { ...r, w: 80, kg: 80, editedAt: S2 } : r));
+    const pr95 = { ...pr100, kg: 95, ts: S2 - 9e5, score: 475 };
+    remote({ logs: [...fixed, ...s1], 'pr-records': [pr95], _ts: Date.now() });
+
+    await syncFromFirebase();
+
+    expect(DB.get('pr-records')).toEqual([pr95]);
+  });
 });
 
 describe('sync invariant — a corrected set wins over the older copy (Codex audit 12-15)', () => {

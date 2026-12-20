@@ -501,6 +501,19 @@ export function dedupQueueAfterSwap(
   return next ?? exercises;
 }
 
+/** A lift the user refuses (onboarding) or that loads a place he reported pain in. */
+export function isContraindicated(name: string): boolean {
+  const excl = swapExclusions();
+  if (!excl) return false;
+  const token = movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '';
+  return isExcludedMovement(name, token, excl);
+}
+
+/** True when this user can do the lift (not refused, not pain-contraindicated, not on his "Nu pot face asta" list). */
+export function canDoExercise(name: string): boolean {
+  return !isEquipmentMissingExercise(name) && !isContraindicated(name);
+}
+
 /**
  * Recompute a planned exercise LIST with a set of coarse equipment types marked
  * temporarily unavailable (EquipmentSwap "busy" preview). Each exercise that can
@@ -534,7 +547,15 @@ export function recomposeWithBusyTypes(
     };
     if (res.isAlternative === false) return ex; // performable as-is OR no metadata
     if (res.noAlt) return ex; // honest: keep original, UI notes no alternative
-    const altName = res.exercise ?? (Array.isArray(res.exercises) ? res.exercises[0] : undefined);
+    let altName = res.exercise ?? (Array.isArray(res.exercises) ? res.exercises[0] : undefined);
+    // The cascade knows machines, not the user: a refused / painful / missing lift is
+    // never the answer to a busy machine (the same filter as the swap sheet).
+    if (typeof altName === 'string' && !canDoExercise(altName)) {
+      const taken = exercises.map((e) => e.engineName ?? e.name);
+      altName = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows
+        .find((r) => canDoExercise(r.engineName)
+          && (available as string[]).includes(String(getExerciseMetadata(r.engineName)?.equipment_type)))?.engineName;
+    }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
     const originalName = toExerciseDisplay(engineName).name;
     return buildSwappedExercise(altName, idx, `${originalName} ocupat`, ex.sets);

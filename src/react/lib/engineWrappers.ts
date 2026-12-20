@@ -1238,7 +1238,11 @@ export function getReturnAfterMissSignal(now: number = Date.now()): CoachReturnS
       if (days[idx] !== 'training') continue;
       if (!loggedKeysThisWeek.has(dayKeyFor(idx))) missedDays++;
     }
-    if (missedDays === 0) return null;
+    // A workout done on a rest day this week made one of them up: it was moved, not skipped.
+    for (let idx = 0; idx <= todayIdx; idx++) {
+      if (days[idx] === 'rest' && loggedKeysThisWeek.has(dayKeyFor(idx))) missedDays--;
+    }
+    if (missedDays <= 0) return null;
     return { missedDays };
   } catch (e) {
     logger.warn('[engineWrappers] getReturnAfterMissSignal failed:', e);

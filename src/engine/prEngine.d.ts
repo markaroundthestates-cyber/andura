@@ -24,3 +24,7 @@ export function detectPR(
   set: { w: number; reps: number },
   history: PRHistoryEntry[]
 ): PRDetection | null;
+
+export function recordContradictedBy(
+  logs: ReadonlyArray<{ ex?: string; ts?: number; w?: number; reps?: number | string }>
+): (record: { ex: string; ts: number; kg: number; reps: number }) => boolean;
