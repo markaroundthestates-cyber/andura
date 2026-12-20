@@ -9,7 +9,7 @@
 // ember-tinted translucent fill (RN has no color-mix); glow via shadow.
 
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Target, Trophy } from 'lucide-react-native';
 import { ConfettiBurst } from '../ConfettiBurst';
@@ -17,9 +17,14 @@ import { useReducedMotion } from '../../lib/useReducedMotion';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { useSkin } from '../../lib/skins/skinStore';
-import { SkinScene } from '../skins/SkinScene';
+import { SkinScene, useClipPack } from '../skins/SkinScene';
+import { SkinClip } from '../skins/SkinClip';
+import { SCENE_H, SCENE_W } from '../../lib/skins/types';
 import { haptic } from '../../lib/motion';
 import { t } from '../../../src/i18n/index.js';
+
+/** Clips stay calm and dark from here down (scene units): the text goes there. */
+const CLIP_TEXT_Y = 1488;
 
 interface PrFlashProps {
   exercise: string;
@@ -42,6 +47,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
   // are in (or if they miss the deadline) this is the usual flash in the skin's colours.
   const skin = useSkin();
   const scene = skin && !isCalibration ? skin : null;
+  const clip = useClipPack();
   const [sceneOn, setSceneOn] = useState(false);
   // Confetti is 56 animated views: building them while the pictures arrive held the JS
   // thread past the deadline on a Galaxy A13, so they wait for a scene that will not come.
@@ -49,9 +55,15 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
   const tone = isCalibration ? colors.accent.volt : colors.accent.ember;
   useEffect(() => {
     haptic(isCalibration ? 18 : 40);
+  }, [isCalibration]);
+  // A clip counts from its first frame, so a slow start does not cut its end.
+  const clipOn = sceneOn && clip !== null;
+  const { width, height } = useWindowDimensions();
+  const textTop = clipOn ? CLIP_TEXT_Y * Math.max(width / SCENE_W, height / SCENE_H) : '62%';
+  useEffect(() => {
     const tid = setTimeout(onClose, durationMs);
     return () => clearTimeout(tid);
-  }, [onClose, durationMs, isCalibration]);
+  }, [onClose, durationMs, clipOn]);
 
   return (
     <Pressable
@@ -72,14 +84,15 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         backgroundColor: withAlpha(colors.paper, 0.94),
       }}
     >
-      {scene && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} onGone={() => setSceneGone(true)} />}
+      {scene && clip && !sceneGone && <SkinClip pack={clip} deadlineMs={1200} onShown={() => setSceneOn(true)} onGone={() => { setSceneOn(false); setSceneGone(true); }} />}
+      {scene && !clip && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} onGone={() => setSceneGone(true)} />}
       {!isCalibration && (!scene || sceneGone) && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
           <ConfettiBurst count={56} />
         </View>
       )}
       {/* Over a scene the text does not zoom in from nothing: it is simply there. */}
-      <Animated.View testID="pr-flash-text" entering={scene ? undefined : reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: '62%', left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
+      <Animated.View testID="pr-flash-text" entering={scene ? undefined : reduced ? FadeIn.duration(200) : ZoomIn.duration(420)} style={sceneOn ? { position: 'absolute', top: textTop, left: 24, right: 24, alignItems: 'center' } : { alignItems: 'center' }}>
         {!sceneOn && <View
           style={{
             width: 96,

@@ -123,6 +123,14 @@ function Floating({ img, scale, lift, onLoad, onError }: Omit<LayerProps, 'track
   );
 }
 
+/** The pack's record scene plays as a clip here: not in Lite, not with reduced motion. */
+export function useClipPack(): SkinPack | null {
+  const pack = useSkin();
+  const lite = useSkinStore((s) => s.mode) === 'lite';
+  const reduced = useReducedMotion();
+  return pack?.pr.video && !lite && !reduced ? pack : null;
+}
+
 /** Empty room at the top of a screen, so the character's face is not behind the first card. */
 export function SkinWindow({ height }: { height: number }): React.JSX.Element | null {
   return useSkin() ? <View style={{ height }} /> : null;
@@ -243,7 +251,8 @@ export function SkinWarm({ slot }: { slot: SkinSlot }): React.JSX.Element | null
   const pack = useSkin();
   const lite = useSkinStore((s) => s.mode) === 'lite';
   const { width, height } = useWindowDimensions();
-  if (!pack || broken.has(`${pack.id}:${slot}`)) return null;
+  const clip = useClipPack();
+  if (!pack || broken.has(`${pack.id}:${slot}`) || (slot === 'pr' && clip)) return null;
   const scale = Math.max(width / SCENE_W, height / SCENE_H);
   return (
     <View testID={`skin-warm-${slot}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { opacity: 0, overflow: 'hidden' }]}>

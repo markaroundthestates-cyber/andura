@@ -45,7 +45,8 @@ export interface SkinPack {
   layers: Record<SkinSlot | 'avatar' | 'emblem', readonly string[]>;
   /** Effects around the character, left out in Lite. */
   decor: readonly string[];
-  pr: { title: string; tracks: readonly SkinTrack[] };
+  /** `video`: the record scene as a clip; the layers then serve Lite and reduced motion. */
+  pr: { title: string; tracks: readonly SkinTrack[]; video?: number };
 }
 
 export const SCENE_W = 1080;

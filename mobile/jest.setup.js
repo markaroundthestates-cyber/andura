@@ -9,3 +9,9 @@
 // resolves to false under the RN jest mock, so no extra stub is needed here.
 
 import '@testing-library/react-native';
+
+// Native player: absent under jest.
+jest.mock('expo-video', () => ({
+  VideoView: 'VideoView',
+  useVideoPlayer: () => ({ playing: false, addListener: () => ({ remove: () => {} }) }),
+}));

@@ -20,6 +20,24 @@ jest.mock('../../lib/skins/packs', () => {
   return { PACKS: { alpha: pack('alpha'), beta: pack('beta') } };
 });
 
+const mockPlayer = { listeners: {} as Record<string, (e: unknown) => void>, playing: false, play: jest.fn() } as Record<string, unknown> & { listeners: Record<string, (e: unknown) => void> };
+jest.mock('expo-video', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return {
+    VideoView: View,
+    useVideoPlayer: (_src: unknown, setup: (p: unknown) => void) => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('react').useState(() => setup(mockPlayer));
+      mockPlayer.addListener = (name: string, fn: (e: unknown) => void) => {
+        mockPlayer.listeners[name] = fn;
+        return { remove: jest.fn() };
+      };
+      return mockPlayer;
+    },
+  };
+});
+
 let mockReduced = false;
 jest.mock('../../lib/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
 
@@ -185,5 +203,57 @@ describe('skins', () => {
         expect({ k, bg, ok: contrast(c[k], bg) >= 4.5 }).toEqual({ k, bg, ok: true });
       }
     }
+  });
+});
+
+describe('a pack with a record clip', () => {
+  const pr = (): { video?: number } => (PACKS.alpha as unknown as { pr: { video?: number } }).pr;
+  const flash = (onClose = jest.fn()): jest.Mock => {
+    render(<PrFlash exercise="Bench" deltaKg={2.5} onClose={onClose} />);
+    return onClose;
+  };
+  beforeEach(() => {
+    pr().video = 7;
+    act(() => useSkinStore.getState().pick('alpha'));
+  });
+  afterEach(() => {
+    delete pr().video;
+    mockReduced = false;
+  });
+
+  it('plays silently beside music, and closes a full time after it starts', () => {
+    jest.useFakeTimers();
+    const onClose = flash();
+    expect(screen.getByTestId('skin-clip', hidden)).toBeTruthy();
+    expect(screen.queryByTestId('skin-scene-pr', hidden)).toBeNull();
+    expect(mockPlayer).toMatchObject({ muted: true, loop: false, audioMixingMode: 'mixWithOthers' });
+    act(() => { jest.advanceTimersByTime(800); });
+    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+    act(() => { jest.advanceTimersByTime(2500); });
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { jest.advanceTimersByTime(200); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('too late or broken: the usual flash, still closing on time', () => {
+    jest.useFakeTimers();
+    const onClose = flash();
+    act(() => { jest.advanceTimersByTime(1300); });
+    expect(screen.queryByTestId('skin-clip', hidden)).toBeNull();
+    expect(screen.getByTestId('pr-flash-detail')).toBeTruthy();
+    act(() => { jest.advanceTimersByTime(1400); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Lite and reduced motion keep the still scene', () => {
+    act(() => useSkinStore.setState({ mode: 'lite' }));
+    flash();
+    expect(screen.queryByTestId('skin-clip', hidden)).toBeNull();
+    expect(screen.getByTestId('skin-scene-pr', hidden)).toBeTruthy();
+    screen.unmount();
+    act(() => useSkinStore.setState({ mode: 'full' }));
+    mockReduced = true;
+    flash();
+    expect(screen.queryByTestId('skin-clip', hidden)).toBeNull();
   });
 });
