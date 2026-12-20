@@ -8,7 +8,7 @@
 
 import type { JSX } from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const plan = (name: string, sessionType: string) => ({
@@ -37,6 +37,7 @@ vi.mock('../../../lib/engineWrappers', async () => {
 
 import { WorkoutPreview } from '../../../routes/screens/antrenor/WorkoutPreview';
 import { Workout } from '../../../routes/screens/antrenor/Workout';
+import { getTodayWorkout } from '../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 
 function Flow({ state }: { state: Record<string, unknown> }): JSX.Element {
@@ -65,7 +66,47 @@ beforeEach(() => {
   });
 });
 
+/** The kg the preview lists, then the kg the started workout asks for. */
+async function previewThenWorkoutKg(state: Record<string, unknown>): Promise<[string, string]> {
+  render(<Flow state={state} />);
+  const list = await waitFor(() => screen.getByTestId('preview-exercise-list'));
+  const shown = (list.textContent ?? '').match(/([\d.]+) kg/)?.[1] ?? '';
+  fireEvent.click(screen.getByTestId('preview-start-cta'));
+  await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent(/\d/));
+  await waitFor(() => expect(screen.getByTestId('wv2-exname')).toHaveTextContent('Machine Shoulder Press'));
+  await act(async () => {});
+  return [shown, (screen.getByTestId('setlog-tinta-kg').textContent ?? '').match(/([\d.]+) kg/)?.[1] ?? ''];
+}
+
 describe('preview → workout contract', () => {
+  it.each([
+    ['Mai usor azi', { overrideKind: 'easier', intensityMod: 'minus' }],
+    ['Mai greu azi', { overrideKind: 'harder', intensityMod: 'plus' }],
+    ['energie Excelent', { intensityMod: 'plus' }],
+    ['energie Obosit', { intensityMod: 'minus' }],
+  ] as const)('%s: the preview lists the kg the session asks for', async (_name, state) => {
+    const [shown, asked] = await previewThenWorkoutKg(state);
+    expect(shown).toBe(asked);
+  });
+
+  it('deload week: the preview lists the lighter kg, in straight sets, for the engine duration', async () => {
+    const base = plan('Machine Shoulder Press', 'UPPER');
+    const deload = {
+      ...base,
+      intensityMod: 'minus' as const,
+      deloadPctDecrement: 12.5,
+      exercises: [{ ...base.exercises[0], targetKg: 60, openKg: 40, openReps: 10 }],
+    } as unknown as Awaited<ReturnType<typeof getTodayWorkout>>;
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(deload).mockResolvedValueOnce(deload);
+    render(<Flow state={{}} />);
+    const list = await waitFor(() => screen.getByTestId('preview-exercise-list'));
+    expect(list.textContent).not.toMatch(/60 kg/);
+    expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/);
+    const shown = (list.textContent ?? '').match(/([\d.]+) kg/)?.[1];
+    fireEvent.click(screen.getByTestId('preview-start-cta'));
+    await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent(`${shown} kg`));
+  });
+
   it('"Alta grupa" → Picioare: the workout runs the legs plan the preview showed', async () => {
     await startFromPreview({ overrideKind: 'different-muscle', differentMuscleCluster: 'legs' });
     expect(screen.getByTestId('wv2-exname')).toHaveTextContent('Leg Press');

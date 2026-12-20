@@ -46,6 +46,8 @@ export function LogoutConfirm(): JSX.Element {
   const navigate = useNavigate();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  // "Incearca fara cont": nothing is in the cloud, so the wipe below loses everything.
+  const [hasAccount] = useState(() => getUserPath() !== null);
   const [saving, setSaving] = useState(false);
   const [unsynced, setUnsynced] = useState(false);
   // Cancel / back while "saving": the user stays signed in when the save resolves
@@ -113,10 +115,10 @@ export function LogoutConfirm(): JSX.Element {
           </div>
           <h2 className="font-display text-2xl font-semibold text-ink mb-3">{t('confirm.logout.heading')}</h2>
           <p className="text-sm text-ink2 leading-relaxed mb-2">
-            {t('confirm.logout.body1')}
+            {t(hasAccount ? 'confirm.logout.body1' : 'confirm.logout.noAccount1')}
           </p>
           <p className="text-sm text-ink2 leading-relaxed mb-2">
-            {t('confirm.logout.body2')}
+            {t(hasAccount ? 'confirm.logout.body2' : 'confirm.logout.noAccount2')}
           </p>
           {unsynced && (
             <p className="text-sm text-danger font-semibold leading-relaxed mb-2" role="alert" data-testid="logout-unsynced">

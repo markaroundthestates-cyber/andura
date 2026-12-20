@@ -14,6 +14,11 @@
 // Unmapped / absent status → null → the caller degrades to the honest fallback
 // ladder (categorical summary, then why.unavailable). Never invents a reason.
 
+import { DP } from '../../engine/dp.js';
+import { t } from '../../i18n/index.js';
+import { scaledTargetKg } from './sessionLoad';
+import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
+
 /**
  * Normalize a raw engine status (e.g. 'EASE BACK', 'STAGNANT +SET') to an i18n
  * key under `why.reason.*`. Returns null for an absent / unknown status so the
@@ -43,7 +48,8 @@ export function whyForStatusMetric(status: string | null | undefined): string | 
 // CATCH UP folds into INCREASE's "climbing toward your real weight" framing;
 // ON TARGET / PEAK / CAP REPS / CAP share the "sweet spot, hold and build" framing
 // (CAP = the over-cap clamp dp.js emits when working load hits its ceiling);
-// TECHNIQUE / SCALE BACK share the "one step back for two forward" framing.
+// STAGNANT +SET / TECHNIQUE keep the weight and aim at more reps (no set is added and no
+// drop set is shown anywhere, so the copy promises neither).
 const WHY_REASON_KEY: Readonly<Record<string, string>> = {
   INCREASE: 'why.reason.increase',
   'CATCH UP': 'why.reason.catchUp',
@@ -55,12 +61,80 @@ const WHY_REASON_KEY: Readonly<Record<string, string>> = {
   PEAK: 'why.reason.onTarget',
   'CAP REPS': 'why.reason.onTarget',
   CAP: 'why.reason.onTarget',
-  'STAGNANT +SET': 'why.reason.stagnantSet',
-  TECHNIQUE: 'why.reason.technique',
+  'STAGNANT +SET': 'why.reason.plateau',
+  TECHNIQUE: 'why.reason.plateau',
   'SCALE BACK': 'why.reason.technique',
+  'RETURN DELOAD': 'why.reason.returnDeload',
 };
 
 /** The set of distinct why.reason.* keys (for the no-jargon ban test). */
 export const WHY_REASON_KEYS: readonly string[] = Array.from(
   new Set(Object.values(WHY_REASON_KEY)),
 );
+
+/** Why today's weight is not the plan's own number (Workout's load scale), if it is not. */
+export type WhyLoad = 'deload' | 'pain' | 'easier' | 'harder';
+
+/** The scale acting on `ex` right now; undefined when its kg is the plan's own. */
+export function whyLoadFor(
+  ex: PlannedExercise,
+  mod: PlannedWorkoutOutput['intensityMod'],
+  session: { pain: boolean; userIntensity?: 'plus' | 'minus' | 'normal' | null | undefined },
+  ctx: Pick<PlannedWorkoutOutput, 'energyAdjustment' | 'deloadPctDecrement'>,
+): WhyLoad | undefined {
+  if (scaledTargetKg(ex, mod, ctx) === ex.targetKg) return undefined;
+  if (session.pain) return 'pain';
+  if (session.userIntensity === 'minus') return 'easier';
+  if (session.userIntensity === 'plus') return 'harder';
+  return mod === 'minus' ? 'deload' : undefined;
+}
+
+/**
+ * The reason line for the exercise as prescribed. One status covers several decisions
+ * (CONSOLIDATE = "not recovered" but also the everyday "same weight, one more rep";
+ * INCREASE raises the weight or only the reps), so the wording is picked from what the
+ * weight really did against the last logged one, and the line never names a move that
+ * did not happen. The engine note is only matched, never printed.
+ */
+export function whyForExercise(
+  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason'> & { engineName?: string },
+  opts: { metric?: boolean; load?: WhyLoad | undefined } = {},
+): string | null {
+  if (opts.load) return `why.load.${opts.load}`;
+  const base = whyForStatus(ex.recReason?.status);
+  if (base === null) return null;
+  const note = ex.recReason?.note ?? '';
+  let leaf = base.replace('why.reason.', '');
+  if (leaf === 'consolidate' && !/^Recuperare incompleta/.test(note)) {
+    leaf = /^Ultima sesiune a fost grea/.test(note) ? 'hardSession' : 'fillReps';
+  }
+  if (leaf === 'maintain' && !/definire/i.test(note)) leaf = 'settle';
+
+  if (opts.metric) {
+    const key = `why.reasonMetric.${leaf}`;
+    return t(key) === key ? 'why.reasonMetric.onTarget' : key;
+  }
+
+  const lastKg = lastLoggedKg(ex.engineName ?? ex.name);
+  if (lastKg !== null) {
+    const d = Math.sign(ex.targetKg - lastKg);
+    if (leaf === 'increase' || leaf === 'catchUp') {
+      if (d === 0) leaf = 'increaseReps';
+      else if (d < 0) leaf = 'today';
+    } else if (leaf === 'easeBack' || leaf === 'technique') {
+      if (d > 0 || (d === 0 && leaf === 'technique')) leaf = 'today';
+    } else if (leaf !== 'init' && leaf !== 'returnDeload' && d !== 0) {
+      leaf = 'today';
+    }
+  }
+  return `why.reason.${leaf}`;
+}
+
+function lastLoggedKg(engineName: string): number | null {
+  try {
+    const state = DP.getState(engineName);
+    return state.logs.length > 0 && Number.isFinite(state.lastW) ? state.lastW : null;
+  } catch {
+    return null;
+  }
+}

@@ -21,7 +21,8 @@ import { isPerHandLoad } from '../../../../src/react/lib/exerciseDisplay';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
-import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
+import { ENGINE_WORKOUT_TITLE_FALLBACK, computePlannedVolumeKg } from '../../../../src/react/lib/scheduleAdapterAggregate';
+import { exercisesUnderLoad, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
 import { recomposeWithBusyTypes } from '../../../../src/react/lib/substitution';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
@@ -42,26 +43,23 @@ interface IntensityBanner {
   msg: string;
 }
 
-function bannerFor(intensityMod: IntensityMod): IntensityBanner {
-  if (intensityMod === 'plus') {
+// What really happens to the weights: an adjusted day lists scaled kg, the energy check
+// alone never moves them (it only counts in the number of sets).
+function bannerFor(load: IntensityMod, adjustedByUser: boolean, energy: IntensityMod): IntensityBanner {
+  if (load === 'plus') {
     return { accent: accent.volt, msg: t('workout.preview.intensityBanner.plus') };
   }
-  if (intensityMod === 'minus') {
-    return { accent: accent.ember, msg: t('workout.preview.intensityBanner.minus') };
+  if (load === 'minus') {
+    const key = adjustedByUser ? 'minus' : 'deload';
+    return { accent: accent.ember, msg: t(`workout.preview.intensityBanner.${key}`) };
+  }
+  if (energy === 'plus') {
+    return { accent: accent.volt, msg: t('workout.preview.intensityBanner.energyHigh') };
+  }
+  if (energy === 'minus') {
+    return { accent: accent.ember, msg: t('workout.preview.intensityBanner.energyLow') };
   }
   return { accent: accent.aqua, msg: t('workout.preview.intensityBanner.normal') };
-}
-
-function durationFor(intensityMod: IntensityMod): number {
-  if (intensityMod === 'minus') return 35;
-  if (intensityMod === 'plus') return 60;
-  return 50;
-}
-
-function volumeFor(intensityMod: IntensityMod): number {
-  if (intensityMod === 'minus') return 10200;
-  if (intensityMod === 'plus') return 14500;
-  return 12450;
 }
 
 function formatVolume(kg: number): string {
@@ -188,28 +186,30 @@ export default function WorkoutPreview(): React.JSX.Element {
 
   const userIntensity: 'minus' | 'plus' | undefined =
     overrideKind === 'easier' ? 'minus' : overrideKind === 'harder' ? 'plus' : undefined;
-  const engineIntensityMod: IntensityMod = userIntensity ?? workout?.intensityMod ?? 'normal';
-  const banner = bannerFor(intensityMod);
-  const baseDuration = workout?.estimatedDuration ?? durationFor('normal');
-  const baseVolume = workout?.volumeKg ?? volumeFor('normal');
-  const duration =
-    engineIntensityMod === 'minus'
-      ? Math.round(baseDuration * 0.7)
-      : engineIntensityMod === 'plus'
-        ? Math.round(baseDuration * 1.2)
-        : baseDuration;
-  const volume =
-    engineIntensityMod === 'minus'
-      ? Math.round(baseVolume * 0.82)
-      : engineIntensityMod === 'plus'
-        ? Math.round(baseVolume * 1.16)
-        : baseVolume;
+  const engineIntensityMod: IntensityMod =
+    painContext ? 'minus' : userIntensity ?? workout?.intensityMod ?? 'normal';
+  const banner = bannerFor(engineIntensityMod, !!painContext || userIntensity !== undefined, intensityMod);
+  // The engine already sized the session (a deload cuts its sets), so the minutes are
+  // its own number, the same one the Coach card shows.
+  const duration = workout?.estimatedDuration ?? 0;
   const coachLine = coachPick('preview', undefined, 0);
 
-  const displayExercises =
+  const listed =
     workout?.exercises && busyCoarseTypes.length > 0
       ? recomposeWithBusyTypes(workout.exercises, busyCoarseTypes)
       : workout?.exercises;
+  // The kg the session will ask for, not the plan before the deload / "Mai usor" scale.
+  const displayExercises =
+    listed && workout ? exercisesUnderLoad(listed, engineIntensityMod, workout) : listed;
+  const warmupSteps = workout
+    ? warmupUnderLoad(workout.warmup?.warmupSets ?? [], listed?.[0], engineIntensityMod, workout)
+    : [];
+  // Tonnage moves with those kg (bodyweight rows do not change under the scale).
+  const volume = Math.round(
+    (workout?.volumeKg ?? 0) +
+      (computePlannedVolumeKg(displayExercises ?? []) ?? 0) -
+      (computePlannedVolumeKg(listed ?? []) ?? 0),
+  );
 
   function handleStart(): void {
     setSessionContext({
@@ -489,7 +489,7 @@ export default function WorkoutPreview(): React.JSX.Element {
                       <Text className="font-mono" style={{ fontSize: 12, color: colors.ink3, marginTop: 2 }}>
                         {item.detail}
                       </Text>
-                      {item.idx === 0 && (workout?.warmup?.warmupSets?.length ?? 0) > 0 && (
+                      {item.idx === 0 && warmupSteps.length > 0 && (
                         <View
                           testID="warmup-ramp"
                           accessibilityLabel={t('workout.preview.warmupRampAriaLabel')}
@@ -500,7 +500,7 @@ export default function WorkoutPreview(): React.JSX.Element {
                             {t('workout.preview.warmupRampLabel')}
                           </Text>
                           <Text className="font-mono" style={{ fontSize: 11, color: colors.ink3 }}>
-                            {workout!.warmup!.warmupSets!
+                            {warmupSteps
                               .map((s) => t('workout.preview.warmupRampStep', { kg: s.kg, reps: s.reps }))
                               .join(' → ')}
                           </Text>

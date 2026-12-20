@@ -94,8 +94,8 @@ describe('ScheduleOverride — render', () => {
 
   it('renders description copy per option', () => {
     renderOverride();
-    expect(screen.getByText(/-20%/)).toBeInTheDocument();
-    expect(screen.getByText(/\+15%/)).toBeInTheDocument();
+    expect(screen.getByText(/Greutati mai mici azi/)).toBeInTheDocument();
+    expect(screen.getByText(/Greutati mai mari azi/)).toBeInTheDocument();
   });
 
   // No dead buttons (Bugatti) — mobility + cardio were REMOVED (no real mobility

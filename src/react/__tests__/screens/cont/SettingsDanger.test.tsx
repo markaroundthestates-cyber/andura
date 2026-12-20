@@ -99,14 +99,16 @@ describe('SettingsDanger — D047 RIP-OUT navigation list', () => {
     expect(/[ăâîșțĂÂÎȘȚ]/.test(container.textContent ?? '')).toBe(false);
   });
 
-  it('U-06 "Sterge contul" copy reflects immediate deletion, NU 30-zile grace (false promise removed)', () => {
+  it('"Sterge contul" copy matches the flow: phone now, account after the 30-day recovery window', () => {
     const { container } = renderScreen();
-    // Grace promise removed — React flow does immediate hard delete.
     expect(screen.queryByTestId('danger-delete-grace')).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/30 zile gratie/);
     // Truthful copy present.
     const del = screen.getByTestId('danger-delete');
-    expect(del.textContent).toMatch(/sterse permanent, imediat/);
+    expect(del.textContent).toMatch(/dupa 30 de zile/);
+    // Sign-out wipes the phone; reset also clears the cloud copy.
+    expect(container.textContent).not.toMatch(/Datele raman pe telefon/);
+    expect(container.textContent).toMatch(/de pe telefon si din cont/);
   });
 
   it('U-07 no internal decision ID leak in user-facing GDPR copy (§B039/D-6 removed)', () => {

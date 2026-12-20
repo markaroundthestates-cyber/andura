@@ -26,11 +26,11 @@ vi.mock('../../../../auth.js', () => ({
 }));
 
 // Sync owed to the cloud: controlled per test (default: nothing owed).
-const sync = vi.hoisted(() => ({ fbPending: false, storePending: false, online: false, gate: null as null | Promise<void> }));
+const sync = vi.hoisted(() => ({ fbPending: false, storePending: false, online: false, account: true, gate: null as null | Promise<void> }));
 vi.mock('../../../../firebase.js', () => ({
   hasPendingPush: () => sync.fbPending,
   flushPendingPush: async () => { if (sync.gate) await sync.gate; if (sync.online) sync.fbPending = false; return sync.online; },
-  getUserPath: () => 'users/u1',
+  getUserPath: () => (sync.account ? 'users/u1' : null),
 }));
 vi.mock('../../../lib/storeSync', () => ({
   hasPendingStorePushes: () => sync.storePending,
@@ -55,7 +55,7 @@ function renderScreen() {
 }
 
 beforeEach(() => {
-  sync.fbPending = false; sync.storePending = false; sync.online = false; sync.gate = null;
+  sync.fbPending = false; sync.storePending = false; sync.online = false; sync.account = true; sync.gate = null;
   localStorage.clear(); __resetI18n(); __setLocale("ro");
   useAppStore.setState({ isSkipAuth: false, isAuthenticated: false });
 });
@@ -64,6 +64,15 @@ describe('LogoutConfirm — D047 drill-down', () => {
   it('renders heading "Iesi din cont"', () => {
     renderScreen();
     expect(screen.getByRole('heading', { name: /Iesi din cont/i, level: 1 })).toBeInTheDocument();
+  });
+
+  it('no account: says the workouts are only on this phone and will be lost', () => {
+    sync.account = false;
+    renderScreen();
+    const text = screen.getByTestId('logout-confirm').textContent ?? '';
+    expect(text).toMatch(/doar pe acest telefon/);
+    expect(text).toMatch(/se sterg definitiv/);
+    expect(text).not.toMatch(/salvate in contul tau/);
   });
 
   it('renders confirm question + honest cloud-vs-local body', () => {

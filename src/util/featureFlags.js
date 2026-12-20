@@ -1319,6 +1319,11 @@ export const FLAGS = Object.freeze({
   // frozen full-path hashOn stays byte-for-byte). KEEP-LOAD intact — sets only.
   dp_readiness_energy_min_v1: { rollout: 1, default: true },
 
+  // Claims audit 12-20: the lowest energy (REST verdict, multiplier 0) got the FULL session,
+  // more sets than the light band. ON → it trains the light session (×0.7). OFF → no-op.
+  // Pinned OFF in fp + calibration-sim.
+  dp_rest_readiness_light_v1: { rollout: 1, default: true },
+
   // #21 strength/bodyweight + cut/bulk aware (RISK MED — shifts the fatigue map for
   // users whose bodyweight is changing, path A; bounded by the existing recovery
   // clamp + slow EMA). relativeStrength(mu, bw) = mu/bw is a one-line derivation from

@@ -645,6 +645,9 @@ export const FLIPPED_FLAGS = Object.freeze([
   // byte. ON behavior (the deeper of the two stressors governs, never their product) is
   // proven on the compose readiness×energy MIN regression test, NOT in this stream.
   'dp_readiness_energy_min_v1',
+  // Claims audit 12-20 — lowest readiness trains the light session, not the full one; OFF
+  // in both arms so the frozen hashes stay. Proven in scheduleAdapterAggregate.readinessVolume.
+  'dp_rest_readiness_light_v1',
   // THE FLIP 2026-06-17 (calf delivery floor) — dp_calf_delivery_floor_v1 defaults ON. It
   // honors the MEV-floored calf budget at DELIVERY on a leg-training cluster (full/lower/legs):
   // >=1 calf slot whenever the floored calf budget>0, a 2nd calf slot when the single-slot weekly

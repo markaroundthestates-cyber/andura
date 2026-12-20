@@ -124,7 +124,7 @@ describe('PostRpe — render', () => {
     // §F-post-rpe-01 — coach quote Lora italic mockup verbatim
     // andura-clasic.html#L1596 (engine-transparent framing).
     renderPostRpe();
-    expect(screen.getByTestId('post-rpe-intro')).toHaveTextContent(/calibrates tomorrow's session/i);
+    expect(screen.getByTestId('post-rpe-intro')).toHaveTextContent(/we climb slower next session/i);
   });
 
   it('renders 3 rating options cu data-rating (EN default labels)', () => {

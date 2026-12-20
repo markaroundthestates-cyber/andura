@@ -34,9 +34,9 @@ describe('ReactivateCard — render', () => {
     expect(screen.getByText(/17 days/)).toBeInTheDocument();
   });
 
-  it('renders Start light + Later buttons (EN default)', () => {
+  it('renders Back to training + Later buttons (EN default)', () => {
     render(<ReactivateCard lastSession={makeLastSession()} onStart={vi.fn()} onDismiss={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Start light' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Back to training' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Later' })).toBeInTheDocument();
   });
 
@@ -47,10 +47,10 @@ describe('ReactivateCard — render', () => {
     expect(icon.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('Start light click calls onStart', () => {
+  it('Back to training click calls onStart', () => {
     const onStart = vi.fn();
     render(<ReactivateCard lastSession={makeLastSession()} onStart={onStart} onDismiss={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start light' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to training' }));
     expect(onStart).toHaveBeenCalled();
   });
 

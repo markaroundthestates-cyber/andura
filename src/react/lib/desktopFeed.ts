@@ -21,6 +21,7 @@
 
 import { FIREBASE_URL, getUserPath } from '../../firebase.js';
 import { getAuthState, getIdToken } from '../../auth.js';
+import { exercisesUnderLoad } from './sessionLoad';
 import { getCurrentLocale } from '../../i18n/index.js';
 import { groupForExerciseBig11 } from '../../engine/muscleRecovery.js';
 import { BIG11_RO_TO_EN_MAP } from '../../engine/periodization/constants.js';
@@ -387,7 +388,7 @@ function coachLines(plan: PlannedWorkoutOutput, lang: string): string[] {
   // dp.js progression notes are Romanian-only engine prose → voiced only when the
   // app language is Romanian (title/coach must be in `lang`).
   if (lang === 'ro') {
-    for (const ex of plan.exercises ?? []) {
+    for (const ex of exercisesUnderLoad(plan.exercises ?? [], plan.intensityMod ?? 'normal', plan)) {
       const note = ex.recReason?.note;
       if (ex.engineName && typeof note === 'string' && note.trim() !== '') lines.push(`${ex.engineName}: ${note.trim()}`);
     }

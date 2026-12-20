@@ -97,3 +97,12 @@ describe('rescheduleRestFromStore', () => {
     expect(scheduleMock).not.toHaveBeenCalled();
   });
 });
+
+it('Settings "Pauza intre seturi" off: nothing is scheduled', async () => {
+  localStorage.setItem('wv2-notif-event-rest-timer', '0');
+  await scheduleRestEndNotification(90);
+  expect(scheduleMock).not.toHaveBeenCalled();
+  localStorage.removeItem('wv2-notif-event-rest-timer');
+  await scheduleRestEndNotification(90);
+  expect(scheduleMock).toHaveBeenCalledTimes(1);
+});

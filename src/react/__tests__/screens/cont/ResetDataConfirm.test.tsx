@@ -48,7 +48,7 @@ describe('ResetDataConfirm — D047 drill-down', () => {
   it('renders confirm question + ireversible warning', () => {
     renderScreen();
     expect(screen.getByRole('heading', { name: /Resetezi toate datele\?/i, level: 2 })).toBeInTheDocument();
-    expect(screen.getByText(/Toate antrenamentele.+masuratorile locale vor fi sterse/i)).toBeInTheDocument();
+    expect(screen.getByText(/Toate antrenamentele.+sterse, de pe telefon si din cont/i)).toBeInTheDocument();
     expect(screen.getByText(/nu poate fi anulata/i)).toBeInTheDocument();
     expect(screen.getByText(/Contul ramane activ/i)).toBeInTheDocument();
   });

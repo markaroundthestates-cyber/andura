@@ -31,6 +31,8 @@ import type { DayKind } from '../../../src/react/stores/scheduleStore';
 import { ExerciseMedia } from '../ExerciseMedia';
 import { Kicker } from '../pulse/Kicker';
 import { accent, dark, radius, surface, withAlpha } from '../../lib/tokens';
+import { exercisesUnderLoad, plannedSet } from '../../../src/react/lib/sessionLoad';
+import { isPerHandLoad } from '../../../src/react/lib/exerciseDisplay';
 import { t } from '../../../src/i18n/index.js';
 
 interface ScheduleDayPreviewSheetProps {
@@ -83,7 +85,10 @@ function exerciseDetail(ex: PlannedExercise): string {
       ? t('workout.preview.exerciseDetailBodyweightAdded', { sets: ex.sets, kg: ex.targetKg, reps })
       : t('workout.preview.exerciseDetailBodyweight', { sets: ex.sets, reps });
   }
-  return t('workout.preview.exerciseDetail', { sets: ex.sets, kg: ex.targetKg, reps });
+  const key = isPerHandLoad(ex.engineName ?? ex.name)
+    ? 'workout.preview.exerciseDetailPerHand'
+    : 'workout.preview.exerciseDetail';
+  return t(key, { sets: ex.sets, kg: ex.targetKg, reps });
 }
 
 // Per-SET label for the expanded detail (same metric gating as the row summary).
@@ -94,9 +99,11 @@ function perSetLabel(ex: PlannedExercise, n: number): string {
       : t('calendar.dayPreview.plannedSetTime', { n, seconds: ex.targetSec });
   }
   const reps = ex.repsBand ?? ex.targetReps;
+  const slot = plannedSet(ex, n - 1);
+  const shaped = slot.kg !== ex.targetKg || slot.reps !== ex.targetReps;
   return ex.isBodyweight
     ? t('calendar.dayPreview.plannedSetBw', { n, reps })
-    : t('calendar.dayPreview.plannedSet', { n, kg: ex.targetKg, reps });
+    : t('calendar.dayPreview.plannedSet', { n, kg: slot.kg, reps: shaped ? slot.reps : reps });
 }
 
 // Resolve the localized session title the same way WorkoutPreview does.
@@ -223,7 +230,8 @@ export function ScheduleDayPreviewSheet({
   const kindLabel = isRest
     ? t('calendar.dayPreview.restKind')
     : t('calendar.dayPreview.trainingKind');
-  const exercises = workout?.exercises ?? [];
+  // The kg the session will ask for (a deload week runs lighter than the plan's target).
+  const exercises = workout ? exercisesUnderLoad(workout.exercises, workout.intensityMod, workout) : [];
   const hasSession = !isRest && !isPast && workout !== null && exercises.length > 0;
   const loggedExercises = loggedSession?.exercises ?? [];
   const hasLogged = loggedSession !== null && loggedExercises.length > 0;

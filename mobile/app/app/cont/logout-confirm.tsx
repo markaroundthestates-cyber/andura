@@ -61,6 +61,8 @@ const DANGER = '#ff7d6a';
 export default function LogoutConfirm() {
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  // "Incearca fara cont": nothing is in the cloud, so the wipe below loses everything.
+  const [hasAccount] = useState(() => getUserPath() !== null);
   const [saving, setSaving] = useState(false);
   const [unsynced, setUnsynced] = useState(false);
   const savingRef = useRef(false);
@@ -117,7 +119,9 @@ export default function LogoutConfirm() {
       onCancel={handleCancel}
       icon={<LogOut size={28} color={dark.ink} />}
       heading={t('confirm.logout.heading')}
-      body={[t('confirm.logout.body1'), t('confirm.logout.body2')]}
+      body={hasAccount
+        ? [t('confirm.logout.body1'), t('confirm.logout.body2')]
+        : [t('confirm.logout.noAccount1'), t('confirm.logout.noAccount2')]}
       acceptLabel={
         saving
           ? t('confirm.logout.savingCta')

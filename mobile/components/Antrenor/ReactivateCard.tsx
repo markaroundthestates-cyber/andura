@@ -10,6 +10,10 @@ import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { dark } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
+import { DP } from '../../../src/engine/dp.js';
+
+// The engine eases a comeback only from this gap on; before it the plan resumes as it was.
+const EASED_RETURN_DAYS = DP.RETURN_GAP_MIN_WEEKS * 7;
 
 interface Props {
   lastSession: LastSessionSummary;
@@ -31,7 +35,7 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): Reac
         </Text>
       </View>
       <Text style={{ fontSize: 14, lineHeight: 21, color: dark.ink2 }}>
-        {t('reactivate.body', { days: daysAgo })}
+        {t(daysAgo >= EASED_RETURN_DAYS ? 'reactivate.body' : 'reactivate.bodyShort', { days: daysAgo })}
       </Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <PressScale

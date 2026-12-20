@@ -22,6 +22,7 @@ const ALL_STATUSES = [
   'STAGNANT +SET',
   'TECHNIQUE',
   'SCALE BACK',
+  'RETURN DELOAD',
 ];
 
 describe('whyForStatus — real engine reason, never a re-guess', () => {

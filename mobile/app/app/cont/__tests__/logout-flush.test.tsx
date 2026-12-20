@@ -12,13 +12,14 @@ jest.mock('expo-router', () => ({
 
 let mockOwesFirebase = false;
 let mockOwesStores = false;
+let mockUserPath: string | null = 'users/u1';
 const mockFlushPush = jest.fn(async () => true);
 const mockFlushStores = jest.fn(async (_now?: boolean) => true);
 jest.mock('../../../../../src/firebase.js', () => ({
   ...jest.requireActual('../../../../../src/firebase.js'),
   hasPendingPush: () => mockOwesFirebase,
   flushPendingPush: () => mockFlushPush(),
-  getUserPath: () => 'users/u1',
+  getUserPath: () => mockUserPath,
 }));
 jest.mock('../../../../../src/react/lib/storeSync', () => ({
   ...jest.requireActual('../../../../../src/react/lib/storeSync'),
@@ -122,4 +123,13 @@ describe('LogoutConfirm — pending sync is flushed before the wipe', () => {
     expect(useAppStore.getState().isAuthenticated).toBe(true);
     expect(mockReplace).not.toHaveBeenCalledWith('/auth');
   });
+});
+
+it('no account: the screen says the workouts are only on this phone', () => {
+  mockUserPath = null;
+  render(<LogoutConfirm />);
+  expect(screen.getByText(t('confirm.logout.noAccount1'))).toBeTruthy();
+  expect(screen.getByText(t('confirm.logout.noAccount2'))).toBeTruthy();
+  expect(screen.queryByText(t('confirm.logout.body1'))).toBeNull();
+  mockUserPath = 'users/u1';
 });

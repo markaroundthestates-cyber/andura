@@ -13,6 +13,7 @@ import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
 import { leaveSessionToHub } from '../../../lib/nav';
+import { sessionMuscles } from '../../../../src/react/lib/sessionTitle';
 import { t } from '../../../../src/i18n/index.js';
 import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
@@ -49,43 +50,6 @@ function parseMeta(meta: string | undefined): ParsedMeta {
 
 function formatKg(kg: number): string {
   return kg.toLocaleString('ro-RO').replace(/\./g, ' ').replace(/,/g, '.');
-}
-
-interface MuscleGroup {
-  label: string;
-  primary: boolean;
-}
-
-function deriveMuscleGroups(title: string | undefined): MuscleGroup[] {
-  if (!title) return [];
-  const lower = title.toLowerCase();
-  if (lower.includes('push') || lower.includes('piept')) {
-    return [
-      { label: 'chest', primary: true },
-      { label: 'shoulders', primary: true },
-      { label: 'triceps', primary: true },
-      { label: 'abs', primary: false },
-    ];
-  }
-  if (lower.includes('pull') || lower.includes('spate')) {
-    return [
-      { label: 'back', primary: true },
-      { label: 'biceps', primary: true },
-      { label: 'forearms', primary: false },
-    ];
-  }
-  if (lower.includes('legs') || lower.includes('picioare')) {
-    return [
-      { label: 'quads', primary: true },
-      { label: 'hamstrings', primary: true },
-      { label: 'glutes', primary: true },
-      { label: 'calves', primary: false },
-    ];
-  }
-  if (lower.includes('full') || lower.includes('total')) {
-    return [{ label: 'fullBody', primary: true }];
-  }
-  return [];
 }
 
 function StatCell({ label, value, testID }: { label: string; value: string; testID: string }): React.JSX.Element {
@@ -153,7 +117,7 @@ export default function PostSummary(): React.JSX.Element {
     return () => sub.remove();
   }, [reset]);
 
-  const muscleGroups = deriveMuscleGroups(lastSession?.title);
+  const muscleGroups = sessionMuscles(lastSession);
   const enterHeader = useEntrance(0);
   const enterStats = useEntrance(1);
 
