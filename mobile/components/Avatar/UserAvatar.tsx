@@ -2,6 +2,7 @@
 import { View, Text, Image, type ImageSourcePropType } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../lib/theme';
+import { useSkin } from '../../lib/skins/skinStore';
 
 export const AVATAR_IMAGE_MAP: Record<string, ImageSourcePropType> = {
   'ai-01': require('../../assets/avatars/ai-01.webp'),
@@ -26,6 +27,9 @@ export const AVATAR_IDS = Object.keys(AVATAR_IMAGE_MAP);
 
 interface UserAvatarProps {
   avatarId?: string | null;
+  /** The signed-in user's own picture: a character theme shows its character instead. The
+   *  saved choice is untouched and comes back without the theme. */
+  own?: boolean;
   initial?: string;
   size?: number;
   halo?: boolean;
@@ -34,13 +38,16 @@ interface UserAvatarProps {
 
 export function UserAvatar({
   avatarId,
+  own = false,
   initial = 'A',
   size = 44,
   halo = false,
   testID,
 }: UserAvatarProps) {
   const { colors } = useTheme();
-  const imgSrc = avatarId ? AVATAR_IMAGE_MAP[avatarId] : undefined;
+  const skin = useSkin();
+  const character = own ? skin?.images[skin.layers.avatar[0] ?? '']?.src : undefined;
+  const imgSrc = character ?? (avatarId ? AVATAR_IMAGE_MAP[avatarId] : undefined);
 
   return (
     <View
@@ -66,6 +73,7 @@ export function UserAvatar({
     >
       {imgSrc ? (
         <Image
+          testID={character ? 'avatar-character' : undefined}
           source={imgSrc}
           style={{ width: '100%', height: '100%' }}
           resizeMode="cover"

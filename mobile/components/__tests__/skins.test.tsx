@@ -51,6 +51,7 @@ import { dark } from '../../lib/tokens';
 import { SkinScene, SkinWarm, _forgetBrokenScenes } from '../skins/SkinScene';
 import { SkinPicker } from '../skins/SkinPicker';
 import { PrFlash } from '../Workout/PrFlash';
+import { UserAvatar } from '../Avatar/UserAvatar';
 
 const flag = (on: boolean): void => kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: on }));
 const hidden = { includeHiddenElements: true };
@@ -204,6 +205,15 @@ describe('skins', () => {
       }
     }
   });
+});
+
+it('the user is shown as the theme character, and as themselves without it', () => {
+  render(<><UserAvatar own avatarId="ai-01" /><UserAvatar avatarId="ai-02" /></>);
+  expect(screen.queryByTestId('avatar-character')).toBeNull();
+  act(() => useSkinStore.getState().pick('alpha'));
+  expect(screen.getAllByTestId('avatar-character')).toHaveLength(1);
+  act(() => useSkinStore.getState().pick(null));
+  expect(screen.queryByTestId('avatar-character')).toBeNull();
 });
 
 describe('a pack with a record clip', () => {

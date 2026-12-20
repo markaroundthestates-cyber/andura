@@ -45,6 +45,7 @@ import { getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
 import { getUnseenCount } from '../../../../src/react/lib/announcements';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
+import { useSkin } from '../../../lib/skins/skinStore';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { withAlpha } from '../../../lib/tokens';
@@ -154,6 +155,8 @@ export default function Cont() {
   }));
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  // With a character theme the picture is the theme's, so changing it means changing the theme.
+  const skinned = useSkin() !== null;
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
   const unseenAnnouncements = getUnseenCount();
 
@@ -173,13 +176,13 @@ export default function Cont() {
       <Card style={{ marginBottom: pickerOpen ? 4 : 0 }}>
         <View onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
           <Pressable
-            onPress={() => setPickerOpen((v) => !v)}
+            onPress={() => (skinned ? goto('settings-appearance') : setPickerOpen((v) => !v))}
             testID="cont-account-initial"
             accessibilityRole="button"
             accessibilityLabel={t('cont.avatar.change')}
             style={{ position: 'relative' }}
           >
-            <UserAvatar avatarId={avatarId} initial={profile.initial} size={54} halo />
+            <UserAvatar own avatarId={avatarId} initial={profile.initial} size={54} halo />
             <LinearGradient
               colors={colors.ctaPair}
               start={{ x: 0, y: 0 }}

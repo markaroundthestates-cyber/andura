@@ -294,7 +294,7 @@ export default function SettingsProfile() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
         <View style={{ alignItems: 'center', gap: 10, paddingTop: 8, paddingBottom: 20 }}>
           {/* The chosen avatar (same as the Cont hero), initial fallback — PWA. */}
-          <UserAvatar avatarId={avatarId} initial={profile.initial} size={80} halo testID="settings-profile-initial" />
+          <UserAvatar own avatarId={avatarId} initial={profile.initial} size={80} halo testID="settings-profile-initial" />
         </View>
 
         <PersonalSection draft={draft} update={update} />

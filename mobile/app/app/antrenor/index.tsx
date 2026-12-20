@@ -314,7 +314,7 @@ export default function Antrenor(): React.JSX.Element {
               accessibilityRole="button"
               accessibilityLabel={t('cont.avatar.headerLabel')}
             >
-              <UserAvatar avatarId={avatarId} initial={profileInitial} size={34} />
+              <UserAvatar own avatarId={avatarId} initial={profileInitial} size={34} />
             </Pressable>
           </View>
         </View>
