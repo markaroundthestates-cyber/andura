@@ -29,7 +29,7 @@ import { COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.j
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
-import { ownedByAnother } from './util/dataReset.js';
+import { ownedByAnother } from './util/dataOwner.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret

@@ -28,6 +28,8 @@ vi.mock('../../../firebase.js', () => ({
   initFirebaseSync: vi.fn(async () => true),
   getUserPath: () => 'users/test',
   fbGetUserChild: vi.fn(async () => null),
+  syncEpoch: () => 0,
+  syncLine: () => 0,
 }));
 vi.mock('../../../migrations/2026-05-02-auth-path-migration.js', () => ({
   runAuthPathMigration: vi.fn(async () => ({ status: 'no-source' })),
