@@ -103,6 +103,24 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+describe('Workout — a pain report mid-session', () => {
+  it('lower back pain: the deadlift still waiting is gone on the way back to the session', async () => {
+    const rdl = { ...EXERCISES[1], id: 'ex-rdl', name: 'Indreptari romanesti', engineName: 'Romanian Deadlift' };
+    const start = seedLiveSession({ exIdx: 0 });
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: [EXERCISES[0], rdl] as never } });
+    DB.set('pain-cdl', [{ type: 'pain', region: 'lombar', intensity: 3, ts: Date.now() }]);
+    try {
+      render(<Workout />);
+      await act(async () => {});
+      const list = useWorkoutStore.getState().sessionExercises!.list;
+      expect(list[0]!.engineName).toBe('Wide-Grip Lat Pulldown');
+      expect(list[1]!.engineName).not.toBe('Romanian Deadlift');
+    } finally {
+      DB.set('pain-cdl', []);
+    }
+  });
+});
+
 describe('Workout — rest + transition across remounts / app kill', () => {
   it('a remount mid-rest keeps the remaining time (does not resolve instantly)', async () => {
     seedLiveSession({

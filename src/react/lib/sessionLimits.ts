@@ -1,0 +1,45 @@
+// ══ SESSION LIMITS — a running session obeys a limit set after it was planned ══
+// The session list is kept as it was started (a re-mount must not shuffle the logged
+// slots), so a pain report or a refusal made mid-session used to change nothing but the
+// load: lower back pain, and the deadlift and the squat were still waiting in the list.
+// Applied every time the workout screen takes its list back.
+
+import { canDoExercise, isContraindicated, resolveSwapPickList } from './substitution';
+import { useWorkoutStore } from '../stores/workoutStore';
+import type { PlannedExercise } from './engineWrappers';
+
+/** The list THIS session has been running (under today's limits), or null: none kept → the plan. */
+export function keptSessionList(): readonly PlannedExercise[] | null {
+  const { sessionExercises: kept, sessionStart, history } = useWorkoutStore.getState();
+  return kept && sessionStart !== null && kept.sessionStart === sessionStart && kept.list.length > 0
+    ? sessionListUnderLimits(kept.list, history)
+    : null;
+}
+
+/**
+ * The same list with every unfinished slot the user can't do changed: not started → his
+ * best same-muscle alternative; started, or nothing safe left → it ends at the sets
+ * already logged (the screen skips a slot with no work left). Indices never move. A lift
+ * that is only missing its machine stays when there is no alternative. Same reference
+ * when nothing changes.
+ */
+export function sessionListUnderLimits(
+  list: readonly PlannedExercise[],
+  history: Readonly<Record<number, ReadonlyArray<unknown> | undefined>>,
+): readonly PlannedExercise[] {
+  let next: PlannedExercise[] | null = null;
+  list.forEach((ex, i) => {
+    const name = ex.engineName ?? ex.name;
+    const logged = history[i]?.length ?? 0;
+    if (!name || logged >= ex.sets || canDoExercise(name)) return;
+    let repl: PlannedExercise | null = null;
+    if (logged === 0) {
+      const taken = (next ?? list).map((e) => e.engineName ?? e.name);
+      repl = resolveSwapPickList(name, i, taken, [], ex.sets).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
+    }
+    if (repl === null && !isContraindicated(name)) return;
+    next ??= list.slice();
+    next[i] = repl ?? { ...ex, sets: logged };
+  });
+  return next ?? list;
+}

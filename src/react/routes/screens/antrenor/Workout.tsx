@@ -42,6 +42,7 @@ import { isPerHandLoad } from '../../../lib/exerciseDisplay';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
+import { keptSessionList } from '../../../lib/sessionLimits';
 import { gotoPath } from '../../../lib/navigation';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -204,12 +205,7 @@ export function Workout(): JSX.Element {
         // Resuming THIS session (re-mount / reload mid-workout) → the list as it was
         // run (defers, "Fa-l acum", swaps), so the index-keyed sets stay on the
         // exercise they were logged on. A fresh session → the plan.
-        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-        setExercises(
-          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-            ? kept.list
-            : planned?.exercises ?? [],
-        );
+        setExercises(keptSessionList() ?? planned?.exercises ?? []);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         // No real engine title (sentinel) → derive the localized title from the
         // engine SESSION TYPE (PUSH/PULL/...), so a paused PULL session reads

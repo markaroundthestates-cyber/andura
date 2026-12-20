@@ -8,23 +8,12 @@
 // Loaded lazily by getTodayWorkout only when the session carries a livePlan.
 
 import { buildSwappedExercise, computeEstimatedDurationMin, computePlannedVolumeKg } from './scheduleAdapterAggregate';
-import { resolveSwapPickList, swapExclusions } from './substitution';
-import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
-import { movementKey } from '../../engine/sessionBuilder.js';
-import { isExcludedMovement } from '../../engine/movementExclusion.js';
-import { isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
+import { canDoExercise, resolveSwapPickList } from './substitution';
 import { t } from '../../i18n/index.js';
 import type { LivePlan } from '../stores/workoutStore';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
 
-/** True when this user can do the lift (not refused, not pain-contraindicated, not on his "Nu pot face asta" list). */
-export function canDoExercise(name: string): boolean {
-  if (isEquipmentMissingExercise(name)) return false;
-  const excl = swapExclusions();
-  if (!excl) return true;
-  const token = movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '';
-  return !isExcludedMovement(name, token, excl);
-}
+export { canDoExercise };
 
 export function composeLivePlan(live: LivePlan): PlannedWorkoutOutput {
   const exercises: PlannedExercise[] = [];

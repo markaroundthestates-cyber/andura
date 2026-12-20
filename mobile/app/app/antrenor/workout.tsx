@@ -47,6 +47,7 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
@@ -159,12 +160,7 @@ function WorkoutScreen(): React.JSX.Element {
     setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
   }, []);
 
-  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(() => {
-    const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-    return kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-      ? kept.list
-      : null;
-  });
+  const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(keptSessionList);
   const [workoutTitle, setWorkoutTitle] = useState<string>('');
   const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>('normal');
   const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(null);
@@ -184,12 +180,7 @@ function WorkoutScreen(): React.JSX.Element {
     let cancelled = false;
     getTodayWorkout(currentSessionPlanOptions()).then((planned) => {
       if (!cancelled) {
-        const { sessionExercises: kept, sessionStart: liveStart } = useWorkoutStore.getState();
-        setExercises(
-          kept && liveStart !== null && kept.sessionStart === liveStart && kept.list.length > 0
-            ? kept.list
-            : planned?.exercises ?? [],
-        );
+        setExercises(keptSessionList() ?? planned?.exercises ?? []);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         const rawTitle = planned?.workoutTitle;
         setWorkoutTitle(
