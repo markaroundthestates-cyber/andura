@@ -6,8 +6,8 @@
 // via the kv-backed DB shim). Only the markup is rewritten View/Text + the shared
 // pulse Ring primitive. Same testIDs + state→fill/color encoding + i18n keys.
 
-import { useMemo } from 'react';
-import { View, Text } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, View, Text } from 'react-native';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useAerobicStore } from '../../../src/react/stores/aerobicStore';
 import {
@@ -91,6 +91,15 @@ interface RecoveryGroup {
 export function useMuscleRecoveryGroups(): RecoveryGroup[] {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const aerobicSessions = useAerobicStore((s) => s.sessions);
+  // Recovery moves with the clock: back from the background the screen never unmounted,
+  // so yesterday's "tired" muscles stayed on the map.
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setNonce((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
   return useMemo(() => {
     try {
       const logs = flattenSessionsToLogs(sessionsHistory);
@@ -106,7 +115,8 @@ export function useMuscleRecoveryGroups(): RecoveryGroup[] {
     } catch {
       return [];
     }
-  }, [sessionsHistory, aerobicSessions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionsHistory, aerobicSessions, nonce]);
 }
 
 export function MuscleRecoveryGrid(): React.JSX.Element | null {
