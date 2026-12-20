@@ -120,9 +120,11 @@ export function ReadinessOrb({ score = 80, label = '' }: ReadinessOrbProps) {
       breath.value = 0.8;
       return;
     }
-    spin.value = withRepeat(withTiming(360, { duration: 8000, easing: Easing.linear }), -1, false);
-    spinRev.value = withRepeat(withTiming(-360, { duration: 11000, easing: Easing.linear }), -1, false);
-    breath.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true);
+    // One turn that settles, and three breaths: endless loops kept Coach redrawing at
+    // 60 fps at idle on a Galaxy A13 (2026-12-21).
+    spin.value = withTiming(360, { duration: 8000, easing: Easing.out(Easing.cubic) });
+    spinRev.value = withTiming(-360, { duration: 11000, easing: Easing.out(Easing.cubic) });
+    breath.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.ease) }), 3, true);
   }, [reduced, spin, spinRev, breath]);
 
   const aura1Style = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }));

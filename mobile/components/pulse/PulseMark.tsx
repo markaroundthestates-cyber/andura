@@ -47,7 +47,7 @@ export function PulseMark({ size = 64, animated = true }: PulseMarkProps) {
 
   useEffect(() => {
     glow.value = shouldAnimate
-      ? withDelay(2200, withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }), -1, true))
+      ? withDelay(2200, withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.ease) }), 4, true))
       : 0;
     offset.value = shouldAnimate
       ? withTiming(0, { duration: 2200, easing: Easing.bezier(0.2, 0.8, 0.2, 1) })

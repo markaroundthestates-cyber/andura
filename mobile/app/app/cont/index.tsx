@@ -148,7 +148,7 @@ export default function Cont() {
       withTiming(1, { duration: 2475, easing: Easing.inOut(Easing.ease) }),
       withTiming(1, { duration: 2025 }),
       withTiming(0, { duration: 0 }),
-    ), -1);
+    ), 2);
   }, [reduced, sweep]);
   const shine = useAnimatedStyle(() => ({
     transform: [{ translateX: cardWidth * 0.38 * (3.9 * sweep.value - 1.3) }, { skewX: '-18deg' }],

@@ -59,7 +59,9 @@ export function PulseButton({
         withDelay(2400, withTiming(380, { duration: 760, easing: Easing.inOut(Easing.ease) })),
         withTiming(-160, { duration: 0 }),
       ),
-      -1,
+      // Twice, then still: an endless shine kept the screen redrawing (~27% of a core
+      // on a Galaxy A13 between sets, 2026-12-21).
+      2,
       false,
     );
   }, [shine, reduced, disabled, sweep]);
