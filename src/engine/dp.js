@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../const
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, plateauExtraSets } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -1424,7 +1424,7 @@ export const DP = {
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
     const currentSets = exSets[ex] || 3;
-    const extraSets = /** @type {number} */ (DB.get(`ex-extra-sets-${ex}`)) || 0;
+    const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), lastW);
 
     return {
       lastW, lastReps, lastRPE, isStagnant, atTopReps,
@@ -2175,7 +2175,7 @@ export const DP = {
 
     // Stage 3: STAGNATION — add 1 set (max once)
     if (isStagnant && typeof extraSets === 'number' && extraSets === 0) {
-      DB.set(`ex-extra-sets-${ex}`, 1);
+      DB.set(`ex-extra-sets-${ex}`, isEnabled('dp_extra_sets_per_plateau_v1') ? lastW : 1);
       return {
         kg: lastW, repsTarget: rMax, rir: 2,
         status: 'STAGNANT +SET',

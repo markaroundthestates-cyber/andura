@@ -185,7 +185,7 @@ describe('DP.getState', () => {
 
   it('reads extraSets from DB key ex-extra-sets-<ex>', () => {
     store['logs'] = [log('Cable Row', 56, 10, 7)];
-    store['ex-extra-sets-Cable Row'] = 1;
+    store['ex-extra-sets-Cable Row'] = 56; // the +1 set step of this 56 kg plateau
     expect(DP.getState('Cable Row').extraSets).toBe(1);
   });
 
@@ -385,12 +385,12 @@ describe('DP._recommendRaw — branch coverage', () => {
     expect(r.kg).toBe(56);
     expect(r.progressionStage).toBe(3);
     // side effect: extra-set flag persisted to DB
-    expect(store['ex-extra-sets-Cable Row']).toBe(1);
+    expect(store['ex-extra-sets-Cable Row']).toBe(56); // remembered by its plateau load
   });
 
   it('TECHNIQUE (non-CUT): stagnant with extraSets already 1 → drop set', () => {
     store['phase-override'] = 'BULK';
-    store['ex-extra-sets-Cable Row'] = 1;
+    store['ex-extra-sets-Cable Row'] = 56; // the +1 set step of this 56 kg plateau
     store['logs'] = [log('Cable Row', 56, 12, 8), log('Cable Row', 56, 11, 8), log('Cable Row', 56, 12, 8)];
     const r = DP._recommendRaw('Cable Row');
     expect(r.status).toBe('TECHNIQUE');
@@ -401,7 +401,7 @@ describe('DP._recommendRaw — branch coverage', () => {
 
   it('MAINTAIN (CUT): stagnant with extraSets 1 in CUT → maintain, no drop set', () => {
     store['phase-override'] = 'CUT';
-    store['ex-extra-sets-Cable Row'] = 1;
+    store['ex-extra-sets-Cable Row'] = 56; // the +1 set step of this 56 kg plateau
     store['logs'] = [log('Cable Row', 56, 12, 8), log('Cable Row', 56, 11, 8), log('Cable Row', 56, 12, 8)];
     const r = DP._recommendRaw('Cable Row');
     expect(r.status).toBe('MAINTAIN');

@@ -331,3 +331,14 @@ export function lastSessionTops(rows, n) {
   });
   return [...tops.values()];
 }
+
+/**
+ * dp_extra_sets_per_plateau_v1 — the "+1 set" step of a plateau is remembered by the
+ * load it was taken at, so the next plateau, at another load, starts from +1 set again
+ * instead of jumping straight to the drop set. Off: the old flag that never reset.
+ * @param {unknown} stored the ex-extra-sets-<ex> value @param {number} lastW
+ */
+export function plateauExtraSets(stored, lastW) {
+  if (!isEnabled('dp_extra_sets_per_plateau_v1')) return /** @type {number} */ (stored) || 0;
+  return typeof stored === 'number' && stored > 0 && stored === lastW ? 1 : 0;
+}
