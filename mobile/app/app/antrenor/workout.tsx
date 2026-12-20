@@ -27,7 +27,7 @@ import {
 import { useKeepAwake } from 'expo-keep-awake';
 import { Redirect, router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { HelpCircle, Images, ChevronDown } from 'lucide-react-native';
+import { HelpCircle, Images } from 'lucide-react-native';
 
 import { MissingEquipmentConfirmSheet } from '../../../components/Workout/MissingEquipmentConfirmSheet';
 import { SwapPickSheet } from '../../../components/Workout/SwapPickSheet';
@@ -831,6 +831,10 @@ function WorkoutScreen(): React.JSX.Element {
         }
       }
 
+      // The reps always open on the target shown: the count he typed for the LAST set is not
+      // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
+      setRepsInput(nextRec.reps);
+
       debugLog.event(
         'adjust',
         {
@@ -889,6 +893,7 @@ function WorkoutScreen(): React.JSX.Element {
         { kg: kgInput, reps: repsInput, timestamp: Date.now() },
         thresholds,
         recKg,
+        recReps,
       );
       if (check.trigger && check.reason) {
         setAaReason(check.reason);
@@ -1413,6 +1418,23 @@ function WorkoutScreen(): React.JSX.Element {
               <Kicker color={colors.aquaInk}>
                 {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
               </Kicker>
+              <View
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 3,
+                  borderRadius: 999,
+                  backgroundColor: withAlpha(colors.brick, 0.12),
+                  borderWidth: 1,
+                  borderColor: withAlpha(colors.brick, 0.28),
+                }}
+              >
+                <Text
+                  className="font-mono uppercase"
+                  style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: colors.brick }}
+                >
+                  {t('workout.setLabel', { current: currentSetIdx + 1, total: currentExercise.sets })}
+                </Text>
+              </View>
               <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: colors.ink3 }}>
                 <Text style={{ fontWeight: '600', color: colors.aquaInk }}>
                   {liveVolumeDisplay.toLocaleString('en-US')}
@@ -1429,9 +1451,8 @@ function WorkoutScreen(): React.JSX.Element {
             />
 
             {/* Exercise Hero + SET X/Y accent pill (1:1 PWA Coach Rail). */}
-            <View testID="wv2-exname" style={{ marginBottom: 18 }}>
-              <Kicker color={colors.aquaInk}>{t('workout.currentExercise')}</Kicker>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 6 }}>
+            <View testID="wv2-exname" style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                 <Text
                   className="font-display"
                   style={{
@@ -1444,6 +1465,27 @@ function WorkoutScreen(): React.JSX.Element {
                 >
                   {currentExercise.name}
                 </Text>
+                {/* The demo is one tap away beside the name: the screen must fit without a scroll. */}
+                <PressScale
+                  testID="workout-demo-toggle"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('workout.demo.tapToWatch')}
+                  accessibilityState={{ expanded: demoOpen }}
+                  onPress={() => setDemoOpen((v) => !v)}
+                  style={{
+                    marginTop: 2,
+                    width: 36,
+                    height: 36,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: 18,
+                    backgroundColor: withAlpha(colors.brick, demoOpen ? 0.3 : 0.14),
+                    borderWidth: 1,
+                    borderColor: withAlpha(colors.brick, 0.36),
+                  }}
+                >
+                  <Images size={16} color={colors.brick} />
+                </PressScale>
                 <PressScale
                   testID="wv2-why-trigger"
                   accessibilityRole="button"
@@ -1469,64 +1511,10 @@ function WorkoutScreen(): React.JSX.Element {
                   {currentExercise.sub}
                 </Text>
               ) : null}
-              <View
-                style={{
-                  alignSelf: 'flex-start',
-                  marginTop: 10,
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
-                  borderRadius: 999,
-                  backgroundColor: withAlpha(colors.brick, 0.12),
-                  borderWidth: 1,
-                  borderColor: withAlpha(colors.brick, 0.28),
-                }}
-              >
-                <Text
-                  className="font-mono uppercase"
-                  style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: colors.brick }}
-                >
-                  {t('workout.setLabel', { current: currentSetIdx + 1, total: currentExercise.sets })}
-                </Text>
-              </View>
             </View>
 
-            {/* Translucent glass Exercise Demo accordion with bundled dual-frame photos. */}
-            <PulseCard style={{ marginBottom: 14 }}>
-              <PressScale
-                testID="workout-demo-toggle"
-                accessibilityRole="button"
-                accessibilityState={{ expanded: demoOpen }}
-                onPress={() => setDemoOpen((v) => !v)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}
-              >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 18,
-                    backgroundColor: withAlpha(colors.brick, 0.14),
-                    borderWidth: 1,
-                    borderColor: withAlpha(colors.brick, 0.36),
-                  }}
-                >
-                  <Images size={16} color={colors.brick} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Kicker color={colors.brick}>{t('workout.demo.eyebrow')}</Kicker>
-                  <Text style={{ fontSize: 13.5, color: colors.ink2, marginTop: 2 }}>
-                    {t('workout.demo.tapToWatch')}
-                  </Text>
-                </View>
-                <ChevronDown
-                  size={20}
-                  strokeWidth={1.8}
-                  color={colors.ink2}
-                  style={{ transform: [{ rotate: demoOpen ? '180deg' : '0deg' }] }}
-                />
-              </PressScale>
-              {demoOpen && (
+            {demoOpen && (
+              <PulseCard style={{ marginBottom: 12, paddingTop: 12 }}>
                 <View testID="workout-demo-panel" style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
                   <ExerciseMedia
                     engineName={currentExercise.engineName ?? currentExercise.name}
@@ -1542,8 +1530,8 @@ function WorkoutScreen(): React.JSX.Element {
                     </Text>
                   ) : null}
                 </View>
-              )}
-            </PulseCard>
+              </PulseCard>
+            )}
 
             <ExerciseActionsRow
               onOcupat={handleOcupat}

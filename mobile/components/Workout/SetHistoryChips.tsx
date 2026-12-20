@@ -38,9 +38,12 @@ export function SetHistoryChips({
               : `${t('setLog.bodyweightLabel')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
             : `${logged.kg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
           : undefined;
+        // The value on the chip: the set he taps to correct is the one he means.
+        const short = isDone && !isBodyweight ? `${logged.kg}×${logged.reps}` : null;
         const setLabel = t('workout.setLabel', { current: i + 1, total: totalSets });
         const chipStyle = {
-          width: 34,
+          minWidth: 34,
+          paddingHorizontal: short ? 8 : 0,
           height: 34,
           borderRadius: 11,
           alignItems: 'center' as const,
@@ -59,6 +62,12 @@ export function SetHistoryChips({
             : {}),
         };
 
+        const doneMark = short ? (
+          <Text className="font-mono" style={{ fontSize: 12, fontWeight: '700', color: colors.onBrick }}>{short}</Text>
+        ) : (
+          <Check size={14} color={colors.onBrick} strokeWidth={2.6} />
+        );
+
         if (isDone && onEditDone) {
           return (
             <Pressable
@@ -69,7 +78,7 @@ export function SetHistoryChips({
               onPress={() => onEditDone(i)}
               style={chipStyle}
             >
-              <Check size={14} color={colors.onBrick} strokeWidth={2.6} />
+              {doneMark}
             </Pressable>
           );
         }
@@ -81,9 +90,7 @@ export function SetHistoryChips({
             accessibilityLabel={detail ? `${setLabel}: ${detail}` : setLabel}
             style={chipStyle}
           >
-            {isDone ? (
-              <Check size={14} color={colors.onBrick} strokeWidth={2.6} />
-            ) : (
+            {isDone ? doneMark : (
               <Text style={{ fontSize: 13, fontWeight: '600', color: isActive ? colors.brick : colors.ink2 }}>
                 {i + 1}
               </Text>
