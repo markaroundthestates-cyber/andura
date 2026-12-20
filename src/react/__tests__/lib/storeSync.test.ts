@@ -558,6 +558,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: false, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     useWorkoutStore.setState({ streak: 11 });
@@ -574,6 +575,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: false, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     expect(hasPendingStorePushes()).toBe(false);
@@ -586,7 +588,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     expect(hasPendingStorePushes()).toBe(false);
   });
 
-  it('a device that has not pulled yet cannot push back a session deleted elsewhere (Codex fix-review 12-16 sync #8)', async () => {
+  it('a device that has not pulled since cannot push back a session deleted elsewhere (Codex fix-review 12-16 sync #8)', async () => {
     seedAuth();
     const X = Date.parse('2026-12-10T18:00:00Z');
     const KEEP = Date.parse('2026-12-12T18:00:00Z');
@@ -599,6 +601,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
       if (url.includes('wv2/workout/data/deletedSessionTs')) return { ok: true, json: async () => [X] } as Response;
       return { ok: true, json: async () => null } as Response;
     }));
+    await hydrateStoresFromCloud(); // a push waits for the first read
     useWorkoutStore.setState({ sessionsHistory: [{ title: 'Legs', meta: '', ts: X }, { title: 'Push', meta: '', ts: KEEP }] as never, deletedSessionTs: [] });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
@@ -638,6 +641,7 @@ describe('push retry — nothing finished on the phone stays on the phone', () =
     seedAuth();
     const state = { ok: true, patches: [] as string[] };
     stubPatch(state);
+    await hydrateStoresFromCloud(); // a push waits for the first read
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     startStoreSyncSubscriptions();
     useWorkoutStore.setState({ streak: 12 });
@@ -776,6 +780,7 @@ describe('settings changed while the cloud was out of reach', () => {
   it('once the change reached the cloud, a later change from another device is adopted', async () => {
     seedAuth();
     stubFetch({});
+    await hydrateStoresFromCloud(); // a push waits for the first read
     startStoreSyncSubscriptions();
     useSettingsStore.getState().setTheme('luxury' as never);
     expect(await flushPendingStorePushes(true)).toBe(true);

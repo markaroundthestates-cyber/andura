@@ -116,6 +116,8 @@ export class Sim {
   rand: () => number;
   server = new FakeRtdb();
   net: Net = CLEAN_NET;
+  /** Reads that answer 503 while it returns true. */
+  failGet: (dev: Device, path: string) => boolean = () => false;
   devices: Device[] = [];
   private als = new AsyncLocalStorage<Device>();
   private tasks = new Map<number, Task>();
@@ -185,6 +187,7 @@ export class Sim {
         this.tasks.get(id)!.life = life;
       };
       if (!dev.online) { settle(() => reject(new TypeError('offline')), 5); return; }
+      if ((init?.method ?? 'GET') === 'GET' && this.failGet(dev, path)) { settle(() => resolve({ ok: false, status: 503, json: async () => null }), up); return; }
       if (r1 < net.loseRequest) { settle(() => reject(new TypeError('network')), up); return; }
       if (r3 < net.timeout) { settle(() => reject(new DOMException('t', 'TimeoutError')), 15_000); return; }
       // The server side is not owned by the device: it lands even if the app dies.

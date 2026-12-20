@@ -9,7 +9,7 @@
 // no-ops. Normal sync (flag falsy) unchanged.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { syncToFirebase } from '../firebase.js';
+import { syncToFirebase, syncFromFirebase } from '../firebase.js';
 import { DB } from '../db.js';
 import { AUTH_STORAGE_KEYS } from '../auth.js';
 
@@ -27,12 +27,14 @@ describe('firebase — C3-S-01 syncToFirebase suppress gate', () => {
   /** @type {ReturnType<typeof vi.fn>} */
   let fetchMock;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
     _seedAuth();
     fetchMock = vi.fn().mockResolvedValue(new Response('null', { status: 200 }));
     globalThis.fetch = fetchMock;
     delete window._suppressFirebaseSync;
+    await syncFromFirebase(); // a push waits for the first read
+    fetchMock.mockClear();
   });
 
   afterEach(() => {

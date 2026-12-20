@@ -43,6 +43,7 @@ describe('firebase — §25-H2 AbortController fetch timeout', () => {
 
   it('syncToFirebase fetch carries an AbortSignal', async () => {
     fetchMock.mockResolvedValue(new Response('null', { status: 200 }));
+    await syncFromFirebase(); // a push waits for the first read
     await syncToFirebase();
     expect(fetchMock).toHaveBeenCalled();
     const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
@@ -68,6 +69,8 @@ describe('firebase — §25-H2 AbortController fetch timeout', () => {
 
   it('aborted fetch (timeout) → syncToFirebase resolves false (graceful, NU throw)', async () => {
     // Simulate AbortError raised post timeout — wrapper catch must swallow.
+    fetchMock.mockResolvedValueOnce(new Response('null', { status: 200 }));
+    await syncFromFirebase();
     fetchMock.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     const ok = await syncToFirebase();
     expect(ok).toBe(false);

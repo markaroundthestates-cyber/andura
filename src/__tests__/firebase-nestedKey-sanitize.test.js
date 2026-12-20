@@ -91,6 +91,7 @@ describe('firebase — nested name-key safety (dp-cal-factors 400 fix)', () => {
   });
 
   it('push (PATCH body): the serialized dp-cal-factors has NO forbidden key char', async () => {
+    await syncFromFirebase(); // a push waits for the first read
     DB.set('dp-cal-factors', REAL_FACTORS);
     await syncToFirebase();
     const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
@@ -128,6 +129,7 @@ describe('firebase — nested name-key safety (dp-cal-factors 400 fix)', () => {
 
   it('push→pull round-trips so DP reads the factor back by the original name', async () => {
     // Capture the exact cloud array that the push wrote, then feed it to the pull.
+    await syncFromFirebase(); // a push waits for the first read
     DB.set('dp-cal-factors', REAL_FACTORS);
     await syncToFirebase();
     const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];

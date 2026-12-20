@@ -518,6 +518,15 @@ export async function clearFirebaseKeys(keys) {
 let _dirtyVersion = 0;
 let _pushedVersion = 0;
 
+// The account whose document was read since it opened here. A push replaces whole keys, so it
+// waits for that read: on a new phone whose first read failed, one logged set replaced the
+// whole log in the cloud (sync-review 12-20). What waits stays pending.
+/** @type {string | null} */
+let _readPath = null;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('andura:signedout', () => { _readPath = null; });
+}
+
 /** True when a local write has not reached the cloud yet. */
 export function hasPendingPush() { return _dirtyVersion > _pushedVersion; }
 
@@ -545,6 +554,7 @@ export async function syncToFirebase() {
       logger.debug('[Firebase] syncToFirebase: no auth + no fallback, skipping');
       return false;
     }
+    if (_readPath !== userPath) return false;
     /** @type {Record<string, unknown>} */
     const payload = {};
     SYNC_KEYS.forEach(k => {
@@ -591,20 +601,20 @@ const _FB_READ_FAILED = Symbol('fb_read_failed');
  * fails due to heavy sibling subtrees (`wv2/*`, `healthConnect`, `debug`).
  * Uses RTDB `?shallow=true` to list top-level keys (~300B) and fetches ONLY the
  * `SYNC_KEYS` + `LWW_CLOUD_NODES` actually present, in bounded parallel batches.
- * Aborts cleanly (`null`) if any child read fails so a partial doc is never merged.
+ * Aborts cleanly (`_FB_READ_FAILED`) if any child read fails so a partial doc is never merged.
  *
  * @param {string} userPath
- * @returns {Promise<Record<string, unknown> | null>}
+ * @returns {Promise<any>} the assembled doc, null when the account has none, _FB_READ_FAILED
  */
 async function _fbGetSyncKeysShallow(userPath) {
   try {
     const baseUrl = await _buildUrl(userPath);
     const sep = baseUrl.includes('?') ? '&' : '?';
     const shallowRes = await _fbFetch(`${baseUrl}${sep}shallow=true`, { cache: 'no-store' });
-    if (!shallowRes.ok) return null;
+    if (!shallowRes.ok) return _FB_READ_FAILED;
     const shallow = await shallowRes.json();
     if (shallow === null) return null;
-    if (typeof shallow !== 'object' || Array.isArray(shallow)) return null;
+    if (typeof shallow !== 'object' || Array.isArray(shallow)) return _FB_READ_FAILED;
 
     const wanted = new Set([...SYNC_KEYS.map(fbKey), ...LWW_CLOUD_NODES, '_schemaVersion']);
     const presentKeys = Object.keys(shallow).filter((k) => wanted.has(k));
@@ -617,13 +627,13 @@ async function _fbGetSyncKeysShallow(userPath) {
         slice.map((rk) => fbGet(`${userPath}/${rk}`, _FB_READ_FAILED)),
       );
       for (let j = 0; j < slice.length; j++) {
-        if (values[j] === _FB_READ_FAILED) return null;
+        if (values[j] === _FB_READ_FAILED) return _FB_READ_FAILED;
         assembled[slice[j]] = values[j];
       }
     }
     return assembled;
   } catch {
-    return null;
+    return _FB_READ_FAILED;
   }
 }
 
@@ -649,6 +659,8 @@ export async function syncFromFirebase() {
     }
     // Signed out / switched while the GET was in flight → not this account's data.
     if (getUserPath() !== userPath) return false;
+    if (remote === _FB_READ_FAILED) return false;
+    _readPath = userPath;
     if (!remote) return false;
 
     // Defensive: a well-formed user-doc is a plain object keyed by SYNC_KEYS +
