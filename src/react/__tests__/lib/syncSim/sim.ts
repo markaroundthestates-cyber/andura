@@ -95,7 +95,7 @@ export const CLEAN_NET: Net = { latency: [40, 200], loseRequest: 0, loseResponse
 export const BAD_NET: Net = { latency: [50, 9000], loseRequest: 0.1, loseResponse: 0.1, timeout: 0.05 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr', any>;
+type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr', any>;
 
 export interface Device {
   id: string;
@@ -198,6 +198,9 @@ export class Sim {
           const b = JSON.parse(String(init.body)) as Record<string, unknown>;
           ok = this.server.patch(path, b);
           this.server.patches.push({ t: this.now, device: dev.id, path });
+        } else if (init?.method === 'DELETE') {
+          const at = path.lastIndexOf('/');
+          this.server.patch(path.slice(0, at), { [path.slice(at + 1)]: null });
         } else {
           body = this.server.get(path);
           if (u.searchParams.get('shallow') && body && typeof body === 'object') {
@@ -271,6 +274,7 @@ export class Sim {
         set: (await import('../../../stores/settingsStore')).useSettingsStore,
         o: (await import('../../../stores/onboardingStore')).useOnboardingStore,
         pr: await import('../../../lib/prRecordsWriteback'),
+        dr: await import('../../../../util/dataReset.js'),
       };
     });
   }

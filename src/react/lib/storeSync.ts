@@ -23,10 +23,10 @@
 //   - firebase.js fbGetUserChild / fbPatchUserChild (auth-aware GET/PATCH)
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
-import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath } from '../../firebase.js';
+import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
-import { adoptUnsent, clearUnsent, markUnsent, ownUnsentNodes, unsentNodes } from '../../util/unsent.js';
+import { adoptUnsent, markUnsent, ownUnsentNodes, settleUnsent, takeUnsent, unsentNodes } from '../../util/unsent.js';
 import {
   listOf,
   mergeArrayUnion,
@@ -515,7 +515,12 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 
 // ── Hydrate (login + cold boot) ──────────────────────────────────────────────
 
-function _markRead(key: string): void { _read.add(key); _stale.delete(key); }
+/** `line` = the connection the read was asked on; an answer from before a drop stays stale. */
+function _markRead(key: string, line: number): void {
+  _read.add(key);
+  if (line === syncLine()) _stale.delete(key);
+  else _stale.add(key);
+}
 
 /**
  * Pull every synced store's remote node and MERGE into local (no clobber). Runs
@@ -525,6 +530,8 @@ function _markRead(key: string): void { _read.add(key); _stale.delete(key); }
  */
 export async function hydrateStoresFromCloud(): Promise<void> {
   const path = getUserPath();
+  const epoch = syncEpoch();
+  const line = syncLine();
   const ready = new Set<string>();
   const inbox = path ? fbGetUserChild('wv2/healthConnect', false).catch(() => null) : null;
   await Promise.allSettled(
@@ -533,11 +540,11 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         const remote = await fbGetUserChild(`wv2/${s.node}`, false);
         // Signed out (or into another account) while the GET was in flight: the
         // answer belongs to the old account and must not land in this one.
-        if (getUserPath() !== path) return;
+        if (getUserPath() !== path || epoch !== syncEpoch()) return;
         const firstRead = !_read.has(`${path}/${s.node}`);
         const key = `${path}/${s.node}`;
         if (remote === false) _stale.add(key);
-        else if (remote === null || typeof remote !== 'object') _markRead(key);
+        else if (remote === null || typeof remote !== 'object') _markRead(key, line);
         // No such node in the cloud yet (read OK, node absent) while this device holds data:
         // its first push was lost (offline + app killed). Send it now (Codex fix-review 12-16
         // sync combo a). Only on the first read: a node that disappears later was deleted with
@@ -549,7 +556,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
         if (remote === null) ready.add(s.node);
         if (remote == null || typeof remote !== 'object') return;
         const owes = s.apply(remote as RemoteEnvelope);
-        _markRead(key); // after the merge: one that threw must not open the node to a replace
+        _markRead(key, line); // after the merge: one that threw must not open the node to a replace
         if (owes === true || (owes === undefined && _cloudBehind(s, (remote as RemoteEnvelope).data))) _schedulePush(s);
         ready.add(s.node);
       } catch {
@@ -558,7 +565,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
     }),
   );
   const incoming = await inbox;
-  if (!path || getUserPath() !== path || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
+  if (!path || getUserPath() !== path || epoch !== syncEpoch() || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
   const weights = useProgresStore.getState().weightLog;
   const meals = useNutritionStore.getState().dailyLog;
   const merged = mergeHealthDays(incoming.days, weights, meals);
@@ -584,12 +591,31 @@ const _timers = new Map<string, ReturnType<typeof setTimeout>>();
 const _pendingNodes = new Set<string>();
 // Bumped per change: an answer settles only the change it carried, not a later one that failed.
 const _version = new Map<string, number>();
+adoptUnsent(getUserPath()); // the stores above were just loaded with that data
 const _versionOf = (s: SyncedStore): number => _version.get(s.node) ?? 0;
 
-function _settle(s: SyncedStore, path: string, version: number): void {
-  if (_versionOf(s) !== version) return;
-  _pendingNodes.delete(s.node);
-  clearUnsent(path, s.node);
+function _settle(s: SyncedStore, path: string, version: number, receipts: string[]): void {
+  settleUnsent(path, receipts);
+  if (_versionOf(s) === version) _pendingNodes.delete(s.node);
+}
+
+// One push per node at a time: an older copy must never land over a newer one. Pushes asked
+// for meanwhile share the one that follows, which reads the store when its turn comes.
+const _busy = new Map<string, Promise<boolean>>();
+const _next = new Map<string, Promise<boolean>>();
+
+function _inTurn(node: string, send: () => Promise<boolean>): Promise<boolean> {
+  const waiting = _next.get(node);
+  if (waiting) return waiting;
+  const busy = _busy.get(node);
+  if (busy) {
+    const next = busy.then(() => { _next.delete(node); return _inTurn(node, send); });
+    _next.set(node, next);
+    return next;
+  }
+  const run = send().catch(() => false).finally(() => { _busy.delete(node); });
+  _busy.set(node, run);
+  return run;
 }
 
 interface WorkoutPushData {
@@ -616,30 +642,44 @@ async function _withCloudDeletions(data: WorkoutPushData): Promise<WorkoutPushDa
   };
 }
 
-async function _push(s: SyncedStore): Promise<boolean> {
+/** `leaving`: the app is about to be frozen, so do not queue behind a slow push. That older copy
+ *  may still land after this one: nothing is settled, and the next flush confirms. */
+function _push(s: SyncedStore, leaving = false): Promise<boolean> {
   // No account: nothing is owed to anyone (the logout wipe's resets land here) — never
   // keep it to send to whoever signs in next, and never stamp the prefs clock.
   const path = getUserPath();
-  if (!path) { _pendingNodes.delete(s.node); return false; }
+  if (!path) { _pendingNodes.delete(s.node); return Promise.resolve(false); }
   _pendingNodes.add(s.node);
+  const turn = `${path}/${s.node}`;
+  if (leaving && _busy.has(turn)) return _send(s, path, true);
+  return _inTurn(turn, () => _send(s, path));
+}
+
+async function _send(s: SyncedStore, path: string, overlapping = false): Promise<boolean> {
+  if (getUserPath() !== path) return false;
+  const epoch = syncEpoch();
   const key = `${path}/${s.node}`;
   if (!_read.has(key)) return false; // sent after the next pull reads it
   if (_stale.has(key)) {
+    const line = syncLine();
     const remote = await fbGetUserChild(`wv2/${s.node}`, false);
-    if (remote === false || getUserPath() !== path) return false;
+    if (remote === false || getUserPath() !== path || epoch !== syncEpoch()) return false;
     if (remote !== null && typeof remote === 'object') s.apply(remote as RemoteEnvelope);
-    _markRead(key);
+    _markRead(key, line);
+    if (line !== syncLine()) return false;
   }
   const version = _versionOf(s);
+  const receipts = takeUnsent(path, s.node);
   let data = s.select(s.store.getState());
   if (s.node === 'workout') data = await _withCloudDeletions(data as WorkoutPushData);
   // Another account signed in during that read: this data is not theirs.
-  if (data === null || getUserPath() !== path) return false;
+  if (data === null || getUserPath() !== path || epoch !== syncEpoch()) return false;
   const updatedAt = Date.now();
   if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
   // PATCH child node only — never clobbers SYNC_KEYS / sibling nodes.
   const ok = await fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt });
-  if (ok) _settle(s, path, version);
+  if (ok && !overlapping) _settle(s, path, version, receipts);
+  else if (!ok) _stale.add(key); // no signal: others may write before the retry
   return ok;
 }
 
@@ -660,14 +700,14 @@ export function hasPendingStorePushes(): boolean {
  * waiting out their debounce (the app is going to the background: a frozen timer
  * would hold a finished session on the phone). Resolves true when all landed.
  */
-export async function flushPendingStorePushes(now = false): Promise<boolean> {
+export async function flushPendingStorePushes(now = false, leaving = false): Promise<boolean> {
   const owed = _unsentStores();
   const nodes = SYNCED.filter((s) => _pendingNodes.has(s.node) || (_timers.has(s.node) ? now : owed.includes(s)));
   for (const s of nodes) {
     const t = _timers.get(s.node);
     if (t) { clearTimeout(t); _timers.delete(s.node); }
   }
-  const res = await Promise.all(nodes.map((s) => _push(s).catch(() => false)));
+  const res = await Promise.all(nodes.map((s) => _push(s, leaving).catch(() => false)));
   return res.every(Boolean);
 }
 
@@ -703,15 +743,15 @@ export function pushStoreNow(node: string): Promise<boolean> {
   if (existing) { clearTimeout(existing); _timers.delete(s.node); }
   const path = getUserPath();
   if (!path) return Promise.resolve(false);
-  if (node !== 'onboarding' && !_read.has(`${path}/${node}`)) { _pendingNodes.add(node); return Promise.resolve(false); }
-  const data = s.select(s.store.getState());
-  const updatedAt = Date.now();
-  if (s.node === 'settings') _localPrefsUpdatedAt = updatedAt;
-  const version = _versionOf(s);
+  if (node !== 'onboarding') return _push(s);
   _pendingNodes.add(node);
   markUnsent(path, node);
-  return fbPatchUserChild(`wv2/${s.node}`, { data, updatedAt }).then((ok: boolean) => {
-    if (ok) _settle(s, path, version);
+  return _inTurn(`${path}/${node}`, async () => {
+    if (getUserPath() !== path) return false;
+    const version = _versionOf(s);
+    const receipts = takeUnsent(path, node);
+    const ok = await fbPatchUserChild(`wv2/${node}`, { data: s.select(s.store.getState()), updatedAt: Date.now() });
+    if (ok) _settle(s, path, version, receipts);
     return ok;
   });
 }
@@ -762,6 +802,8 @@ export function __resetStoreSyncForTest(): void {
   _read.clear();
   _stale.clear();
   _version.clear();
+  _busy.clear();
+  _next.clear();
   _pendingNodes.clear();
   _answered.clear();
   _compared.clear();

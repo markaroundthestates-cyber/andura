@@ -311,6 +311,7 @@ export async function runPostAuthSync(): Promise<void> {
       // account before the scheduled function has run.
       try {
         const marker = await readDeletionMarker();
+        if (!stillThisUser()) return;
         if (marker) {
           useAppStore.getState().setPendingDeletionRestore({
             requestedAt: marker.requestedAt,

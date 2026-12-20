@@ -30,7 +30,7 @@ import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
 import { ownedByAnother } from './util/dataReset.js';
-import { clearUnsent, markUnsent, unsentNodes } from './util/unsent.js';
+import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret
 // VITE_FIREBASE_RTDB_URL). The prior hardcoded PROD RTDB fallback was REMOVED:
@@ -421,6 +421,23 @@ async function fbGet(path, failed = null) {
   } catch { return failed; }
 }
 
+/** Writes on their way, any channel. @type {Set<Promise<unknown>>} */
+const _onWire = new Set();
+
+/** Waits for every write on its way; true when there was one. */
+export async function writesSettled() {
+  const had = _onWire.size > 0;
+  while (_onWire.size > 0) await Promise.all([..._onWire]);
+  return had;
+}
+
+/** @param {string} path @param {Record<string, unknown>} data @returns {Promise<boolean>} */
+function fbPatch(path, data) {
+  const sent = _fbPatch(path, data).finally(() => { _onWire.delete(sent); });
+  _onWire.add(sent);
+  return sent;
+}
+
 // FCM-sync audit fix — RTDB REST PATCH (multi-path update). Unlike PUT (which
 // REPLACES the whole node, deleting any child not in the payload), PATCH updates
 // ONLY the provided child keys and leaves sibling subtrees intact. Used by
@@ -430,7 +447,7 @@ async function fbGet(path, failed = null) {
 // the JSON body at that location (shallow, key-by-key) without touching unlisted
 // children. Mirror fbSet error contract (graceful false on any failure).
 /** @param {string} path @param {Record<string, unknown>} data */
-async function fbPatch(path, data) {
+async function _fbPatch(path, data) {
   try {
     const url = await _buildUrl(path);
     const r = await _fbFetch(url, {
@@ -540,23 +557,52 @@ let _readPath = null;
 // That read is out of date (a later one failed, or the device went offline): another device may
 // have written since, so a push reads again first (review 12-20).
 let _readStale = false;
+// Moves on when an answer still on its way stops being usable: the user reset the data or
+// signed out. A read is used only in the epoch it was asked in.
+let _epoch = 0;
+export const syncEpoch = () => _epoch;
+// Moves on when the signal drops: an older answer is still merged, but is no proof of what the
+// cloud holds now.
+let _line = 0;
+export const syncLine = () => _line;
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('andura:signedout', () => { _readPath = null; });
-  window.addEventListener('offline', () => { _readStale = true; });
+  window.addEventListener('andura:signedout', () => { _readPath = null; _epoch++; });
+  window.addEventListener('offline', () => { _readStale = true; _line++; });
 }
 
 /** The user wiped the data: the cloud copy is not news to merge back before the next push. */
-export function forgetStaleRead() { _readStale = false; }
+export function forgetStaleRead() { _readStale = false; _epoch++; }
 
 /** True when a local write has not reached the cloud yet. */
 export function hasPendingPush() { return _dirtyVersion > _pushedVersion || unsentNodes(getUserPath()).includes(FLAT_NODE); }
 
-/** Push again when a local write has not reached the cloud yet. */
-export async function flushPendingPush() {
-  return hasPendingPush() ? syncToFirebase() : true;
+/** Push again when a local write has not reached the cloud yet.
+ *  @param {boolean} [leaving] the app is about to be frozen: do not queue behind a slow push.
+ *  That copy may still land after this one, so nothing is settled and the next flush confirms. */
+export async function flushPendingPush(leaving = false) {
+  if (!hasPendingPush()) return true;
+  return leaving && _pushing ? _pushDoc(true) : syncToFirebase();
 }
 
-export async function syncToFirebase() {
+/** @type {Promise<boolean> | null} */
+let _pushing = null;
+/** @type {Promise<boolean> | null} */
+let _nextPush = null;
+
+/** One push at a time: an older document must never land over a newer one. Calls made
+ *  meanwhile share the one that follows. */
+export function syncToFirebase() {
+  if (_nextPush) return _nextPush;
+  if (_pushing) {
+    _nextPush = _pushing.then(() => { _nextPush = null; return syncToFirebase(); });
+    return _nextPush;
+  }
+  const run = _pushDoc().finally(() => { _pushing = null; });
+  _pushing = run;
+  return run;
+}
+
+async function _pushDoc(overlapping = false) {
   // C3-S-01 audit fix (REAUDIT3 LOW) — gate the push on the suppress flag, mirroring
   // syncFromFirebase below. The DB.set override (firebase.js:359) only blocks
   // scheduling NEW timers when suppressed; an _syncTimer already armed before the
@@ -578,6 +624,7 @@ export async function syncToFirebase() {
     if (_readPath !== userPath) return false;
     if (_readStale) await syncFromFirebase();
     if (_readStale || _syncPath() !== userPath) return false;
+    const receipts = takeUnsent(userPath, FLAT_NODE, true);
     /** @type {Record<string, unknown>} */
     const payload = {};
     SYNC_KEYS.forEach(k => {
@@ -611,8 +658,11 @@ export async function syncToFirebase() {
     // next ordinary log, killing push delivery; PATCH preserves them.
     const carried = _dirtyVersion;
     const ok = await fbPatch(userPath, payload);
+    if (getUserPath() !== userPath) return false; // the answer is the previous account's
+    if (!ok) _readStale = true; // no signal: others may write before the retry
+    if (overlapping) return ok;
     if (ok && carried > _pushedVersion) _pushedVersion = carried;
-    if (ok && carried === _dirtyVersion) clearUnsent(userPath, FLAT_NODE, true);
+    if (ok) settleUnsent(userPath, receipts);
     if (ok && Object.keys(mirrored).length > 0) _origSet(LWW_SENT_KEY, { ..._lwwSent(), ...mirrored });
     return ok;
   } catch (e) { logger.warn('Firebase sync failed:', e); return false; }
@@ -686,14 +736,16 @@ export async function syncFromFirebase() {
       logger.debug('[Firebase] syncFromFirebase: no auth + no fallback, skipping');
       return false;
     }
+    const epoch = _epoch;
+    const line = _line;
     let remote = await fbGet(userPath, _FB_READ_FAILED);
     if (remote === _FB_READ_FAILED) {
       remote = await _fbGetSyncKeysShallow(userPath);
     }
     // Signed out / switched while the GET was in flight → not this account's data.
-    if (getUserPath() !== userPath) return false;
+    if (getUserPath() !== userPath || epoch !== _epoch) return false;
     if (remote === _FB_READ_FAILED) { _readStale = true; return false; }
-    if (!remote) { _readPath = userPath; _readStale = false; return false; }
+    if (remote === null) { _readPath = userPath; _readStale = line !== _line; return false; }
 
     // Defensive: a well-formed user-doc is a plain object keyed by SYNC_KEYS +
     // metadata. A corrupted/hostile remote scalar or array must NOT reach the
@@ -810,7 +862,7 @@ export async function syncFromFirebase() {
       });
     }); } finally { _lwwPulling = false; }
     _readPath = userPath;
-    _readStale = false;
+    _readStale = line !== _line;
     if (lwwOn) _origSet(LWW_TS_KEY, stamps);
     if (lwwOn) {
       // A mirror at or past this device's stamp: the cloud holds that write, nothing to re-send.
