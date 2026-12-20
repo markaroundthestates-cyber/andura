@@ -28,7 +28,7 @@ import { logger } from './util/logger.js';
 import { COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.js';
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
-import { ownedByAnother } from './util/dataReset.js';
+import { ownedByAnother } from './util/dataOwner.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret

@@ -18,6 +18,9 @@ import {
   PRESERVE_ON_RESET_KEYS,
 } from './dataRegistry.js';
 import { UNSENT_KEY } from './unsent.js';
+import { DATA_OWNER_UID_KEY } from './dataOwner.js';
+
+export { DATA_OWNER_UID_KEY, ownedByAnother } from './dataOwner.js';
 
 /**
  * Unprefixed legacy data keys NOT covered by the dataRegistry arrays but written
@@ -210,14 +213,6 @@ export async function clearUserCloudData() {
 // user starts clean and A's data cannot leak into / contaminate B's cloud.
 
 /**
- * localStorage marker recording which uid the local Tier-0 data currently
- * belongs to. Compared on every post-auth sync to detect an account switch.
- * Preserved across reset (PRESERVE_ON_RESET_KEYS) so the SAME user is not
- * re-wiped on their next login.
- */
-export const DATA_OWNER_UID_KEY = 'data-owner-uid';
-
-/**
  * LOGOUT wipe — clears the local user-data keys + IndexedDB Tier 1 so the next
  * person on this shared device starts clean. Mirrors the reset wipe but is
  * cloud-SAFE on purpose: it does NOT touch Firebase, because the user is only
@@ -235,14 +230,6 @@ export async function wipeUserDataOnLogout() {
     localStorage.removeItem(DATA_OWNER_UID_KEY);
   } catch { /* non-fatal */ }
   await clearUserIndexedDB(owner);
-}
-
-/** True when the local data belongs to an account other than `uid`. @param {string} uid */
-export function ownedByAnother(uid) {
-  try {
-    const owner = localStorage.getItem(DATA_OWNER_UID_KEY);
-    return owner !== null && owner !== uid;
-  } catch { return false; }
 }
 
 /**
