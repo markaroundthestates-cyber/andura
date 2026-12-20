@@ -66,10 +66,16 @@ beforeEach(() => {
   });
 });
 
+/** The preview list once its plan arrived: the empty <ul> is on screen before that. */
+async function loadedList(): Promise<HTMLElement> {
+  await waitFor(() => expect(screen.getByTestId('preview-exercise-list')).toHaveTextContent(/[\d.]+ kg/));
+  return screen.getByTestId('preview-exercise-list');
+}
+
 /** The kg the preview lists, then the kg the started workout asks for. */
 async function previewThenWorkoutKg(state: Record<string, unknown>): Promise<[string, string]> {
   render(<Flow state={state} />);
-  const list = await waitFor(() => screen.getByTestId('preview-exercise-list'));
+  const list = await loadedList();
   const shown = (list.textContent ?? '').match(/([\d.]+) kg/)?.[1] ?? '';
   fireEvent.click(screen.getByTestId('preview-start-cta'));
   await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent(/\d/));
@@ -99,7 +105,7 @@ describe('preview → workout contract', () => {
     } as unknown as Awaited<ReturnType<typeof getTodayWorkout>>;
     vi.mocked(getTodayWorkout).mockResolvedValueOnce(deload).mockResolvedValueOnce(deload);
     render(<Flow state={{}} />);
-    const list = await waitFor(() => screen.getByTestId('preview-exercise-list'));
+    const list = await loadedList();
     expect(list.textContent).not.toMatch(/60 kg/);
     expect(screen.getByTestId('preview-duration').textContent).toMatch(/50/);
     const shown = (list.textContent ?? '').match(/([\d.]+) kg/)?.[1];
