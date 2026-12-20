@@ -1089,6 +1089,18 @@
       "projectedBfSuffix": "(~{pct}% grasime)",
       "disclaimer": "Estimare la ritmul curent, nu o promisiune."
     },
+    "liftTrend": {
+      "title": "Forta — ultimele 8 saptamani",
+      "summary": "{up} urca · {holding} se tin · {down} scad",
+      "up": "Urca {pct}%",
+      "holding": "Se tine",
+      "holdingCut": "Se tine, in deficit e o reusita",
+      "down": "Scade {pct}%",
+      "downCut": "Scade {pct}%, normal in deficit",
+      "line": "{fromKg} kg × {fromReps} → {toKg} kg × {toReps}",
+      "since": "Cel mai bun acum {weeks} sapt.",
+      "note": "Compara seriile tale, cu tot cu repetari. Un exercitiu apare dupa 4 sesiuni."
+    },
     "goalForecast": {
       "etaLine": "La ritmul asta: {kg} kg pe la ~{date}.",
       "offTrack": "La ritmul curent nu esti pe drumul spre tinta.",

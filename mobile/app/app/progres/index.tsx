@@ -19,6 +19,7 @@ import { goto } from '../../../lib/nav';
 import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
 import { ProjectionStrip } from '../../../components/Progres/ProjectionStrip';
 import { GoalForecastBlock } from '../../../components/Progres/GoalForecastBlock';
+import { LiftTrendCard } from '../../../components/Progres/LiftTrendCard';
 import { BodyFatStrip } from '../../../components/Progres/BodyFatStrip';
 import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecoveryGrid';
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
@@ -147,6 +148,7 @@ export default function Progres(): React.JSX.Element {
         <BodyFatStrip />
         <ProjectionStrip />
         <GoalForecastBlock />
+        <LiftTrendCard />
       </Animated.View>
 
       {/* ── ZONE 4: AZI — merged "Target Today" hero. ─────────────────────── */}

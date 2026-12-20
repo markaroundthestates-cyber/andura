@@ -932,6 +932,10 @@ export const FLAGS = Object.freeze({
   //   de mor. L-as muta la progress") — on a cut no strength banner on Home; the decline
   //   reads as one short line under Progres "Strength — trajectory" (GoalForecastBlock).
   progres_cut_strength_v1: { rollout: 1, default: true },
+  // progres_lift_trend_v1 (2026-12-21, Intelligence A) — a folded card on Progres: where each
+  //   main lift went over 8 weeks (up / holding / down, real kg x reps, cut-aware wording).
+  //   Read-only narration; the plan is untouched. src/engine/progressTrend.ts.
+  progres_lift_trend_v1: { rollout: 1, default: true },
   // dp_pace_duration_v1 (2026-11-16, founder: Andura said 49 min for his Monday, he took 72)
   //   — the estimated duration is shown in the user's own pace (median real/estimated over
   //   his last 8 sessions, clamped 0.8-1.8). Display only; the time trim is unchanged.

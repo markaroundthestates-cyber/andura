@@ -1089,6 +1089,18 @@
       "projectedBfSuffix": "(~{pct}% body fat)",
       "disclaimer": "Estimate at the current pace, not a promise."
     },
+    "liftTrend": {
+      "title": "Strength — last 8 weeks",
+      "summary": "{up} up · {holding} holding · {down} down",
+      "up": "Up {pct}%",
+      "holding": "Holding",
+      "holdingCut": "Holding, a win on a cut",
+      "down": "Down {pct}%",
+      "downCut": "Down {pct}%, normal on a cut",
+      "line": "{fromKg} kg × {fromReps} → {toKg} kg × {toReps}",
+      "since": "Best {weeks} wk ago",
+      "note": "Compares your sets, reps included. A lift shows up after 4 sessions."
+    },
     "goalForecast": {
       "etaLine": "At this pace: {kg} kg by ~{date}.",
       "offTrack": "Not on track for your goal at the current pace.",
