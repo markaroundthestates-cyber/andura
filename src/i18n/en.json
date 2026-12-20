@@ -720,6 +720,13 @@
     "subHeaderTitle": "How do you feel?",
     "title": "How do you feel today?",
     "subtitle": "The coach takes your energy into account for today's session.",
+    "fuel": {
+      "prefix": "Already counted: ",
+      "food": "{kcal} kcal yesterday",
+      "foodLow": "{kcal} kcal yesterday, below your usual",
+      "foodHigh": "{kcal} kcal yesterday, above your usual",
+      "scale": "scale {kg} kg per week"
+    },
     "timeBudget": {
       "label": "How much time today?",
       "minutes": "{n} min",
@@ -2945,6 +2952,8 @@
       "matrix_cable": "Fine cable (triceps / fly / biceps)",
       "machine_plates": "Plate-loaded machines (press / row)",
       "pec_deck": "Pec deck / rear delt",
+      "leg_extension": "Leg extension",
+      "leg_curl": "Leg curl",
       "leg_machine": "Leg extension / leg curl"
     }
   },

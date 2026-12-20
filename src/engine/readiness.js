@@ -135,13 +135,14 @@ export function clearTodayReadiness() {
  * @param {number | null} [targetProt] tinta de proteine per-user (g/kg × greutate)
  *   — threaded de la React. Cand absent/null cade pe PROT_TARGET flat.
  * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
+ * @param {(dateISO: string) => { kcal?: number | null, protein?: number | null } | undefined} [food] what he ate that day.
  *
  * Audit HIGH: tinta flat 2000/180 penaliza nedrept un user mic care mananca
  * corect (Maria tinta 1400, mananca 1400 → ratio 0.7 vs flat 2000 → -20 puncte
  * gresit). Acum ratio-ul de adecvare nutritionala se calculeaza fata de tinta
  * REALA per-user (aceeasi sursa pe care o foloseste wrapper-ul de nutritie).
  */
-export function getComputedReadinessScore(targetKcal, targetProt, nowMs) {
+export function getComputedReadinessScore(targetKcal, targetProt, nowMs, food) {
   const r = getTodayReadiness();
   if (r == null) return null;
   // §07.198-204: nowMs defaults to real clock → production byte-identical.
@@ -154,5 +155,8 @@ export function getComputedReadinessScore(targetKcal, targetProt, nowMs) {
   // Per-user targets cand threaded (React boundary); altfel flat din constants.js.
   const kcalTarget = targetKcal != null && Number.isFinite(targetKcal) && targetKcal > 0 ? targetKcal : KCAL_TARGET;
   const protTarget = targetProt != null && Number.isFinite(targetProt) && targetProt > 0 ? targetProt : PROT_TARGET;
-  return getReadinessScore(r, kcals[yDate], prots[yDate], kcalTarget, protTarget, nowMs);
+  // dp_readiness_food_v1 — the food log moved to the nutrition store; `kcals` / `prots`
+  // have no writer any more, so yesterday's food never reached the score.
+  const ate = isEnabled('dp_readiness_food_v1') ? food?.(yDate) : null;
+  return getReadinessScore(r, ate?.kcal ?? kcals[yDate], ate?.protein ?? prots[yDate], kcalTarget, protTarget, nowMs);
 }

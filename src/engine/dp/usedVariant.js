@@ -49,6 +49,25 @@ export function usedVariantTwins(name) {
   return _twins.get(name) ?? [];
 }
 
+const COMPOUND_TIER = 1;
+
+/**
+ * dp_used_compound_v1 (founder 2026-12-20: "eu fac rdl si ea recomanda glute ham raise") —
+ * the heavy hamstring slot alternates between hinges; one he never does gives way to the
+ * one he trains most. Same muscle, same tier, same demand, and never a movement he refused
+ * or that hurts. @param {string} name @param {Map<string, number>} used
+ * @param {(name: string, token: string) => boolean} excluded @returns {string[]}
+ */
+function trainedHinges(name, used, excluded) {
+  const m = EXERCISE_METADATA[name];
+  if (!m || m.tier !== COMPOUND_TIER || m.muscle_target_primary !== 'picioare-hamstrings' || used.get(name)) return [];
+  return [...used.keys()].filter((n) => {
+    const c = EXERCISE_METADATA[n];
+    return c && n !== name && c.status === 'CORE_AUTO' && c.tier === m.tier && c.muscle_target_primary === m.muscle_target_primary
+      && c.force_demand === m.force_demand && !excluded(n, movementKey(n, c).split('::')[1] ?? '');
+  });
+}
+
 /** Distinct session days per logged name in the window. @returns {Map<string, number>} */
 export function recentSessionsByName() {
   const logs = /** @type {Array<{ex?: string, ts?: number, date?: string}>|null} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs'));
@@ -69,9 +88,11 @@ export function recentSessionsByName() {
 /**
  * Rename each planned lift to the twin he actually trains (rules above). A rename that
  * would repeat a name already in the session is skipped. No twin used → same entry.
- * @template {{name: string}} T @param {ReadonlyArray<T>} exercises @returns {ReadonlyArray<T>}
+ * @template {{name: string}} T @param {ReadonlyArray<T>} exercises
+ * @param {(name: string, token: string) => boolean} [excluded] refused / painful movements
+ * @returns {ReadonlyArray<T>}
  */
-export function onUsedVariants(exercises) {
+export function onUsedVariants(exercises, excluded) {
   if (!Array.isArray(exercises) || !exercises.length) return exercises;
   const used = recentSessionsByName();
   if (!used.size) return exercises;
@@ -85,7 +106,8 @@ export function onUsedVariants(exercises) {
     const own = used.get(e.name) ?? 0;
     let best = null;
     let bestN = Math.max(own, MIN_SESSIONS - 1);
-    for (const t of usedVariantTwins(e.name)) {
+    const hinges = excluded && isEnabled('dp_used_compound_v1') ? trainedHinges(e.name, used, excluded) : [];
+    for (const t of [...usedVariantTwins(e.name), ...hinges]) {
       const n = used.get(t) ?? 0;
       if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t))) { best = t; bestN = n; }
     }

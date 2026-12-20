@@ -25,6 +25,7 @@ import { saveReadiness } from '../../../../src/engine/readiness.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
+import { fuelLine } from '../../../../src/react/lib/fuelLine';
 import { t } from '../../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
@@ -72,6 +73,7 @@ export default function EnergyCheck(): React.JSX.Element {
   const { colors } = useTheme();
   const setSessionEnergy = useWorkoutStore((s) => s.setSessionEnergy);
   const [selected, setSelected] = useState<EnergyOption | null>(null);
+  const [fuel] = useState(fuelLine);
 
   function handleContinue(): void {
     if (!selected) return;
@@ -97,7 +99,12 @@ export default function EnergyCheck(): React.JSX.Element {
         <Text className="font-display" style={{ fontSize: 22, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>
           {t('energyCheck.title')}
         </Text>
-        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: 24 }}>{t('energyCheck.subtitle')}</Text>
+        <Text style={{ fontSize: 16, color: colors.ink2, marginBottom: fuel ? 8 : 24 }}>{t('energyCheck.subtitle')}</Text>
+        {fuel && (
+          <Text testID="energy-fuel-line" style={{ fontSize: 13.5, lineHeight: 19, color: colors.ink3, marginBottom: 20 }}>
+            {fuel}
+          </Text>
+        )}
 
         <View style={{ gap: 12 }}>
           {ENERGY_OPTIONS.map((opt, i) => {

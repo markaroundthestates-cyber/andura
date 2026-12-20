@@ -25,6 +25,8 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants } from '../../engine/dp/usedVariant.js';
+import { isExcludedMovement } from '../../engine/movementExclusion.js';
+import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
@@ -1699,7 +1701,10 @@ export async function composePlannedWorkoutToday(
       ? onGymStations(plan.exercises ?? [])
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
-    const planExercises = isEnabled('dp_used_variant_v1') ? onUsedVariants(stationed) : stationed;
+    const refusedNow = swapExclusions();
+    const planExercises = isEnabled('dp_used_variant_v1')
+      ? onUsedVariants(stationed, (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow))
+      : stationed;
     const mapped = readScoped(() => planExercises.map((ex, idx) =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the

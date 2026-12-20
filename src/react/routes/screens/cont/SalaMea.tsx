@@ -24,7 +24,8 @@ import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
 // mirror config/weights.js EQUIPMENT_WEIGHTS — one stack per station covers every lift
 // on it. A gym with no stack for a station falls back to Andura's learned/generic ladder.
 const STATIONS = [
-  'dumbbell', 'bailib_stack', 'matrix_cable', 'machine_plates', 'pec_deck', 'leg_machine',
+  'dumbbell', 'bailib_stack', 'matrix_cable', 'machine_plates', 'pec_deck',
+  'leg_extension', 'leg_curl', 'leg_machine',
 ] as const;
 
 /** Parse a comma/space-separated rung list into sorted-clean positive numbers. */
@@ -47,6 +48,8 @@ export function SalaMea(): JSX.Element {
   const gyms = Object.values(gymsState.gyms);
   const activeId = gymsState.activeId;
   const active = activeId ? gymsState.gyms[activeId] : null;
+  // The shared leg list shows only where it was filled in before the two machines split.
+  const stations = STATIONS.filter((st) => st !== 'leg_machine' || active?.stacks?.[st]);
 
   const handleBack = (): void => { navigate(gotoPath('cont')); };
 
@@ -227,7 +230,7 @@ export function SalaMea(): JSX.Element {
             </div>
             <p className="text-xs text-ink3 px-1 leading-relaxed">{t('gymProfile.stacksHint')}</p>
             <div className="pulse-card p-1 overflow-hidden">
-              {STATIONS.map((key) => {
+              {stations.map((key) => {
                 const s = active.stacks?.[key];
                 const count = Array.isArray(s) ? s.length : 0;
                 return (

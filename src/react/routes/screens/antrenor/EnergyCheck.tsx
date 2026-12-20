@@ -44,6 +44,7 @@ import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
 import { saveReadiness } from '../../../../engine/readiness.js';
 import { useWorkoutStore } from '../../../stores/workoutStore';
+import { fuelLine } from '../../../lib/fuelLine';
 import { t } from '../../../../i18n/index.js';
 
 export type EnergyLevel = 'excelent' | 'bine' | 'normal' | 'slabit' | 'obosit';
@@ -84,6 +85,7 @@ export function EnergyCheck(): JSX.Element {
   // #69 pre-workout reframe — selecting a level HIGHLIGHTS it (no auto-navigate);
   // the explicit Continue CTA commits + routes. null until the user picks.
   const [selected, setSelected] = useState<EnergyOption | null>(null);
+  const [fuel] = useState(fuelLine);
 
   function handleContinue(): void {
     if (!selected) return;
@@ -120,9 +122,10 @@ export function EnergyCheck(): JSX.Element {
           for user familiarity (h2 semantic preserved per PAR-009 single-h1
           SubHeader pattern + test contract level:2). */}
       <h2 className="font-display text-2xl font-bold text-ink mb-2">{t('energyCheck.title')}</h2>
-      <p className="text-base text-ink2 mb-6">
+      <p className={`text-base text-ink2 ${fuel ? 'mb-2' : 'mb-6'}`}>
         {t('energyCheck.subtitle')}
       </p>
+      {fuel && <p className="text-sm text-ink3 mb-5" data-testid="energy-fuel-line">{fuel}</p>}
       {/* #69 — the time-budget chips moved OFF this screen onto the dedicated
           TimeBudget step (shown after Start). EnergyCheck now ONLY captures the
           energy level: tap selects/highlights (no auto-navigate), then Continue. */}

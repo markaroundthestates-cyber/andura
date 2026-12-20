@@ -37,7 +37,8 @@
 // .d.ts înainte de .js inference; @ts-expect-error directives no longer
 // needed.
 import { logger } from '../../util/logger.js';
-import { getReadinessVerdict, getComputedReadinessScore } from '../../engine/readiness.js';
+import { getReadinessVerdict } from '../../engine/readiness.js';
+import { readinessWithFuel } from './fuel';
 import { calculateFatigueScore } from '../../engine/fatigue.js';
 import { detectPR } from '../../engine/prEngine.js';
 import { whySummary } from '../../engine/whyEngine.js';
@@ -184,7 +185,7 @@ export { resolveSessionTitle, dateForWeekdayIndex } from './engineWrappers.sessi
 export function getUserReadinessScore(): number | null {
   const targetKcal = readUserMaintenanceTDEE();
   const targetProt = computeProteinTargetG(readUserWeightKg());
-  return getComputedReadinessScore(targetKcal, targetProt);
+  return readinessWithFuel(targetKcal, targetProt);
 }
 
 /**

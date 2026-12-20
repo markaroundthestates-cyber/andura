@@ -720,6 +720,13 @@
     "subHeaderTitle": "Cum te simti?",
     "title": "Cum te simti azi?",
     "subtitle": "Coach-ul tine cont de energia ta la sesiunea de azi.",
+    "fuel": {
+      "prefix": "Tin deja cont de: ",
+      "food": "ieri {kcal} kcal",
+      "foodLow": "ieri {kcal} kcal, sub ce mananci de obicei",
+      "foodHigh": "ieri {kcal} kcal, peste ce mananci de obicei",
+      "scale": "cantarul {kg} kg pe saptamana"
+    },
     "timeBudget": {
       "label": "Cat timp ai azi?",
       "minutes": "{n} min",
@@ -2945,6 +2952,8 @@
       "matrix_cable": "Scripete fin (triceps / fly / biceps)",
       "machine_plates": "Aparate cu discuri (impins / ramat)",
       "pec_deck": "Pec deck / rear delt",
+      "leg_extension": "Extensii picioare (leg extension)",
+      "leg_curl": "Flexii picioare (leg curl)",
       "leg_machine": "Leg extension / leg curl"
     }
   },

@@ -44,7 +44,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { getMetricType } from './metricType.js';
-import { getUserConfig } from '../config/user.js';
+import { engineBodyweightKg } from './bodyweight.js';
 import { t } from '../i18n/index.js';
 
 export const DP = {
@@ -642,21 +642,10 @@ export const DP = {
   },
 
   // ══ BUILD #3 — realistic ceiling source helpers (F3 spec §3) ════════════════
-  // Current bodyweight (kg) for ceiling normalization. Reads the logged weights
-  // series (latest) with the userConfig startKg as the fallback — the same source
-  // SYS.getCurrentKg uses. Pure read; returns 0 when unresolvable.
+  // Current bodyweight (kg) for ceiling normalization (engine/bodyweight.js); 0 when unknown.
   /** @returns {number} */
   _currentBodyweightKg() {
-    const ws = /** @type {any} */ (DB.get('weights')) || {};
-    const dates = Object.keys(ws).sort((a, b) => a.localeCompare(b));
-    if (dates.length) {
-      const last = dates[dates.length - 1];
-      const w = last != null ? Number(ws[last]) : NaN;
-      if (Number.isFinite(w) && w > 0) return w;
-    }
-    const cfg = getUserConfig();
-    const start = cfg && cfg.bio ? Number(cfg.bio.startKg ?? cfg.bio.currentKgFallback) : NaN;
-    return Number.isFinite(start) && start > 0 ? start : 0;
+    return engineBodyweightKg();
   },
 
   // Training age = distinct calendar-day sessions logged for this exercise (a

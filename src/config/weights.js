@@ -515,6 +515,7 @@ function _inferredGymStack(ex) {
   if (used.length < (isEnabled('dp_station_two_loads_v1') ? 2 : 3)) return null;
   const hits = [];
   for (const type of Object.keys(g.stacks)) {
+    if (type === 'leg_extension' || type === 'leg_curl') continue; // one lift's machine, never a shared tower
     const steps = activeGymStepsForType(type);
     if (steps && used.every((w) => steps.some((r) => Math.abs(r - w) <= 0.25))) hits.push(steps);
   }
@@ -528,10 +529,23 @@ function _inferredGymStack(ex) {
 // Matrix). Gated on the library's equipment so a machine or band never borrows them.
 const LIGHT_STATION = { light_iso_cable: ['cable', 'matrix_cable'], light_iso_db: ['dumbbell', 'dumbbell'] };
 
+// dp_leg_stations_v1 (founder photo 2026-12-20) — leg extension and leg curl are two machines
+// with two stacks (his: 84 / 93 / 102 against 82 / 91 / 100); one shared list lies on one of them.
+/** @type {Record<string, string>} */
+const LEG_STATION = {
+  'Leg Extension': 'leg_extension', 'Leg Extension Single-Leg': 'leg_extension',
+  'Leg Curl': 'leg_curl', 'Seated Leg Curl': 'leg_curl', 'Standing Leg Curl': 'leg_curl',
+};
+/** @param {string} ex @returns {number[]|null} */
+function _legStationSteps(ex) {
+  const st = LEG_STATION[ex];
+  return st && isEnabled('dp_leg_stations_v1') ? activeGymStepsForType(st) : null;
+}
+
 /** The active gym's stack for this lift's station, or null. @param {string} ex @returns {number[]|null} */
 function _gymStationSteps(ex) {
   const type = getEquipmentType(ex);
-  const own = activeGymStepsForType(type) ?? _inferredGymStack(ex);
+  const own = _legStationSteps(ex) ?? activeGymStepsForType(type) ?? _inferredGymStack(ex);
   if (own || !isEnabled('dp_gym_light_station_v1')) return own;
   const alias = /** @type {Record<string, string[]>} */ (LIGHT_STATION)[type];
   return alias && getExerciseMetadata(ex)?.equipment_type === alias[0] ? activeGymStepsForType(alias[1]) : null;
@@ -629,7 +643,7 @@ function _stationLadder(ex) {
     ...(gid ? { used: recentLoads(ex, gid).used } : {}),
     ...(sole ? { used: recentLoads(ex, sole, true).used } : {}),
     stack,
-    stackIsGuess: !(exMap[ex] && activeGymStepsForType(exMap[ex])),
+    stackIsGuess: !(_legStationSteps(ex) || (exMap[ex] && activeGymStepsForType(exMap[ex]))),
     // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.
     grid: getEquipmentType(ex) === 'pec_deck' ? EQUIPMENT_WEIGHTS.matrix_cable : _typeGrid(ex),
     plates: getExerciseMetadata(ex)?.equipment_type === 'barbell' || /smith|plate-loaded|leg press/i.test(ex),

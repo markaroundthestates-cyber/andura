@@ -110,6 +110,7 @@ export function detectAggressiveLoad(
   newSet: SetSample,
   thresholds: AaFrictionThresholds = DEFAULT_THRESHOLDS,
   targetKg?: number,
+  targetReps?: number,
 ): AggressiveLoadCheck {
   const last = setHistory.length > 0 ? setHistory[setHistory.length - 1] : undefined;
 
@@ -160,8 +161,9 @@ export function detectAggressiveLoad(
     }
   }
 
-  // 3. rep_spike — > threshold reps increase same exercise
-  if (last.reps > 0) {
+  // 3. rep_spike — > threshold reps increase same exercise. Reps up to the app's own target
+  // are the plan (2026-12-20: the field now opens on the target after a short set).
+  if (last.reps > 0 && !(targetReps !== undefined && newSet.reps <= targetReps)) {
     const repRatio = (newSet.reps - last.reps) / last.reps;
     if (repRatio > thresholds.repSpikeThreshold) {
       return { trigger: true, reason: 'rep_spike' };

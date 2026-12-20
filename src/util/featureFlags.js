@@ -816,6 +816,15 @@ export const FLAGS = Object.freeze({
   //   stack or his own recent loads; an unmapped cable lift uses the pulley pins and only a
   //   pin machine / cable may borrow a pin stack. Pinned OFF in fp + sims.
   dp_station_ladder_v1: { rollout: 1, default: true },
+  // Gym test 2026-12-20 (founder): the readiness score reads yesterday's food from the
+  // nutrition store (its old keys had no writer); a heavy hinge he never does gives way to
+  // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
+  dp_readiness_food_v1: { rollout: 1, default: true },
+  dp_used_compound_v1: { rollout: 1, default: true },
+  // Same day: leg extension and leg curl get a stack each (photo of his machine); strength
+  // ceilings use the logged body weight, not the sample user's 111.4 kg. Pinned OFF too.
+  dp_leg_stations_v1: { rollout: 1, default: true },
+  dp_real_bodyweight_v1: { rollout: 1, default: true },
   // dp_disproved_set_v1 (2026-12-11) — one lone set >= 1.3x everything else on a lift he has
   //   trained again since is not capacity (Dan: 27 kg x 13 logged under hammer curls kept the
   //   rec at 28 kg over two sessions of 20x4 / 20x5). Pinned OFF in fp + sims.

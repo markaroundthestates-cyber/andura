@@ -1264,6 +1264,10 @@ export function Workout(): JSX.Element {
         }
       }
 
+      // The reps always open on the target shown: the count he typed for the LAST set is not
+      // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
+      setRepsInput(nextRec.reps);
+
       // D107 — capture the engine's post-input RE-RECOMMENDATION for the NEXT
       // set: "after you entered X and rated Y, Andura now recommends Z" (or that
       // it held). fromRecKg/fromRecReps = the rec active for the set just logged
@@ -1395,7 +1399,7 @@ export function Workout(): JSX.Element {
         kg: kgInput,
         reps: repsInput,
         timestamp: Date.now(),
-      }, thresholds, recKg);
+      }, thresholds, recKg, recReps);
       if (check.trigger && check.reason) {
         setAaReason(check.reason);
         setAaPendingRating(rating);

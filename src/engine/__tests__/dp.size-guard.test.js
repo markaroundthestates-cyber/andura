@@ -162,7 +162,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 // before the band. No extractable logic left inline; ratchet-down-only resumes.
 // 2026-12-15 (3096→3065): ratchet DOWN — the return-after-gap boundary finder moved to
 // dp/returnGap.js (with the Codex audit 12-15 per-session comeback count).
-const DP_LINE_CEILING = 3065;
+// 2026-12-20 (3065→3054): ratchet DOWN — body weight reading moved to engine/bodyweight.js.
+const DP_LINE_CEILING = 3054;
 
 const dpSrc = readFileSync(resolve(__dirname, '../dp.js'), 'utf8');
 // Under a Stryker mutation dry-run the on-disk source is INSTRUMENTED (stryMutAct_*

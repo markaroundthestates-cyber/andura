@@ -55,5 +55,7 @@ export function getTodayReadiness(): number | null;
 export function clearTodayReadiness(): void;
 export function getComputedReadinessScore(
   targetKcal?: number | null,
-  targetProt?: number | null
+  targetProt?: number | null,
+  nowMs?: number,
+  food?: (dateISO: string) => { kcal?: number | null; protein?: number | null } | undefined
 ): number | null;

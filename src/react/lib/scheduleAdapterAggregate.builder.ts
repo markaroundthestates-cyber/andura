@@ -14,7 +14,8 @@ import { useOnboardingStore } from '../stores/onboardingStore';
 import { useAerobicStore } from '../stores/aerobicStore';
 import { MS_PER_DAY } from '../../constants.js';
 import { now as clockNow } from '../../engine/clock.js';
-import { getComputedReadinessScore, getTodayReadiness } from '../../engine/readiness.js';
+import { getTodayReadiness } from '../../engine/readiness.js';
+import { readinessWithFuel } from './fuel';
 import { doneVolumeByGroupThisWeek } from '../../engine/schedule/intraWeekVolume.js';
 import { getWeekStartIso, primaryEmphasizedGroup } from '../../engine/schedule/scheduleAdapter.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -85,7 +86,7 @@ const PROFILE_TIER_CHANGE_TIER_KEY = 'profileTier_lastChange_tier';
 export function readinessScoreForUser(): number | null {
   const targetKcal = readUserMaintenanceTDEE();
   const targetProt = computeProteinTargetG(readUserWeightKg());
-  return getComputedReadinessScore(targetKcal, targetProt);
+  return readinessWithFuel(targetKcal, targetProt);
 }
 
 /**

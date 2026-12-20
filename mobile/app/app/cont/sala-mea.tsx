@@ -28,6 +28,8 @@ const STATIONS = [
   'matrix_cable',
   'machine_plates',
   'pec_deck',
+  'leg_extension',
+  'leg_curl',
   'leg_machine',
 ] as const;
 
@@ -50,6 +52,7 @@ export default function SalaMea(): React.JSX.Element {
   const gyms = Object.values(gymsState.gyms);
   const activeId = gymsState.activeId;
   const active = activeId ? gymsState.gyms[activeId] : null;
+  const stations = STATIONS.filter((st) => st !== 'leg_machine' || active?.stacks?.[st]);
 
   function handleAdd(): void {
     const name = newName.trim();
@@ -272,7 +275,7 @@ export default function SalaMea(): React.JSX.Element {
               {t('gymProfile.stacksHint')}
             </Text>
             <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-              {STATIONS.map((st, i) => {
+              {stations.map((st, i) => {
                 const s = active.stacks?.[st];
                 const count = Array.isArray(s) ? s.length : 0;
                 return (
@@ -281,7 +284,7 @@ export default function SalaMea(): React.JSX.Element {
                     style={{
                       gap: 6,
                       paddingVertical: 12,
-                      borderBottomWidth: i === STATIONS.length - 1 ? 0 : 1,
+                      borderBottomWidth: i === stations.length - 1 ? 0 : 1,
                       borderBottomColor: colors.line,
                     }}
                   >
