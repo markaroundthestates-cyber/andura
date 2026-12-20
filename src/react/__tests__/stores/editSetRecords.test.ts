@@ -65,6 +65,40 @@ describe('editHistorySet and the records', () => {
   });
 });
 
+// pr-records holds one entry per lift, so a typo record REPLACED the true old one. When that
+// old set has also left the logs window, only the session history still has it.
+describe('a typo record over a true record older than the logs window', () => {
+  const OLD = T1 - 400 * DAY;
+  function trueOldThenTypo(): void {
+    const st = useWorkoutStore.getState();
+    st.finishSession(session(OLD, [68, 70]));
+    refreshPRRecordsFromLogs();
+    st.finishSession(session(T1, [50, 52]));
+    st.finishSession(session(T2, [51, 500]));
+    refreshPRRecordsFromLogs();
+    // A typo that stands alone is held back; one repeated near it is a record.
+    DB.set('pr-records', [
+      { ex: LIFT, kg: 500, reps: 10, date: '2026-12-04', ts: T2 + 1000, score: 5000 },
+      { ex: 'Barbell Row', kg: 80, reps: 8, date: '2024-01-01', ts: OLD, score: 640 },
+    ]);
+    DB.set('logs', DB.get<Array<{ ts: number }>>('logs')!.filter((l) => l.ts >= T1));
+  }
+  const wall = () => getPRHistoryAll().map((r) => r.kg).sort();
+
+  it('correcting the typo brings back the old best, above the corrected set', () => {
+    trueOldThenTypo();
+    useWorkoutStore.getState().editHistorySet(T2, 'msp', 1, { kg: 50, reps: 10 });
+    expect(wall()).toEqual([70, 80]);
+    expect(DB.get<Array<{ ex: string; ts: number }>>('pr-records')!.find((r) => r.ex === LIFT)!.ts).toBe(OLD + 1000);
+  });
+
+  it('deleting the typo session brings it back too', () => {
+    trueOldThenTypo();
+    useWorkoutStore.getState().deleteSession(T2);
+    expect(wall()).toEqual([70, 80]);
+  });
+});
+
 describe('editSessionSet and the record banner', () => {
   it('correcting the set that raised the banner clears it', () => {
     const st = useWorkoutStore.getState();

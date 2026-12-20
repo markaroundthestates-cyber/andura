@@ -94,6 +94,7 @@ import type {
 import {
   PAUSED_SESSION_UNTITLED,
   SESSIONS_HISTORY_MAX,
+  buildLogEntriesFromSummary,
   persistSessionLogs,
   archiveOverflowSessions,
   purgeDeletedSessionLogs,
@@ -458,7 +459,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
               if (newLogs) {
                 DB.set('logs', newLogs.map((r) => (r.ts === setTs ? { ...r, editedAt } : r)));
                 // The record a typo set goes with it; a set corrected upwards counts at once.
-                refreshPRRecordsFromLogs();
+                refreshPRRecordsFromLogs({ older: () => s.sessionsHistory.flatMap((x) => (x.ts === sessionTs ? [] : buildLogEntriesFromSummary(x, x.ts))) });
               }
             } catch { /* logs write must never block the summary fix */ }
           }
@@ -483,7 +484,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // from a mislogged (now-deleted) session doesn't linger on the PR Wall +
           // inflate the Records count. Side-effect at the action boundary (same
           // pattern as finishSession→persistSessionLogs); soft-fail inside.
-          purgeDeletedSessionLogs(deleted, ts);
+          purgeDeletedSessionLogs(deleted, ts, s.sessionsHistory.filter((sess) => sess.ts !== ts));
           return {
             sessionsHistory: s.sessionsHistory.filter((sess) => sess.ts !== ts),
             deletedSessionTs: s.deletedSessionTs.includes(ts)

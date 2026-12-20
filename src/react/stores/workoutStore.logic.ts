@@ -373,6 +373,7 @@ export function persistSessionLogs(
 export function purgeDeletedSessionLogs(
   summary: LastSessionSummary | undefined,
   ts: number,
+  remaining: ReadonlyArray<LastSessionSummary> = [],
 ): void {
   try {
     const logs = DB.get<LogEntry[]>('logs') ?? [];
@@ -409,7 +410,7 @@ export function purgeDeletedSessionLogs(
     // the 5000-log prune; deletion must override that to allow removal). A record older
     // than the window has no log left to rebuild from: it stays unless this session set it.
     const windowStart = Math.min(...logs.map((l) => l.ts));
-    refreshPRRecordsFromLogs({ merge: false, keep: (r) => r.ts < windowStart && !setTimestamps.has(r.ts) });
+    refreshPRRecordsFromLogs({ merge: false, keep: (r) => r.ts < windowStart && !setTimestamps.has(r.ts), older: () => remaining.flatMap((x) => buildLogEntriesFromSummary(x, x.ts)) });
   } catch {
     // Soft-fail — storage / SSR jsdom edge. Leaving the logs as-is is safe; the
     // tombstone already removed the session from History. Zero-throw at the
