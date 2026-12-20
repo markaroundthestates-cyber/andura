@@ -4,14 +4,12 @@
 const calls: string[] = [];
 
 jest.mock('expo-task-manager', () => ({
-  defineTask: jest.fn(),
   isTaskRegisteredAsync: jest.fn(async () => false),
+  unregisterTaskAsync: jest.fn(async () => undefined),
 }));
-jest.mock('expo-background-fetch', () => ({
-  BackgroundFetchResult: { NewData: 2, NoData: 1, Failed: 3 },
-  BackgroundFetchStatus: { Available: 3 },
-  getStatusAsync: jest.fn(async () => 3),
-  registerTaskAsync: jest.fn(async () => undefined),
+jest.mock('../../modules/health-sync', () => ({
+  scheduleHealthSync: jest.fn(async () => undefined),
+  finishHealthSync: jest.fn(),
 }));
 jest.mock('../../../src/auth.js', () => ({ isAuthenticated: jest.fn(() => true) }));
 jest.mock('../../../src/react/lib/storeSync', () => ({
@@ -19,15 +17,18 @@ jest.mock('../../../src/react/lib/storeSync', () => ({
   pushStoreNow: jest.fn(async (node: string) => { calls.push(`push:${node}`); return true; }),
   flushPendingStorePushes: jest.fn(async () => { calls.push('flush'); return true; }),
 }));
+jest.mock('../athleteWidget', () => ({ athleteWidgetStale: jest.fn(() => false), refreshAthleteWidgetLight: jest.fn(async () => undefined) }));
 const mockSync = jest.fn();
 jest.mock('../healthConnect', () => ({ syncHealthConnect: (...a: unknown[]) => mockSync(...a) }));
 
-import { runBackgroundHealthImport, registerBackgroundHealthImport, HEALTH_SYNC_TASK } from '../backgroundHealth';
+import { runBackgroundHealthImport, registerBackgroundHealthImport, HEALTH_SYNC_TASK, OLD_HEALTH_TASK } from '../backgroundHealth';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import * as TaskManager from 'expo-task-manager';
-import * as BackgroundFetch from 'expo-background-fetch';
+import { scheduleHealthSync } from '../../modules/health-sync';
 import { isAuthenticated } from '../../../src/auth.js';
 import { Platform } from 'react-native';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 beforeEach(() => {
   calls.length = 0;
@@ -57,13 +58,32 @@ it('does nothing when signed out', async () => {
   expect(calls).toEqual([]);
 });
 
-it('schedules the task once, surviving app close and reboot', async () => {
+it('schedules every 2 h and removes the old alarm task only where it exists', async () => {
   const os = jest.replaceProperty(Platform, 'OS', 'android');
   await registerBackgroundHealthImport();
-  expect(BackgroundFetch.registerTaskAsync).toHaveBeenCalledWith(HEALTH_SYNC_TASK, expect.objectContaining({ stopOnTerminate: false, startOnBoot: true }));
+  expect(scheduleHealthSync).toHaveBeenCalledWith(120);
+  expect(TaskManager.unregisterTaskAsync).not.toHaveBeenCalled();
   (TaskManager.isTaskRegisteredAsync as jest.Mock).mockResolvedValueOnce(true);
-  (BackgroundFetch.registerTaskAsync as jest.Mock).mockClear();
   await registerBackgroundHealthImport();
-  expect(BackgroundFetch.registerTaskAsync).not.toHaveBeenCalled();
+  expect(TaskManager.unregisterTaskAsync).toHaveBeenCalledWith(OLD_HEALTH_TASK);
   os.restore();
+});
+
+it('registers the headless task under the key the native worker starts, and reports the end even when it fails', async () => {
+  const register = jest.fn();
+  let finish: jest.Mock | undefined;
+  jest.isolateModules(() => {
+    // A fresh module registry has its own react-native.
+    const rn = require('react-native');
+    rn.Platform.OS = 'android';
+    rn.AppRegistry.registerHeadlessTask = register;
+    finish = require('../../modules/health-sync').finishHealthSync;
+    require('../backgroundHealth');
+  });
+  expect(register).toHaveBeenCalledWith(HEALTH_SYNC_TASK, expect.any(Function));
+  mockSync.mockRejectedValueOnce(new Error('boom'));
+  await register.mock.calls[0][1]()();
+  expect(finish).toHaveBeenCalledTimes(1);
+  const worker = readFileSync(join(__dirname, '../../modules/health-sync/android/src/main/java/expo/modules/healthsync/HealthSyncWorker.kt'), 'utf8');
+  expect(worker).toContain(`const val NAME = "${HEALTH_SYNC_TASK}"`);
 });
