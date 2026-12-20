@@ -3,7 +3,7 @@
 
 import type { JSX } from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { SettingsProfile } from '../../../routes/screens/cont/SettingsProfile';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
@@ -761,6 +761,18 @@ describe('SettingsProfile — weight continuity (onboarding -> profil edit autor
     expect(tdee as number).toBeLessThan(Math.round((bmrAt110 as number) * 1.25) + 200);
     // Si pe banda lui 50: peste BMR-ul de 50 (×NEAT), sub cel de 110.
     expect(tdee as number).toBeGreaterThan(bmrAt50 as number);
+  });
+
+  it('o cantarire importata cat formularul e deschis nu e suprascrisa la salvare', () => {
+    renderScreen();
+    const imported = [{ kg: 93.8, date: '2026-01-05', ts: 2 }];
+    act(() => useProgresStore.setState({ weightLog: imported }));
+    fireEvent.click(screen.getByTestId('settings-profile-save'));
+    expect(useProgresStore.getState().weightLog).toEqual(imported);
+    // O editare reala se scrie in continuare.
+    fireEvent.change(screen.getByTestId('profile-weight-input'), { target: { value: '92' } });
+    fireEvent.click(screen.getByTestId('settings-profile-save'));
+    expect(useProgresStore.getState().weightLog.at(-1)?.kg).toBe(92);
   });
 
   it('edit doar pe non-weight field (NU greutate) NU scrie un weigh-in fantoma in weightLog', () => {
