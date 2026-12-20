@@ -143,6 +143,7 @@ describe('clearUserCloudData — XCUT-1 wv2 subtree', () => {
   it('deletes the flat SYNC_KEYS AND the wv2 store-sync nodes', async () => {
     const clearFirebaseKeys = vi.fn(async () => {});
     vi.doMock('../../firebase.js', () => ({
+      getUserPath: () => null, writesSettled: async () => false,
       clearFirebaseKeys,
       SYNC_KEYS: ['logs', 'weights'],
       LWW_CLOUD_NODES: ['_lww_phase-override'],
@@ -175,7 +176,7 @@ describe('clearUserCloudData — XCUT-1 wv2 subtree', () => {
   // gone while the remote survives, so the next boot resurrects the data.
   it('returns {ok:true} when the cloud delete succeeds', async () => {
     const clearFirebaseKeys = vi.fn(async () => {});
-    vi.doMock('../../firebase.js', () => ({ clearFirebaseKeys, SYNC_KEYS: ['logs'], LWW_CLOUD_NODES: [] }));
+    vi.doMock('../../firebase.js', () => ({ getUserPath: () => null, writesSettled: async () => false, clearFirebaseKeys, SYNC_KEYS: ['logs'], LWW_CLOUD_NODES: [] }));
     vi.resetModules();
     const { clearUserCloudData: freshClear } = await import('../dataReset.js');
 
@@ -189,7 +190,7 @@ describe('clearUserCloudData — XCUT-1 wv2 subtree', () => {
   it('returns {ok:false, error} when the cloud delete rejects (never throws)', async () => {
     const boom = new Error('network down');
     const clearFirebaseKeys = vi.fn(async () => { throw boom; });
-    vi.doMock('../../firebase.js', () => ({ clearFirebaseKeys, SYNC_KEYS: ['logs'], LWW_CLOUD_NODES: [] }));
+    vi.doMock('../../firebase.js', () => ({ getUserPath: () => null, writesSettled: async () => false, clearFirebaseKeys, SYNC_KEYS: ['logs'], LWW_CLOUD_NODES: [] }));
     vi.resetModules();
     const { clearUserCloudData: freshClear } = await import('../dataReset.js');
 
@@ -206,7 +207,7 @@ describe('clearUserCloudData — XCUT-1 wv2 subtree', () => {
   // A real 500/timeout must surface {ok:false} so the cloud copy doesn't resurrect.
   it('returns {ok:false} when some keys fail to delete (succeeded < total, no throw)', async () => {
     const clearFirebaseKeys = vi.fn(async (keys) => ({ succeeded: 1, total: keys.length }));
-    vi.doMock('../../firebase.js', () => ({ clearFirebaseKeys, SYNC_KEYS: ['logs', 'weights'], LWW_CLOUD_NODES: [] }));
+    vi.doMock('../../firebase.js', () => ({ getUserPath: () => null, writesSettled: async () => false, clearFirebaseKeys, SYNC_KEYS: ['logs', 'weights'], LWW_CLOUD_NODES: [] }));
     vi.resetModules();
     const { clearUserCloudData: freshClear } = await import('../dataReset.js');
 

@@ -173,10 +173,16 @@ export async function clearUserIndexedDB(ownerUid = null) {
  * @returns {Promise<{ ok: boolean, error?: unknown }>} ok=true wiped; ok=false failed.
  */
 export async function clearUserCloudData() {
+  // Nothing is pulled or sent until the delete is final: a pull in between would merge the old
+  // data into the emptied phone, and a write already on its way can land after the delete.
+  const suppressed = window._suppressFirebaseSync;
+  window._suppressFirebaseSync = true;
   try {
     const fb = await import('../firebase.js');
     const { SYNCED_WV2_NODES } = await import('../react/lib/storeSync');
-    const res = await fb.clearFirebaseKeys([...fb.SYNC_KEYS, ...fb.LWW_CLOUD_NODES, ...SYNCED_WV2_NODES]);
+    const keys = [...fb.SYNC_KEYS, ...fb.LWW_CLOUD_NODES, ...SYNCED_WV2_NODES];
+    let res = await fb.clearFirebaseKeys(keys);
+    if (await fb.writesSettled()) res = await fb.clearFirebaseKeys(keys);
     // A swallowed per-key DELETE failure (fbRemove returns false on a 500/timeout
     // without throwing) must NOT pass as success — that is the silent cloud
     // resurrection. Report partial failure so the caller surfaces the retry toast.
@@ -188,6 +194,8 @@ export async function clearUserCloudData() {
     // Firebase module / network unavailable — non-fatal (never blocks the local
     // reset) but REPORTED so the caller can warn the user vs silent resurrection.
     return { ok: false, error };
+  } finally {
+    window._suppressFirebaseSync = suppressed;
   }
 }
 

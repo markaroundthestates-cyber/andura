@@ -26,6 +26,7 @@ function signIn(uid: string): void {
 let writes: Array<{ url: string; body: string }> = [];
 let answers: Record<string, unknown> = {};
 let holds: Array<{ match: string; gate: Promise<void> }> = [];
+let held: string[] = [];
 function hold(match: string): () => void {
   let open: () => void = () => {};
   holds.push({ match, gate: new Promise<void>((r) => { open = r; }) });
@@ -44,6 +45,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   writes = [];
   holds = [];
+  held = [];
   answers = {};
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     if ((init?.method || 'GET') !== 'GET') {
@@ -51,7 +53,7 @@ beforeEach(async () => {
       return { ok: true, json: async () => ({}) } as Response;
     }
     const h = holds.find((x) => url.includes(x.match));
-    if (h) await h.gate;
+    if (h) { held.push(h.match); await h.gate; }
     const a = Object.keys(answers).find((k) => url.includes(k));
     return { ok: true, json: async () => (a ? answers[a] : null) } as Response;
   }));
@@ -68,10 +70,12 @@ describe('late answers', () => {
   it('A\'s workout push waiting on a read never lands in B\'s cloud', async () => {
     signIn(A);
     startStoreSyncSubscriptions();
+    await hydrateStoresFromCloud();
     useWorkoutStore.setState({ sessionsHistory: [A_SESSION] });
     const open = hold('deletedSessionTs');
     const push = flushPendingStorePushes(true);
     await new Promise((r) => setTimeout(r, 0));
+    expect(held).toEqual(['deletedSessionTs']);
     signOut();
     signIn(B);
     open();
@@ -85,10 +89,11 @@ describe('late answers', () => {
     useWorkoutStore.setState({ sessionsHistory: [A_SESSION] });
     signIn(B);
     startStoreSyncSubscriptions();
-    const open = hold('deletion');
+    const open = hold('/account.json');
     const boot = runPostAuthSync();
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(() => expect(held).toEqual(['/account.json']));
     // The 45 s pull ticks while the marker read is still out.
+    expect(held).toEqual(['/account.json']);
     await hydrateStoresFromCloud();
     await flushPendingStorePushes(true);
     expect(leaked()).toEqual([]);
@@ -114,9 +119,10 @@ describe('switching accounts without a reload', () => {
     localStorage.setItem('logs', JSON.stringify([{ ex: A_SESSION.title, ts: 1 }]));
     useWorkoutStore.setState({ sessionsHistory: [A_SESSION] });
     startStoreSyncSubscriptions();
-    const open = hold('deletion');
+    const open = hold('/account.json');
     const bootA = runPostAuthSync();
     await new Promise((r) => setTimeout(r, 0));
+    expect(held).toEqual(['/account.json']);
     signIn(B);
     const bootB = runPostAuthSync();
     answers[`users/${B}/wv2/workout.json`] = { data: { sessionsHistory: [{ title: 'B', meta: '', ts: 2000 }] }, updatedAt: 1 };

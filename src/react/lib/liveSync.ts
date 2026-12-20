@@ -118,7 +118,7 @@ function _onVisibilityChange(): void {
 export async function flushBeforeBackground(): Promise<void> {
   if (!isEnabled('sync_push_retry_v1') || !getUserPath() || _syncSuppressed()) return;
   try {
-    await Promise.all([flushPendingPush(), flushPendingStorePushes(true)]);
+    await Promise.all([flushPendingPush(true), flushPendingStorePushes(true, true)]);
   } catch (err) {
     logger.warn('[LiveSync] background flush failed (non-fatal):', err);
   }

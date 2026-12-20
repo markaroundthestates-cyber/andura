@@ -2,41 +2,26 @@
 // counters live in memory: an app closed offline reopened owing nothing, and a logout then
 // wiped the only copy without a warning (review 12-20). Wiped with the user's data.
 //
-// Each entry names the page that made it. Two tabs share this list but not their stores: a tab
-// sends and settles its own entries plus those it found when it opened (their data was loaded
-// with it); another live tab's entry only counts as "something is unsent".
+// Every entry is a receipt "node#page.number", never used twice: a push settles the receipts it
+// carried and no others. Two tabs share this list but not their stores, so a tab sends for its
+// own receipts only; another tab's just counts as "something is unsent". Whoever takes another
+// page's receipt over reissues it as its own: that page then no longer finds it, and its next
+// write gets a new one.
 export const UNSENT_KEY = 'andura-unsent';
 
 const PAGE = Math.random().toString(36).slice(2, 10);
-/** @type {Set<string> | null} */
-let _found = null;
+let _count = 0;
+/** This page's receipt per node that no push has carried yet. @type {Map<string, string>} */
+const _open = new Map();
+let _adopted = false;
 
-/** @param {string | null} path @returns {string[]} entries "node#page" */
+/** @param {string | null} path @returns {string[]} */
 function _entries(path) {
   if (!path) return [];
   try {
     const all = JSON.parse(localStorage.getItem(UNSENT_KEY) || 'null');
     return all?.path === path && Array.isArray(all.entries) ? all.entries : [];
   } catch { return []; }
-}
-
-/** Take over what earlier pages left unsent. Once per page, when the sync starts. @param {string | null} path */
-export function adoptUnsent(path) {
-  if (!_found && path) _found = new Set(_entries(path));
-}
-
-/** @param {string} entry */
-const _ours = (entry) => entry.endsWith(`#${PAGE}`) || !!_found?.has(entry);
-/** @param {string} entry */
-const _node = (entry) => entry.slice(0, entry.lastIndexOf('#'));
-
-/** Unsent parts, any page's. @param {string | null} path @returns {string[]} */
-export function unsentNodes(path) { return _entries(path).map(_node); }
-
-/** Unsent parts this page holds the data of. @param {string | null} path @returns {string[]} */
-export function ownUnsentNodes(path) {
-  adoptUnsent(path); // signed in only after the sync started
-  return _entries(path).filter(_ours).map(_node);
 }
 
 /** @param {string} path @param {string[]} entries */
@@ -47,16 +32,56 @@ function _write(path, entries) {
   } catch { /* full storage: the in-memory counters still hold for this run */ }
 }
 
-/** @param {string | null} path @param {string} node */
-export function markUnsent(path, node) {
+/** @param {string} entry */
+const _mine = (entry) => entry.includes(`#${PAGE}.`);
+/** @param {string} entry */
+const _node = (entry) => entry.slice(0, entry.lastIndexOf('#'));
+/** @param {string} node */
+const _issue = (node) => `${node}#${PAGE}.${++_count}`;
+
+/** Take over what earlier pages left unsent. Once per page, when its data loads. @param {string | null} path */
+export function adoptUnsent(path) {
+  if (_adopted || !path) return;
+  _adopted = true;
   const all = _entries(path);
-  const entry = `${node}#${PAGE}`;
-  if (path && !all.includes(entry)) _write(path, [...all, entry]);
+  if (all.some((e) => !_mine(e))) _write(path, all.map((e) => (_mine(e) ? e : _issue(_node(e)))));
 }
 
-/** @param {string} path @param {string} node @param {boolean} [everyPage] the push read the storage all pages share */
-export function clearUnsent(path, node, everyPage = false) {
+/** Unsent parts, any page's. @param {string | null} path @returns {string[]} */
+export function unsentNodes(path) { return _entries(path).map(_node); }
+
+/** Unsent parts this page holds the data of. @param {string | null} path @returns {string[]} */
+export function ownUnsentNodes(path) {
+  adoptUnsent(path); // signed in only after the sync started
+  return _entries(path).filter(_mine).map(_node);
+}
+
+/** @param {string | null} path @param {string} node */
+export function markUnsent(path, node) {
+  if (!path) return;
   const all = _entries(path);
-  const left = all.filter((e) => _node(e) !== node || !(everyPage || _ours(e)));
-  if (left.length !== all.length) _write(path, left);
+  const open = _open.get(node);
+  if (open && all.includes(open)) return;
+  const next = _issue(node);
+  _open.set(node, next);
+  // The new receipt covers this page's older ones: whatever is sent next holds those writes too.
+  _write(path, [...all.filter((e) => _node(e) !== node || !_mine(e)), next]);
+}
+
+/** The receipts a push of `node` carries, read together with its data; a later write gets a new one.
+ *  @param {string} path @param {string} node
+ *  @param {boolean} [everyPage] the push reads the storage all pages share @returns {string[]} */
+export function takeUnsent(path, node, everyPage = false) {
+  _open.delete(node);
+  const all = _entries(path);
+  const foreign = (/** @type {string} */ e) => _node(e) === node && !_mine(e);
+  if (!everyPage || !all.some(foreign)) return all.filter((e) => _node(e) === node && _mine(e));
+  const taken = all.map((e) => (foreign(e) ? _issue(node) : e));
+  _write(path, taken);
+  return taken.filter((e) => _node(e) === node);
+}
+
+/** @param {string} path @param {string[]} carried */
+export function settleUnsent(path, carried) {
+  if (carried.length > 0) _write(path, _entries(path).filter((e) => !carried.includes(e)));
 }
