@@ -1,22 +1,14 @@
 // ══ PULSE · AURORA BACKGROUND (RN port) — living ambient backdrop ══════════
 // Signature Andura Pulse ambient layer mounted behind authenticated routes.
 // Uses smooth SVG RadialGradient orbs (true 0-alpha feathered falloff — no
-// hard circle edges) animated on the native UI thread via Reanimated 3, plus a
-// readability scrim and subtle vignette. Respects reduced motion.
-import { useEffect } from 'react';
+// hard circle edges), plus a readability scrim and subtle vignette. The orbs stand
+// still: drifting kept the whole screen redrawing at 60 fps with nothing else moving,
+// ~85% of a core on a Galaxy A13 at idle (measured 2026-12-21).
 import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Stop, Circle, Path } from 'react-native-svg';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
-import { useReducedMotion } from '../../lib/useReducedMotion';
 
 interface BlobSpec {
   id: string;
@@ -28,20 +20,17 @@ interface BlobSpec {
   left?: number;
   bottom?: number;
   right?: number;
-  dx: number;
-  dy: number;
-  durationMs: number;
 }
 
 const BLOBS: readonly BlobSpec[] = [
-  { id: 'volt', color: 'volt', opacity: 0.55, w: 0.72, h: 0.56, top: -0.18, left: -0.18, dx: 0.28, dy: 0.22, durationMs: 4500 },
-  { id: 'aqua', color: 'aqua', opacity: 0.48, w: 0.82, h: 0.62, bottom: -0.22, right: -0.20, dx: -0.30, dy: -0.20, durationMs: 5500 },
-  { id: 'ember', color: 'ember', opacity: 0.29, w: 0.60, h: 0.55, top: 0.24, left: 0.26, dx: 0.22, dy: -0.26, durationMs: 4000 },
-  { id: 'violet', color: 'violet', opacity: 0.30, w: 0.55, h: 0.50, top: -0.10, right: -0.10, dx: -0.24, dy: 0.26, durationMs: 5250 },
-  { id: 'aqua-low', color: 'aqua', opacity: 0.29, w: 0.58, h: 0.52, bottom: -0.12, left: -0.08, dx: 0.26, dy: -0.18, durationMs: 3750 },
+  { id: 'volt', color: 'volt', opacity: 0.55, w: 0.72, h: 0.56, top: -0.18, left: -0.18 },
+  { id: 'aqua', color: 'aqua', opacity: 0.48, w: 0.82, h: 0.62, bottom: -0.22, right: -0.20 },
+  { id: 'ember', color: 'ember', opacity: 0.29, w: 0.60, h: 0.55, top: 0.24, left: 0.26 },
+  { id: 'violet', color: 'violet', opacity: 0.30, w: 0.55, h: 0.50, top: -0.10, right: -0.10 },
+  { id: 'aqua-low', color: 'aqua', opacity: 0.29, w: 0.58, h: 0.52, bottom: -0.12, left: -0.08 },
 ];
 
-function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isDark: boolean }) {
+function Blob({ spec, isDark }: { spec: BlobSpec; isDark: boolean }) {
   const { colors } = useTheme();
   const stop = colors.accent[spec.color];
   const { width, height } = useWindowDimensions();
@@ -49,28 +38,7 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
   const w = width * spec.w;
   const h = height * spec.h;
   const svgDim = Math.min(360, Math.round(Math.max(w, h)));
-  const t = useSharedValue(0);
-
-  useEffect(() => {
-    if (reduced) {
-      t.value = 0;
-      return;
-    }
-    t.value = withRepeat(
-      withTiming(1, { duration: spec.durationMs, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [reduced, spec.durationMs, t]);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: t.value * spec.dx * width },
-      { translateY: t.value * spec.dy * height },
-      { scaleX: (w + 104) / svgDim },
-      { scaleY: (h + 104) / svgDim },
-    ],
-  }));
+  const style = { transform: [{ scaleX: (w + 104) / svgDim }, { scaleY: (h + 104) / svgDim }] };
 
   const pos: Record<string, number> = {};
   if (spec.top !== undefined) pos.top = spec.top * height + (h - svgDim) / 2;
@@ -82,7 +50,7 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
   const gradId = `aurora-${spec.id}`;
 
   return (
-    <Animated.View
+    <View
       pointerEvents="none"
       renderToHardwareTextureAndroid
       shouldRasterizeIOS
@@ -100,12 +68,11 @@ function Blob({ spec, reduced, isDark }: { spec: BlobSpec; reduced: boolean; isD
         </Defs>
         <Circle cx="100" cy="100" r="100" fill={`url(#${gradId})`} />
       </Svg>
-    </Animated.View>
+    </View>
   );
 }
 
 export function AuroraBackground() {
-  const reduced = useReducedMotion();
   const { colors, isDark } = useTheme();
   const { width, height } = useWindowDimensions();
 
@@ -147,7 +114,7 @@ export function AuroraBackground() {
       </View>
 
       {BLOBS.map((spec) => (
-        <Blob key={spec.id} spec={spec} reduced={reduced} isDark={isDark} />
+        <Blob key={spec.id} spec={spec} isDark={isDark} />
       ))}
 
       {/* Corona diagonal accent wash (volt top-left -> aqua bottom-right). */}
