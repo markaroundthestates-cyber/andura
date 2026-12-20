@@ -78,7 +78,7 @@ export async function doOp(sim: Sim, d: Device, op: Op, o: Oracle): Promise<void
         m.db.set('wv2-equipment-missing-exercises', v); put(o.settings, 'excluded', [...v].sort(), now); break;
       }
       case 'toggleDay': { m.s.getState().setEditMode(true); m.s.getState().toggleDay(Math.floor(r() * 7)); m.s.getState().setEditMode(false); put(o.settings, 'days', [...m.s.getState().days], now); break; }
-      case 'profile': { const v = 20 + Math.floor(r() * 50); m.o.getState().setField('age', v); put(o.settings, 'age', v, now); break; }
+      case 'profile': { const v = 20 + Math.floor(r() * 50); if (m.o.getState().data.age === v) break; /* no edit */ m.o.getState().setField('age', v); put(o.settings, 'age', v, now); break; }
     }
   });
 }

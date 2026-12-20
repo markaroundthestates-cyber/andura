@@ -156,14 +156,15 @@ export function mergeDailyFields<T extends DailyFieldsEntry>(
     if (l.kcalTs === undefined && l.proteinTs === undefined && r.kcalTs === undefined && r.proteinTs === undefined) return e;
     const k = dailyFieldTs(r, 'kcalTs') > dailyFieldTs(l, 'kcalTs') ? r : l;
     const p = dailyFieldTs(r, 'proteinTs') > dailyFieldTs(l, 'proteinTs') ? r : l;
-    if (k === p) return k;
+    const ts = Math.max(l.ts || 0, r.ts || 0);
+    if (k === p) return k.ts === ts ? k : { ...k, ts };
     return {
       ...e,
       kcal: k.kcal,
       kcalTs: dailyFieldTs(k, 'kcalTs'),
       protein: p.protein,
       proteinTs: dailyFieldTs(p, 'proteinTs'),
-      ts: Math.max(l.ts || 0, r.ts || 0),
+      ts,
     };
   });
 }
