@@ -8,8 +8,8 @@ import { localKey } from '../../lib/useSessionsByDate';
 
 const NOW = new Date(2026, 11, 20, 14, 5).getTime();
 const day = (back: number) => localKey(new Date(2026, 11, 20 - back, 9).getTime());
-const flags = (...on: string[]) => localStorage.setItem('_devFlags', JSON.stringify(Object.fromEntries(on.map((f) => [f, true]))));
 const ALL = ['metabolic_screen_v1', 'metabolic_clean_input_v1', 'metabolic_honest_status_v1'];
+const flags = (...on: string[]) => localStorage.setItem('_devFlags', JSON.stringify(Object.fromEntries(ALL.map((f) => [f, on.includes(f)]))));
 
 /** Logs from `from` days ago to `to` days ago, a weigh-in every `every` days. */
 function seed(from: number, to = 0, every = 2): void {
@@ -32,14 +32,14 @@ beforeEach(() => {
 });
 
 describe('metabolic screen', () => {
-  it('stays hidden unless all three flags are on', () => {
+  it('on by default (D188); any one flag off hides it', () => {
     expect(isMetabolicScreenOn()).toBe(true);
     for (const missing of ALL) {
       flags(...ALL.filter((f) => f !== missing));
       expect(isMetabolicScreenOn()).toBe(false);
     }
     localStorage.clear();
-    expect(isMetabolicScreenOn()).toBe(false);
+    expect(isMetabolicScreenOn()).toBe(true);
   });
 
   it('new account, then part way: says exactly what is left', () => {

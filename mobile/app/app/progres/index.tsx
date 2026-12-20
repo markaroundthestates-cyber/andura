@@ -99,6 +99,7 @@ export default function Progres(): React.JSX.Element {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={scrollRef}
       testID="progres-home"
       style={{ flex: 1, backgroundColor: 'transparent' }}

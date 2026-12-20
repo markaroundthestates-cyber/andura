@@ -62,7 +62,8 @@ export function BigNumberField({
             const n = Number(v);
             onChange(Number.isFinite(n) ? n : null);
           }}
-          placeholder={placeholder}
+          // Digits only: "e.g. 32" at this size wraps onto a second line on a phone.
+          placeholder={placeholder.replace(/^\D+/, '')}
           placeholderTextColor={colors.ink3}
           keyboardType={inputMode === 'decimal' ? 'decimal-pad' : 'number-pad'}
           returnKeyType={enterKeyHint === 'done' ? 'done' : 'next'}

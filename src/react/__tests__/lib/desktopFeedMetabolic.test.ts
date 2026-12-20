@@ -260,7 +260,7 @@ describe('metabolic block — ON', () => {
   it('empty logs → empty lists, Calibrare, never throws', () => {
     const m = buildMetabolicBlock(NOW);
     expect(m).toMatchObject({ v: 1, weights: [], kcal: [], today: { status: 'Calibrare', weighIns28: 0 } });
-    expect(Object.keys(m.today!).sort()).toEqual(['status', 'weighIns28']);
+    expect(Object.keys(m.today!).sort()).toEqual(['official', 'status', 'weighIns28']);
     expect(m.yesterday).toBeUndefined();
   });
 
@@ -280,8 +280,10 @@ describe('metabolic block — ON', () => {
   });
 });
 
-describe('metabolic block — clean input + honest status (flags, off by default)', () => {
-  const on = (...flags: string[]) => localStorage.setItem('_devFlags', JSON.stringify(Object.fromEntries(flags.map((f) => [f, true]))));
+describe('metabolic block — clean input + honest status (each flag on its own)', () => {
+  const on = (...flags: string[]) => localStorage.setItem('_devFlags', JSON.stringify(Object.fromEntries(
+    ['metabolic_clean_input_v1', 'metabolic_honest_status_v1'].map((f) => [f, flags.includes(f)]))));
+  beforeEach(() => on());
   const dashboard = (m: unknown) => {
     const r = readFeed(JSON.parse(JSON.stringify({ v: 1, ts: NOW, metabolic: m })));
     if (r.kind !== 'ok') throw new Error(r.kind);

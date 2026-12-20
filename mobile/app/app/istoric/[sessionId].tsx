@@ -152,6 +152,7 @@ export default function IstoricDetail() {
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       ref={scrollRef}
       onContentSizeChange={() => {
         if (!revealConfirm.current) return;

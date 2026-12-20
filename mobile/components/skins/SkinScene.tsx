@@ -110,9 +110,11 @@ interface SkinSceneProps {
   onShown?: () => void;
   /** Give up when the pictures are not ready by then. */
   deadlineMs?: number;
+  /** No scene after all: too late, or a picture failed. */
+  onGone?: () => void;
 }
 
-function Scene({ pack, slot, onShown, deadlineMs }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
+function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const lite = useSkinStore((s) => s.mode) === 'lite';
@@ -145,6 +147,11 @@ function Scene({ pack, slot, onShown, deadlineMs }: SkinSceneProps & { pack: Ski
     // Runs once, when the pictures are in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
+
+  useEffect(() => {
+    if (gone) onGone?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
 
   const appear = useAnimatedStyle(() => ({ opacity: fade.value }));
   if (gone) return null;
@@ -200,6 +207,25 @@ export function SkinScene(props: SkinSceneProps): React.JSX.Element | null {
     <Quiet key={pack.id}>
       <Scene {...props} pack={pack} />
     </Quiet>
+  );
+}
+
+/** Decodes a place's pictures ahead of time, unseen and at the size the scene draws them, so
+ *  that they are in the image cache when it opens: nine at once miss the record's deadline
+ *  on a slow phone (Galaxy A13, 2026-12-20). */
+export function SkinWarm({ slot }: { slot: SkinSlot }): React.JSX.Element | null {
+  const pack = useSkin();
+  const lite = useSkinStore((s) => s.mode) === 'lite';
+  const { width, height } = useWindowDimensions();
+  if (!pack || broken.has(`${pack.id}:${slot}`)) return null;
+  const scale = Math.max(width / SCENE_W, height / SCENE_H);
+  return (
+    <View testID={`skin-warm-${slot}`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { opacity: 0, overflow: 'hidden' }]}>
+      {pack.layers[slot].filter((n) => !lite || !pack.decor.includes(n)).map((n) => {
+        const img = pack.images[n]!;
+        return <Image key={n} source={img.src} fadeDuration={0} resizeMode="stretch" style={{ position: 'absolute', width: img.width * scale, height: img.height * scale }} />;
+      })}
+    </View>
   );
 }
 

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { SubHeader } from '../../../components/SubHeader';
-import { SkinScene } from '../../../components/skins/SkinScene';
+import { SkinScene, SkinWarm } from '../../../components/skins/SkinScene';
 import { PrFlash } from '../../../components/Workout/PrFlash';
 import { goBack } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
@@ -26,6 +26,7 @@ export default function ThemeLab(): React.JSX.Element {
   return (
     <View testID="theme-lab" style={{ flex: 1, backgroundColor: colors.paper }}>
       {!flash && <SkinScene key={show} slot={show as SkinSlot} />}
+      <SkinWarm slot="pr" />
       <SubHeader title="Theme lab" onBack={goBack} testIdBack="theme-lab-back" />
       <View style={{ flex: 1, justifyContent: 'flex-end', padding: 20, gap: 8 }}>
         {SHOWS.map((s) => (

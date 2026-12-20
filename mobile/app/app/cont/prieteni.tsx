@@ -109,7 +109,7 @@ export default function Prieteni(): React.JSX.Element {
   return (
     <View testID="prieteni" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('partner.title')} onBack={() => goto('cont')} testIdBack="prieteni-back" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 20 }}>
           {t('partner.intro')}
         </Text>

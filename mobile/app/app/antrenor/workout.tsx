@@ -64,6 +64,7 @@ import { recordExerciseSkip } from '../../../../src/engine/dp/exercisePain.js';
 import { getEngineSignals } from '../../../../src/react/lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
+import { SkinWarm } from '../../../components/skins/SkinScene';
 import { SkinScene } from '../../../components/skins/SkinScene';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
@@ -1392,6 +1393,9 @@ function WorkoutScreen(): React.JSX.Element {
         exerciseTotal={exercises.length}
       />
 
+      {/* A record can only follow the rating tap: its pictures get ready meanwhile. */}
+      {phase === 'rating' && <SkinWarm slot="pr" />}
+
       {showLogZone && (
         <View testID="log-zone" style={{ flex: 1 }}>
           <ScrollView
@@ -1732,10 +1736,10 @@ function WorkoutScreen(): React.JSX.Element {
                 pointerEvents="none"
                 colors={[
                   'transparent',
-                  withAlpha(colors.paper, isDark ? 0.9 : 0.94),
+                  withAlpha(colors.paper, 0.96),
                   withAlpha(colors.paper, isDark ? 0.98 : 0.99),
                 ]}
-                locations={[0, 0.28, 1]}
+                locations={[0, 0.1, 1]}
                 style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
               />
               <SetLogInput

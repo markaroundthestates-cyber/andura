@@ -111,7 +111,7 @@ export default function Onboarding(): React.JSX.Element {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} className="flex-1" style={{ backgroundColor: colors.paper }} testID={`onboarding-step-${stepNum}`}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24 }} keyboardShouldPersistTaps="handled">
         {/* Progress dots + "N din TOTAL" counter. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 32 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

@@ -2859,17 +2859,17 @@ export const FLAGS = Object.freeze({
   //   moved the maintenance estimate by hundreds of kcal. A weigh-in over 10% away from its
   //   neighbours waits until another one confirms it; the log keeps it. metabolicInput. OFF
   //   until the founder turns the Metabolic screen on. Does not touch training.
-  metabolic_clean_input_v1: { rollout: 0, default: false },
+  metabolic_clean_input_v1: { rollout: 1.0, default: true },
   // metabolic_honest_status_v1 (Metabolic M1, 2026-12-20) — "validated" came from replaying
   //   history, and a declared change suspended only one of three numbers. engine/metabolic/
   //   reading.ts. OFF like the one above. Does not touch training.
-  metabolic_honest_status_v1: { rollout: 0, default: false },
+  metabolic_honest_status_v1: { rollout: 1.0, default: true },
   // metabolic_screen_v1 (Metabolic M3, 2026-12-20) — the maintenance screen in the APK,
-  //   opened from Progress. Shows only with the two flags above also on. OFF.
-  metabolic_screen_v1: { rollout: 0, default: false },
+  //   opened from Progress. Shows only with the two flags above also on. ON since 2026-12-20 (D188).
+  metabolic_screen_v1: { rollout: 1.0, default: true },
   // theme_engine_v1 (Theme Engine T2, 2026-12-20) — skin packs in the APK: colours and
   //   scenes only, training never reads it. Without packs in the build it shows nothing.
-  theme_engine_v1: { rollout: 0, default: false },
+  theme_engine_v1: { rollout: 1.0, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

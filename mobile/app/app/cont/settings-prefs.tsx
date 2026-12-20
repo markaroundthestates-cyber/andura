@@ -258,7 +258,7 @@ export default function SettingsPrefs() {
     <View testID="settings-prefs" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.prefs.title')} onBack={goBack} testIdBack="settings-prefs-back" />
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
         {/* UNITS */}
         <Heading>{t('settings.prefs.units.heading')}</Heading>
         <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: colors.surface.glass2 }}>

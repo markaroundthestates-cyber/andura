@@ -27,7 +27,7 @@ import { SKIN_KEY, packFor, useSkinStore } from '../../lib/skins/skinStore';
 import { contrast, skinColors } from '../../lib/skins/skinColors';
 import { useTheme } from '../../lib/theme';
 import { dark } from '../../lib/tokens';
-import { SkinScene, _forgetBrokenScenes } from '../skins/SkinScene';
+import { SkinScene, SkinWarm, _forgetBrokenScenes } from '../skins/SkinScene';
 import { SkinPicker } from '../skins/SkinPicker';
 import { PrFlash } from '../Workout/PrFlash';
 
@@ -116,6 +116,16 @@ describe('skins', () => {
     act(() => jest.advanceTimersByTime(501));
     expect(screen.queryByTestId('skin-scene-pr', hidden)).toBeNull();
     expect(screen.getByTestId('pr-flash-detail')).toBeTruthy();
+  });
+
+  it('the record pictures can be decoded ahead, without effects in Lite, and not after a failure', () => {
+    render(<SkinWarm slot="pr" />);
+    expect(screen.queryByTestId('skin-warm-pr', hidden)).toBeNull();
+    act(() => useSkinStore.setState({ id: 'alpha' }));
+    const warm = () => screen.getByTestId('skin-warm-pr', hidden).findAllByType('Image' as never);
+    expect(warm()).toHaveLength(3);
+    act(() => useSkinStore.setState({ mode: 'lite' }));
+    expect(warm()).toHaveLength(2);
   });
 
   it('a level set never gets the scene', () => {

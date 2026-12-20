@@ -43,6 +43,9 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
   const skin = useSkin();
   const scene = skin && !isCalibration ? skin : null;
   const [sceneOn, setSceneOn] = useState(false);
+  // Confetti is 56 animated views: building them while the pictures arrive held the JS
+  // thread past the deadline on a Galaxy A13, so they wait for a scene that will not come.
+  const [sceneGone, setSceneGone] = useState(false);
   const tone = isCalibration ? colors.accent.volt : colors.accent.ember;
   useEffect(() => {
     haptic(isCalibration ? 18 : 40);
@@ -69,8 +72,8 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         backgroundColor: withAlpha(colors.paper, 0.94),
       }}
     >
-      {scene && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} />}
-      {!isCalibration && !sceneOn && (
+      {scene && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} onGone={() => setSceneGone(true)} />}
+      {!isCalibration && (!scene || sceneGone) && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
           <ConfettiBurst count={56} />
         </View>

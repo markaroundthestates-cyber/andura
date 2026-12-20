@@ -117,7 +117,7 @@ export default function SalaMea(): React.JSX.Element {
   return (
     <View testID="sala-mea" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('gymProfile.title')} onBack={() => goto('cont')} testIdBack="sala-mea-back" />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }} keyboardShouldPersistTaps="handled">
         <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 20 }}>
           {t('gymProfile.intro')}
         </Text>
@@ -305,7 +305,7 @@ export default function SalaMea(): React.JSX.Element {
                       keyboardType="numbers-and-punctuation"
                       placeholder="4.5, 11, 18, 25, ..."
                       placeholderTextColor={colors.ink3}
-                      style={[inputStyle, { fontFamily: 'SpaceMono' }]}
+                      style={[inputStyle, { fontFamily: 'SpaceMono', height: 44 }]} // Android measures a long value as if it wrapped
                     />
                   </View>
                 );
