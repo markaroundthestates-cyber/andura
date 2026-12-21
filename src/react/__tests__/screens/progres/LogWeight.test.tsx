@@ -42,7 +42,7 @@ describe('LogWeight — render', () => {
       screen.getByRole('heading', { name: /Logheaza greutate/i, level: 1 })
     ).toBeInTheDocument();
     expect(screen.getByText(/Greutate \(kg\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Inregistrarea este salvata local/i)).toBeInTheDocument();
+    expect(screen.getByText(/Inregistrarea se salveaza pe telefon si, daca esti autentificat, in cont/i)).toBeInTheDocument();
   });
 
   it('renders kg input as type=text + inputMode=decimal (select-all-on-tap fix)', () => {

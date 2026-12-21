@@ -45,7 +45,7 @@ describe('Privacy page /privacy', () => {
     renderAt('/privacy');
     expect(screen.getByTestId('privacy-page')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Privacy policy/i);
-    expect(screen.getByText(/Your data stays on your phone/i)).toBeInTheDocument();
+    expect(screen.getByText(/If you sign in, a copy is saved to your account automatically/i)).toBeInTheDocument();
     expect(screen.getByText(/ZERO advertising/i)).toBeInTheDocument();
     // GDPR now appears in multiple sections (legal basis + your rights) after
     // the full GDPR expansion, so assert at least one match rather than exactly one.

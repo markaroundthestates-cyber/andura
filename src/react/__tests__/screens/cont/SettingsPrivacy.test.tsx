@@ -74,10 +74,10 @@ describe('SettingsPrivacy — render + toggles', () => {
     expect(useSettingsStore.getState().telemetryOptIn).toBe(false);
   });
 
-  it('renders honest crash-reporting hint (Sentry, no usage metrics)', () => {
+  it('renders honest crash-reporting hint (Sentry on the web only, the account in the Android app)', () => {
     renderScreen();
     expect(screen.getByText(/Folosim Sentry doar pentru rapoarte de eroare/i)).toBeInTheDocument();
-    expect(screen.getByText(/Nu colectam metrici de utilizare/i)).toBeInTheDocument();
+    expect(screen.getByText(/In aplicatia Android, detaliile erorilor se salveaza in contul tau/i)).toBeInTheDocument();
   });
 
   it('back navigates la /app/cont', () => {
