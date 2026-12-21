@@ -335,11 +335,16 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
         write(FRIENDS_KEY, friends);
       }
       write(ASKED_KEY, askedEmails().filter((e) => e !== String(m.email ?? '').toLowerCase()));
+      // We asked each other at once: their request to me is answered too. Left there, it kept
+      // their "waiting" on, and came back as a new request if we stopped training together.
+      if (email && incoming.ok && (incoming.data as Record<string, unknown> | null)?.[from] !== undefined) await rest(`friendRequests/${emailKey(email)}/${from}`, 'DELETE');
       await rest(`partnerInbox/${uid}/${id}`, 'DELETE');
       continue;
     }
     if (m.type === 'unpair' && friends.some((f) => f.uid === from)) {
       await rest(`users/${uid}/partners/${from}`, 'DELETE');
+      // Both ways: the one who left no longer reads or posts in my live session either.
+      await rest(`liveSessions/${uid}/members/${from}`, 'DELETE');
       friends = friends.filter((f) => f.uid !== from);
       write(FRIENDS_KEY, friends);
       await rest(`partnerInbox/${uid}/${id}`, 'DELETE');
@@ -371,7 +376,8 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
     write(ASKED_KEY, still);
   }
   await flushOutbox(new Set(friends.map((f) => f.uid)));
-  return { sessions, requests };
+  // A friend made by an accept read just above no longer shows as a request.
+  return { sessions, requests: requests.filter((r) => !friends.some((f) => f.uid === r.from)) };
 }
 
 /** Exercises the receiver can't do (refusals + per-exercise list) are left out. */

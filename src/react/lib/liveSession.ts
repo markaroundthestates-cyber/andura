@@ -135,11 +135,14 @@ export async function endLive(live: { host: string }, last?: Omit<Beat, 'name' |
 
 /**
  * Whose set comes right before mine: the rotation is the host, then the friends in
- * the order they joined. With two people it is simply the other one.
+ * the order they joined. With two people it is simply the other one. A friend silent for
+ * longer than STALE_BEAT_MS (the phone died, the app was closed without a goodbye) leaves
+ * the rotation, or the one after him never hears it is his turn.
  */
-export function predecessor(host: string, me: string, beats: Record<string, Beat>): string | null {
+export const STALE_BEAT_MS = 15 * 60_000;
+export function predecessor(host: string, me: string, beats: Record<string, Beat>, now: number = Date.now()): string | null {
   const friends = Object.entries(beats)
-    .filter(([u, b]) => u !== host && !b.done)
+    .filter(([u, b]) => u !== host && !b.done && (u === me || !(now - Number(b.ts) > STALE_BEAT_MS)))
     .sort(([, a], [, b]) => a.joinedAt - b.joinedAt)
     .map(([u]) => u);
   const order = [host, ...friends.filter((u) => u !== host)];

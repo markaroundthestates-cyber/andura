@@ -157,6 +157,23 @@ describe('training friends — adding by email', () => {
     expect((await checkPartnerInbox()).requests).toEqual([]);
   });
 
+  it('asked each other at once: one accept settles both requests', async () => {
+    switchTo('daniel');
+    setMyPartnerName('Daniel');
+    await sendFriendRequest('sade.13@example.com');
+    switchTo('friend');
+    setMyPartnerName('Sade');
+    await sendFriendRequest('MaziluDaniel@example.com');
+    switchTo('daniel');
+    const { requests } = await checkPartnerInbox();
+    await acceptFriendRequest(requests[0]!);
+    switchTo('friend');
+    expect((await checkPartnerInbox()).requests).toEqual([]);
+    switchTo('daniel');
+    await checkPartnerInbox();
+    expect(askedEmails()).toEqual([]);
+  });
+
   it('declined or cancelled requests leave the waiting list', async () => {
     switchTo('daniel');
     setMyPartnerName('Daniel');
@@ -399,6 +416,17 @@ describe('training friends — remove', () => {
     const r = await fakeFetch('https://rtdb.test/liveSessions/daniel.json');
     expect(r.ok).toBe(false); // no read, no beat
   });
+  it('the friend who leaves is out of MY live session too, at my next check', async () => {
+    const { startLiveSession } = await import('../../lib/liveSession');
+    await befriend();
+    switchTo('daniel');
+    expect(await startLiveSession({ workoutTitle: 'Workout', exercises: [{ name: 'Presa', engineName: 'Leg Press', sets: 3 }] } as never, ['friend'])).toBe(true);
+    switchTo('friend');
+    expect(await removeFriend('daniel')).toBe(true);
+    switchTo('daniel');
+    await checkPartnerInbox();
+    expect(at(['liveSessions', 'daniel', 'members', 'friend'])).toBeUndefined();
+  });
 });
 
 // ── live sessions (founder 2026-11-07: "sa ii dea si lui antrenamentul meu... cu
@@ -530,7 +558,7 @@ describe('training together — live session', () => {
 
   it('rotation: two people alternate; with three, only the one right before you cues you', async () => {
     const { predecessor } = await import('../../lib/liveSession');
-    const b = (joinedAt: number) => ({ name: '', exName: '', engineName: '', setIdx: 0, sets: 3, restEndsAt: null, joinedAt, ts: 0 });
+    const b = (joinedAt: number) => ({ name: '', exName: '', engineName: '', setIdx: 0, sets: 3, restEndsAt: null, joinedAt, ts: Date.now() });
     expect(predecessor('daniel', 'friend', { daniel: b(1), friend: b(2) })).toBe('daniel');
     expect(predecessor('daniel', 'daniel', { daniel: b(1), friend: b(2) })).toBe('friend');
     const three = { daniel: b(1), friend: b(3), other: b(2) };
@@ -538,6 +566,8 @@ describe('training together — live session', () => {
     expect(predecessor('daniel', 'friend', three)).toBe('other');
     expect(predecessor('daniel', 'daniel', three)).toBe('friend');
     expect(predecessor('daniel', 'friend', { daniel: b(1), friend: b(2), other: { ...b(0), done: true } })).toBe('daniel');
+    // A phone that went silent (dead, closed without a goodbye) leaves the rotation.
+    expect(predecessor('daniel', 'friend', { ...three, other: { ...b(2), ts: Date.now() - 20 * 60_000 } })).toBe('daniel');
   });
 
   it('in session: each sees the other, and "Randul tau" when the one before finishes a set', { timeout: 15000 }, async () => {
