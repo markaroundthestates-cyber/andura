@@ -31,7 +31,8 @@ import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { Pill } from '../../../components/pulse/Pill';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { ProgresCard } from '../../../components/Progres/ProgresCard';
+import { DisplayTitle, SIGNATURE_METRICS, SectionLabel, SignatureButton, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
@@ -39,9 +40,18 @@ import { proactiveContext } from '../../../../src/react/lib/proactiveContext';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
 import { t } from '../../../../src/i18n/index.js';
 
-// Zone heading — quiet mono eyebrow over each section (11px uppercase ink3).
+// Zone heading — quiet mono eyebrow over each section (11px uppercase ink3); with a
+// Signature skin, the spaced accent section label.
 function ZoneHeading({ children, testID }: { children: string; testID: string }): ReactNode {
   const { colors } = useTheme();
+  const sig = useSignature();
+  if (sig.shape !== 'plain') {
+    return (
+      <SectionLabel testID={testID} style={{ marginBottom: 10 }}>
+        {children}
+      </SectionLabel>
+    );
+  }
   return (
     <Text
       testID={testID}
@@ -55,6 +65,11 @@ function ZoneHeading({ children, testID }: { children: string; testID: string })
 
 export default function Progres(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  // Signature screens sit on the narrower 15 dp gutter.
+  const pad = signed ? SIGNATURE_METRICS.gutter : 24;
+  const trendInk = signed ? sig.accent : colors.aquaInk;
   const weightLog = useProgresStore((s) => s.weightLog);
 
   const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
@@ -106,10 +121,16 @@ export default function Progres(): React.JSX.Element {
       ref={scrollRef}
       testID="progres-home"
       style={{ flex: 1, backgroundColor: 'transparent' }}
-      contentContainerStyle={{ padding: 24, paddingBottom: 48 }}
+      contentContainerStyle={{ padding: pad, paddingTop: 24, paddingBottom: 48 }}
     >
-      {/* Pulse header — display wordmark + italic tagline. */}
-      <SkinStrip kind="progress" bleed={24} lead={24}>
+      {/* Pulse header — display wordmark + italic tagline (Signature: brand label + display title). */}
+      <SkinStrip kind="progress" bleed={pad} lead={24}>
+      {signed ? (
+        <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 4 }}>
+          <SectionLabel header={false}>Andura</SectionLabel>
+          <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.progres.title')}</DisplayTitle>
+        </Animated.View>
+      ) : (
       <Animated.Text
         entering={FadeInUp.duration(420)}
         className="font-display"
@@ -117,10 +138,11 @@ export default function Progres(): React.JSX.Element {
       >
         {t('tabs.progres.title')}
       </Animated.Text>
+      )}
       <Animated.Text
         entering={FadeInUp.duration(420).delay(60)}
         className="font-body"
-        style={{ color: colors.ink2, fontSize: 14, fontStyle: 'italic', marginBottom: 4 }}
+        style={{ color: signed ? sig.textMuted : colors.ink2, fontSize: 14, fontStyle: 'italic', marginBottom: signed ? 12 : 4 }}
       >
         {t('tabs.progres.subtitle')}
       </Animated.Text>
@@ -160,7 +182,16 @@ export default function Progres(): React.JSX.Element {
       >
         <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
         <TDEEStrip />
-        {isMetabolicScreenOn() && (
+        {isMetabolicScreenOn() && (signed ? (
+          <SignatureButton
+            testID="cta-metabolic"
+            variant="secondary"
+            label={t('progres.metabolic.row')}
+            onPress={() => goto('metabolic')}
+            trailingIcon={<ChevronRight size={18} color={sig.accent} />}
+            style={{ marginBottom: 16 }}
+          />
+        ) : (
           <PressScale
             testID="cta-metabolic"
             accessibilityRole="button"
@@ -172,21 +203,21 @@ export default function Progres(): React.JSX.Element {
             <Text style={{ flex: 1, fontFamily: 'Manrope-SemiBold', fontSize: 15, color: colors.ink }}>{t('progres.metabolic.row')}</Text>
             <ChevronRight size={18} color={colors.ink2} />
           </PressScale>
-        )}
+        ))}
       </Animated.View>
 
       {/* ── ZONE 5: TENDINTA — weight trend Sparkline (>=2 points). ───────── */}
       {sparkData.length >= 2 && (
         <Animated.View entering={FadeIn.duration(480).delay(400)} testID="progres-zone-tendinta">
           <ZoneHeading testID="progres-zone-tendinta-heading">{t('progres.zone.tendinta')}</ZoneHeading>
-          <PulseCard
+          <ProgresCard
             glow="aqua"
             testID="progres-trend-sparkline"
             style={{ padding: 16, marginBottom: 16 }}
             accessibilityLabel={t('progres.weight.trendAriaLabel')}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-              <Kicker color={colors.aquaInk}>{t('progres.weight.trendTitle')}</Kicker>
+              <Kicker color={trendInk}>{t('progres.weight.trendTitle')}</Kicker>
               {trendDelta !== null && (
                 <Pill color={trendDelta <= 0 ? colors.olive : colors.emberInk}>
                   {trendDelta > 0 ? '+' : ''}
@@ -194,8 +225,8 @@ export default function Progres(): React.JSX.Element {
                 </Pill>
               )}
             </View>
-            <Sparkline data={sparkData} color={colors.aquaInk} />
-          </PulseCard>
+            <Sparkline data={sparkData} color={trendInk} />
+          </ProgresCard>
         </Animated.View>
       )}
 
@@ -212,13 +243,32 @@ export default function Progres(): React.JSX.Element {
           </Text>
         )}
         <AlertsBanner alerts={alerts} />
+        {signed ? (
+          <SignatureButton
+            testID="cta-log-weight"
+            label={t('progres.logWeightToday')}
+            onPress={() => goto('log-weight')}
+            trailingIcon={<Scale size={20} color={sig.onAccent} />}
+            style={{ marginBottom: 12 }}
+          />
+        ) : (
         <PressScale testID="cta-log-weight" onPress={() => goto('log-weight')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 12,
             borderRadius: 14, backgroundColor: colors.brick }}>
           <Scale size={20} color={colors.paper} />
           <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.paper }}>{t('progres.logWeightToday')}</Text>
         </PressScale>
-        {lastWeight && (
+        )}
+        {lastWeight && (signed ? (
+          <SignatureButton
+            testID="cta-weight-timeline"
+            variant="secondary"
+            label={t('progres.viewWeightTrend')}
+            onPress={() => goto('weight-timeline')}
+            trailingIcon={<LineChart size={20} color={sig.accent} />}
+            style={{ marginBottom: 12 }}
+          />
+        ) : (
           <PressScale
             onPress={() => goto('weight-timeline')}
             testID="cta-weight-timeline"
@@ -240,7 +290,7 @@ export default function Progres(): React.JSX.Element {
               {t('progres.viewWeightTrend')}
             </Text>
           </PressScale>
-        )}
+        ))}
       </Animated.View>
     </ScrollView>
   );
