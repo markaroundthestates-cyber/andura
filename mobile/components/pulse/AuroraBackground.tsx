@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Stop, Circle, Path } from 'react-native-svg';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { useSignature } from '../../lib/skins/signature';
 
 interface BlobSpec {
   id: string;
@@ -75,6 +76,29 @@ function Blob({ spec, isDark }: { spec: BlobSpec; isDark: boolean }) {
 export function AuroraBackground() {
   const { colors, isDark } = useTheme();
   const { width, height } = useWindowDimensions();
+  const sig = useSignature();
+
+  // Signature: the pack's own near-black page with a faint surface wash on top —
+  // no Pulse orbs or grid (they tinted every screen warm brown under a skin).
+  if (sig.shape !== 'plain') {
+    return (
+      <View
+        testID="signature-backdrop"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: sig.background }]}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[withAlpha(sig.surface, 0.55), withAlpha(sig.surface, 0)]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.6 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+    );
+  }
 
   return (
     <View
