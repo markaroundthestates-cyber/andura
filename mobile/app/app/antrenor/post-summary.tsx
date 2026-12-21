@@ -20,7 +20,8 @@ import { ConfettiBurst } from '../../../components/ConfettiBurst';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { SkinScene, SkinWindow } from '../../../components/skins/SkinScene';
-import { PulseButton } from '../../../components/pulse/PulseButton';
+import { DisplayTitle, useSignature } from '../../../components/signature';
+import { WorkoutCard, WorkoutCta } from '../../../components/Workout/SignatureSurface';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import type { SessionRating } from './post-rpe';
@@ -56,17 +57,19 @@ function formatKg(kg: number): string {
 function StatCell({ label, value, testID }: { label: string; value: string; testID: string }): React.JSX.Element {
   const { colors } = useTheme();
   return (
-    <PulseCard tight testID={testID} style={{ flex: 1, padding: 16 }}>
+    <WorkoutCard tight testID={testID} style={{ flex: 1, padding: 16 }} outerStyle={{ flex: 1 }}>
       <Text style={{ fontSize: 13, color: colors.ink2, marginBottom: 4 }}>{label}</Text>
       <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
         {value}
       </Text>
-    </PulseCard>
+    </WorkoutCard>
   );
 }
 
 export default function PostSummary(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const lastRating = useWorkoutStore((s) => s.lastRating);
   const streak = useWorkoutStore((s) => s.streak);
@@ -145,9 +148,15 @@ export default function PostSummary(): React.JSX.Element {
           >
             <Check size={32} color={colors.onBrick} strokeWidth={2.6} />
           </View>
-          <Text testID="summary-heading" className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 4, marginBottom: 4 }}>
-            {t('postSummary.heading')}
-          </Text>
+          {signed ? (
+            <DisplayTitle testID="summary-heading" size="name" style={{ marginTop: 4, marginBottom: 4, textAlign: 'center' }}>
+              {t('postSummary.heading')}
+            </DisplayTitle>
+          ) : (
+            <Text testID="summary-heading" className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 4, marginBottom: 4 }}>
+              {t('postSummary.heading')}
+            </Text>
+          )}
           <Text testID="summary-title" style={{ fontSize: 16, color: colors.ink2 }}>
             {lastSession?.title ?? t('postSummary.fallbackTitle')}
           </Text>
@@ -172,7 +181,7 @@ export default function PostSummary(): React.JSX.Element {
               gap: 8,
               padding: 16,
               marginBottom: 16,
-              borderRadius: 16,
+              borderRadius: signed ? sig.radius : 16,
               backgroundColor: withAlpha(colors.accent.ember, 0.12),
               borderWidth: 1,
               borderColor: withAlpha(colors.accent.ember, 0.45),
@@ -259,7 +268,7 @@ export default function PostSummary(): React.JSX.Element {
         )}
 
         {persona === 'marius' && (
-          <PulseCard testID="summary-marius-detail" style={{ padding: 16, marginBottom: 24 }}>
+          <WorkoutCard testID="summary-marius-detail" style={{ padding: 16, marginBottom: 24 }} outerStyle={{ marginBottom: 24 }}>
             <Text className="uppercase" style={{ fontSize: 14, fontWeight: '600', color: colors.ink2, marginBottom: 12 }}>
               {t('postSummary.mariusDetail.heading')}
             </Text>
@@ -294,7 +303,7 @@ export default function PostSummary(): React.JSX.Element {
                 </View>
               )}
             </View>
-          </PulseCard>
+          </WorkoutCard>
         )}
 
         <View testID="summary-streak" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}>
@@ -308,7 +317,7 @@ export default function PostSummary(): React.JSX.Element {
 
       <View testID="summary-finish-footer" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
         {lastSession && <SendToFriendsButtons session={lastSession} style={{ marginBottom: 8 }} />}
-        <PulseButton testID="summary-finish" label={t('postSummary.finishCta')} onPress={handleFinish} />
+        <WorkoutCta testID="summary-finish" label={t('postSummary.finishCta')} onPress={handleFinish} />
       </View>
     </View>
   );

@@ -13,7 +13,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { PressScale } from '../../../components/Press';
 import { PulseCard } from '../../../components/pulse/PulseCard';
-import { PulseButton } from '../../../components/pulse/PulseButton';
+import { DisplayTitle, SIGNATURE_METRICS, useSignature } from '../../../components/signature';
+import { WorkoutCard, WorkoutCta } from '../../../components/Workout/SignatureSurface';
 import { useWorkoutStore, energyLightForIntensityMod } from '../../../../src/react/stores/workoutStore';
 import type {
   SessionExerciseBreakdown,
@@ -61,6 +62,8 @@ function formatKg(kg: number): string {
 
 export default function PostRpe(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   // Finish-early intent (FinishEarlyConfirm passes finishEarly=1): the user
   // already confirmed cutting the session short, so the "log another today?"
   // re-confirm is skipped — it used to silently drop the partial session.
@@ -228,9 +231,15 @@ export default function PostRpe(): React.JSX.Element {
     <View testID="post-rpe" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
         <Kicker color={colors.aquaInk}>{t('postRpe.kicker')}</Kicker>
-        <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 8, marginBottom: 8 }}>
-          {t('postRpe.heading')}
-        </Text>
+        {signed ? (
+          <DisplayTitle size="name" style={{ marginTop: 8, marginBottom: 8 }}>
+            {t('postRpe.heading')}
+          </DisplayTitle>
+        ) : (
+          <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginTop: 8, marginBottom: 8 }}>
+            {t('postRpe.heading')}
+          </Text>
+        )}
         <Text testID="post-rpe-intro" style={{ fontSize: 15.5, color: colors.ink2, fontStyle: 'italic', marginBottom: 24, lineHeight: 23 }}>
           {`“${t('postRpe.intro')}”`}
         </Text>
@@ -254,7 +263,8 @@ export default function PostRpe(): React.JSX.Element {
                     padding: 20,
                     backgroundColor: selected ? withAlpha(colors.accent[opt.accent], 0.12) : undefined,
                     borderWidth: 1.5,
-                    borderColor: selected ? colors.accent[opt.accent] : colors.line,
+                    borderColor: selected ? colors.accent[opt.accent] : signed ? sig.edge : colors.line,
+                    ...(signed ? { borderRadius: sig.radius } : {}),
                   }}
                 >
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -286,7 +296,7 @@ export default function PostRpe(): React.JSX.Element {
 
       <View testID="post-rpe-footer-actions" style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24, backgroundColor: 'transparent' }}>
         {confirmAnother && (
-          <PulseCard testID="post-rpe-already-logged" style={{ marginBottom: 16, padding: 16, borderColor: colors.lineStrong }}>
+          <WorkoutCard testID="post-rpe-already-logged" style={{ marginBottom: 16, padding: 16, borderColor: colors.lineStrong }} outerStyle={{ marginBottom: 16 }}>
             <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>{t('postRpe.alreadyLoggedTitle')}</Text>
             <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>{t('postRpe.alreadyLoggedBody')}</Text>
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
@@ -294,7 +304,7 @@ export default function PostRpe(): React.JSX.Element {
                 testID="post-rpe-already-logged-no"
                 accessibilityRole="button"
                 onPress={() => setConfirmAnother(false)}
-                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12 }}
+                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, ...(signed ? { minHeight: SIGNATURE_METRICS.minTouch, justifyContent: 'center' as const } : {}) }}
               >
                 <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('postRpe.alreadyLoggedNo')}</Text>
               </PressScale>
@@ -304,15 +314,15 @@ export default function PostRpe(): React.JSX.Element {
                 onPress={() => {
                   if (pick) void handleSubmit(pick);
                 }}
-                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.brick, borderRadius: 12 }}
+                style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.brick, borderRadius: 12, ...(signed ? { minHeight: SIGNATURE_METRICS.minTouch, justifyContent: 'center' as const } : {}) }}
               >
                 <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onBrick }}>{t('postRpe.alreadyLoggedYes')}</Text>
               </PressScale>
             </View>
-          </PulseCard>
+          </WorkoutCard>
         )}
         {!confirmAnother && (
-          <PulseButton
+          <WorkoutCta
             testID="post-rpe-save"
             label={t('postRpe.submitCta')}
             disabled={pick === null}
