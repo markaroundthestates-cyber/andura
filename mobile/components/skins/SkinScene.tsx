@@ -202,8 +202,13 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: Ski
   const kind = liveKind(slot, pack, restLeft);
   const source = useLiveClip(kind ?? 'home');
   const seen = useSeen();
-  const [live, setLive] = useState(false);
+  // Which clip has shown a frame: a new clip (ready after rest, back from the background,
+  // after a record) keeps the stills until its own first frame, and a failed one gives them back.
+  const [liveFor, setLiveFor] = useState<LiveClip | null>(null);
   const clip = kind && source && seen && !still ? source : null;
+  useEffect(() => {
+    if (!clip) setLiveFor(null);
+  }, [clip]);
 
   const appear = useAnimatedStyle(() => ({ opacity: fade.value }));
   if (gone) return null;
@@ -235,11 +240,12 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: Ski
             once={kind === 'ready'}
             at={kind === 'ready' ? Math.max(0, READY_S - (restLeft ?? READY_S)) : undefined}
             style={StyleSheet.absoluteFill}
-            onShown={() => setLive(true)}
+            onShown={() => setLiveFor(kind)}
+            onGone={() => setLiveFor(null)}
           />
         )}
         {/* The stills wait over the clip until its first frame; a clip has its own particles. */}
-        <View testID="skin-stills" style={[StyleSheet.absoluteFill, { opacity: clip && live ? 0 : 1 }]}>
+        <View testID="skin-stills" style={[StyleSheet.absoluteFill, { opacity: clip && liveFor === kind ? 0 : 1 }]}>
         {names.map((n) => (slot === 'home' && n === FLOATING && !reduced && !clip ? (
           <Floating key={n} img={pack.images[n]!} scale={scale} lift={LIFT[slot]} onLoad={onLoad(n)} onError={onError} />
         ) : (
