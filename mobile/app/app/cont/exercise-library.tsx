@@ -14,7 +14,7 @@ import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PressScale } from '../../../components/Press';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
@@ -106,7 +106,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                 {t('exerciseLibrary.empty')}
               </Text>
             ) : (
-              <PulseCard style={{ overflow: 'hidden' }}>
+              <Card style={{ overflow: 'hidden' }}>
                 {groups.map((g, idx) => {
                   const isLast = idx === groups.length - 1;
                   return (
@@ -140,7 +140,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                     </PressScale>
                   );
                 })}
-              </PulseCard>
+              </Card>
             )}
           </>
         ) : (
@@ -152,7 +152,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
               const isExcluded = missingList.includes(item.engineName);
               const secondary = (meta?.muscle_target_secondary ?? []).map((m) => muscleLabel(m)).join(', ');
               return (
-                <PulseCard key={item.engineName} style={{ padding: 14 }}>
+                <Card key={item.engineName} style={{ padding: 14 }}>
                   <PressScale
                     testID={`exercise-library-item-${item.engineName}`}
                     accessibilityRole="button"
@@ -232,7 +232,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       </PressScale>
                     </View>
                   )}
-                </PulseCard>
+                </Card>
               );
             })}
           </View>

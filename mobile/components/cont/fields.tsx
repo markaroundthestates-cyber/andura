@@ -1,4 +1,4 @@
-import { PulseCard } from '../pulse/PulseCard';
+import { PulseCard, type PulseGlowVariant } from '../pulse/PulseCard';
 // ══ CONT — shared form-field primitives (RN port) ════════════════════════
 // RN twins of the web's settingsProfile/rows.tsx (LabelRow / SelectRow) PLUS
 // the RN replacements for the web form CONTROLS that have no native primitive:
@@ -13,10 +13,11 @@ import { PulseCard } from '../pulse/PulseCard';
 // hairline --line border) is reproduced with the dark tokens.
 
 import type { ReactNode } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView } from 'react-native';
+import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { SignatureCard, useSignature } from '../signature';
 
 // ── LabelRow — row text on the left, control on the right ────────────────────
 // RN twin of rows.tsx LabelRow. The web wrapped INPUT children in <label> for
@@ -170,9 +171,53 @@ export function SegmentedField<V extends string>({
 
 // ── Card — the Pulse glass card wrapper (.pulse-card) ────────────────────────
 // A rounded translucent surface used for grouped rows. Matches the web
-// `.pulse-card` / `.pulse-card-tight` look with the dark tokens.
-export function Card({ children, style }: { children: ReactNode; style?: object }) {
-  return <PulseCard style={style}>{children}</PulseCard>;
+// `.pulse-card` / `.pulse-card-tight` look with the dark tokens. With a
+// Signature theme it is the pack's SignatureCard: the box keys of `style`
+// (margins, width, flex) go outside, the rest (padding, alignment) on the
+// content, so callers keep passing one PulseCard-like style.
+const OUTER_KEYS = new Set([
+  'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical',
+  'width', 'maxWidth', 'minWidth', 'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf',
+]);
+
+export function Card({
+  children,
+  style,
+  tight,
+  glow,
+  seal,
+  testID,
+  accessibilityLabel,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  tight?: boolean;
+  glow?: PulseGlowVariant;
+  /** Signature only: the pack emblem as a faint seal. */
+  seal?: boolean;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  const sig = useSignature();
+  if (sig.shape === 'plain') {
+    return (
+      <PulseCard style={style} tight={tight} glow={glow} testID={testID} accessibilityLabel={accessibilityLabel}>
+        {children}
+      </PulseCard>
+    );
+  }
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(StyleSheet.flatten(style) ?? {})) (OUTER_KEYS.has(k) ? outer : inner)[k] = v;
+  // The label sits on a plain wrapper, as on PulseCard: it names the card without
+  // folding its buttons into one TalkBack stop.
+  return (
+    <View testID={testID} accessibilityLabel={accessibilityLabel} style={outer as ViewStyle}>
+      <SignatureCard padding={0} seal={seal}>
+        <View style={inner as ViewStyle}>{children}</View>
+      </SignatureCard>
+    </View>
+  );
 }
 
 // ── ZoneHeading — mono uppercase wide-tracked section eyebrow ────────────────

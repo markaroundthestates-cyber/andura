@@ -5,7 +5,7 @@ import { ScrollView, View, Text, TextInput } from 'react-native';
 import { Users, UserPlus, Clock } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { PressScale } from '../../../components/Press';
 import {
@@ -114,7 +114,7 @@ export default function Prieteni(): React.JSX.Element {
           {t('partner.intro')}
         </Text>
 
-        <PulseCard style={{ padding: 16, gap: 8 }}>
+        <Card style={{ padding: 16, gap: 8 }}>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.nameLabel')}</Text>
           <TextInput
             testID="prieteni-name"
@@ -128,10 +128,10 @@ export default function Prieteni(): React.JSX.Element {
             placeholderTextColor={colors.ink3}
             style={inputStyle}
           />
-        </PulseCard>
+        </Card>
 
         {requests.length > 0 && (
-          <PulseCard testID="prieteni-requests" style={{ padding: 16, gap: 12 }}>
+          <Card testID="prieteni-requests" style={{ padding: 16, gap: 12 }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.requestsTitle')}</Text>
             {requests.map((r) => (
               <View key={r.from} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -153,10 +153,10 @@ export default function Prieteni(): React.JSX.Element {
                 </PressScale>
               </View>
             ))}
-          </PulseCard>
+          </Card>
         )}
 
-        <PulseCard testID="prieteni-list" style={{ overflow: 'hidden' }}>
+        <Card testID="prieteni-list" style={{ overflow: 'hidden' }}>
           {friends.length === 0 ? (
             <Text style={{ padding: 16, fontSize: 14, color: colors.ink3, textAlign: 'center' }}>
               {t('partner.noFriends')}
@@ -199,10 +199,10 @@ export default function Prieteni(): React.JSX.Element {
               </View>
             ))
           )}
-        </PulseCard>
+        </Card>
 
         {asked.length > 0 && (
-          <PulseCard testID="prieteni-asked" style={{ padding: 16, gap: 10 }}>
+          <Card testID="prieteni-asked" style={{ padding: 16, gap: 10 }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.askedTitle')}</Text>
             {asked.map((e) => (
               <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -213,10 +213,10 @@ export default function Prieteni(): React.JSX.Element {
                 </PressScale>
               </View>
             ))}
-          </PulseCard>
+          </Card>
         )}
 
-        <PulseCard style={{ padding: 16, gap: 10 }}>
+        <Card style={{ padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <UserPlus size={16} color={colors.ink} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.addTitle')}</Text>
@@ -246,7 +246,7 @@ export default function Prieteni(): React.JSX.Element {
             disabled={!nameOk || email.trim() === '' || busy}
             onPress={() => void handleSend()}
           />
-        </PulseCard>
+        </Card>
       </ScrollView>
     </View>
   );

@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../lib/useReducedMotion';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { ScrollView, View, Text, Pressable, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Entrance } from '../../../components/motion/Entrance';
 import { PressableScale } from '../../../components/motion/PressableScale';
@@ -49,6 +49,7 @@ import { useSkin } from '../../../lib/skins/skinStore';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { withAlpha } from '../../../lib/tokens';
+import { Decor, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -157,6 +158,9 @@ export default function Cont() {
   const [pickerOpen, setPickerOpen] = useState(false);
   // With a character theme the picture is the theme's, so changing it means changing the theme.
   const skinned = useSkin() !== null;
+  // Signature look (a pack with a signature); older packs keep the standard layout.
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
   const unseenAnnouncements = getUnseenCount();
 
@@ -166,14 +170,27 @@ export default function Cont() {
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
-      {/* Pulse header — display wordmark (tabs.cont.title). */}
+      {/* Pulse header — display wordmark (tabs.cont.title); Signature: emblem + spaced label. */}
+      {signed ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          {sig.emblem ? (
+            <Decor>
+              <Image source={sig.emblem} style={{ width: 26, height: 26 }} resizeMode="contain" />
+            </Decor>
+          ) : null}
+          <Text accessibilityRole="header" style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 13, letterSpacing: 2.6, textTransform: 'uppercase', color: sig.text }}>
+            {t('tabs.cont.title')}
+          </Text>
+        </View>
+      ) : (
       <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}>
         {t('tabs.cont.title')}
       </Text>
+      )}
 
       {/* Account card — tappable illustrated UserAvatar + aqua halo + pencil badge + Flame streak. */}
       <Entrance delay={0}>
-      <Card style={{ marginBottom: pickerOpen ? 4 : 0 }}>
+      <Card seal style={{ marginBottom: pickerOpen ? 4 : 0 }}>
         <View onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
           <Pressable
             onPress={() => (skinned ? goto('settings-appearance') : setPickerOpen((v) => !v))}
@@ -182,7 +199,7 @@ export default function Cont() {
             accessibilityLabel={t('cont.avatar.change')}
             style={{ position: 'relative' }}
           >
-            <UserAvatar own avatarId={avatarId} initial={profile.initial} size={54} halo />
+            <UserAvatar own avatarId={avatarId} initial={profile.initial} size={signed ? 62 : 54} halo />
             <LinearGradient
               colors={colors.ctaPair}
               start={{ x: 0, y: 0 }}
@@ -250,12 +267,18 @@ export default function Cont() {
       {SECTIONS.map((section, sIdx) => (
         <Entrance key={section.id} delay={60 + sIdx * 55}>
         <View testID={`cont-section-${section.id}`}>
-          <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>
-          <Card>
+          {signed ? null : <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>}
+          <Card style={signed ? { marginTop: 12 } : undefined}>
+            {signed ? (
+              <SectionLabel style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 2, ...(section.danger ? { color: colors.brickDark } : null) }}>
+                {t(section.titleKey)}
+              </SectionLabel>
+            ) : null}
             {section.rows.map((row, idx) => {
               const Icon = row.Icon;
               const isLast = idx === section.rows.length - 1;
               const color = row.danger ? colors.brickDark : colors.ink;
+              const iconColor = signed && !row.danger ? sig.accent : color;
               return (
                 <PressableScale
                   key={row.id}
@@ -281,10 +304,10 @@ export default function Cont() {
                       borderRadius: 11,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: colors.paper,
+                      backgroundColor: signed ? 'transparent' : colors.paper,
                     }}
                   >
-                    <Icon size={20} color={color} />
+                    <Icon size={20} color={iconColor} />
                     {/* PWA: unseen-count badge on the icon chip (gradient pill + count). */}
                     {row.unseenBadge && unseenAnnouncements > 0 ? (
                       <LinearGradient
@@ -314,7 +337,7 @@ export default function Cont() {
                     ) : null}
                   </View>
                   <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Manrope-SemiBold', color }}>{t(row.labelKey)}</Text>
-                  <ChevronRight size={20} color={colors.ink3} strokeWidth={1.6} />
+                  <ChevronRight size={20} color={signed ? sig.accent : colors.ink3} strokeWidth={1.6} />
                 </PressableScale>
               );
             })}

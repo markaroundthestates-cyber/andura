@@ -5,7 +5,7 @@ import { ScrollView, View, Text, TextInput } from 'react-native';
 import { Plus, Trash2, Building2, X, Check, ChevronDown } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { PressScale } from '../../../components/Press';
 import {
@@ -123,15 +123,15 @@ export default function SalaMea(): React.JSX.Element {
         </Text>
 
         {gyms.length === 0 && !adding && (
-          <PulseCard testID="sala-mea-empty" style={{ padding: 20, alignItems: 'center' }}>
+          <Card testID="sala-mea-empty" style={{ padding: 20, alignItems: 'center' }}>
             <Text style={{ fontSize: 14, color: colors.ink3, textAlign: 'center' }}>
               {t('gymProfile.empty')}
             </Text>
-          </PulseCard>
+          </Card>
         )}
 
         {gyms.length > 0 && (
-          <PulseCard style={{ overflow: 'hidden' }}>
+          <Card style={{ overflow: 'hidden' }}>
             {gyms.map((g, i) => {
               const isActive = g.id === activeId;
               return (
@@ -220,11 +220,11 @@ export default function SalaMea(): React.JSX.Element {
                 </View>
               );
             })}
-          </PulseCard>
+          </Card>
         )}
 
         {adding ? (
-          <PulseCard testID="sala-mea-add-form" style={{ padding: 16, gap: 12 }}>
+          <Card testID="sala-mea-add-form" style={{ padding: 16, gap: 12 }}>
             <TextInput
               testID="sala-mea-new-name"
               value={newName}
@@ -256,7 +256,7 @@ export default function SalaMea(): React.JSX.Element {
                 <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('gymProfile.cancel')}</Text>
               </PressScale>
             </View>
-          </PulseCard>
+          </Card>
         ) : (
           <PulseButton
             testID="sala-mea-add"
@@ -274,7 +274,7 @@ export default function SalaMea(): React.JSX.Element {
             <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink3, paddingHorizontal: 4 }}>
               {t('gymProfile.stacksHint')}
             </Text>
-            <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+            <Card style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
               {stations.map((st, i) => {
                 const s = active.stacks?.[st];
                 const count = Array.isArray(s) ? s.length : 0;
@@ -310,7 +310,7 @@ export default function SalaMea(): React.JSX.Element {
                   </View>
                 );
               })}
-            </PulseCard>
+            </Card>
           </View>
         )}
         {active && loggedNames.length > 1 && (
@@ -321,7 +321,7 @@ export default function SalaMea(): React.JSX.Element {
             <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink3, paddingHorizontal: 4 }}>
               {t('gymProfile.sameMachineHint')}
             </Text>
-            <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+            <Card style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
               {loggedNames.map((name) => {
                 const mappedTo = active.equivalents?.[name] ?? '';
                 const isTarget = Object.values(active.equivalents ?? {}).includes(name);
@@ -377,7 +377,7 @@ export default function SalaMea(): React.JSX.Element {
                   </View>
                 );
               })}
-            </PulseCard>
+            </Card>
           </View>
         )}
       </ScrollView>

@@ -14,6 +14,8 @@ import { Award, ChevronRight } from 'lucide-react-native';
 import { getPRHistoryAll } from '../../../../src/react/lib/prHistoryAggregate';
 import { SubHeader } from '../../../components/SubHeader';
 import { useTheme } from '../../../lib/theme';
+import { Card } from '../../../components/cont/fields';
+import { useSignature } from '../../../components/signature';
 import { t } from '../../../../src/i18n/index.js';
 
 // Wave E3 i18n: months via months.short. Guard NaN/Invalid → em-dash.
@@ -29,6 +31,7 @@ function formatPrDate(ts: number): string {
 
 export default function PrWall() {
   const { colors } = useTheme();
+  const skinned = useSignature().shape !== 'plain';
   const prList = getPRHistoryAll();
 
   const now = new Date();
@@ -83,22 +86,9 @@ export default function PrWall() {
           </View>
         ) : (
           <View testID="pr-wall-list" style={{ gap: 8 }}>
-            {prList.map((pr, idx) => (
-              <Animated.View
-                key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}
-                entering={FadeInUp.duration(340).delay(idx < 12 ? 60 + idx * 45 : 0)}
-                testID={`pr-wall-row-${idx}`}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  backgroundColor: colors.paper2,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  borderRadius: 22,
-                  padding: 12,
-                }}
-              >
+            {prList.map((pr, idx) => {
+              const rowBody = (
+                <>
                 <View
                   style={{
                     width: 40,
@@ -122,8 +112,30 @@ export default function PrWall() {
                   </Text>
                 </View>
                 <ChevronRight size={20} color={colors.ink2} strokeWidth={1.6} />
+                </>
+              );
+              return (
+              <Animated.View
+                key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}
+                entering={FadeInUp.duration(340).delay(idx < 12 ? 60 + idx * 45 : 0)}
+                testID={`pr-wall-row-${idx}`}
+                style={skinned ? undefined : {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  backgroundColor: colors.paper2,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 22,
+                  padding: 12,
+                }}
+              >
+                {skinned ? (
+                  <Card tight style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>{rowBody}</Card>
+                ) : rowBody}
               </Animated.View>
-            ))}
+              );
+            })}
           </View>
         )}
       </ScrollView>
@@ -133,6 +145,16 @@ export default function PrWall() {
 
 function StatTile({ value, label, testId }: { value: number; label: string; testId: string }) {
   const { colors } = useTheme();
+  const skinned = useSignature().shape !== 'plain';
+  const body = (
+    <>
+      <Text testID={testId} className="font-mono" style={{ fontSize: 24, fontWeight: '700', color: skinned ? colors.brick : colors.ink }}>
+        {value}
+      </Text>
+      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+    </>
+  );
+  if (skinned) return <Card tight style={{ flex: 1, padding: 12, alignItems: 'center' }}>{body}</Card>;
   return (
     <View
       style={{
@@ -145,10 +167,7 @@ function StatTile({ value, label, testId }: { value: number; label: string; test
         alignItems: 'center',
       }}
     >
-      <Text testID={testId} className="font-mono" style={{ fontSize: 24, fontWeight: '700', color: colors.ink }}>
-        {value}
-      </Text>
-      <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
+      {body}
     </View>
   );
 }
