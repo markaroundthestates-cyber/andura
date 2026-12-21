@@ -893,6 +893,16 @@ function equipmentOk(meta, available, name = '') {
   return available.has(type);
 }
 
+/**
+ * The composer's equipment gate for one lift, read from the same `ctx.equipment` shape
+ * buildSession takes (dp_used_variant_equipment_v1: a later rename must pass it too).
+ * @param {string} name @param {{ available?: string[], noStation?: boolean }} equipment
+ */
+export function equipmentAllowsLift(name, equipment) {
+  const available = new Set([...(equipment?.available ?? []), ...(equipment?.noStation === true ? [NO_STATION] : [])]);
+  return equipmentOk(getExerciseMetadata(name), available, name);
+}
+
 // Perf (2026-12-19, A13): every pool walked all ~660 library entries (allocating a
 // [name, meta] pair each) to keep the ~60 of its muscle — 18 pools per Coach tab. The
 // library is static (the bundled JSON), so its entries are grouped by primary muscle once,
