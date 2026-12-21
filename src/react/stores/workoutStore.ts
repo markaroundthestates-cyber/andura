@@ -103,6 +103,8 @@ import {
   resolveStreakActiveWeek,
   applySetEditToSummary,
   applySetEditToLogs,
+  logKeyOfExercise,
+  restampPRFlags,
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -476,9 +478,18 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           const raisedBanner = s.prHit && s.lastSession?.ts === sessionTs && before != null
             && pr?.exercise === exBefore?.exerciseName && pr?.kg === before.kg
             && (edit.kg !== before.kg || edit.reps !== before.reps);
+          const history = s.sessionsHistory.map((sess, i) => (i === pos ? { ...edited, editedAt } : sess));
+          // The PR flags of that lift follow a load correction, in this and the later sessions
+          // (a rating-only fix changes no record).
+          const editedEx = edited.exercises?.find((e) => e.exerciseId === exerciseId);
+          const loadChanged = before != null && (edit.kg !== before.kg || edit.reps !== before.reps);
+          const restamped = editedEx && loadChanged ? restampPRFlags(history, [logKeyOfExercise(editedEx)], sessionTs, editedAt) : null;
+          const nextHistory = restamped ?? history;
+          const lastTs = s.lastSession?.ts;
+          const last = nextHistory.find((x) => x.ts === lastTs);
           return {
-            sessionsHistory: s.sessionsHistory.map((sess, i) => (i === pos ? { ...edited, editedAt } : sess)),
-            ...(s.lastSession?.ts === sessionTs ? { lastSession: { ...edited, editedAt } } : {}),
+            sessionsHistory: nextHistory,
+            ...(last && (lastTs === sessionTs || last !== history.find((x) => x.ts === lastTs)) ? { lastSession: last } : {}),
             ...(raisedBanner ? { prHit: false, prData: null } : {}),
           };
         }),
@@ -498,9 +509,16 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // from a mislogged (now-deleted) session doesn't linger on the PR Wall +
           // inflate the Records count. Side-effect at the action boundary (same
           // pattern as finishSession→persistSessionLogs); soft-fail inside.
-          purgeDeletedSessionLogs(deleted, ts, s.sessionsHistory.filter((sess) => sess.ts !== ts));
+          const remaining = s.sessionsHistory.filter((sess) => sess.ts !== ts);
+          purgeDeletedSessionLogs(deleted, ts, remaining);
+          // The later sets of the deleted lifts may hold or lose a PR now (flags re-stamped).
+          const restamped = restampPRFlags(remaining, (deleted.exercises ?? []).map(logKeyOfExercise), ts, Date.now());
+          const nextHistory = restamped ?? remaining;
+          const lastTs = s.lastSession?.ts;
+          const last = restamped && lastTs !== ts ? restamped.find((x) => x.ts === lastTs) : undefined;
           return {
-            sessionsHistory: s.sessionsHistory.filter((sess) => sess.ts !== ts),
+            sessionsHistory: nextHistory,
+            ...(last && last !== remaining.find((x) => x.ts === lastTs) ? { lastSession: last } : {}),
             deletedSessionTs: s.deletedSessionTs.includes(ts)
               ? s.deletedSessionTs
               : [...s.deletedSessionTs, ts],

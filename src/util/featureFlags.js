@@ -975,6 +975,12 @@ export const FLAGS = Object.freeze({
   //   main lift went over 8 weeks (up / holding / down, real kg x reps, cut-aware wording).
   //   Read-only narration; the plan is untouched. src/engine/progressTrend.ts.
   progres_lift_trend_v1: { rollout: 1, default: true },
+  // dp_pr_flags_recompute_v1 (2026-12-21, probe istoric1221) — a set corrected in Istoric or
+  //   a deleted session refreshed pr-records but left the per-set isPR/prType of the OTHER
+  //   sessions as they were (S1 100 -> 110 kept S2's 105 flagged; a typo 200 fixed to 100 left
+  //   S2's real 105 unflagged). Now the flags of that lift are re-stamped chronologically with
+  //   the finish-path rule (enrichExercisesWithPR); changed sessions/rows carry editedAt.
+  dp_pr_flags_recompute_v1: { rollout: 1, default: true },
   // dp_extra_sets_per_plateau_v1 (audit 2026-12-21) — the plateau's +1 set step was a flag
   //   that never reset: every later plateau on that lift skipped it and went to the drop set.
   //   It is now remembered by the load of its plateau. dp/logIdentity.js. Pinned OFF in fp + sims.
