@@ -71,6 +71,8 @@ import { useAerobicStore } from '../stores/aerobicStore';
 import { composePlannedWorkoutToday } from './scheduleAdapterAggregate';
 import { cachedPlan } from './planCache';
 import { resolveActivePhase } from './phaseResolution';
+import { readProbeSetTimestamps } from './probeSets';
+import { TREND_WINDOW_DAYS } from '../../engine/progressTrend';
 // Piesa 1 nutrition-brain fix — real per-user maintenance TDEE base (omoara
 // baza flat 2640). Multiplicatorul de faza se aplica pe TDEE-ul real per-user.
 import {
@@ -648,6 +650,14 @@ export function isLowWeeklyWorkoutAdherence(
 /** A stagnating lift's real loss on a cut. */
 export type CutStrengthDecline = { lift: string; pct: number; weeks: number };
 
+/** Local midnight of the Monday of an ISO week 'YYYY-Www' (isoWeek's inverse). */
+function isoWeekMondayMs(week: string): number {
+  const m = /^(\d{4})-W(\d{2})$/.exec(week);
+  if (!m) return NaN;
+  const jan4 = new Date(Number(m[1]), 0, 4);
+  return new Date(Number(m[1]), 0, 4 - ((jan4.getDay() + 6) % 7) + (Number(m[2]) - 1) * 7).getTime();
+}
+
 // patterns_cut_honest_decline_v1 (founder 2026-10-01: "strength keeps up even in
 // deficit... nu cred ca e real") — "stagnation" counts every week under +1%, so a lift
 // that is going DOWN also got "Strength held". His Cable Row / Lat Pulldown dropped
@@ -667,7 +677,9 @@ function cutStrengthDecline(
     if (!last || !start || !(start.avg1RM > 0)) continue;
     const pct = (start.avg1RM - last.avg1RM) / start.avg1RM;
     if (pct >= 0.05 && (!down || pct * 100 > down.pct)) {
-      down = { lift: toExerciseDisplay(ex).name, pct: Math.round(pct * 100), weeks };
+      // Calendar weeks between the two weeks compared, not the count of weeks with data.
+      const span = Math.round((isoWeekMondayMs(last.week) - isoWeekMondayMs(start.week)) / (7 * 86_400_000));
+      down = { lift: toExerciseDisplay(ex).name, pct: Math.round(pct * 100), weeks: span };
     }
   }
   return down;
@@ -678,12 +690,18 @@ function cutStrengthDecline(
  * same reading the Home banner used): on an active cut, the stagnating lift down >= 5%
  * over its stagnant window, or null (not on a cut / nothing stagnating / held).
  */
-export function getCutStrengthDecline(): CutStrengthDecline | null {
+export function getCutStrengthDecline(now: number = Date.now()): CutStrengthDecline | null {
   try {
     if (!isEnabled('patterns_cut_aware_stagnation_v1')) return null;
     const mag = resolveEnergyMagnitude();
     if (mag === null || mag.phase !== 'CUT') return null;
-    const logs = flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory);
+    // Audit 12-21: a lift last trained 7 weeks ago read "-33% in 2 wks", off a probe.
+    // Only the lift-trend card's window counts (a lift out of it is not trained now)
+    // and calibration / baseline probes are no working sets.
+    const since = now - TREND_WINDOW_DAYS * 86_400_000;
+    const probes = readProbeSetTimestamps();
+    const logs = flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory)
+      .filter((l) => l.ts >= since && l.ts <= now && !probes.has(l.ts));
     const stag = detectGlobalStagnation(logs);
     if (!stag || stag.maxStagnationWeeks < STAGNATION_WEEKS_THRESHOLD) return null;
     return cutStrengthDecline(stag, logs);

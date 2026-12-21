@@ -146,7 +146,8 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
     const banners = getPatternsBanner();
     expect(banners).toHaveLength(1);
     expect(banners[0]!.severity).toBe('info');
-    expect(banners[0]!.text).toMatch(/~9% mai putin in 3 saptamani pe deficit/);
+    // Calendar weeks W35 -> W40 (audit 12-21), not the 3 weeks that have data.
+    expect(banners[0]!.text).toMatch(/~9% mai putin in 5 saptamani pe deficit/);
     expect(banners[0]!.text).not.toMatch(/stabila/);
   });
 

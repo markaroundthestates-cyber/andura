@@ -84,6 +84,22 @@ describe('WeightTimeline — Greutate trend screen', () => {
     expect(screen.getByTestId('weight-timeline-kpi-delta')).toHaveTextContent('-2.5');
   });
 
+  // Audit 12-21: 80.04 -> 80.0 read "-0.0 kg", 80.0 -> 80.04 "+0.0 kg".
+  it.each([[80.04, 80.0], [80.0, 80.04]])('a change under 0.05 kg reads "0.0 kg", no sign (%s -> %s)', (from, to) => {
+    const now = Date.now();
+    const iso = (daysAgo: number) => new Date(now - daysAgo * 86400000).toLocaleDateString('sv');
+    useProgresStore.setState({
+      weightLog: [
+        { kg: from, date: iso(5), ts: now - 5 * 86400000 },
+        { kg: to, date: iso(1), ts: now - 1 * 86400000 },
+      ],
+      bodyData: [],
+    });
+    renderScreen();
+    const delta = screen.getByTestId('weight-timeline-kpi-delta').textContent ?? '';
+    expect(delta).toMatch(/^0\.0 kg/);
+  });
+
   it('chart renders dots for filtered entries', () => {
     const now = Date.now();
     const iso = (daysAgo: number) =>

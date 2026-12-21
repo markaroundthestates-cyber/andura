@@ -337,6 +337,8 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { ceilingE1RM } from '../../engine/dp/ceiling.js';
 import { roundToEquipmentWeight } from '../../config/weights.js';
 import { resolveGoalId } from '../../engine/periodization/volumeLandmarks.js';
+import { resolveActivePhase } from './phaseResolution';
+import { readProbeSetTimestamps } from './probeSets';
 
 /** Epley 1RM estimate (kg) — same formula engineWrappers uses for PR deltas. */
 function epleyOneRm(kg: number, reps: number): number {
@@ -418,6 +420,9 @@ export function readStrengthForecasts(now: number): StrengthForecast[] {
 
   // Typical recent reps per lift → the working-set display equivalent (workKg).
   const repsByLift = new Map<string, number[]>();
+  // A calibration / baseline probe is no working set (audit 12-21: a 180 x 12 probe
+  // made the calf raise 1RM 252 instead of 239). History sets carry no flag; their log row does.
+  const probes = readProbeSetTimestamps();
   for (const session of sessions) {
     if (!session.exercises) continue;
     for (const ex of session.exercises) {
@@ -427,6 +432,7 @@ export function readStrengthForecasts(now: number): StrengthForecast[] {
       for (const set of ex.sets) {
         const ts = set.timestamp;
         if (!Number.isFinite(ts) || ts < cutoff || ts > now) continue;
+        if (set.calibration || probes.has(ts)) continue;
         const oneRm = epleyOneRm(set.kg, set.reps);
         if (oneRm <= 0) continue;
         if (!byLift.has(name)) byLift.set(name, []);
@@ -448,8 +454,12 @@ export function readStrengthForecasts(now: number): StrengthForecast[] {
   // path, so it must be threaded even when dp_trajectory_v1 is off. The remaining
   // ceiling inputs (bw/sex/trainingAge) stay trajectory-only (only ceilingE1RM uses them).
   const onbData = useOnboardingStore.getState().data;
-  const goalId =
+  const onbGoalId =
     typeof onbData.goal === 'string' ? resolveGoalId({ goal: onbData.goal }) : resolveGoalId({});
+  // The cut is the ACTIVE phase, like the lift-trend card (740455a3): goal 'auto' on a
+  // CUT, or a CUT override, still holds; an override off the cut no longer does (audit 12-21).
+  const phaseCut = resolveActivePhase() === 'CUT';
+  const goalId = phaseCut ? 'slabire' : onbGoalId === 'slabire' ? '' : onbGoalId;
   let bwKg = 0;
   let sex = 'm';
   let trainingAge = 0;
