@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../dp.js';
 import { DB } from '../../db.js';
-import { easyHit } from '../dp/easyRun.js';
+import { easyHit, easyRunGrowth } from '../dp/easyRun.js';
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 9, 5, 16);
@@ -54,5 +54,31 @@ describe('dp_easy_hit_reserve_v1 — easy sets shown under the range by pre-fati
   it('manageable sets under the range still hold the load', () => {
     log(EX, [{ ago: 3, sets: [[20, 8, 7.5], [20, 8, 7.5]] }, { ago: 6, sets: SETS }]);
     expect(DP.recommend(EX, NOW).kg).toBe(20);
+  });
+});
+
+describe('dp_easy_run_by_session_v1 — the climb step grows per session, not per set', () => {
+  const EX = 'Seated Calf Raise Machine'; // range 12-20
+  const easy = [[80, 14, 6.5], [80, 13, 6.5], [80, 14, 6.5], [80, 13, 6.5], [80, 13, 6.5]];
+  const hard = [[110, 4, 8.5], [90, 11, 8.5]];
+
+  it('one easy session of five sets takes the +20% step, not +50%', () => {
+    log(EX, [{ ago: 3, sets: easy }, { ago: 6, sets: hard }]);
+    flags({ dp_easy_run_by_session_v1: false });
+    expect(DP.recommend(EX, NOW).kg).toBeGreaterThanOrEqual(110);
+    flags({});
+    const rec = DP.recommend(EX, NOW);
+    expect(rec.kg).toBeGreaterThan(80);
+    expect(rec.kg).toBeLessThanOrEqual(100);
+  });
+
+  it('the step still grows with the easy sessions, up to +50%', () => {
+    const rows = (n) => Array.from({ length: n }, (_, s) => [0, 1, 2].map(() => ({ w: 80, reps: 13, rpe: 6.5, session: 100 - s }))).flat();
+    expect([1, 2, 3, 4, 5].map((n) => easyRunGrowth(rows(n), 12, 3 * n))).toEqual([0, 1, 2, 3, 3]);
+  });
+
+  it('a session with a hard set in it is not an easy session', () => {
+    const rows = [{ w: 80, reps: 13, rpe: 6.5, session: 2 }, { w: 80, reps: 13, rpe: 6.5, session: 1 }, { w: 80, reps: 12, rpe: 8.5, session: 1 }];
+    expect(easyRunGrowth(rows, 12, 2)).toBe(0);
   });
 });

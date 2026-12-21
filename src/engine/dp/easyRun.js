@@ -27,3 +27,21 @@ export function easyHitRun(rows, rMin) {
   const end = rows.findIndex((l) => !(rpeOf(l) < 8.5 && easyHit(repsOf(l), rpeOf(l), rMin)));
   return end < 0 ? rows.length : end;
 }
+
+/**
+ * How much the climb step grows with the length of the easy run.
+ * dp_easy_run_by_session_v1: rows are SETS, so ONE easy session of 4-5 sets read as a long
+ * run and took the biggest step (+50%): Seated Calf Raise 80 -> 120, then 1 rep. The step
+ * now grows with the whole easy SESSIONS in the run: +20%, +30%, +40%, +50%.
+ * @param {Array<any>} rows newest-first SET rows @param {number} rMin @param {number} run easyHitRun
+ * @returns {number} 0..3
+ */
+export function easyRunGrowth(rows, rMin, run) {
+  const bySets = Math.min(3, Math.max(0, run - 2));
+  if (!isEnabled('dp_easy_run_by_session_v1')) return bySets;
+  const keyOf = (/** @type {any} */ l) => l?.session ?? l?.date ?? Math.floor(Number(l?.ts) / 86400000);
+  const n = easyHitRun(rows, rMin);
+  const sessions = new Set(rows.slice(0, n).map(keyOf));
+  if (rows[n]) sessions.delete(keyOf(rows[n]));
+  return Math.min(bySets, Math.max(0, sessions.size - 1));
+}

@@ -41,7 +41,7 @@ import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
-import { easyHit, easyHitRun } from './dp/easyRun.js';
+import { easyHit, easyHitRun, easyRunGrowth } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -1824,7 +1824,7 @@ export const DP = {
       // follower reaches their working weight in ~2-3 sessions, not ~30. Snap to a
       // real equipment step; guarantee at least one step of progress on a coarse
       // stack. Bounded by the exercise MAX_KG below.
-      let stepFrac = 0.20 + 0.10 * Math.min(3, Math.max(0, consecutiveEasyHit - 2));
+      let stepFrac = 0.20 + 0.10 * easyRunGrowth(this.getLogs(ex, 24), rMin, consecutiveEasyHit);
       // A climb is a NEW-MAX push (not a catch-up to an already-OWNED load) unless a
       // genuinely heavier RAW load was logged. With dp_e1rm_v1 ON, belowDemo can fire
       // from an e1RM ESTIMATE a notch above an usor working load (no heavier log) —
