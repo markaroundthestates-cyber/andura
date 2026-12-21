@@ -553,7 +553,7 @@ export function Workout(): JSX.Element {
   // kind 'pr' = a real record over valid history (confetti); 'calibration' (8) = a
   // first-rep / massive-manual-jump over a bad cold-start — a calm "level set" reper,
   // never a confetti record and never a PR-wall anchor.
-  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number; kind: 'pr' | 'calibration' } | null>(null);
+  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number; kg?: number; kind: 'pr' | 'calibration' } | null>(null);
   // Design ADDENDUM 1 — exercise demo accordion open/close (presentation-only).
   // The demo media is no longer a static card; it lives behind a pulse-card row
   // (play icon + eyebrow + secondary line + chevron) that slides the placeholder
@@ -1129,8 +1129,10 @@ export function Workout(): JSX.Element {
         // moment (no second path). The mockup PrFlash shows a positive kg delta,
         // so we surface it for weight PRs with a real kg gain; volume/reps PRs
         // (deltaKg 0) still flow to the PostSummary banner via markPRHit above.
-        if (delta.deltaKg > 0) {
-          setPrFlash({ exercise: exerciseName, deltaKg: delta.deltaKg, kind: 'pr' });
+        // A reps / volume record has no kg gain but is badged all the same: the flash
+        // follows the badge (pr_flash_any_type_v1, 2026-12-21).
+        if (delta.deltaKg > 0 || isEnabled('pr_flash_any_type_v1')) {
+          setPrFlash({ exercise: exerciseName, deltaKg: delta.deltaKg, kg: delta.kg, kind: 'pr' });
         }
       }
     }
@@ -2616,6 +2618,7 @@ export function Workout(): JSX.Element {
           key={`${prFlash.kind}:${prFlash.exercise}`}
           exercise={prFlash.exercise}
           deltaKg={prFlash.deltaKg}
+          kg={prFlash.kg}
           variant={prFlash.kind}
           onClose={() => setPrFlash(null)}
         />

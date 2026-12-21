@@ -37,6 +37,8 @@ interface PrFlashProps {
   onClose: () => void;
   /** Auto-dismiss delay in ms (default 2600 — matches the mockup). */
   durationMs?: number;
+  /** The record kg: a record without a kg gain (reps / volume) names it instead of "+0 kg". */
+  kg?: number | undefined;
   /**
    * (8) 'pr' (default) = a real record over a valid history — full confetti
    * celebration. 'calibration' = a first-rep / massive-manual-jump over a bad
@@ -46,7 +48,7 @@ interface PrFlashProps {
   variant?: 'pr' | 'calibration';
 }
 
-export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant = 'pr' }: PrFlashProps): JSX.Element {
+export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, variant = 'pr' }: PrFlashProps): JSX.Element {
   const isCalibration = variant === 'calibration';
   // Calibration uses the steady volt token (a "we now know your level" signal);
   // a real PR keeps the ember celebration. The icon + copy + confetti follow suit.
@@ -101,7 +103,9 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         <p className="text-base text-ink mt-2" data-testid="pr-flash-detail">
           {isCalibration
             ? t('workout.calibrationFlash.detail', { exercise })
-            : t('workout.prFlash.detail', { exercise, deltaKg })}
+            : deltaKg <= 0 && kg != null
+              ? t('postSummary.prSummaryDetail', { exercise, kg })
+              : t('workout.prFlash.detail', { exercise, deltaKg })}
         </p>
       </div>
     </div>
