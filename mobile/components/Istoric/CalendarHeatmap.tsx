@@ -27,7 +27,7 @@ import {
 } from '../../../src/react/lib/useSessionsByDate';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
-import { PulseCard } from '../pulse/PulseCard';
+import { Card } from '../cont/fields';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme, type ThemeColors } from '../../lib/theme';
@@ -140,7 +140,7 @@ export function CalendarHeatmap() {
   const monthLabel = monthFull(calM);
 
   return (
-    <PulseCard
+    <Card
       testID="calendar-heatmap"
       accessibilityLabel={t('calendar.heatmap.ariaLabel')}
       style={{
@@ -168,6 +168,7 @@ export function CalendarHeatmap() {
             testID="cal-prev"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.prevMonth')}
+            hitSlop={9}
             onPress={() => navMonth(-1)}
             style={{
               width: 30,
@@ -186,6 +187,7 @@ export function CalendarHeatmap() {
             testID="cal-next"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.nextMonth')}
+            hitSlop={9}
             onPress={() => navMonth(1)}
             style={{
               width: 30,
@@ -352,7 +354,7 @@ export function CalendarHeatmap() {
         <LegendItem testID="cal-legend-aerobic" color={colors.accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={colors.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={colors.lineStrong} />
       </View>
-    </PulseCard>
+    </Card>
   );
 }
 

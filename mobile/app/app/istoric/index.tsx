@@ -18,7 +18,9 @@ import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
-import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
+import type { PulseGlowVariant } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
+import { DisplayTitle, SectionLabel, SignatureSegmented, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -55,6 +57,11 @@ export default function Istoric() {
   const [expanded, setExpanded] = useState(false);
   const count = tab === 'sessions' ? sorted.length : prHistory.length;
   const preview = 3;
+  const skinned = useSignature().shape !== 'plain';
+  const pickTab = (key: 'sessions' | 'records'): void => {
+    if (key !== tab) setExpanded(false);
+    setTab(key);
+  };
 
   return (
     <ScrollView
@@ -62,13 +69,20 @@ export default function Istoric() {
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 22 }}
     >
-      <Animated.Text
-        entering={FadeInUp.duration(420)}
-        className="font-display"
-        style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}
-      >
-        {t('tabs.istoric.title')}
-      </Animated.Text>
+      {skinned ? (
+        <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 16 }}>
+          <SectionLabel header={false}>Andura</SectionLabel>
+          <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.istoric.title')}</DisplayTitle>
+        </Animated.View>
+      ) : (
+        <Animated.Text
+          entering={FadeInUp.duration(420)}
+          className="font-display"
+          style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}
+        >
+          {t('tabs.istoric.title')}
+        </Animated.Text>
+      )}
 
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
@@ -85,6 +99,19 @@ export default function Istoric() {
         <RatingsStrip90Day />
       </Animated.View>
 
+      {skinned ? (
+        <SignatureSegmented
+          accessibilityLabel={t('istoric.landing.segAriaLabel')}
+          style={{ marginBottom: 16 }}
+          value={tab}
+          onChange={pickTab}
+          options={(['sessions', 'records'] as const).map((key) => ({
+            key,
+            label: t(key === 'sessions' ? 'istoric.landing.segSessions' : 'istoric.landing.segRecords'),
+            testID: `istoric-tab-${key}`,
+          }))}
+        />
+      ) : (
       <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: colors.surface.glass2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
         {(['sessions', 'records'] as const).map((key) => (
           <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
@@ -99,6 +126,7 @@ export default function Istoric() {
           </Pressable>
         ))}
       </View>
+      )}
 
       {tab === 'records' && prHistory.length === 0 && (
         <Animated.View
@@ -139,9 +167,9 @@ export default function Istoric() {
           </View>
           <View style={{ gap: 8 }}>
             {(expanded ? prHistory : prHistory.slice(0, preview)).map((pr, idx) => (
-              <PulseCard tight key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}>
+              <Card tight key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}>
                 <Pressable testID={`pr-row-${idx}`} accessibilityRole="button" accessibilityState={{ expanded: openRecord === idx }}
-                  onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
+                  hitSlop={4} onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
                   style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }}>
                   <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Manrope-Medium', color: colors.ink }}>{pr.exerciseName}</Text>
                   <ChevronDown size={16} color={colors.ink3} style={{ transform: [{ rotate: openRecord === idx ? '180deg' : '0deg' }] }} />
@@ -151,7 +179,7 @@ export default function Istoric() {
                     {t('istoric.landing.recordSummary', { kg: pr.kg, reps: pr.reps, oneRM: pr.oneRMEstimate })}
                   </Text>
                 )}
-              </PulseCard>
+              </Card>
             ))}
           </View>
         </Animated.View>
@@ -225,7 +253,7 @@ function HistStat({
   const display = useCountUp(value);
   return (
     <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
-      <PulseCard
+      <Card
         tight
         glow={glow}
         style={{
@@ -239,7 +267,7 @@ function HistStat({
           {display}
         </Text>
         <Text style={{ fontSize: 11, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
-      </PulseCard>
+      </Card>
     </Animated.View>
   );
 }

@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
-import { PulseCard } from '../pulse/PulseCard';
+import { Card } from '../cont/fields';
 import { FlatList, View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Trophy, ChevronDown, ChevronRight } from 'lucide-react-native';
@@ -87,7 +87,7 @@ function SessionCard({
 
   return (
     <Animated.View entering={FadeInUp.duration(380).delay(enterDelay)}>
-      <PulseCard tight>
+      <Card tight>
         <PressScale
           testID={`istoric-session-${idx}`}
           accessibilityRole="button"
@@ -148,14 +148,14 @@ function SessionCard({
             ) : (
               <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>{session.meta}</Text>
             )}
-            <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(session.ts)}
+            <PressScale testID={`istoric-session-${idx}-details`} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14 }} onPress={() => onSelect(session.ts)}
               style={{ flexDirection: 'row', gap: 4, marginTop: 12, alignItems: 'center' }}>
               <Text style={{ color: colors.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
               <ChevronRight size={16} color={colors.brickDark} />
             </PressScale>
           </View>
         )}
-      </PulseCard>
+      </Card>
     </Animated.View>
   );
 }
