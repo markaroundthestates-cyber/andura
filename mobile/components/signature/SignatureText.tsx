@@ -47,9 +47,6 @@ const SIZE: Record<DisplaySize, number> = {
 /** The system serif is wider than the display face: smaller to keep the same width. */
 const SERIF_SCALE = 0.75;
 
-/** The design's day title leans forward; names and numbers stand upright. */
-const HERO_SLANT = '-8deg';
-
 export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif', color: string): TextStyle {
   const serif = title === 'serif' && size !== 'value';
   const fontSize = Math.round(SIZE[size] * (serif ? SERIF_SCALE : 1));
@@ -62,7 +59,9 @@ export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif
     letterSpacing: 0,
     textTransform: size === 'value' ? 'none' : 'uppercase',
     fontVariant: ['tabular-nums'],
-    ...(size === 'hero' && !serif ? { transform: [{ skewX: HERO_SLANT }] } : null),
+    // The design's day title leans forward (Anton has no italic: the platform slants it);
+    // names and numbers stand upright.
+    ...(size === 'hero' && !serif ? { fontStyle: 'italic' as const } : null),
     color,
   };
 }

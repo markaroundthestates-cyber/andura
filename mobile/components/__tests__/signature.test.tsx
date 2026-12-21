@@ -246,14 +246,14 @@ describe('primitives', () => {
     expect(screen.getAllByRole('header')).toHaveLength(2);
     expect(screen.getByText('Spate și umeri')).toBeTruthy();
     const condensed = displayTitleStyle('hero', 'condensed', '#fff');
-    expect(condensed).toMatchObject({ fontFamily: 'Anton', fontSize: 63, fontVariant: ['tabular-nums'], textTransform: 'uppercase', transform: [{ skewX: '-8deg' }] });
+    expect(condensed).toMatchObject({ fontFamily: 'Anton', fontSize: 63, fontVariant: ['tabular-nums'], textTransform: 'uppercase', fontStyle: 'italic' });
     // Names and numbers stand upright; the weights use Anton on every pack.
     expect(displayTitleStyle('name', 'condensed', '#fff')).toMatchObject({ fontFamily: 'Anton' });
-    expect(displayTitleStyle('name', 'condensed', '#fff').transform).toBeUndefined();
+    expect(displayTitleStyle('name', 'condensed', '#fff').fontStyle).toBeUndefined();
     expect(condensed.lineHeight!).toBeGreaterThan(63);
     const serif = displayTitleStyle('hero', 'serif', '#fff');
     expect(serif.fontFamily).not.toBe('Anton');
-    expect(serif.transform).toBeUndefined();
+    expect(serif.fontStyle).toBeUndefined();
     expect(displayTitleStyle('value', 'serif', '#fff').fontFamily).toBe('Anton');
   });
 });
