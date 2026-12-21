@@ -10,6 +10,8 @@
 // equipmentContext as a JSON-encoded param WorkoutPreview already parses.
 // testIDs kept (equipment-swap / -back / equipment-continue + per-item
 // data-equipment-id → testID + swap-preview-{id} / swap-preview-row).
+// Opened by the shared useWorkoutSwap hook ("Ocupat" fallback, no engineName)
+// and from ceva-nu-merge.
 
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
