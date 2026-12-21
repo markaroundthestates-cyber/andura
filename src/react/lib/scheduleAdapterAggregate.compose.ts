@@ -24,7 +24,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
-import { onUsedVariants } from '../../engine/dp/usedVariant.js';
+import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
@@ -1704,7 +1704,12 @@ export async function composePlannedWorkoutToday(
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
     const refusedNow = swapExclusions();
     const planExercises = isEnabled('dp_used_variant_v1')
-      ? onUsedVariants(stationed, (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow))
+      ? onUsedVariants(
+        stationed,
+        (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow),
+        // dp_used_variant_equipment_v1 — only a lift his equipment allows (the composer's gate).
+        isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
+      )
       : stationed;
     const mapped = readScoped(() => planExercises.map((ex, idx) =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,

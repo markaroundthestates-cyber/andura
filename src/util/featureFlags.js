@@ -873,6 +873,12 @@ export const FLAGS = Object.freeze({
   // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
   dp_readiness_food_v1: { rollout: 1, default: true },
   dp_used_compound_v1: { rollout: 1, default: true },
+  // dp_used_variant_equipment_v1 (2026-12-21, probe midweek1221) — the used-variant rename
+  //   swapped in the hinge he trains most without the equipment check: a dumbbell-only profile
+  //   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40. Twins and
+  //   hinges now pass the composer's own equipment gate (sessionBuilder equipmentAllowsLift,
+  //   availableEquipment.js). Pinned OFF in fp + sims.
+  dp_used_variant_equipment_v1: { rollout: 1, default: true },
   // Same day: leg extension and leg curl get a stack each (photo of his machine); strength
   // ceilings use the logged body weight, not the sample user's 111.4 kg. Pinned OFF too.
   dp_leg_stations_v1: { rollout: 1, default: true },

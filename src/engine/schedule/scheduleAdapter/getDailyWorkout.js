@@ -26,7 +26,8 @@ import { getRefusalPenalties } from './refusalFlowStorage.js';
 import { painSwapMap } from '../../dp/painMemory.js';
 import { fatigueSetsAdjust } from '../../dp/fatigueCurve.js';
 import { effectiveRepsSetsTrim } from '../../dp/effectiveReps.js';
-import { availableCoarseTypes, smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
+import { smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
+import { availableEquipmentFor } from './availableEquipment.js';
 import {
   getRecoveryByGroup,
   mergeAerobicRecovery,
@@ -150,27 +151,10 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   }
 
   // Compute available equipment — WP-4 selection uses COARSE equipment types
-  // (library equipment_type), derived from the user's missing picker IDs.
-  // #82 EQUIPMENT PROFILE (fresh-eyes M5): a user with an explicit AVAILABLE
-  // equipment profile (e.g. home gym = ['dumbbell','bodyweight'] for DB+bench+pull-up)
-  // filters the pool to ONLY what they have — the subtractive missing-picker can't
-  // express "I only have dumbbells" cleanly. When user.equipmentProfile is a non-empty
-  // list of coarse types it REPLACES the missing-picker-derived availability (bodyweight
-  // is always implicitly available — added below). Absent/empty → the existing
-  // missing-picker path (byte-identical). INPUT-CAPTURE BOUNDARY: the onboarding UI to
-  // SET a home/DB-only profile is a follow-up; the filter is wired + tested now.
-  const profile = Array.isArray(userState?.user?.equipmentProfile)
-    ? userState.user.equipmentProfile.filter((t) => typeof t === 'string' && t.length > 0)
-    : [];
+  // (library equipment_type), derived from the user's missing picker IDs or his explicit
+  // equipment profile (#82) — availableEquipment.js, shared with the used-variant rename.
   const missingUserIds = getMissingEquipment();
-  // dp_vacation_no_station_v1 — the user picked "Fara aparate" for TODAY (vacation,
-  // home): floor/wall/chair only, whatever the profile or the gym says.
-  const noStation = userState?.user?.bodyweightOnly === true && isEnabled('dp_vacation_no_station_v1');
-  const availableCoarse = noStation
-    ? ['bodyweight']
-    : profile.length > 0
-      ? [...new Set([...profile, 'bodyweight'])] // bodyweight always performable
-      : availableCoarseTypes(missingUserIds);
+  const { available: availableCoarse, noStation } = availableEquipmentFor(userState?.user, missingUserIds);
 
   // Build EngineContext + invoke 8-adapter pipeline sequential strict
   const ctx = buildEngineContext(userState);
