@@ -1054,6 +1054,12 @@ export const FLAGS = Object.freeze({
   //   +50% (Seated Calf Raise 80 -> 120, then 1 rep, back to 80, again two weeks later). It now
   //   grows per whole easy session. dp/easyRun.js. Pinned OFF in fp + sims.
   dp_easy_run_by_session_v1: { rollout: 1, default: true },
+  // dp_drift_strength_held_v1 (2026-12-22, probe sim12w) — the reactive deload read a rising
+  //   share of hard sets at one load as under-recovery, but double progression makes every load
+  //   end hard: RDL 130x8 easy -> 130x10 -> 130x11 hard is strength going UP. Two such lifts put
+  //   the whole body on -12.5% (26 of 72 sessions for a recovered 5-day lifter). A lift whose
+  //   e1RM held no longer votes. dp/subRecoveryDrift.js. Pinned OFF in fp + sims.
+  dp_drift_strength_held_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep
