@@ -67,6 +67,8 @@ export const COLLECT_KEY = 'andura-behavior-collect';
 // by SCOPE SLICING (exportJson scope), not by retention.
 export const RETENTION_DAYS = 45;
 const PRUNE_MIN_MS = 60_000;
+// App crashes kept in the synced slice beyond the last-3-session window.
+export const CRASH_KEEP = 20;
 const DAY_MS = 86_400_000;
 
 /**
@@ -88,7 +90,7 @@ export interface DebugSnapshot {
 /** Discrete things worth recording. `tap` = universal click capture (debug-grade,
  *  gated by FLAG_KEY); the rest are engine-grade semantic events (gated by
  *  COLLECT_KEY). `adjust` = the engine's post-input re-recommendation. */
-export type DebugEventKind = 'tap' | 'rec' | 'log' | 'adjust' | 'swap' | 'skip';
+export type DebugEventKind = 'tap' | 'rec' | 'log' | 'adjust' | 'swap' | 'skip' | 'crash';
 
 /**
  * BehaviorEvent — the durable row shape (D107 §4), a superset of the legacy
@@ -246,6 +248,25 @@ function event(
   }
 }
 
+/** Store one app-crash row (native app, mobile/lib/crashLog.ts) at the time it
+ *  happened and wait for the write, so the caller can mirror right after. Same
+ *  collection gate as the other engine-grade kinds. False when not stored. */
+async function recordCrash(
+  t: number,
+  payload: Record<string, unknown>,
+  snap?: DebugSnapshot,
+): Promise<boolean> {
+  try {
+    if (!isCollectEnabled()) return false;
+    const e: BehaviorEvent = { id: `${nextId(t)}-crash`, t, kind: 'crash', payload };
+    if (snap && Object.keys(snap).length > 0) e.snap = snap;
+    await appendDurable(e);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** THIS device's durable rows oldest → newest (raw IDB, no cross-device merge).
  *  The mirror reads THIS (never the merged snapshot) so it never re-writes another
  *  device's events back. Empty array on any failure. Async (IDB). */
@@ -310,6 +331,11 @@ function sliceRecent(all: BehaviorEvent[], n: number): { events: BehaviorEvent[]
     const semantic = all.filter((e) => e.kind !== 'tap');
     if (semantic.length > 0) events = semantic;
   }
+  // App crashes (native app only) carry no session: keep the last CRASH_KEEP of them
+  // even when they fall before the kept workouts, so the founder still sees them.
+  const kept = new Set(events.map((e) => e.id));
+  const older = all.filter((e) => e.kind === 'crash' && !kept.has(e.id)).slice(-CRASH_KEEP);
+  if (older.length > 0) events = [...older, ...events].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
   return { events, sessions };
 }
 
@@ -421,6 +447,7 @@ async function clear(): Promise<void> {
 
 export const debugLog = {
   event,
+  recordCrash,
   snapshot,
   exportJson,
   mirrorRecent,

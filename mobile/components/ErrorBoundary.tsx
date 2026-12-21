@@ -15,6 +15,7 @@ import { captureException } from '../../src/util/sentry.js';
 import { logger } from '../../src/util/logger.js';
 import { useTheme } from '../lib/theme';
 import { t } from '../../src/i18n/index.js';
+import { recordCrash } from '../lib/crashLog';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -41,6 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     logger.error('[ErrorBoundary] caught render error:', error, errorInfo);
+    recordCrash(error, 'render');
     captureException(error, {
       tags: { source: 'react-error-boundary' },
       extra: { componentStack: errorInfo.componentStack },
