@@ -26,6 +26,13 @@ function _hash(s: string, h: number): number {
   return h;
 }
 
+// murmur3 fmix32: spreads each key's term so the summed terms do not cancel structurally.
+function _mix(h: number): number {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) | 0;
+}
+
 // The persisted workout store also holds the LIVE session (sessionStart, phase, rest
 // timer, warm-up, exercise cursor), which churns on every tap. The plan reads only
 // sessionsHistory + the hints listed in the fingerprint below, so that key is
@@ -46,6 +53,12 @@ const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
   'andura-desktop-feed',
   'andura-desktop-feed-metabolic',
   'wv2-metabolic-store',
+  // Cold-boot churn: the desktop-feed launch throttle stamp, the unsent-push receipt
+  // (written then cleared on almost every boot), pending native crash rows. Read only
+  // by desktopFeed / storeSync / crashLog.
+  'andura-desktop-feed-launch-ts',
+  'andura-unsent',
+  'andura-crash-pending',
 ]);
 
 // Per-key value hash, reused while the stored string is unchanged.
@@ -55,21 +68,29 @@ let _histHash = 0;
 
 /** Fingerprint of everything a plan reads. Null when storage is unreadable (never reuse). */
 export function planFingerprint(): string | null {
-  let h = 5381;
+  // Order-independent (one mixed term per key, summed): the native store lists keys in
+  // SQLite rowid order after a restart (INSERT OR REPLACE moves a rewritten key to the
+  // end) but in first-insert order within a process, so a chained hash never matched
+  // across a restart and the Coach's persisted snapshot was always thrown away.
+  let h = 0;
+  let count = 0;
   try {
     const n = localStorage.length;
     for (let i = 0; i < n; i++) {
       const k = localStorage.key(i);
-      if (k == null) continue;
-      h = _hash(k, h);
-      if (k === WORKOUT_STORE_KEY || NON_PLAN_KEYS.has(k)) continue;
-      const raw = localStorage.getItem(k) ?? '';
-      let e = _keyHash.get(k);
-      if (!e || e.raw !== raw) {
-        e = { raw, h: _hash(raw, 5381) };
-        _keyHash.set(k, e);
+      if (k == null || NON_PLAN_KEYS.has(k)) continue;
+      let vh = 0;
+      if (k !== WORKOUT_STORE_KEY) {
+        const raw = localStorage.getItem(k) ?? '';
+        let e = _keyHash.get(k);
+        if (!e || e.raw !== raw) {
+          e = { raw, h: _hash(raw, 5381) };
+          _keyHash.set(k, e);
+        }
+        vh = e.h;
       }
-      h = (((h << 5) + h) ^ e.h) | 0;
+      h = (h + _mix(_hash(k, 5381) ^ Math.imul(vh, 0x9e3779b1))) | 0;
+      count++;
     }
   } catch {
     return null;
@@ -80,7 +101,7 @@ export function planFingerprint(): string | null {
     _histRaw = histRaw;
     _histHash = _hash(histRaw, 5381);
   }
-  return `${h >>> 0}|${_histHash >>> 0}|${w.sessionTimeBudgetMin ?? ''}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
+  return `${h >>> 0}.${count}|${_histHash >>> 0}|${w.sessionTimeBudgetMin ?? ''}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
 }
 
 function _localDay(d: Date): string {

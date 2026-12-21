@@ -33,6 +33,8 @@ interface Props {
   subtitle: string;
   readiness: ReadinessOutput | null;
   energyCheckDoneToday: boolean;
+  /** Today's check is done but the plan's readiness read is not in yet: neutral loading line. */
+  readinessLoading?: boolean;
   hasTrainedBefore: boolean;
   energyCtaAnchor: (node: View | null) => void;
   avatarId: string | null;
@@ -47,6 +49,7 @@ export function SignatureCoachHero({
   subtitle,
   readiness,
   energyCheckDoneToday,
+  readinessLoading = false,
   hasTrainedBefore,
   energyCtaAnchor,
   avatarId,
@@ -154,6 +157,10 @@ export function SignatureCoachHero({
                 </View>
               )}
             </>
+          ) : readinessLoading ? (
+            <Text testID="readiness-loading" style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 14, lineHeight: 20, color: s.text, marginTop: 4, ...shadow }}>
+              {t('common.loading')}
+            </Text>
           ) : (
             <Text testID="readiness-empty-microcopy" style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 14, lineHeight: 20, color: s.text, marginTop: 4, ...shadow }}>
               {t(hasTrainedBefore ? 'antrenor.readinessEmptyReturning' : 'antrenor.readinessEmpty')}

@@ -242,6 +242,9 @@ export default function Antrenor(): React.JSX.Element {
   // readinessTick guarantees fresh DB.get('readiness') read after focus / cloud sync.
   void readinessTick;
   const energyCheckDoneToday = getTodayReadiness() != null;
+  // Today's check exists but the plan (and its readiness read) is still composing:
+  // a neutral loading line, never the "run today's energy check" prompt.
+  const readinessLoading = coach === null && !coachError && energyCheckDoneToday;
   const hasTrainedBefore = sessionsHistoryLen > 0;
 
   const enterHeader = useEntrance(0);
@@ -344,6 +347,7 @@ export default function Antrenor(): React.JSX.Element {
             subtitle={t('antrenor.subtitle')}
             readiness={readiness}
             energyCheckDoneToday={energyCheckDoneToday}
+            readinessLoading={readinessLoading}
             hasTrainedBefore={hasTrainedBefore}
             energyCtaAnchor={energyCtaAnchor}
             avatarId={avatarId}
@@ -451,6 +455,14 @@ export default function Antrenor(): React.JSX.Element {
                   </View>
                 )}
               </>
+            ) : readinessLoading ? (
+              <Text
+                testID="readiness-loading"
+                className="font-serif"
+                style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 6 }}
+              >
+                {t('common.loading')}
+              </Text>
             ) : (
               <Text
                 testID="readiness-empty-microcopy"

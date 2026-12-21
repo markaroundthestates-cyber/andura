@@ -2,7 +2,7 @@
 // arate date eronate dupa o modificare"). The plan is reused only while NOTHING it
 // reads changed; any stored write, a session hint, a new day or 15 min recompose.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cachedPlan, invalidatePlanCache, PLAN_CACHE_TTL_MS } from '../../lib/planCache';
+import { cachedPlan, invalidatePlanCache, planFingerprint, PLAN_CACHE_TTL_MS } from '../../lib/planCache';
 import { useWorkoutStore } from '../../stores/workoutStore';
 
 describe('planCache', () => {
@@ -91,6 +91,41 @@ describe('planCache', () => {
     localStorage.removeItem('__suppressFirebaseSyncUntil');
     await cachedPlan('today|{}', compose);
     expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('the same stored state listed in another key order (native store after a restart) keeps the plan', async () => {
+    localStorage.setItem('wv2-settings-store', '{"state":{"daysPerWeek":4}}');
+    localStorage.setItem('readiness', '{"2026-10-12":85}');
+    const fp = planFingerprint();
+    // Re-inserting moves the keys to the end of the enumeration, values unchanged.
+    for (const k of ['logs', 'wv2-settings-store']) {
+      const v = localStorage.getItem(k)!;
+      localStorage.removeItem(k);
+      localStorage.setItem(k, v);
+    }
+    expect(planFingerprint()).toBe(fp);
+    localStorage.setItem('readiness', '{"2026-10-12":60}');
+    expect(planFingerprint()).not.toBe(fp);
+  });
+
+  it('cold-boot churn (feed launch stamp, unsent receipt, crash rows) keeps the plan', async () => {
+    await cachedPlan('today|{}', compose);
+    localStorage.setItem('andura-desktop-feed-launch-ts', String(Date.now()));
+    localStorage.setItem('andura-unsent', '{"k":["logs"]}');
+    localStorage.setItem('andura-crash-pending', '[{"ts":1}]');
+    await cachedPlan('today|{}', compose);
+    localStorage.removeItem('andura-unsent');
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('a stored key appearing or disappearing recomposes', async () => {
+    await cachedPlan('today|{}', compose);
+    localStorage.setItem('wv2-calendar-override', '{"2026-10-12":"rest"}');
+    await cachedPlan('today|{}', compose);
+    localStorage.removeItem('wv2-calendar-override');
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(3);
   });
 
   it('a new logged session in history recomposes', async () => {
