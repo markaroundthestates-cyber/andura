@@ -13,7 +13,9 @@
 
 import { DB } from '../../db.js';
 import { EXERCISE_METADATA } from '../exerciseLibrary.js';
-import { movementKey } from '../sessionBuilder.js';
+import { movementKey, equipmentAllowsLift } from '../sessionBuilder.js';
+import { availableEquipmentFor } from '../schedule/scheduleAdapter/availableEquipment.js';
+import { getMissingEquipment } from '../schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { isEquipmentMissingExercise } from '../schedule/scheduleAdapter/equipmentMemoryStorage.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -68,6 +70,16 @@ function trainedHinges(name, used, excluded) {
   });
 }
 
+/**
+ * dp_used_variant_equipment_v1 — the composer's equipment gate for this user (same profile /
+ * missing picker / no-station day getDailyWorkout hands buildSession).
+ * @param {any} user userState.user @returns {(name: string) => boolean}
+ */
+export function usedVariantEquipmentGate(user) {
+  const equipment = availableEquipmentFor(user, getMissingEquipment());
+  return (name) => equipmentAllowsLift(name, equipment);
+}
+
 /** Distinct session days per logged name in the window. @returns {Map<string, number>} */
 export function recentSessionsByName() {
   const logs = /** @type {Array<{ex?: string, ts?: number, date?: string}>|null} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs'));
@@ -90,9 +102,12 @@ export function recentSessionsByName() {
  * would repeat a name already in the session is skipped. No twin used → same entry.
  * @template {{name: string}} T @param {ReadonlyArray<T>} exercises
  * @param {(name: string, token: string) => boolean} [excluded] refused / painful movements
+ * @param {(name: string) => boolean} [allowed] dp_used_variant_equipment_v1 — the composer's
+ *   equipment gate: a twin or hinge he cannot load here is never the rename (DB-only profile
+ *   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40)
  * @returns {ReadonlyArray<T>}
  */
-export function onUsedVariants(exercises, excluded) {
+export function onUsedVariants(exercises, excluded, allowed) {
   if (!Array.isArray(exercises) || !exercises.length) return exercises;
   const used = recentSessionsByName();
   if (!used.size) return exercises;
@@ -109,7 +124,7 @@ export function onUsedVariants(exercises, excluded) {
     const hinges = excluded && isEnabled('dp_used_compound_v1') ? trainedHinges(e.name, used, excluded) : [];
     for (const t of [...usedVariantTwins(e.name), ...hinges]) {
       const n = used.get(t) ?? 0;
-      if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t))) { best = t; bestN = n; }
+      if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t)) && !(allowed && !allowed(t))) { best = t; bestN = n; }
     }
     if (!best) return e;
     names.add(best);

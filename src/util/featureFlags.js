@@ -658,6 +658,12 @@ export const FLAGS = Object.freeze({
   //   clear on one device came back from the other. Last-write-wins (mirror _lww_<node>),
   //   union on the first adopt. firebase.js LWW_MAP_KEYS.
   sync_lww_maps_v1: { rollout: 1, default: true },
+  // sync_pain_cdl_v1 (2026-12-21, probe midweek1221) — pain-cdl (the PainButton log the
+  //   exclusions, recovery and the injured day cap read) was device-local: a pain told on
+  //   the phone excluded lifts there but not on the PC, and a "Nu ma mai doare" clear on
+  //   one device never reached the other. Joins the flat sync as an append-only array
+  //   (union by ts, like its dp-exercise-pain / dp-pain-memory siblings already synced).
+  sync_pain_cdl_v1: { rollout: 1, default: true },
   // sync_onboarding_fields_v1 (audit 2026-12-21) — the profile synced as one block (newest
   //   completedAt wins): goal changed on one device and weight on the other, offline, lost the
   //   goal. Now field by field where the edits were stamped (onboardingStore fieldTs).
@@ -755,6 +761,13 @@ export const FLAGS = Object.freeze({
   //   group under MEV. The capped days are now picked AMONG his calendar days, spread widest
   //   (injuredCapOwnDays.js). Pinned OFF in fp + sims.
   dp_injured_cap_own_days_v1: { rollout: 1, default: true },
+  // dp_injured_cap_severe_only_v1 (2026-12-21, probe midweek1221) — the injured 3-day cap
+  //   fired on ANY pain-cdl report for 42 days: one mild shoulder report took a 4-day
+  //   lifter to 3 Full-body days (Friday gone, glutes 0, calves 0, hams 3) and "Nu ma mai
+  //   doare" did not lift it. Local / mild pain is handled per exercise (exclusions, demote,
+  //   pin); only a severe (3), uncleared report caps the week (injuredDayCap.js). Pinned OFF
+  //   in fp + sims.
+  dp_injured_cap_severe_only_v1: { rollout: 1, default: true },
 
   // dp_fullbody_rotation_v1 (2026-12-21, probe firstweek1221) — a full-body day has 8
   // slots for 9 MEV groups and the same group lost its slot every day (lumbar user on 3
@@ -870,6 +883,12 @@ export const FLAGS = Object.freeze({
   // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
   dp_readiness_food_v1: { rollout: 1, default: true },
   dp_used_compound_v1: { rollout: 1, default: true },
+  // dp_used_variant_equipment_v1 (2026-12-21, probe midweek1221) — the used-variant rename
+  //   swapped in the hinge he trains most without the equipment check: a dumbbell-only profile
+  //   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40. Twins and
+  //   hinges now pass the composer's own equipment gate (sessionBuilder equipmentAllowsLift,
+  //   availableEquipment.js). Pinned OFF in fp + sims.
+  dp_used_variant_equipment_v1: { rollout: 1, default: true },
   // Same day: leg extension and leg curl get a stack each (photo of his machine); strength
   // ceilings use the logged body weight, not the sample user's 111.4 kg. Pinned OFF too.
   dp_leg_stations_v1: { rollout: 1, default: true },

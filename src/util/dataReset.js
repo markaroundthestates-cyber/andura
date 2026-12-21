@@ -56,7 +56,6 @@ export { DATA_OWNER_UID_KEY, ownedByAnother } from './dataOwner.js';
 // SYNC_KEYS) — same category as the entries above.
 const EXTRA_DATA_KEYS = Object.freeze([
   UNSENT_KEY,
-  'pain-cdl',
   'andura-debug-log',
   'andura-debug',
   'andura-behavior-collect',
