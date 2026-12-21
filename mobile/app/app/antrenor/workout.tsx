@@ -79,8 +79,9 @@ import { PressScale } from '../../../components/Press';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { getExerciseCueKey } from '../../../../src/react/lib/exerciseCues';
 import { Kicker } from '../../../components/pulse/Kicker';
-import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
+import { DisplayTitle, SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../../../components/signature';
+import { WorkoutCard } from '../../../components/Workout/SignatureSurface';
 import { useCountUp } from '../../../lib/useCountUp';
 import { DP } from '../../../../src/engine/dp.js';
 import { platesPerSide } from '../../../../src/engine/plateMath.js';
@@ -122,6 +123,10 @@ type SetRating = ExerciseHistoryEntry['rating'];
 
 function WorkoutScreen(): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  // Signature: the 36 dp round buttons and the chips reach a 48 dp target.
+  const sigSlop = signed ? (SIGNATURE_METRICS.minTouch - 36) / 2 : undefined;
   const exIdx = useWorkoutStore((s) => s.exIdx);
   const phase = useWorkoutStore((s) => s.phase);
   const history = useWorkoutStore((s) => s.history);
@@ -1507,18 +1512,24 @@ function WorkoutScreen(): React.JSX.Element {
             {/* Exercise Hero + SET X/Y accent pill (1:1 PWA Coach Rail). */}
             <View testID="wv2-exname" style={{ marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                <Text
-                  className="font-display"
-                  style={{
-                    flex: 1,
-                    fontSize: 27,
-                    lineHeight: 31,
-                    fontFamily: 'SpaceGrotesk-Bold',
-                    color: colors.ink,
-                  }}
-                >
-                  {currentExercise.name}
-                </Text>
+                {signed ? (
+                  <DisplayTitle size="name" accessibilityRole="text" style={{ flex: 1 }}>
+                    {currentExercise.name}
+                  </DisplayTitle>
+                ) : (
+                  <Text
+                    className="font-display"
+                    style={{
+                      flex: 1,
+                      fontSize: 27,
+                      lineHeight: 31,
+                      fontFamily: 'SpaceGrotesk-Bold',
+                      color: colors.ink,
+                    }}
+                  >
+                    {currentExercise.name}
+                  </Text>
+                )}
                 {/* The demo is one tap away beside the name: the screen must fit without a scroll. */}
                 <PressScale
                   testID="workout-demo-toggle"
@@ -1526,6 +1537,7 @@ function WorkoutScreen(): React.JSX.Element {
                   accessibilityLabel={t('workout.demo.tapToWatch')}
                   accessibilityState={{ expanded: demoOpen }}
                   onPress={() => setDemoOpen((v) => !v)}
+                  hitSlop={sigSlop}
                   style={{
                     marginTop: 2,
                     width: 36,
@@ -1545,6 +1557,7 @@ function WorkoutScreen(): React.JSX.Element {
                   accessibilityRole="button"
                   accessibilityLabel={t('workout.whyAriaLabel')}
                   onPress={handleOpenWhy}
+                  hitSlop={sigSlop}
                   style={{
                     marginTop: 2,
                     width: 36,
@@ -1561,7 +1574,7 @@ function WorkoutScreen(): React.JSX.Element {
                 </PressScale>
               </View>
               {currentExercise.sub ? (
-                <Text testID="wv2-ex-sub" style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>
+                <Text testID="wv2-ex-sub" style={{ fontSize: signed ? SIGNATURE_METRICS.body : 14, color: colors.ink2, marginTop: signed ? 8 : 4 }}>
                   {currentExercise.sub}
                 </Text>
               ) : null}
@@ -1569,8 +1582,8 @@ function WorkoutScreen(): React.JSX.Element {
             </SkinStrip>
 
             {demoOpen && (
-              <PulseCard style={{ marginBottom: 12, paddingTop: 12 }}>
-                <View testID="workout-demo-panel" style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+              <WorkoutCard style={{ marginBottom: 12, paddingTop: 12 }} outerStyle={{ marginBottom: 12 }} padding={0}>
+                <View testID="workout-demo-panel" style={{ paddingHorizontal: 12, paddingBottom: 12, paddingTop: signed ? 12 : 0 }}>
                   <ExerciseMedia
                     engineName={currentExercise.engineName ?? currentExercise.name}
                     variant="card"
@@ -1585,7 +1598,7 @@ function WorkoutScreen(): React.JSX.Element {
                     </Text>
                   ) : null}
                 </View>
-              </PulseCard>
+              </WorkoutCard>
             )}
 
             <ExerciseActionsRow
@@ -1603,11 +1616,16 @@ function WorkoutScreen(): React.JSX.Element {
                 onPress={handleBackToOriginal}
                 style={{ marginBottom: 14, opacity: setLogged || editing ? 0.5 : 1 }}
               >
-                <PulseCard tight style={{ paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center' }}>
+                <WorkoutCard
+                  tight
+                  style={{ paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center' }}
+                  padding={0}
+                  innerStyle={{ paddingHorizontal: 12, minHeight: SIGNATURE_METRICS.minTouch, alignItems: 'center', justifyContent: 'center' }}
+                >
                   <Text style={{ fontSize: 13.5, color: colors.ink2 }}>
                     {t('workout.swap.backToOriginal', { name: backToOriginal.name })}
                   </Text>
-                </PulseCard>
+                </WorkoutCard>
               </PressScale>
             )}
 
@@ -1624,16 +1642,22 @@ function WorkoutScreen(): React.JSX.Element {
                       accessibilityRole="button"
                       disabled={setLogged || editing}
                       onPress={() => handleDoDeferredNow(slot.slotIdx, slot.name)}
+                      hitSlop={sigSlop}
                       style={{ opacity: setLogged || editing ? 0.5 : 1 }}
                     >
-                      <PulseCard tight style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}>
+                      <WorkoutCard
+                        tight
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}
+                        padding={0}
+                        innerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9 }}
+                      >
                         <Text numberOfLines={1} style={{ maxWidth: 160, fontSize: 12, fontWeight: '600', color: colors.ink }}>
                           {slot.name}
                         </Text>
                         <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
                           {t('workout.swap.deferredNow')}
                         </Text>
-                      </PulseCard>
+                      </WorkoutCard>
                     </PressScale>
                   ))}
                 </View>
@@ -1653,27 +1677,39 @@ function WorkoutScreen(): React.JSX.Element {
                       accessibilityRole="button"
                       disabled={setLogged || editing}
                       onPress={() => handleRestoreExercise(slot.slotIdx, slot.name)}
+                      hitSlop={sigSlop}
                       style={{ opacity: setLogged || editing ? 0.5 : 1 }}
                     >
-                      <PulseCard tight style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}>
+                      <WorkoutCard
+                        tight
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7 }}
+                        padding={0}
+                        innerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9 }}
+                      >
                         <Text numberOfLines={1} style={{ maxWidth: 160, fontSize: 12, fontWeight: '600', color: colors.ink }}>
                           {slot.name}
                         </Text>
                         <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
                           {t('workout.swap.skippedRestore')}
                         </Text>
-                      </PulseCard>
+                      </WorkoutCard>
                     </PressScale>
                   ))}
                 </View>
               </View>
             )}
 
-            {isLastSetOfExercise && !isLastExercise && nextExercise && (
+            {isLastSetOfExercise && !isLastExercise && nextExercise && (signed ? (
+              <WorkoutCard outerStyle={{ marginBottom: 12 }} padding={14}>
+                <Text testID="workout-up-next" style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: SIGNATURE_METRICS.body, color: sig.text }}>
+                  {t('workout.upNext', { name: nextExercise.name })}
+                </Text>
+              </WorkoutCard>
+            ) : (
               <Text testID="workout-up-next" style={{ fontSize: 12, fontWeight: '600', color: colors.aquaInk, marginBottom: 8 }}>
                 {t('workout.upNext', { name: nextExercise.name })}
               </Text>
-            )}
+            ))}
 
             {adjustNotice !== null && <CoachNote testID="insession-adjust-notice" message={adjustNotice} />}
 
@@ -1697,7 +1733,14 @@ function WorkoutScreen(): React.JSX.Element {
             />
 
             {editingSet !== null && (
-              <PulseCard tight testID="edit-logged-set" style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <WorkoutCard
+                tight
+                testID="edit-logged-set"
+                style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+                outerStyle={{ marginBottom: 14 }}
+                padding={12}
+                innerStyle={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+              >
                 <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                   {t('workout.editSet.title', { n: editingSet + 1 })}
                 </Text>
@@ -1745,6 +1788,7 @@ function WorkoutScreen(): React.JSX.Element {
                   testID="edit-logged-set-save"
                   accessibilityRole="button"
                   onPress={saveEditLoggedSet}
+                  hitSlop={sigSlop}
                   style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
@@ -1755,11 +1799,12 @@ function WorkoutScreen(): React.JSX.Element {
                   testID="edit-logged-set-cancel"
                   accessibilityRole="button"
                   onPress={() => setEditingSet(null)}
+                  hitSlop={sigSlop}
                   style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
                 >
                   <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
                 </PressScale>
-              </PulseCard>
+              </WorkoutCard>
             )}
 
             {/* Outlier-quarantined sets of this lift + one-tap "it was real". */}

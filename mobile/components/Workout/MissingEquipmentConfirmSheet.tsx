@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { PackageX } from 'lucide-react-native';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 interface MissingEquipmentConfirmSheetProps {
@@ -48,6 +49,7 @@ export function MissingEquipmentConfirmSheet({
   variant = 'missing',
 }: MissingEquipmentConfirmSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
+  const shapes = useSignatureShapes();
   if (!open) return null;
   const k = VARIANT_KEYS[variant];
 
@@ -69,6 +71,7 @@ export function MissingEquipmentConfirmSheet({
               borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderColor: colors.line,
+              ...shapes.sheet,
               paddingTop: 18,
               paddingHorizontal: 24,
               paddingBottom: 28,
@@ -93,6 +96,7 @@ export function MissingEquipmentConfirmSheet({
                 backgroundColor: colors.brick,
                 alignItems: 'center',
                 marginBottom: 10,
+                ...shapes.button,
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
@@ -103,7 +107,7 @@ export function MissingEquipmentConfirmSheet({
               testID={k.testCancel}
               accessibilityRole="button"
               onPress={onCancel}
-              style={{ paddingVertical: 10, alignItems: 'center' }}
+              style={{ paddingVertical: 10, alignItems: 'center', ...shapes.button }}
             >
               <Text style={{ fontSize: 14, color: colors.ink2 }}>{t(k.cancelCta)}</Text>
             </PressScale>

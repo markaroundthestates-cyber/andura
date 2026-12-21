@@ -6,6 +6,7 @@ import { Users, Hand, PackageX } from 'lucide-react-native';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { SIGNATURE_METRICS, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 interface ExerciseActionsRowProps {
@@ -25,6 +26,15 @@ interface ActionProps {
 
 function Action({ icon, label, onPress, testID, disabled }: ActionProps): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const content = (
+    <>
+      {icon}
+      <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '600', color: colors.ink2, flexShrink: 1 }}>
+        {label}
+      </Text>
+    </>
+  );
   return (
     <PressScale
       testID={testID}
@@ -33,23 +43,40 @@ function Action({ icon, label, onPress, testID, disabled }: ActionProps): React.
       onPress={onPress}
       style={{ flex: 1, opacity: disabled ? 0.5 : 1 }}
     >
-      <PulseCard
-        tight
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 5,
-          paddingVertical: 10,
-          paddingHorizontal: 6,
-          minHeight: 42,
-        }}
-      >
-        {icon}
-        <Text numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '600', color: colors.ink2, flexShrink: 1 }}>
-          {label}
-        </Text>
-      </PulseCard>
+      {sig.shape !== 'plain' ? (
+        // Signature: a quiet secondary in the accent hairline, a full 48 dp target.
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            paddingHorizontal: 6,
+            minHeight: SIGNATURE_METRICS.minTouch,
+            borderRadius: sig.shape === 'cut' ? 2 : Math.min(sig.radius, 14),
+            borderWidth: 1,
+            borderColor: sig.edge,
+            backgroundColor: sig.surface,
+          }}
+        >
+          {content}
+        </View>
+      ) : (
+        <PulseCard
+          tight
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 5,
+            paddingVertical: 10,
+            paddingHorizontal: 6,
+            minHeight: 42,
+          }}
+        >
+          {content}
+        </PulseCard>
+      )}
     </PressScale>
   );
 }

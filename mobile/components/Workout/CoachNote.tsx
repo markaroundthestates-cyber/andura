@@ -8,6 +8,7 @@ import { View, Text } from 'react-native';
 import { Brain } from 'lucide-react-native';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { useSignature } from '../signature';
 
 interface CoachNoteProps {
   testID: string;
@@ -16,6 +17,7 @@ interface CoachNoteProps {
 
 export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
   return (
     <View
       testID={testID}
@@ -26,7 +28,7 @@ export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Elemen
         gap: 10,
         padding: 12,
         marginBottom: 12,
-        borderRadius: 16,
+        borderRadius: sig.shape === 'plain' ? 16 : Math.max(sig.radius, 2),
         backgroundColor: colors.surface.base,
         borderWidth: 1,
         borderColor: withAlpha(colors.accent.volt, 0.32),

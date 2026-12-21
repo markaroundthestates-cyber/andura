@@ -8,6 +8,7 @@
 import { View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';
+import { SIGNATURE_FONTS, SIGNATURE_METRICS, displayTitleStyle, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 interface TransitionScreenProps {
@@ -17,6 +18,8 @@ interface TransitionScreenProps {
 
 export function TransitionScreen({ nextExerciseName, coachLine }: TransitionScreenProps): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   return (
     <View
       testID="transition-screen"
@@ -35,13 +38,20 @@ export function TransitionScreen({ nextExerciseName, coachLine }: TransitionScre
         padding: 24,
       }}
     >
-      <Animated.Text entering={FadeInUp.duration(300)} style={{ fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 8 }}>
+      <Animated.Text
+        entering={FadeInUp.duration(300)}
+        style={
+          signed
+            ? { fontFamily: SIGNATURE_FONTS.label, fontSize: SIGNATURE_METRICS.label + 1, letterSpacing: 1.8, textTransform: 'uppercase', color: sig.accent, marginBottom: 10 }
+            : { fontSize: 24, fontWeight: '600', color: colors.ink, marginBottom: 8 }
+        }
+      >
         {t('workout.transition.next')}
       </Animated.Text>
       <Animated.Text
         entering={FadeInUp.duration(300).delay(120)}
         testID="transition-next-name"
-        style={{ fontSize: 16, color: colors.ink2 }}
+        style={signed ? [displayTitleStyle('name', sig.title, sig.text), { textAlign: 'center' }] : { fontSize: 16, color: colors.ink2 }}
       >
         {nextExerciseName ?? '—'}
       </Animated.Text>
