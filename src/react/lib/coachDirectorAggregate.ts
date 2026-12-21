@@ -31,6 +31,7 @@ import {
   getCoachRestReason,
 } from './engineWrappers';
 import { getPRHistoryAll } from './prHistoryAggregate';
+import { proactiveContext } from './proactiveContext';
 import type { PRRecord } from './prHistoryAggregate';
 import { DB } from '../../db.js';
 
@@ -79,7 +80,7 @@ export async function getCoachToday(
       .slice()
       .sort((a, b) => b.sessionTs - a.sessionTs)
       .slice(0, PR_WALL_RECENT_LIMIT);
-    const alerts = getProactiveAlerts({});
+    const alerts = getProactiveAlerts(proactiveContext(), { home: true });
     const restReason = isRestDay ? getCoachRestReason() : null;
     return { patternsBanner, prWallRecent, alerts, restReason };
   });

@@ -1355,14 +1355,14 @@
   },
   "proactive": {
     "bulkLosing": "You're on a bulk, but your weight has been going down for {weeks} weeks. Are you eating enough?",
-    "proteinDeficit": "Average protein over the last {days} days: {avg}g. Target: {target}g. Increase your intake.",
-    "sleepDebt": "Readiness below {threshold} for {days} days in a row. Prioritize sleep.",
+    "proteinDeficit": "Average protein over the last {days} days: {avg} g. Your target: {target} g.",
+    "sleepDebt": "Low energy at your last {days} check-ins. Sleep and food matter as much as training.",
     "prOpportunity": "Readiness at {score} — a good day for a PR. You haven't set a PR in 14 days.",
-    "undertrainedGroups": "Muscle groups untrained 5+ days: {groups}.",
+    "undertrainedGroups": "Not trained for more than {days} days: {groups}.",
     "trainingStreak": "{streak} days of training in a row! Keep the rhythm going.",
     "kcalTooLow": "Average kcal over the last {days} days: {avg}. Below {target} kcal — risk of muscle loss.",
     "pastPeakHours": "You've passed your peak hours ({start}:00-{end}:00). Train anyway — every session counts.",
-    "weightIncreasingInCut": "Weight went up by {delta}kg during a CUT. Check your calories.",
+    "weightIncreasingInCut": "You are cutting, but the scale has been going up for {weeks} weeks. Check what you eat.",
     "inactivity": "You haven't trained for {days} days. Start back with an easy session.",
     "lowHydration": "Hydration today: {ml}ml. Target: {target}ml. Drink water before training."
   },
