@@ -76,7 +76,9 @@ function formatKg(kg: number): string {
 export default function IstoricDetail() {
   const { colors } = useTheme();
   const skinned = useSignature().shape !== 'plain';
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const { sessionId, from } = useLocalSearchParams<{ sessionId: string; from?: string }>();
+  // Opened from Coach's "View summary": back returns to Coach, not to History.
+  const backTo = from === 'antrenor' ? '/app/antrenor' : '/app/istoric';
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
   const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
@@ -118,12 +120,12 @@ export default function IstoricDetail() {
   }
 
   function handleBack(): void {
-    router.replace('/app/istoric');
+    router.replace(backTo);
   }
 
   function handleDelete(): void {
     if (session) deleteSession(session.ts);
-    router.replace('/app/istoric');
+    router.replace(backTo);
   }
 
   if (!session) {

@@ -158,7 +158,7 @@ describe('Signature Coach hero', () => {
     jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
     render(<Antrenor />);
     fireEvent.press(await screen.findByTestId('focus-summary'));
-    expect(pushMock).toHaveBeenCalledWith(`/app/istoric/${ts}`);
+    expect(pushMock).toHaveBeenCalledWith(`/app/istoric/${ts}?from=antrenor`);
     expect(screen.queryByTestId('coach-today-duration')).toBeNull();
     fireEvent.press(screen.getByTestId('coach-session-logged'));
     expect(screen.getByTestId('coach-session-delete')).toBeTruthy();

@@ -17,6 +17,8 @@
 
 import { useState } from 'react';
 import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
+import { sessionShortTitle } from '../../lib/sessionShortTitle';
+import { useSignature } from '../signature';
 import { Card } from '../cont/fields';
 import { FlatList, View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
@@ -73,6 +75,7 @@ function SessionCard({
   onSelect: (ts: number) => void;
 }) {
   const { colors } = useTheme();
+  const signed = useSignature().shape !== 'plain';
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
   const chip = rating ? ratingChip(rating, colors) : null;
   const hasPR = sessionHasPR(session);
@@ -103,7 +106,7 @@ function SessionCard({
                   className="font-display"
                   style={{ fontSize: 15.5, fontWeight: '600', color: colors.ink, flexShrink: 1 }}
                 >
-                  {sessionDisplayTitle(session)}
+                  {signed ? sessionShortTitle(session) : sessionDisplayTitle(session)}
                 </Text>
                 {hasPR && (
                   <View
