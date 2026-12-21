@@ -30,9 +30,9 @@ import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { haptic } from '../../lib/motion';
 import { PressScale } from '../Press';
 import { Ripple } from '../Ripple';
-import { Kicker } from '../pulse/Kicker';
-import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
+import { SignatureButton } from '../signature';
+import { CoachKicker, CoachSurface, useSignatureOn } from './CoachSurface';
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
@@ -42,6 +42,23 @@ import { t } from '../../../src/i18n/index.js';
 interface Props {
   onStart: () => void;
   workout?: PlannedWorkoutOutput | null;
+  /** Signature: the day title is the Coach hero's, not repeated in the card. */
+  titleInHero?: boolean;
+}
+
+/** Title of today's session: the engine's, or the session type's, or the generic one. */
+export function coachTodayTitle(workout: PlannedWorkoutOutput | null | undefined): string {
+  const rawWorkoutTitle = workout?.workoutTitle;
+  const isEngineFallback =
+    rawWorkoutTitle === ENGINE_WORKOUT_TITLE_FALLBACK ||
+    rawWorkoutTitle === 'Antrenament azi' ||
+    rawWorkoutTitle === t('coachToday.engineFallbackTitle');
+  const sessionType = workout?.sessionType;
+  return rawWorkoutTitle && !isEngineFallback
+    ? rawWorkoutTitle
+    : sessionType
+      ? engineWrappers.resolveSessionTitle?.(sessionType) ?? t('coachToday.fallbackTitle')
+      : t('coachToday.fallbackTitle');
 }
 
 function formatDaysSince(hours: number, days: number): string {
@@ -51,21 +68,12 @@ function formatDaysSince(hours: number, days: number): string {
   return t('coachToday.daysSince.lastWeek');
 }
 
-export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
+export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props): React.JSX.Element {
   const { colors } = useTheme();
+  const signature = useSignatureOn();
   const startCtaAnchor = useTutorialAnchor('coach-today-start-cta');
-  const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
-  const rawWorkoutTitle = workout?.workoutTitle;
-  const isEngineFallback =
-    rawWorkoutTitle === ENGINE_WORKOUT_TITLE_FALLBACK ||
-    rawWorkoutTitle === 'Antrenament azi' ||
-    rawWorkoutTitle === engineFallbackSentinel;
   const sessionType = workout?.sessionType;
-  const title = rawWorkoutTitle && !isEngineFallback
-    ? rawWorkoutTitle
-    : sessionType
-      ? engineWrappers.resolveSessionTitle?.(sessionType) ?? t('coachToday.fallbackTitle')
-      : t('coachToday.fallbackTitle');
+  const title = coachTodayTitle(workout);
   const duration = workout?.estimatedDuration ?? 48;
   const exerciseCount = workout?.exerciseCount ?? 5;
   const intensityMod = workout?.intensityMod ?? 'normal';
@@ -235,15 +243,19 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
   );
 
   return (
-    <PulseCard
+    <CoachSurface
       glow="volt"
-      style={{ padding: 18, marginBottom: 10 }}
+      seal
+      style={{ marginBottom: 10 }}
+      inner={{ padding: 18 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >
-      <Kicker color={colors.olive}>{t('coachToday.kicker')}</Kicker>
-      <Text className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
-        {title}
-      </Text>
+      <CoachKicker color={colors.olive}>{t('coachToday.kicker')}</CoachKicker>
+      {!(signature && titleInHero) && (
+        <Text testID="coach-today-title" className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
+          {title}
+        </Text>
+      )}
       <Text
         testID="coach-today-quote"
         className="font-serif"
@@ -306,7 +318,8 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
         <View testID="coach-today-trace" style={{ marginTop: 14 }}>
           <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}
             accessibilityLabel={t('coachToday.decisionTrace.ariaLabel')}
-            onPress={() => setTraceOpen((open) => !open)}>
+            onPress={() => setTraceOpen((open) => !open)}
+            style={signature ? { minHeight: 48, justifyContent: 'center' } : undefined}>
             <Text style={{ fontFamily: 'Manrope-Medium', fontSize: 12, color: colors.ink3 }}>
               {t('coachToday.decisionTrace.toggle')}
             </Text>
@@ -398,24 +411,39 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       ) : (
         <>
           <View ref={startCtaAnchor} collapsable={false} style={{ marginTop: 16 }}>
-            <PulseButton
-              testID="coach-today-start-cta"
-              label={t('coachToday.startCta')}
-              trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
-              onPress={() => {
-                haptic(12);
-                onStart();
-              }}
-              style={{ borderRadius: 999 }}
-            />
+            {signature ? (
+              <SignatureButton
+                testID="coach-today-start-cta"
+                label={t('coachToday.startCta')}
+                onPress={() => {
+                  haptic(12);
+                  onStart();
+                }}
+              />
+            ) : (
+              <PulseButton
+                testID="coach-today-start-cta"
+                label={t('coachToday.startCta')}
+                trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
+                onPress={() => {
+                  haptic(12);
+                  onStart();
+                }}
+                style={{ borderRadius: 999 }}
+              />
+            )}
           </View>
-          <PressScale testID="coach-today-override" onPress={handleOverride} style={{ marginTop: 10, alignItems: 'center' }}>
+          <PressScale
+            testID="coach-today-override"
+            onPress={handleOverride}
+            style={signature ? { marginTop: 4, minHeight: 48, alignItems: 'center', justifyContent: 'center' } : { marginTop: 10, alignItems: 'center' }}
+          >
             <Text style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink3, textDecorationLine: 'underline' }}>
               {t('coachToday.overrideCta')}
             </Text>
           </PressScale>
         </>
       )}
-    </PulseCard>
+    </CoachSurface>
   );
 }

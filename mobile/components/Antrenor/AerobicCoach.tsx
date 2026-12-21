@@ -15,11 +15,10 @@
 import { useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { HeartPulse, Plus, Check, Activity, Trash2 } from 'lucide-react-native';
-import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { Pill } from '../pulse/Pill';
 import { PulseMark } from '../pulse/PulseMark';
-import { PulseCard } from '../pulse/PulseCard';
+import { CoachKicker, CoachSurface } from './CoachSurface';
 import { TDEEStrip } from '../Progres/TDEEStrip';
 import {
   useAerobicStore,
@@ -149,7 +148,7 @@ export function AerobicCoach(): React.JSX.Element {
     >
       {/* Header — kicker + display title + animated mark. */}
       <View style={{ marginBottom: 16 }}>
-        <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.kicker')}</Kicker>
+        <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.kicker')}</CoachKicker>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
           <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: colors.ink }}>
             {t('tabs.antrenor.title')}
@@ -162,9 +161,10 @@ export function AerobicCoach(): React.JSX.Element {
       </View>
 
       {/* Classes this week. */}
-      <PulseCard
+      <CoachSurface
         testID="aerobic-week-count"
-        style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
+        style={{ marginBottom: 16 }}
+        inner={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
       >
         <View
           style={{
@@ -179,12 +179,12 @@ export function AerobicCoach(): React.JSX.Element {
           <Activity size={28} color={colors.accent.aquaDeep} />
         </View>
         <View style={{ flex: 1 }}>
-          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
+          <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</CoachKicker>
           <Text testID="aerobic-week-val" style={{ fontSize: 30, fontWeight: '700', color: colors.ink, marginTop: 4 }}>
             {weekText}
           </Text>
         </View>
-      </PulseCard>
+      </CoachSurface>
 
       {/* Log a class CTA + inline logger. */}
       {loggerOpen ? (
@@ -219,10 +219,10 @@ export function AerobicCoach(): React.JSX.Element {
       <TodayClassList dateISO={selectedDate} />
 
       {/* Simplified SUBJECTIVE readiness — pure self-report, NO engine. */}
-      <PulseCard tight testID="aerobic-readiness" style={{ padding: 16, marginBottom: 16 }}>
+      <CoachSurface tight testID="aerobic-readiness" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
           <HeartPulse size={16} color={colors.accent.aquaDeep} />
-          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.readinessKicker')}</Kicker>
+          <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.readinessKicker')}</CoachKicker>
         </View>
         <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 12 }}>
           {t('antrenor.aerobic.readinessQuestion')}
@@ -257,7 +257,7 @@ export function AerobicCoach(): React.JSX.Element {
             {t('antrenor.aerobic.readinessTiredNote')}
           </Text>
         )}
-      </PulseCard>
+      </CoachSurface>
 
       {/* Nutrition summary — shared Target-Today panel (W4 replaces the stub). */}
       <TDEEStrip />
@@ -279,10 +279,10 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
   if (today.length === 0) return null;
 
   return (
-    <PulseCard tight testID="aerobic-today-list" style={{ padding: 16, marginBottom: 16 }}>
+    <CoachSurface tight testID="aerobic-today-list" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Activity size={16} color={colors.accent.aquaDeep} />
-        <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.todayKicker')}</Kicker>
+        <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.todayKicker')}</CoachKicker>
       </View>
       <View style={{ gap: 8 }}>
         {today.map((s) => (
@@ -351,7 +351,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
           </View>
         ))}
       </View>
-    </PulseCard>
+    </CoachSurface>
   );
 }
 
@@ -402,8 +402,8 @@ export function ClassLogger({
   }
 
   return (
-    <PulseCard tight testID="aerobic-logger" style={{ padding: 16, marginBottom: 16 }}>
-      <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</Kicker>
+    <CoachSurface tight testID="aerobic-logger" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
+      <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</CoachKicker>
 
       {onDateChange && (
         <ClassDatePicker
@@ -549,6 +549,6 @@ export function ClassLogger({
           </Text>
         </PressScale>
       </View>
-    </PulseCard>
+    </CoachSurface>
   );
 }

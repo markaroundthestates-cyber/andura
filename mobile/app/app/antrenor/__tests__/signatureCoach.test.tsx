@@ -1,0 +1,231 @@
+// Signature Coach tab: with a Signature pack the hero carries the day title and the 96 dp
+// readiness ring over the REAL score (no score: dash + Energy Check still reachable), the
+// cards / calendar / nav take the Signature look and every control keeps its testID and
+// destination. The standard theme keeps the Pulse layout.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  usePathname: () => '/app/antrenor',
+  useLocalSearchParams: () => ({}),
+  Redirect: () => null,
+  useFocusEffect: (cb: () => void) => {
+    const { useEffect } = require('react');
+    useEffect(() => {
+      cb();
+    }, []);
+  },
+}));
+
+// Invented pack with a Signature, ring art and an emblem.
+jest.mock('../../../../lib/skins/packs', () => {
+  const img = { src: 7, x: 0, y: 0, width: 100, height: 100 };
+  const palette = {
+    background: '#05070c', surface: '#101622', surface2: '#243046', text: '#ffffff', textMuted: '#8a90a0',
+    line: '#50607a', accent: '#3355ff', accentText: '#ffffff', success: '#22aa55', warning: '#cc8800', danger: '#aa2233',
+  };
+  return {
+    PACKS: {
+      sig: {
+        id: 'sig', name: 'sig', palette, images: { face: img }, decor: [],
+        layers: { home: ['face'], rest: ['face'], win: ['face'], pr: ['face'], avatar: ['face'], emblem: ['face'] },
+        pr: { title: 'X', tracks: [] },
+        signature: {
+          accent: '#ff655e', background: '#13080d', surface: '#391319', onAccent: '#100d12', radius: 4, shape: 'cut', title: 'condensed',
+        },
+        ring: { src: 9, size: 580, center: [290, 290], radius: 194, band: 25, neutral: '#391924', progress: '#ff697d' },
+      },
+    },
+  };
+});
+
+import { router } from 'expo-router';
+import Antrenor from '../index';
+import WorkoutPreview from '../workout-preview';
+import { BottomNav } from '../../../../components/BottomNav';
+import { weekDates } from '../../../../components/Calendar7Day';
+import { useSkinStore } from '../../../../lib/skins/skinStore';
+import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
+import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
+import { useCoachStore } from '../../../../../src/react/stores/coachStore';
+import { useScheduleStore, weekStartIso } from '../../../../../src/react/stores/scheduleStore';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
+import { DB, tod } from '../../../../../src/db.js';
+import { kv } from '../../../../../src/storage/kv';
+import { DEV_FLAGS_KEY } from '../../../../../src/util/featureFlags.js';
+import { t } from '../../../../../src/i18n/index.js';
+
+const coachMod = require('../../../../../src/react/lib/coachDirectorAggregate');
+const pushMock = router.push as jest.Mock;
+const hidden = { includeHiddenElements: true };
+const todayIdx = (new Date().getDay() + 6) % 7;
+
+function coachOut(readinessScore: number | null, over: Record<string, unknown> = {}) {
+  return {
+    readiness: readinessScore === null ? null : { score: readinessScore, key: 'SOLID', label: 'Solid', canPR: false },
+    fatigue: null,
+    plannedWorkout: { workoutTitle: 'Pull', sessionType: 'PULL', exerciseCount: 5, estimatedDuration: 48, intensityMod: 'normal', exercises: [], volumeKg: 0, warmup: null },
+    isRestDay: false,
+    patternsBanner: [],
+    prWallRecent: [],
+    alerts: [],
+    restReason: null,
+    source: 'engine',
+    ...over,
+  };
+}
+
+function setup(skin: boolean, days?: ('training' | 'rest')[]): void {
+  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true }));
+  useSkinStore.setState({ id: skin ? 'sig' : null, mode: 'full' });
+  useWorkoutStore.setState({
+    phase: 'idle', sessionStart: null, pausedSnapshot: null, lastSession: null, exIdx: 0, prHit: false, sessionsHistory: [], sessionTimeBudgetMin: null,
+  });
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'gym' } }));
+  useCoachStore.setState({ schedContext: 'workout', reactivateDismissed: false });
+  useScheduleStore.setState({ days: (days ?? Array(7).fill('training')) as never, editMode: false, weekStartISO: weekStartIso() });
+  DB.set('readiness', {});
+}
+
+beforeEach(() => pushMock.mockClear());
+afterEach(() => {
+  jest.restoreAllMocks();
+  act(() => useSkinStore.setState({ id: null, mode: 'full' }));
+});
+
+describe('Signature Coach hero', () => {
+  it('draws the real score on the ring, the day title once, and keeps the avatar + rerun', async () => {
+    setup(true);
+    DB.set('readiness', { [tod()]: 85 });
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await waitFor(() => expect(screen.getByTestId('readiness-orb-rerun-value', hidden).props.children).toBe('85'));
+    expect(screen.getByTestId('readiness-orb-rerun-arc', hidden)).toBeTruthy();
+    expect(screen.getByTestId('antrenor-day-title').props.children).toBe('Pull');
+    // The card does not repeat the title; its Start / override stay.
+    expect(screen.queryByTestId('coach-today-title')).toBeNull();
+    expect(screen.getByTestId('coach-today-start-cta')).toBeTruthy();
+    expect(screen.getByTestId('coach-today-override')).toBeTruthy();
+    // Energy check done today: no CTA, the ring still re-runs it.
+    expect(screen.queryByTestId('readiness-energy-check-cta')).toBeNull();
+    fireEvent.press(screen.getByTestId('readiness-orb-rerun'));
+    expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
+    fireEvent.press(screen.getByTestId('antrenor-header-avatar'));
+    expect(pushMock).toHaveBeenLastCalledWith('/app/cont');
+    // The Pulse readiness card is not drawn twice.
+    expect(screen.getAllByTestId('readiness-hero')).toHaveLength(1);
+  });
+
+  it('no score: a dash, no arc, and Energy Check stays reachable', async () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(null));
+    render(<Antrenor />);
+    await screen.findByTestId('antrenor-day-title');
+    expect(screen.getByTestId('readiness-orb-rerun-value', hidden).props.children).toBe('—');
+    expect(screen.queryByTestId('readiness-orb-rerun-arc', hidden)).toBeNull();
+    expect(screen.getByTestId('readiness-empty-microcopy')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('readiness-energy-check-cta'));
+    expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
+    // Start goes through the energy check, never straight into a workout.
+    fireEvent.press(screen.getByTestId('coach-today-start-cta'));
+    expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
+  });
+
+  it('no provisional title while the plan loads', () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));
+    render(<Antrenor />);
+    expect(screen.getByTestId('antrenor-signature-hero')).toBeTruthy();
+    expect(screen.queryByTestId('antrenor-day-title')).toBeNull();
+    // The card keeps its own title meanwhile.
+    expect(screen.getByTestId('coach-today-title')).toBeTruthy();
+  });
+
+  it('rest day: the recovery title in the hero, the card keeps its actions', async () => {
+    const days: ('training' | 'rest')[] = Array(7).fill('training');
+    days[todayIdx] = 'rest';
+    setup(true, days);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(70, { isRestDay: true }));
+    render(<Antrenor />);
+    expect(screen.getByTestId('antrenor-day-title').props.children).toBe(t('coachRest.title'));
+    expect(screen.getAllByText(t('coachRest.title'))).toHaveLength(1);
+    fireEvent.press(await screen.findByText(t('coachRest.overrideCta')));
+    expect(useScheduleStore.getState().editMode).toBe(true);
+    act(() => useScheduleStore.setState({ editMode: false }));
+  });
+
+  it('decorations stay out of touches and screen readers', async () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await screen.findByTestId('antrenor-day-title');
+    for (const id of ['antrenor-crest', 'antrenor-signature-crest']) {
+      const el = screen.getByTestId(id, hidden);
+      expect(el.props.pointerEvents).toBe('none');
+      expect(el.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+  });
+});
+
+describe('standard theme keeps the Pulse Coach', () => {
+  it('no Signature hero, the Pulse readiness card and the card title', async () => {
+    setup(false);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await waitFor(() => expect(screen.getByTestId('readiness-orb-score')).toBeTruthy());
+    expect(screen.queryByTestId('antrenor-signature-hero')).toBeNull();
+    expect(screen.queryByTestId('antrenor-day-title')).toBeNull();
+    expect(screen.getByTestId('coach-today-title')).toBeTruthy();
+    expect(screen.queryByTestId('calendar-date-0')).toBeNull();
+  });
+});
+
+describe('Signature week calendar', () => {
+  it('dates of the week from its Monday', () => {
+    expect(weekDates('2026-12-28')).toEqual([28, 29, 30, 31, 1, 2, 3]);
+    expect(weekDates('bad')).toEqual([null, null, null, null, null, null, null]);
+  });
+
+  it('edit, toggle a day, save: the same store actions', async () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await screen.findByTestId('antrenor-day-title');
+    expect(screen.getByTestId('calendar-date-0')).toBeTruthy();
+    const toggle = screen.getByTestId('calendar-edit-toggle');
+    expect(toggle.props.style).toEqual(expect.objectContaining({ width: 48, height: 48 }));
+    fireEvent.press(toggle);
+    expect(useScheduleStore.getState().editMode).toBe(true);
+    fireEvent.press(screen.getByTestId('calendar-day-0'));
+    expect(useScheduleStore.getState().days[0]).toBe('rest');
+    fireEvent.press(screen.getByTestId('calendar-save'));
+    expect(useScheduleStore.getState().editMode).toBe(false);
+  });
+});
+
+describe('Signature bottom nav', () => {
+  it('keeps the four tabs and their destinations', () => {
+    setup(true);
+    render(<BottomNav />);
+    for (const id of ['antrenor', 'progres', 'istoric', 'cont']) expect(screen.getByTestId(`bottom-nav-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('bottom-nav-antrenor').props.accessibilityState).toEqual({ selected: true });
+    fireEvent.press(screen.getByTestId('bottom-nav-progres'));
+    expect(router.navigate).toHaveBeenCalledWith('/app/progres');
+  });
+});
+
+describe('Signature workout preview', () => {
+  it('display title, the plan list and Start through the original handler', async () => {
+    setup(true);
+    jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue({
+      workoutTitle: 'Pull', sessionType: 'PULL', estimatedDuration: 45, exerciseCount: 1, volumeKg: 1800, intensityMod: 'normal',
+      exercises: [{ id: 'ex-1', name: 'Tractiuni', engineName: 'Wide-Grip Lat Pulldown', sets: 3, targetKg: 60, targetReps: 10, restSec: 90 }],
+    } as never);
+    render(<WorkoutPreview />);
+    await screen.findByText(/45 min/);
+    expect(screen.getByTestId('preview-title').props.children).toBe('Pull');
+    expect(screen.getByTestId('preview-exercise-list')).toBeTruthy();
+    expect(screen.getByTestId('preview-start-cta')).toBeTruthy();
+    expect(screen.getByTestId('workout-preview-back')).toBeTruthy();
+  });
+});

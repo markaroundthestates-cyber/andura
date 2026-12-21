@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { ScrollView, View, Text, Pressable, Image } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
@@ -38,7 +38,9 @@ import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCard';
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
-import { CoachTodayCard } from '../../../components/Antrenor/CoachTodayCard';
+import { CoachTodayCard, coachTodayTitle } from '../../../components/Antrenor/CoachTodayCard';
+import { SignatureCoachHero } from '../../../components/Antrenor/SignatureCoachHero';
+import { Decor, SIGNATURE_METRICS, useSignature } from '../../../components/signature';
 import { CoachRestCard } from '../../../components/Antrenor/CoachRestCard';
 import { DeloadWeekNotice } from '../../../components/Antrenor/DeloadWeekNotice';
 import { ReadinessVerdict } from '../../../components/Antrenor/ReadinessVerdict';
@@ -137,6 +139,8 @@ function formatHeaderDate(now: Date): string {
 
 export default function Antrenor(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signature = sig.shape !== 'plain';
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const phase = useWorkoutStore((s) => s.phase);
   const exIdx = useWorkoutStore((s) => s.exIdx);
@@ -260,6 +264,10 @@ export default function Antrenor(): React.JSX.Element {
         ? !coach.isRestDay
         : schedContext === 'workout';
 
+  // Signature hero title: today's session once the plan is in (never a provisional one),
+  // the recovery title on a rest day.
+  const heroTitle = showWorkoutCard ? (coach ? coachTodayTitle(coach.plannedWorkout) : null) : t('coachRest.title');
+
   const handleStart = (): void => {
     goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
   };
@@ -291,8 +299,24 @@ export default function Antrenor(): React.JSX.Element {
       testID="antrenor-home"
       accessibilityLabel={t('antrenor.ariaLabel')}
       style={{ flex: 1, backgroundColor: 'transparent' }}
-      contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
+      contentContainerStyle={{ paddingTop: signature ? 4 : 16, paddingHorizontal: signature ? SIGNATURE_METRICS.gutter : 20, paddingBottom: 24 }}
     >
+      {signature ? (
+        <Animated.View entering={enterHeader}>
+          <SignatureCoachHero
+            dateLabel={formatHeaderDate(new Date())}
+            title={heroTitle}
+            subtitle={t('antrenor.subtitle')}
+            readiness={readiness}
+            energyCheckDoneToday={energyCheckDoneToday}
+            hasTrainedBefore={hasTrainedBefore}
+            energyCtaAnchor={energyCtaAnchor}
+            avatarId={avatarId}
+            profileInitial={profileInitial}
+          />
+        </Animated.View>
+      ) : (
+      <>
       {/* Pulse header — mono date eyebrow, display title + PulseMark, serif subtitle. */}
       <Animated.View entering={enterHeader} style={{ marginBottom: 16 }}>
         <Text
@@ -324,6 +348,8 @@ export default function Antrenor(): React.JSX.Element {
       </Animated.View>
 
       <SkinWindow height={150} />
+      </>
+      )}
 
       {coachError && (
         <View
@@ -358,7 +384,9 @@ export default function Antrenor(): React.JSX.Element {
       <PatternsBanner banners={coach?.patternsBanner ?? []} />
       <AlertsBanner alerts={coach?.alerts ?? []} />
 
-      {/* Pulse readiness HERO — translucent glass card + aqua wash + tappable orb + energy-check CTA. */}
+      {/* Pulse readiness HERO — translucent glass card + aqua wash + tappable orb + energy-check CTA.
+          Signature: the readiness ring lives in the hero above. */}
+      {!signature && (
       <Animated.View entering={enterHero}>
         <PulseCard
           glow="aqua"
@@ -438,13 +466,14 @@ export default function Antrenor(): React.JSX.Element {
           </View>
         </PulseCard>
       </Animated.View>
+      )}
 
       <PRNotificationBanner prHit={prHit} />
 
       <Animated.View entering={enterCoach}>
         {showWorkoutCard ? (
           <>
-            <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} />
+            <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} titleInHero={heroTitle !== null} />
             {coach?.plannedWorkout?.intensityMod === 'minus' && (
               <DeloadWeekNotice workout={coach.plannedWorkout} />
             )}
@@ -454,6 +483,7 @@ export default function Antrenor(): React.JSX.Element {
             onLightSession={handleStart}
             onOverride={handleOverrideToCalendar}
             restReason={coach?.restReason ?? null}
+            titleInHero
           />
         )}
       </Animated.View>
@@ -469,6 +499,15 @@ export default function Antrenor(): React.JSX.Element {
       </Animated.View>
 
       {trainingType === 'both' && <BothModeAerobicCard />}
+
+      {/* Signature: the pack's crest between two hairlines closes the page (ornament only). */}
+      {signature && sig.emblem ? (
+        <Decor testID="antrenor-signature-crest" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8, opacity: 0.8 }}>
+          <View style={{ width: 56, height: 1, backgroundColor: sig.accent, opacity: 0.5 }} />
+          <Image source={sig.emblem} style={{ width: 18, height: 18 }} resizeMode="contain" />
+          <View style={{ width: 56, height: 1, backgroundColor: sig.accent, opacity: 0.5 }} />
+        </Decor>
+      ) : null}
 
       {/* First-session coach-marks (web parity): once for a never-trained user who
           has not seen them; renders in the app-root overlay layer. */}

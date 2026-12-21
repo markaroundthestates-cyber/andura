@@ -6,7 +6,7 @@
 import { View, Text } from 'react-native';
 import { Hand } from 'lucide-react-native';
 import type { LastSessionSummary } from '../../../src/react/stores/workoutStore';
-import { PulseCard } from '../pulse/PulseCard';
+import { CoachSurface } from './CoachSurface';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
@@ -25,8 +25,10 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): Reac
   const { colors } = useTheme();
   const daysAgo = Math.floor((Date.now() - lastSession.ts) / 86400000);
   return (
-    <PulseCard
-      style={{ padding: 16, marginBottom: 16, borderColor: colors.lineStrong }}
+    <CoachSurface
+      style={{ marginBottom: 16 }}
+      inner={{ padding: 16 }}
+      plainStyle={{ borderColor: colors.lineStrong }}
       accessibilityLabel={t('reactivate.title')}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
@@ -70,6 +72,6 @@ export function ReactivateCard({ lastSession, onStart, onDismiss }: Props): Reac
           </Text>
         </PressScale>
       </View>
-    </PulseCard>
+    </CoachSurface>
   );
 }
