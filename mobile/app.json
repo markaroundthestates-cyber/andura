@@ -61,6 +61,7 @@
       "expo-background-fetch",
       "./plugins/withHealthConnectAndroid",
       "./plugins/withReleaseSize",
+      "./plugins/withDarkWindow",
       "react-native-health-connect"
     ],
     "extra": {
