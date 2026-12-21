@@ -794,6 +794,11 @@ export const FLAGS = Object.freeze({
   //   dp/baseLookback.sessionTopSet); the cut calibration cap uses the same set (Reverse Pec
   //   Deck 77x5 greu no longer lifts 50 to 54). Pinned OFF in fp + sims.
   dp_session_top_anchor_v1: { rollout: 1, default: true },
+  // dp_note_matches_kg_v1 (2026-12-21, founder replay replay1221) — the RO note was composed
+  //   before calibration / the PR-floor / the gates moved the kg: RDL 100 under "Ultima data:
+  //   90 kg × 7". A note whose last load is not the final kg is rewritten at the end of
+  //   getSmartRecommendation (dp/ladderReconcile.noteKgStale). Text only. Pinned OFF in fp + sims.
+  dp_note_matches_kg_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).

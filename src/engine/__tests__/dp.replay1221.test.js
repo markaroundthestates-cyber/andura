@@ -5,8 +5,10 @@
 //                          (Leg Curl / Leg Extension at 8-12) → floor 0, protected nothing
 //   dp_session_top_anchor_v1 — the rec anchored on the LAST logged set: a back-off after
 //                          an ego jump (RDL 90x7 after 120x3) or a lighter back-off set
+//   dp_note_matches_kg_v1 — the note was composed before calibration / the PR-floor moved
+//                          the kg (RDL 100 shown under "90 kg × 7")
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { DP } from '../dp.js';
 import { lastSessionTop } from '../dp/followRecent.js';
 
@@ -152,5 +154,52 @@ describe('Anchor — the last session top working set, not the last logged set',
     expect([DP.getState(RDL).lastW, DP.getState(RDL).lastReps]).toEqual([90, 7]);
     seed(shoulder);
     expect(DP.getState(MSP).lastW).toBe(50);
+  });
+});
+
+const SC = 'Seated Calf Raise Machine';
+const calf = [
+  set(SC, 100, 9, P, 10, 23, 0), set(SC, 100, 9, P, 10, 23, 1), set(SC, 100, 9, P, 10, 23, 2),
+  set(SC, 95, 9, P, 11, 8, 0), set(SC, 100, 8, P, 11, 8, 1),
+  set(SC, 90, 10, P, 11, 14, 0), set(SC, 120, 7, P, 11, 14, 1),
+  set(SC, 70, 10, P, 11, 18, 0), set(SC, 90, 9, P, 11, 18, 1),
+  set(SC, 95, 9, P, 11, 25, 0), set(SC, 75, 10, P, 11, 25, 1), set(SC, 100, 8, P, 11, 25, 2),
+  set(SC, 100, 8, P, 12, 4, 0), set(SC, 50, 17, P, 12, 4, 1),
+];
+/** the last "N kg" the note names — the load it tells him to lift */
+const noteKg = (r) => Number([...String(r.progressionNote).matchAll(/([\d.]+) kg/g)].pop()?.[1]);
+
+describe('Note — its numbers match the final kg', () => {
+  it('Seated Calf 12-11: calibration (x0.963) moved 100 to 95 after the note said 100', () => {
+    localStorage.setItem('dp-cal-factors', JSON.stringify({ [SC]: { kgFactor: 0.9626984854317997, n: 13 } }));
+    seed(calf);
+    const r = DP.getSmartRecommendation(SC, 85, null, at(12, 11, 7), 'normala', [], { sex: 'm', energyPhase: 'CUT' });
+    expect(r.kg).toBe(95);
+    expect(noteKg(r)).toBe(95);
+    expect(r.progressionNote).toBe('Ultima data: 100 kg × 8 reps · azi 95 kg × 9.');
+  });
+
+  it('RDL 12-20 (anchor fix off): 100 kg shown with "Ultima data: 90 kg × 7" now names 100', () => {
+    flags({ dp_session_top_anchor_v1: false });
+    seed(rdl);
+    const r = DP.getSmartRecommendation(RDL, 85, null, at(12, 20, 7), 'normala', [], { sex: 'm', energyPhase: 'CUT' });
+    expect(r.kg).toBe(100);
+    expect(noteKg(r)).toBe(100);
+  });
+
+  it('the reason survives the rewrite: whyReason.ts picks its copy from it', () => {
+    seed(legCurl);
+    const spy = vi.spyOn(DP, 'recommend').mockReturnValue({ kg: 91, repsTarget: 10, status: 'MAINTAIN', progressionNote: 'In definire mentinem 82 kg la nivelul tau · nu fortam un PR nou acum.' });
+    const r = smart(LC);
+    spy.mockRestore();
+    expect(noteKg(r)).toBe(r.kg);
+    expect(r.progressionNote).toMatch(/^In definire · Ultima data: 82 kg × 12 reps · azi 91 kg/);
+  });
+
+  it('flag OFF: the stale note stays (documents the bug)', () => {
+    flags({ dp_session_top_anchor_v1: false, dp_note_matches_kg_v1: false });
+    seed(rdl);
+    const r = DP.getSmartRecommendation(RDL, 85, null, at(12, 20, 7), 'normala', [], { sex: 'm', energyPhase: 'CUT' });
+    expect([r.kg, r.progressionNote]).toEqual([100, 'Ultima data: 90 kg × 7 reps · tintim 8 astazi.']);
   });
 });
