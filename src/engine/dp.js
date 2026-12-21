@@ -41,6 +41,7 @@ import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
+import { easyHit, easyHitRun } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -1414,13 +1415,7 @@ export const DP = {
     // but a sustained easy-at-target run proves the rec is below their real working
     // weight and the FIND-YOUR-WEIGHT catch-up (decision #6 part b) should climb in
     // big steps even without a heavier logged load. Resets on a hard / short set.
-    let consecutiveEasyHit = 0;
-    for (const l of logs) {
-      const r = l.rpe || 7;
-      const rp = typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps);
-      if (r < 8.5 && Number.isFinite(rp) && rp >= (rMin ?? 8)) consecutiveEasyHit++;
-      else break;
-    }
+    const consecutiveEasyHit = easyHitRun(logs, rMin ?? 8); // dp/easyRun.js
 
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
@@ -1783,7 +1778,7 @@ export const DP = {
     // active return-deload window (the comeback intentionally starts light).
     const demoW = this._demoWorkingW(ex, rMin);
     const lastNotHard = lastRPE < 8.5;
-    const hitRepsNow = lastReps >= rMin;
+    const hitRepsNow = lastReps >= rMin || (!isInCut && easyHit(lastReps, lastRPE, rMin)); // a cut never climbs on reserve
     const rdActive = this._returnDeload(ex, nowMs) != null;
     // TWO catch-up triggers:
     //   • belowDemo — the rec sits below a HEAVIER load the user already logged at

@@ -1044,6 +1044,11 @@ export const FLAGS = Object.freeze({
   //   lift. Founder replay: 0 of 294 recs change (his demonstrated loads beat the ceiling).
   //   Pinned OFF in fp + sims.
   dp_training_age_all_v1: { rollout: 1, default: true },
+  // dp_easy_hit_reserve_v1 (2026-12-22, probe sim12w) — a pre-fatigued slot is shown fewer reps
+  //   than the lift's range (Triceps Press Machine 10-15 shown as 8), so easy sets done as asked
+  //   never counted as "hit" and the load froze (20 kg for 12 weeks at a capacity of ~74). An
+  //   usor set now counts its reserve (never on a cut). dp/easyRun.js. Pinned OFF in fp + sims.
+  dp_easy_hit_reserve_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep
