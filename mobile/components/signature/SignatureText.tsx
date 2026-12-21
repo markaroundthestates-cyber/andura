@@ -1,7 +1,7 @@
 // Signature type: the small spaced section label and the heavy display title (day name,
 // exercise name, big numbers). Text scales with the system font size; long titles wrap.
 import type { ReactNode } from 'react';
-import { Text, type StyleProp, type TextStyle } from 'react-native';
+import { Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../../lib/skins/signature';
 
 export interface SectionLabelProps {
@@ -59,12 +59,13 @@ export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif
     letterSpacing: 0,
     textTransform: size === 'value' ? 'none' : 'uppercase',
     fontVariant: ['tabular-nums'],
-    // The design's day title leans forward (Anton has no italic: the platform slants it);
-    // names and numbers stand upright.
-    ...(size === 'hero' && !serif ? { fontStyle: 'italic' as const } : null),
     color,
   };
 }
+
+/** The design's day title leans forward. Anton has no italic and Android ignores skew on
+ *  Text, so the slant sits on a wrapping View; names and numbers stand upright. */
+export const HERO_SLANT = '-10deg';
 
 export interface DisplayTitleProps {
   children: ReactNode;
@@ -78,7 +79,7 @@ export interface DisplayTitleProps {
 
 export function DisplayTitle({ children, size = 'hero', style, testID, numberOfLines, accessibilityRole = 'header' }: DisplayTitleProps) {
   const s = useSignature();
-  return (
+  const text = (
     <Text
       testID={testID}
       accessibilityRole={accessibilityRole}
@@ -88,4 +89,6 @@ export function DisplayTitle({ children, size = 'hero', style, testID, numberOfL
       {children}
     </Text>
   );
+  if (size !== 'hero' || s.title === 'serif') return text;
+  return <View testID={testID ? `${testID}-slant` : undefined} style={{ transform: [{ skewX: HERO_SLANT }] }}>{text}</View>;
 }

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Text, StyleSheet } from 'react-native';
 
 // Invented packs: one with a Signature and ring art, one older pack without either.
 jest.mock('../../lib/skins/packs', () => {
@@ -245,15 +245,17 @@ describe('primitives', () => {
     render(<><SectionLabel>Recuperare</SectionLabel><DisplayTitle>Spate și umeri</DisplayTitle></>);
     expect(screen.getAllByRole('header')).toHaveLength(2);
     expect(screen.getByText('Spate și umeri')).toBeTruthy();
+    // The day title leans on a wrapping View (Android ignores skew on Text); names stay upright.
+    render(<><DisplayTitle testID="hero-t">Pull</DisplayTitle><DisplayTitle testID="name-t" size="name">Hammer Curl</DisplayTitle></>);
+    expect(StyleSheet.flatten(screen.getByTestId('hero-t-slant').props.style).transform).toEqual([{ skewX: '-10deg' }]);
+    expect(screen.queryByTestId('name-t-slant')).toBeNull();
     const condensed = displayTitleStyle('hero', 'condensed', '#fff');
-    expect(condensed).toMatchObject({ fontFamily: 'Anton', fontSize: 63, fontVariant: ['tabular-nums'], textTransform: 'uppercase', fontStyle: 'italic' });
+    expect(condensed).toMatchObject({ fontFamily: 'Anton', fontSize: 63, fontVariant: ['tabular-nums'], textTransform: 'uppercase' });
     // Names and numbers stand upright; the weights use Anton on every pack.
     expect(displayTitleStyle('name', 'condensed', '#fff')).toMatchObject({ fontFamily: 'Anton' });
-    expect(displayTitleStyle('name', 'condensed', '#fff').fontStyle).toBeUndefined();
-    expect(condensed.lineHeight!).toBeGreaterThan(63);
+        expect(condensed.lineHeight!).toBeGreaterThan(63);
     const serif = displayTitleStyle('hero', 'serif', '#fff');
     expect(serif.fontFamily).not.toBe('Anton');
-    expect(serif.fontStyle).toBeUndefined();
-    expect(displayTitleStyle('value', 'serif', '#fff').fontFamily).toBe('Anton');
+        expect(displayTitleStyle('value', 'serif', '#fff').fontFamily).toBe('Anton');
   });
 });
