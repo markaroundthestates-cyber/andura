@@ -52,3 +52,12 @@ describe('DP.getState isStagnant', () => {
     expect(DP.getState(EX).isStagnant).toBe(false);
   });
 });
+
+describe('lastSessionTops on old rows with only a timestamp', () => {
+  it('sets of one day are one session', () => {
+    const t = Date.UTC(2026, 5, 1, 9);
+    const day = 86400000;
+    const rows = [{ w: 40, ts: t + 120000 }, { w: 40, ts: t + 60000 }, { w: 40, ts: t }, { w: 35, ts: t - day }, { w: 30, ts: t - 2 * day }];
+    expect(lastSessionTops(rows, 3)).toEqual([40, 35, 30]);
+  });
+});

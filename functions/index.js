@@ -39,7 +39,7 @@ const DEAD_TOKEN_CODES = new Set([
  * permanently invalid.
  * @param {string} uid
  * @param {string[]} tokens
- * @param {{ title: string, body: string }} message
+ * @param {{ title: string, body: string, link?: string }} message
  */
 async function sendAndPrune(uid, tokens, message) {
   if (!tokens.length) return;
@@ -50,7 +50,7 @@ async function sendAndPrune(uid, tokens, message) {
     // §notif-tap — deep-link carried on data.link; the FCM SW
     // (public/firebase-messaging-sw.js notificationclick) routes the tap to the
     // Antrenor tab (daily-coach nudge) instead of being a dead tap.
-    data: { link: '/app/antrenor' },
+    data: { link: message.link || '/app/antrenor' },
   });
 
   const deletions = {};

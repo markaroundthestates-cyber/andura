@@ -325,9 +325,20 @@ export function loggedExerciseNames() {
 export function lastSessionTops(rows, n) {
   const tops = new Map();
   rows.forEach((r, i) => {
-    const key = r.session ?? r.date ?? r.ts ?? -1 - i;
+    const key = r.session ?? r.date ?? (Number(r.ts) > 0 ? new Date(Number(r.ts)).toDateString() : -1 - i);
     if (tops.size === n && !tops.has(key)) return;
     tops.set(key, Math.max(tops.get(key) ?? 0, r.w ?? 0));
   });
   return [...tops.values()];
+}
+
+/**
+ * dp_extra_sets_per_plateau_v1 — the "+1 set" step of a plateau is remembered by the
+ * load it was taken at, so the next plateau, at another load, starts from +1 set again
+ * instead of jumping straight to the drop set. Off: the old flag that never reset.
+ * @param {unknown} stored the ex-extra-sets-<ex> value @param {number} lastW the plateau (session top) load
+ */
+export function plateauExtraSets(stored, lastW) {
+  if (!isEnabled('dp_extra_sets_per_plateau_v1')) return /** @type {number} */ (stored) || 0;
+  return typeof stored === 'number' && stored > 0 && stored === lastW ? 1 : 0;
 }

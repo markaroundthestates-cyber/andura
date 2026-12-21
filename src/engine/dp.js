@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../const
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, plateauExtraSets } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -648,11 +648,11 @@ export const DP = {
     return engineBodyweightKg();
   },
 
-  // Training age = distinct calendar-day sessions logged for this exercise (a
-  // proxy for the attainable fraction of the ceiling). Reads the exercise's own logs.
+  // Training age = distinct calendar-day sessions logged for this exercise (a proxy for the
+  // ceiling's attainable fraction). Rows are SETS: 12 rows were ~4 days (dp_training_age_all_v1).
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const logs = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12);
+    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -1424,12 +1424,12 @@ export const DP = {
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
     const currentSets = exSets[ex] || 3;
-    const extraSets = /** @type {number} */ (DB.get(`ex-extra-sets-${ex}`)) || 0;
+    const plateauW = last3W[0] ?? lastW; const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), plateauW);
 
     return {
       lastW, lastReps, lastRPE, isStagnant, atTopReps,
       consecutiveGreu, lastRepsBelowTarget, consecutiveEasyHit,
-      range, rMin: rMin ?? 8, rMax: rMax ?? 12, currentSets, extraSets,
+      range, rMin: rMin ?? 8, rMax: rMax ?? 12, currentSets, extraSets, plateauW,
       logs
     };
   },
@@ -1663,7 +1663,7 @@ export const DP = {
       };
     }
 
-    const { lastW, lastReps, lastRPE, isStagnant, atTopReps, extraSets,
+    const { lastW, lastReps, lastRPE, isStagnant, atTopReps, extraSets, plateauW,
       consecutiveGreu, lastRepsBelowTarget, consecutiveEasyHit } = state;
 
     // C16-METRIC-KG-SPIRAL: a time/carry metric set logs reps:0 (completed hold, not a
@@ -2175,7 +2175,7 @@ export const DP = {
 
     // Stage 3: STAGNATION — add 1 set (max once)
     if (isStagnant && typeof extraSets === 'number' && extraSets === 0) {
-      DB.set(`ex-extra-sets-${ex}`, 1);
+      DB.set(`ex-extra-sets-${ex}`, isEnabled('dp_extra_sets_per_plateau_v1') ? plateauW : 1);
       return {
         kg: lastW, repsTarget: rMax, rir: 2,
         status: 'STAGNANT +SET',
