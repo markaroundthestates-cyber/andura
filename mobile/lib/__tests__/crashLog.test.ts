@@ -20,6 +20,8 @@ import {
   __resetCrashLogForTest,
 } from '../crashLog';
 
+import { useSettingsStore } from '../../../src/react/stores/settingsStore';
+
 function boom(msg: string): Error {
   try {
     throw new Error(msg);
@@ -37,6 +39,15 @@ beforeEach(() => {
 });
 
 describe('recordCrash', () => {
+  it('keeps nothing while "Crash reporting" is off', () => {
+    useSettingsStore.getState().setTelemetryOptIn(false);
+    recordCrash(boom('private'), 'error');
+    expect(readPending()).toEqual([]);
+    useSettingsStore.getState().setTelemetryOptIn(true);
+    recordCrash(boom('kept'), 'error');
+    expect(readPending()).toHaveLength(1);
+  });
+
   it('keeps message, at most 8 stack lines, route and the time, synchronously', () => {
     setCrashRoute('/app/coach?x=1');
     const e = new Error('kaput');

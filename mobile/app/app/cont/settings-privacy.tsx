@@ -1,7 +1,7 @@
 // ══ SETTINGS PRIVACY (RN port, W6b) ══════════════════════════════════════
-// RN twin of src/react/routes/screens/cont/SettingsPrivacy.tsx. Data-export
-// consent + telemetry opt-in toggles (settingsStore) + the live GDPR Privacy
-// Policy article (§A025). Store wires + i18n keys (incl. tArray policy lists) +
+// RN twin of src/react/routes/screens/cont/SettingsPrivacy.tsx. Crash-reporting
+// toggle (settingsStore; here it gates mobile/lib/crashLog.ts, there is no Sentry in
+// the app) + the live GDPR Privacy Policy article (§A025). Store wires + i18n keys (incl. tArray policy lists) +
 // testIDs verbatim; markup → RN, shared Toggle. The inline mailto anchors
 // (privacy@andura.app) → inline pressable Text → Linking.openURL.
 
@@ -97,9 +97,7 @@ function MailtoPara({ bodyKey }: { bodyKey: string }) {
 
 export default function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {}) {
   const { colors } = useTheme();
-  const dataExport = useSettingsStore((s) => s.dataExportConsent);
   const telemetry = useSettingsStore((s) => s.telemetryOptIn);
-  const setDataExportConsent = useSettingsStore((s) => s.setDataExportConsent);
   const setTelemetryOptIn = useSettingsStore((s) => s.setTelemetryOptIn);
 
   const collectItems = tArray('settings.privacy.policy.collectItems');
@@ -123,13 +121,6 @@ export default function SettingsPrivacy({ embedded = false }: { embedded?: boole
         </View>
 
         <Card style={{ marginBottom: 16 }}>
-          <ToggleRow
-            testID="privacy-data-export-toggle"
-            title={t('settings.privacy.exportToggleTitle')}
-            desc={t('settings.privacy.exportToggleDesc')}
-            checked={dataExport}
-            onToggle={() => setDataExportConsent(!dataExport)}
-          />
           <ToggleRow
             testID="privacy-telemetry-toggle"
             title={t('settings.privacy.telemetryToggleTitle')}

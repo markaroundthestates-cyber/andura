@@ -16,6 +16,7 @@
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { debugLog } from '../../src/react/lib/debugLog';
+import { useSettingsStore } from '../../src/react/stores/settingsStore';
 
 export const PENDING_KEY = 'andura-crash-pending';
 export const CRASH_CAP = 20;
@@ -105,9 +106,10 @@ function writePending(list: PendingCrash[]): void {
   }
 }
 
-/** Record one error. Synchronous write first; never throws. */
+/** Record one error, unless "Crash reporting" is off. Synchronous write first; never throws. */
 export function recordCrash(err: unknown, type: CrashType): void {
   try {
+    if (!useSettingsStore.getState().telemetryOptIn) return;
     const { msg, stack } = describe(err);
     const now = Date.now();
     const list = readPending();

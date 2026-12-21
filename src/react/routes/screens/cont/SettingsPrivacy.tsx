@@ -1,8 +1,8 @@
 // ══ SETTINGS PRIVACY — Phase 6 task_14 Cont Sub-Screen ═══════════════════
-// Data export consent + crash-reporting toggles. Crash reporting (telemetryOptIn)
-// is DEFAULT-ON (founder pick 2026-06-12) — always-on PII-scrubbed Sentry crash
-// reports; the user opts OUT here. Data export consent default TRUE (user can
-// revoke). Both persist + survive reload/PWA-update via settingsStore.
+// Crash-reporting toggle (telemetryOptIn), DEFAULT-ON (founder pick 2026-06-12) —
+// always-on PII-scrubbed Sentry crash reports; the user opts OUT here. Persists +
+// survives reload/PWA-update via settingsStore. The "Allow data export" switch is
+// gone (2026-12-22): nothing read it, the export is always available.
 
 import type { JSX } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -44,9 +44,7 @@ function ToggleRow({ testId, title, desc, checked, onToggle }: ToggleRowProps): 
 // root so the "Confidentialitate & termeni" hub can host this body.
 export function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {}): JSX.Element {
   const navigate = useNavigate();
-  const dataExport = useSettingsStore((s) => s.dataExportConsent);
   const telemetry = useSettingsStore((s) => s.telemetryOptIn);
-  const setDataExportConsent = useSettingsStore((s) => s.setDataExportConsent);
   const setTelemetryOptIn = useSettingsStore((s) => s.setTelemetryOptIn);
 
   const collectItems = tArray('settings.privacy.policy.collectItems');
@@ -72,13 +70,6 @@ export function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {
         </div>
 
         <div className="pulse-card pulse-card-tight overflow-hidden mb-4">
-          <ToggleRow
-            testId="privacy-data-export-toggle"
-            title={t('settings.privacy.exportToggleTitle')}
-            desc={t('settings.privacy.exportToggleDesc')}
-            checked={dataExport}
-            onToggle={() => setDataExportConsent(!dataExport)}
-          />
           <ToggleRow
             testId="privacy-telemetry-toggle"
             title={t('settings.privacy.telemetryToggleTitle')}

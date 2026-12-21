@@ -56,20 +56,15 @@ describe('SettingsPrivacy — render + toggles', () => {
     expect(screen.getAllByText(/privacy@andura\.app/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders data export toggle + default true', () => {
+  it('offers no export switch: nothing read it', () => {
     renderScreen();
-    expect(screen.getByTestId('privacy-data-export-toggle')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('privacy-data-export-toggle')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
   });
 
   it('renders crash-reporting toggle + default ON (founder pick 2026-06-12)', () => {
     renderScreen();
     expect(screen.getByTestId('privacy-telemetry-toggle')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('data export toggle flip → store updated', () => {
-    renderScreen();
-    fireEvent.click(screen.getByTestId('privacy-data-export-toggle'));
-    expect(useSettingsStore.getState().dataExportConsent).toBe(false);
   });
 
   it('crash-reporting toggle flip → opt-OUT (store false)', () => {
