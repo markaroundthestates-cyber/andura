@@ -1896,7 +1896,7 @@
         "desktopFeedMetabolicDesc": "Adds your weight and logged calories (last year) to the feed, for the metabolic dashboard. Off by default.",
         "desktopFeedMetabolicFailed": "Could not update the feed. Check your connection and try again.",
         "metabolicEventsTitle": "Metabolic events (private)",
-        "metabolicEventsDesc": "Mark transitions (creatine, reverse, medication) for TRANSITION regime. Strictly private to your account.",
+        "metabolicEventsDesc": "Add a change like creatine, a calorie increase or a new medication. The estimate waits until your weight settles. Stays private in your account.",
         "metabolicEventsDateAria": "Metabolic event date",
         "metabolicEventsKindAria": "Metabolic event type",
         "metabolicEventsAdd": "Add",

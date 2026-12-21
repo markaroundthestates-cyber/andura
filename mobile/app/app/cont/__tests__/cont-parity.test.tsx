@@ -224,6 +224,16 @@ describe('SettingsPrefs opened from "Something changed?" (?section=events)', () 
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it('says what to add in plain words, in both languages', () => {
+    const key = 'settings.prefs.advanced.metabolicEventsDesc';
+    render(<SettingsPrefs />);
+    expect(screen.getByText(t(key))).toBeTruthy();
+    for (const lang of ['en', 'ro']) {
+      const { metabolicEventsDesc } = require(`../../../../../src/i18n/${lang}.json`).settings.prefs.advanced;
+      expect(metabolicEventsDesc).not.toMatch(/regim|transition|tranzit/i);
+    }
+  });
+
   it('opened the usual way: stays at the top', () => {
     render(<SettingsPrefs />);
     layout('advanced-card', 310);

@@ -1896,7 +1896,7 @@
         "desktopFeedMetabolicDesc": "Adauga greutatea si caloriile notate (ultimul an) in feed, pentru panoul metabolic. Oprit implicit.",
         "desktopFeedMetabolicFailed": "Nu am putut actualiza feed-ul. Verifica conexiunea si incearca din nou.",
         "metabolicEventsTitle": "Evenimente metabolice (privat)",
-        "metabolicEventsDesc": "Marcheaza tranzitii (creatina, reverse, medicatie) pentru regimul TRANSITION. Raman strict private in cont.",
+        "metabolicEventsDesc": "Adauga o schimbare: creatina, mai multe calorii, medicatie noua. Estimarea asteapta pana se aseaza greutatea. Raman private in contul tau.",
         "metabolicEventsDateAria": "Data eveniment metabolic",
         "metabolicEventsKindAria": "Tip eveniment metabolic",
         "metabolicEventsAdd": "Adauga",
