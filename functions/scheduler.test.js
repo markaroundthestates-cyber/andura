@@ -348,3 +348,20 @@ test('the weekly summary opens Progres, a tab root the native app accepts', () =
   assert.match(WEEKLY_SUMMARY.link, /^\/app\/(antrenor|progres|istoric|cont)\/?$/);
   assert.doesNotMatch(WEEKLY_SUMMARY.body, /[ăâîșțĂÂÎȘȚ]/);
 });
+
+// Audit 12-21: a planned rest day in this week's training calendar gets no training nudge.
+test('a rest day in this week\'s calendar silences reminder, daily coach and session-missed', () => {
+  const { isPlannedRestDay } = require('./scheduler');
+  // Thu 2026-01-08: rest in the calendar of the week starting Mon 2026-01-05.
+  const cal = { weekStartISO: '2026-01-05', days: ['training', 'training', 'rest', 'rest', 'training', 'training', 'rest'] };
+  const prefs = basePrefs({ events: { 'session-missed': true } });
+  assert.equal(isPlannedRestDay(cal, localWinter(2026, 0, 8, 18, 0)), true);
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 8, 18, 0), cal), false);
+  assert.equal(isDailyCoachDue(prefs, localWinter(2026, 0, 8, 7, 30), cal), false);
+  // Friday is training: the reminder still fires.
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 9, 18, 0), cal), true);
+  // Last week's calendar proves nothing: the notification days decide, as before.
+  const stale = { ...cal, weekStartISO: '2025-12-29' };
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 8, 18, 0), stale), true);
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 8, 18, 0), undefined), true);
+});

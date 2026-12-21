@@ -117,7 +117,7 @@ const MISSED_GRACE_MIN = 90;
  * @param {Date} now current instant (UTC Date; converted to Europe/Bucharest)
  * @returns {boolean}
  */
-function isDueNow(prefs, now) {
+function isDueNow(prefs, now, schedule) {
   if (!prefs || prefs.enabled !== true) return false;
   if (prefs.frequency === 'off') return false;
   if (prefs.frequency !== 'zilnic' && prefs.frequency !== 'saptamanal') {
@@ -138,6 +138,7 @@ function isDueNow(prefs, now) {
 
   const days = prefs.days;
   if (!Array.isArray(days) || days[weekdayMon0] !== true) return false;
+  if (isPlannedRestDay(schedule, now)) return false;
 
   if (prefs.frequency === 'saptamanal') {
     if (firstActiveDayIndex(days) !== weekdayMon0) return false;
@@ -185,7 +186,7 @@ function isWeeklySummaryDue(prefs, now) {
  * @param {Date} now
  * @returns {boolean}
  */
-function isDailyCoachDue(prefs, now) {
+function isDailyCoachDue(prefs, now, schedule) {
   if (!prefs || prefs.enabled !== true) return false;
   if (prefs.frequency !== 'zilnic' && prefs.frequency !== 'saptamanal') {
     return false;
@@ -198,6 +199,7 @@ function isDailyCoachDue(prefs, now) {
 
   const days = prefs.days;
   if (!Array.isArray(days) || days[weekdayMon0] !== true) return false;
+  if (isPlannedRestDay(schedule, now)) return false;
   if (prefs.frequency === 'saptamanal' && firstActiveDayIndex(days) !== weekdayMon0) {
     return false;
   }
@@ -230,7 +232,7 @@ function isDailyCoachDue(prefs, now) {
  * @param {Array<{date?: string}>} logs the user's logged sessions (RTDB logs)
  * @returns {boolean}
  */
-function isSessionMissedDue(prefs, now, logs) {
+function isSessionMissedDue(prefs, now, logs, schedule) {
   if (!prefs || prefs.enabled !== true) return false;
   if (prefs.frequency === 'off') return false;
   // OPT-IN only: this event DEFAULTS OFF, so require an EXPLICIT true.
@@ -244,6 +246,7 @@ function isSessionMissedDue(prefs, now, logs) {
 
   const days = prefs.days;
   if (!Array.isArray(days) || days[weekdayMon0] !== true) return false;
+  if (isPlannedRestDay(schedule, now)) return false;
   // 'saptamanal' only schedules the first active day, so a miss is only real there.
   if (prefs.frequency === 'saptamanal' && firstActiveDayIndex(days) !== weekdayMon0) {
     return false;
@@ -274,6 +277,24 @@ function bucharestDateKey(now) {
     month: '2-digit',
     day: '2-digit',
   }).format(now);
+}
+
+/**
+ * Is today a REST day in the user's own training calendar for THIS week? The app syncs
+ * it to users/{uid}/wv2/schedule ({ data: { weekStartISO, days[7] Mon-first } }). A
+ * calendar from another week (not opened since Monday) proves nothing: false. Audit
+ * 12-21: the reminders followed only the notification days, so a planned rest day got
+ * "E timpul pentru antrenament" and "Ti-ai sarit antrenamentul?".
+ * @param {{weekStartISO?: string, days?: string[]}|undefined} schedule
+ * @param {Date} now
+ * @returns {boolean}
+ */
+function isPlannedRestDay(schedule, now) {
+  if (!schedule || !Array.isArray(schedule.days) || schedule.days.length !== 7) return false;
+  const { weekdayMon0 } = bucharestParts(now);
+  const today = bucharestDateKey(now);
+  const monday = new Date(Date.parse(today + 'T00:00:00Z') - weekdayMon0 * 86400000).toISOString().slice(0, 10);
+  return schedule.weekStartISO === monday && schedule.days[weekdayMon0] === 'rest';
 }
 
 /**
@@ -327,6 +348,7 @@ module.exports = {
   isWeeklySummaryDue,
   isDailyCoachDue,
   isSessionMissedDue,
+  isPlannedRestDay,
   inQuietHours,
   hasSessionLoggedToday,
   parseTimeToMinutes,
