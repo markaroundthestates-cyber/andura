@@ -27,8 +27,8 @@ export function SetHistoryChips({
   const pendingBg = isDark ? colors.surface.glass2 : colors.surface.s2;
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
-  // Signature: a tappable 34 dp chip reaches a 48 dp target.
-  const slop = signed ? (SIGNATURE_METRICS.minTouch - 34) / 2 : undefined;
+  // A tappable 34 dp chip reaches a 48 dp target.
+  const slop = (SIGNATURE_METRICS.minTouch - 34) / 2;
 
   return (
     <View testID="set-history" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>

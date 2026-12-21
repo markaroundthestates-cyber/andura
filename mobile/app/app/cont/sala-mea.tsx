@@ -164,6 +164,7 @@ export default function SalaMea(): React.JSX.Element {
                   </View>
                   <PressScale
                     testID={`sala-mea-gym-${g.id}-select`}
+                    hitSlop={{ top: 6, bottom: 6 }}
                     accessibilityState={{ selected: isActive }}
                     onPress={() => {
                       setActiveGym(g.id);
@@ -191,6 +192,7 @@ export default function SalaMea(): React.JSX.Element {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <PressScale
                         testID={`sala-mea-gym-${g.id}-delete-yes`}
+                        hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
                         onPress={() => {
                           removeGym(g.id);
                           setConfirmDeleteId(null);
@@ -203,6 +205,7 @@ export default function SalaMea(): React.JSX.Element {
                       </PressScale>
                       <PressScale
                         testID={`sala-mea-gym-${g.id}-delete-no`}
+                        hitSlop={{ top: 11, bottom: 11, left: 4, right: 4 }}
                         accessibilityLabel={t('gymProfile.cancel')}
                         onPress={() => setConfirmDeleteId(null)}
                         style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
@@ -213,6 +216,7 @@ export default function SalaMea(): React.JSX.Element {
                   ) : (
                     <PressScale
                       testID={`sala-mea-gym-${g.id}-delete`}
+                      hitSlop={8}
                       accessibilityLabel={`${t('gymProfile.delete')}: ${g.name}`}
                       onPress={() => setConfirmDeleteId(g.id)}
                       style={{ width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }}

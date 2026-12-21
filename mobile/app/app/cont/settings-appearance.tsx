@@ -141,6 +141,7 @@ export default function SettingsAppearance() {
             <Pressable
               key={opt.value}
               testID={`cont-theme-${opt.value}`}
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               accessibilityState={{ selected: opt.active }}
               onPress={() => setTheme(opt.value)}

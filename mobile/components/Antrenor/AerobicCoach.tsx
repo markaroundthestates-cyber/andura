@@ -234,6 +234,7 @@ export function AerobicCoach(): React.JSX.Element {
               <PressScale
                 key={value}
                 testID={`aerobic-readiness-${value}`}
+                hitSlop={{ top: 3, bottom: 3 }}
                 accessibilityState={{ selected }}
                 onPress={() => setSubjectiveReadiness(dateISO, value)}
                 style={{
@@ -311,6 +312,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <PressScale
                   testID={`aerobic-delete-cancel-${s.ts}`}
+                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
                   onPress={() => setConfirmTs(null)}
                   style={{
                     paddingHorizontal: 12,
@@ -327,6 +329,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
                 </PressScale>
                 <PressScale
                   testID={`aerobic-delete-accept-${s.ts}`}
+                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
                   onPress={() => {
                     removeSession(s.ts);
                     setConfirmTs(null);
@@ -341,6 +344,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
             ) : (
               <PressScale
                 testID={`aerobic-delete-${s.ts}`}
+                hitSlop={8}
                 accessibilityLabel={t('antrenor.aerobic.deleteAria')}
                 onPress={() => setConfirmTs(s.ts)}
                 style={{ padding: 8, borderRadius: 8 }}
@@ -426,6 +430,7 @@ export function ClassLogger({
             <PressScale
               key={ct}
               testID={`aerobic-type-${ct}`}
+              hitSlop={{ top: 3, bottom: 3 }}
               accessibilityState={{ selected }}
               onPress={() => setType(ct)}
               style={{
@@ -496,6 +501,7 @@ export function ClassLogger({
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
             <PressScale
               testID="aerobic-already-logged-no"
+              hitSlop={{ top: 5, bottom: 5 }}
               onPress={() => setConfirmAnother(false)}
               style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, alignItems: 'center' }}
             >
@@ -505,6 +511,7 @@ export function ClassLogger({
             </PressScale>
             <PressScale
               testID="aerobic-already-logged-yes"
+              hitSlop={{ top: 5, bottom: 5 }}
               onPress={commit}
               style={{ flex: 1, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.brick, borderRadius: 12, alignItems: 'center' }}
             >
@@ -519,6 +526,7 @@ export function ClassLogger({
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
         <PressScale
           testID="aerobic-logger-cancel"
+          hitSlop={{ top: 3, bottom: 3 }}
           onPress={onDone}
           style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 12, alignItems: 'center' }}
         >
@@ -528,6 +536,7 @@ export function ClassLogger({
         </PressScale>
         <PressScale
           testID="aerobic-logger-save"
+          hitSlop={{ top: 3, bottom: 3 }}
           disabled={!minutesValid}
           onPress={handleSave}
           style={{

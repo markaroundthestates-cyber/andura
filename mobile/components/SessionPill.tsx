@@ -166,6 +166,7 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
   return (
     <Pressable
       testID="session-pill"
+      hitSlop={{ top: 5, bottom: 5 }}
       accessibilityRole="button"
       accessibilityLabel={t('sessionPill.ariaLabel')}
       accessibilityState={{ busy: active }}

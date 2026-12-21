@@ -67,6 +67,7 @@ function ChipGrid({
           <PressScale
             key={v}
             testID={`${testIdPrefix}-${v}`}
+            hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
             accessibilityState={{ selected: isOn }}
             onPress={() => onToggle(v)}

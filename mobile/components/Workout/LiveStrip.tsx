@@ -73,6 +73,7 @@ export function LiveStrip({
               {follow && (
                 <PressScale
                   testID={`live-follow-${uid}`}
+                  hitSlop={{ top: 16, bottom: 16, left: 8, right: 8 }}
                   accessibilityRole="button"
                   onPress={() => onFollow(beat.engineName, beat.exName)}
                 >

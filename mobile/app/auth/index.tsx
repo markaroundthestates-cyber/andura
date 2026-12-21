@@ -119,6 +119,7 @@ export default function Auth(): React.JSX.Element {
         accessibilityRole="button"
         accessibilityLabel={t('auth.backAriaLabel')}
         testID="auth-back-splash"
+        hitSlop={6}
         style={{ position: 'absolute', top: 12, left: 12, padding: 8, zIndex: 10 }}
       >
         <ArrowLeft size={20} color={colors.ink2} />
@@ -152,6 +153,7 @@ export default function Auth(): React.JSX.Element {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: consent }}
                 testID="auth-consent-checkbox"
+                hitSlop={15}
                 style={{
                   marginTop: 2,
                   width: 18,
@@ -230,6 +232,7 @@ export default function Auth(): React.JSX.Element {
             <Pressable
               onPress={() => { setMode('signup'); setError(null); }}
               testID="auth-to-signup"
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 16, paddingVertical: 8, alignItems: 'center' }}
             >
@@ -241,6 +244,7 @@ export default function Auth(): React.JSX.Element {
             <Pressable
               onPress={() => { setMode('login'); setConsent(false); setError(null); }}
               testID="auth-to-login"
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 12, paddingVertical: 8, alignItems: 'center' }}
             >
@@ -259,6 +263,7 @@ export default function Auth(): React.JSX.Element {
               <Pressable
                 onPress={handleSkipAuth}
                 testID="auth-skip"
+                hitSlop={{ top: 3, bottom: 3 }}
                 accessibilityRole="button"
                 className="border"
                 style={{ backgroundColor: colors.paper2, borderColor: colors.lineStrong, width: '100%', marginTop: 12, paddingVertical: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
@@ -351,7 +356,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
             <Text className="font-bold" style={{ color: colors.ink, fontSize: 16 }}>
               {isTerms ? t('auth.legal.terms.title') : t('auth.legal.privacy.title')}
             </Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('auth.legal.closeAriaLabel')} testID="auth-legal-close" style={{ padding: 4 }}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('auth.legal.closeAriaLabel')} testID="auth-legal-close" hitSlop={10} style={{ padding: 4 }}>
               <X size={20} color={colors.ink2} />
             </Pressable>
           </View>

@@ -51,6 +51,7 @@ export function QuarantineNotice({ engineName }: QuarantineNoticeProps): React.J
             </Text>
             <PressScale
               testID={`quarantine-revert-${e.ts}`}
+              hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
               accessibilityRole="button"
               onPress={() => handleRevert(e.ts)}
               style={{ marginTop: 8, alignSelf: 'flex-start' }}

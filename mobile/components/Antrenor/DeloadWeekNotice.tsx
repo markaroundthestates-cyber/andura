@@ -80,6 +80,7 @@ export function DeloadWeekNotice({ workout }: { workout: PlannedWorkoutOutput | 
           </Text>
           <PressScale
             testID="deload-notice-ok"
+            hitSlop={{ top: 3, bottom: 3 }}
             accessibilityRole="button"
             onPress={close}
             style={{ paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: colors.brick }}

@@ -125,8 +125,8 @@ function WorkoutScreen(): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
-  // Signature: the 36 dp round buttons and the chips reach a 48 dp target.
-  const sigSlop = signed ? (SIGNATURE_METRICS.minTouch - 36) / 2 : undefined;
+  // The 36 dp round buttons and the chips reach a 48 dp target.
+  const sigSlop = (SIGNATURE_METRICS.minTouch - 36) / 2;
   // The inline Save / Cancel of a logged-set edit are ~28 dp tall chips side by side:
   // reach 48 dp vertically on every theme, a little sideways so they never overlap.
   const EDIT_SLOP = { top: 10, bottom: 10, left: 4, right: 4 };

@@ -165,6 +165,7 @@ export function SwapPickSheet({
               </PressScale>
               <PressScale
                 testID="swap-pick-cancel"
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 onPress={onClose}
                 style={{ paddingVertical: 10, alignItems: 'center', marginTop: 4, ...shapes.button }}

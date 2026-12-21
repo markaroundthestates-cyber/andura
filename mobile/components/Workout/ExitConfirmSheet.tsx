@@ -119,6 +119,7 @@ export function ExitConfirmSheet({
             </PressScale>
             <PressScale
               testID="exit-discard"
+              hitSlop={{ top: 5, bottom: 5 }}
               accessibilityRole="button"
               onPress={() => onChoose('discard')}
               style={{ paddingVertical: 10, ...shapes.button }}

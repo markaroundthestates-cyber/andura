@@ -199,6 +199,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       </View>
                       <PressScale
                         testID={`exercise-library-cantdo-${item.engineName}`}
+                        hitSlop={{ top: 6, bottom: 6 }}
                         accessibilityRole="button"
                         onPress={() => {
                           if (isExcluded) {

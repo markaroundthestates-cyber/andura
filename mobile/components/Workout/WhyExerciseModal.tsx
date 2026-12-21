@@ -63,6 +63,7 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
             </Text>
             <PressScale
               testID="why-modal-dismiss"
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               onPress={onClose}
               style={{ padding: 13, backgroundColor: colors.brick, borderRadius: 14, minHeight: 44, justifyContent: 'center', ...shapes.button }}

@@ -139,6 +139,7 @@ export default function Prieteni(): React.JSX.Element {
                 <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: colors.ink }}>{r.name}</Text>
                 <PressScale
                   testID={`prieteni-accept-${r.from}`}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   disabled={busy || !nameOk}
                   onPress={() => void handleAnswer(r, true)}
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.brick, opacity: busy || !nameOk ? 0.5 : 1 }}
@@ -188,12 +189,12 @@ export default function Prieteni(): React.JSX.Element {
                     <PressScale onPress={() => setConfirmRemove(null)}>
                       <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('partner.unpairCancel')}</Text>
                     </PressScale>
-                    <PressScale testID={`prieteni-remove-accept-${f.uid}`} disabled={busy} onPress={() => void handleRemove(f.uid)}>
+                    <PressScale testID={`prieteni-remove-accept-${f.uid}`} hitSlop={{ top: 15, bottom: 15, left: 5, right: 5 }} disabled={busy} onPress={() => void handleRemove(f.uid)}>
                       <Text style={{ fontSize: 13, fontWeight: '600', color: colors.accent.ember }}>{t('partner.unpairAccept')}</Text>
                     </PressScale>
                   </View>
                 ) : (
-                  <PressScale testID={`prieteni-remove-${f.uid}`} onPress={() => setConfirmRemove(f.uid)}>
+                  <PressScale testID={`prieteni-remove-${f.uid}`} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }} onPress={() => setConfirmRemove(f.uid)}>
                     <Text style={{ fontSize: 13, color: colors.brick }}>{t('partner.unpairCta')}</Text>
                   </PressScale>
                 )}

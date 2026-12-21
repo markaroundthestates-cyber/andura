@@ -34,6 +34,7 @@ export function SubHeader({
     >
       <Pressable
         testID={testIdBack}
+        hitSlop={6}
         accessibilityRole="button"
         accessibilityLabel={t('common.back')}
         onPress={onBack}

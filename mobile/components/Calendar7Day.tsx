@@ -131,6 +131,7 @@ export function Calendar7Day(): React.JSX.Element {
             testID="calendar-edit-toggle"
             accessibilityLabel={editLabel}
             onPress={handleToggleEdit}
+            hitSlop={6}
             style={{
               position: 'absolute',
               right: 0,
@@ -240,7 +241,7 @@ export function Calendar7Day(): React.JSX.Element {
             >
               {t('calendar.day7.editHint')}
             </Text>
-            <PressScale testID="calendar-save" onPress={handleSave} style={{ marginTop: 12, borderRadius: 12, overflow: 'hidden' }}>
+            <PressScale testID="calendar-save" onPress={handleSave} hitSlop={{ top: 5, bottom: 5 }} style={{ marginTop: 12, borderRadius: 12, overflow: 'hidden' }}>
               <LinearGradient
                 colors={colors.ctaPair}
                 start={{ x: 0, y: 0 }}

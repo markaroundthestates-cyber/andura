@@ -385,6 +385,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
             <Animated.View entering={FadeInDown.duration(180)} style={{ gap: 10, marginTop: 10 }}>
               <PressScale
                 testID="coach-session-delete"
+                hitSlop={{ top: 3, bottom: 3 }}
                 onPress={handleDeleteToday}
                 style={{
                   borderWidth: 1,
@@ -404,6 +405,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
               </PressScale>
               <PressScale
                 testID="coach-session-add-second"
+                hitSlop={{ top: 3, bottom: 3 }}
                 onPress={() => {
                   haptic(12);
                   onStart();

@@ -131,6 +131,7 @@ export function RestOverlay({
         ) : null}
         <PressScale
           testID="rest-skip"
+          hitSlop={{ top: 7, bottom: 7 }}
           accessibilityRole="button"
           onPress={onSkip}
           style={{

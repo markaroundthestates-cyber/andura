@@ -238,6 +238,7 @@ export function TDEEStrip(): React.JSX.Element {
             accessibilityRole="button"
             accessibilityLabel={t('progres.tdee.editKcalAriaLabel')}
             testID="nutri-kcal-edit"
+            hitSlop={12}
             disabled={kcalEdit}
             style={{ padding: 4 }}
           >
@@ -314,6 +315,7 @@ export function TDEEStrip(): React.JSX.Element {
             accessibilityRole="button"
             accessibilityLabel={t('progres.tdee.editProteinAriaLabel')}
             testID="nutri-protein-edit"
+            hitSlop={12}
             disabled={proteinEdit}
             style={{ padding: 4 }}
           >
@@ -330,6 +332,7 @@ export function TDEEStrip(): React.JSX.Element {
           <Pressable
             onPress={saveBoth}
             testID="nutri-save"
+            hitSlop={{ top: 2, bottom: 2 }}
             accessibilityRole="button"
             style={{
               marginTop: 12,

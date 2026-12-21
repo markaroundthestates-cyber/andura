@@ -172,6 +172,7 @@ function SessionTimerImpl({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <PressScale
             testID="workout-exit-trigger"
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel={t('workout.timer.exitAriaLabel')}
             onPress={onExit}
@@ -181,6 +182,7 @@ function SessionTimerImpl({
           </PressScale>
           <PressScale
             testID="workout-menu-trigger"
+            hitSlop={2}
             accessibilityRole="button"
             accessibilityLabel={t('workout.timer.menuAriaLabel')}
             accessibilityState={{ expanded: menuOpen }}

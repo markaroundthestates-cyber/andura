@@ -416,6 +416,7 @@ export default function Antrenor(): React.JSX.Element {
             <Pressable
               onPress={() => goto('cont')}
               testID="antrenor-header-avatar"
+              hitSlop={7}
               accessibilityRole="button"
               accessibilityLabel={t('cont.avatar.headerLabel')}
             >

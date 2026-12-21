@@ -153,6 +153,7 @@ export default function SettingsImport({ embedded = false }: { embedded?: boolea
             </Pressable>
             <Pressable
               testID="settings-import-cancel"
+              hitSlop={{ top: 3, bottom: 3 }}
               accessibilityRole="button"
               onPress={() => { setPreview(null); setPhase('idle'); }}
               style={{ paddingVertical: 12, marginTop: 8, alignItems: 'center' }}

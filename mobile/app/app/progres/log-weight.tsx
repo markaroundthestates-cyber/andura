@@ -84,6 +84,7 @@ export default function LogWeight(): React.JSX.Element {
           accessibilityRole="button"
           accessibilityLabel={t('progres.logWeight.backAriaLabel')}
           testID="log-weight-back"
+          hitSlop={6}
           style={{ padding: 8 }}
         >
           <ArrowLeft size={20} color={colors.ink2} />
@@ -163,7 +164,7 @@ export default function LogWeight(): React.JSX.Element {
           onPress={handleSave}
           style={{ width: '100%' }}
         />
-        <Pressable onPress={handleCancel} testID="weight-cancel" accessibilityRole="button" style={{ width: '100%', paddingVertical: 12, alignItems: 'center', minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined, justifyContent: 'center' }}>
+        <Pressable onPress={handleCancel} testID="weight-cancel" hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" style={{ width: '100%', paddingVertical: 12, alignItems: 'center', minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined, justifyContent: 'center' }}>
           <Text style={{ fontSize: 14, color: colors.ink3 }}>
             {t('progres.logWeight.cancelCta')}
           </Text>

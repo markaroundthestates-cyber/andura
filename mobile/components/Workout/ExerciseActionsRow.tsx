@@ -38,6 +38,7 @@ function Action({ icon, label, onPress, testID, disabled }: ActionProps): React.
   return (
     <PressScale
       testID={testID}
+      hitSlop={{ top: 3, bottom: 3 }}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}

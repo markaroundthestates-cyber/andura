@@ -272,6 +272,7 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
                     </Text>
                     <PressScale
                       testID={`equip-missing-remove-${engineName}`}
+                      hitSlop={{ top: 6, bottom: 6 }}
                       accessibilityRole="button"
                       accessibilityLabel={t('aparatLipsa.exerciseRemoveAria', { name })}
                       onPress={() => removeExercise(engineName)}

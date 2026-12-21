@@ -67,6 +67,7 @@ export function ActiveProbePrompt({ probe, testID = 'active-probe-prompt' }: Act
         <View style={{ flexDirection: 'row', gap: 8, paddingLeft: 26 }}>
           <PressScale
             testID="active-probe-accept"
+            hitSlop={{ top: 11, bottom: 11 }}
             accessibilityRole="button"
             onPress={() => setState('accepted')}
             style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.accent.volt }}
@@ -75,6 +76,7 @@ export function ActiveProbePrompt({ probe, testID = 'active-probe-prompt' }: Act
           </PressScale>
           <PressScale
             testID="active-probe-dismiss"
+            hitSlop={{ top: 11, bottom: 11 }}
             accessibilityRole="button"
             onPress={() => setState('dismissed')}
             style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 }}

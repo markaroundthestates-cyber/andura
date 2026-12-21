@@ -45,6 +45,7 @@ export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.E
             <PressScale
               key={opt.rating}
               testID={`setrating-${opt.rating}`}
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               accessibilityLabel={t(opt.labelKey)}
               onPress={() => onRate(opt.rating)}

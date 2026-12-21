@@ -142,6 +142,7 @@ export function SegmentedField<V extends string>({
           <Pressable
             key={opt.value}
             testID={`${testID}-${opt.value}`}
+            hitSlop={{ top: 3, bottom: 3 }}
             accessibilityRole="button"
             accessibilityState={{ selected }}
             accessibilityLabel={opt.label}

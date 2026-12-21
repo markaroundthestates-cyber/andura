@@ -106,6 +106,7 @@ export function MissingEquipmentConfirmSheet({
             </PressScale>
             <PressScale
               testID={k.testCancel}
+              hitSlop={{ top: 4, bottom: 4 }}
               accessibilityRole="button"
               onPress={onCancel}
               style={{ paddingVertical: 10, alignItems: 'center', ...shapes.button }}
