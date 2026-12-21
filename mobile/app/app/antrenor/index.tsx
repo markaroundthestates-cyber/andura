@@ -107,18 +107,24 @@ function readPersistedCoachSnapshot(): CoachTodayOutput | null {
   return null;
 }
 
-function writePersistedCoachSnapshot(data: CoachTodayOutput): void {
-  let fp: string | null = null;
+// What a compose started from. Taken BEFORE it runs: the compose yields, so a set, an
+// energy check or a sync can land in the middle, and a stamp read at the end would mark
+// the older plan valid for the newer state.
+type SnapshotStamp = { day: string; fp: string | null };
+function snapshotStamp(): SnapshotStamp {
   try {
-    fp = planFingerprint();
+    return { day: todayLocalKey(), fp: planFingerprint() };
   } catch {
-    fp = null;
+    return { day: todayLocalKey(), fp: null };
   }
+}
+
+function writePersistedCoachSnapshot(data: CoachTodayOutput, { day, fp }: SnapshotStamp): void {
   if (fp === null) {
     _cachedCoach = null;
     return;
   }
-  const snap: CoachSnapshot = { day: todayLocalKey(), fp, data };
+  const snap: CoachSnapshot = { day, fp, data };
   _cachedCoach = snap;
   if (IS_JEST) return;
   try {
@@ -204,10 +210,11 @@ export default function Antrenor(): React.JSX.Element {
       if (coachRunRef.current) coachRunRef.current.superseded = true;
       const coachRun = newComposeRun();
       coachRunRef.current = coachRun;
+      const stamp = snapshotStamp();
       getCoachToday({ run: coachRun })
         .then((c) => {
           if (!cancelled && !coachRun.superseded) {
-            writePersistedCoachSnapshot(c);
+            writePersistedCoachSnapshot(c, stamp);
             setCoach(c);
             setCoachError(false);
             setReadinessTick((n) => n + 1);

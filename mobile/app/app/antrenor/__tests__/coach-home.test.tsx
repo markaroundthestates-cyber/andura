@@ -4,7 +4,7 @@
 // and CoachTodayCard renders the PWA duration band + week make-up note + passes
 // the scheduled session type to ScheduleOverride.
 
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
@@ -31,6 +31,7 @@ import type { PlannedWorkoutOutput } from '../../../../../src/react/lib/engineWr
 import { groupForExerciseBig11 } from '../../../../../src/engine/muscleRecovery.js';
 import { DB, tod } from '../../../../../src/db.js';
 import { kv } from '../../../../../src/storage/kv';
+import { ComposeSuperseded } from '../../../../../src/engine/composeSteps.js';
 import { t } from '../../../../../src/i18n/index.js';
 import * as Notifications from 'expo-notifications';
 import { REST_NOTIF_ID } from '../../../../lib/restNotification';
@@ -308,6 +309,41 @@ describe('Coach first-frame snapshot', () => {
     DB.set('readiness', { [tod()]: 55 });
     render(<Antrenor />);
     expect(screen.getByTestId('coach-today-duration').props.children).not.toBe(
+      t('coachToday.durationRange', { lo: 30, hi: 50 }),
+    );
+  });
+
+  it('a plan composed across a state change is not kept as the plan for the new state', async () => {
+    let finish: (v: unknown) => void = () => {};
+    const spy = jest.spyOn(engineWrappersMod, 'getCoachToday').mockImplementationOnce(() => new Promise((r) => { finish = r; }));
+    const first = render(<Antrenor />);
+    // The compose yields: the energy check lands while it runs.
+    DB.set('readiness', { [tod()]: 41 });
+    await act(async () => finish(coachOut(40)));
+    first.unmount();
+
+    spy.mockImplementation(() => new Promise(() => {}));
+    render(<Antrenor />);
+    expect(screen.getByTestId('coach-today-duration').props.children).not.toBe(
+      t('coachToday.durationRange', { lo: 30, hi: 50 }),
+    );
+  });
+
+  it('a sync mid-compose supersedes the running refresh, without an error banner', async () => {
+    const finish: Array<{ run: { superseded: boolean }; ok: (v: unknown) => void; fail: (e: unknown) => void }> = [];
+    jest.spyOn(engineWrappersMod, 'getCoachToday').mockImplementation((opts: unknown) =>
+      new Promise((ok, fail) => { finish.push({ run: (opts as { run: { superseded: boolean } }).run, ok, fail }); }));
+    let onSynced: () => void = () => {};
+    jest.spyOn(window, 'addEventListener').mockImplementation(((name: string, cb: () => void) => {
+      if (name === 'andura:synced') onSynced = cb;
+    }) as never);
+    render(<Antrenor />);
+    await act(async () => onSynced());
+    expect(finish.map((f) => f.run.superseded)).toEqual([true, false]);
+    await act(async () => finish[0]!.fail(new ComposeSuperseded()));
+    expect(screen.queryByTestId('antrenor-error-banner')).toBeNull();
+    await act(async () => finish[1]!.ok(coachOut(40)));
+    expect(screen.getByTestId('coach-today-duration').props.children).toBe(
       t('coachToday.durationRange', { lo: 30, hi: 50 }),
     );
   });
