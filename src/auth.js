@@ -188,6 +188,7 @@ export async function verifyMagicLink(email, oobCode) {
       return { ok: false, error: data?.error?.message || `http_${r.status}` };
     }
     _persistAuth(data);
+    _syncOnForNewSession();
     _removeItem(AUTH_STORAGE_KEYS.pendingEmail);
     _removeItem(AUTH_STORAGE_KEYS.pendingEmailExpiry); // §4-H2 audit fix
     return { ok: true, uid: data.localId };
@@ -303,6 +304,7 @@ export async function signInWithGoogleIdToken(googleIdToken, opts) {
       return { ok: false, error: data?.error?.message || `http_${r.status}` };
     }
     _persistAuth(data);
+    _syncOnForNewSession();
     return { ok: true, uid: data.localId };
   } catch (err) {
     return { ok: false, error: (err instanceof Error ? err.message : null) || 'network_error' };
@@ -570,6 +572,13 @@ export function parseRetryAfter(headerVal) {
 }
 
 /** @param {Record<string, any>} data @param {{ fresh?: boolean }} [opts] */
+// A delete or a reset pauses cloud sync on this page (window._suppressFirebaseSync). The web
+// reloads on every sign-in, the app does not: a new sign-in in the same process must not
+// inherit the pause, or nothing it writes, restore included, ever reaches the cloud.
+function _syncOnForNewSession() {
+  if (typeof window !== 'undefined') window._suppressFirebaseSync = false;
+}
+
 function _persistAuth(data, { fresh = true } = {}) {
   // Firebase identitytoolkit returns: { idToken, refreshToken, localId, expiresIn }
   // expiresIn is seconds (string in REST response).
