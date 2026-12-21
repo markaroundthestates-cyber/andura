@@ -275,6 +275,8 @@ interface OnboardingState {
   data: OnboardingData;
   completed: boolean;
   completedAt: number | null;
+  /** When each profile field was last changed here (the sync merges field by field). */
+  fieldTs?: Record<string, number>;
 }
 
 interface OnboardingActions {
@@ -335,8 +337,11 @@ export function migrateLegacyGoal(legacyValue: unknown): Goal | null {
 function editClock<K extends keyof OnboardingData>(
   s: OnboardingState, key: K, value: OnboardingData[K],
 ): Partial<OnboardingState> {
-  return s.completed && s.data[key] !== value
-    ? { completedAt: Math.max(Date.now(), (s.completedAt ?? 0) + 1) } : {};
+  if (!s.completed || s.data[key] === value) return {};
+  const at = Math.max(Date.now(), (s.completedAt ?? 0) + 1);
+  // Per field too (audit 12-21): a goal changed on the phone and a weight on the PC, both
+  // offline, kept only the newer profile whole and the goal was lost.
+  return { completedAt: at, fieldTs: { ...(s.fieldTs ?? {}), [key]: at } };
 }
 
 export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
@@ -416,7 +421,7 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
           .then((m) => m.useScheduleStore.getState().resetWeekly())
           .catch(() => { /* schedule seed best-effort */ });
       },
-      reset: () => set({ data: { ...EMPTY }, completed: false, completedAt: null }),
+      reset: () => set({ data: { ...EMPTY }, completed: false, completedAt: null, fieldTs: {} }),
     }),
     {
       name: 'wv2-onboarding-store',
@@ -449,6 +454,7 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
         data: state.data,
         completed: state.completed,
         completedAt: state.completedAt,
+        fieldTs: state.fieldTs ?? {},
       }) as Partial<OnboardingState & OnboardingActions>,
       migrate: (persistedState: unknown, version: number): OnboardingState => {
         // §B003 migration v1 → v2: Goal 4→6 expansion legacy aliases.

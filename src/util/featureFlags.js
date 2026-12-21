@@ -653,6 +653,15 @@ export const FLAGS = Object.freeze({
   //   and unreachable from another device. Now synced last-write-wins (an un-exclude
   //   sticks); a pre-sync local list is unioned on the first adopt. Sync flag, not pinned.
   sync_exclusions_lww_v1: { rollout: 1, default: true },
+  // sync_lww_maps_v1 (audit 2026-12-21) — maps whose entries the user clears (pain pins,
+  //   readiness scores, N-of-1 preference, log quarantine) were object-merged both ways: a
+  //   clear on one device came back from the other. Last-write-wins (mirror _lww_<node>),
+  //   union on the first adopt. firebase.js LWW_MAP_KEYS.
+  sync_lww_maps_v1: { rollout: 1, default: true },
+  // sync_onboarding_fields_v1 (audit 2026-12-21) — the profile synced as one block (newest
+  //   completedAt wins): goal changed on one device and weight on the other, offline, lost the
+  //   goal. Now field by field where the edits were stamped (onboardingStore fieldTs).
+  sync_onboarding_fields_v1: { rollout: 1, default: true },
   // partner_sync_v1 (2026-10-23, founder + his friend train together) — pair two
   //   accounts with a code; a finished session is sent to the partner, who adds it
   //   with one tap (src/react/lib/partner.ts). UI + sync flag, not an engine flag.
