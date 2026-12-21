@@ -66,6 +66,8 @@ beforeEach(() => {
   mockRead.mockReset();
   mockRead.mockImplementation(async (type: string) => ({ records: type === 'Weight' ? weight : food }));
   signInAs('uid-A');
+  // A turned the import on with the Health button (it claims the phone's data).
+  localStorage.setItem('health-connect-owner', 'uid-A');
 });
 afterEach(() => os.restore());
 
@@ -174,6 +176,15 @@ describe('one phone, two accounts', () => {
     expect(useProgresStore.getState().weightLog).toHaveLength(1);
     await syncHealthConnect();
     expect(useProgresStore.getState().weightLog).toHaveLength(1);
+  });
+
+  it('a phone updated from an APK without the owner key: only the Health button claims its data', async () => {
+    localStorage.removeItem('health-connect-owner');
+    await syncHealthConnect();
+    expect(useProgresStore.getState().weightLog).toEqual([]);
+    await syncHealthConnect({ requestIfMissing: true });
+    expect(useProgresStore.getState().weightLog).toHaveLength(1);
+    expect(localStorage.getItem('health-connect-owner')).toBe('uid-A');
   });
 
   it('A\'s read still in flight while B signs in is dropped', async () => {
