@@ -33,7 +33,7 @@ import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
-import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
+import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
@@ -1486,7 +1486,7 @@ export const DP = {
       if (this._returnDeload(ex, nowMs) == null) {
         const phaseOverride = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
         const rng = this.getPhaseAwareRepRange(ex, this._isInCut(phaseOverride, nowMs, energyPhase));
-        const floorW = cutProvenOnly ? this._demonstratedWorkingW(ex, rng[0] ?? 8) : isEnabled('dp_demo_floor_subfloor_v1') ? Math.max(this._demoWorkingW(ex, rng[0] ?? 8), subfloorDemoW(this._demoLogs(ex), rng[0] ?? 8, (w, r, p) => this.e1RMForSet(w, r, p, ex), (e, rt) => this._kgFromE1RM(e, rt))) : this._demoWorkingW(ex, rng[0] ?? 8);
+        const floorW = cutProvenOnly ? cutFloorW(this, ex, rng[0] ?? 8) : isEnabled('dp_demo_floor_subfloor_v1') ? Math.max(this._demoWorkingW(ex, rng[0] ?? 8), subfloorDemoW(this._demoLogs(ex), rng[0] ?? 8, (w, r, p) => this.e1RMForSet(w, r, p, ex), (e, rt) => this._kgFromE1RM(e, rt))) : this._demoWorkingW(ex, rng[0] ?? 8);
         if (floorW > 0 && Number.isFinite(result.kg) && result.kg > 0 && result.kg < floorW) {
           // CLUSTER 2 (cycle-10, dp/ladderReconcile.js): roundToStep(floorW) is NEAREST,
           // so on a COARSE barbell PLATE grid it snaps the proven load DOWN below the floor

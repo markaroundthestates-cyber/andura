@@ -782,6 +782,12 @@ export const FLAGS = Object.freeze({
   //   only, never an added exercise; a lift he already logged keeps its place; non-beginners
   //   unchanged. getDailyWorkout → sessionBuilder.buildSession. Pinned OFF in fp + sims.
   dp_beginner_machines_first_v1: { rollout: 1, default: true },
+  // dp_cut_floor_e1rm_v1 (2026-12-21, founder replay replay1221) — on a cut the PR-floor was
+  //   the RAW load done at >= the cut range floor; Leg Curl / Leg Extension read [15,20] while
+  //   he trains them at 8-12, so the floor was 0 (Leg Extension rec 84 after 93x11). It is now
+  //   his best e1RM at that floor, capped at his last session top. dp/followRecent.cutFloorW.
+  //   Pinned OFF in fp + sims.
+  dp_cut_floor_e1rm_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).

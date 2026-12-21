@@ -20,6 +20,7 @@
 // fat-finger bound; a single ego set never moves it.
 
 import { recentSessionRows } from './baseLookback.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 const repsOf = (l) => (typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps));
 
@@ -99,4 +100,20 @@ export function lastSessionTop(rows) {
     if (Number(l.w) > top) top = Number(l.w);
   }
   return top;
+}
+
+/**
+ * dp_cut_floor_e1rm_v1 (founder replay 2026-12-21) — the cut PR-floor was the RAW load
+ * done at >= the cut range floor. Leg Curl / Leg Extension read [15,20] there while he
+ * trains them at 8-12, so nothing qualified and the floor was 0 (Leg Extension rec 84
+ * two days after 93x11). ON: the floor is his best e1RM back-solved to the range floor,
+ * never above his last session's top load (the cut restraint: no new max on a deficit).
+ * @param {{ _demonstratedWorkingW: Function, _demonstratedWorkingW_e1rm: Function, getLogs: Function }} dp
+ * @param {string} ex @param {number} rMin
+ * @returns {number}
+ */
+export function cutFloorW(dp, ex, rMin) {
+  const raw = dp._demonstratedWorkingW(ex, rMin);
+  if (!isEnabled('dp_cut_floor_e1rm_v1')) return raw;
+  return Math.max(raw, Math.min(dp._demonstratedWorkingW_e1rm(ex, rMin, true), lastSessionTop(dp.getLogs(ex, 12))));
 }
