@@ -80,7 +80,9 @@ export async function syncHealthConnect(options?: {
   const account = currentAccount();
   if (account === null) return { ok: false, reason: 'denied' };
   const owner = localStorage.getItem(OWNER_KEY);
-  if (!requestIfMissing && owner !== null && owner !== account && owner !== LOCAL_OWNER) {
+  // No owner yet (a phone updated from an APK older than the owner key): the data may be the
+  // previous account's, so only the explicit button claims it, never an automatic run.
+  if (!requestIfMissing && owner !== account && owner !== LOCAL_OWNER) {
     return { ok: false, reason: 'denied' };
   }
 
