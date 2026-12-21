@@ -19,7 +19,7 @@
 // screen via fbPatchUserChild; the read happens here via fbGetUserChild.
 
 import { fbGetUserChild, fbPatchUserChild, buildAuthUrl } from '../../firebase.js';
-import { getAuthState } from '../../auth.js';
+import { getAuthState, FIREBASE_API_KEY } from '../../auth.js';
 import { logger } from '../../util/logger.js';
 
 // 30-day grace window (mirrors auth.js buildSoftDeleteFlag THIRTY_DAYS_MS +
@@ -101,13 +101,37 @@ export async function clearDeletionMarker(): Promise<boolean> {
  *
  * @returns {Promise<boolean>}
  */
+/** The account's live session and its inbox (friends' messages to it). Best effort. */
+async function purgeOutsideUserNode(uid: string): Promise<void> {
+  const go = async (path: string, init: RequestInit): Promise<Response | null> =>
+    fetch(await buildAuthUrl(path), { ...init, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  await go(`liveSessions/${uid}`, { method: 'DELETE' });
+  // The rules let the owner remove its inbox one message at a time: one multi-path update.
+  const inbox = await go(`partnerInbox/${uid}`, { method: 'GET' });
+  const ids = inbox?.ok ? Object.keys(((await inbox.json().catch(() => null)) as Record<string, unknown> | null) ?? {}) : [];
+  if (ids.length) await go(`partnerInbox/${uid}`, { method: 'PATCH', body: JSON.stringify(Object.fromEntries(ids.map((id) => [id, null]))) });
+}
+
+/** Firebase Auth's own delete: the email no longer signs in to this uid. Best effort. */
+async function deleteSignIn(idToken: string | undefined): Promise<void> {
+  if (!idToken) return;
+  await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${FIREBASE_API_KEY}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }), signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
+}
+
 export async function hardDeleteCloudUser(): Promise<boolean> {
   const auth = getAuthState();
   if (!auth?.uid) return false;
   try {
     const url = await buildAuthUrl(`users/${auth.uid}`);
     const r = await fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(15000) }); // _fbFetch idiom: never hang
-    return r.ok;
+    if (!r.ok) return false;
+    // Without the marker the 30-day purge never finds this account again: what lives outside
+    // users/{uid} goes now, and so does the sign-in (the email), or the same uid comes back empty.
+    await purgeOutsideUserNode(auth.uid);
+    await deleteSignIn(auth.idToken);
+    return true;
   } catch (e) {
     logger.warn('[accountDeletion] hard cloud delete failed:', e);
     return false;
