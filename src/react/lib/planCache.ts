@@ -11,14 +11,23 @@
 // budget, last rating), the day and the clock. The cache keys each entry on a
 // fingerprint of ALL of it: any write anywhere → the next read recomposes. On top: a
 // new day or 15 minutes (recovery windows move with the clock) also recompose.
-// Concurrent callers share one compose; each caller gets its own copy.
+// Concurrent callers share one compose; each caller gets its own copy. A compose still
+// running when the state it read changed is superseded: it stops at its next step
+// (composeSteps) and its callers get the newer compose's plan.
 
 import { isEnabled } from '../../util/featureFlags.js';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { newComposeRun, ComposeSuperseded } from '../../engine/composeSteps.js';
+import type { ComposeRun } from '../../engine/composeSteps.js';
 
 export const PLAN_CACHE_TTL_MS = 15 * 60_000;
 
-type Entry = { fp: string; day: string; at: number; value: Promise<unknown> };
+// run/settled/next: the in-flight compose, so a newer one can supersede it (next = the
+// newer entry's value, which the superseded compose's callers get instead).
+type Entry = {
+  fp: string; day: string; at: number; value: Promise<unknown>;
+  run: ComposeRun; settled: boolean; next: Promise<unknown> | null;
+};
 const _cache = new Map<string, Entry>();
 
 function _hash(s: string, h: number): number {
@@ -135,10 +144,10 @@ function _copy<T>(v: T): T {
  * the runtime hints, the day or the 15-minute window changed. Flag plan_cache_v1 off
  * → always recompose.
  */
-export function cachedPlan<T>(key: string, compute: () => Promise<T>): Promise<T> {
-  if (!isEnabled('plan_cache_v1')) return compute();
+export function cachedPlan<T>(key: string, compute: (run: ComposeRun) => Promise<T>): Promise<T> {
+  if (!isEnabled('plan_cache_v1')) return compute(newComposeRun());
   const fp = planFingerprint();
-  if (fp === null) return compute();
+  if (fp === null) return compute(newComposeRun());
   const now = new Date();
   const day = _localDay(now);
   const hit = _cache.get(key);
@@ -146,9 +155,23 @@ export function cachedPlan<T>(key: string, compute: () => Promise<T>): Promise<T
     return (hit.value as Promise<T>).then(_copy);
   }
   // The computing caller gets the plan itself; the cache keeps its own copy.
-  const fresh = compute();
+  const entry: Entry = { fp, day, at: now.getTime(), value: Promise.resolve(null), run: newComposeRun(), settled: false, next: null };
+  const fresh = compute(entry.run).then(
+    (v) => { entry.settled = true; return v; },
+    (e: unknown) => {
+      entry.settled = true;
+      if (e instanceof ComposeSuperseded && entry.next) return entry.next.then(_copy) as Promise<T>;
+      throw e;
+    },
+  );
   const value = fresh.then(_copy);
-  _cache.set(key, { fp, day, at: now.getTime(), value });
+  entry.value = value;
+  // The same plan still composing from older state: stop it, its callers get this one.
+  if (hit && !hit.settled) {
+    hit.next = value;
+    hit.run.superseded = true;
+  }
+  _cache.set(key, entry);
   value.catch(() => { if (_cache.get(key)?.value === value) _cache.delete(key); });
   return fresh;
 }

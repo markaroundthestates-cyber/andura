@@ -25,10 +25,13 @@ const MIN_SESSIONS = 2;
 const norm = (s) => String(s).toLowerCase().replace(/[/()]/g, ' ').replace(/\s+/g, ' ').trim();
 const isStation = (t) => t === 'cable' || t === 'machine';
 
-/** One name is a literal multi-word phrase of the other. @param {string} a @param {string} b */
+/** A name normalized once, with its word count. @param {string} n */
+const normed = (n) => { const s = norm(n); return { s, w: s.split(' ').length }; };
+
+/** One name is a literal multi-word phrase of the other. @param {{s: string, w: number}} a @param {{s: string, w: number}} b */
 function literalTwin(a, b) {
-  const [s, l] = norm(a).split(' ').length <= norm(b).split(' ').length ? [norm(a), norm(b)] : [norm(b), norm(a)];
-  return s !== l && s.split(' ').length >= 2 && (l.includes(`${s} `) || l.includes(` ${s}`));
+  const [s, l] = a.w <= b.w ? [a, b] : [b, a];
+  return s.s !== l.s && s.w >= 2 && (l.s.includes(`${s.s} `) || l.s.includes(` ${s.s}`));
 }
 
 /** @type {Map<string, string[]>|null} */
@@ -39,9 +42,12 @@ export function usedVariantTwins(name) {
   if (!_twins) {
     _twins = new Map();
     const act = Object.entries(EXERCISE_METADATA).filter(([, m]) => m && m.status === 'CORE_AUTO');
+    // Each name normalized once: per pair it was 4 normalizations (a ~20k-pair regex
+    // pass, the slowest part of a cold compose on the A13).
+    const nn = new Map(act.map(([n]) => [n, normed(n)]));
     for (const [a, ma] of act) {
       for (const [b, mb] of act) {
-        if (a === b || !literalTwin(a, b)) continue;
+        if (a === b || !literalTwin(/** @type {{s: string, w: number}} */ (nn.get(a)), /** @type {{s: string, w: number}} */ (nn.get(b)))) continue;
         if (ma.tier !== mb.tier || movementKey(a, ma, true) !== movementKey(b, mb, true)) continue;
         if (ma.equipment_type !== mb.equipment_type && !(isStation(ma.equipment_type) && isStation(mb.equipment_type))) continue;
         (_twins.get(a) ?? _twins.set(a, []).get(a))?.push(b);

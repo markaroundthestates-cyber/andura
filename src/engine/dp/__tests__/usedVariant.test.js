@@ -5,6 +5,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { onUsedVariants, usedVariantTwins } from '../usedVariant.js';
 import { loggedRowMatcher } from '../logIdentity.js';
+import { EXERCISE_METADATA } from '../../exerciseLibrary.js';
+import { movementKey } from '../../sessionBuilder.js';
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 9, 9);
@@ -59,5 +61,25 @@ describe('dp_same_lift_variants_v1 — one history for Lat Pulldown / Wide-Grip'
   it('flag OFF → two lifts', () => {
     localStorage.setItem('_devFlags', JSON.stringify({ dp_same_lift_variants_v1: false }));
     expect(loggedRowMatcher('Lat Pulldown')({ ex: 'Wide-Grip Lat Pulldown' })).toBe(false);
+  });
+});
+
+describe('usedVariantTwins — the once-per-name normalization keeps every twin', () => {
+  // The pre-2026-12-21 per-pair form (4 normalizations per pair), as the reference.
+  const norm = (s) => String(s).toLowerCase().replace(/[/()]/g, ' ').replace(/\s+/g, ' ').trim();
+  const literalTwin = (a, b) => {
+    const [s, l] = norm(a).split(' ').length <= norm(b).split(' ').length ? [norm(a), norm(b)] : [norm(b), norm(a)];
+    return s !== l && s.split(' ').length >= 2 && (l.includes(`${s} `) || l.includes(` ${s}`));
+  };
+  const isStation = (t) => t === 'cable' || t === 'machine';
+  it('matches the per-pair reference for every CORE_AUTO lift', () => {
+    const act = Object.entries(EXERCISE_METADATA).filter(([, m]) => m && m.status === 'CORE_AUTO');
+    for (const [a, ma] of act) {
+      const want = act.filter(([b, mb]) => a !== b && literalTwin(a, b) && ma.tier === mb.tier
+        && movementKey(a, ma, true) === movementKey(b, mb, true)
+        && (ma.equipment_type === mb.equipment_type || (isStation(ma.equipment_type) && isStation(mb.equipment_type))))
+        .map(([b]) => b);
+      expect(usedVariantTwins(a)).toEqual(want);
+    }
   });
 });
