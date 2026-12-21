@@ -249,12 +249,13 @@ export function TDEEStrip(): JSX.Element {
     setProteinEdit(true);
   }
   function saveKcal(): void {
-    const n = Number(kcalDraft);
-    if (Number.isFinite(n) && n >= 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
+    // An emptied field is not a day eaten at 0 kcal (Number('') is 0): it would read as a huge deficit.
+    const n = kcalDraft.trim() === '' ? NaN : Number(kcalDraft);
+    if (Number.isFinite(n) && n > 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
     setKcalEdit(false);
   }
   function saveProtein(): void {
-    const n = Number(proteinDraft);
+    const n = proteinDraft.trim() === '' ? NaN : Number(proteinDraft);
     if (Number.isFinite(n) && n >= 0 && n <= 500) { setDailyProtein(dateISO, n); scheduleDesktopFeedPublish(); }
     setProteinEdit(false);
   }

@@ -39,6 +39,7 @@ import { DB } from '../../../../db.js';
 import { INSESSION_RATING_TO_RPE } from '../../../stores/workoutStore.logic';
 import { coachPick } from '../../../lib/coachVoice';
 import { isPerHandLoad } from '../../../lib/exerciseDisplay';
+import { resolveActivePhase } from '../../../lib/phaseResolution';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
@@ -1170,6 +1171,7 @@ export function Workout(): JSX.Element {
       // apply the fatigue taper. The engine decides phase-aware whether to move
       // weight (newKg) or reps (newReps, weight held = holdKg).
       const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
+        energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
         // Shared current-recommended-load: feed the engine the LIVE rec (recKg/
         // recReps), not the stale per-exercise target — so a prior in-session
         // bump is the baseline for the next bump (the up-ramp never computes
