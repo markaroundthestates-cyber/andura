@@ -59,6 +59,7 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const pausedSnapshot = useWorkoutStore((s) => s.pausedSnapshot);
   const lastSession = useWorkoutStore((s) => s.lastSession);
+  const sessionExercises = useWorkoutStore((s) => s.sessionExercises);
   // Aerobic mode-gate — a PURE aerobic user must never see the gym resume pill.
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const mode = getCurrentMode({
@@ -139,10 +140,12 @@ export function SessionPill({ onPress }: SessionPillProps = {}): React.JSX.Eleme
 
   if (!active && !paused) return null;
 
-  // Derive current exercise name from the planned aggregate; fall back to the
-  // generic "Session" label when the engine returns null or is still loading.
+  // The name comes from the list this session really runs (a swap or "Ocupat" changes it),
+  // else from the plan; the generic "Session" label when neither is there yet.
+  const list =
+    sessionExercises && sessionExercises.sessionStart === sessionStart ? sessionExercises.list : planned?.exercises;
   const currentExerciseName =
-    planned?.exercises[Math.min(exIdx, (planned?.exercises.length ?? 1) - 1)]?.name ??
+    list?.[Math.min(exIdx, list.length - 1)]?.name ??
     t('sessionPill.sessionFallback');
 
   const label = paused
