@@ -201,7 +201,7 @@ export default function SalaMea(): React.JSX.Element {
                         }}
                         style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.accent.ember }}
                       >
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.accent.ember }}>{t('gymProfile.delete')}</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.emberInk }}>{t('gymProfile.delete')}</Text>
                       </PressScale>
                       <PressScale
                         testID={`sala-mea-gym-${g.id}-delete-no`}

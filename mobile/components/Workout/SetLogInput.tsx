@@ -362,7 +362,7 @@ export function SetLogInput({
           />
         </View>
         {secError && (
-          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: colors.accent.emberRed }}>
+          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: colors.brickDark }}>
             {secError}
           </Text>
         )}
@@ -519,7 +519,7 @@ export function SetLogInput({
             plusTestID="kg-plus"
           />
           {kgInvalid && (
-            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
+            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.brickDark }}>
               {t('setLog.kgError')}
             </Text>
           )}
@@ -539,7 +539,7 @@ export function SetLogInput({
             plusTestID="reps-plus"
           />
           {repsInvalid && (
-            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
+            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.brickDark }}>
               {t('setLog.repsError')}
             </Text>
           )}

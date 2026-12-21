@@ -117,7 +117,7 @@ export default function LogWeight(): React.JSX.Element {
             </Text>
           </ProgresCard>
           {kgError && (
-            <Text testID="weight-kg-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
+            <Text testID="weight-kg-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.emberInk }}>
               {kgError}
             </Text>
           )}
@@ -145,7 +145,7 @@ export default function LogWeight(): React.JSX.Element {
             }}
           />
           {dateError && (
-            <Text testID="weight-date-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
+            <Text testID="weight-date-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.emberInk }}>
               {dateError}
             </Text>
           )}

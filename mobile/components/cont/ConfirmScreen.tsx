@@ -21,6 +21,7 @@ import { Entrance } from '../motion/Entrance';
 import { PressableScale } from '../motion/PressableScale';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { contrast } from '../../lib/skins/skinColors';
 
 export type ConfirmAccentVariant = 'gradient' | 'danger';
 
@@ -145,7 +146,7 @@ export function ConfirmScreen({
                 </LinearGradient>
               ) : (
                 <View style={{ paddingVertical: 16, alignItems: 'center', backgroundColor: colors.brickDark }}>
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: '#ffffff' }}>{acceptLabel}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: contrast('#ffffff', colors.brickDark) >= 4.5 ? '#ffffff' : colors.paper }}>{acceptLabel}</Text>
                 </View>
               )}
             </PressableScale>

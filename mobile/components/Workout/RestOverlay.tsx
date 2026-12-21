@@ -55,6 +55,8 @@ export function RestOverlay({
     : null;
 
   const textInk = isDark ? colors.ink : '#f3f5fc';
+  // The card stays dark in Light: the deep accent does not read on it, its bright pair does.
+  const accentInk = isDark ? colors.brick : colors.ctaPair[0];
 
   return (
     <Animated.View
@@ -98,7 +100,7 @@ export function RestOverlay({
           style={
             signed
               ? { fontFamily: SIGNATURE_FONTS.label, fontSize: SIGNATURE_METRICS.label, letterSpacing: 1.4, textTransform: 'uppercase', color: sig.accent }
-              : { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.brick }
+              : { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: accentInk }
           }
         >
           {t('restOverlay.kicker')}

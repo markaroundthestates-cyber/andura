@@ -59,7 +59,7 @@ export function SVGCountdownRing({
   strokeWidth = 4,
   timeColor,
 }: SVGCountdownRingProps): React.JSX.Element {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
   const center = diameter / 2;
   const radius = center - strokeWidth;
@@ -69,7 +69,9 @@ export function SVGCountdownRing({
     totalSec > 0 ? Math.min(1, Math.max(0, 1 - remainingSec / totalSec)) : 0;
   const dashOffset = progressRatio * circumference;
   const mmss = formatMMSS(remainingSec);
-  const ringColor = getRingColor(progressRatio, colors.brick, colors.warn);
+  const ringColor = isDark
+    ? getRingColor(progressRatio, colors.brick, colors.warn)
+    : getRingColor(progressRatio, colors.ctaPair[0]) // the rest card is dark in Light too;
   const isUrgent = progressRatio >= 0.9;
 
   // Urgent pulse (web @keyframes pulse-urgent) — opacity 1 → 0.55 loop. Reduced

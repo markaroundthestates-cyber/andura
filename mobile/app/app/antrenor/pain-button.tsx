@@ -264,7 +264,7 @@ export default function PainButton(): React.JSX.Element {
         </PressScale>
         {showClearPin && (
           <PressScale testID="pain-clear-pin" hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" onPress={handleClearPin} style={{ paddingVertical: 12, marginTop: 4 }}>
-            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: colors.accent.voltDeep }}>
+            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: colors.olive }}>
               {t('painButton.clearPinCta')}
             </Text>
           </PressScale>

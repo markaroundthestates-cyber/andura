@@ -190,7 +190,7 @@ export default function Prieteni(): React.JSX.Element {
                       <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('partner.unpairCancel')}</Text>
                     </PressScale>
                     <PressScale testID={`prieteni-remove-accept-${f.uid}`} hitSlop={{ top: 15, bottom: 15, left: 5, right: 5 }} disabled={busy} onPress={() => void handleRemove(f.uid)}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.accent.ember }}>{t('partner.unpairAccept')}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.emberInk }}>{t('partner.unpairAccept')}</Text>
                     </PressScale>
                   </View>
                 ) : (
@@ -239,7 +239,7 @@ export default function Prieteni(): React.JSX.Element {
           />
           <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('partner.emailHint')}</Text>
           {result && (
-            <Text testID="prieteni-result" style={{ fontSize: 13, color: result === 'ok' ? colors.ink2 : colors.accent.ember }}>
+            <Text testID="prieteni-result" style={{ fontSize: 13, color: result === 'ok' ? colors.ink2 : colors.emberInk }}>
               {t(`partner.requestResult.${result}`)}
             </Text>
           )}
