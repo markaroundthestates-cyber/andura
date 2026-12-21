@@ -126,6 +126,21 @@ describe('LogoutConfirm — pending sync is flushed before the wipe', () => {
     expect(mockReplace).not.toHaveBeenCalledWith('/auth');
   });
 
+  it('leaving with the phone Back button while saving keeps the account signed in', async () => {
+    mockOwesStores = true;
+    mockFlushStores.mockImplementationOnce(async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+      mockOwesStores = false;
+      return true;
+    });
+    const { unmount } = render(<LogoutConfirm />);
+    await pressAccept();
+    unmount();
+    await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
+    expect(useAppStore.getState().isAuthenticated).toBe(true);
+    expect(mockReplace).not.toHaveBeenCalledWith('/auth');
+  });
+
   it('nothing of the account stays in memory for the next one to sign in', async () => {
     useWorkoutStore.setState({ deletedSessionTs: [111], abandonedSession: { sessionStart: 1 } as never });
     useMetabolicStore.setState({ forecasts: [{ id: 'a' } as never], scores: [{ id: 'a' } as never] });

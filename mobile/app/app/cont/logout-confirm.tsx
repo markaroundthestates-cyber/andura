@@ -6,7 +6,7 @@
 // Navigation: web navigate()/gotoPath → the RN nav shim (gotoReplace to /auth,
 // goto('settings-danger') for cancel).
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { useAppStore } from '../../../../src/react/stores/appStore';
@@ -51,6 +51,11 @@ export default function LogoutConfirm() {
   const savingRef = useRef(false);
   const cancelled = useRef(false);
   const signingOut = useRef(false);
+  // The phone's Back button leaves the screen without handleCancel: it means the same.
+  useEffect(() => {
+    cancelled.current = false;
+    return () => { cancelled.current = true; };
+  }, []);
 
   async function handleAccept(): Promise<void> {
     if (savingRef.current) return;
