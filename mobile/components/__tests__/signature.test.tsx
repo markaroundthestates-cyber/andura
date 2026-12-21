@@ -245,10 +245,15 @@ describe('primitives', () => {
     render(<><SectionLabel>Recuperare</SectionLabel><DisplayTitle>Spate și umeri</DisplayTitle></>);
     expect(screen.getAllByRole('header')).toHaveLength(2);
     expect(screen.getByText('Spate și umeri')).toBeTruthy();
-    // The day title leans on a wrapping View (Android ignores skew on Text); names stay upright.
+    // A one-line day title is redrawn slanted (decorative) once measured; the real Text stays
+    // for screen readers. Names stay upright.
     render(<><DisplayTitle testID="hero-t">Pull</DisplayTitle><DisplayTitle testID="name-t" size="name">Hammer Curl</DisplayTitle></>);
-    expect(StyleSheet.flatten(screen.getByTestId('hero-t-slant').props.style).transform).toEqual([{ skewX: '-10deg' }]);
-    expect(screen.queryByTestId('name-t-slant')).toBeNull();
+    expect(screen.queryByTestId('hero-t-slant', { includeHiddenElements: true })).toBeNull();
+    fireEvent(screen.getByTestId('hero-t'), 'textLayout', { nativeEvent: { lines: [{ x: 0, y: 0, width: 120, height: 70, ascender: 60, descender: 10, capHeight: 50, xHeight: 30, text: 'PULL' }] } });
+    expect(screen.getByTestId('hero-t-slant', { includeHiddenElements: true })).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByTestId('hero-t').props.style).opacity).toBe(0);
+    expect(screen.getByRole('header', { name: 'Pull' })).toBeTruthy();
+    expect(screen.queryByTestId('name-t-slant', { includeHiddenElements: true })).toBeNull();
     const condensed = displayTitleStyle('hero', 'condensed', '#fff');
     expect(condensed).toMatchObject({ fontFamily: 'Anton', fontSize: 63, fontVariant: ['tabular-nums'], textTransform: 'uppercase' });
     // Names and numbers stand upright; the weights use Anton on every pack.

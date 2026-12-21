@@ -1,7 +1,9 @@
 // Signature type: the small spaced section label and the heavy display title (day name,
 // exercise name, big numbers). Text scales with the system font size; long titles wrap.
-import type { ReactNode } from 'react';
-import { Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import Svg, { Text as SvgText } from 'react-native-svg';
+import { Decor } from './Decor';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../../lib/skins/signature';
 
 export interface SectionLabelProps {
@@ -63,9 +65,53 @@ export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif
   };
 }
 
-/** The design's day title leans forward. Anton has no italic and Android ignores skew on
- *  Text, so the slant sits on a wrapping View; names and numbers stand upright. */
-export const HERO_SLANT = '-10deg';
+/** The design's day title leans forward. Anton has no italic and Android can't skew a View,
+ *  so a one-line day title is drawn slanted in SVG over the real (invisible, still read)
+ *  Text; wrapped titles, tests and anything unmeasured stay upright. Names and numbers
+ *  stand upright. */
+export const HERO_SLANT_DEG = 10;
+const SLANT = Math.tan((HERO_SLANT_DEG * Math.PI) / 180);
+
+interface Line { x: number; y: number; w: number; h: number; asc: number }
+
+function SlantedHero({ label, style, testID, accessibilityRole }: { label: string; style: StyleProp<TextStyle>; testID?: string; accessibilityRole: 'header' | 'text' }) {
+  const [line, setLine] = useState<Line | null>(null);
+  const [top, setTop] = useState(0);
+  const flat = StyleSheet.flatten(style);
+  return (
+    <View>
+      <Text
+        testID={testID}
+        accessibilityRole={accessibilityRole}
+        onLayout={(e) => setTop(e.nativeEvent.layout.y)}
+        onTextLayout={(e) => {
+          const ls = e.nativeEvent.lines;
+          const l = ls.length === 1 ? ls[0] : undefined;
+          setLine(l ? { x: l.x, y: l.y, w: l.width, h: l.height, asc: l.ascender } : null);
+        }}
+        style={[style, line ? { opacity: 0 } : null]}
+      >
+        {label}
+      </Text>
+      {line ? (
+        <Decor testID={testID ? `${testID}-slant` : undefined} style={{ position: 'absolute', left: line.x, top: top + line.y }}>
+          <Svg width={line.w + SLANT * line.h + 4} height={line.h}>
+            <SvgText
+              x={0}
+              y={line.asc}
+              fontFamily={flat.fontFamily}
+              fontSize={flat.fontSize}
+              fill={flat.color as string}
+              transform={`translate(${SLANT * line.asc} 0) skewX(-${HERO_SLANT_DEG})`}
+            >
+              {label.toLocaleUpperCase('ro')}
+            </SvgText>
+          </Svg>
+        </Decor>
+      ) : null}
+    </View>
+  );
+}
 
 export interface DisplayTitleProps {
   children: ReactNode;
@@ -79,7 +125,10 @@ export interface DisplayTitleProps {
 
 export function DisplayTitle({ children, size = 'hero', style, testID, numberOfLines, accessibilityRole = 'header' }: DisplayTitleProps) {
   const s = useSignature();
-  const text = (
+  if (size === 'hero' && s.title !== 'serif' && typeof children === 'string' && numberOfLines === undefined) {
+    return <SlantedHero label={children} style={[displayTitleStyle(size, s.title, s.text), style]} testID={testID} accessibilityRole={accessibilityRole} />;
+  }
+  return (
     <Text
       testID={testID}
       accessibilityRole={accessibilityRole}
@@ -89,6 +138,4 @@ export function DisplayTitle({ children, size = 'hero', style, testID, numberOfL
       {children}
     </Text>
   );
-  if (size !== 'hero' || s.title === 'serif') return text;
-  return <View testID={testID ? `${testID}-slant` : undefined} style={{ transform: [{ skewX: HERO_SLANT }] }}>{text}</View>;
 }
