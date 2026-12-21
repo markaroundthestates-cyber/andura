@@ -276,7 +276,13 @@ export const LWW_LEARNED_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-po
 // write-wins too — but a device's list that predates the sync (never stamped) is
 // unioned on the first adopt, not replaced (sync_exclusions_lww_v1, 2026-10-23).
 const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
-export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull']);
+// Maps whose entries the user CLEARS (sync_lww_maps_v1, audit 2026-12-21): object-merged
+// both ways, a cleared pain pin, a deleted invented readiness score, a dropped N-of-1
+// preference or quarantine came straight back from the other device's copy. Last-write-
+// wins makes a clear stick; a device's map that predates the sync is unioned on the first
+// adopt (like the exclusions), so neither side's pins are lost in the switch.
+const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine']);
+export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', ...LWW_MAP_KEYS]);
 export const LWW_CLOUD_NODES = Object.freeze(LWW_SYNC_KEYS.map((k) => `_lww_${fbKey(k)}`));
 const LWW_TS_KEY = 'sync-lww-ts';
 // The stamp each key's mirror last reached the cloud with (Codex audit 12-15, sync #6).
@@ -295,7 +301,8 @@ function _lwwSent() {
 function _lwwActive(k) {
   return LWW_SYNC_KEYS.includes(k)
     && (!LWW_LEARNED_KEYS.includes(k) || isEnabled('sync_lww_learned_v1'))
-    && (!LWW_UNION_FIRST_KEYS.includes(k) || isEnabled('sync_exclusions_lww_v1'));
+    && (!LWW_UNION_FIRST_KEYS.includes(k) || isEnabled('sync_exclusions_lww_v1'))
+    && (!LWW_MAP_KEYS.includes(k) || isEnabled('sync_lww_maps_v1'));
 }
 
 /** Would RTDB keep anything of this value? (null, [] and {} vanish on write.) @param {unknown} v @returns {boolean} */
@@ -795,6 +802,9 @@ export async function syncFromFirebase() {
               const theirs = new Set(v).size;
               v = [...new Set([...own, ...v])];
               grew = v.length > theirs;
+            } else if (LWW_MAP_KEYS.includes(k) && typeof stamps[k] !== 'number' && own && v && typeof own === 'object' && typeof v === 'object' && !Array.isArray(own) && !Array.isArray(v)) {
+              grew = Object.keys(own).some((x) => !(x in v));
+              v = { ...v, ...own };
             }
             DB.set(k, v);
             // A union that added this device's entries is a new write: stamped now, it is
