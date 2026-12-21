@@ -343,7 +343,15 @@ const SYNCED: SyncedStore[] = [
           const l = localTs[k] ?? 0;
           const r = typeof remoteTs[k] === 'number' ? remoteTs[k] : 0;
           const src = l > r ? ld : r > l ? rd : null;
-          if (!src || !(k in src)) continue;
+          if (!src) continue;
+          if (!(k in src)) {
+            // RTDB drops [] and null: a field the other device stamped later but sent without
+            // was cleared there, not left out (sync_onboarding_cleared_fields_v1, 2026-12-21 —
+            // a cleared refusal list came back from this device's older copy).
+            if (src !== rd || ld[k] === undefined || !isEnabled('sync_onboarding_cleared_fields_v1')) continue;
+            out[k] = Array.isArray(ld[k]) ? [] : null;
+            continue;
+          }
           out[k] = src[k];
           if (k === 'focusPreset') out.focusPresetPickedAt = src.focusPresetPickedAt ?? null; // the pair never drifts
         }

@@ -343,7 +343,7 @@ export function SettingsProfile(): JSX.Element {
           const st = s.useScheduleStore.getState();
           const seeded = s.defaultWeekForFrequency(priorFrequency);
           if (st.days.some((d, i) => d !== seeded[i])) return; // calendar personalizat — pastreaza-l
-          st.resetWeekly();
+          st.resetWeekly(undefined, true);
         })
         .catch(() => { /* schedule re-seed best-effort */ });
     }

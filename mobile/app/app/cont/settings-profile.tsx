@@ -226,7 +226,7 @@ export default function SettingsProfile() {
           const st = m.useScheduleStore.getState();
           const seeded = m.defaultWeekForFrequency(priorFrequency);
           if (st.days.some((d, i) => d !== seeded[i])) return;
-          st.resetWeekly();
+          st.resetWeekly(undefined, true);
         })
         .catch(() => {
           // Best-effort re-seed.
