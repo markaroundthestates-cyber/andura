@@ -18,6 +18,7 @@ import { isoWeek } from '../util/isoWeek.js';
 // cross-day dedup so the in-session pairing rule never drifts from it. Import is
 // cycle-safe: lumbarDedup → frequencySplit → (constants, focus) only.
 import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
+import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
 // lower/full) — the target muscle groups + their session-slot bias come from the
@@ -4465,7 +4466,11 @@ export function buildSession(cluster, ctx) {
       ctx?.effectiveRepsSetsTrim, noviceCompoundFloor, ctx?.anchorProtect === true,
       structuralDemoteSet, isEmphasizedGroup || loneMevExercise,
     );
-    exs.forEach((e, i) => { setsByName[e.name] = counts[i]; });
+    // dp_lone_day_mev_delivery_v1 — a once-a-week group fills its isolations (<=4 sets) to MEV.
+    const filled = Array.isArray(ctx?.loneDayMevGroups) && ctx.loneDayMevGroups.includes(g)
+      ? fillLoneDayMev(exs, counts, budget, g, (i) => exs[i].tier !== COMPOUND_TIER)
+      : counts;
+    exs.forEach((e, i) => { setsByName[e.name] = filled[i]; });
   }
   let exercises = chosen.map((e) => ({
     name: e.name,

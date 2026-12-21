@@ -52,6 +52,7 @@ import {
 import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js';
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
+import { mevSafeTrim } from './mevSafeTrim';
 import {
   personaMrvCeilings,
   recomputeWeeklyDelivered,
@@ -1918,13 +1919,28 @@ export async function composePlannedWorkoutToday(
     const trimCapMin = isEnabled('dp_user_cap_own_pace_v1') && hasUserTimeCap && timeCapMin === userTimeMin && pace > 1
       ? timeCapMin / pace
       : timeCapMin;
-    const timeTrimmed = trimSessionToTimeBudget(
+    const fatigueTrimmed = trimSessionToTimeBudget(
       energyScaled,
       warmup?.durationMin ?? 0,
       trimCapMin,
       trimGuard ?? undefined,
       userHardCap,
     );
+    // dp_lone_day_mev_time_v1 — the fatigue-scaled cap (legs 75 x 0.8) may not take a group
+    // trained once a week under its weekly MEV: trim from the plan to the persona cap in
+    // his own minutes, taking only from groups above MEV.
+    const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap
+      ? mevSafeTrim(
+        energyScaled,
+        fatigueTrimmed,
+        (xs) => computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0,
+        (e, i) => trimSetFloor(e, i, false),
+        trimCapMin,
+        personaTimeCapMin(personaId),
+        pace,
+        (plan as { __loneDayGroups?: string[] }).__loneDayGroups,
+      )
+      : fatigueTrimmed;
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim
     // above measures the standard estimate, ~1.5× fast for him (a "55 min" Friday ran ~83).
     // When the day is still over the cap in HIS minutes, exercises of groups with NO weekly

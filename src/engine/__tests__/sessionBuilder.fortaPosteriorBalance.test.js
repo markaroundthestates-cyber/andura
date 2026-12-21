@@ -46,12 +46,14 @@ function activeOffsets(freq) {
   return out;
 }
 
-// floorOff=true forces ONLY dp_forta_posterior_balance_v1 OFF (rest live default).
+// floorOff=true forces dp_forta_posterior_balance_v1 OFF (rest live default, lone-day MEV held).
 async function composeWeek(data, floorOff) {
   resetWorld();
   try {
-    if (floorOff) localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ dp_forta_posterior_balance_v1: false }));
-    else localStorage.removeItem(DEV_FLAGS_KEY);
+    // The 2026-12-21 lone-day MEV rules also lift a once-a-week posterior group — held OFF in
+    // BOTH arms so the A/B isolates the posterior balance this file measures.
+    const held = { dp_lone_day_recovery_floor_v1: false, dp_lone_day_mev_delivery_v1: false, dp_lone_day_mev_time_v1: false };
+    localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(floorOff ? { ...held, dp_forta_posterior_balance_v1: false } : held));
   } catch { /* jsdom always has localStorage */ }
   world.useOnboardingStore.setState({
     data: { ...data, focusPresetPickedAt: null },

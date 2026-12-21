@@ -713,6 +713,23 @@ export const FLAGS = Object.freeze({
   //   day carries the weekly MEV, never more than max(MEV, weekly / balanced). Glutes
   //   excluded (squat + hinge load them). Pinned OFF in fp + sims.
   dp_lone_day_mev_v1: { rollout: 1, default: true },
+  // dp_lone_day_recovery_floor_v1 (2026-12-21, founder "nicio grupa sub MEV") — the
+  //   recovery cut (partial x0.80) on a group trained once a week is never made up later
+  //   in the week: his lone Sunday leg day cut quads 8 -> 6.4 (week 6 / MEV 8). For a
+  //   once-a-week group the cut stops at min(pre-cut, MEV). Pinned OFF in fp + sims.
+  dp_lone_day_recovery_floor_v1: { rollout: 1, default: true },
+  // dp_lone_day_mev_delivery_v1 (2026-12-21, founder "nicio grupa sub MEV") — a group
+  //   trained once a week could not carry its MEV on that day: calves two slots x 3 = 6
+  //   of 8 (isolation band), glutes kept the balanced divisor (5 of 6). Glutes join the
+  //   lone-day divisor and a once-a-week group fills its isolations up to 4 sets until
+  //   it reaches min(day budget, MEV). Sets only, no exercise added. Pinned OFF in fp + sims.
+  dp_lone_day_mev_delivery_v1: { rollout: 1, default: true },
+  // dp_lone_day_mev_time_v1 (2026-12-21, founder "nicio grupa sub MEV, max ~75 min in
+  //   ritmul meu") — the leg-day time cap 75 x 0.8 = 60 trimmed Seated Calf Raise + a calf
+  //   set on his lone leg day (calves 2 / MEV 8) though the day ran 68 min in his pace. When
+  //   the fatigue-scaled trim takes sets from a group whose day dose is at/below its weekly
+  //   MEV, the day may run to the persona cap in his own minutes. Pinned OFF in fp + sims.
+  dp_lone_day_mev_time_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).
