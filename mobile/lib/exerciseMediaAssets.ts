@@ -207,7 +207,6 @@ export const EXERCISE_MEDIA_ASSETS: Readonly<Record<string, ImageSourcePropType>
   '/exercise-media/pike-push-up.webp': require('../../public/exercise-media/pike-push-up.webp'),
   '/exercise-media/pike-push-up-2.webp': require('../../public/exercise-media/pike-push-up-2.webp'),
   '/exercise-media/plank.webp': require('../../public/exercise-media/plank.webp'),
-  '/exercise-media/plank-2.webp': require('../../public/exercise-media/plank-2.webp'),
   '/exercise-media/plate-loaded-hip-thrust-machine.webp': require('../../public/exercise-media/plate-loaded-hip-thrust-machine.webp'),
   '/exercise-media/plate-loaded-hip-thrust-machine-2.webp': require('../../public/exercise-media/plate-loaded-hip-thrust-machine-2.webp'),
   '/exercise-media/plate-pinch-hold.webp': require('../../public/exercise-media/plate-pinch-hold.webp'),
