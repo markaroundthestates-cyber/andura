@@ -129,3 +129,17 @@ export function reconcileLadderStep({ status, kg, repsTarget, progressionStage, 
   }
   return null;
 }
+
+/**
+ * dp_note_matches_kg_v1 (founder replay 2026-12-21) — the note is composed in _recommendRaw,
+ * then calibration, the safety cap, the PR-floor and the getSmartRecommendation gates move the
+ * kg: RDL 100 shown under "Ultima data: 90 kg × 7", Seated Calf 95 under "100 kg × 8". True
+ * when the last load the note names is not the final kg (dp.js then rewrites it, like every
+ * sibling note); a note that names no load is left alone.
+ * @param {unknown} note @param {number} kg
+ * @returns {boolean}
+ */
+export function noteKgStale(note, kg) {
+  const named = typeof note === 'string' ? [...note.matchAll(/(\d+(?:\.\d+)?) kg/g)].pop() : undefined;
+  return Boolean(named) && Number(kg) > 0 && Number(named?.[1]) !== Number(kg);
+}

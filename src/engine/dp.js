@@ -8,7 +8,7 @@ import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from '
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, plateauExtraSets } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
-import { reconcileFloorUp, reconcileLadderStep } from './dp/ladderReconcile.js';
+import { reconcileFloorUp, reconcileLadderStep, noteKgStale } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
 import { now as clockNow } from './clock.js';
 import { suggestStartWeight } from './coldStartGuidelines.js';
@@ -32,8 +32,8 @@ import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
-import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
-import { followRecentReps, yieldedCap, lastSessionTop } from './dp/followRecent.js';
+import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
+import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
@@ -1357,7 +1357,7 @@ export const DP = {
     const ranges = /** @type {Record<string, number[]>} */ (this.REP_RANGES);
     const range = ranges[ex] || [8,12];
     const [rMin, rMax] = range;
-    const lastLog = isEnabled('dp_lone_last_anchor_v1') ? loneLastAnchor(this.getLogs(ex, 12), logs) : logs[0]; // Codex 12-15 weight #4
+    const lastLog = (isEnabled('dp_session_top_anchor_v1') && sessionTopSet(this.getLogs(ex, 12), rMin ?? 8)) || (isEnabled('dp_lone_last_anchor_v1') ? loneLastAnchor(this.getLogs(ex, 12), logs) : logs[0]); // Codex 12-15 weight #4; replay1221 top set
     if (!lastLog) return {
       stage: 'INIT', level: 0, logs: [],
       lastW: 0, lastReps: 8, lastRPE: 7,
@@ -1405,7 +1405,7 @@ export const DP = {
     // lastRepsBelowTarget: the last set felt hard AND reps fell clearly short of the
     // bottom of the range (true overload / failed set) — eases immediately even on
     // one set. Threshold = below rMin (could not finish the minimum prescribed reps).
-    const lastRepsBelowTarget = lastRPE >= 8.5 && lastReps < (rMin ?? 8);
+    const lastRepsBelowTarget = isEnabled('dp_session_top_anchor_v1') ? (logs[0].rpe || 7) >= 8.5 && parseInt(String(logs[0].reps), 10) < (rMin ?? 8) : lastRPE >= 8.5 && lastReps < (rMin ?? 8); // ON: the set done last, not the anchor
 
     // consecutiveEasyHit: count of most-recent logs (newest-first) that were NOT
     // hard (rpe < 8.5) AND hit the rep target (reps >= rMin). A run of these is the
@@ -1457,7 +1457,7 @@ export const DP = {
       const rt = result.repsTarget ?? 12;
       // dp_cut_restraint_energy_v1: on a deliberate cut, calibration lifts no higher than his last session's top load.
       const cutProvenOnly = isEnabled('dp_cut_restraint_energy_v1') && (explicitCut(DB.get('phase-override'), energyPhase) || (isEnabled('dp_deficit_throttle_v1') && energyPhase === 'CUT'));
-      const demoCap = cutProvenOnly ? lastSessionTop(this.getLogs(ex, 12)) : this._demonstratedWorkingW_e1rm(ex, rt, true) || this._demonstratedWorkingW(ex, rt);
+      const demoCap = cutProvenOnly ? lastSessionTop(this.getLogs(ex, 12), this.getState(ex).rMin) : this._demonstratedWorkingW_e1rm(ex, rt, true) || this._demonstratedWorkingW(ex, rt);
       const calibrated = clampCalibratedToDemonstrated(this._applyCalibration(ex, result.kg), result.kg, demoCap);
       result.kg = this.roundToStep(calibrated, ex);
 
@@ -1486,7 +1486,7 @@ export const DP = {
       if (this._returnDeload(ex, nowMs) == null) {
         const phaseOverride = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
         const rng = this.getPhaseAwareRepRange(ex, this._isInCut(phaseOverride, nowMs, energyPhase));
-        const floorW = cutProvenOnly ? this._demonstratedWorkingW(ex, rng[0] ?? 8) : isEnabled('dp_demo_floor_subfloor_v1') ? Math.max(this._demoWorkingW(ex, rng[0] ?? 8), subfloorDemoW(this._demoLogs(ex), rng[0] ?? 8, (w, r, p) => this.e1RMForSet(w, r, p, ex), (e, rt) => this._kgFromE1RM(e, rt))) : this._demoWorkingW(ex, rng[0] ?? 8);
+        const floorW = cutProvenOnly ? cutFloorW(this, ex, rng[0] ?? 8) : isEnabled('dp_demo_floor_subfloor_v1') ? Math.max(this._demoWorkingW(ex, rng[0] ?? 8), subfloorDemoW(this._demoLogs(ex), rng[0] ?? 8, (w, r, p) => this.e1RMForSet(w, r, p, ex), (e, rt) => this._kgFromE1RM(e, rt))) : this._demoWorkingW(ex, rng[0] ?? 8);
         if (floorW > 0 && Number.isFinite(result.kg) && result.kg > 0 && result.kg < floorW) {
           // CLUSTER 2 (cycle-10, dp/ladderReconcile.js): roundToStep(floorW) is NEAREST,
           // so on a COARSE barbell PLATE grid it snaps the proven load DOWN below the floor
@@ -2906,7 +2906,7 @@ export const DP = {
         result.nof1Bias = bias;
       }
     }
-
+    if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
     return result;
   }
 };
