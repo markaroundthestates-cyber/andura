@@ -37,15 +37,16 @@ export const TREND_WINDOW_DAYS = 56;
 const MIN_SESSIONS = 4;
 const MAX_LIFTS = 6;
 /** Smaller moves are within a day's noise. */
-const UP_PCT = 2;
-const DOWN_PCT = -3;
+export const UP_PCT = 2;
+export const DOWN_PCT = -3;
 const DAY_MS = 86_400_000;
 
 const e1rm = (kg: number, reps: number): number => kg * (1 + reps / 30);
 
-interface SessionPoint { date: string; at: number; kg: number; reps: number; e1rm: number }
+export interface SessionPoint { date: string; at: number; kg: number; reps: number; e1rm: number }
 
-function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
+/** One session's figure for a lift; null when it has fewer than two working sets. */
+export function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
   const sets = rows
     // A calibration probe (100 x 1 to find the load) is not a working set.
     .filter((r) => !r.calibration && !r.baseline)
