@@ -78,6 +78,7 @@ import {
   allocateWeeklyVolumeByRecovery,
 } from './volumeAdaptation.js';
 import { deriveCoachAdaptations } from './coachAdaptations.js';
+import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
 import {
   weekSessionSpreadByGroup,
@@ -902,7 +903,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   // the redistribution reads — otherwise the cut ran a NON-dose state while the
   // redistribution used the dose-scaled mergedState, and the freed volume was mis-
   // allocated. dp_recovery_dose_v1 OFF → both are non-dose already → byte-identical.
-  const recoveredTargets = applyRecoveryToVolumeBudget(
+  const recoveredTargetsRaw = applyRecoveryToVolumeBudget(
     madeUpTargets,
     recoveryLogs,
     date.getTime(),
@@ -912,6 +913,11 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       resistanceState: recoveryLogs.length > 0 ? doseRecoveryState() : undefined,
     },
   );
+  // dp_lone_day_recovery_floor_v1 — a group trained once a week cannot make the cut up
+  // later in the week, so the cut stops at min(pre-cut, MEV). OFF → the plain cut.
+  const recoveredTargets = isEnabled('dp_lone_day_recovery_floor_v1')
+    ? floorLoneDayRecoveryCut(madeUpTargets, recoveredTargetsRaw, trueSessionsPerGroup)
+    : recoveredTargetsRaw;
 
   // Coach Voice — derive the structured adaptations log from the SAME maps the
   // plan was built from (zero recompute of the math, only a diff of deltas). The
@@ -1107,7 +1113,8 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   // Glutes keep the balanced divisor — the day's squat + hinge already load them.
   if (isEnabled('dp_lone_day_mev_v1') && deEmphSet.size > 0 && volumeTargets) {
     for (const roGroup of deEmphSet) {
-      if (roGroup === 'fese') continue;
+      // dp_lone_day_mev_delivery_v1 — glutes too: squat + hinge left them at 5 of MEV 6.
+      if (roGroup === 'fese' && !isEnabled('dp_lone_day_mev_delivery_v1')) continue;
       const trueFreq = trueSessionsPerGroup[roGroup];
       const raised = sessionsPerGroup[roGroup];
       if (typeof trueFreq !== 'number' || typeof raised !== 'number' || raised <= trueFreq) continue;
@@ -1218,7 +1225,11 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // day (visibly lighter), not just on paper. This is the SAME mergedState that
     // drove the M1 budget cut above (resistance + aerobic) — NOT a new penalty,
     // it only makes the existing cut visible. Empty state (no logs) → no-op.
-    recoveryState: mergedState,
+    // dp_lone_day_recovery_floor_v1 — a group the lone-day floor held lands its floored
+    // dose whole (no extra one-set shave).
+    recoveryState: isEnabled('dp_lone_day_recovery_floor_v1')
+      ? loneDayFlooredState(mergedState, recoveredTargetsRaw, recoveredTargets)
+      : mergedState,
     // M1 fatigued-drop GUARANTEE-AWARENESS (dp_fatigue_drop_guarantee_aware_v1,
     // default ON). The fatigued exercise-drop removed a fatigued group's LAST slot,
     // but the focus guarantees (#WIDTH lateral-delt / #73 lateral-raise / #FOCUS-LEAD
@@ -1747,6 +1758,11 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // dp_mev_group_full_budget_v1 — a group at/below its weekly MEV keeps its full
     // per-session budget when the pool fills fewer slots (sessionBuilder de-balloon).
     mevGroupsKeepBudget: isEnabled('dp_mev_group_full_budget_v1'),
+    // dp_lone_day_mev_delivery_v1 — groups trained once a week: their isolations may take
+    // 4 sets so the day carries the weekly MEV (sessionBuilder, fillLoneDayMev).
+    loneDayMevGroups: isEnabled('dp_lone_day_mev_delivery_v1')
+      ? Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g]))
+      : null,
     // dp_abs_direct_v1 — today's direct-abs dose (schedule/absDirect.js), or null. The
     // React builder only sends user.absDirect when the mode + deficit gate allow abs.
     absDirect: isEnabled('dp_abs_direct_v1') && userState?.user?.absDirect
@@ -1868,5 +1884,10 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // these to re-compose the week's sibling days for the exact delivered recompute.
     __activeWeek: activeWeek,
     __dayIdx: dayIdx,
+    // dp_lone_day_mev_time_v1 — groups trained once a week (the React time trim keeps
+    // them at their MEV dose, mevSafeTrim).
+    ...(isEnabled('dp_lone_day_mev_time_v1')
+      ? { __loneDayGroups: Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g])) }
+      : {}),
   };
 }
