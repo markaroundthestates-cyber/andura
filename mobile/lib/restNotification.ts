@@ -16,6 +16,7 @@ import * as Notifications from 'expo-notifications';
 
 import { t } from '../../src/i18n/index.js';
 import { isNotificationEventOn } from '../../src/react/lib/notificationPrefsSync';
+import { useSettingsStore } from '../../src/react/stores/settingsStore';
 
 // One rest alert at a time, under a FIXED identifier: scheduling again replaces
 // the pending one (Android keys the alarm by identifier) and a cancel reaches an
@@ -81,7 +82,9 @@ export async function ensureRestNotifPermission(): Promise<boolean> {
  */
 export async function scheduleRestEndNotification(seconds: number): Promise<void> {
   if (!isNative || !Number.isFinite(seconds) || seconds <= 0) return;
-  if (!isNotificationEventOn('rest-timer')) return; // "Pauza intre seturi" off in Settings
+  // "Pauza intre seturi" off in Settings — or every notification off (the master switch
+  // greys that row out, so it could not be turned off from there; audit 12-21).
+  if (!useSettingsStore.getState().notificationsEnabled || !isNotificationEventOn('rest-timer')) return;
   // Measured from the call, not from when the queue reaches it (the first rest may
   // wait on the permission prompt).
   const endsAt = Date.now() + seconds * 1000;

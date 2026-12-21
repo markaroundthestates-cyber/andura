@@ -29,7 +29,9 @@ const mockUnregister = jest.fn(async (..._a: unknown[]) => {});
 import { enableNativePush, disableNativePush, installNativePush } from '../nativePush';
 import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 
-const fetchMock = jest.fn(async () => ({ ok: true }));
+// Prefs already on the account by default (json → {}); a test sets null for a new account.
+const mockPrefs: { value: unknown } = { value: {} };
+const fetchMock = jest.fn(async () => ({ ok: true, json: async () => mockPrefs.value }));
 const dispatch = (type: string): void => {
   (globalThis as unknown as { dispatchEvent: (e: { type: string }) => void }).dispatchEvent({ type });
 };
@@ -43,10 +45,24 @@ beforeEach(() => {
   mockUserPath.value = 'users/u1';
   mockPermission.value = true;
   fetchMock.mockClear();
+  mockPrefs.value = {};
   (globalThis as { fetch: unknown }).fetch = fetchMock;
 });
 
 describe('enableNativePush', () => {
+  it('an account with no notificationPrefs gets this phone\'s (the server sends nothing without them)', async () => {
+    mockPrefs.value = null;
+    expect(await enableNativePush()).toBe('granted');
+    const urls = (fetchMock.mock.calls as unknown as [string, { method?: string }][]).map(([u, i]) => `${i?.method ?? 'GET'} ${u.split('?')[0]}`);
+    expect(urls).toContain('PUT https://rtdb.example/users/u1/notificationPrefs.json');
+  });
+
+  it('prefs already on the account are left alone', async () => {
+    expect(await enableNativePush()).toBe('granted');
+    const puts = (fetchMock.mock.calls as unknown as [string, { method?: string }][]).filter(([u, i]) => u.includes('notificationPrefs') && i?.method === 'PUT');
+    expect(puts).toHaveLength(0);
+  });
+
   it('registers the device token under the account\'s fcmTokens', async () => {
     expect(await enableNativePush()).toBe('granted');
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { method: string; body?: string }];
@@ -127,7 +143,8 @@ describe('installNativePush', () => {
     expect(mockUnregister).toHaveBeenCalledTimes(1);
     dispatch('andura:synced');
     await flush();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const tokenPuts = (fetchMock.mock.calls as unknown as [string, { method?: string }][]).filter(([u, i]) => u.includes('/fcmTokens/') && i?.method === 'PUT');
+    expect(tokenPuts).toHaveLength(1);
   });
 
   it('a tap only opens a tab root, never a screen that acts on mount', () => {

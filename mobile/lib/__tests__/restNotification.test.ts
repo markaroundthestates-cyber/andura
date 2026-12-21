@@ -11,6 +11,7 @@ import {
   cancelRestEndNotification,
   rescheduleRestFromStore,
 } from '../restNotification';
+import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 
 const scheduleMock = Notifications.scheduleNotificationAsync as jest.Mock;
 const cancelMock = Notifications.cancelScheduledNotificationAsync as jest.Mock;
@@ -105,4 +106,11 @@ it('Settings "Pauza intre seturi" off: nothing is scheduled', async () => {
   localStorage.removeItem('wv2-notif-event-rest-timer');
   await scheduleRestEndNotification(90);
   expect(scheduleMock).toHaveBeenCalledTimes(1);
+});
+
+it('every notification off (master switch): no rest alert either', async () => {
+  useSettingsStore.setState({ notificationsEnabled: false } as never);
+  await scheduleRestEndNotification(90);
+  expect(scheduleMock).not.toHaveBeenCalled();
+  useSettingsStore.setState({ notificationsEnabled: true } as never);
 });
