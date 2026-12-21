@@ -160,6 +160,7 @@ export default function Cont() {
   const skinned = useSkin() !== null;
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const GroupPanel = signed ? View : Card;
   const [opened, setOpened] = useState('');
   const ro = signed && getCurrentLocale() === 'ro';
   const groups = signed ? SECTIONS.filter(s => !s.danger).map(s => {
@@ -277,11 +278,11 @@ export default function Cont() {
         <Entrance key={section.id} delay={60 + sIdx * 55}>
         <View testID={`cont-section-${section.id}`}>
           {signed ? null : <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>}
-          <Card style={signed ? { marginTop: 8 } : undefined}>
+          <GroupPanel style={signed ? { borderBottomWidth: 1, borderBottomColor: colors.lineStrong } : undefined}>
             {signed && (
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: opened === section.id }}
                 testID={`focus-group-${section.id}`} onPress={() => setOpened(opened === section.id ? '' : section.id)}
-                style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15 }}>
+                style={{ minHeight: 76, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 10 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.ink }}>
                     {(ro ? ['Profil si abonament','Antrenament','Aplicatie','Date si confidentialitate','Ajutor si acces']
@@ -362,7 +363,7 @@ export default function Cont() {
                 </PressableScale>
               );
             })}
-          </Card>
+          </GroupPanel>
         </View>
         </Entrance>
       ))}

@@ -125,7 +125,7 @@ export function SignatureCoachHero({
           onPress={() => goto('energy-check')}
           accessibilityLabel={t('antrenor.energyCheckRerunAria')}
         />
-        <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(5, 7, 13, 0.82)', borderRadius: 12, padding: 10 }}>
           <SectionLabel header={false}>{t('readinessVerdictWidget.ariaLabel')}</SectionLabel>
           {readiness ? (
             <>

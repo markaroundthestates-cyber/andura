@@ -57,7 +57,8 @@ export default function Istoric() {
   const [expanded, setExpanded] = useState(false);
   const count = tab === 'sessions' ? sorted.length : prHistory.length;
   const preview = 3;
-  const skinned = useSignature().shape !== 'plain';
+  const signature = useSignature();
+  const skinned = signature.shape !== 'plain';
   const [day, setDay] = useState<{ key: string; timestamps: number[] } | null>(null);
   const filterDay = skinned && day && tab === 'sessions' ? day : null;
   const pickTab = (key: 'sessions' | 'records'): void => {
@@ -94,7 +95,7 @@ export default function Istoric() {
       </View>
 
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
-        <CalendarHeatmap selected={filterDay?.key} onDay={skinned ? value => {
+        <CalendarHeatmap accent={skinned ? signature.accent : undefined} selected={filterDay?.key} onDay={skinned ? value => {
           setDay(value);
           // Picking a day shows its sessions; clearing (second tap, month change) leaves the tab alone.
           if (value) {
@@ -113,7 +114,7 @@ export default function Istoric() {
       {skinned ? (
         <SignatureSegmented
           accessibilityLabel={t('istoric.landing.segAriaLabel')}
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: 8 }}
           value={tab}
           onChange={pickTab}
           options={(['sessions', 'records'] as const).map((key) => ({
@@ -196,11 +197,6 @@ export default function Istoric() {
         </Animated.View>
       )}
 
-      {filterDay && (
-        <Pressable onPress={() => setDay(null)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: colors.ink }}>{filterDay.key}   ·   {getCurrentLocale() === 'ro' ? 'Toate sesiunile' : 'All sessions'}  ×</Text>
-        </Pressable>
-      )}
       {tab === 'sessions' && (sorted.length === 0 ? (
         <Animated.View entering={FadeInUp.duration(460).delay(600)} testID="istoric-empty" style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
           <View
@@ -232,6 +228,11 @@ export default function Istoric() {
           />
         </View>
       ))}
+      {filterDay && (
+        <Pressable onPress={() => setDay(null)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: colors.ink }}>{filterDay.key}   ·   {getCurrentLocale() === 'ro' ? 'Toate sesiunile' : 'All sessions'}  ×</Text>
+        </Pressable>
+      )}
       {!filterDay && count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
           style={{ padding: 14, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
