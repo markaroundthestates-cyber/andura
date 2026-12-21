@@ -820,3 +820,22 @@ it('a session an older client wrote out of the cloud again is sent again, not le
   clock.mockRestore();
   expect(hasPendingStorePushes()).toBe(true);
 });
+
+// The night Health Connect import pushes with pushStoreNow and has no store subscriptions:
+// a failed send must stay owed across a restart, not live only in memory.
+describe('pushStoreNow — a failed push stays owed', () => {
+  it('owed until the cloud takes it', async () => {
+    seedAuth();
+    stubFetch({});
+    await hydrateStoresFromCloud();
+    const { unsentNodes } = await import('../../../util/unsent.js');
+    const path = `users/${UID}`;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) =>
+      ((init?.method || 'GET').toUpperCase() === 'PATCH' ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, json: async () => null }) as Response));
+    expect(await pushStoreNow('progres')).toBe(false);
+    expect(unsentNodes(path)).toContain('progres');
+    stubFetch({});
+    expect(await pushStoreNow('progres')).toBe(true);
+    expect(unsentNodes(path)).not.toContain('progres');
+  });
+});

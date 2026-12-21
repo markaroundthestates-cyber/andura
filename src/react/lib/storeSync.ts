@@ -770,7 +770,9 @@ export function pushStoreNow(node: string): Promise<boolean> {
   if (existing) { clearTimeout(existing); _timers.delete(s.node); }
   const path = getUserPath();
   if (!path) return Promise.resolve(false);
-  if (node !== 'onboarding') return _push(s);
+  // Owed until it lands, also across a restart: the night import has no store subscriptions
+  // to mark it, and Android may end the process right after a failed send.
+  if (node !== 'onboarding') { markUnsent(path, node); return _push(s); }
   _pendingNodes.add(node);
   markUnsent(path, node);
   return _inTurn(`${path}/${node}`, async () => {
