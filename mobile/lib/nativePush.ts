@@ -11,6 +11,7 @@ import { FIREBASE_URL, getUserPath } from '../../src/firebase.js';
 import { getIdToken } from '../../src/auth.js';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import { ensureRestNotifPermission } from './restNotification';
+import { syncNotificationPrefs } from '../../src/react/lib/notificationPrefsSync';
 
 export type NativePushResult = 'granted' | 'denied' | 'unsupported' | 'no-account' | 'error';
 
@@ -31,6 +32,20 @@ async function writeToken(userPath: string, token: string, method: 'PUT' | 'DELE
   return res.ok;
 }
 
+/**
+ * The server sends nothing to an account without notificationPrefs, and only the
+ * Settings screen wrote them: a new APK user with notifications on (the default) got
+ * no reminder ever (audit 12-21). With a token registered and no prefs on the account,
+ * this phone writes its own; prefs already there (set elsewhere) are left alone.
+ */
+async function ensureServerPrefs(userPath: string): Promise<void> {
+  const idToken = await getIdToken().catch(() => null);
+  const res = await fetch(`${FIREBASE_URL}/${userPath}/notificationPrefs.json`
+    + (idToken ? `?auth=${encodeURIComponent(idToken)}` : ''), { signal: AbortSignal.timeout(15000) });
+  if (res.ok && (await res.json()) === null) await syncNotificationPrefs();
+}
+const ensureServerPrefsQuiet = (userPath: string): Promise<void> => ensureServerPrefs(userPath).catch(() => {});
+
 async function deviceToken(): Promise<string | null> {
   const t = await Notifications.getDevicePushTokenAsync();
   return typeof t?.data === 'string' && t.data ? t.data : null;
@@ -45,7 +60,9 @@ export async function enableNativePush(): Promise<NativePushResult> {
     if (!(await ensureRestNotifPermission())) return 'denied';
     const token = await deviceToken();
     if (!token) return 'error';
-    return (await writeToken(userPath, token, 'PUT')) ? 'granted' : 'error';
+    if (!(await writeToken(userPath, token, 'PUT'))) return 'error';
+    await ensureServerPrefsQuiet(userPath);
+    return 'granted';
   } catch (e) {
     console.warn('[push] enable failed:', String(e));
     return 'error';
@@ -82,7 +99,7 @@ async function registerIfEnabled(): Promise<void> {
     if (!token) { console.warn('[push] no device token'); return; }
     const key = `${userPath}|${token}`;
     if (key === _registered) return;
-    if (await writeToken(userPath, token, 'PUT')) _registered = key;
+    if (await writeToken(userPath, token, 'PUT')) { _registered = key; await ensureServerPrefsQuiet(userPath); }
   } catch (e) {
     // the next boot / sync retries
     console.warn('[push] registration failed:', String(e));
