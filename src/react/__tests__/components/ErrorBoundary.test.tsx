@@ -109,3 +109,20 @@ describe('LoadingSkeleton', () => {
     expect(sk).toHaveAttribute('aria-label', 'Loading');
   });
 });
+
+describe('a screen whose code failed to download (audit 12-21)', () => {
+  it('"Reincearca" reloads the page instead of re-rendering the same failed import', () => {
+    const reload = vi.fn();
+    const orig = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...orig, reload } });
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function ChunkGone(): JSX.Element {
+      throw new TypeError('Failed to fetch dynamically imported module: https://andura.app/assets/Progres-abc.js');
+    }
+    render(<ErrorBoundary><ChunkGone /></ErrorBoundary>);
+    fireEvent.click(screen.getByTestId('error-reset'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    Object.defineProperty(window, 'location', { configurable: true, value: orig });
+    err.mockRestore();
+  });
+});

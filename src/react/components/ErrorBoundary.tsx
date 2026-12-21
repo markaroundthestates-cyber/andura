@@ -43,6 +43,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleReset = (): void => {
+    // A screen whose code failed to download (a deploy replaced it) fails again on a
+    // re-render: only a reload fetches the new one (audit 12-21).
+    const msg = this.state.error?.message ?? '';
+    if (/dynamically imported module|Loading chunk|Importing a module script failed/i.test(msg)) {
+      this.handleReload();
+      return;
+    }
     this.setState({ hasError: false, error: null });
   };
 
