@@ -59,6 +59,9 @@ const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
   'andura-desktop-feed-launch-ts',
   'andura-unsent',
   'andura-crash-pending',
+  // The debug engine trace: written BY compose (one per composed session), never read
+  // by it, so it made every compose miss the next cold boot (A13 2026-12-21).
+  'andura-engine-signal',
 ]);
 
 // Per-key value hash, reused while the stored string is unchanged.

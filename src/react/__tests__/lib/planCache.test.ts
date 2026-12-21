@@ -108,11 +108,12 @@ describe('planCache', () => {
     expect(planFingerprint()).not.toBe(fp);
   });
 
-  it('cold-boot churn (feed launch stamp, unsent receipt, crash rows) keeps the plan', async () => {
+  it('cold-boot churn (feed launch stamp, unsent receipt, crash rows, engine trace) keeps the plan', async () => {
     await cachedPlan('today|{}', compose);
     localStorage.setItem('andura-desktop-feed-launch-ts', String(Date.now()));
     localStorage.setItem('andura-unsent', '{"k":["logs"]}');
     localStorage.setItem('andura-crash-pending', '[{"ts":1}]');
+    localStorage.setItem('andura-engine-signal', '[{"v":1,"t":1}]');
     await cachedPlan('today|{}', compose);
     localStorage.removeItem('andura-unsent');
     await cachedPlan('today|{}', compose);
