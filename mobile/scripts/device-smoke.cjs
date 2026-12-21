@@ -84,8 +84,13 @@ async function diff(a, b) {
 }
 
 (async () => {
+  // A fresh process: a running one can hold a stale config (font scale, theme) and
+  // make the whole run differ from the baseline for no reason in the code.
+  sh(`am force-stop ${PKG}`);
   sh('logcat -c');
-  const startPid = pid() || (sh(`monkey -p ${PKG} 1`), sleep(12000), pid());
+  sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`);
+  sleep(12000);
+  const startPid = pid();
   const before = activeTheme();
   const report = [];
   for (const theme of THEMES) {
