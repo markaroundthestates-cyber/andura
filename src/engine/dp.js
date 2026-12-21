@@ -32,7 +32,7 @@ import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
-import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor } from './dp/baseLookback.js';
+import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -1357,7 +1357,7 @@ export const DP = {
     const ranges = /** @type {Record<string, number[]>} */ (this.REP_RANGES);
     const range = ranges[ex] || [8,12];
     const [rMin, rMax] = range;
-    const lastLog = isEnabled('dp_lone_last_anchor_v1') ? loneLastAnchor(this.getLogs(ex, 12), logs) : logs[0]; // Codex 12-15 weight #4
+    const lastLog = (isEnabled('dp_session_top_anchor_v1') && sessionTopSet(this.getLogs(ex, 12), rMin ?? 8)) || (isEnabled('dp_lone_last_anchor_v1') ? loneLastAnchor(this.getLogs(ex, 12), logs) : logs[0]); // Codex 12-15 weight #4; replay1221 top set
     if (!lastLog) return {
       stage: 'INIT', level: 0, logs: [],
       lastW: 0, lastReps: 8, lastRPE: 7,
@@ -1405,7 +1405,7 @@ export const DP = {
     // lastRepsBelowTarget: the last set felt hard AND reps fell clearly short of the
     // bottom of the range (true overload / failed set) — eases immediately even on
     // one set. Threshold = below rMin (could not finish the minimum prescribed reps).
-    const lastRepsBelowTarget = lastRPE >= 8.5 && lastReps < (rMin ?? 8);
+    const lastRepsBelowTarget = isEnabled('dp_session_top_anchor_v1') ? (logs[0].rpe || 7) >= 8.5 && parseInt(String(logs[0].reps), 10) < (rMin ?? 8) : lastRPE >= 8.5 && lastReps < (rMin ?? 8); // ON: the set done last, not the anchor
 
     // consecutiveEasyHit: count of most-recent logs (newest-first) that were NOT
     // hard (rpe < 8.5) AND hit the rep target (reps >= rMin). A run of these is the
@@ -1457,7 +1457,7 @@ export const DP = {
       const rt = result.repsTarget ?? 12;
       // dp_cut_restraint_energy_v1: on a deliberate cut, calibration lifts no higher than his last session's top load.
       const cutProvenOnly = isEnabled('dp_cut_restraint_energy_v1') && (explicitCut(DB.get('phase-override'), energyPhase) || (isEnabled('dp_deficit_throttle_v1') && energyPhase === 'CUT'));
-      const demoCap = cutProvenOnly ? lastSessionTop(this.getLogs(ex, 12)) : this._demonstratedWorkingW_e1rm(ex, rt, true) || this._demonstratedWorkingW(ex, rt);
+      const demoCap = cutProvenOnly ? lastSessionTop(this.getLogs(ex, 12), this.getState(ex).rMin) : this._demonstratedWorkingW_e1rm(ex, rt, true) || this._demonstratedWorkingW(ex, rt);
       const calibrated = clampCalibratedToDemonstrated(this._applyCalibration(ex, result.kg), result.kg, demoCap);
       result.kg = this.roundToStep(calibrated, ex);
 

@@ -19,7 +19,7 @@
 // sessions (>= 6 reps, not greu) moves the cap to that load + 25% — still a
 // fat-finger bound; a single ego set never moves it.
 
-import { recentSessionRows } from './baseLookback.js';
+import { recentSessionRows, sessionTopSet } from './baseLookback.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 const repsOf = (l) => (typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps));
@@ -88,11 +88,16 @@ export function yieldedCap(flat, rows) {
  * July-August deload latch (recs ×0.875, he logged real loads → factors 1.08-1.11),
  * so they inflated every rec once the latch was fixed (Reverse Pec Deck 50 → 54,
  * Machine Shoulder Press 60 → 61-65). 0 when no rows.
+ * dp_session_top_anchor_v1 (with rMin): the top WORKING set, the same one DP.getState anchors
+ * on, so a failed ego set (Reverse Pec Deck 77x5 greu among 50x12) no longer lifts the cap.
  * @param {Array<{w?:number, ts?:number}>} rows newest-first
+ * @param {number} [rMin]
  * @returns {number}
  */
-export function lastSessionTop(rows) {
+export function lastSessionTop(rows, rMin) {
   if (!Array.isArray(rows) || rows.length === 0) return 0;
+  const anchor = rMin != null && isEnabled('dp_session_top_anchor_v1') ? sessionTopSet(rows, rMin) : undefined;
+  if (anchor) return Number(anchor.w);
   const day = Math.floor(Number(rows[0].ts) / 86400000);
   let top = 0;
   for (const l of rows) {
@@ -115,5 +120,5 @@ export function lastSessionTop(rows) {
 export function cutFloorW(dp, ex, rMin) {
   const raw = dp._demonstratedWorkingW(ex, rMin);
   if (!isEnabled('dp_cut_floor_e1rm_v1')) return raw;
-  return Math.max(raw, Math.min(dp._demonstratedWorkingW_e1rm(ex, rMin, true), lastSessionTop(dp.getLogs(ex, 12))));
+  return Math.max(raw, Math.min(dp._demonstratedWorkingW_e1rm(ex, rMin, true), lastSessionTop(dp.getLogs(ex, 12), rMin)));
 }

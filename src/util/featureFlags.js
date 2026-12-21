@@ -788,6 +788,12 @@ export const FLAGS = Object.freeze({
   //   his best e1RM at that floor, capped at his last session top. dp/followRecent.cutFloorW.
   //   Pinned OFF in fp + sims.
   dp_cut_floor_e1rm_v1: { rollout: 1, default: true },
+  // dp_session_top_anchor_v1 (2026-12-21, founder replay replay1221) — DP.getState anchored on
+  //   the LAST logged set: RDL 90x7 after 120x3 greu, Machine Shoulder Press 50x8 after 60x8. It
+  //   now anchors on the newest session's top working set (no failed set, no lone typo set,
+  //   dp/baseLookback.sessionTopSet); the cut calibration cap uses the same set (Reverse Pec
+  //   Deck 77x5 greu no longer lifts 50 to 54). Pinned OFF in fp + sims.
+  dp_session_top_anchor_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).

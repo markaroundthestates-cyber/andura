@@ -3,9 +3,12 @@
 // ON vs OFF on the exact rows, so the OFF arm documents the bug and the ON arm the fix.
 //   dp_cut_floor_e1rm_v1 — the cut PR-floor read a [15,20] range he never trains in
 //                          (Leg Curl / Leg Extension at 8-12) → floor 0, protected nothing
+//   dp_session_top_anchor_v1 — the rec anchored on the LAST logged set: a back-off after
+//                          an ego jump (RDL 90x7 after 120x3) or a lighter back-off set
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../dp.js';
+import { lastSessionTop } from '../dp/followRecent.js';
 
 const P = 7.5; // potrivit
 const G = 8.5; // greu
@@ -36,9 +39,15 @@ const MYGYM = {
 };
 // His learned calibration factors (dp-cal-factors, dump 2026-12-21).
 const CAL = {
+  'Romanian Deadlift': { kgFactor: 1.0165803088905903, n: 20 },
+  'Reverse Pec Deck': { kgFactor: 1.0548916717160868, n: 43 },
+  'Machine Shoulder Press': { kgFactor: 0.9570769471823519, n: 97 },
   'Leg Curl': { kgFactor: 1.044590398438569, n: 14 },
   'Leg Extension': { kgFactor: 1.032676583516869, n: 16 },
 };
+// His learned Reverse Pec Deck rungs (dp-equipment-obs / dp-equipment-ladder, dump 2026-12-21).
+const OBS = { 'Reverse Pec Deck': { loads: [18, 24, 30, 32, 41, 50, 54, 59, 77] } };
+const LADDER = { 'Reverse Pec Deck': { max: 77, min: 18, modalGaps: 2, n: 9, nDistinct: 9, step: 6 } };
 
 const LE = 'Leg Extension';
 const legExt = [
@@ -65,6 +74,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('dp-gyms', JSON.stringify(MYGYM));
   localStorage.setItem('dp-cal-factors', JSON.stringify(CAL));
+  localStorage.setItem('dp-equipment-obs', JSON.stringify(OBS));
+  localStorage.setItem('dp-equipment-ladder', JSON.stringify(LADDER));
   localStorage.setItem('phase-override', JSON.stringify('CUT'));
 });
 
@@ -81,9 +92,65 @@ describe('Cut PR-floor — derived from e1RM, not from a rep range he never trai
     expect(smart(LC).kg).toBe(82);
   });
 
-  it('flag OFF: the legacy cut floor is 0 and Leg Extension stays at 84', () => {
-    flags({ dp_cut_floor_e1rm_v1: false });
+  it('flag OFF: the legacy cut floor is 0 and Leg Extension stays at 84 (anchor off too: it lifts 93 on its own)', () => {
+    flags({ dp_cut_floor_e1rm_v1: false, dp_session_top_anchor_v1: false });
     seed(legExt);
     expect(smart(LE).kg).toBe(84);
+  });
+});
+
+const RDL = 'Romanian Deadlift';
+const rdl = [
+  set(RDL, 100, 8, P, 11, 18, 0), set(RDL, 100, 5, P, 11, 18, 1), set(RDL, 60, 8, P, 11, 18, 2),
+  set(RDL, 90, 12, P, 12, 4, 0), set(RDL, 120, 3, G, 12, 4, 1), set(RDL, 90, 7, P, 12, 4, 2),
+];
+
+const MSP = 'Machine Shoulder Press';
+const shoulder = [
+  set(MSP, 60, 8, P, 12, 7, 0), set(MSP, 80, 3, G, 12, 7, 1), set(MSP, 60, 8, P, 12, 7, 2), set(MSP, 60, 6, P, 12, 7, 3),
+  set(MSP, 50, 6, P, 12, 15, 0), set(MSP, 40, 10, P, 12, 15, 1), set(MSP, 40, 11, P, 12, 15, 2),
+  set(MSP, 60, 8, P, 12, 18, 0), set(MSP, 60, 7, P, 12, 18, 1), set(MSP, 50, 8, P, 12, 18, 2),
+];
+
+const RPD = 'Reverse Pec Deck';
+const rpd = [
+  set(RPD, 54, 10, P, 9, 24, 0),
+  set(RPD, 41, 12, P, 12, 5, 0), set(RPD, 50, 9, P, 12, 5, 1),
+  set(RPD, 50, 10, P, 12, 8, 0), set(RPD, 50, 9, P, 12, 8, 1),
+  set(RPD, 50, 9, P, 12, 14, 0), set(RPD, 50, 10, P, 12, 14, 1),
+  set(RPD, 50, 12, P, 12, 17, 0), set(RPD, 50, 11, P, 12, 17, 1),
+  set(RPD, 77, 5, G, 12, 21, 0), set(RPD, 50, 12, P, 12, 21, 1),
+];
+
+describe('Anchor — the last session top working set, not the last logged set', () => {
+  it('RDL 12-04 (90x12, 120x3 greu, 90x7): anchors on 90x12, not the 90x7 back-off', () => {
+    seed(rdl);
+    const s = DP.getState(RDL);
+    expect([s.lastW, s.lastReps]).toEqual([90, 12]);
+  });
+
+  it('Machine Shoulder Press 12-18 (60x8, 60x7, 50x8): anchors on 60x8, not the 50 back-off', () => {
+    seed(shoulder);
+    const s = DP.getState(MSP);
+    expect([s.lastW, s.lastReps]).toEqual([60, 8]);
+  });
+
+  it('Machine Shoulder Press 12-07: the failed 80x3 ego set is never the anchor', () => {
+    seed(shoulder.slice(0, 4));
+    expect(DP.getState(MSP).lastW).toBe(60);
+  });
+
+  it('Reverse Pec Deck 12-21: the failed 77x5 does not lift the cut calibration cap (50, not 54)', () => {
+    seed(rpd);
+    expect(DP.getState(RPD).lastW).toBe(50);
+    expect(lastSessionTop([...rpd].reverse(), 12)).toBe(50); // the cap calibration may lift to (was 77 → rec 54)
+  });
+
+  it('flag OFF: the legacy anchor is the last logged set (RDL 90x7, shoulder 50x8)', () => {
+    flags({ dp_session_top_anchor_v1: false });
+    seed(rdl);
+    expect([DP.getState(RDL).lastW, DP.getState(RDL).lastReps]).toEqual([90, 7]);
+    seed(shoulder);
+    expect(DP.getState(MSP).lastW).toBe(50);
   });
 });

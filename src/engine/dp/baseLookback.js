@@ -244,3 +244,31 @@ export function loneLastAnchor(window, logs) {
   const lone = loneTopSet(window);
   return lone && lone.ts === logs[0]?.ts ? logs[1] : logs[0];
 }
+
+// dp_session_top_anchor_v1 (founder replay 2026-12-21) — the anchor was the LAST logged set:
+// RDL 90x7 after 120x3 (greu), Machine Shoulder Press 50x8 after 60x8 / 60x7, so the next rec
+// started from a back-off. The anchor is now the newest session's top working set: heaviest
+// load (most reps on a tie), skipping a failed set (greu AND under rMin, the floors' rule)
+// and the lone typo set (the same failed-set rule the PR-floors use; a hard short set is the
+// ego jump egoCap.isEgoJump caps in-session). undefined when that session has none (caller
+// keeps its legacy anchor).
+/**
+ * @template {{ w?: number, reps?: number|string, rpe?: number, ts?: number|string, session?: number, date?: string }} T
+ * @param {T[]} rows newest-first
+ * @param {number} rMin
+ * @returns {T|undefined}
+ */
+export function sessionTopSet(rows, rMin) {
+  if (!Array.isArray(rows) || !rows[0]) return undefined;
+  const key = (/** @type {any} */ l) => l?.session ?? l?.date ?? Math.floor(Number(l?.ts) / 86400000);
+  const reps = (/** @type {any} */ l) => parseInt(String(l?.reps), 10);
+  const lone = isEnabled('dp_lone_last_anchor_v1') ? loneTopSet(rows) : null;
+  const end = rows.findIndex((l) => key(l) !== key(rows[0]));
+  const session = (end < 0 ? rows : rows.slice(0, end))
+    .filter((l) => l !== lone && Number(l.w) > 0 && !((Number(l.rpe) || 7) >= 8.5 && !(reps(l) >= rMin)));
+  let top;
+  for (const l of session) {
+    if (!top || Number(l.w) > Number(top.w) || (Number(l.w) === Number(top.w) && reps(l) > reps(top))) top = l;
+  }
+  return top;
+}
