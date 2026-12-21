@@ -13,6 +13,7 @@ export interface TrendSetRow {
   reps?: number | string;
   date?: string;
   session?: number;
+  ts?: number;
 }
 
 export type LiftStatus = 'up' | 'holding' | 'down';
@@ -40,7 +41,7 @@ const DAY_MS = 86_400_000;
 
 const e1rm = (kg: number, reps: number): number => kg * (1 + reps / 30);
 
-interface SessionPoint { date: string; kg: number; reps: number; e1rm: number }
+interface SessionPoint { date: string; at: number; kg: number; reps: number; e1rm: number }
 
 function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
   const sets = rows
@@ -50,7 +51,7 @@ function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
     .sort((a, b) => b.e1rm - a.e1rm);
   if (sets.length < 2) return null;
   const pick = sets[1]!;
-  return { date: rows[0]!.date!, kg: pick.kg, reps: pick.reps, e1rm: pick.e1rm };
+  return { date: rows[0]!.date!, at: Math.min(...rows.map((r) => Number(r.ts ?? r.session) || 0)), kg: pick.kg, reps: pick.reps, e1rm: pick.e1rm };
 }
 
 const better = (a: SessionPoint, b: SessionPoint | undefined): SessionPoint => (b && b.e1rm > a.e1rm ? b : a);
@@ -69,7 +70,7 @@ export function liftTrends(rows: readonly TrendSetRow[], todayIso: string): Lift
   const out: LiftTrend[] = [];
   for (const [ex, sessions] of byLift) {
     const pts = [...sessions.values()].map(sessionPoint).filter((p): p is SessionPoint => p !== null)
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .sort((a, b) => a.date.localeCompare(b.date) || a.at - b.at);
     if (pts.length < MIN_SESSIONS) continue;
     const start = better(pts[0]!, pts[1]);
     const end = better(pts[pts.length - 1]!, pts[pts.length - 2]);
