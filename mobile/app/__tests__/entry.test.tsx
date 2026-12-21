@@ -289,7 +289,9 @@ describe('Legal + NotFound', () => {
   it('renders the scrollable Privacy page', () => {
     render(<Privacy />);
     expect(screen.getByTestId('privacy-page')).toBeTruthy();
-    expect(screen.getByTestId('privacy-back')).toBeTruthy();
+    // Opened straight from Health Connect there is no history: the splash decides where to go.
+    fireEvent.press(screen.getByTestId('privacy-back'));
+    expect(replaceMock).toHaveBeenCalledWith('/');
   });
 
   it('renders NotFound with a home link', () => {
