@@ -131,6 +131,32 @@ describe('Signature Coach hero', () => {
     expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
   });
 
+  it('a paused session outranks the ring: resume sits under the title, above readiness', async () => {
+    setup(true);
+    useWorkoutStore.setState({
+      pausedSnapshot: { title: 'Push', meta: 'ex 1', exIdx: 0, setIdx: 1, phase: 'active', history: {}, sessionStart: Date.now() - 60_000, restEndsAt: null, restInitialSec: 90, pendingAdvance: false } as never,
+    });
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await screen.findByTestId('resume-session-resume');
+    const ids: string[] = [];
+    const walk = (n: unknown): void => {
+      if (!n || typeof n !== 'object') return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      const node = n as { props?: { testID?: string }; children?: unknown };
+      if (node.props?.testID) ids.push(node.props.testID);
+      walk(node.children);
+    };
+    walk(screen.toJSON());
+    const title = ids.indexOf('antrenor-header-date');
+    const resume = ids.indexOf('resume-session-resume');
+    const ring = ids.indexOf('readiness-hero');
+    expect(title).toBeGreaterThan(-1);
+    expect(resume).toBeGreaterThan(title);
+    expect(ring).toBeGreaterThan(resume);
+    expect(screen.getAllByTestId('resume-session-resume')).toHaveLength(1);
+  });
+
   it('no provisional title while the plan loads', () => {
     setup(true);
     jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));

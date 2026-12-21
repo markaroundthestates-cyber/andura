@@ -293,6 +293,41 @@ export default function Antrenor(): React.JSX.Element {
     );
   }
 
+  // Error / resume / reactivate outrank everything below the header (Signature renders them inside the hero, above the ring).
+  const priorityCards = (
+    <>
+      {coachError && (
+        <View
+          testID="antrenor-error-banner"
+          accessibilityRole="alert"
+          accessibilityLiveRegion="assertive"
+          style={{
+            padding: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            marginBottom: 16,
+            backgroundColor: colors.status.dangerBg,
+            borderColor: colors.status.dangerBorder,
+          }}
+        >
+          <Text style={{ fontSize: 16, color: colors.ink }}>{t('antrenor.errorBanner')}</Text>
+        </View>
+      )}
+
+      {pausedSnap && (
+        <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={discardSession} />
+      )}
+
+      {showReactivate && lastSession && (
+        <ReactivateCard
+          lastSession={lastSession}
+          onStart={handleReactivateStart}
+          onDismiss={dismissReactivate}
+        />
+      )}
+    </>
+  );
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -313,6 +348,7 @@ export default function Antrenor(): React.JSX.Element {
             energyCtaAnchor={energyCtaAnchor}
             avatarId={avatarId}
             profileInitial={profileInitial}
+            priority={priorityCards}
           />
         </Animated.View>
       ) : (
@@ -351,35 +387,7 @@ export default function Antrenor(): React.JSX.Element {
       </>
       )}
 
-      {coachError && (
-        <View
-          testID="antrenor-error-banner"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          style={{
-            padding: 12,
-            borderRadius: 12,
-            borderWidth: 1,
-            marginBottom: 16,
-            backgroundColor: colors.status.dangerBg,
-            borderColor: colors.status.dangerBorder,
-          }}
-        >
-          <Text style={{ fontSize: 16, color: colors.ink }}>{t('antrenor.errorBanner')}</Text>
-        </View>
-      )}
-
-      {pausedSnap && (
-        <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={discardSession} />
-      )}
-
-      {showReactivate && lastSession && (
-        <ReactivateCard
-          lastSession={lastSession}
-          onStart={handleReactivateStart}
-          onDismiss={dismissReactivate}
-        />
-      )}
+      {!signature && priorityCards}
 
       <PatternsBanner banners={coach?.patternsBanner ?? []} />
       <AlertsBanner alerts={coach?.alerts ?? []} />

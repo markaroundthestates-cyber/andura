@@ -37,6 +37,8 @@ interface Props {
   energyCtaAnchor: (node: View | null) => void;
   avatarId: string | null;
   profileInitial: string;
+  /** Error / resume / reactivate cards: they outrank the readiness ring, so they sit right under the title. */
+  priority?: React.ReactNode;
 }
 
 export function SignatureCoachHero({
@@ -49,6 +51,7 @@ export function SignatureCoachHero({
   energyCtaAnchor,
   avatarId,
   profileInitial,
+  priority,
 }: Props): React.JSX.Element {
   const s = useSignature();
   const gutter = SIGNATURE_METRICS.gutter;
@@ -108,6 +111,8 @@ export function SignatureCoachHero({
         )}
         <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 14, color: s.text, marginTop: 4, ...shadow }}>{subtitle}</Text>
       </View>
+
+      {priority}
 
       <View testID="readiness-hero" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 }}>
         <SignatureReadinessRing
