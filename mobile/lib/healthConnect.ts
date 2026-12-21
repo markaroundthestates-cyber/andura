@@ -138,7 +138,8 @@ export async function syncHealthConnect(options?: {
 
     const daysMap: Record<string, { kg?: number; kcal?: number }> = {};
 
-    // 1. Weight records -> latest measurement per local calendar day (in kg).
+    // 1. Weight records -> the day's FIRST weigh-in (morning, fasted: the one a trend reads;
+    //    an evening weigh-in carries the day's food and water), per local calendar day (kg).
     if (granted.some((p) => p.accessType === 'read' && p.recordType === 'Weight')) {
       const latestByDay = new Map<string, { ts: number; kg: number }>();
       for (const rec of await readAll('Weight', timeRangeFilter)) {
@@ -148,7 +149,7 @@ export async function syncHealthConnect(options?: {
         const day = localIsoFromTs(ts, (rec as Zoned).zoneOffset);
         if (day < firstDay) continue;
         const prev = latestByDay.get(day);
-        if (!prev || ts >= prev.ts) {
+        if (!prev || ts < prev.ts) {
           latestByDay.set(day, { ts, kg: Math.round(kg * 100) / 100 });
         }
       }

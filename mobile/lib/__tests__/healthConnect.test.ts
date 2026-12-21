@@ -200,3 +200,11 @@ describe('one phone, two accounts', () => {
     expect(useNutritionStore.getState().dailyLog).toEqual([]);
   });
 });
+
+it('a day keeps its first weigh-in, whatever order the scale syncs in (audit 12-21)', async () => {
+  weight = [scale(at(1, 21), 81.3)];
+  await syncHealthConnect();
+  weight.push(scale(at(1, 7), 80));
+  await syncHealthConnect();
+  expect(useProgresStore.getState().weightLog.find((e) => e.date === iso(at(1)))?.kg).toBe(80);
+});
