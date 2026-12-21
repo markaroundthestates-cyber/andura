@@ -911,6 +911,9 @@ function WorkoutScreen(): React.JSX.Element {
 
   function handleLogSet(rating: SetRating): void {
     bumpActivity();
+    // The rating buttons stay live while the edited kg / reps show an error: 0 reps (or 0 kg
+    // on a loaded lift) is not a set (audit 12-21). The fields show why.
+    if (!isMetricExercise && (!(repsInput >= 1) || (!currentExercise.isBodyweight && !(kgInput > 0)))) return;
     if (isMetricExercise) {
       proceedAfterAnomaly(rating);
       return;
@@ -1014,9 +1017,31 @@ function WorkoutScreen(): React.JSX.Element {
       sessionStart ?? undefined,
       currentExercise.engineName ?? currentExercise.name,
     );
+    // During the rest between exercises the card already shows the NEXT one: that is the
+    // exercise being skipped, not the one just finished (audit 12-21).
+    const nextIdx = nextActiveIdxRef.current;
+    if (useWorkoutStore.getState().phase === 'rest' && pendingAdvanceRef.current && exercises && nextIdx >= 0) {
+      const skipped = exercises[nextIdx]!;
+      recordExerciseSkip(skipped.engineName ?? skipped.name);
+      let after = -1;
+      for (let i = nextIdx + 1; i < exercises.length; i++) {
+        if (!exercises[i] || droppedExercises[i]) continue;
+        if ((history[i]?.length ?? 0) < exercises[i]!.sets) { after = i; break; }
+      }
+      void cancelRestEndNotification();
+      pendingAdvanceRef.current = false;
+      clearRestState();
+      if (after < 0) {
+        leavingToRatingRef.current = true;
+        router.push(gotoPath('post-rpe') as never);
+        return;
+      }
+      advanceExercise(after);
+      return;
+    }
     recordExerciseSkip(currentExercise.engineName ?? currentExercise.name);
     advanceOrFinish();
-  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart]);
+  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart, exercises, droppedExercises, history, clearRestState, advanceExercise]);
 
   const navAdapter = useCallback((to: string | number): void => {
     if (typeof to === 'string') {
