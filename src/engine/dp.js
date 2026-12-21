@@ -2,7 +2,7 @@
 // MORATORIUM: no new logic here — extract to dp/<submodule>; size-guarded by
 // src/engine/__tests__/dp.size-guard.test.js (ratchet ceiling blocks growth).
 import { DB } from '../db.js';
-import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS, TARGET_DATE } from '../constants.js';
+import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS } from '../constants.js';
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
@@ -43,6 +43,7 @@ import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
+import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
 import { t } from '../i18n/index.js';
@@ -1455,7 +1456,7 @@ export const DP = {
       // past it (Daniel bug 2026-06-10: 96×10/e1RM128 → 110×15). Raw e1RM + raw-W fallback (@821).
       const rt = result.repsTarget ?? 12;
       // dp_cut_restraint_energy_v1: on a deliberate cut, calibration lifts no higher than his last session's top load.
-      const cutProvenOnly = isEnabled('dp_cut_restraint_energy_v1') && (DB.get('phase-override') === 'CUT' || (isEnabled('dp_deficit_throttle_v1') && energyPhase === 'CUT'));
+      const cutProvenOnly = isEnabled('dp_cut_restraint_energy_v1') && (explicitCut(DB.get('phase-override'), energyPhase) || (isEnabled('dp_deficit_throttle_v1') && energyPhase === 'CUT'));
       const demoCap = cutProvenOnly ? lastSessionTop(this.getLogs(ex, 12)) : this._demonstratedWorkingW_e1rm(ex, rt, true) || this._demonstratedWorkingW(ex, rt);
       const calibrated = clampCalibratedToDemonstrated(this._applyCalibration(ex, result.kg), result.kg, demoCap);
       result.kg = this.roundToStep(calibrated, ex);
@@ -1484,7 +1485,7 @@ export const DP = {
       // design — the comeback intentionally starts light (decision #3, 344e92a6).
       if (this._returnDeload(ex, nowMs) == null) {
         const phaseOverride = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
-        const rng = this.getPhaseAwareRepRange(ex, this._isInCut(phaseOverride, nowMs));
+        const rng = this.getPhaseAwareRepRange(ex, this._isInCut(phaseOverride, nowMs, energyPhase));
         const floorW = cutProvenOnly ? this._demonstratedWorkingW(ex, rng[0] ?? 8) : isEnabled('dp_demo_floor_subfloor_v1') ? Math.max(this._demoWorkingW(ex, rng[0] ?? 8), subfloorDemoW(this._demoLogs(ex), rng[0] ?? 8, (w, r, p) => this.e1RMForSet(w, r, p, ex), (e, rt) => this._kgFromE1RM(e, rt))) : this._demoWorkingW(ex, rng[0] ?? 8);
         if (floorW > 0 && Number.isFinite(result.kg) && result.kg > 0 && result.kg < floorW) {
           // CLUSTER 2 (cycle-10, dp/ladderReconcile.js): roundToStep(floorW) is NEAREST,
@@ -1554,7 +1555,7 @@ export const DP = {
         const lastW = this.getState(ex).lastW || 0;
         if (lastW > 0) {
           const phO = /** @type {string} */ (DB.get('phase-override')) || 'AUTO';
-          const rMinFloor = (this.getPhaseAwareRepRange(ex, this._isInCut(phO, nowMs))[0]) ?? 8;
+          const rMinFloor = (this.getPhaseAwareRepRange(ex, this._isInCut(phO, nowMs, energyPhase))[0]) ?? 8;
           const dec = reconcileLadderStep({
             status: result.status, kg: result.kg, repsTarget: result.repsTarget,
             progressionStage: result.progressionStage,
@@ -1593,9 +1594,8 @@ export const DP = {
    * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
    * @returns {boolean}
    */
-  _isInCut(phaseOverride, nowMs) {
-    const ms = nowMs == null ? clockNow() : nowMs;
-    return phaseOverride === 'CUT' || (phaseOverride === 'AUTO' && ms < TARGET_DATE.getTime());
+  _isInCut(phaseOverride, nowMs, energyPhase) {
+    return inCutPhase(phaseOverride, nowMs == null ? clockNow() : nowMs, energyPhase);
   },
 
   /**
@@ -1619,7 +1619,7 @@ export const DP = {
     // with gainDecay + the deficit factor at the climb site; never below the PR-floor.
     const tendonCapOn = isEnabled('dp_tendon_cap_v1');
     const tendonCap = tendonCapOn ? tendonLoadRateCap(ageYears) : 1;
-    const isInCut = this._isInCut(phaseOverride, nowMs);
+    const isInCut = this._isInCut(phaseOverride, nowMs, energyPhase);
     const range = this.getPhaseAwareRepRange(ex, isInCut);
     const rMin = range[0] ?? 8;
     const rMax = range[1] ?? 12;
@@ -1812,7 +1812,7 @@ export const DP = {
     // cut, do not chase a new PR (under-fuelled). OFF, proven == demoW → byte-safe.
     const provenCutW = this._demonstratedWorkingW(ex, rMin);
     // dp_cut_restraint_energy_v1: the resolved energy phase counts as a deliberate deficit too.
-    const explicitCutAtCap = (phaseOverride === 'CUT' || (isEnabled('dp_cut_restraint_energy_v1') && deficitThrottleOn && energyPhase === 'CUT'))
+    const explicitCutAtCap = (explicitCut(phaseOverride, energyPhase) || (isEnabled('dp_cut_restraint_energy_v1') && deficitThrottleOn && energyPhase === 'CUT'))
       && ((demoW > 0 && lastW >= demoW) || (provenCutW > 0 && lastW >= provenCutW));
     const easyRun = consecutiveEasyHit >= 2 && lastRPE <= 6.5 && !explicitCutAtCap;
     // A belowDemo that is only an e1RM ESTIMATE above the proven load (no heavier RAW
@@ -2190,7 +2190,7 @@ export const DP = {
     if (isStagnant && typeof extraSets === 'number' && extraSets >= 1) {
       // Drop set nu in CUT — in deficit mentii greutatea, straight sets cu executie perfecta
       const phaseOverride = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
-      const isInCut = this._isInCut(phaseOverride, nowMs);
+      const isInCut = this._isInCut(phaseOverride, nowMs, energyPhase);
       if (isInCut) {
         return {
           kg: lastW, repsTarget: rMax, rir: 2,
@@ -2245,7 +2245,7 @@ export const DP = {
    * @param {string} ex
    * @param {number[]} recentRPEs RPE per logged set (last = most recent).
    * @param {number[]} recentReps reps per logged set (last = most recent).
-   * @param {{ recKg?: number, recReps?: number, loggedKg?: number, setIdx?: number, nowMs?: number, userConfirmed?: boolean, wasManualOverride?: boolean } | number} [opts]
+   * @param {{ recKg?: number, recReps?: number, loggedKg?: number, setIdx?: number, nowMs?: number, userConfirmed?: boolean, wasManualOverride?: boolean, energyPhase?: string | null } | number} [opts]
    *   Optional context: recKg/recReps = what was RECOMMENDED for the set just
    *   logged; loggedKg = the load the user ACTUALLY logged for that set (defaults
    *   to the DP history lastW when omitted); setIdx = 0-based position of the NEXT
@@ -2259,7 +2259,7 @@ export const DP = {
     const dpState = this.getState(ex);
     const inc = this.getIncrement(ex);
     const phOv = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
-    const inCut = this._isInCut(phOv, nowMs);
+    const inCut = this._isInCut(phOv, nowMs, ctx.energyPhase);
     const range = this.getPhaseAwareRepRange(ex, inCut);
     const rMin = range[0] ?? 8;
     const rMax = range[1] ?? 12;
@@ -2716,7 +2716,7 @@ export const DP = {
 
     // Rep range instead of fixed — phase-aware (CUT caps isolation to 10)
     const phOv2 = /** @type {string | null} */ (DB.get('phase-override')) || 'AUTO';
-    const inCut2 = this._isInCut(phOv2, nowMs);
+    const inCut2 = this._isInCut(phOv2, nowMs, energyPhase);
     const range = this.getPhaseAwareRepRange(ex, inCut2);
     let [rMin, rMax] = range;
 

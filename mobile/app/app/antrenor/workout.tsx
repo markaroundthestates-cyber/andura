@@ -48,6 +48,7 @@ import {
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
+import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
@@ -764,6 +765,7 @@ function WorkoutScreen(): React.JSX.Element {
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
       const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
+        energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
         recKg: vsWorking ? nextSlot.kg : recKg,
         recReps: vsWorking ? nextSlot.reps : recReps,
         loggedKg: effKg,

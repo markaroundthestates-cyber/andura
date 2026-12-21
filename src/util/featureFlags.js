@@ -946,6 +946,12 @@ export const FLAGS = Object.freeze({
   //   lift. Founder replay: 0 of 294 recs change (his demonstrated loads beat the ceiling).
   //   Pinned OFF in fp + sims.
   dp_training_age_all_v1: { rollout: 1, default: true },
+  // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
+  //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
+  //   target weight + goal): cut toward a lower target with no override → maintenance rep
+  //   ranges; a leftover CUT override on a bulk → cut wording. The resolved phase decides
+  //   when the caller passes it. dp/phaseCut.js. Pinned OFF in fp + sims.
+  dp_resolved_phase_v1: { rollout: 1, default: true },
   // dp_pace_duration_v1 (2026-11-16, founder: Andura said 49 min for his Monday, he took 72)
   //   — the estimated duration is shown in the user's own pace (median real/estimated over
   //   his last 8 sessions, clamped 0.8-1.8). Display only; the time trim is unchanged.
