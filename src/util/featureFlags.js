@@ -667,6 +667,11 @@ export const FLAGS = Object.freeze({
   //   calendar back (frequency 3, 4-day week, for good). The re-seed is now stamped as an
   //   edit; the Monday rollover stays 0. scheduleStore.resetWeekly(_, asEdit).
   sync_schedule_reseed_edit_v1: { rollout: 1, default: true },
+  // sync_onboarding_cleared_fields_v1 (audit 2026-12-21) — RTDB drops an emptied list (and a
+  //   null), so a refusal list or equipment profile cleared on one device arrived as missing
+  //   and the per-field merge kept the other device's old copy, then sent it back. A field
+  //   the remote stamped later but sent without now counts as cleared. storeSync onboarding.
+  sync_onboarding_cleared_fields_v1: { rollout: 1, default: true },
   // partner_sync_v1 (2026-10-23, founder + his friend train together) — pair two
   //   accounts with a code; a finished session is sent to the partner, who adds it
   //   with one tap (src/react/lib/partner.ts). UI + sync flag, not an engine flag.
