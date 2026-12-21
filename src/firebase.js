@@ -973,7 +973,10 @@ export function suppressInvalidations(fn) {
 }
 
 DB.set = function(key, val) {
-  _origSet(key, val);
+  // The storage result goes back to the caller (audit 12-21: a full store failed with no
+  // signal); a write that did not land is neither stamped nor pushed.
+  const res = _origSet(key, val);
+  if (res && res.ok === false) return res;
   if (!_lwwPulling && _lwwActive(key) && isEnabled('sync_lww_settings_v1')) {
     // Never older than the write it replaces (a clock set back after running ahead).
     const stamps = _lwwStamps();
@@ -983,6 +986,7 @@ DB.set = function(key, val) {
     scheduleInvalidation();
   }
   if (SYNC_KEYS.includes(key) && !_lwwPulling && !window._suppressFirebaseSync) _schedulePush();
+  return res;
 };
 
 function _schedulePush() {
