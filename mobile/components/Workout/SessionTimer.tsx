@@ -5,7 +5,7 @@
 // Pressable touch-swallowing on Cancel session!).
 
 import { memo, useEffect, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { OverlayModal } from '../OverlayModal';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import {
@@ -22,6 +22,7 @@ import { SessionElapsed } from './SessionElapsed';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
+import { Decor, SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 interface SessionTimerProps {
@@ -91,6 +92,9 @@ function SessionTimerImpl({
   exerciseTotal,
 }: SessionTimerProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  const iconHit = signed ? SIGNATURE_METRICS.minTouch : 44;
   const [menuOpen, setMenuOpen] = useState(false);
 
   function openMenu(): void {
@@ -143,8 +147,21 @@ function SessionTimerImpl({
           paddingVertical: 12,
         }}
       >
+        {signed && sig.emblem ? (
+          <Decor testID="workout-crest" style={{ marginRight: 12 }}>
+            <Image source={sig.emblem} style={{ width: 26, height: 26 }} resizeMode="contain" />
+          </Decor>
+        ) : null}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text testID="workout-title" numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>
+          <Text
+            testID="workout-title"
+            numberOfLines={1}
+            style={
+              signed
+                ? { fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 13, letterSpacing: 2, textTransform: 'uppercase', color: sig.text }
+                : { fontSize: 16, fontWeight: '600', color: colors.ink }
+            }
+          >
             {centerLabel}
           </Text>
           <Text testID="workout-progress" style={{ fontSize: 13, color: colors.ink2, marginTop: 1 }}>
@@ -158,7 +175,7 @@ function SessionTimerImpl({
             accessibilityRole="button"
             accessibilityLabel={t('workout.timer.exitAriaLabel')}
             onPress={onExit}
-            style={{ padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+            style={{ padding: 10, minWidth: iconHit, minHeight: iconHit, alignItems: 'center', justifyContent: 'center' }}
           >
             <X size={20} color={colors.ink2} />
           </PressScale>
@@ -168,7 +185,7 @@ function SessionTimerImpl({
             accessibilityLabel={t('workout.timer.menuAriaLabel')}
             accessibilityState={{ expanded: menuOpen }}
             onPress={openMenu}
-            style={{ padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+            style={{ padding: 10, minWidth: iconHit, minHeight: iconHit, alignItems: 'center', justifyContent: 'center' }}
           >
             <MoreHorizontal size={20} color={colors.ink2} />
           </PressScale>
@@ -227,10 +244,10 @@ function SessionTimerImpl({
                 accessibilityLabel={t('workout.timer.menuAriaLabel')}
                 style={{
                   backgroundColor: colors.surface.sheet,
-                  borderTopLeftRadius: 22,
-                  borderTopRightRadius: 22,
+                  borderTopLeftRadius: signed ? Math.max(sig.radius, 4) : 22,
+                  borderTopRightRadius: signed ? Math.max(sig.radius, 4) : 22,
                   borderTopWidth: 1,
-                  borderColor: colors.line,
+                  borderColor: signed ? sig.edge : colors.line,
                   paddingTop: 16,
                   paddingHorizontal: 16,
                   paddingBottom: 26,

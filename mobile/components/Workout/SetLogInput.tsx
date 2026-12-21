@@ -4,14 +4,15 @@
 //   - Machine ladder stepping (`kgStep`) + barbell `plateHint` + `perHandLoad`
 //   - Metric (`time` / `carry`) seconds logging
 //   - Decimal-safe local text buffer (typing "72." survives store re-renders)
-//   - Translucent glass `PulseCard` + `PulseButton` confirm CTA in user's accent
+//   - Translucent glass `PulseCard` + `PulseButton` confirm CTA in user's accent; a Signature
+//     pack draws its card, 43 sp values, 48 dp steppers and primary "Complete set" instead
 
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
 import { Check, Pencil, Minus, Plus } from 'lucide-react-native';
-import { PulseCard } from '../pulse/PulseCard';
-import { PulseButton } from '../pulse/PulseButton';
 import { PressScale } from '../Press';
+import { SIGNATURE_FONTS, SIGNATURE_METRICS, displayTitleStyle, useSignature } from '../signature';
+import { WorkoutCard, WorkoutCta } from './SignatureSurface';
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { haptic } from '../../lib/motion';
@@ -49,6 +50,8 @@ interface DialButtonProps {
 
 function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   return (
     <PressScale
       testID={testID}
@@ -58,18 +61,30 @@ function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React
         haptic(8);
         onPress();
       }}
-      style={{
-        width: 40,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: 9,
-        backgroundColor: isDark ? withAlpha(colors.surface.base, 0.85) : colors.surface.base,
-        borderWidth: 1,
-        borderColor: colors.line,
-      }}
+      style={
+        signed
+          ? {
+              // Signature: a full 48 dp target; the two buttons share the tile's width.
+              flex: 1,
+              height: SIGNATURE_METRICS.minTouch,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: sig.shape === 'cut' ? 3 : 7,
+              backgroundColor: withAlpha(sig.text, 0.07),
+            }
+          : {
+              width: 40,
+              height: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 9,
+              backgroundColor: isDark ? withAlpha(colors.surface.base, 0.85) : colors.surface.base,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }
+      }
     >
-      {dir === 'down' ? <Minus size={15} color={colors.ink} /> : <Plus size={15} color={colors.ink} />}
+      {dir === 'down' ? <Minus size={signed ? 20 : 15} color={colors.ink} /> : <Plus size={signed ? 20 : 15} color={colors.ink} />}
     </PressScale>
   );
 }
@@ -102,6 +117,8 @@ function DialTile({
   plusTestID,
 }: DialTileProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const [buf, setBuf] = useState<string>(() =>
     Number.isFinite(value) && value > 0 ? String(value) : '',
   );
@@ -117,20 +134,43 @@ function DialTile({
 
   return (
     <View
-      style={{
-        flex: 1,
-        borderRadius: 16,
-        paddingHorizontal: 10,
-        paddingVertical: 10,
-        backgroundColor: isDark ? colors.surface.glass2 : colors.surface.s2,
-        borderWidth: 1,
-        borderColor: colors.line,
-      }}
+      style={
+        signed
+          ? {
+              flex: 1,
+              borderRadius: sig.shape === 'cut' ? 2 : 9,
+              paddingHorizontal: 10,
+              paddingVertical: 11,
+              backgroundColor: withAlpha(sig.background, 0.47),
+              borderWidth: 1,
+              borderColor: sig.edge,
+            }
+          : {
+              flex: 1,
+              borderRadius: 16,
+              paddingHorizontal: 10,
+              paddingVertical: 10,
+              backgroundColor: isDark ? colors.surface.glass2 : colors.surface.s2,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }
+      }
     >
       <Text
-        className="font-mono uppercase"
+        className={signed ? undefined : 'font-mono uppercase'}
         numberOfLines={1}
-        style={{ fontSize: 10, letterSpacing: 1.5, color: colors.ink2, textAlign: 'center' }}
+        style={
+          signed
+            ? {
+                fontFamily: SIGNATURE_FONTS.label,
+                fontSize: SIGNATURE_METRICS.label,
+                letterSpacing: 1.4,
+                textTransform: 'uppercase',
+                color: sig.accent,
+                textAlign: 'center',
+              }
+            : { fontSize: 10, letterSpacing: 1.5, color: colors.ink2, textAlign: 'center' }
+        }
       >
         {label}
       </Text>
@@ -147,17 +187,21 @@ function DialTile({
         placeholder="0"
         placeholderTextColor={colors.ink3}
         className="font-display"
-        style={{
-          fontSize: 22,
-          lineHeight: 28,
-          fontFamily: 'SpaceGrotesk-Bold',
-          color: colors.ink,
-          textAlign: 'center',
-          paddingVertical: 2,
-          marginTop: 4,
-        }}
+        style={
+          signed
+            ? [displayTitleStyle('value', sig.title, sig.text), { textAlign: 'center', paddingVertical: 0, marginTop: 4 }]
+            : {
+                fontSize: 22,
+                lineHeight: 28,
+                fontFamily: 'SpaceGrotesk-Bold',
+                color: colors.ink,
+                textAlign: 'center',
+                paddingVertical: 2,
+                marginTop: 4,
+              }
+        }
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: signed ? 8 : 6 }}>
         <DialButton dir="down" onPress={onMinus} ariaLabel={decreaseLabel} testID={minusTestID} />
         <DialButton dir="up" onPress={onPlus} ariaLabel={increaseLabel} testID={plusTestID} />
       </View>
@@ -231,7 +275,7 @@ export function SetLogInput({
         : null;
     if (mode === 'post-log') {
       return (
-        <PulseCard testID="setlog-postlog" style={{ padding: 16, marginBottom: 10 }}>
+        <WorkoutCard testID="setlog-postlog" style={{ padding: 16, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
           <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, color: colors.ink2, marginBottom: 6 }}>
             {t('setLog.youDidLabel')}
           </Text>
@@ -257,13 +301,13 @@ export function SetLogInput({
               <Pencil size={16} color={colors.ink2} />
             </PressScale>
           </View>
-        </PulseCard>
+        </WorkoutCard>
       );
     }
 
     const isTinta = mode === 'tinta';
     return (
-      <PulseCard testID={isTinta ? 'setlog-tinta' : 'setlog-metric'} style={{ padding: 16, marginBottom: 10 }}>
+      <WorkoutCard testID={isTinta ? 'setlog-tinta' : 'setlog-metric'} style={{ padding: 16, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
         {isTinta && (
           <>
             <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, textAlign: 'center', color: colors.aquaInk }}>
@@ -321,7 +365,7 @@ export function SetLogInput({
           </Text>
         )}
         {isTinta && (
-          <PulseButton
+          <WorkoutCta
             testID="setlog-tinta-log-btn"
             label={t('setLog.confirmSetCta')}
             disabled={!Number.isFinite(durationSec) || durationSec < 1}
@@ -329,7 +373,7 @@ export function SetLogInput({
             onPress={() => onLog?.()}
           />
         )}
-      </PulseCard>
+      </WorkoutCard>
     );
   }
 
@@ -338,7 +382,7 @@ export function SetLogInput({
       ? t('setLog.kgPerHand', { kg: displayTargetKg })
       : `${displayTargetKg} kg`;
     return (
-      <PulseCard testID="setlog-tinta" style={{ padding: 14, marginBottom: 10 }}>
+      <WorkoutCard testID="setlog-tinta" style={{ padding: 14, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
         <View
           testID="setlog-tinta-target-display"
           style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}
@@ -399,20 +443,20 @@ export function SetLogInput({
           </Text>
         ) : null}
 
-        <PulseButton
+        <WorkoutCta
           testID="setlog-tinta-log-btn"
           label={t('setLog.confirmSetCta')}
           disabled={!Number.isFinite(reps) || reps < 1}
           icon={<Check size={18} color={colors.onAccent} />}
           onPress={() => onLog?.()}
         />
-      </PulseCard>
+      </WorkoutCard>
     );
   }
 
   if (mode === 'post-log') {
     return (
-      <PulseCard testID="setlog-postlog" style={{ padding: 14, marginBottom: 10 }}>
+      <WorkoutCard testID="setlog-postlog" style={{ padding: 14, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
         <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1.8, color: colors.ink2, marginBottom: 4 }}>
           {t('setLog.youDidLabel')}
         </Text>
@@ -449,14 +493,14 @@ export function SetLogInput({
             <Pencil size={16} color={colors.ink2} />
           </PressScale>
         </View>
-      </PulseCard>
+      </WorkoutCard>
     );
   }
 
   const kgInvalid = !Number.isFinite(kg) || kg < (isBodyweight ? 0 : 1) || kg > 500;
   const repsInvalid = !Number.isFinite(reps) || reps < 1 || reps > 100;
   return (
-    <PulseCard style={{ padding: 14, marginBottom: 10 }}>
+    <WorkoutCard style={{ padding: 14, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <DialTile
@@ -499,6 +543,6 @@ export function SetLogInput({
           )}
         </View>
       </View>
-    </PulseCard>
+    </WorkoutCard>
   );
 }

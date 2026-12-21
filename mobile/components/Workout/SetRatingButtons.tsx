@@ -3,7 +3,8 @@
 
 import { View, Text } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { PulseCard } from '../pulse/PulseCard';
+import { WorkoutCard, useSigned } from './SignatureSurface';
+import { SIGNATURE_METRICS } from '../signature';
 import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
@@ -32,9 +33,10 @@ const RATING_META: readonly RatingMeta[] = [
 export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
+  const signed = useSigned();
   return (
     <Animated.View entering={reduced ? undefined : FadeIn.duration(220)}>
-      <PulseCard testID="setrating-feel-card" style={{ padding: 14, marginBottom: 4 }}>
+      <WorkoutCard testID="setrating-feel-card" style={{ padding: 14, marginBottom: 4 }} outerStyle={{ marginBottom: 4 }} padding={14}>
         <View style={{ alignItems: 'center', marginBottom: 10 }}>
           <Kicker>{t('setRating.prompt')}</Kicker>
         </View>
@@ -51,7 +53,7 @@ export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.E
                 alignItems: 'center',
                 gap: 5,
                 paddingVertical: 13,
-                minHeight: 44,
+                minHeight: signed ? SIGNATURE_METRICS.minTouch : 44,
                 borderRadius: 15,
                 backgroundColor: isDark ? withAlpha(colors.accent[opt.accent], 0.10) : colors.paper,
                 borderWidth: 1,
@@ -65,7 +67,7 @@ export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.E
             </PressScale>
           ))}
         </View>
-      </PulseCard>
+      </WorkoutCard>
     </Animated.View>
   );
 }

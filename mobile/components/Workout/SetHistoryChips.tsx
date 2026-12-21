@@ -5,6 +5,7 @@ import { View, Text, Pressable } from 'react-native';
 import { Check } from 'lucide-react-native';
 import type { ExerciseHistoryEntry } from '../../../src/react/stores/workoutStore';
 import { useTheme } from '../../lib/theme';
+import { SIGNATURE_METRICS, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 interface SetHistoryChipsProps {
@@ -24,6 +25,10 @@ export function SetHistoryChips({
 }: SetHistoryChipsProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const pendingBg = isDark ? colors.surface.glass2 : colors.surface.s2;
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  // Signature: a tappable 34 dp chip reaches a 48 dp target.
+  const slop = signed ? (SIGNATURE_METRICS.minTouch - 34) / 2 : undefined;
 
   return (
     <View testID="set-history" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
@@ -45,7 +50,7 @@ export function SetHistoryChips({
           minWidth: 34,
           paddingHorizontal: short ? 8 : 0,
           height: 34,
-          borderRadius: 11,
+          borderRadius: signed ? (sig.shape === 'cut' ? 2 : Math.min(sig.radius, 11)) : 11,
           alignItems: 'center' as const,
           justifyContent: 'center' as const,
           backgroundColor: isDone ? colors.brick : pendingBg,
@@ -76,6 +81,7 @@ export function SetHistoryChips({
               accessibilityRole="button"
               accessibilityLabel={detail ? `${setLabel}: ${detail}` : setLabel}
               onPress={() => onEditDone(i)}
+              hitSlop={slop}
               style={chipStyle}
             >
               {doneMark}
