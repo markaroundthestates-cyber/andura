@@ -57,3 +57,25 @@ it('a device whose pins predate the sync keeps them on the first adopt (union)',
     expect(Object.keys(pins ?? {}).sort()).toEqual(['Leg Press', 'Romanian Deadlift']);
   }
 });
+
+// sync_onboarding_fields_v1 (audit 2026-12-21): the profile merges field by field.
+it('goal changed offline on A and weight on B: both survive', async () => {
+  const { onboard } = await import('./ops');
+  sim = new Sim(2, T0); sim.install();
+  const a = await sim.addDevice('a');
+  await onboard(sim, a);
+  await sim.advance(60_000);
+  const b = await sim.addDevice('b');
+  await sim.advance(60_000);
+  await sim.setOnline(a, false); await sim.setOnline(b, false);
+  await sim.on(a, (m) => m.o.getState().setField('goal', 'slabire'));
+  await sim.advance(60_000);
+  await sim.on(b, (m) => m.o.getState().setField('weight', 80));
+  await sim.advance(60_000);
+  await sim.setOnline(a, true); await sim.setOnline(b, true);
+  await sim.advance(10 * 60_000);
+  for (const d of [a, b]) {
+    const x = await sim.on(d, (m) => m.o.getState().data);
+    expect({ goal: x.goal, weight: x.weight }).toEqual({ goal: 'slabire', weight: 80 });
+  }
+});

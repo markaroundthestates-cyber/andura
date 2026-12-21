@@ -26,6 +26,7 @@
 import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
+import { isEnabled } from '../../util/featureFlags.js';
 import { adoptUnsent, markUnsent, ownUnsentNodes, settleUnsent, takeUnsent, unsentNodes } from '../../util/unsent.js';
 import {
   listOf,
@@ -315,7 +316,7 @@ const SYNCED: SyncedStore[] = [
     store: useOnboardingStore as unknown as SyncedStore['store'],
     select: (s) => {
       const st = s as ReturnType<typeof useOnboardingStore.getState>;
-      return { data: st.data, completed: st.completed, completedAt: st.completedAt };
+      return { data: st.data, completed: st.completed, completedAt: st.completedAt, fieldTs: st.fieldTs ?? {} };
     },
     apply: (remote) => {
       const d = (remote?.data ?? {}) as Partial<ReturnType<typeof useOnboardingStore.getState>>;
@@ -326,13 +327,34 @@ const SYNCED: SyncedStore[] = [
       // recovery). Otherwise LWW by completedAt (newer profile edit wins).
       const localAt = local.completed ? (local.completedAt ?? Date.now()) : 0;
       const remoteAt = d.completed ? (d.completedAt ?? remote?.updatedAt ?? 0) : 0;
-      const data = mergeLastWriteWins(local.data, d.data, localAt, remoteAt);
+      let data = mergeLastWriteWins(local.data, d.data, localAt, remoteAt);
+      // Field by field where both sides stamped their edits (sync_onboarding_fields_v1, audit
+      // 12-21): the newer profile whole dropped the other device's newer field (goal on the
+      // phone, weight on the PC). Unstamped fields keep the newer profile's value.
+      const localTs = (local.fieldTs ?? {}) as Record<string, number>;
+      const remoteTs = (d.fieldTs && typeof d.fieldTs === 'object' ? d.fieldTs : {}) as Record<string, number>;
+      const fieldTs: Record<string, number> = { ...localTs };
+      for (const [k, v] of Object.entries(remoteTs)) if (typeof v === 'number' && v > (fieldTs[k] ?? 0)) fieldTs[k] = v;
+      if (isEnabled('sync_onboarding_fields_v1') && local.completed && d.completed && local.data && d.data) {
+        const out = { ...data } as Record<string, unknown>;
+        const ld = local.data as unknown as Record<string, unknown>;
+        const rd = d.data as unknown as Record<string, unknown>;
+        for (const k of Object.keys(fieldTs)) {
+          const l = localTs[k] ?? 0;
+          const r = typeof remoteTs[k] === 'number' ? remoteTs[k] : 0;
+          const src = l > r ? ld : r > l ? rd : null;
+          if (!src || !(k in src)) continue;
+          out[k] = src[k];
+          if (k === 'focusPreset') out.focusPresetPickedAt = src.focusPresetPickedAt ?? null; // the pair never drifts
+        }
+        data = out as unknown as typeof data;
+      }
       // completed is monotonic — true wins (never un-complete a user on restore).
       const completed = local.completed || d.completed === true;
       const completedAt = completed
         ? (remoteAt > localAt ? (d.completedAt ?? local.completedAt) : (local.completedAt ?? d.completedAt ?? null))
         : null;
-      adopt(useOnboardingStore, { data, completed, completedAt: completedAt ?? null });
+      adopt(useOnboardingStore, { data, completed, completedAt: completedAt ?? null, fieldTs });
     },
   },
   // ── nutritionStore: dailyLog (array, id=dateISO) + private metabolicEvents (id, soft-delete LWW).
