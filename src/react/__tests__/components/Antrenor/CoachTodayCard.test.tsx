@@ -86,9 +86,9 @@ describe('CoachTodayCard — MED-CODE-20 coachQuote refresh deps', () => {
       elapsedHours: 72, // >=24h => day bucket rendering ("3 days")
     });
     renderCard();
-    // Wave C2 i18n: EN default → "{group} has recovered since 3 days — let's nail it."
+    // Wave C2 i18n: EN default → "{group} last trained 3 days ago — let's nail it."
     expect(
-      screen.getByText(/Pectoralii has recovered since 3 days/i),
+      screen.getByText(/Pectoralii: last trained 3 days ago/i),
     ).toBeInTheDocument();
   });
 
@@ -103,7 +103,7 @@ describe('CoachTodayCard — MED-CODE-20 coachQuote refresh deps', () => {
     });
     renderCard();
     expect(
-      screen.getByText(/Pectoralii has recovered since 13h ago/i),
+      screen.getByText(/Pectoralii: last trained 13h ago/i),
     ).toBeInTheDocument();
   });
 
@@ -177,9 +177,9 @@ describe('CoachTodayCard — MED-CODE-20 coachQuote refresh deps', () => {
       });
     });
 
-    // Wave C2 i18n: EN default → "Spatele has recovered since 2 days".
+    // Wave C2 i18n: EN default → "Spatele last trained 2 days ago".
     expect(
-      screen.getByText(/Spatele has recovered since 2 days/i),
+      screen.getByText(/Spatele: last trained 2 days ago/i),
     ).toBeInTheDocument();
     // Verify spy called at least twice (mount + post-setState).
     expect(spy.mock.calls.length).toBeGreaterThanOrEqual(2);
