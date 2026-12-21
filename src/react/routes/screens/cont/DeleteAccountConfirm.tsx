@@ -28,6 +28,7 @@ import {
   POST_AUTH_RETURN_DELETE,
 } from '../../../lib/accountDeletion';
 import { disableDesktopFeed } from '../../../lib/desktopFeed';
+import { withdrawShared } from '../../../lib/partner';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 
@@ -156,6 +157,7 @@ export function DeleteAccountConfirm(): JSX.Element {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
+      await withdrawShared();
       await wipeLocalDeviceDB(authState.uid);
     }
     window._suppressFirebaseSync = true;

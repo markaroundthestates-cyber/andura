@@ -30,6 +30,7 @@ import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
 import { ownedByAnother } from './util/dataOwner.js';
+import { activityLogOn, activityLogOffForAccount } from './util/activityLog.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret
@@ -134,8 +135,9 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'pain-cdl', // pain-cdl — PainButton append-only pain log [{type:'pain'|'pain-cleared', region, intensity?, ts}] read by exclusions / recovery / the injured day cap. Was device-local (probe midweek1221): a pain told on the phone excluded lifts there but not on the PC. Array union by ts (append-only), sync_pain_cdl_v1, per-UID
 ];
 
-/** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag. @param {string} k */
-const _flatSynced = (k) => k !== 'pain-cdl' || isEnabled('sync_pain_cdl_v1');
+/** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag; the activity log
+ *  only while its switch is on. @param {string} k */
+const _flatSynced = (k) => (k !== 'pain-cdl' || isEnabled('sync_pain_cdl_v1')) && (k !== 'debug-recent' || activityLogOn());
 
 // RTDB key sanitizer — Firebase Realtime Database forbids `. $ # [ ] /` in node
 // keys (any path/PATCH-body key containing one returns 400 Bad Request). The
@@ -774,6 +776,10 @@ export async function syncFromFirebase() {
     if (remoteSchema > USER_DOC_SCHEMA_VERSION) {
       logger.warn(`[Firebase] remote doc schema v${remoteSchema} newer than client v${USER_DOC_SCHEMA_VERSION} — merging known keys only`);
     }
+
+    // Switched off for the account and still up there: the delete did not land (offline), or a
+    // device on an older version sent its copy again.
+    if (remote['debug-recent'] != null && activityLogOffForAccount()) void clearFirebaseKeys(['debug-recent']);
 
     const lwwOn = isEnabled('sync_lww_settings_v1');
     const stamps = lwwOn ? _lwwStamps() : {};

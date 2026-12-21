@@ -13,6 +13,7 @@ import { DeleteAccountConfirm } from '../../../routes/screens/cont/DeleteAccount
 import { wipeUserDB } from '../../../../storage/db.js';
 import { markAccountForDeletion, readDeletionMarker } from '../../../lib/accountDeletion';
 import { disableDesktopFeed } from '../../../lib/desktopFeed';
+import { withdrawShared } from '../../../lib/partner';
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { useProgresStore } from '../../../stores/progresStore';
@@ -66,6 +67,8 @@ vi.mock('../../../lib/desktopFeed', () => ({
   disableDesktopFeed: vi.fn(async () => true),
 }));
 
+vi.mock('../../../lib/partner', () => ({ withdrawShared: vi.fn(async () => {}) }));
+
 // wipeUserDB — Tier 1 IDB wipe (LOCAL device data). Still wiped on soft-delete.
 // Doubles as an ordering probe: it runs inside the awaited block before signOut.
 vi.mock('../../../../storage/db.js', () => ({
@@ -105,6 +108,20 @@ beforeEach(() => {
 });
 
 describe('DeleteAccountConfirm — D047 drill-down', () => {
+  it('takes back requests and live traces while still signed in and before the phone forgets them', async () => {
+    localStorage.setItem(AUTH_KEYS.uid, 'u1');
+    localStorage.setItem(AUTH_KEYS.idToken, 'tok');
+    localStorage.setItem('wv2-partner-asked', '["x@y.ro"]');
+    let seen: unknown = null;
+    vi.mocked(withdrawShared).mockImplementationOnce(async () => {
+      seen = [localStorage.getItem(AUTH_KEYS.idToken), localStorage.getItem('wv2-partner-asked')];
+    });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('delete-confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/auth'));
+    expect(seen).toEqual(['tok', '["x@y.ro"]']);
+  });
+
   it('renders heading "Sterge contul"', () => {
     renderScreen();
     expect(screen.getByRole('heading', { name: /Sterge contul/i, level: 1 })).toBeInTheDocument();

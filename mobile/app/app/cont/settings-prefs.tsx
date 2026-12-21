@@ -47,7 +47,8 @@ import { goto, goBack } from '../../../lib/nav';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { checkAndMaybeApply } from '../../../lib/updates';
-import { syncHealthConnect } from '../../../lib/healthConnect';
+import { healthPermissionMissing, syncHealthConnect } from '../../../lib/healthConnect';
+import { OverlayModal } from '../../../components/OverlayModal';
 import { shareTextFile } from '../../../lib/nativeFiles';
 
 // CHECK-UPDATE handler — expo-updates twin of the web's checkForUpdatesAndApply
@@ -231,11 +232,22 @@ export default function SettingsPrefs() {
     }
   }
 
+  const [hcAsk, setHcAsk] = useState(false);
   async function handleHealthConnectSync(): Promise<void> {
     if (hcBusy) return;
     setHcBusy(true);
-    const res = await syncHealthConnect({ requestIfMissing: true });
+    const missing = await healthPermissionMissing();
     setHcBusy(false);
+    if (missing) setHcAsk(true);
+    else await runHealthConnectSync(true);
+  }
+  // "Not now" still imports what was allowed earlier (only the background access may be missing).
+  async function runHealthConnectSync(ask: boolean): Promise<void> {
+    setHcAsk(false);
+    setHcBusy(true);
+    const res = await syncHealthConnect({ requestIfMissing: ask });
+    setHcBusy(false);
+    if (!ask && !res.ok) return;
     if (res.ok) {
       const msg =
         res.addedWeight > 0 || res.addedKcal > 0
@@ -589,6 +601,40 @@ export default function SettingsPrefs() {
           </View>
         </View>
       </ScrollView>
+      {hcAsk && (
+        <OverlayModal onRequestClose={() => { void runHealthConnectSync(false); }}>
+          <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(5, 7, 14, 0.68)' }}>
+            <View
+              testID="health-connect-ask"
+              accessibilityViewIsModal
+              style={{ backgroundColor: colors.surface.sheet, borderRadius: 22, borderWidth: 1, borderColor: colors.line, padding: 22, gap: 12 }}
+            >
+              <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: '600', color: colors.ink }}>
+                {t('settings.prefs.advanced.healthConnectAskTitle')}
+              </Text>
+              <Text style={{ fontSize: 14, lineHeight: 21, color: colors.ink2 }}>
+                {t('settings.prefs.advanced.healthConnectAskBody')}
+              </Text>
+              <Pressable
+                testID="health-connect-ask-continue"
+                accessibilityRole="button"
+                onPress={() => { void runHealthConnectSync(true); }}
+                style={{ alignItems: 'center', borderRadius: 999, paddingVertical: 14, backgroundColor: colors.accent.volt }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.prefs.advanced.healthConnectAskContinue')}</Text>
+              </Pressable>
+              <Pressable
+                testID="health-connect-ask-later"
+                accessibilityRole="button"
+                onPress={() => { void runHealthConnectSync(false); }}
+                style={{ alignItems: 'center', borderRadius: 999, paddingVertical: 14, borderWidth: 1, borderColor: colors.line }}
+              >
+                <Text style={{ fontSize: 16, color: colors.ink }}>{t('settings.prefs.advanced.healthConnectAskLater')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </OverlayModal>
+      )}
     </View>
   );
 }

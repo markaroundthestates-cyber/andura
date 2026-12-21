@@ -20,6 +20,7 @@ vi.mock('../../../firebase.js', () => ({
   fbGetUserChild: (...a: never[]) => fbGetUserChild(...a),
   fbPatchUserChild: (...a: never[]) => fbPatchUserChild(...a),
   buildAuthUrl: (p: string) => buildAuthUrl(p),
+  FIREBASE_FETCH_TIMEOUT_MS: 15000,
 }));
 vi.mock('../../../auth.js', () => ({
   getAuthState: () => getAuthState(),
@@ -120,10 +121,30 @@ describe('hardDeleteCloudUser', () => {
     expect(calls).toContainEqual(['POST', 'https://identitytoolkit.googleapis.com/v1/accounts:delete?key=web-key']);
   });
 
+  it('reads the friends before the node goes, then tells each of them, and clears the requests to me', async () => {
+    const idToken = `h.${btoa(JSON.stringify({ email: 'Eu@test.ro' }))}.s`;
+    getAuthState.mockReturnValue({ uid: 'u1', idToken, expiry: Date.now() + 3_600_000 });
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push(`${method} ${url.replace('https://rtdb.test/', '').replace(/\.json.*/, '')}`);
+      const data = method !== 'GET' ? {} : url.includes('/partners') ? { f1: { name: 'A' }, f2: { name: 'B' } } : url.includes('friendRequests') ? { x9: { name: 'X', ts: 1 } } : null;
+      return new Response(JSON.stringify(data), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await hardDeleteCloudUser()).toBe(true);
+    expect(calls.indexOf('GET users/u1/partners')).toBeLessThan(calls.indexOf('DELETE users/u1'));
+    for (const f of ['f1', 'f2']) {
+      expect(calls.some((c) => c.startsWith(`PUT partnerInbox/${f}/u_u1_`))).toBe(true);
+      expect(calls).toContain(`DELETE liveSessions/${f}/beats/u1`);
+    }
+    expect(calls).toContain('DELETE friendRequests/eu@test,ro/x9');
+    expect(calls[calls.length - 1]).toContain('accounts:delete'); // the sign-in last: the rest needs it
+  });
+
   it('a failed node delete keeps the sign-in (the user can retry)', async () => {
     const fetchSpy = vi.fn(async () => new Response(null, { status: 500 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
     expect(await hardDeleteCloudUser()).toBe(false);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].method ?? 'GET')).toEqual(['GET', 'DELETE']);
   });
 });

@@ -57,6 +57,20 @@ const wantsBackgroundPermission = (): boolean => Platform.OS === 'android' && Nu
 
 type Zoned = { zoneOffset?: { totalSeconds?: number } | null; startZoneOffset?: { totalSeconds?: number } | null };
 
+/** True when tapping the Health button would open the system permission screen: the app
+ *  first says what it reads and where it goes. */
+export async function healthPermissionMissing(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    if ((await getSdkStatus()) !== SdkAvailabilityStatus.SDK_AVAILABLE || !(await initialize())) return false;
+    const granted = await getGrantedPermissions();
+    const wanted = wantsBackgroundPermission() ? [...REQUIRED_PERMISSIONS, BACKGROUND_PERMISSION] : REQUIRED_PERMISSIONS;
+    return wanted.some((w) => !granted.some((p) => p.accessType === w.accessType && p.recordType === w.recordType));
+  } catch {
+    return false; // the sync itself reports the failure
+  }
+}
+
 /** Every page (the library returns at most 1000 records per read). */
 async function readAll<T extends 'Weight' | 'Nutrition'>(type: T, timeRangeFilter: { operator: 'between'; startTime: string; endTime: string }) {
   let page = await readRecords(type, { timeRangeFilter });
