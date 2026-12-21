@@ -10,14 +10,7 @@ import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { useAppStore } from '../../../../src/react/stores/appStore';
-import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
-import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
-import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
-import { useProgresStore } from '../../../../src/react/stores/progresStore';
-import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
-import { useCoachStore } from '../../../../src/react/stores/coachStore';
+import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import { signOut as authSignOut } from '../../../../src/auth.js';
 import { signOutNativeGoogle } from '../../../lib/googleAuth';
 import { wipeUserDataOnLogout } from '../../../../src/util/dataReset.js';
@@ -34,16 +27,7 @@ import { disableNativePush } from '../../../lib/nativePush';
 // IndexedDB wipe (cloud untouched, A's RTDB backup survives for re-login).
 function wipeLocalUserDataOnLogout(): void {
   try {
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [] });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useProgresStore.getState().reset();
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    resetInMemoryStores();
     void wipeUserDataOnLogout();
   } catch {
     // Non-fatal — never block the sign-out + navigate on a wipe failure.
