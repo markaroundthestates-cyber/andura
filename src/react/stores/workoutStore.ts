@@ -390,6 +390,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           exIdx: typeof toIdx === 'number' && toIdx >= 0 ? toIdx : s.exIdx + 1,
           setIdx: 0,
           phase: 'logging',
+          // A rest left behind kept the partner's strip on "rest mm:ss" while training
+          // the next exercise (audit 12-21).
+          restEndsAt: null,
+          restInitialSec: 0,
+          pendingAdvance: false,
         })),
 
       // WP-5 moat substitution — swap exercise at exIdx for an alternative. The
