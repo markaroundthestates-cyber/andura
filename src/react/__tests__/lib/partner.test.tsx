@@ -22,7 +22,7 @@ vi.mock('../../../firebase.js', async (orig) => ({
 import {
   acceptFriendRequest, acceptPartnerSession, askedEmails, cachedFriends, cancelFriendRequest, checkPartnerInbox,
   declineFriendRequest, emailKey, planPartnerImport, removeFriend, sendFriendRequest, sendSessionToFriend,
-  setMyPartnerName, wasSentToFriend,
+  leaveFriendsForGood, setMyPartnerName, wasSentToFriend, withdrawShared,
 } from '../../lib/partner';
 import PartnerInbox from '../../components/PartnerInbox';
 import { useWorkoutStore } from '../../stores/workoutStore';
@@ -300,6 +300,37 @@ describe('training friends — a session travels', () => {
     expect(pull.sets.map((s) => s.kg)).toEqual([mine, mine, mine]);
     expect(pull.totalVolume).toBe(3 * mine * 6);
     useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
+  });
+
+  it('withdrawShared takes back my requests and live traces, and keeps the friends', async () => {
+    await befriend();
+    switchTo('daniel');
+    await checkPartnerInbox();
+    setMyPartnerName('Daniel');
+    expect(await sendFriendRequest('nou@test.ro')).toBe('ok');
+    put(['liveSessions', 'daniel'], { hostName: 'Daniel', beats: { friend: { name: 'Radu' } } });
+    put(['liveSessions', 'friend'], { hostName: 'Radu', members: { daniel: true }, beats: { daniel: { name: 'Daniel' }, friend: { name: 'Radu' } } });
+    await withdrawShared();
+    expect(at(['friendRequests', 'nou@test,ro', 'daniel'])).toBeUndefined();
+    expect(at(['liveSessions', 'daniel'])).toBeUndefined();
+    expect(at(['liveSessions', 'friend', 'beats', 'daniel'])).toBeUndefined();
+    expect(at(['liveSessions', 'friend', 'beats', 'friend'])).toBeDefined(); // his own stays
+    expect(at(['users', 'daniel', 'partners', 'friend'])).toBeDefined();
+  });
+
+  it('leaveFriendsForGood: the friend drops me and my place in his live session; requests to me go', async () => {
+    await befriend();
+    switchTo('daniel');
+    put(['liveSessions', 'friend'], { members: { daniel: true }, beats: { daniel: { name: 'Daniel' } } });
+    put(['friendRequests', keyOf('daniel'), 'altul'], { name: 'Altul', ts: 1 });
+    await leaveFriendsForGood(['friend']);
+    expect(at(['friendRequests', keyOf('daniel'), 'altul'])).toBeUndefined();
+    switchTo('friend');
+    put(['liveSessions', 'friend', 'beats', 'daniel'], { name: 'Daniel' });
+    await checkPartnerInbox();
+    expect(at(['users', 'friend', 'partners', 'daniel'])).toBeUndefined();
+    expect(at(['liveSessions', 'friend', 'beats', 'daniel'])).toBeUndefined();
+    expect(cachedFriends()).toEqual([]);
   });
 
   it('nothing in the message gives away the sender\'s body weight', async () => {

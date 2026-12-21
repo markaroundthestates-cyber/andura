@@ -33,6 +33,12 @@ jest.mock('../../../../../src/react/lib/desktopFeed', () => ({
   disableDesktopFeed: () => mockFeedOff(),
 }));
 
+const mockWithdraw = jest.fn(async () => undefined);
+jest.mock('../../../../../src/react/lib/partner', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/partner'),
+  withdrawShared: () => mockWithdraw(),
+}));
+
 import { router } from 'expo-router';
 import DeleteAccountConfirm from '../delete-account-confirm';
 import RestoreAccount from '../restore-account';
@@ -96,6 +102,7 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
 
     expect(screen.queryByTestId('delete-confirm-error')).toBeNull();
     expect(mockFeedOff).toHaveBeenCalled();
+    expect(mockWithdraw).toHaveBeenCalledTimes(1);
     expect(useProgresStore.getState().weightLog).toEqual([]);
     expect(mockSignOut).toHaveBeenCalled();
     expect(useAppStore.getState().isAuthenticated).toBe(false);

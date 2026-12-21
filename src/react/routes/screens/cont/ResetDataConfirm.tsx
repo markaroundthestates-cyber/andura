@@ -19,6 +19,7 @@ import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { clearUserDataKeys, clearUserIndexedDB, clearUserCloudData } from '../../../../util/dataReset.js';
 import { forgetStaleReads } from '../../../lib/storeSync';
+import { withdrawShared } from '../../../lib/partner';
 import { gotoPath } from '../../../lib/navigation';
 import { toast } from '../../../lib/toast';
 import { t } from '../../../../i18n/index.js';
@@ -65,6 +66,8 @@ export function ResetDataConfirm(): JSX.Element {
   function handleConfirm(): void {
     // Local wipe (Tier 0 + Tier 1) is UNCONDITIONAL and runs FIRST. Navigation
     // stays synchronous (success UX unchanged — same as today).
+    // Reads whom I asked before the wipe forgets it; the session stays, so it can finish after.
+    void withdrawShared();
     wipeAllLocalData();
     // 4. Tier 2 cloud (Firebase RTDB) — DELETE the synced data keys so a
     //    logged-in reset doesn't merge-resurrect from remote on next boot.

@@ -21,6 +21,7 @@ import {
   clearUserCloudData,
 } from '../../../../src/util/dataReset.js';
 import { forgetStaleReads } from '../../../../src/react/lib/storeSync';
+import { withdrawShared } from '../../../../src/react/lib/partner';
 import { toast } from '../../../../src/react/lib/toast';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -53,6 +54,8 @@ function wipeAllLocalData(): void {
 export default function ResetDataConfirm() {
   const { colors } = useTheme();
   function handleConfirm(): void {
+    // Reads whom I asked before the wipe forgets it; the session stays, so it can finish after.
+    void withdrawShared();
     wipeAllLocalData();
     // Tier 2 cloud DELETE — surface a toast on failure (so a silent cloud-wipe
     // failure that would resurrect on next boot is reported). Verbatim from web.

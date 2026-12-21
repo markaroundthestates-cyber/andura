@@ -209,12 +209,48 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   // An ex-friend kept reading my live session and posting beats in it until my next
   // Start (Codex fix-review 12-16 auth #3). Best effort: no session → a no-op DELETE.
   await rest(`liveSessions/${uid}/members/${friendUid}`, 'DELETE');
+  await rest(`liveSessions/${uid}/beats/${friendUid}`, 'DELETE');
   const r = await rest(`users/${uid}/partners/${friendUid}`, 'DELETE');
   if (r.ok) {
     write(FRIENDS_KEY, cachedFriends().filter((f) => f.uid !== friendUid));
     write(OUTBOX_KEY, read<OutboxItem[]>(OUTBOX_KEY, []).filter((x) => x.to !== friendUid));
   }
   return r.ok;
+}
+
+const WITHDRAW_TIMEOUT_MS = 8000;
+
+/** Data reset / account deletion: take back what waits with other people, before this
+ *  device forgets whom it asked — my unanswered requests, my live session, my place in a
+ *  friend's. The friends themselves stay (an account restored within 30 days comes back
+ *  whole). Best effort: never holds the reset or the deletion for longer than 8 s. */
+export async function withdrawShared(): Promise<void> {
+  const uid = myUid();
+  if (!uid) return;
+  await Promise.race([
+    Promise.all([
+      ...askedEmails().map((e) => rest(`friendRequests/${emailKey(e)}/${uid}`, 'DELETE')),
+      rest(`liveSessions/${uid}`, 'DELETE'),
+      // The rules allow it only while that session is open and I am in it.
+      ...cachedFriends().map((f) => rest(`liveSessions/${f.uid}/beats/${uid}`, 'DELETE')),
+    ]),
+    new Promise<void>((resolve) => { setTimeout(resolve, WITHDRAW_TIMEOUT_MS); }),
+  ]);
+}
+
+/** "Delete now", with the account node already gone: every friend drops me at the next
+ *  check (the same message as "remove friend"), and the requests waiting for me go. */
+export async function leaveFriendsForGood(friendUids: readonly string[]): Promise<void> {
+  const uid = myUid();
+  if (!uid) return;
+  const now = Date.now();
+  const email = myEmail();
+  const incoming = email ? await rest(`friendRequests/${emailKey(email)}`) : { ok: false, data: null };
+  await Promise.all([
+    ...friendUids.map((f) => rest(`partnerInbox/${f}/u_${uid}_${now}`, 'PUT', { type: 'unpair', from: uid, ts: now })),
+    ...friendUids.map((f) => rest(`liveSessions/${f}/beats/${uid}`, 'DELETE')),
+    ...Object.keys((incoming.data ?? {}) as object).map((from) => rest(`friendRequests/${emailKey(email!)}/${from}`, 'DELETE')),
+  ]);
 }
 
 // A bodyweight set is stored as bodyweight + belt, so his pull-ups read 110 kg on a
@@ -373,6 +409,7 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
       await rest(`users/${uid}/partners/${from}`, 'DELETE');
       // Both ways: the one who left no longer reads or posts in my live session either.
       await rest(`liveSessions/${uid}/members/${from}`, 'DELETE');
+      await rest(`liveSessions/${uid}/beats/${from}`, 'DELETE');
       friends = friends.filter((f) => f.uid !== from);
       write(FRIENDS_KEY, friends);
       await rest(`partnerInbox/${uid}/${id}`, 'DELETE');

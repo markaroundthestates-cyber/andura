@@ -21,6 +21,7 @@ import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
 import { markAccountForDeletion, readDeletionMarker } from '../../../../src/react/lib/accountDeletion';
 import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
+import { withdrawShared } from '../../../../src/react/lib/partner';
 import { t } from '../../../../src/i18n/index.js';
 import { useTheme } from '../../../lib/theme';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -105,6 +106,7 @@ export default function DeleteAccountConfirm() {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
+      await withdrawShared();
       // This phone stops getting the account's notifications now (a restore registers it again).
       await disableNativePush();
       await wipeLocalDeviceDB(authState.uid);

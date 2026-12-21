@@ -8,6 +8,7 @@ import { ResetDataConfirm } from '../../../routes/screens/cont/ResetDataConfirm'
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { toast } from '../../../lib/toast';
+import * as partner from '../../../lib/partner';
 import * as dataReset from '../../../../util/dataReset.js';
 
 // Wave E4 i18n locale pin — these specs were written against RO copy;
@@ -51,6 +52,16 @@ describe('ResetDataConfirm — D047 drill-down', () => {
     expect(screen.getByText(/Toate antrenamentele.+sterse, de pe telefon si din cont/i)).toBeInTheDocument();
     expect(screen.getByText(/nu poate fi anulata/i)).toBeInTheDocument();
     expect(screen.getByText(/Contul ramane activ/i)).toBeInTheDocument();
+  });
+
+  it('takes back friend requests and live traces before the phone forgets whom it asked', () => {
+    localStorage.setItem('wv2-partner-asked', '["x@y.ro"]');
+    let asked: string[] = [];
+    const spy = vi.spyOn(partner, 'withdrawShared').mockImplementation(async () => { asked = partner.askedEmails(); });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('reset-confirm-accept'));
+    expect(asked).toEqual(['x@y.ro']);
+    spy.mockRestore();
   });
 
   it('confirm wipes wv2-* localStorage + navigates /', () => {

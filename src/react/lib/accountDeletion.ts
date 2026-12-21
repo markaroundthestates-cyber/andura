@@ -21,6 +21,7 @@
 import { fbGetUserChild, fbPatchUserChild, buildAuthUrl } from '../../firebase.js';
 import { getAuthState, FIREBASE_API_KEY } from '../../auth.js';
 import { logger } from '../../util/logger.js';
+import { leaveFriendsForGood } from './partner';
 
 // 30-day grace window (mirrors auth.js buildSoftDeleteFlag THIRTY_DAYS_MS +
 // the privacy-policy "30-day grace" copy at i18n privacyRetentionBody).
@@ -101,15 +102,24 @@ export async function clearDeletionMarker(): Promise<boolean> {
  *
  * @returns {Promise<boolean>}
  */
-/** The account's live session and its inbox (friends' messages to it). Best effort. */
-async function purgeOutsideUserNode(uid: string): Promise<void> {
+/** The friends list lives in the node about to be deleted: read it first. */
+async function friendUids(uid: string): Promise<string[]> {
+  const r = await fetch(await buildAuthUrl(`users/${uid}/partners`), { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  return r?.ok ? Object.keys(((await r.json().catch(() => null)) as Record<string, unknown> | null) ?? {}) : [];
+}
+
+/** The account's live session and its inbox (friends' messages to it), and its place in
+ *  the friends' lists. Best effort. */
+async function purgeOutsideUserNode(uid: string, friends: string[]): Promise<void> {
   const go = async (path: string, init: RequestInit): Promise<Response | null> =>
     fetch(await buildAuthUrl(path), { ...init, signal: AbortSignal.timeout(15000) }).catch(() => null);
+  const left = leaveFriendsForGood(friends);
   await go(`liveSessions/${uid}`, { method: 'DELETE' });
   // The rules let the owner remove its inbox one message at a time: one multi-path update.
   const inbox = await go(`partnerInbox/${uid}`, { method: 'GET' });
   const ids = inbox?.ok ? Object.keys(((await inbox.json().catch(() => null)) as Record<string, unknown> | null) ?? {}) : [];
   if (ids.length) await go(`partnerInbox/${uid}`, { method: 'PATCH', body: JSON.stringify(Object.fromEntries(ids.map((id) => [id, null]))) });
+  await left;
 }
 
 /** Firebase Auth's own delete: the email no longer signs in to this uid. Best effort. */
@@ -124,12 +134,13 @@ export async function hardDeleteCloudUser(): Promise<boolean> {
   const auth = getAuthState();
   if (!auth?.uid) return false;
   try {
+    const friends = await friendUids(auth.uid);
     const url = await buildAuthUrl(`users/${auth.uid}`);
     const r = await fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(15000) }); // _fbFetch idiom: never hang
     if (!r.ok) return false;
     // Without the marker the 30-day purge never finds this account again: what lives outside
     // users/{uid} goes now, and so does the sign-in (the email), or the same uid comes back empty.
-    await purgeOutsideUserNode(auth.uid);
+    await purgeOutsideUserNode(auth.uid, friends);
     await deleteSignIn(auth.idToken);
     return true;
   } catch (e) {
