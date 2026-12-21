@@ -468,9 +468,18 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
               }
             } catch { /* logs write must never block the summary fix */ }
           }
+          // The record banner raised by the corrected set goes with it, as in the live edit
+          // above (audit 12-21: a typo PR corrected in Istoric kept the banner up).
+          const exBefore = s.sessionsHistory[pos]!.exercises?.find((e) => e.exerciseId === exerciseId);
+          const before = exBefore?.sets[setIdx];
+          const pr = s.prData;
+          const raisedBanner = s.prHit && s.lastSession?.ts === sessionTs && before != null
+            && pr?.exercise === exBefore?.exerciseName && pr?.kg === before.kg
+            && (edit.kg !== before.kg || edit.reps !== before.reps);
           return {
             sessionsHistory: s.sessionsHistory.map((sess, i) => (i === pos ? { ...edited, editedAt } : sess)),
             ...(s.lastSession?.ts === sessionTs ? { lastSession: { ...edited, editedAt } } : {}),
+            ...(raisedBanner ? { prHit: false, prData: null } : {}),
           };
         }),
 
