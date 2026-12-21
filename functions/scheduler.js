@@ -301,9 +301,12 @@ const DAILY_REMINDER = {
   body: 'E timpul pentru antrenament. Hai sa misti putin azi.',
 };
 
+// Opens Progres (where each main lift's 8-week trend lives); there is no separate summary
+// screen, so the copy does not promise one.
 const WEEKLY_SUMMARY = {
   title: 'Andura',
-  body: 'Sumarul saptamanii e gata. Vezi cum ai progresat.',
+  body: 'Saptamana s-a incheiat. Vezi in Progres cum ti-au mers ridicarile.',
+  link: '/app/progres',
 };
 
 // Daily-coach morning nudge — a short, truthful coach line (NO fabricated stats).

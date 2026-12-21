@@ -341,3 +341,10 @@ test('session-missed: yesterday log does NOT count as today (real signal)', () =
   }).format(yesterday);
   assert.equal(isSessionMissedDue(prefs, now, [{ date: yKey }]), true);
 });
+
+test('the weekly summary opens Progres, a tab root the native app accepts', () => {
+  const { WEEKLY_SUMMARY } = require('./scheduler.js');
+  assert.equal(WEEKLY_SUMMARY.link, '/app/progres');
+  assert.match(WEEKLY_SUMMARY.link, /^\/app\/(antrenor|progres|istoric|cont)\/?$/);
+  assert.doesNotMatch(WEEKLY_SUMMARY.body, /[ăâîșțĂÂÎȘȚ]/);
+});
