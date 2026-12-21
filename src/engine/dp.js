@@ -1424,12 +1424,12 @@ export const DP = {
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
     const currentSets = exSets[ex] || 3;
-    const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), lastW);
+    const plateauW = last3W[0] ?? lastW; const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), plateauW);
 
     return {
       lastW, lastReps, lastRPE, isStagnant, atTopReps,
       consecutiveGreu, lastRepsBelowTarget, consecutiveEasyHit,
-      range, rMin: rMin ?? 8, rMax: rMax ?? 12, currentSets, extraSets,
+      range, rMin: rMin ?? 8, rMax: rMax ?? 12, currentSets, extraSets, plateauW,
       logs
     };
   },
@@ -1663,7 +1663,7 @@ export const DP = {
       };
     }
 
-    const { lastW, lastReps, lastRPE, isStagnant, atTopReps, extraSets,
+    const { lastW, lastReps, lastRPE, isStagnant, atTopReps, extraSets, plateauW,
       consecutiveGreu, lastRepsBelowTarget, consecutiveEasyHit } = state;
 
     // C16-METRIC-KG-SPIRAL: a time/carry metric set logs reps:0 (completed hold, not a
@@ -2175,7 +2175,7 @@ export const DP = {
 
     // Stage 3: STAGNATION — add 1 set (max once)
     if (isStagnant && typeof extraSets === 'number' && extraSets === 0) {
-      DB.set(`ex-extra-sets-${ex}`, isEnabled('dp_extra_sets_per_plateau_v1') ? lastW : 1);
+      DB.set(`ex-extra-sets-${ex}`, isEnabled('dp_extra_sets_per_plateau_v1') ? plateauW : 1);
       return {
         kg: lastW, repsTarget: rMax, rir: 2,
         status: 'STAGNANT +SET',

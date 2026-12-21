@@ -23,3 +23,19 @@ describe('plateauExtraSets', () => {
     expect(plateauExtraSets(undefined, 45)).toBe(0);
   });
 });
+
+describe('the plateau load is the session top, not the last set', () => {
+  it('a back-off set at the end of a session does not become the plateau load', async () => {
+    const { DP } = await import('../dp.js');
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_extra_sets_per_plateau_v1: true, dp_stagnant_by_session_v1: true, dp_trend_signal_v1: false, dp_lone_last_anchor_v1: false }));
+    const rows = [];
+    [0, 1, 2].forEach((s) => {
+      const ts = Date.UTC(2026, 11, 20 - s * 3, 9);
+      [50, 50, 40 + s].forEach((w, k) => rows.push({ ex: 'Lat Pulldown', w, reps: 10, rpe: 8, session: ts, ts: ts + (3 - k) * 60000 }));
+    });
+    DB.set('logs', rows);
+    const st = DP.getState('Lat Pulldown');
+    expect(st.isStagnant).toBe(true);
+    expect(st.plateauW).toBe(50);
+  });
+});

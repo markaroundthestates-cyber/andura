@@ -211,17 +211,17 @@ describe('DP.getState', () => {
     // changed). Stored scrambled so the two 56s sit at the front — old code
     // would read [56,56,...] and falsely flag stagnation + hold weight.
     store['logs'] = [
-      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 2000 },
-      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 1000 },
-      { ex: 'Cable Row', w: 60, reps: 10, rpe: 7, ts: 3000 }, // genuine latest
+      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 2 * 86400000 },
+      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 1 * 86400000 },
+      { ex: 'Cable Row', w: 60, reps: 10, rpe: 7, ts: 3 * 86400000 }, // genuine latest
     ];
     expect(DP.getState('Cable Row').isStagnant).toBe(false);
 
     // Genuine stagnation: latest 3 by ts all 56 → flagged even when scrambled.
     store['logs'] = [
-      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 1000 },
-      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 3000 },
-      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 2000 },
+      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 1 * 86400000 },
+      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 3 * 86400000 },
+      { ex: 'Cable Row', w: 56, reps: 10, rpe: 7, ts: 2 * 86400000 },
     ];
     expect(DP.getState('Cable Row').isStagnant).toBe(true);
   });
