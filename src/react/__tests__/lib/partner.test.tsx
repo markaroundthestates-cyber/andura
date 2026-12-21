@@ -479,6 +479,8 @@ describe('training together — live session', () => {
     const press = plan.exercises.find((e) => e.engineName === 'Leg Press')!;
     expect(press.sets).toBe(3);
     expect(press.targetKg).toBeLessThan(90); // his 70s, not the host's 90
+    // Each slot knows the host lift it runs for: a friend's busy / "Fa-l acum" finds it (2026-12-21).
+    expect(plan.exercises.map((e) => e.liveOf)).toEqual(PLAN.exercises.map((e) => e.engineName));
     useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [] } }));
   });
 
