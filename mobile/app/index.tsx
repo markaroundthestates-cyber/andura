@@ -36,6 +36,9 @@ import { t } from '../../src/i18n/index.js';
 // Auto-advance delay — matches the web's 2600ms (long enough for the logo draw +
 // wordmark rise to read, short enough to not feel like a wait).
 const ADVANCE_MS = 2600;
+// Someone already signed in came to train, not to watch the intro: a beat for the mark,
+// then Coach (which paints at once from its saved snapshot).
+const RETURNING_ADVANCE_MS = 450;
 
 const DOT_COLORS = ['volt', 'aqua', 'ember'] as const;
 
@@ -58,7 +61,7 @@ export default function Splash(): React.JSX.Element {
   };
 
   useEffect(() => {
-    const id = setTimeout(advance, ADVANCE_MS);
+    const id = setTimeout(advance, hasSession ? RETURNING_ADVANCE_MS : ADVANCE_MS);
     return () => clearTimeout(id);
     // advance closes over hasSession (read once at mount); stable for the splash
     // lifetime. Empty deps = one timer.

@@ -100,6 +100,26 @@ describe('Splash', () => {
     fireEvent.press(screen.getByTestId('splash'));
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
+
+  it('a signed-in user goes to Coach almost at once; a new one sees the whole intro', () => {
+    jest.useFakeTimers();
+    try {
+      isAuthenticated.mockReturnValue(true);
+      const signed = render(<Splash />);
+      act(() => { jest.advanceTimersByTime(500); });
+      expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
+      signed.unmount();
+      replaceMock.mockClear();
+      isAuthenticated.mockReturnValue(false);
+      render(<Splash />);
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(replaceMock).not.toHaveBeenCalled();
+      act(() => { jest.advanceTimersByTime(700); });
+      expect(replaceMock).toHaveBeenCalledWith('/auth');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('Auth', () => {
