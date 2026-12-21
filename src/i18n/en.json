@@ -273,6 +273,13 @@
       "normal": "Standard load",
       "minus": "Lighter load"
     },
+    "stats": {
+      "minutes": "minutes",
+      "intensity": "intensity",
+      "plus": "High",
+      "normal": "Standard",
+      "minus": "Light"
+    },
     "startCta": "Start session",
     "sessionLogged": "Session logged",
     "deleteSessionToday": "Delete session for today",
@@ -353,6 +360,7 @@
     "noCount": "Getting to know you — the plan sharpens with every session."
   },
   "coachReturn": {
+    "short": "Welcome back — your week is rebalanced.",
     "line_one": "Welcome back — I've rebalanced the rest of your week around the missed session. No stress, the plan adapted.",
     "line_other": "Welcome back — I've rebalanced the rest of your week around the {n} missed sessions. No stress, the plan adapted."
   },

@@ -23,7 +23,7 @@ import { tod, todTs } from '../../../src/db.js';
 import type { PlannedWorkoutOutput } from '../../../src/react/lib/engineWrappers';
 import * as engineWrappers from '../../../src/react/lib/engineWrappers';
 import { coachPick } from '../../../src/react/lib/coachVoice';
-import { composeCoachInsight, getPlanAllocationByGroup } from '../../../src/react/lib/coachInsight';
+import { composeCoachInsight, getPlanAllocationByGroup, leadCoachInsight } from '../../../src/react/lib/coachInsight';
 import { BIG11_EN_TO_RO_MAP } from '../../../src/engine/periodization/constants.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
@@ -136,6 +136,14 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     }
   }, [workout?.coachAdaptations, planAllocation, calibrationImmature]);
 
+  const leadInsight = useMemo(() => {
+    try {
+      return leadCoachInsight(workout?.coachAdaptations, { allocation: planAllocation, calibrationImmature });
+    } catch {
+      return null;
+    }
+  }, [workout?.coachAdaptations, planAllocation, calibrationImmature]);
+
   const calibrationLine = calibrationSig == null ? null
     : calibrationSig.sessionsToNext != null
       ? t('coachCalibration.withCount')
@@ -207,6 +215,13 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
   const [traceOpen, setTraceOpen] = useState(false);
   const trace = Array.isArray(workout?.decisionTrace) ? workout.decisionTrace : [];
   const [revealOptions, setRevealOptions] = useState(false);
+  // Signature shows one line, the one that matters most (a lighter day first), and keeps
+  // the rest behind "Why today's plan". The standard theme lists every note.
+  const eases = leadInsight?.kind === 'deload' || leadInsight?.kind === 'recovery-cut';
+  const leadLine = (eases ? leadInsight.line : null)
+    ?? (returnLine ? t('coachReturn.short') : null)
+    ?? leadInsight?.line ?? laggingSignal ?? weekMakeupNote ?? coachQuote;
+  const hasNotes = Boolean(coachWhyLine || laggingSignal || calibrationLine || returnLine || weekMakeupNote);
 
   const handleDeleteToday = (): void => {
     if (todaySession) deleteSession(todaySession.ts);
@@ -246,6 +261,72 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     </View>
   );
 
+  const stat = (value: string, label: string, testID: string): React.JSX.Element => (
+    <View testID={testID} accessible accessibilityLabel={`${value} ${label}`} style={{ flex: 1 }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 20, lineHeight: 26, color: colors.ink }}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'Manrope', fontSize: 12, lineHeight: 17, color: colors.ink2 }}>{label}</Text>
+    </View>
+  );
+  const divider = <View style={{ width: 1, marginVertical: 4, backgroundColor: colors.lineStrong }} />;
+  const exercisesLabel = t(exerciseCount === 1 ? 'coachToday.exercisesCount_one' : 'coachToday.exercisesCount_other', { n: exerciseCount })
+    .replace(String(exerciseCount), '').trim();
+  const statRow = (
+    <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
+      {stat(`${minLow}-${minHigh}`, t('coachToday.stats.minutes'), 'coach-today-duration')}
+      {divider}
+      {stat(String(exerciseCount), exercisesLabel, 'coach-today-exercises')}
+      {divider}
+      {stat(t(`coachToday.stats.${intensityMod}`), t('coachToday.stats.intensity'), 'coach-today-intensity')}
+    </View>
+  );
+
+  const lagging = laggingSignal && (
+    <Text
+      testID="coach-today-lagging"
+      className="font-serif"
+      style={{
+        fontFamily: 'SpaceGrotesk-Medium',
+        fontStyle: 'italic',
+        marginTop: 8,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: withAlpha(colors.accent.ember, 0.35),
+        fontSize: 12,
+        lineHeight: 17,
+        color: colors.quoteWarn,
+      }}
+    >
+      {`“${laggingSignal}”`}
+    </Text>
+  );
+  const notes = (
+    <>
+      {coachWhyLine && (
+        <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
+          <Sparkles size={16} color={colors.olive} style={{ marginTop: 2 }} />
+          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 22, color: colors.ink2 }}>{coachWhyLine}</Text>
+        </View>
+      )}
+      {calibrationLine && (
+        <View testID="coach-calibration-line" style={{ marginTop: 8 }}>
+          <Text style={{ fontFamily: 'Manrope', fontSize: 12, lineHeight: 17, color: colors.ink3 }}>{calibrationLine}</Text>
+        </View>
+      )}
+      {returnLine && (
+        <View testID="coach-return-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
+          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{returnLine}</Text>
+        </View>
+      )}
+      {weekMakeupNote && (
+        <View testID="coach-week-makeup-note" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
+          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <CoachSurface
       glow="volt"
@@ -272,6 +353,14 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           {title}
         </Text>
       )}
+      {signature ? (
+        <>
+          {statRow}
+          <Text testID="coach-today-lead" style={{ fontFamily: 'Manrope-Medium', fontSize: 14, lineHeight: 20, marginTop: 12, color: colors.ink }}>
+            {leadLine}
+          </Text>
+        </>
+      ) : (
       <Text
         testID="coach-today-quote"
         className="font-serif"
@@ -287,54 +376,15 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
       >
         {`“${coachQuote}”`}
       </Text>
+      )}
       </>)}
       {/* After a logged session (Focus) the plan's quote and meta give way to the real numbers
           above; the coach's warnings and notes below stay in both states. */}
-      {laggingSignal && (
-        <Text
-          testID="coach-today-lagging"
-          className="font-serif"
-          style={{
-            fontFamily: 'SpaceGrotesk-Medium',
-            fontStyle: 'italic',
-            marginTop: 8,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: withAlpha(colors.accent.ember, 0.35),
-            fontSize: 12,
-            lineHeight: 17,
-            color: colors.quoteWarn,
-          }}
-        >
-          {`“${laggingSignal}”`}
-        </Text>
-      )}
-      {!completed && metaRow}
-      {coachWhyLine && (
-        <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
-          <Sparkles size={16} color={colors.olive} style={{ marginTop: 2 }} />
-          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 22, color: colors.ink2 }}>{coachWhyLine}</Text>
-        </View>
-      )}
-      {calibrationLine && (
-        <View testID="coach-calibration-line" style={{ marginTop: 8 }}>
-          <Text style={{ fontFamily: 'Manrope', fontSize: 12, lineHeight: 17, color: colors.ink3 }}>{calibrationLine}</Text>
-        </View>
-      )}
-      {returnLine && (
-        <View testID="coach-return-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
-          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
-          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{returnLine}</Text>
-        </View>
-      )}
-      {weekMakeupNote && (
-        <View testID="coach-week-makeup-note" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
-          <Sparkles size={16} color={colors.aquaInk} style={{ marginTop: 2 }} />
-          <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
-        </View>
-      )}
-      {trace.length > 0 && (
-        <View testID="coach-today-trace" style={{ marginTop: 14 }}>
+      {!signature && lagging}
+      {!completed && !signature && metaRow}
+      {!signature && notes}
+      {(trace.length > 0 || (signature && hasNotes)) && (
+        <View testID="coach-today-trace" style={{ marginTop: signature ? 2 : 14 }}>
           <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}
             accessibilityLabel={t('coachToday.decisionTrace.ariaLabel')}
             onPress={() => setTraceOpen((open) => !open)}
@@ -343,6 +393,8 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
               {t('coachToday.decisionTrace.toggle')}
             </Text>
           </PressScale>
+          {signature && traceOpen && lagging}
+          {signature && traceOpen && notes}
           {traceOpen && trace.map((entry, i) => {
             const key = 'coachToday.decisionTrace.factor.' + entry.factor;
             const label = t(key);

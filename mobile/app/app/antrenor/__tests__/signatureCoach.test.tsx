@@ -131,12 +131,28 @@ describe('Signature Coach hero', () => {
     expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
   });
 
-  it('before the session the coach quote (engine data) stays on the card', async () => {
+  it('before the session the card shows three numbers and one line, never empty', async () => {
     setup(true);
     jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
     render(<Antrenor />);
-    expect(await screen.findByTestId('coach-today-quote')).toBeTruthy();
-    expect(screen.getByTestId('coach-today-duration')).toBeTruthy();
+    expect((await screen.findByTestId('coach-today-lead')).props.children).toBeTruthy();
+    expect(screen.getByTestId('coach-today-duration').props.accessibilityLabel).toBe('38-58 minutes');
+    expect(screen.getByTestId('coach-today-exercises').props.accessibilityLabel).toBe('5 exercises');
+    expect(screen.getByTestId('coach-today-intensity').props.accessibilityLabel).toBe('Standard intensity');
+  });
+
+  it('leads with the lighter week and opens the other notes on demand', async () => {
+    setup(true);
+    const base = coachOut(85);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue({
+      ...base,
+      plannedWorkout: { ...base.plannedWorkout, coachAdaptations: [{ kind: 'recovery-cut', group: 'spate' }, { kind: 'deload' }] },
+    });
+    render(<Antrenor />);
+    expect((await screen.findByTestId('coach-today-lead')).props.children).toBe(t('coachInsight.clause.deload'));
+    expect(screen.queryByTestId('coach-why-line')).toBeNull();
+    fireEvent.press(screen.getByLabelText(t('coachToday.decisionTrace.ariaLabel')));
+    expect(screen.getByTestId('coach-why-line')).toBeTruthy();
   });
 
   it('names a generic logged workout from its sets even when the plan says Pull', async () => {

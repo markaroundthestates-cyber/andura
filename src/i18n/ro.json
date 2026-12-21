@@ -273,6 +273,13 @@
       "normal": "Incarcare standard",
       "minus": "Incarcare mai usoara"
     },
+    "stats": {
+      "minutes": "minute",
+      "intensity": "intensitate",
+      "plus": "Ridicata",
+      "normal": "Standard",
+      "minus": "Usoara"
+    },
     "startCta": "Incepe sesiunea",
     "sessionLogged": "Sesiune logata azi",
     "deleteSessionToday": "Sterge sesiunea de azi",
@@ -353,6 +360,7 @@
     "noCount": "Te cunosc tot mai bine - planul se ajusteaza cu fiecare sesiune."
   },
   "coachReturn": {
+    "short": "Bine ai revenit — ti-am reasezat saptamana.",
     "line_one": "Bine ai revenit - am reechilibrat restul saptamanii dupa antrenamentul sarit. Fara stres, planul s-a adaptat.",
     "line_other": "Bine ai revenit - am reechilibrat restul saptamanii dupa cele {n} antrenamente sarite. Fara stres, planul s-a adaptat."
   },
