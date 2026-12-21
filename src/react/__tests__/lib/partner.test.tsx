@@ -28,6 +28,7 @@ import PartnerInbox from '../../components/PartnerInbox';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import type { LastSessionSummary } from '../../stores/workoutStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
+import { useProgresStore } from '../../stores/progresStore';
 import { setMissingEquipmentExercises } from '../../../engine/schedule/scheduleAdapter.js';
 import { DB } from '../../../db.js';
 import { effectiveLoadKg } from '../../../engine/bodyweightLoad.js';
@@ -291,8 +292,9 @@ describe('training friends — a session travels', () => {
     switchTo('friend');
     useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 60 } }));
     const { sessions: [msg] } = await checkPartnerInbox();
-    await acceptPartnerSession(msg!);
     const mine = effectiveLoadKg('Pull-up', 10, 60);
+    expect(planPartnerImport(msg!.session).exercises[0]!.sets[0]!.kg).toBe(mine); // the sheet shows it too
+    await acceptPartnerSession(msg!);
     expect(mine).toBeLessThan(his);
     const pull = useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!;
     expect(pull.sets.map((s) => s.kg)).toEqual([mine, mine, mine]);
@@ -300,10 +302,43 @@ describe('training friends — a session travels', () => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
   });
 
+  it('nothing in the message gives away the sender\'s body weight', async () => {
+    await befriend();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 87 } }));
+    const pull = effectiveLoadKg('Pull-up', 10, 87);
+    const push = effectiveLoadKg('Push-up', 0, 87);
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', pull, 6, 0), ex('Push-up', push, 12, 3), ex('Leg Press', 90, 8, 6)] }, 'friend');
+    const sent = at(['partnerInbox', 'friend', `s_${LEGS.ts}`, 'session', 'exercises']) as Array<{ sets: Array<Tree>; totalVolume: number; peakOneRM: number }>;
+    expect(sent.map((e) => e.sets.map((x) => [x.kg, x.addedKg]))).toEqual([
+      [[10, 10], [10, 10], [10, 10]], [[0, 0], [0, 0], [0, 0]], [[90, undefined], [90, undefined], [90, undefined]],
+    ]);
+    expect(sent.map((e) => e.totalVolume)).toEqual([3 * 10 * 6, 0, 3 * 90 * 8]);
+    expect(sent.map((e) => e.peakOneRM)).toEqual([12, 0, 90]);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } }));
+  });
+
+  it('a weigh-in saved after the workout does not change the belt weight that goes out', async () => {
+    await befriend();
+    const pull = effectiveLoadKg('Pull-up', 10, 87);
+    useProgresStore.setState({ weightLog: [
+      { kg: 87, date: '2026-11-06', ts: DAY - 864e5 },
+      { kg: 85, date: '2026-11-07', ts: DAY, editedAt: LEGS.ts + 3600e3 }, // imported from the scale the next day
+    ] });
+    const sentKg = (): unknown => (at(['partnerInbox', 'friend', `s_${LEGS.ts}`, 'session', 'exercises']) as Array<{ sets: Tree[] }>)[0]!.sets[0]!.kg;
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', pull, 6, 0)] }, 'friend');
+    expect(sentKg()).toBe(10);
+    // The weight is gone since: the total still holds it, so it does not travel.
+    useProgresStore.setState({ weightLog: [] });
+    put(['partnerInbox', 'friend', `s_${LEGS.ts}`], null);
+    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', pull, 6, 0)] }, 'friend');
+    expect(sentKg()).toBe(0);
+  });
+
   it('bodyweight lifts from a friend on the older app arrive with the kg he sent, as before', async () => {
     await befriend();
-    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: null } })); // no weight = nothing extra travels, like the older app
-    await sendSessionToFriend({ ...LEGS, exercises: [ex('Pull-up', 110, 6, 0)] }, 'friend');
+    await fakeFetch('https://rtdb.test/partnerInbox/friend/s_1.json', {
+      method: 'PUT', body: JSON.stringify({ type: 'session', from: 'daniel', name: 'Daniel', ts: DAY, session: { ...LEGS, exercises: [ex('Pull-up', 110, 6, 0)] } }),
+    });
     switchTo('friend');
     useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 60 } }));
     const { sessions: [msg] } = await checkPartnerInbox();
