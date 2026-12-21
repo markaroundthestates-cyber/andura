@@ -23,9 +23,19 @@ export function mergeHealthDays(
       const dayStart = Date.parse(date + 'T00:00:00');
       const { kg, kcal } = row;
       // Same limits as the weight form.
-      if (Number.isFinite(kg) && kg >= 30 && kg <= 250 && !weightLog.some(e => e.date === date)) {
-        weightLog.push({ date, kg, ts, editedAt: dayStart });
-        addedWeight = true;
+      if (Number.isFinite(kg) && kg >= 30 && kg <= 250) {
+        const w = weightLog.findIndex(e => e.date === date);
+        const prev = weightLog[w];
+        // A day this bridge imported follows the source (audit 12-21): a weigh-in synced
+        // after the first import used to be ignored, so the day's value hung on sync timing.
+        const importedKg = prev != null && prev.editedAt != null && prev.editedAt >= dayStart && prev.editedAt < dayStart + GROWN_SPAN_MS;
+        if (!prev) {
+          weightLog.push({ date, kg, ts, editedAt: dayStart });
+          addedWeight = true;
+        } else if (opts.grow === true && importedKg && prev.kg !== kg) {
+          weightLog[w] = { ...prev, kg, editedAt: Math.min(prev.editedAt! + 1, dayStart + GROWN_SPAN_MS - 1) };
+          addedWeight = true;
+        }
       }
       if (!Number.isInteger(kcal) || kcal <= 0 || kcal > 30000) continue;
       const i = dailyLog.findIndex(e => e.dateISO === date);
