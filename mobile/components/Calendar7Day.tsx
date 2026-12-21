@@ -14,13 +14,14 @@
 // preview sheet is a thin W3a stub (Calendar/ScheduleDayPreviewSheet) that W3c
 // replaces with the full engine-backed sheet.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Pencil, Check } from 'lucide-react-native';
 import { useScheduleStore, weekStartIso } from '../../src/react/stores/scheduleStore';
 import { ScheduleDayPreviewSheet } from './Calendar/ScheduleDayPreviewSheet';
 import { LinearGradient } from 'expo-linear-gradient';
-import { PulseCard } from './pulse/PulseCard';
+import { CoachSurface } from './Antrenor/CoachSurface';
+import { SIGNATURE_FONTS, SIGNATURE_METRICS, SignatureButton, useSignature } from './signature';
 import { PressScale } from './Press';
 import { withAlpha } from '../lib/tokens';
 import { useTheme } from '../lib/theme';
@@ -30,8 +31,17 @@ function dayLabel(idx: number): string {
   return t(`calendar.day7.dayLabels.${idx}`);
 }
 
+/** Day of the month of each day of the week starting on `mondayIso` (YYYY-MM-DD). */
+export function weekDates(mondayIso: string): (number | null)[] {
+  const [y, m, d] = mondayIso.split('-').map(Number);
+  if (!y || !m || !d) return Array.from({ length: 7 }, () => null);
+  return Array.from({ length: 7 }, (_, i) => new Date(y, m - 1, d + i).getDate());
+}
+
 export function Calendar7Day(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signature = sig.shape !== 'plain';
   const days = useScheduleStore((s) => s.days);
   const editMode = useScheduleStore((s) => s.editMode);
   const weekStartISO = useScheduleStore((s) => s.weekStartISO);
@@ -70,10 +80,45 @@ export function Calendar7Day(): React.JSX.Element {
   }
 
   const todayIdx = (new Date().getDay() + 6) % 7;
+  const dates = useMemo(() => weekDates(weekStartISO), [weekStartISO]);
+  const editLabel = editMode ? t('calendar.day7.editAriaSave') : t('calendar.day7.editAriaEdit');
+  const editIcon = editMode ? (
+    <Check size={16} color={colors.brick} />
+  ) : (
+    <Pencil size={16} color={signature ? sig.accent : colors.ink3} />
+  );
 
   return (
     <>
-      <PulseCard testID="calendar-7day" style={{ padding: 16, marginBottom: 16 }}>
+      <CoachSurface testID="calendar-7day" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
+        {signature ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+            <Text
+              testID="calendar-title"
+              accessibilityRole="header"
+              style={{ flex: 1, fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 16, color: sig.text }}
+            >
+              {t('calendar.day7.title')}
+            </Text>
+            <PressScale
+              testID="calendar-edit-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={editLabel}
+              onPress={handleToggleEdit}
+              style={{
+                width: SIGNATURE_METRICS.minTouch,
+                height: SIGNATURE_METRICS.minTouch,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: Math.min(sig.radius, 12),
+                borderWidth: 1,
+                borderColor: sig.edge,
+              }}
+            >
+              {editIcon}
+            </PressScale>
+          </View>
+        ) : (
         <View style={{ position: 'relative', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
           <Text
             testID="calendar-title"
@@ -84,7 +129,7 @@ export function Calendar7Day(): React.JSX.Element {
           </Text>
           <PressScale
             testID="calendar-edit-toggle"
-            accessibilityLabel={editMode ? t('calendar.day7.editAriaSave') : t('calendar.day7.editAriaEdit')}
+            accessibilityLabel={editLabel}
             onPress={handleToggleEdit}
             style={{
               position: 'absolute',
@@ -99,18 +144,51 @@ export function Calendar7Day(): React.JSX.Element {
               borderColor: colors.line,
             }}
           >
-            {editMode ? (
-              <Check size={16} color={colors.brick} />
-            ) : (
-              <Pencil size={16} color={colors.ink3} />
-            )}
+            {editIcon}
           </PressScale>
         </View>
+        )}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {days.map((kind, idx) => {
             const trainingDay = kind === 'training';
             const label = dayLabel(idx);
             const isToday = idx === todayIdx;
+            if (signature) {
+              const date = dates[idx];
+              return (
+                <PressScale
+                  key={idx}
+                  testID={`calendar-day-${idx}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isToday }}
+                  accessibilityLabel={`${label} - ${trainingDay ? t('calendar.day7.kindTraining') : t('calendar.day7.kindRest')}`}
+                  onPress={() => handleDayTap(idx)}
+                  style={{
+                    flex: 1,
+                    minHeight: 56,
+                    paddingVertical: 6,
+                    borderRadius: Math.min(sig.radius, 8),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: trainingDay ? sig.accent : withAlpha(sig.text, 0.03),
+                    borderWidth: isToday ? 2 : 1,
+                    borderColor: isToday ? (trainingDay ? sig.text : sig.accent) : trainingDay ? sig.accent : sig.edge,
+                  }}
+                >
+                  <Text style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 12, color: trainingDay ? sig.onAccent : sig.textMuted }}>
+                    {label}
+                  </Text>
+                  {date !== null && (
+                    <Text
+                      testID={`calendar-date-${idx}`}
+                      style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 15, fontVariant: ['tabular-nums'], color: trainingDay ? sig.onAccent : sig.text }}
+                    >
+                      {date}
+                    </Text>
+                  )}
+                </PressScale>
+              );
+            }
             return (
               <PressScale
                 key={idx}
@@ -146,7 +224,15 @@ export function Calendar7Day(): React.JSX.Element {
             );
           })}
         </View>
-        {editMode && (
+        {editMode && signature && (
+          <>
+            <Text testID="calendar-edit-hint" style={{ marginTop: 12, fontSize: 13, color: sig.textMuted, textAlign: 'center' }}>
+              {t('calendar.day7.editHint')}
+            </Text>
+            <SignatureButton testID="calendar-save" label={t('calendar.day7.saveCta')} onPress={handleSave} style={{ marginTop: 12 }} />
+          </>
+        )}
+        {editMode && !signature && (
           <>
             <Text
               testID="calendar-edit-hint"
@@ -168,7 +254,7 @@ export function Calendar7Day(): React.JSX.Element {
             </PressScale>
           </>
         )}
-      </PulseCard>
+      </CoachSurface>
       <ScheduleDayPreviewSheet
         open={previewDay !== null}
         dayIdx={previewDay}
