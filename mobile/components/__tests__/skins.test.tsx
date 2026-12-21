@@ -360,3 +360,45 @@ describe('a pack with living clips', () => {
     spy.mockRestore();
   });
 });
+
+describe('clips that follow one another', () => {
+  const pack = (): { live?: Record<string, number> } => PACKS.alpha as unknown as { live?: Record<string, number> };
+  beforeEach(() => {
+    pack().live = { rest: 12, ready: 13, active: 15 };
+    delete mockPlayer.currentTime;
+    act(() => useSkinStore.getState().pick('alpha'));
+  });
+  afterEach(() => {
+    delete pack().live;
+  });
+  const stills = () => screen.getByTestId('skin-stills', hidden);
+
+  it('the ready clip keeps the stills until its own first frame, and a failed one gives them back', () => {
+    const { rerender } = render(<SkinScene slot="rest" restLeft={42} />);
+    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+    expect(stills().props.style).toContainEqual({ opacity: 0 });
+    rerender(<SkinScene slot="rest" restLeft={9} />);
+    expect(stills().props.style).toContainEqual({ opacity: 1 });
+    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+    expect(stills().props.style).toContainEqual({ opacity: 0 });
+    act(() => mockPlayer.listeners.statusChange!({ status: 'error' }));
+    expect(stills().props.style).toContainEqual({ opacity: 1 });
+  });
+
+  it('a once strip that has played comes back on its last frame after the keyboard, not from the start', () => {
+    const keys: Record<string, () => void> = {};
+    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((e, fn) => {
+      keys[e] = fn as () => void;
+      return { remove: jest.fn() } as never;
+    });
+    mockPlayer.duration = 4;
+    render(<SkinStrip kind="active" once bleed={20}><Text>Bench</Text></SkinStrip>);
+    expect(mockPlayer.currentTime).toBeUndefined();
+    act(() => mockPlayer.listeners.playToEnd!(undefined));
+    act(() => keys.keyboardDidShow!());
+    act(() => keys.keyboardDidHide!());
+    expect(mockPlayer.currentTime).toBeCloseTo(3.95);
+    spy.mockRestore();
+    delete mockPlayer.duration;
+  });
+});
