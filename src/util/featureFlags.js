@@ -745,6 +745,13 @@ export const FLAGS = Object.freeze({
   //   group under MEV. The capped days are now picked AMONG his calendar days, spread widest
   //   (injuredCapOwnDays.js). Pinned OFF in fp + sims.
   dp_injured_cap_own_days_v1: { rollout: 1, default: true },
+  // dp_injured_cap_severe_only_v1 (2026-12-21, probe midweek1221) — the injured 3-day cap
+  //   fired on ANY pain-cdl report for 42 days: one mild shoulder report took a 4-day
+  //   lifter to 3 Full-body days (Friday gone, glutes 0, calves 0, hams 3) and "Nu ma mai
+  //   doare" did not lift it. Local / mild pain is handled per exercise (exclusions, demote,
+  //   pin); only a severe (3), uncleared report caps the week (injuredDayCap.js). Pinned OFF
+  //   in fp + sims.
+  dp_injured_cap_severe_only_v1: { rollout: 1, default: true },
 
   // dp_fullbody_rotation_v1 (2026-12-21, probe firstweek1221) — a full-body day has 8
   // slots for 9 MEV groups and the same group lost its slot every day (lumbar user on 3

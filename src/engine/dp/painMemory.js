@@ -25,6 +25,8 @@ import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { getTransferSources } from '../exerciseMapping.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
 import { canonicalizeNameKeyedMap } from './logIdentity.js';
+import { isEnabled } from '../../util/featureFlags.js';
+import { recordPainCleared } from '../injuredDayCap.js';
 
 export const PAIN_MEMORY_KEY = 'dp-pain-memory';
 
@@ -110,6 +112,8 @@ export function clearPainPin(engineName) {
   if (typeof engineName !== 'string' || !engineName) return { ok: false, error: 'bad_key' };
   const all = _getAll();
   if (!(engineName in all)) return { ok: true };
+  // dp_injured_cap_severe_only_v1 — the pain is gone: its report stops capping the week.
+  if (isEnabled('dp_injured_cap_severe_only_v1')) recordPainCleared(all[engineName]?.region);
   delete all[engineName];
   const res = DB.set(PAIN_MEMORY_KEY, all);
   return res && res.ok === false ? res : { ok: true };

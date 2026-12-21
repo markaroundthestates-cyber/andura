@@ -51,6 +51,7 @@ import {
 } from './frequencySplit.js';
 import { pickAlternativeCluster } from './alternativeCluster.js';
 import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
+import { injuredCapApplies } from '../../injuredDayCap.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
 import { resolveExperienceId } from '../../periodization/volumeLandmarks.js';
@@ -309,7 +310,10 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   // requested freq honored → byte-identical.
   const lowCapMaxDays = isEnabled('dp_lowcap_effective_freq_v1')
     ? lowCapacityMaxDays({
-      injured: contraindicatedGroupsFromPainCdl(date.getTime()).length > 0,
+      // dp_injured_cap_severe_only_v1 — only a severe, uncleared report caps the week (injuredDayCap.js).
+      injured: isEnabled('dp_injured_cap_severe_only_v1')
+        ? injuredCapApplies(date.getTime())
+        : contraindicatedGroupsFromPainCdl(date.getTime()).length > 0,
       beginner: resolveExperienceId(userState?.user) === 'incepator',
     })
     : null;
