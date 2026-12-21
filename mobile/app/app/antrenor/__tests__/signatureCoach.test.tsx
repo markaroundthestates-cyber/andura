@@ -212,6 +212,33 @@ describe('Signature Coach hero', () => {
     expect(screen.getByTestId('coach-today-title')).toBeTruthy();
   });
 
+  it('energy check done today, plan still loading: a neutral line, never "run the energy check"', () => {
+    setup(true);
+    DB.set('readiness', { [tod()]: 85 });
+    jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));
+    render(<Antrenor />);
+    expect(screen.getByTestId('readiness-loading')).toBeTruthy();
+    expect(screen.queryByTestId('readiness-empty-microcopy')).toBeNull();
+    expect(screen.queryByTestId('readiness-energy-check-cta')).toBeNull();
+  });
+
+  it('standard theme: the same loading line while today\'s check is done and the plan loads', () => {
+    setup(false);
+    DB.set('readiness', { [tod()]: 85 });
+    jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));
+    render(<Antrenor />);
+    expect(screen.getByTestId('readiness-loading')).toBeTruthy();
+    expect(screen.queryByTestId('readiness-empty-microcopy')).toBeNull();
+  });
+
+  it('no check today, plan loading: the energy-check prompt stays', () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));
+    render(<Antrenor />);
+    expect(screen.queryByTestId('readiness-loading')).toBeNull();
+    expect(screen.getByTestId('readiness-empty-microcopy')).toBeTruthy();
+  });
+
   it('rest day: the recovery title in the hero, the card keeps its actions', async () => {
     const days: ('training' | 'rest')[] = Array(7).fill('training');
     days[todayIdx] = 'rest';
