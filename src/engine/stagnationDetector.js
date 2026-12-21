@@ -52,7 +52,9 @@ export function weeklyProgression(exerciseName, logs) {
   }
 
   return /** @type {Array<{ week: string, avg1RM: number }>} */ ([...byWeek.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
+    // Same-shape 'YYYY-Www' keys order by code point exactly as by localeCompare, which
+    // on Android Hermes is a JNI collator call per comparison (~500 per compose).
+    .sort((a, b) => (a[0].length === b[0].length ? (a[0] < b[0] ? -1 : 1) : a[0].localeCompare(b[0])))
     .map(([week, wLogs]) => ({ week, avg1RM: avg1RM(wLogs) }))
     .filter((w) => w.avg1RM !== null));
 }
