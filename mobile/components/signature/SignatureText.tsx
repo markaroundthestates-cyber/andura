@@ -47,18 +47,22 @@ const SIZE: Record<DisplaySize, number> = {
 /** The system serif is wider than the display face: smaller to keep the same width. */
 const SERIF_SCALE = 0.75;
 
+/** The design's day title leans forward; names and numbers stand upright. */
+const HERO_SLANT = '-8deg';
+
 export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif', color: string): TextStyle {
   const serif = title === 'serif' && size !== 'value';
   const fontSize = Math.round(SIZE[size] * (serif ? SERIF_SCALE : 1));
   return {
-    fontFamily: serif ? SIGNATURE_FONTS.serif : SIGNATURE_FONTS.display,
+    fontFamily: serif ? SIGNATURE_FONTS.serif : SIGNATURE_FONTS.condensed,
     fontWeight: serif ? '700' : undefined,
     fontSize,
     // Room above capitals for Ș Ț Ă Â Î.
     lineHeight: Math.round(fontSize * 1.12),
-    letterSpacing: size === 'hero' ? -0.8 : 0,
+    letterSpacing: 0,
     textTransform: size === 'value' ? 'none' : 'uppercase',
     fontVariant: ['tabular-nums'],
+    ...(size === 'hero' && !serif ? { transform: [{ skewX: HERO_SLANT }] } : null),
     color,
   };
 }

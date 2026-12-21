@@ -51,6 +51,8 @@ export const SIGNATURE_METRICS = {
  *  ship; serif titles use the system serif (Noto Serif on Android), which has ăâîșț. */
 export const SIGNATURE_FONTS = {
   display: 'SpaceGrotesk-Bold',
+  /** Condensed heavy face for the day title, exercise names and big numbers. */
+  condensed: 'Anton',
   serif: Platform.select({ ios: 'Georgia', default: 'serif' }) as string,
   label: 'Manrope-SemiBold',
   body: 'Manrope',

@@ -84,7 +84,7 @@ export function SignatureReadinessRing({
       <Text
         testID={`${testID}-value`}
         style={{
-          fontFamily: SIGNATURE_FONTS.display,
+          fontFamily: SIGNATURE_FONTS.condensed,
           fontSize: Math.round(size * 0.375),
           lineHeight: Math.round(size * 0.42),
           fontVariant: ['tabular-nums'],
