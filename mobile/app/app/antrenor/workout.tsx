@@ -101,7 +101,8 @@ import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coa
 import { whyForExercise, whyLoadFor } from '../../../../src/react/lib/whyReason';
 import { useWorkoutSwap } from '../../../../src/react/routes/screens/antrenor/workout/useWorkoutSwap';
 import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
-import { BUSY_SYNC_MS, endLive } from '../../../../src/react/lib/liveSession';
+import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../../src/react/lib/liveSession';
+import { followPartnerOrder, markNamesFor, ownMark } from '../../../../src/react/lib/liveOrder';
 import { toast } from '../../../../src/react/lib/toast';
 import { debugLog } from '../../../../src/react/lib/debugLog';
 import { withAlpha } from '../../../lib/tokens';
@@ -148,10 +149,13 @@ function WorkoutScreen(): React.JSX.Element {
   const markRefusalTried = useWorkoutStore((s) => s.markRefusalTried);
   const sessionContext = useWorkoutStore((s) => s.sessionContext);
 
-  const [busyMarks, setBusyMarks] = useState<Array<{ engineName: string; at: number }>>([]);
-  const handleBusyDeferred = useCallback((engineName: string): void => {
-    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
+  const [busyMarks, setBusyMarks] = useState<OrderMark[]>([]);
+  const handleBusyDeferred = useCallback((engineName: string, extra?: { after?: string | undefined; of?: string | undefined }): void => {
+    const mark = isEnabled('live_order_sync_v1') ? ownMark(engineName, extra) : { engineName, at: Date.now() };
+    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), mark]);
   }, []);
+  // live_order_sync_v1 (founder 2026-12-21) — my "Fa-l acum" marks: the friends pull it forward too.
+  const [nowMarks, setNowMarks] = useState<OrderMark[]>([]);
 
   const [exercises, setExercises] = useState<readonly PlannedExercise[] | null>(keptSessionList);
   const [workoutTitle, setWorkoutTitle] = useState<string>('');
@@ -1135,6 +1139,11 @@ function WorkoutScreen(): React.JSX.Element {
     (slotIdx: number, name: string): void => {
       bumpActivity();
       const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
+      const pulled = exercises?.[slotIdx];
+      if (pulled && isEnabled('live_order_sync_v1')) {
+        const { engineName: en, of } = markNamesFor(pulled);
+        setNowMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), ownMark(en, { of })]);
+      }
       if (to < slotIdx) {
         setExercises((prev) => {
           if (prev === null) return prev;
@@ -1150,7 +1159,7 @@ function WorkoutScreen(): React.JSX.Element {
         variant: 'success',
       });
     },
-    [bumpActivity, currentSetIdx, safeExIdx, bringExerciseForward],
+    [bumpActivity, currentSetIdx, safeExIdx, bringExerciseForward, exercises],
   );
 
   const liveTraining = useLiveTraining(
@@ -1165,6 +1174,15 @@ function WorkoutScreen(): React.JSX.Element {
     {
       busy: busyMarks,
       onPartnerBusy: (who) => (setLogged || editing ? false : deferCurrentForPartner(who)),
+      now: nowMarks,
+      // live_order_sync_v1: a friend's busy / "Fa-l acum" on any exercise I have not started.
+      onPartnerOrder: (who, kind, mark) =>
+        followPartnerOrder(
+          who, kind, mark,
+          exercises === null ? null : { list: exercises, safeExIdx, history, dropped: droppedExercises },
+          currentSetIdx, setLogged || editing,
+          { deferCurrentForPartner, setExercises, deferExercise, bringExerciseForward },
+        ),
     },
   );
 

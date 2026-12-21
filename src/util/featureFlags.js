@@ -2978,6 +2978,13 @@ export const FLAGS = Object.freeze({
   //   plays for every record the set badges: a reps or volume PR too, not only a heavier kg.
   //   Off: only a record with a kg gain flashes (the old gate, deltaKg > 0).
   pr_flash_any_type_v1: { rollout: 1, default: true },
+  // live_order_sync_v1 (2026-12-21, founder live with Dan) — training together, the ORDER
+  //   follows both ways: a friend's "Ocupat" defers the same exercise here and his "Fa-l
+  //   acum" pulls it forward here, for any exercise not started yet (not only the current
+  //   one), matched by the host slot it runs for (livePlan liveOf) or its canonical name —
+  //   exact engineName equality missed 'Hammer Curl' vs 'DB Hammer Curl Standing' and the
+  //   two logged each other's sets. react/lib/liveOrder.ts. Does not touch the engine.
+  live_order_sync_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
