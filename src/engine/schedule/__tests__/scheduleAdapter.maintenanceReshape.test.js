@@ -132,7 +132,7 @@ describe('reshapeMaintenanceWeek — cap + SPACED rest', () => {
 
 // ── INTEGRATION through the real compose path (flag OFF gold-ref vs ON) ───────
 function seedFlag(on) {
-  const obj = { [RESHAPE_FLAG]: on === true };
+  const obj = { [RESHAPE_FLAG]: on === true, dp_injured_cap_own_days_v1: false };
   try { localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(obj)); } catch { /* jsdom */ }
 }
 function seedScheduleStore(week) {
