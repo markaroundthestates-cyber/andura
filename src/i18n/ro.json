@@ -2691,6 +2691,10 @@
       "9": {
         "title": "Verifica datele",
         "desc": "Poti reveni oricand sa schimbi."
+      },
+      "injury": {
+        "title": "Te doare ceva?",
+        "desc": "Daca ai o problema, evitam exercitiile care o pot agrava inca de la primul antrenament."
       }
     },
     "options": {
@@ -2736,6 +2740,16 @@
         "intermediarSubtitle": "1-3 ani, tehnica de baza solida",
         "avansat": "Avansat",
         "avansatSubtitle": "Peste 3 ani, antrenament structurat"
+      },
+      "injury": {
+        "none": "Nu am nicio problema",
+        "noneSubtitle": "Primesti programul complet",
+        "lombar": "Spate / zona lombara",
+        "lombarSubtitle": "Hernie de disc, L5-S1, dureri de spate",
+        "genunchi": "Genunchi",
+        "genunchiSubtitle": "Menisc, ligamente, durere la genuflexiuni",
+        "umar": "Umar",
+        "umarSubtitle": "Durere la impins sau la ridicat bratul"
       }
     },
     "confirm": {

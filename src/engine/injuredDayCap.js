@@ -41,6 +41,19 @@ export function recordPainCleared(region, nowMs = Date.now()) {
 }
 
 /**
+ * Record a pain report — the same entry PainButton's persistPainCdl writes. The onboarding
+ * injury step (§D189 #1) uses it so a declared injury reaches every pain-cdl reader
+ * (exclusions, recovery, injury gates) from the first session.
+ * @param {string|undefined} region @param {1|2|3} intensity @param {number} [nowMs]
+ */
+export function recordPainReport(region, intensity, nowMs = Date.now()) {
+  if (typeof region !== 'string' || !region) return;
+  try {
+    DB.set(PAIN_CDL_KEY, [{ type: 'pain', region, intensity, ts: nowMs }, ...entries()].slice(0, PAIN_CDL_MAX));
+  } catch { /* soft-fail like persistPainCdl */ }
+}
+
+/**
  * Does a current pain report justify the injured day cap? A severe report (intensity 3)
  * within the lookback, on a region that maps to a muscle group, not cleared since.
  * @param {number} now epoch ms (the planner's injected clock)

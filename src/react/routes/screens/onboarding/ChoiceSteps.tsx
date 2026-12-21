@@ -16,7 +16,7 @@ import {
   HeartPulse,
   Layers,
 } from 'lucide-react';
-import type { Frequency, Experience, TrainingType } from '../../../stores/onboardingStore';
+import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
 import { t } from '../../../../i18n/index.js';
 
@@ -296,6 +296,49 @@ export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Ele
               </span>
               {/* mockup .ob-check.on — circular brick check badge. Reserve the
                   slot so rows don't shift on select. */}
+              <span
+                className={`ob-check ${selected ? 'ob-check-on' : ''}`}
+                aria-hidden="true"
+              >
+                {selected && <Check className="w-3.5 h-3.5" strokeWidth={2.6} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// §D189 #1 — injury step (before the summary). "Nu am nicio problema" is the default; a
+// declared region becomes a pain-cdl report on finalize (onboardingStore), so the plan
+// skips the lifts that could aggravate it from session 1. Same row pattern as experience.
+const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
+
+export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): JSX.Element {
+  return (
+    <>
+      <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.injury.title')}</h1>
+      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.injury.desc')}</p>
+      <div className="flex flex-col gap-3">
+        {INJURY_OPTIONS.map((v, idx) => {
+          const selected = value === v;
+          const delayClass = ['delay-150', 'delay-225', 'delay-300', 'delay-375'][idx] ?? 'delay-375';
+          return (
+            <button
+              key={v}
+              type="button"
+              onClick={() => onChange(v)}
+              data-testid={`onb-injury-${v}`}
+              aria-pressed={selected}
+              className={`press-feedback animate-fade-in-up ${delayClass} flex items-center gap-3 p-4 rounded-2xl border text-ink text-left transition-colors ${selected ? 'ob-row-selected option-selected-ring' : 'bg-paper2 border-lineStrong'}`}
+            >
+              <span className="flex-1">
+                <span className="block font-medium">{t(`onboarding.options.injury.${v}`)}</span>
+                <span className="block text-xs mt-0.5 text-ink3">
+                  {t(`onboarding.options.injury.${v}Subtitle`)}
+                </span>
+              </span>
               <span
                 className={`ob-check ${selected ? 'ob-check-on' : ''}`}
                 aria-hidden="true"

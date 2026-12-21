@@ -28,7 +28,7 @@ import {
   Layers,
   type LucideProps,
 } from 'lucide-react-native';
-import type { Frequency, Experience, TrainingType } from '../../../src/react/stores/onboardingStore';
+import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../src/react/stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
@@ -301,6 +301,31 @@ export function Step5({ value, onChange }: OptionStepProps<Experience>): React.J
             selected={value === v}
             onPress={() => onChange(v)}
             testID={`onb-exp-${v}`}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// ── Step 9: injury (§D189 #1) ────────────────────────────────────────────────
+// "Nu am nicio problema" is the default; a declared region becomes a pain-cdl report on
+// finalize (onboardingStore), so the plan skips the lifts that could aggravate it.
+const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
+
+export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): React.JSX.Element {
+  return (
+    <View>
+      <StepHeading title={t('onboarding.steps.injury.title')} desc={t('onboarding.steps.injury.desc')} />
+      <View style={{ gap: 12 }}>
+        {INJURY_OPTIONS.map((v) => (
+          <EnrichedRow
+            key={v}
+            label={t(`onboarding.options.injury.${v}`)}
+            subtitle={t(`onboarding.options.injury.${v}Subtitle`)}
+            selected={value === v}
+            onPress={() => onChange(v)}
+            testID={`onb-injury-${v}`}
           />
         ))}
       </View>

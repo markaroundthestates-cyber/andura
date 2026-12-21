@@ -2691,6 +2691,10 @@
       "9": {
         "title": "Check your data",
         "desc": "You can come back anytime to change it."
+      },
+      "injury": {
+        "title": "Does anything hurt?",
+        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout."
       }
     },
     "options": {
@@ -2736,6 +2740,16 @@
         "intermediarSubtitle": "1-3 years, solid basic technique",
         "avansat": "Advanced",
         "avansatSubtitle": "3+ years, structured training"
+      },
+      "injury": {
+        "none": "No problems",
+        "noneSubtitle": "You get the full program",
+        "lombar": "Back / lower back",
+        "lombarSubtitle": "Herniated disc, L5-S1, back pain",
+        "genunchi": "Knee",
+        "genunchiSubtitle": "Meniscus, ligaments, pain when squatting",
+        "umar": "Shoulder",
+        "umarSubtitle": "Pain when pressing or raising the arm"
       }
     },
     "confirm": {

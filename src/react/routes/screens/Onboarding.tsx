@@ -31,7 +31,7 @@ import { Kicker } from '../../components/pulse/Kicker';
 import { toast } from '../../lib/toast';
 import { t } from '../../../i18n/index.js';
 import { Step1, Step6, Step7Height } from './onboarding/NumericSteps';
-import { Step2, StepTrainingType, Step3, Step4, Step5 } from './onboarding/ChoiceSteps';
+import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury } from './onboarding/ChoiceSteps';
 import { Step8Summary } from './onboarding/Step8Summary';
 
 /** Local ISO YYYY-MM-DD (date-only) — mirror LogWeight.todayIso (date-tz local). */
@@ -46,9 +46,10 @@ function todayIso(): string {
 // Daniel spec 2026-05-30 — training-type step inserted at position 3 (after
 // sex, before goal): it GATES the whole experience so it belongs early. Total
 // steps 8 → 9 (goal/freq/exp/weight/height/summary each shift +1).
-const TOTAL_STEPS = 9;
+// §D189 #1 — injury step at position 9 (before the summary, now 10).
+const TOTAL_STEPS = 10;
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export function Onboarding(): JSX.Element {
   const { step } = useParams<{ step: string }>();
@@ -197,7 +198,8 @@ export function Onboarding(): JSX.Element {
         {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
         {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} />}
         {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-        {stepNum === 9 && (
+        {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+        {stepNum === 10 && (
           <Step8Summary
             data={data}
             onRefusedChange={(v) => setField('refusedPatterns', v)}

@@ -1773,6 +1773,9 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // dp_leg_day_bodyweight_fill_v1 — a legs/lower day left with <=1 lift by the
     // exclusions takes the tier-3 bodyweight leg lifts (sessionBuilder).
     legDayBodyweightFill: isEnabled('dp_leg_day_bodyweight_fill_v1'),
+    // dp_beginner_machines_first_v1 — a beginner's leg pools put unlogged barbell lifts last.
+    beginnerMachinesFirst:
+      isEnabled('dp_beginner_machines_first_v1') && resolveExperienceId(userState?.user) === 'incepator',
   };
 
   const session = buildSession(cluster, sessionCtx);
