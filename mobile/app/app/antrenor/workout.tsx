@@ -127,6 +127,9 @@ function WorkoutScreen(): React.JSX.Element {
   const signed = sig.shape !== 'plain';
   // Signature: the 36 dp round buttons and the chips reach a 48 dp target.
   const sigSlop = signed ? (SIGNATURE_METRICS.minTouch - 36) / 2 : undefined;
+  // The inline Save / Cancel of a logged-set edit are ~28 dp tall chips side by side:
+  // reach 48 dp vertically on every theme, a little sideways so they never overlap.
+  const EDIT_SLOP = { top: 10, bottom: 10, left: 4, right: 4 };
   const exIdx = useWorkoutStore((s) => s.exIdx);
   const phase = useWorkoutStore((s) => s.phase);
   const history = useWorkoutStore((s) => s.history);
@@ -1788,7 +1791,7 @@ function WorkoutScreen(): React.JSX.Element {
                   testID="edit-logged-set-save"
                   accessibilityRole="button"
                   onPress={saveEditLoggedSet}
-                  hitSlop={sigSlop}
+                  hitSlop={EDIT_SLOP}
                   style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
@@ -1799,7 +1802,7 @@ function WorkoutScreen(): React.JSX.Element {
                   testID="edit-logged-set-cancel"
                   accessibilityRole="button"
                   onPress={() => setEditingSet(null)}
-                  hitSlop={sigSlop}
+                  hitSlop={EDIT_SLOP}
                   style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
                 >
                   <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
