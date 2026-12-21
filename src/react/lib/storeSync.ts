@@ -213,9 +213,12 @@ const SYNCED: SyncedStore[] = [
       // A session corrected on another device (editedAt) replaces the older copy here.
       const unionSessions = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
       const mergedSessions = unionSessions.filter((s) => !deletedSet.has(s?.ts));
-      const sessionsHistory = mergedSessions.map((s) =>
-        Number.isFinite(s?.ts) ? s : { ...s, ts: 0 },
-      );
+      // Oldest first, as finishSession appends and every reader expects (the engines read the
+      // tail as the latest, the 500 cap archives the head): the union put cloud-only sessions
+      // at the end whatever their date. Stable, so equal ts keep their order.
+      const sessionsHistory = mergedSessions
+        .map((s) => (Number.isFinite(s?.ts) ? s : { ...s, ts: 0 }))
+        .sort((a, b) => a.ts - b.ts);
       // Streak + its day-key are a COUPLED pair (count means "N days, last earned
       // on date") — merging them INDEPENDENTLY (max count + max date) could graft
       // an old high count onto a newer date → an inflated streak the user never

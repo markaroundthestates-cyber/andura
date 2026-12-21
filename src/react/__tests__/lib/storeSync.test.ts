@@ -839,3 +839,15 @@ describe('pushStoreNow — a failed push stays owed', () => {
     expect(unsentNodes(path)).not.toContain('progres');
   });
 });
+
+// Audit 12-21: the merge appended cloud-only sessions after the local ones whatever their
+// date; the engines read the tail as the latest and the 500 cap archives the head.
+describe('hydrate — sessions stay oldest first', () => {
+  it('a Wednesday from the web lands between Monday and Friday from the phone', async () => {
+    seedAuth();
+    useWorkoutStore.setState({ sessionsHistory: [{ title: 'Mon', meta: '', ts: 1000 }, { title: 'Fri', meta: '', ts: 5000 }] } as never);
+    stubFetch({ workout: { data: { sessionsHistory: [{ title: 'Wed', meta: '', ts: 3000 }] }, updatedAt: 6000 } });
+    await hydrateStoresFromCloud();
+    expect(useWorkoutStore.getState().sessionsHistory.map((s) => s.title)).toEqual(['Mon', 'Wed', 'Fri']);
+  });
+});
