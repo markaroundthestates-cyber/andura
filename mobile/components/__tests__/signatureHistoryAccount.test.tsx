@@ -101,6 +101,22 @@ describe('Signature History', () => {
     expect(screen.getByTestId('istoric-pr-wall')).toBeTruthy();
     fireEvent.press(screen.getByTestId('pr-row-0'));
     expect(screen.getByTestId('pr-row-detail-0')).toBeTruthy();
+    // Changing month clears a day filter but never switches the tab away from Records.
+    fireEvent.press(screen.getByTestId('cal-prev'));
+    expect(screen.getByTestId('istoric-tab-records').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('istoric-pr-wall')).toBeTruthy();
+  });
+
+  it('standard calendar: day cells stay plain labelled views (no button, no disabled state)', () => {
+    act(() => useSkinStore.setState({ id: null, mode: 'full' }));
+    const now = Date.now();
+    act(() => useWorkoutStore.setState({ sessionsHistory: [session(now)] }));
+    render(<Istoric />);
+    const cell = screen.getByTestId('cal-cell-' + new Date(now).getDate());
+    expect(cell.props.accessibilityRole).toBeUndefined();
+    expect(cell.props.accessibilityState).toBeUndefined();
+    expect(cell.props.onClick ?? cell.props.onPress).toBeUndefined();
+    expect(cell.props.accessibilityLabel).toBeTruthy();
   });
 
   it('PR wall keeps its stats and rows', () => {

@@ -264,15 +264,22 @@ export function CalendarHeatmap({ onDay, selected }: {
                   : '';
               const aerobicWord = hasAerobic ? `, ${t('calendar.heatmap.cell.aerobic')}` : '';
               const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${ratingWord(cell.rating, hasSession)}${aerobicWord}${labelSuffix}`;
+              // Only a day with sessions, on a calendar that filters, is a button (Focus); every
+              // other cell stays the plain labelled View it always was (no "disabled" announced).
+              const tappable = !!onDay && hasSession && !!cell.key;
+              const Cell = tappable ? Pressable : View;
+              const press = tappable ? {
+                accessibilityRole: 'button' as const,
+                accessibilityState: { selected: selected === cell.key },
+                onPress: () => {
+                  if (cell.key) onDay?.(selected === cell.key ? null : {
+                    key: cell.key, timestamps: (sessionsByDate.get(cell.key) ?? []).map(s => s.ts),
+                  });
+                },
+              } : {};
               return (
-                <Pressable
-                  disabled={!onDay || !hasSession}
-                  accessibilityRole={onDay && hasSession ? 'button' : undefined}
-                  onPress={() => {
-                    if (cell.key) onDay?.(selected === cell.key ? null : {
-                      key: cell.key, timestamps: (sessionsByDate.get(cell.key) ?? []).map(s => s.ts),
-                    });
-                  }}
+                <Cell
+                  {...press}
                   key={`day-${cell.day}`}
                   testID={`cal-cell-${cell.day}`}
                   accessibilityLabel={ariaLabel}
@@ -329,7 +336,7 @@ export function CalendarHeatmap({ onDay, selected }: {
                       }}
                     />
                   ) : null}
-                </Pressable>
+                </Cell>
               );
             })}
           </View>

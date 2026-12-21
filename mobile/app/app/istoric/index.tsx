@@ -96,8 +96,11 @@ export default function Istoric() {
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
         <CalendarHeatmap selected={filterDay?.key} onDay={skinned ? value => {
           setDay(value);
-          setTab('sessions');
-          setExpanded(false);
+          // Picking a day shows its sessions; clearing (second tap, month change) leaves the tab alone.
+          if (value) {
+            setTab('sessions');
+            setExpanded(false);
+          }
         } : undefined} />
       </Animated.View>
 
