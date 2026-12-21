@@ -363,7 +363,7 @@ function WorkoutScreen(): React.JSX.Element {
   const [adjustNotice, setAdjustNotice] = useState<string | null>(null);
   // kind 'pr' = a real record over valid history (confetti); 'calibration' = a
   // level-set over a cold-start seed / massive manual jump (calm, no PR anchor).
-  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number; kind: 'pr' | 'calibration' } | null>(null);
+  const [prFlash, setPrFlash] = useState<{ exercise: string; deltaKg: number; kg?: number; kind: 'pr' | 'calibration' } | null>(null);
   // Stable: PrFlash restarts its auto-dismiss timer whenever onClose changes, and
   // the rest countdown re-renders this screen every second right after a PR set.
   const closePrFlash = useCallback((): void => setPrFlash(null), []);
@@ -741,8 +741,10 @@ function WorkoutScreen(): React.JSX.Element {
           deltaPct: delta.deltaPct,
           oneRMEstimate: delta.oneRMEstimate,
         });
-        if (delta.deltaKg > 0) {
-          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg, kind: 'pr' });
+        // A reps / volume record has no kg gain (deltaKg <= 0) but is badged all the same:
+        // the flash and its skin scene follow the badge (pr_flash_any_type_v1).
+        if (delta.deltaKg > 0 || isEnabled('pr_flash_any_type_v1')) {
+          setPrFlash({ exercise: currentExercise.name, deltaKg: delta.deltaKg, kg: delta.kg, kind: 'pr' });
         }
       }
     }
@@ -1875,6 +1877,7 @@ function WorkoutScreen(): React.JSX.Element {
           key={`${prFlash.kind}:${prFlash.exercise}`}
           exercise={prFlash.exercise}
           deltaKg={prFlash.deltaKg}
+          kg={prFlash.kg}
           variant={prFlash.kind}
           onClose={closePrFlash}
         />

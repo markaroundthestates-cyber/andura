@@ -31,6 +31,8 @@ interface PrFlashProps {
   deltaKg: number;
   onClose: () => void;
   durationMs?: number;
+  /** The record's kg: a record without a kg gain (reps / volume) names it instead of "+0 kg". */
+  kg?: number;
   /**
    * 'pr' (default) = a real record over a valid history — confetti celebration.
    * 'calibration' = a level-set over a bad cold-start seed / massive manual jump:
@@ -39,7 +41,7 @@ interface PrFlashProps {
   variant?: 'pr' | 'calibration';
 }
 
-export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant = 'pr' }: PrFlashProps): React.JSX.Element {
+export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, variant = 'pr' }: PrFlashProps): React.JSX.Element {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const isCalibration = variant === 'calibration';
@@ -124,7 +126,9 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, variant
         <Text testID="pr-flash-detail" style={{ fontSize: 16, color: colors.ink, marginTop: 8, textAlign: 'center' }}>
           {isCalibration
             ? t('workout.calibrationFlash.detail', { exercise })
-            : t('workout.prFlash.detail', { exercise, deltaKg })}
+            : deltaKg <= 0 && kg != null
+              ? t('postSummary.prSummaryDetail', { exercise, kg })
+              : t('workout.prFlash.detail', { exercise, deltaKg })}
         </Text>
       </Animated.View>
     </Pressable>
