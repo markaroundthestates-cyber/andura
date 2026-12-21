@@ -15,6 +15,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { recordPainReport } from '../../engine/injuredDayCap.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 export type Sex = 'm' | 'f';
 export type Goal = 'auto' | 'forta' | 'masa' | 'slabire' | 'mentenanta';
@@ -430,6 +431,15 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
         // §D189 #1 — a declared injury becomes a pain-cdl report (same path as PainButton).
         if (data.injury && data.injury !== 'none') {
           recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY);
+        }
+        // A lower back declared up front is usually a lasting condition (disc), while the
+        // pain report expires after 42 days: it also turns on the "Spate / lombar" refusal,
+        // visible and removable in Preferinte (D189 #1 + #4, dp_lumbar_refusal_v1).
+        if (data.injury === 'lombar' && isEnabled('dp_lumbar_refusal_v1')) {
+          const refused = data.refusedPatterns ?? [];
+          if (!refused.includes('lumbar')) {
+            set({ data: { ...useOnboardingStore.getState().data, refusedPatterns: [...refused, 'lumbar'] } });
+          }
         }
         // Seed the weekly schedule from the now-known frequency. scheduleStore's
         // initializer runs at app BOOT — before onboarding sets `frequency` — so it
