@@ -30,6 +30,7 @@ import { t, tArray } from '../../../src/i18n/index.js';
 
 const APP_HOME = '/app/antrenor';
 const RESTORE_ROUTE = '/app/cont/restore-account';
+const DELETE_ROUTE = '/app/cont/delete-account-confirm';
 const RESTORE_GATE_TIMEOUT_MS = 6000;
 
 async function awaitRestoreOrTimeout(): Promise<void> {
@@ -46,9 +47,11 @@ async function awaitRestoreOrTimeout(): Promise<void> {
 
 export default function Auth(): React.JSX.Element {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ mode?: string; error?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; error?: string; reason?: string }>();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  // Sent here by "delete account" (it needs a recent sign-in): say so, then go back there.
+  const reauthForDelete = params.reason === 'delete';
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showVerifyError, setShowVerifyError] = useState(params.error != null);
@@ -92,7 +95,7 @@ export default function Auth(): React.JSX.Element {
     setSigningIn(false);
     const target = useAppStore.getState().pendingDeletionRestore
       ? RESTORE_ROUTE
-      : APP_HOME;
+      : reauthForDelete ? DELETE_ROUTE : APP_HOME;
     router.replace(target as never);
   }
 
@@ -135,6 +138,12 @@ export default function Auth(): React.JSX.Element {
           <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 24, textAlign: 'center', lineHeight: 20 }}>
             {mode === 'signup' ? t('auth.googleSignupSubtitle') : t('auth.googleLoginSubtitle')}
           </Text>
+
+          {reauthForDelete && (
+            <Text testID="auth-reauth-delete" accessibilityRole="alert" style={{ color: colors.ink, fontSize: 14, marginBottom: 16, textAlign: 'center', lineHeight: 20 }}>
+              {t('auth.reauthDelete')}
+            </Text>
+          )}
 
           {mode === 'signup' && (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 16 }} testID="auth-consent">

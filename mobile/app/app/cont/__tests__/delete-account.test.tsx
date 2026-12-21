@@ -12,9 +12,10 @@ jest.mock('expo-router', () => ({
 }));
 
 const mockSignOut = jest.fn();
+let mockFresh = true;
 jest.mock('../../../../../src/auth.js', () => ({
   ...jest.requireActual('../../../../../src/auth.js'),
-  isAuthFresh: () => true,
+  isAuthFresh: () => mockFresh,
   getAuthState: () => ({ uid: 'u1' }),
   signOut: () => mockSignOut(),
 }));
@@ -56,6 +57,7 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
     mockReplace.mockClear();
     mockSignOut.mockClear();
     mockFeedOff.mockClear();
+    mockMark.mockClear();
     mockMark.mockImplementation(async () => true);
     mockFeedOff.mockImplementation(async () => true);
     useAppStore.getState().setAuthenticated(true);
@@ -100,6 +102,15 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
     expect(mockSignOut).toHaveBeenCalled();
     expect(useAppStore.getState().isAuthenticated).toBe(false);
     expect(mockReplace).toHaveBeenCalledWith('/auth');
+  });
+
+  it('an old sign-in goes to the sign-in screen with the reason, so it can come back here', async () => {
+    mockFresh = false;
+    render(<DeleteAccountConfirm />);
+    await pressDelete();
+    mockFresh = true;
+    expect(mockMark).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/auth?reason=delete');
   });
 
   it('while it runs: it says so, a second tap does nothing and there is no way out', async () => {

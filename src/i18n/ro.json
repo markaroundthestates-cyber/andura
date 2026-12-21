@@ -2526,6 +2526,7 @@
     "errorInvalid": "Introdu un email valid.",
     "errorGeneric": "Nu am putut trimite linkul. Reincearca.",
     "errorGoogle": "Conectarea cu Google nu a reusit ({error}). Incearca din nou.",
+    "reauthDelete": "Ca sa stergi contul, conecteaza-te din nou. Te ducem inapoi la stergere.",
     "syncing": "Iti aduc datele din cont...",
     "errorVerify": "Linkul de intrare nu a functionat. Poate a expirat sau a fost deja folosit. Trimite unul nou.",
     "backAriaLabel": "Inapoi",

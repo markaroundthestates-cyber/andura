@@ -13,6 +13,7 @@
 
 import { useRef, useState } from 'react';
 import { Text } from 'react-native';
+import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
@@ -63,9 +64,6 @@ async function wipeLocalDeviceDB(uid: string): Promise<void> {
 export default function DeleteAccountConfirm() {
   const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
-  // RN has no URL query (web navigate('/auth?reason=...')); the reason is a
-  // diagnostic hint only — the auth screen behavior is identical. We keep the
-  // happy path 1:1 and drop the query on the re-auth branch (still routes /auth).
   const [error, setError] = useState<string | null>(null);
 
   // The cloud steps take seconds: one run at a time, shown on the button.
@@ -90,7 +88,7 @@ export default function DeleteAccountConfirm() {
     if (!isAuthFresh()) {
       authSignOut();
       setAuthenticated(false);
-      gotoReplace('auth');
+      router.replace('/auth?reason=delete' as never);
       return;
     }
     // §56.5.2 — AWAIT the marker write (still-valid token) BEFORE authSignOut();
