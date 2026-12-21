@@ -174,19 +174,25 @@ export default function Antrenor(): React.JSX.Element {
   const profileInitial = getUserProfileDisplay().initial;
 
   const [coach, setCoach] = useState<CoachTodayOutput | null>(() => readMemoryCoachSnapshot());
+  // Cold start: the compose waits until the persisted snapshot was read AND committed.
+  // Started on its own timer it could run first: the snapshot's render then queued
+  // behind seconds of synchronous compose and the hero appeared only with the fresh plan.
+  const [coldReadDone, setColdReadDone] = useState<boolean>(() => _cachedCoach !== null || IS_JEST);
   useEffect(() => {
-    if (_cachedCoach || IS_JEST) return undefined;
+    if (coldReadDone) return undefined;
     const timer = setTimeout(() => {
       const snap = readPersistedCoachSnapshot();
       if (snap) setCoach((prev) => prev ?? snap);
+      setColdReadDone(true);
     }, 0);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [coachError, setCoachError] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
   const refreshCoach = useCallback(() => {
-    if (scheduleEditMode) return () => {};
+    if (scheduleEditMode || !coldReadDone) return () => {};
     let cancelled = false;
     const run = () => {
       getCoachToday()
@@ -213,7 +219,7 @@ export default function Antrenor(): React.JSX.Element {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [scheduleEditMode]);
+  }, [scheduleEditMode, coldReadDone]);
 
   // Re-evaluate readiness + plan whenever Antrenor regains focus (e.g. returning
   // from energy-check) so ReadinessOrb updates immediately.
