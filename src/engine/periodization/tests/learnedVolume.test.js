@@ -7,7 +7,7 @@
 //   - regression at low volume → learned MEV RISES (under-dosing detected).
 //   - steady progress → landmarks stay within the [0.6×,1.6×] clamp of the prior.
 //   - too few weeks → no learn (the muscle keeps the prior).
-//   - EMA-continues a prior (slow; one window barely moves a converged value).
+//   - idempotent: the same full history gives the same band every session (no ratchet).
 //   - computeMuscleVolumeTarget WITHOUT `learned` = byte-identical to today.
 
 import { describe, it, expect } from 'vitest';
@@ -82,16 +82,60 @@ describe('F6b V1 #10 — learnVolumeLandmarks', () => {
     expect(learned.quads.mav).toBeGreaterThanOrEqual(prior * LEARNED_VOLUME_CLAMP_LO);
   });
 
-  it('EMA-continues a prior (slow — a converged value barely moves in one window)', () => {
+  it('a persisted prior only carries the learn counter — the band re-derives from the Israetel prior', () => {
     const logs = buildTrace([
       [0, 10, 100], [1, 10, 103], [2, 10, 106], [3, 10, 109],
       [4, 16, 110], [5, 16, 110], [6, 16, 110], [7, 16, 110],
     ]);
-    const prior = { quads: { mev: 8, mav: 16, n: 5 } };
-    const learned = learnVolumeLandmarks(logs, prior);
-    // Started already at 16 (prior) → EMA toward the same 16 → stays ~16, not below.
-    expect(learned.quads.mav).toBeGreaterThanOrEqual(15.5);
-    expect(learned.quads.n).toBe(6);
+    const fresh = learnVolumeLandmarks(logs).quads;
+    const learned = learnVolumeLandmarks(logs, { quads: { mev: 8, mav: 16, n: 5 } }).quads;
+    expect({ mev: learned.mev, mav: learned.mav }).toEqual({ mev: fresh.mev, mav: fresh.mav });
+    expect(learned.n).toBe(6);
+  });
+
+  it('IDEMPOTENT — re-learning the same full history every session never ratchets', () => {
+    // Bug 2026-12-21: each session re-ran the learn over the FULL history but started
+    // from its own previous output → the same evidence applied again and again →
+    // chest/quads/biceps/calves MAV at the 0.6x floor (8.4) within ~5 sessions.
+    const logs = buildTrace([
+      [0, 10, 100], [1, 10, 100], [2, 10, 100], [3, 10, 100], [4, 10, 100], [5, 10, 100],
+    ]);
+    const FIX = { effective: true, fixInversions: true };
+    const first = learnVolumeLandmarks(logs, undefined, FIX).quads;
+    let prior = { quads: first };
+    for (let s = 0; s < 10; s++) prior = learnVolumeLandmarks(logs, prior, FIX);
+    expect(prior.quads.mav).toBe(first.mav);
+    expect(prior.quads.mev).toBe(first.mev);
+    expect(prior.quads.mav).toBeGreaterThan(ISRAETEL_BASELINES.quads.MAV * LEARNED_VOLUME_CLAMP_LO);
+  });
+
+  it('real history — a floor-stuck persisted quads band (8.4 / 4.8, n 48) heals on the next learn', () => {
+    // Founder Leg Extension sets 2026-10-03 → 2026-12-20 (kg, reps, rpe), live flags.
+    const rows = [
+      ['2026-10-03', 75, 10, 7.5], ['2026-10-03', 75, 10, 7.5],
+      ['2026-10-09', 93, 8, 7.5], ['2026-10-09', 93, 8, 7.5], ['2026-10-09', 93, 8, 7.5],
+      ['2026-10-14', 93, 8, 7.5], ['2026-10-14', 93, 8, 7.5], ['2026-10-14', 93, 8, 7.5],
+      ['2026-10-23', 93, 10, 7.5], ['2026-10-23', 93, 10, 7.5], ['2026-10-23', 93, 10, 7.5], ['2026-10-23', 93, 10, 7.5],
+      ['2026-11-08', 93, 11, 7.5], ['2026-11-08', 93, 8, 7.5],
+      ['2026-11-14', 93, 9, 7.5], ['2026-11-14', 111, 8, 7.5],
+      ['2026-11-18', 111, 6, 8.5], ['2026-11-18', 93, 9, 7.5],
+      ['2026-12-04', 84, 10, 7.5], ['2026-12-04', 93, 9, 7.5], ['2026-12-04', 93, 9, 7.5],
+      ['2026-12-11', 84, 9, 7.5], ['2026-12-11', 84, 9, 7.5],
+      ['2026-12-20', 93, 11, 7.5], ['2026-12-20', 93, 8, 8.5], ['2026-12-20', 84, 8, 7.5],
+    ];
+    const logs = rows.map(([date, w, reps, rpe], i) => ({
+      ex: 'Leg Extension', w, reps: String(reps), rpe, ts: Date.parse(`${date}T07:00:00Z`) + i * 60000,
+    }));
+    const FIX = { effective: true, fixInversions: true };
+    const stuck = { quads: { mav: 8.4, mev: 4.8, n: 48 } };
+    const healed = learnVolumeLandmarks(logs, stuck, FIX).quads;
+    const fresh = learnVolumeLandmarks(logs, undefined, FIX).quads;
+    expect(healed).toBeDefined();
+    expect({ mev: healed.mev, mav: healed.mav }).toEqual({ mev: fresh.mev, mav: fresh.mav });
+    expect(healed.mav).toBeGreaterThan(8.4);
+    expect(healed.n).toBe(49);
+    // A second session on the same history lands on the same band.
+    expect(learnVolumeLandmarks(logs, { quads: healed }, FIX).quads.mav).toBe(healed.mav);
   });
 
   it('effective-volume mode (V3 dose link) learns on a LOWER set weight when sets are in-reserve', () => {

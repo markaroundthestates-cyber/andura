@@ -2353,8 +2353,8 @@ export const DP = {
         this._recordCalibration(ex, { recKg: Number(ctx.recKg), loggedKg });
       }
 
-      // #6/B ego-jump cap — the prescription side. Cap the NEXT set at
-      // rec × EGO_JUMP_RATIO (snapped + PR-floored below, so it only ever LOWERS a
+      // #6/B ego-jump cap — the prescription side. Send the NEXT set back to the
+      // original rec (snapped + PR-floored below, so it only ever LOWERS a
       // too-aggressive load toward the proven working weight, never craters) and
       // warn (Gigel-honest, not scolding). Returned here so it precedes the
       // generic deviation/rating branches (an ego jump is a more specific signal).

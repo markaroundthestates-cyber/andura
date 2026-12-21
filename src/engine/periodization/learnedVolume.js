@@ -96,16 +96,16 @@ function medianLoad(sets) {
  * the response curve. personalMAV = the smallest weekly-set count at which the
  * forward 1RM delta crosses ~0 (response saturates → more sets are junk);
  * personalMEV = the largest weekly-set count at which the forward delta is still
- * negative (under-dosing → the muscle regressed). Each is EMA-blended toward the
+ * negative (under-dosing → the muscle regressed). Each is EMA-blended once from the
  * Israetel prior (MAV/MEV from the table) and clamped to [0.6×, 1.6×] of the prior.
  *
  * Muscles with fewer than LEARNED_VOLUME_MIN_WEEKS week-deltas are left to the prior
  * (absent from the returned map) → the `?? baseline` consumer keeps today's value.
  *
  * @param {Array<{ ex?: string, w?: number, reps?: number|string, rating?: string, ts?: number, date?: string }>} logs
- * @param {Record<string, {mev:number, mav:number, n:number}>} [prior] existing learned
- *   landmarks to EMA-continue (the persisted `dp-learned-volume`); absent → seed
- *   from the Israetel prior.
+ * @param {Record<string, {mev:number, mav:number, n:number}>} [prior] the persisted
+ *   `dp-learned-volume` — only its learn counter `n` is carried. `logs` is the FULL
+ *   history, so the landmarks always re-derive from the Israetel prior (idempotent).
  * @param {{ effective?: boolean, fixInversions?: boolean }} [opts] effective: learn on
  *   stimulus volume (V3 dose link). fixInversions (dp_learned_volume_fix_v1): apply the
  *   cycle-9 LV-1/LV-2/LV-3 corrections (deload exclusion + low-dose-only MEV + true-
@@ -181,9 +181,13 @@ export function learnVolumeLandmarks(logs, prior, opts) {
     }
     if (pts.length < LEARNED_VOLUME_MIN_WEEKS) continue;
 
-    const start = prior && prior[enMuscle] ? prior[enMuscle] : { mev: baseline.MEV, mav: baseline.MAV };
-    let mav = Number.isFinite(start.mav) ? start.mav : baseline.MAV;
-    let mev = Number.isFinite(start.mev) ? start.mev : baseline.MEV;
+    // Always start from the Israetel prior: `logs` is the FULL history, so starting
+    // from the persisted value re-applied the same evidence every session and
+    // ratcheted the band to the clamp floor within ~5 learns (live 2026-12-21: chest/
+    // quads/biceps/calves MAV 8.4 = 0.6 × 14). The persisted landmark is an output
+    // only, so a floor-stuck value heals on the next learn.
+    let mav = baseline.MAV;
+    let mev = baseline.MEV;
 
     // personalMAV = the saturation dose (more sets stop paying off → junk volume).
     // LV-2 (dp_learned_volume_fix_v1): a TRUE plateau only (|delta| ≤ STALL_EPS — a
