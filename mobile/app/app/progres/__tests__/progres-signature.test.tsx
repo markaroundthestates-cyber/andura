@@ -1,6 +1,6 @@
 // ══ PROGRES · SIGNATURE — the Progress tab under a Signature skin ═══════════
 // Same controls as the standard theme (testIDs, presses, conditional zones), drawn with
-// the Signature primitives; the body map gains tap-to-isolate on 48 dp rows. The standard
+// the Signature primitives; the body map gains tap-to-isolate on compact rows. The standard
 // theme (no skin) keeps the old map: no isolation, no hint.
 
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -114,12 +114,12 @@ describe('Progres tab with a Signature skin', () => {
     expect(mockPush).toHaveBeenCalledTimes(2);
   });
 
-  it('body map: all groups as 48 dp rows; a tap isolates, turns the view, a second tap clears', () => {
+  it('body map: all groups as compact rows; a tap isolates, turns the view, a second tap clears', () => {
     render(<><GroupProbe /><MuscleBodyMap /></>);
     expect(groupKeys).toHaveLength(11);
     for (const g of groupKeys) {
       const row = screen.getByTestId(`body-readout-${g}`);
-      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(48);
+      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(30);
     }
     expect(screen.getByTestId('body-map-hint')).toHaveTextContent(t('progres.recovery.bodyMap.locateHint'));
     // Glutes are only on the back: the map turns to the back and dims the rest.

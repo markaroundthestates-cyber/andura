@@ -245,7 +245,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                   : t('progres.recovery.bodyMap.locateHint')}
               </Text>
             </View>
-            {/* Every group, whatever the view: a 48 dp row each, tap to isolate it. */}
+            {/* Every group, whatever the view: a compact row each (design density, the list fits beside the map), tap to isolate it. */}
             <View testID="body-map-readout" style={{ flex: 1, minWidth: 0 }}>
               {groups.map(({ group, label, state }) => {
                 const on = pick === group;
@@ -259,7 +259,8 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                     accessibilityHint={on ? undefined : t('progres.recovery.bodyMap.locateHint')}
                     onPress={() => selectGroup(group)}
                     style={{
-                      minHeight: SIGNATURE_METRICS.minTouch,
+                      minHeight: 30,
+                      paddingVertical: 3,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -272,8 +273,8 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                       backgroundColor: on ? withAlpha(sig.accent, 0.16) : 'transparent',
                     }}
                   >
-                    <Text style={{ fontFamily: on ? SIGNATURE_FONTS.bodyStrong : SIGNATURE_FONTS.body, fontSize: 14, color: sig.text, flexShrink: 1 }}>{label}</Text>
-                    <Text style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 13, color: isCold ? sig.textMuted : stateColors[state] }}>{stateLabel(state)}</Text>
+                    <Text style={{ fontFamily: on ? SIGNATURE_FONTS.bodyStrong : SIGNATURE_FONTS.body, fontSize: 13, color: sig.text, flexShrink: 1 }}>{label}</Text>
+                    <Text style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 12, color: isCold ? sig.textMuted : stateColors[state] }}>{stateLabel(state)}</Text>
                   </Pressable>
                 );
               })}
