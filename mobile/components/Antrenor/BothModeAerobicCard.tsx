@@ -9,9 +9,8 @@
 import { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Plus, HeartPulse } from 'lucide-react-native';
-import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
-import { PulseCard } from '../pulse/PulseCard';
+import { CoachKicker, CoachSurface } from './CoachSurface';
 import { ClassLogger, TodayClassList } from './AerobicCoach';
 import { useAerobicStore, countClassesThisWeek } from '../../../src/react/stores/aerobicStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
@@ -38,11 +37,11 @@ export function BothModeAerobicCard(): React.JSX.Element {
       : t('antrenor.aerobic.weekCount', { count: classesThisWeek });
 
   return (
-    <PulseCard tight testID="both-aerobic-card" style={{ padding: 16, marginVertical: 16 }}>
+    <CoachSurface tight testID="both-aerobic-card" style={{ marginVertical: 16 }} inner={{ padding: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
           <HeartPulse size={16} color={colors.accent.aquaDeep} />
-          <Kicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</Kicker>
+          <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.weekKicker')}</CoachKicker>
         </View>
         <Text testID="both-aerobic-week-val" style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
           {weekText}
@@ -83,6 +82,6 @@ export function BothModeAerobicCard(): React.JSX.Element {
       <View style={{ marginTop: 12 }}>
         <TodayClassList dateISO={selectedDate} />
       </View>
-    </PulseCard>
+    </CoachSurface>
   );
 }

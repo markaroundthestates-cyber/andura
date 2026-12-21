@@ -7,7 +7,7 @@
 
 import { View, Text } from 'react-native';
 import type { CoachRestReason } from '../../../src/react/lib/engineWrappers';
-import { PulseCard } from '../pulse/PulseCard';
+import { CoachSurface, useSignatureOn } from './CoachSurface';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
@@ -34,6 +34,8 @@ interface Props {
   onOverride: () => void;
   restReason?: CoachRestReason | null;
   durationMinutes?: number;
+  /** Signature: the title is the Coach hero's, not repeated in the card. */
+  titleInHero?: boolean;
 }
 
 function composeCoachLine(restReason: CoachRestReason | null | undefined): string {
@@ -63,13 +65,18 @@ export function CoachRestCard({
   onOverride,
   restReason,
   durationMinutes = 15,
+  titleInHero = false,
 }: Props): React.JSX.Element {
   const { colors } = useTheme();
   const coachLine = composeCoachLine(restReason ?? null);
+  // Signature: every action a 48 dp target.
+  const signature = useSignatureOn();
+  const minTouch = signature ? { minHeight: 48, justifyContent: 'center' as const } : null;
   return (
-    <PulseCard
+    <CoachSurface
       glow="aqua"
-      style={{ padding: 18, marginBottom: 10 }}
+      style={{ marginBottom: 10 }}
+      inner={{ padding: 18 }}
       accessibilityLabel={t('coachRest.ariaLabel')}
     >
       <Text
@@ -78,9 +85,11 @@ export function CoachRestCard({
       >
         {t('coachRest.kicker')}
       </Text>
-      <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 4, color: colors.ink }}>
-        {t('coachRest.title')}
-      </Text>
+      {!(signature && titleInHero) && (
+        <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 4, color: colors.ink }}>
+          {t('coachRest.title')}
+        </Text>
+      )}
       <Text className="font-serif" style={{ fontStyle: 'italic', marginTop: 6, lineHeight: 21, fontSize: 14, color: colors.ink2 }}>
         {`“${coachLine}”`}
       </Text>
@@ -99,17 +108,18 @@ export function CoachRestCard({
           borderRadius: 999,
           paddingVertical: 10,
           alignItems: 'center',
+          ...minTouch,
         }}
       >
         <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
           {t('coachRest.lightSessionCta')}
         </Text>
       </PressScale>
-      <PressScale onPress={onOverride} style={{ marginTop: 10, alignItems: 'center' }}>
+      <PressScale onPress={onOverride} style={{ marginTop: 10, alignItems: 'center', ...minTouch }}>
         <Text style={{ fontSize: 14, color: colors.ink2, textDecorationLine: 'underline' }}>
           {t('coachRest.overrideCta')}
         </Text>
       </PressScale>
-    </PulseCard>
+    </CoachSurface>
   );
 }
