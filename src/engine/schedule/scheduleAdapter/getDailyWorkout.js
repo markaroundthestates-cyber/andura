@@ -81,6 +81,7 @@ import {
 import { deriveCoachAdaptations } from './coachAdaptations.js';
 import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
+import { fullbodyWeekPosition } from '../fullbodyRotation.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1469,6 +1470,11 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // even though `full` weights triceps 0.10. Inject one if none landed. The
     // upper-day triceps de-dup (#2) is NOT touched. OFF → byte-identical.
     tricepsFullbodyGuarantee: isEnabled('dp_triceps_fullbody_guarantee_v1'),
+    // dp_fullbody_rotation_v1 — today's place among an all-full-body week's days, so the
+    // group a full-body day drops rotates across the week (schedule/fullbodyRotation.js).
+    fullbodyRotation: isEnabled('dp_fullbody_rotation_v1') && cluster === 'full'
+      ? fullbodyWeekPosition(weekClustersFor({ activeWeek, focusPreset, splitRebalance, owedClusters, weekTail }), intraWeekDayOrdinal)
+      : null,
     // #R6a-T2 split-day triceps guarantee (dp_triceps_split_guarantee_v1, default ON).
     // Scoped to an `upper` day on a week with AT MOST ONE push day. The #2 upper-day
     // triceps de-dup drops direct triceps on `upper` justified by "the Push day already
@@ -1888,7 +1894,11 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // dp_lone_day_mev_time_v1 — groups trained once a week (the React time trim keeps
     // them at their MEV dose, mevSafeTrim).
     ...(isEnabled('dp_lone_day_mev_time_v1')
-      ? { __loneDayGroups: Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g])) }
+      ? { __loneDayGroups: [
+        ...Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g])),
+        // dp_fullbody_rotation_v1 — a rotated full-body day sits at MEV / appearances.
+        ...(session?.rotationGroups ?? []),
+      ] }
       : {}),
   };
 }

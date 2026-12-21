@@ -745,6 +745,13 @@ export const FLAGS = Object.freeze({
   //   group under MEV. The capped days are now picked AMONG his calendar days, spread widest
   //   (injuredCapOwnDays.js). Pinned OFF in fp + sims.
   dp_injured_cap_own_days_v1: { rollout: 1, default: true },
+
+  // dp_fullbody_rotation_v1 (2026-12-21, probe firstweek1221) — a full-body day has 8
+  // slots for 9 MEV groups and the same group lost its slot every day (lumbar user on 3
+  // full-body days: triceps 0/6). On an all-full-body week the dropped group now rotates
+  // (swap, never an added exercise) and each group gets ceil(MEV / its days) sets, so no
+  // group ends the week under MEV. No plan when the slot budget cannot fit them all.
+  dp_fullbody_rotation_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).
