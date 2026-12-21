@@ -58,6 +58,7 @@ describe('exerciseMedia — interim public-domain images', () => {
   // ship orphan webp files that nothing references. Guards against drift between
   // the generator (scripts/_fetch_exercise_media.cjs) and the committed assets.
   it('manifest <-> public/exercise-media files stay in sync (both frames)', () => {
+    expect(getExerciseMedia('plank')?.url2).toBeUndefined();
     expect(existsSync(MEDIA_DIR)).toBe(true);
     const all = readdirSync(MEDIA_DIR).filter((f) => f.endsWith('.webp'));
     // Primary frames (start of movement) = *.webp without the -2 suffix.
@@ -67,9 +68,10 @@ describe('exerciseMedia — interim public-domain images', () => {
       const m = getExerciseMedia(slug);
       expect(m, `orphan image not in manifest: ${slug}.webp`).not.toBeNull();
       expect(m!.url).toBe(`/exercise-media/${slug}.webp`);
-      // The second frame (end of movement) must exist + be wired.
-      expect(existsSync(join(MEDIA_DIR, `${slug}-2.webp`)), `missing 2nd frame: ${slug}-2.webp`).toBe(true);
-      expect(m!.url2).toBe(`/exercise-media/${slug}-2.webp`);
+      // The second frame (end of movement) must exist + be wired — or, for a static
+      // hold, be absent on disk AND unasked for (one picture).
+      const hasEnd = existsSync(join(MEDIA_DIR, `${slug}-2.webp`));
+      expect(m!.url2, `frame 2 wiring vs disk: ${slug}`).toBe(hasEnd ? `/exercise-media/${slug}-2.webp` : undefined);
     }
   });
 });

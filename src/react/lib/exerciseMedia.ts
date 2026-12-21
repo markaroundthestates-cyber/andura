@@ -199,6 +199,12 @@ function resolvePhotoSlug(engineName: string): string | null {
   return result;
 }
 
+// Static holds (start = end): one picture, no `-2` file. Kept by
+// mobile/scripts/ingest-exercise-media.cjs.
+const SINGLE_FRAME_SLUGS: ReadonlySet<string> = new Set([
+  'plank',
+]);
+
 /**
  * Look up media info for an engine exercise name. Returns the public-domain
  * interim image when one exists for this movement OR its closest same-family
@@ -210,7 +216,7 @@ export function getExerciseMedia(engineName: string): ExerciseMediaInfo | null {
   if (slug === null) return null;
   return {
     url: `/exercise-media/${slug}.webp`,
-    url2: `/exercise-media/${slug}-2.webp`,
+    ...(SINGLE_FRAME_SLUGS.has(slug) ? {} : { url2: `/exercise-media/${slug}-2.webp` }),
     type: 'image',
     credit: 'Public domain',
   };

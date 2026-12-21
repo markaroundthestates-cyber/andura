@@ -29,6 +29,10 @@ const VARIANT_STYLE: Readonly<Record<ExerciseMediaVariant, object>> = {
   card: { width: '100%', aspectRatio: 16 / 9, borderRadius: 16 },
 };
 
+// The flat backdrop of the exercise pictures (#11141c): a single-picture card letterboxes
+// on it so the edges vanish.
+const EXERCISE_IMAGE_BACKDROP = '#11141c';
+
 const ICON_SIZE: Readonly<Record<ExerciseMediaVariant, number>> = {
   thumbnail: 20,
   compact: 24,
@@ -145,12 +149,14 @@ export function ExerciseMedia({
       testID={testId}
       accessibilityLabel={alt}
       source={src1}
-      resizeMode="cover"
+      // A single-picture card (static hold) shows the whole square on the pictures'
+      // own backdrop instead of cropping it to 16:9.
+      resizeMode={isCard ? 'contain' : 'cover'}
       onError={() => setHadError(true)}
       style={[
         {
           overflow: 'hidden',
-          backgroundColor: colors.paper2,
+          backgroundColor: isCard ? EXERCISE_IMAGE_BACKDROP : colors.paper2,
         },
         sizeStyle,
       ]}
