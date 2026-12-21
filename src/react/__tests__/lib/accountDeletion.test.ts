@@ -23,6 +23,7 @@ vi.mock('../../../firebase.js', () => ({
 }));
 vi.mock('../../../auth.js', () => ({
   getAuthState: () => getAuthState(),
+  FIREBASE_API_KEY: 'web-key',
 }));
 vi.mock('../../../util/logger.js', () => ({
   logger: { warn: vi.fn(), debug: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -105,5 +106,24 @@ describe('hardDeleteCloudUser', () => {
   it('returns false when unauthenticated (no uid)', async () => {
     getAuthState.mockReturnValue(null);
     expect(await hardDeleteCloudUser()).toBe(false);
+  });
+  it('also clears the live session and the inbox, and deletes the sign-in: no marker is left for the purge', async () => {
+    const calls: Array<[string, string]> = [];
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push([init?.method ?? 'GET', url]);
+      if (url.includes('partnerInbox') && (init?.method ?? 'GET') === 'GET') return new Response(JSON.stringify({ m1: {}, m2: {} }), { status: 200 });
+      return new Response('{}', { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await hardDeleteCloudUser()).toBe(true);
+    expect(calls).toContainEqual(['DELETE', 'https://rtdb.test/liveSessions/u1.json?auth=tok']);
+    expect(calls).toContainEqual(['PATCH', 'https://rtdb.test/partnerInbox/u1.json?auth=tok']);
+    expect(calls).toContainEqual(['POST', 'https://identitytoolkit.googleapis.com/v1/accounts:delete?key=web-key']);
+  });
+
+  it('a failed node delete keeps the sign-in (the user can retry)', async () => {
+    const fetchSpy = vi.fn(async () => new Response(null, { status: 500 }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    expect(await hardDeleteCloudUser()).toBe(false);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

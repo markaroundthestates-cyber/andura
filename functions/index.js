@@ -100,6 +100,9 @@ exports.scheduledPushNotifications = onSchedule(
       const user = users[uid];
       if (!user) continue;
 
+      // Deleted (30-day grace before the purge): nothing more is sent to this account.
+      if (user.account && user.account.deletionRequestedAt) continue;
+
       const prefs = user.notificationPrefs;
       if (!prefs || prefs.enabled !== true) continue;
 

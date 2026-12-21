@@ -109,6 +109,9 @@ export default function RestoreAccount() {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
+      // Paused before the delete, not after: a scheduled push in between would rebuild the
+      // node without its marker, out of the purge's reach.
+      (window as { _suppressFirebaseSync?: boolean })._suppressFirebaseSync = true;
       await Promise.race([
         (async () => {
           await hardDeleteCloudUser();

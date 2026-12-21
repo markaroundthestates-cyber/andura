@@ -123,6 +123,17 @@ describe('auth — Google OAuth (signInWithIdp)', () => {
     expect(localStorage.getItem(AUTH_STORAGE_KEYS.uid)).toBe('uid-google');
   });
 
+  it('a sign-in after a delete in the same process turns cloud sync back on (the app does not reload)', async () => {
+    window._suppressFirebaseSync = true;
+    const nonce = startedNonce(buildGoogleSignInUrl('CLIENT.apps.googleusercontent.com'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ idToken: 'IDT', refreshToken: 'RT', localId: 'uid-next', expiresIn: '3600' }),
+    });
+    expect((await signInWithGoogleIdToken(idTokenWith(nonce))).ok).toBe(true);
+    expect(window._suppressFirebaseSync).toBe(false);
+  });
+
   it('rejects an id_token this browser did not ask for (login CSRF) — no Firebase call', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     // No sign-in started here: someone else's token arrives via a crafted link.
