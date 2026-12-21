@@ -149,6 +149,7 @@ import { readTdeeEstimateKcal } from './engineWrappers';
 import { getCurrentWeightKg } from './userTdee';
 import { measuredBfPercent } from './bodyComp';
 import { estimateBfDeurenbergCapped } from '../../engine/bodyComposition.js';
+import { MIN_LOGGED_DAYS, loggingStart } from '../../engine/metabolic/summary';
 
 /** Orizont default proiectie — 28 zile (~4 saptamani), per Daniel verbatim. */
 export const DEFAULT_HORIZON_DAYS = 28;
@@ -230,6 +231,18 @@ export function deriveCurrentBfPct(): number | null {
   return capped.bfPct;
 }
 
+/** Closed (before today) days with logged kcal in the latest logging stretch (metabolic summary rule). */
+function closedLoggedDaysInStretch(
+  dailyLog: ReadonlyArray<{ dateISO: string; kcal: number | null }>,
+  nowMs: number,
+): number {
+  const d = new Date(nowMs);
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const days = [...new Set(dailyLog.filter((e) => e.kcal != null && Number.isFinite(e.kcal) && e.dateISO < today).map((e) => e.dateISO))].sort();
+  const start = loggingStart(days);
+  return start === null ? 0 : days.filter((x) => x >= start).length;
+}
+
 /**
  * I/O boundary — citeste TDEE estimat (BN posterior.mu) + intake recent mediu +
  * greutate curenta + BF% derivat → deleaga la projectTrajectory pura.
@@ -245,6 +258,9 @@ export async function readNutritionProjection(
   const tdeeEstimateKcal = await readTdeeEstimateKcal(ctx);
 
   const dailyLog = useNutritionStore.getState().dailyLog;
+  // Audit 12-21: 2 logged food days projected "-1.6 kg in 4 sapt". Same food bar as the
+  // Metabolic card's "need": MIN_LOGGED_DAYS closed days in the current logging stretch.
+  if (closedLoggedDaysInStretch(dailyLog, now) < MIN_LOGGED_DAYS) return null;
   const avgIntakeKcal = avgRecentLoggedIntake(dailyLog, now);
 
   // Canonical greutate curenta: ultima logata > onboarding (sursa unica, audit CRIT).
