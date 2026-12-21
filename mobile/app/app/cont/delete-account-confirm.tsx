@@ -26,6 +26,7 @@ import { useTheme } from '../../../lib/theme';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
 import { gotoReplace } from '../../../lib/nav';
 import { disownHealthConnect } from '../../../lib/healthConnect';
+import { disableNativePush } from '../../../lib/nativePush';
 
 // §56.5.2 — upper bound on the awaited cloud marker WRITE (verbatim from web).
 const REMOTE_MARK_TIMEOUT_MS = 8000;
@@ -104,6 +105,8 @@ export default function DeleteAccountConfirm() {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
+      // This phone stops getting the account's notifications now (a restore registers it again).
+      await disableNativePush();
       await wipeLocalDeviceDB(authState.uid);
     }
     // Suppress AFTER the marker write (fbPatchUserChild early-returns when set),
