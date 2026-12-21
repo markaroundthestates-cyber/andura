@@ -3019,6 +3019,10 @@ export const FLAGS = Object.freeze({
   //   streak, break. PR day / kcal / water / peak hours stay out; Home shows one alert.
   //   Does not touch training.
   proactive_connected_v1: { rollout: 1, default: true },
+  // dp_rec_trace_v1 (2026-12-22, Intelligence idea #6) — each planned lift carries the
+  //   rules that moved its load, in order (engine/recTrace.ts). Observation only: OFF = no
+  //   field; ON = the same plan plus the field. Default OFF until Daniel decides.
+  dp_rec_trace_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */
