@@ -1026,7 +1026,9 @@
         "legendTitle": "Recovery",
         "viewFront": "Front",
         "viewBack": "Back",
-        "viewToggleAriaLabel": "Toggle front / back view"
+        "viewToggleAriaLabel": "Toggle front / back view",
+        "locateHint": "Select a muscle to locate it on the map",
+        "selectedHint": "{group} · {state} · Tap again to clear"
       }
     },
     "logWeight": {
