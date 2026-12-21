@@ -28,6 +28,7 @@ import {
   __resetPruneThrottleForTest,
   mirrorRecent,
   __resetMirrorForTest,
+  CRASH_KEEP,
 } from '../../lib/debugLog';
 import { DB } from '../../../db.js';
 import { useDebugCapture } from '../../lib/debugCapture';
@@ -350,6 +351,28 @@ describe('debugLog — cross-device recent slice', () => {
     // snapshot merges local IDB + synced slice, deduped by id → still one row.
     const seen = await debugLog.snapshot();
     expect(seen).toHaveLength(1);
+  });
+
+  it('keeps the last CRASH_KEEP app crashes even when they predate the last 3 workouts', async () => {
+    setCollectEnabled(true);
+    const base = 1783245600000;
+    for (let i = 0; i < CRASH_KEEP + 3; i += 1) {
+      expect(await debugLog.recordCrash(base + i, { type: 'error', msg: `m${i}` })).toBe(true);
+    }
+    for (let s = 1; s <= 4; s += 1) debugLog.event('log', { kg: 80 }, undefined, base + s * DAY_MS, 'Squat');
+    await flush();
+    await mirrorRecent();
+    const rows = Object.values(DB.get('debug-recent') as Record<string, { kind: string; payload?: { msg?: string } }>);
+    const crashes = rows.filter((e) => e.kind === 'crash').map((e) => e.payload?.msg);
+    expect(crashes).toHaveLength(CRASH_KEEP);
+    expect(crashes).not.toContain('m0');
+    expect(crashes).toContain(`m${CRASH_KEEP + 2}`);
+  });
+
+  it('stores no crash row when collection is switched off', async () => {
+    setCollectEnabled(false);
+    expect(await debugLog.recordCrash(1, { msg: 'x' })).toBe(false);
+    expect(await debugLog.snapshot()).toHaveLength(0);
   });
 });
 
