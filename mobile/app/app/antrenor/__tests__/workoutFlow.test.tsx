@@ -205,6 +205,19 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     expect(st.prData).toMatchObject({ exercise: DISPLAY, kg: 60 });
   });
 
+  // Gym 2026-12-21 (APK 0.60, Sukuna): DB Hammer Curl 10 kg x 30 after a best of 12 x 19 is a
+  // reps record (badged isPR) but the flash, and with it the skin scene, waited for a kg gain.
+  it('a reps record (no kg gain) plays the PR flash, like the badge', async () => {
+    const old = Date.now() - 3 * 86_400_000;
+    seedPriorLogs([{ ex: ENGINE, w: 12, reps: '19', ts: old }]);
+    planForCall = () => ({ ...PLAN, exercises: [{ ...PLAN.exercises[0]!, targetKg: 10, targetReps: 30 }] });
+    render(<Workout />);
+    await logOneSet('greu');
+    expect(useWorkoutStore.getState().prData).toMatchObject({ type: 'reps', kg: 10 });
+    expect(screen.getByTestId('pr-flash')).toBeTruthy();
+    expect(screen.getByTestId('pr-flash-detail').props.children).not.toMatch(/\+-?\d/);
+  });
+
   // Galaxy A13 (2026-12-19): every set re-parsed the whole stored log (0.23 MB on the
   // founder's account) for the PR check and the engine signals. Unchanged log → no parse.
   it('a set logged after the first never re-parses the unchanged stored log', async () => {

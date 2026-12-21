@@ -2974,6 +2974,10 @@ export const FLAGS = Object.freeze({
   // theme_engine_v1 (Theme Engine T2, 2026-12-20) — skin packs in the APK: colours and
   //   scenes only, training never reads it. Without packs in the build it shows nothing.
   theme_engine_v1: { rollout: 1.0, default: true },
+  // pr_flash_any_type_v1 (2026-12-21) — the native mid-set record flash (and its skin scene)
+  //   plays for every record the set badges: a reps or volume PR too, not only a heavier kg.
+  //   Off: only a record with a kg gain flashes (the old gate, deltaKg > 0).
+  pr_flash_any_type_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
