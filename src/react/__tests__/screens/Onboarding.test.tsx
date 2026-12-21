@@ -164,7 +164,7 @@ describe('Onboarding — Big 6 hard typing', () => {
     expect(useOnboardingStore.getState().data.age).toBeNull();
   });
 
-  it('step 9 summary cu data finalized', () => {
+  it('step 10 summary cu data finalized', () => {
     useOnboardingStore.setState({
       data: {
         age: 32, sex: 'm', goal: 'masa', frequency: '3',
@@ -173,7 +173,7 @@ describe('Onboarding — Big 6 hard typing', () => {
       completed: false,
       completedAt: null,
     });
-    renderAt(9);
+    renderAt(10);
     const summary = screen.getByTestId('onb-summary');
     expect(summary.textContent).toMatch(/32/);
     expect(summary.textContent).toMatch(/Barbat/);
@@ -182,7 +182,7 @@ describe('Onboarding — Big 6 hard typing', () => {
     expect(summary.textContent).toMatch(/175 cm/);
   });
 
-  it('step 9 Gata navigates antrenor + finalizes (Big 6 + height valid)', () => {
+  it('step 10 Gata navigates antrenor + finalizes (Big 6 + height valid)', () => {
     // U-02 (CRIT) — finalize cere toate campurile complet (incl. height P-02).
     useOnboardingStore.setState({
       data: {
@@ -192,7 +192,7 @@ describe('Onboarding — Big 6 hard typing', () => {
       completed: false,
       completedAt: null,
     });
-    renderAt(9);
+    renderAt(10);
     fireEvent.click(screen.getByTestId('onb-next'));
     expect(useOnboardingStore.getState().completed).toBe(true);
     expect(screen.getByTestId('antrenor')).toBeInTheDocument();
@@ -211,7 +211,7 @@ describe('Onboarding — Big 6 hard typing', () => {
       completedAt: null,
     });
     expect(useProgresStore.getState().weightLog).toHaveLength(0);
-    renderAt(9);
+    renderAt(10);
     fireEvent.click(screen.getByTestId('onb-next'));
     const log = useProgresStore.getState().weightLog;
     expect(log).toHaveLength(1);
@@ -232,7 +232,7 @@ describe('Onboarding — Big 6 hard typing', () => {
       weightLog: [{ kg: 108, date: '2026-05-20', ts: Date.now() }],
       bodyData: [],
     });
-    renderAt(9);
+    renderAt(10);
     fireEvent.click(screen.getByTestId('onb-next'));
     const log = useProgresStore.getState().weightLog;
     expect(log).toHaveLength(1);
@@ -240,11 +240,62 @@ describe('Onboarding — Big 6 hard typing', () => {
   });
 
   // U-02 (CRIT) — click-through gol (toate null) NU completeaza onboarding.
-  it('step 9 Gata cu campuri null NU finalizeaza (no click-through gol)', () => {
-    renderAt(9);
+  it('step 10 Gata cu campuri null NU finalizeaza (no click-through gol)', () => {
+    renderAt(10);
     fireEvent.click(screen.getByTestId('onb-next'));
     expect(useOnboardingStore.getState().completed).toBe(false);
     expect(screen.queryByTestId('antrenor')).not.toBeInTheDocument();
+  });
+
+  // §D189 #1 — injury step before the summary. Optional: "Nu am nicio problema" default.
+  it('step 9 injury: "Nu am nicio problema" pre-selected, Continua never blocked', () => {
+    renderAt(9);
+    expect(screen.getByText(/Te doare ceva/i)).toBeInTheDocument();
+    expect(screen.getByTestId('onb-injury-none')).toHaveAttribute('aria-pressed', 'true');
+    for (const v of ['lombar', 'genunchi', 'umar']) {
+      expect(screen.getByTestId(`onb-injury-${v}`)).toHaveAttribute('aria-pressed', 'false');
+    }
+    fireEvent.click(screen.getByTestId('onb-next'));
+    expect(screen.getByTestId('onboarding-step-10')).toBeInTheDocument();
+  });
+
+  it('step 9 injury: choosing the lower back persists it', () => {
+    renderAt(9);
+    fireEvent.click(screen.getByTestId('onb-injury-lombar'));
+    expect(useOnboardingStore.getState().data.injury).toBe('lombar');
+    expect(screen.getByTestId('onb-injury-lombar')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Gata with a declared lower back writes a pain report the plan reads from session 1', () => {
+    useOnboardingStore.setState({
+      data: {
+        age: 35, sex: 'm', goal: 'masa', frequency: '4',
+        experience: 'intermediar', weight: 85, height: 180, injury: 'lombar',
+      },
+      completed: false,
+      completedAt: null,
+    });
+    renderAt(10);
+    fireEvent.click(screen.getByTestId('onb-next'));
+    expect(useOnboardingStore.getState().completed).toBe(true);
+    const cdl = JSON.parse(localStorage.getItem('pain-cdl') ?? 'null') ?? [];
+    expect(cdl).toHaveLength(1);
+    expect(cdl[0]).toMatchObject({ type: 'pain', region: 'lombar', intensity: 2 });
+  });
+
+  it('Gata with "Nu am nicio problema" writes no pain report', () => {
+    useOnboardingStore.setState({
+      data: {
+        age: 35, sex: 'm', goal: 'masa', frequency: '4',
+        experience: 'intermediar', weight: 85, height: 180, injury: 'none',
+      },
+      completed: false,
+      completedAt: null,
+    });
+    renderAt(10);
+    fireEvent.click(screen.getByTestId('onb-next'));
+    expect(useOnboardingStore.getState().completed).toBe(true);
+    expect(localStorage.getItem('pain-cdl')).toBeNull();
   });
 
   // U-02 (CRIT) — pas 2 fara selectie sex blocheaza Continua (toast).

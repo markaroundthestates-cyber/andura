@@ -65,6 +65,7 @@ import Privacy from '../privacy';
 import NotFound from '../+not-found';
 import { useAppStore } from '../../../src/react/stores/appStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
+import { DB } from '../../../src/db.js';
 
 beforeEach(() => {
   replaceMock.mockClear();
@@ -226,12 +227,35 @@ describe('Onboarding wizard', () => {
         data: { ...s.data, age: 30, sex: 'm', trainingType: 'gym', goal: 'auto', frequency: '3', experience: 'incepator', weight: 80, height: 180 },
       }));
     });
-    useParamsMock.mockReturnValue({ step: '9' });
+    useParamsMock.mockReturnValue({ step: '10' });
     render(<Onboarding />);
     expect(screen.getByTestId('onb-summary')).toBeTruthy();
     fireEvent.press(screen.getByTestId('onb-next'));
     expect(useOnboardingStore.getState().completed).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
+  });
+
+  // §D189 #1 — injury step before the summary; a declared region reaches pain-cdl on finalize.
+  it('step 9 asks about pain: "Nu am nicio problema" default, lower back persists + reaches pain-cdl', () => {
+    act(() => {
+      useOnboardingStore.setState((s) => ({
+        data: { ...s.data, age: 30, sex: 'm', trainingType: 'gym', goal: 'auto', frequency: '3', experience: 'incepator', weight: 80, height: 180, injury: undefined },
+      }));
+    });
+    DB.set('pain-cdl', []);
+    useParamsMock.mockReturnValue({ step: '9' });
+    const { unmount } = render(<Onboarding />);
+    expect(screen.getByTestId('onb-injury-none').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(screen.getByTestId('onb-injury-lombar'));
+    expect(useOnboardingStore.getState().data.injury).toBe('lombar');
+    fireEvent.press(screen.getByTestId('onb-next'));
+    expect(pushMock).toHaveBeenCalledWith('/onboarding/10');
+    unmount();
+    useParamsMock.mockReturnValue({ step: '10' });
+    render(<Onboarding />);
+    fireEvent.press(screen.getByTestId('onb-next'));
+    expect(useOnboardingStore.getState().completed).toBe(true);
+    expect(DB.get('pain-cdl')).toEqual([expect.objectContaining({ type: 'pain', region: 'lombar', intensity: 2 })]);
   });
 });
 
