@@ -73,7 +73,7 @@ async function replay() {
     const ts = clock - (i * 4 + 1) * 86400000;
     return { ts, exercises: [{ exerciseName: 'Bench Press',
       sets: [{ timestamp: ts, kg: 80 - i, reps: 8 }] }], rating: 3 };
-  });
+  }).reverse(); // Oldest first, as the store keeps it (finishSession appends, hydrate sorts by ts).
   const days = ['training', 'training', 'rest', 'training', 'training', 'training', 'rest'];
   const snapshot = {
     readiness: { '2026-12-18': 3 },
