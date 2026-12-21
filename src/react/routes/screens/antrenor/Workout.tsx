@@ -90,7 +90,7 @@ import { useWorkoutSwap } from './workout/useWorkoutSwap';
 import { useLiveTraining } from './workout/useLiveTraining';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
 import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../lib/liveSession';
-import { followPartnerOrder, markNamesFor, ownMark } from '../../../lib/liveOrder';
+import { followPartnerOrder, markNamesFor, ownMark, sameLiveExercise } from '../../../lib/liveOrder';
 import { toast } from '../../../lib/toast';
 import { debugLog } from '../../../lib/debugLog';
 
@@ -1696,7 +1696,7 @@ export function Workout(): JSX.Element {
     (engineName: string): number =>
       exercises === null
         ? -1
-        : exercises.findIndex((e, i) => i > safeExIdx && (e.engineName ?? e.name) === engineName && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets),
+        : exercises.findIndex((e, i) => i > safeExIdx && (isEnabled('live_order_sync_v1') ? sameLiveExercise([engineName], e) : (e.engineName ?? e.name) === engineName) && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets),
     [exercises, safeExIdx, droppedExercises, history],
   );
   const handleFollowLive = useCallback(

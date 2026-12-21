@@ -44,6 +44,13 @@ export function sameLiveExercise(names: ReadonlyArray<string | undefined>, e: Pl
   return false;
 }
 
+/** Two phones name the same lift ('Hammer Curl' vs 'DB Hammer Curl Standing'): one canonical id. */
+export function sameLiveName(a: string | undefined, b: string | undefined): boolean {
+  const want = idsOf([a]);
+  for (const id of idsOf([b])) if (want.has(id)) return true;
+  return false;
+}
+
 /** The names a mark of mine carries for this exercise (engineName + host slot). */
 export function markNamesFor(e: PlannedExercise): { engineName: string; of?: string } {
   const engineName = e.engineName ?? e.name;
