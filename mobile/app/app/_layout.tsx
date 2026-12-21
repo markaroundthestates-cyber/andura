@@ -32,6 +32,7 @@ import { SkinScene } from '../../components/skins/SkinScene';
 import { AuroraBackground } from '../../components/pulse/AuroraBackground';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { useTheme } from '../../lib/theme';
+import { t } from '../../../src/i18n/index.js';
 
 const IN_SESSION_ROUTES = new Set([
   '/app/antrenor/workout',
@@ -90,7 +91,7 @@ export default function AppShellLayout() {
     return (
       <SafeAreaView edges={['top', 'bottom']} className="flex-1" style={{ backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         <ActivityIndicator size="large" color={colors.brick} />
-        <Text style={{ color: colors.ink2, fontSize: 14 }}>Syncing your account...</Text>
+        <Text style={{ color: colors.ink2, fontSize: 14 }}>{t('auth.syncing')}</Text>
       </SafeAreaView>
     );
   }

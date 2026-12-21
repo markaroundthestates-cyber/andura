@@ -213,7 +213,7 @@ export default function Auth(): React.JSX.Element {
             >
               {showVerifyError
                 ? t('auth.errorVerify')
-                : `Google sign-in failed (${error}). Please try again.`}
+                : t('auth.errorGoogle', { error: error ?? '' })}
             </Text>
           )}
 

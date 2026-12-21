@@ -2525,6 +2525,8 @@
     "sentBody": "Am trimis un link de conectare la {email}. Apasa-l ca sa continui.",
     "errorInvalid": "Introdu un email valid.",
     "errorGeneric": "Nu am putut trimite linkul. Reincearca.",
+    "errorGoogle": "Conectarea cu Google nu a reusit ({error}). Incearca din nou.",
+    "syncing": "Iti aduc datele din cont...",
     "errorVerify": "Linkul de intrare nu a functionat. Poate a expirat sau a fost deja folosit. Trimite unul nou.",
     "backAriaLabel": "Inapoi",
     "loginTitle": "Bine ai revenit",

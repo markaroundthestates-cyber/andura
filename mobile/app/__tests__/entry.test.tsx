@@ -154,6 +154,15 @@ describe('Auth', () => {
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
 
+  it('a failed Google sign-in speaks the app language', async () => {
+    (authMod.signInWithGoogleIdToken as jest.Mock).mockResolvedValueOnce({ ok: false, error: 'boom' });
+    render(<Auth />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    expect(await screen.findByText(t('auth.errorGoogle', { error: 'boom' }))).toBeTruthy();
+  });
+
   it('skip-auth test drive sets the flag + routes to onboarding', () => {
     render(<Auth />);
     fireEvent.press(screen.getByTestId('auth-skip'));
