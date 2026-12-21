@@ -193,6 +193,7 @@ export function refreshPRRecordsFromLogs(
         logs = [...logs, ...older().filter((l) => l.ts < windowStart && lost.has(l.ex))];
       }
     }
+    const calibrationAt = new Set(logs.filter((l) => (l as { calibration?: boolean } | null)?.calibration).map((l) => `${l.ex}|${l.ts}`));
     const prMap: Record<string, PRRecordEntry> = {};
     const e1rmMap: Record<string, number> = {};
     // dp_lone_set_unconfirmed_v1 (founder 2026-12-15) — one set far above everything else
@@ -202,7 +203,7 @@ export function refreshPRRecordsFromLogs(
     if (isEnabled('dp_lone_set_unconfirmed_v1')) {
       const byEx: Record<string, LogEntry[]> = {};
       for (const l of logs) {
-        if (!l || !l.w || !l.reps || (l as { baseline?: boolean }).baseline) continue;
+        if (!l || !l.w || !l.reps || (l as { baseline?: boolean }).baseline || (l as { calibration?: boolean }).calibration) continue;
         if (getMetricType(l.ex) !== 'reps' || l.durationSec != null) continue;
         (byEx[l.ex] ??= []).push(l);
       }
@@ -218,6 +219,8 @@ export function refreshPRRecordsFromLogs(
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
       for (const r of prior) {
         if (!r || typeof r.ex !== 'string' || !r.kg || contradicted(r)) continue;
+        // A record seeded from a calibration probe (100 x 1 to find the load) leaves too (audit 12-21).
+        if (calibrationAt.has(`${r.ex}|${r.ts}`)) continue;
         if (!merge && !keep?.(r)) continue;
         if (lone.get(r.ex)?.ts === r.ts) continue;
         prMap[r.ex] = r;
@@ -225,7 +228,7 @@ export function refreshPRRecordsFromLogs(
       }
     }
     for (const l of logs) {
-      if (!l || !l.w || !l.reps || (l as { baseline?: boolean }).baseline) continue;
+      if (!l || !l.w || !l.reps || (l as { baseline?: boolean }).baseline || (l as { calibration?: boolean }).calibration) continue;
       // C19-CARRY-PRWALL-FABRICATED — a metric set (time/carry: Plank, Farmer's Walk,
       // Suitcase Carry) persists w=load>0 + reps:"0" (a TRUTHY string the !l.reps guard
       // misses) + durationSec. parseInt("0",10)||1 then coerces reps→1 and records a

@@ -9,6 +9,14 @@ function log(ex: string, sessions: Array<[string, Array<[number, number]>]>): Tr
 const DAY = '2026-12-20';
 
 describe('liftTrends', () => {
+  it('a session is its top set (not the back-off); a calibration probe is no set (audit 12-21)', () => {
+    // Founder's Lat Pulldown: top 52 x 7 every session, back-offs at 45.
+    const rows = log('Lat Pulldown', [['2026-11-06', [[52, 8], [52, 7]]], ['2026-12-12', [[45, 10], [52, 7], [52, 7]]], ['2026-12-14', [[52, 7], [45, 9]]], ['2026-12-17', [[45, 10], [45, 10], [52, 7]]]]);
+    expect(liftTrends(rows, DAY)[0]).toMatchObject({ status: 'holding', to: { kg: 52, reps: 7 } });
+    const cal = [...rows, { ex: 'Lat Pulldown', w: 100, reps: 1, date: '2026-11-06', session: Date.parse('2026-11-06'), calibration: true }];
+    expect(liftTrends(cal, DAY)[0]!.from).toEqual({ kg: 52, reps: 8 });
+  });
+
   it('reps gained at one load count as up, shown as the real kg x reps', () => {
     const rows = log('Row', [['2026-11-01', [[50, 8], [50, 8]]], ['2026-11-08', [[50, 9], [50, 9]]], ['2026-12-01', [[50, 10], [50, 10]]], ['2026-12-15', [[50, 11], [50, 11]]]]);
     const [t] = liftTrends(rows, DAY);

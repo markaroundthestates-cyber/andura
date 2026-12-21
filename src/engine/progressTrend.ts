@@ -14,6 +14,8 @@ export interface TrendSetRow {
   date?: string;
   session?: number;
   ts?: number;
+  calibration?: boolean;
+  baseline?: boolean;
 }
 
 export type LiftStatus = 'up' | 'holding' | 'down';
@@ -45,12 +47,17 @@ interface SessionPoint { date: string; at: number; kg: number; reps: number; e1r
 
 function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
   const sets = rows
+    // A calibration probe (100 x 1 to find the load) is not a working set.
+    .filter((r) => !r.calibration && !r.baseline)
     .map((r) => ({ kg: Number(r.w), reps: typeof r.reps === 'string' ? parseInt(r.reps, 10) : Number(r.reps) }))
     .filter((s) => s.kg > 0 && s.reps > 0 && s.reps <= 30)
     .map((s) => ({ ...s, e1rm: e1rm(s.kg, s.reps) }))
     .sort((a, b) => b.e1rm - a.e1rm);
   if (sets.length < 2) return null;
-  const pick = sets[1]!;
+  // The session's top set (audit 12-21): the second best was the back-off on a top set +
+  // back-off day, so a lift held at 52 x 7 read as down to 45 x 10.
+  // A top set far above the next (25 %+ e1RM) is a typo, not a peak: the next one stands.
+  const pick = sets[0]!.e1rm > sets[1]!.e1rm * 1.25 ? sets[1]! : sets[0]!;
   return { date: rows[0]!.date!, at: Math.min(...rows.map((r) => Number(r.ts ?? r.session) || 0)), kg: pick.kg, reps: pick.reps, e1rm: pick.e1rm };
 }
 
