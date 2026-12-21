@@ -131,6 +131,20 @@ describe('Signature Coach hero', () => {
     expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
   });
 
+  it('opens the logged session and keeps its options instead of recommending it again', async () => {
+    setup(true);
+    const ts = Date.now();
+    useWorkoutStore.setState({ sessionsHistory: [{ ts, title: 'Pull', meta: '18 sets' } as never] });
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    fireEvent.press(await screen.findByTestId('focus-summary'));
+    expect(pushMock).toHaveBeenCalledWith(`/app/istoric/${ts}`);
+    expect(screen.queryByTestId('coach-today-duration')).toBeNull();
+    fireEvent.press(screen.getByTestId('coach-session-logged'));
+    expect(screen.getByTestId('coach-session-delete')).toBeTruthy();
+    expect(screen.getByTestId('coach-session-add-second')).toBeTruthy();
+  });
+
   it('a paused session outranks the ring: resume sits under the title, above readiness', async () => {
     setup(true);
     useWorkoutStore.setState({

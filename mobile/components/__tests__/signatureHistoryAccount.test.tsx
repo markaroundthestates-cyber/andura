@@ -84,7 +84,11 @@ describe('Signature History', () => {
     render(<Istoric />);
     expect(screen.getAllByTestId('signature-card-body').length).toBeGreaterThan(0);
     expect(screen.getByTestId('calendar-heatmap')).toBeTruthy();
-    expect(screen.getByTestId('ratings-strip-90day')).toBeTruthy();
+    expect(screen.queryByTestId('ratings-strip-90day')).toBeNull();
+    const cell = 'cal-cell-' + new Date(now).getDate();
+    fireEvent.press(screen.getByTestId(cell));
+    expect(screen.queryByTestId('istoric-session-1')).toBeNull();
+    fireEvent.press(screen.getByTestId(cell));
 
     fireEvent.press(screen.getByTestId('istoric-expand'));
     expect(screen.getByTestId('istoric-session-3')).toBeTruthy();
@@ -139,14 +143,21 @@ describe('Signature History', () => {
 describe('Signature Account', () => {
   it('keeps every section and row; the themed avatar opens Appearance', () => {
     render(<Cont />);
-    for (const id of ['cont', 'antrenament', 'aplicatie', 'date-legal', 'ajutor', 'danger']) {
-      expect(screen.getByTestId(`cont-section-${id}`)).toBeTruthy();
-    }
-    for (const row of ['noutati', 'profile', 'subscription', 'prefs', 'exercitii-echipament', 'sala-mea', 'prieteni', 'appearance', 'notifications', 'datele-mele', 'confidentialitate-termeni', 'ajutor-despre', 'danger']) {
-      expect(screen.getByTestId(`cont-row-${row}`)).toBeTruthy();
+    const groups = {
+      cont: ['profile', 'subscription'],
+      aplicatie: ['appearance', 'notifications', 'noutati'],
+      'date-legal': ['datele-mele', 'confidentialitate-termeni'],
+      ajutor: ['ajutor-despre', 'danger'],
+      antrenament: ['prefs', 'exercitii-echipament', 'sala-mea', 'prieteni'],
+    };
+    expect(screen.queryByTestId('cont-row-danger')).toBeNull();
+    for (const [id, rows] of Object.entries(groups)) {
+      fireEvent.press(screen.getByTestId('focus-group-' + id));
+      for (const row of rows) expect(screen.getByTestId('cont-row-' + row)).toBeTruthy();
     }
     fireEvent.press(screen.getByTestId('cont-row-prieteni'));
     expect(push).toHaveBeenCalledWith('/app/cont/prieteni');
+    fireEvent.press(screen.getByTestId('focus-group-ajutor'));
     fireEvent.press(screen.getByTestId('cont-row-danger'));
     expect(push).toHaveBeenCalledWith('/app/cont/settings-danger');
     fireEvent.press(screen.getByTestId('cont-account-initial'));

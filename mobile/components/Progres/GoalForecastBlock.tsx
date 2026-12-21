@@ -27,7 +27,7 @@ function fmtEtaDate(ms: number): string {
   return new Date(ms).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
-export function GoalForecastBlock(): React.JSX.Element | null {
+export function GoalForecastBlock({ section }: { section?: 'body' | 'strength' } = {}): React.JSX.Element | null {
   const { colors } = useTheme();
   const [forecast, setForecast] = useState<GoalForecastResult | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -62,8 +62,8 @@ export function GoalForecastBlock(): React.JSX.Element | null {
   if (!loaded || forecast === null) return null;
 
   const { weightEta, strength } = forecast;
-  const hasEta = weightEta !== null;
-  const hasStrength = strength.length > 0 || decline !== null;
+  const hasEta = section !== 'strength' && weightEta !== null;
+  const hasStrength = section !== 'body' && (strength.length > 0 || decline !== null);
   if (!hasEta && !hasStrength) return null;
 
   return (
@@ -134,7 +134,17 @@ export function GoalForecastBlock(): React.JSX.Element | null {
             >
               {t('bodyComp.goalForecast.strengthHeading')}
             </Text>
-            {strength.map((s) => (
+            {section === 'strength' && strength.some(s => s.framing === 'cut-hold') && (
+              <Text style={{ color: colors.ink2, marginBottom: 8 }}>
+                {getCurrentLocale() === 'ro' ? 'Deficit: mentine greutatile de lucru' : 'Cut: maintain working weights'}
+              </Text>
+            )}
+            {strength.map((s) => section === 'strength' && s.framing === 'cut-hold' ? (
+              <View key={s.name} testID="goal-forecast-strength-line" style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
+                <Text style={{ flex: 1, color: colors.ink }}>{s.name}</Text>
+                <Text style={{ fontFamily: 'Manrope-Bold', color: colors.ink }}>~{fmtKg(s.workKg ?? s.projectedOneRm)} kg</Text>
+              </View>
+            ) : (
               <Text
                 key={s.name}
                 testID="goal-forecast-strength-line"

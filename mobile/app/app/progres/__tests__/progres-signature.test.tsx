@@ -103,13 +103,20 @@ describe('Progres tab with a Signature skin', () => {
   it('keeps every zone and action, and the actions still navigate', async () => {
     render(<Progres />);
     await act(async () => {});
-    for (const id of [
-      'progres-home', 'progres-zone-recovery', 'progres-zone-obiectiv', 'progres-zone-compozitie', 'progres-zone-azi',
-      'progres-zone-tendinta', 'progres-zone-actiuni', 'progres-trend-sparkline', 'muscle-body-map', 'tdee-strip',
-    ]) {
+    for (const id of ['progres-home', 'progres-zone-recovery', 'muscle-body-map', 'progres-zone-actiuni']) {
       expect(screen.getByTestId(id)).toBeTruthy();
     }
+    expect(screen.queryByTestId('tdee-strip')).toBeNull();
     fireEvent.press(screen.getByTestId('cta-log-weight'));
+    fireEvent.press(screen.getByTestId('focus-nutrition'));
+    expect(screen.getByTestId('progres-zone-azi')).toBeTruthy();
+    expect(screen.getByTestId('tdee-strip')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('focus-strength'));
+    expect(screen.getByTestId('progres-zone-compozitie')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('focus-body'));
+    for (const id of ['progres-zone-obiectiv','progres-zone-compozitie','progres-zone-tendinta','progres-trend-sparkline']) {
+      expect(screen.getByTestId(id)).toBeTruthy();
+    }
     fireEvent.press(screen.getByTestId('cta-weight-timeline'));
     expect(mockPush).toHaveBeenCalledTimes(2);
   });

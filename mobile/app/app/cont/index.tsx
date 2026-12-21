@@ -49,9 +49,9 @@ import { useSkin } from '../../../lib/skins/skinStore';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { withAlpha } from '../../../lib/tokens';
-import { Decor, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
+import { Decor, SIGNATURE_FONTS, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
-import { t } from '../../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
 interface ContRow {
   id: string;
@@ -158,9 +158,18 @@ export default function Cont() {
   const [pickerOpen, setPickerOpen] = useState(false);
   // With a character theme the picture is the theme's, so changing it means changing the theme.
   const skinned = useSkin() !== null;
-  // Signature look (a pack with a signature); older packs keep the standard layout.
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const [opened, setOpened] = useState('');
+  const ro = signed && getCurrentLocale() === 'ro';
+  const groups = signed ? SECTIONS.filter(s => !s.danger).map(s => {
+    const rows = [...s.rows];
+    if (s.id === 'cont') return { ...s, rows: rows.filter(r => !r.unseenBadge) };
+    if (s.id === 'aplicatie') rows.push(...SECTIONS.flatMap(x => x.rows.filter(r => r.unseenBadge)));
+    if (s.id === 'ajutor') rows.push(...SECTIONS.flatMap(x => x.rows.filter(r => r.danger)));
+    return { ...s, rows };
+  }) : SECTIONS;
+  // Signature look (a pack with a signature); older packs keep the standard layout.
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
   const unseenAnnouncements = getUnseenCount();
 
@@ -264,17 +273,29 @@ export default function Cont() {
       )}
       </Entrance>
 
-      {SECTIONS.map((section, sIdx) => (
+      {groups.map((section, sIdx) => (
         <Entrance key={section.id} delay={60 + sIdx * 55}>
         <View testID={`cont-section-${section.id}`}>
           {signed ? null : <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>}
-          <Card style={signed ? { marginTop: 12 } : undefined}>
-            {signed ? (
-              <SectionLabel style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 2, ...(section.danger ? { color: colors.brickDark } : null) }}>
-                {t(section.titleKey)}
-              </SectionLabel>
-            ) : null}
-            {section.rows.map((row, idx) => {
+          <Card style={signed ? { marginTop: 8 } : undefined}>
+            {signed && (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: opened === section.id }}
+                testID={`focus-group-${section.id}`} onPress={() => setOpened(opened === section.id ? '' : section.id)}
+                style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.ink }}>
+                    {(ro ? ['Profil si abonament','Antrenament','Aplicatie','Date si confidentialitate','Ajutor si acces']
+                      : ['Profile & plan','Training','App','Data & privacy','Help & access'])[sIdx]}
+                    {section.id === 'aplicatie' && unseenAnnouncements > 0 ? '  (' + unseenAnnouncements + ')' : ''}
+                  </Text>
+                  <Text style={{ color: colors.ink2, fontSize: 12, marginTop: 3 }}>
+                    {section.rows.map(r => t(r.labelKey)).join('  ·  ')}
+                  </Text>
+                </View>
+                <ChevronRight color={sig.accent} size={19} style={{ transform: [{ rotate: opened === section.id ? '90deg' : '0deg' }] }} />
+              </Pressable>
+            )}
+            {(!signed || opened === section.id) && section.rows.map((row, idx) => {
               const Icon = row.Icon;
               const isLast = idx === section.rows.length - 1;
               const color = row.danger ? colors.brickDark : colors.ink;

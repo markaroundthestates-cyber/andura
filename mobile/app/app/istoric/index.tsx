@@ -22,7 +22,7 @@ import type { PulseGlowVariant } from '../../../components/pulse/PulseCard';
 import { Card } from '../../../components/cont/fields';
 import { DisplayTitle, SectionLabel, SignatureSegmented, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
-import { t } from '../../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
 // §F-istoric-08 — weekday + month labels via i18n. Guard NaN/Invalid → em-dash.
 function formatDate(ts: number): string {
@@ -58,6 +58,8 @@ export default function Istoric() {
   const count = tab === 'sessions' ? sorted.length : prHistory.length;
   const preview = 3;
   const skinned = useSignature().shape !== 'plain';
+  const [day, setDay] = useState<{ key: string; timestamps: number[] } | null>(null);
+  const filterDay = skinned && day && tab === 'sessions' ? day : null;
   const pickTab = (key: 'sessions' | 'records'): void => {
     if (key !== tab) setExpanded(false);
     setTab(key);
@@ -92,12 +94,18 @@ export default function Istoric() {
       </View>
 
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
-        <CalendarHeatmap />
+        <CalendarHeatmap selected={filterDay?.key} onDay={skinned ? value => {
+          setDay(value);
+          setTab('sessions');
+          setExpanded(false);
+        } : undefined} />
       </Animated.View>
 
+      {!skinned && (<>
       <Animated.View entering={FadeInUp.duration(460).delay(380)}>
         <RatingsStrip90Day />
       </Animated.View>
+      </>)}
 
       {skinned ? (
         <SignatureSegmented
@@ -185,6 +193,11 @@ export default function Istoric() {
         </Animated.View>
       )}
 
+      {filterDay && (
+        <Pressable onPress={() => setDay(null)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: colors.ink }}>{filterDay.key}   ·   {getCurrentLocale() === 'ro' ? 'Toate sesiunile' : 'All sessions'}  ×</Text>
+        </Pressable>
+      )}
       {tab === 'sessions' && (sorted.length === 0 ? (
         <Animated.View entering={FadeInUp.duration(460).delay(600)} testID="istoric-empty" style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
           <View
@@ -210,13 +223,13 @@ export default function Istoric() {
       ) : (
         <View testID="istoric-sessions">
           <VirtualSessionList
-            sorted={expanded ? sorted : sorted.slice(0, preview)}
+            sorted={filterDay ? sorted.filter(s => filterDay.timestamps.includes(s.ts)) : expanded ? sorted : sorted.slice(0, preview)}
             formatDate={formatDate}
             onSelect={(ts) => router.push(`/app/istoric/${ts}` as never)}
           />
         </View>
       ))}
-      {count > preview && (
+      {!filterDay && count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
           style={{ padding: 14, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ fontFamily: 'Manrope-SemiBold', color: colors.brickDark }}>
@@ -251,6 +264,14 @@ function HistStat({
 }) {
   const { colors } = useTheme();
   const display = useCountUp(value);
+  if (useSignature().shape !== 'plain') {
+    return (
+      <View style={{ flex: 1, paddingVertical: 8 }}>
+        <Text testID={testId} style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 22 }}>{display}</Text>
+        <Text style={{ color: colors.ink2, fontSize: 12 }}>{label}</Text>
+      </View>
+    );
+  }
   return (
     <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
       <Card

@@ -92,7 +92,10 @@ function glowDot(color: string, hollow = false) {
   } as const;
 }
 
-export function CalendarHeatmap() {
+export function CalendarHeatmap({ onDay, selected }: {
+  onDay?: (day: { key: string; timestamps: number[] } | null) => void;
+  selected?: string;
+} = {}) {
   const { colors } = useTheme();
   const today = new Date();
   const [calY, setCalY] = useState(today.getFullYear());
@@ -102,6 +105,7 @@ export function CalendarHeatmap() {
   const todayKey = localKey(today.getTime());
 
   const navMonth = (delta: -1 | 1): void => {
+    onDay?.(null);
     let m = calM + delta;
     let y = calY;
     if (m < 0) { m = 11; y--; }
@@ -261,7 +265,14 @@ export function CalendarHeatmap() {
               const aerobicWord = hasAerobic ? `, ${t('calendar.heatmap.cell.aerobic')}` : '';
               const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${ratingWord(cell.rating, hasSession)}${aerobicWord}${labelSuffix}`;
               return (
-                <View
+                <Pressable
+                  disabled={!onDay || !hasSession}
+                  accessibilityRole={onDay && hasSession ? 'button' : undefined}
+                  onPress={() => {
+                    if (cell.key) onDay?.(selected === cell.key ? null : {
+                      key: cell.key, timestamps: (sessionsByDate.get(cell.key) ?? []).map(s => s.ts),
+                    });
+                  }}
                   key={`day-${cell.day}`}
                   testID={`cal-cell-${cell.day}`}
                   accessibilityLabel={ariaLabel}
@@ -272,7 +283,7 @@ export function CalendarHeatmap() {
                     borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: isFuture ? 'transparent' : colors.surface.tile,
+                    backgroundColor: selected === cell.key ? withAlpha(colors.brick, 0.35) : isFuture ? 'transparent' : colors.surface.tile,
                     borderWidth: isToday ? 2 : 0,
                     borderColor: isToday ? colors.brick : 'transparent',
                   }}
@@ -318,7 +329,7 @@ export function CalendarHeatmap() {
                       }}
                     />
                   ) : null}
-                </View>
+                </Pressable>
               );
             })}
           </View>

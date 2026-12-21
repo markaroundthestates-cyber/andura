@@ -38,7 +38,7 @@ import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
 import { proactiveContext } from '../../../../src/react/lib/proactiveContext';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
-import { t } from '../../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
 // Zone heading — quiet mono eyebrow over each section (11px uppercase ink3); with a
 // Signature skin, the spaced accent section label.
@@ -96,14 +96,26 @@ export default function Progres(): React.JSX.Element {
   // re-scroll on each settle would yank the user back while they scroll away.
   const scrolledToZone = useRef(false);
   useEffect(() => {
-    if (zone !== 'azi') { scrolledToZone.current = false; return; }
+    if (signed || zone !== 'azi') { scrolledToZone.current = false; return; }
     if (aziY === null || scrolledToZone.current) return;
     scrolledToZone.current = true;
     scrollRef.current?.scrollTo({ y: Math.max(0, aziY - 12), animated: true });
-  }, [zone, aziY]);
+  }, [zone, aziY, signed]);
 
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const showRecoveryZone = trainingType !== 'aerobic' && recoveryGroups.length > 0;
+  const ro = signed && getCurrentLocale() === 'ro';
+  const [section, setSection] = useState(zone === 'azi' ? 'nutrition' : 'recovery');
+  useEffect(() => {
+    if (signed && zone === 'azi') setSection('nutrition');
+  }, [signed, zone]);
+  const active = !showRecoveryZone && section === 'recovery' ? 'body' : section;
+  const tabs = [
+    ...(showRecoveryZone ? [{ key: 'recovery', label: ro ? 'Refacere' : 'Recovery' }] : []),
+    { key: 'body', label: ro ? 'Corp' : 'Body' },
+    { key: 'strength', label: ro ? 'Forta' : 'Strength' },
+    { key: 'nutrition', label: ro ? 'Nutritie' : 'Nutrition' },
+  ];
 
   const sparkData = useMemo(
     () => sortedWeightLog.map((w) => ({ day: w.date, kg: w.kg })),
@@ -139,6 +151,7 @@ export default function Progres(): React.JSX.Element {
         {t('tabs.progres.title')}
       </Animated.Text>
       )}
+      {!signed && (<>
       <Animated.Text
         entering={FadeInUp.duration(420).delay(60)}
         className="font-body"
@@ -146,41 +159,72 @@ export default function Progres(): React.JSX.Element {
       >
         {t('tabs.progres.subtitle')}
       </Animated.Text>
+      </>)}
       </SkinStrip>
+      {signed && (
+        <View style={{ flexDirection: 'row', marginBottom: 14 }}>
+          {tabs.map(({ key, label }) => (
+            <PressScale key={key} testID={`focus-${key}`} accessibilityRole="tab"
+              accessibilityState={{ selected: active === key }} onPress={() => setSection(key)}
+              style={{ flex: 1, minHeight: 48, justifyContent: 'center', alignItems: 'center',
+                borderBottomWidth: 2, borderBottomColor: active === key ? sig.accent : 'transparent' }}>
+              <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 13, color: active === key ? sig.accent : colors.ink2 }}>{label}</Text>
+            </PressScale>
+          ))}
+        </View>
+      )}
 
       {/* ── ZONE 1: RECUPERARE — anatomical muscle recovery body map (PWA top). */}
-      {showRecoveryZone && (
+      {showRecoveryZone && (!signed || active === 'recovery') && (
         <Animated.View entering={FadeInUp.duration(440).delay(100)} testID="progres-zone-recovery">
+      {!signed && (<>
           <ZoneHeading testID="progres-zone-recovery-heading">{t('progres.zone.recuperare')}</ZoneHeading>
+      </>)}
           <MuscleBodyMap />
         </Animated.View>
       )}
 
       {/* ── ZONE 2: OBIECTIV — Goal selector first, then Target Weight (PWA). ── */}
+      {(!signed || active === 'body') && (<>
       <Animated.View entering={FadeInUp.duration(440).delay(180)} testID="progres-zone-obiectiv">
+      {!signed && (<>
         <ZoneHeading testID="progres-zone-obiectiv-heading">{t('progres.zone.obiectiv')}</ZoneHeading>
+      </>)}
         {/* #15 dp_auto_pivot_v1 — near-ceiling goal-pivot suggestion (null when none). */}
         <GoalPivotBanner />
         <ObiectivGoalCard />
         <ObiectivCard />
       </Animated.View>
+      </>)}
 
       {/* ── ZONE 3: COMPOZITIE — BodyFat + Projection + GoalForecast (no legacy HeatMapWeekly). */}
+      {(!signed || active === 'body' || active === 'strength') && (<>
       <Animated.View entering={FadeInUp.duration(440).delay(260)} testID="progres-zone-compozitie">
+      {!signed && (<>
         <ZoneHeading testID="progres-zone-compozitie-heading">{t('progres.zone.compozitie')}</ZoneHeading>
+      </>)}
+      {(!signed || active === 'body') && (<>
         <BodyFatStrip />
         <ProjectionStrip />
-        <GoalForecastBlock />
+      </>)}
+        <GoalForecastBlock section={signed ? (active === 'body' ? 'body' : 'strength') : undefined} />
+      {(!signed || active === 'strength') && (<>
+
         <LiftTrendCard />
+      </>)}
       </Animated.View>
+      </>)}
 
       {/* ── ZONE 4: AZI — merged "Target Today" hero. ─────────────────────── */}
+      {(!signed || active === 'nutrition') && (<>
       <Animated.View
         entering={FadeInUp.duration(440).delay(340)}
         testID="progres-zone-azi"
         onLayout={(e) => setAziY(e.nativeEvent.layout.y)}
       >
+      {!signed && (<>
         <ZoneHeading testID="progres-zone-azi-heading">{t('progres.zone.azi')}</ZoneHeading>
+      </>)}
         <TDEEStrip />
         {isMetabolicScreenOn() && (signed ? (
           <SignatureButton
@@ -205,11 +249,14 @@ export default function Progres(): React.JSX.Element {
           </PressScale>
         ))}
       </Animated.View>
+      </>)}
 
       {/* ── ZONE 5: TENDINTA — weight trend Sparkline (>=2 points). ───────── */}
-      {sparkData.length >= 2 && (
+      {(!signed || active === 'body') && sparkData.length >= 2 && (
         <Animated.View entering={FadeIn.duration(480).delay(400)} testID="progres-zone-tendinta">
+      {!signed && (<>
           <ZoneHeading testID="progres-zone-tendinta-heading">{t('progres.zone.tendinta')}</ZoneHeading>
+      </>)}
           <ProgresCard
             glow="aqua"
             testID="progres-trend-sparkline"
@@ -232,7 +279,9 @@ export default function Progres(): React.JSX.Element {
 
       {/* ── ZONE 6: ACTIUNI — alerts + log/measure CTAs. ──────────────────── */}
       <Animated.View entering={FadeInUp.duration(440).delay(460)} testID="progres-zone-actiuni">
+      {!signed && (<>
         <ZoneHeading testID="progres-zone-actiuni-heading">{t('progres.zone.actiuni')}</ZoneHeading>
+      </>)}
         {alerts.length > 0 && (
           <Text
             testID="alerte-azi-label"
@@ -243,6 +292,7 @@ export default function Progres(): React.JSX.Element {
           </Text>
         )}
         <AlertsBanner alerts={alerts} />
+      {(!signed || active === 'body' || active === 'recovery') && (<>
         {signed ? (
           <SignatureButton
             testID="cta-log-weight"
@@ -259,7 +309,8 @@ export default function Progres(): React.JSX.Element {
           <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 16, color: colors.paper }}>{t('progres.logWeightToday')}</Text>
         </PressScale>
         )}
-        {lastWeight && (signed ? (
+      </>)}
+        {lastWeight && (!signed || active === 'body') && (signed ? (
           <SignatureButton
             testID="cta-weight-timeline"
             variant="secondary"

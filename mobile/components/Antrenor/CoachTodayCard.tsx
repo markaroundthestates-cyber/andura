@@ -37,7 +37,7 @@ import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
 import { useTutorialAnchor } from '../Tutorial/anchors';
-import { t } from '../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../src/i18n/index.js';
 
 interface Props {
   onStart: () => void;
@@ -200,6 +200,8 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     [sessionsHistory],
   );
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
+  const completed = signature && todaySession;
+  const ro = signature && getCurrentLocale() === 'ro';
   const [traceOpen, setTraceOpen] = useState(false);
   const trace = Array.isArray(workout?.decisionTrace) ? workout.decisionTrace : [];
   const [revealOptions, setRevealOptions] = useState(false);
@@ -250,12 +252,25 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
       inner={{ padding: 18 }}
       accessibilityLabel={t('coachToday.ariaLabel')}
     >
+      {completed && (
+        <View>
+          <CoachKicker color={colors.olive}>{ro ? 'Antrenament finalizat' : 'Workout complete'}</CoachKicker>
+          <Text style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 19, marginVertical: 10 }}>
+            {completed.title}
+          </Text>
+          <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 14 }}>{completed.meta}</Text>
+          <SignatureButton testID="focus-summary" label={ro ? 'Vezi rezumatul' : 'View summary'}
+            onPress={() => router.push(`/app/istoric/${completed.ts}` as never)} />
+        </View>
+      )}
+      {!completed && (<>
       <CoachKicker color={colors.olive}>{t('coachToday.kicker')}</CoachKicker>
       {!(signature && titleInHero) && (
         <Text testID="coach-today-title" className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
           {title}
         </Text>
       )}
+      {!signature && (<>
       <Text
         testID="coach-today-quote"
         className="font-serif"
@@ -271,6 +286,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
       >
         {`“${coachQuote}”`}
       </Text>
+      </>)}
       {laggingSignal && (
         <Text
           testID="coach-today-lagging"
@@ -314,6 +330,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
         </View>
       )}
+      </>)}
       {trace.length > 0 && (
         <View testID="coach-today-trace" style={{ marginTop: 14 }}>
           <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}
@@ -359,7 +376,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           >
             <CheckCircle2 size={18} color={colors.olive} />
             <Text style={{ fontSize: 16, fontFamily: 'Manrope-SemiBold', color: colors.olive, lineHeight: 24 }}>
-              {t('coachToday.sessionLogged')}
+              {signature ? (ro ? 'Optiuni sesiune' : 'Session options') : t('coachToday.sessionLogged')}
             </Text>
           </PressScale>
           {revealOptions && (
