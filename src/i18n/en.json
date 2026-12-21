@@ -2980,7 +2980,8 @@
       "deadlift": "Deadlifts",
       "lunge": "Lunges",
       "hipThrust": "Hip thrusts",
-      "overheadPress": "Overhead press"
+      "overheadPress": "Overhead press",
+      "lumbar": "Lower back"
     },
     "equipment": {
       "barbell": "Barbell",
