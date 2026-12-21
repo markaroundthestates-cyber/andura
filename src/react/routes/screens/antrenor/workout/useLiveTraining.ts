@@ -10,6 +10,7 @@ import { partnerUid } from '../../../../lib/partner';
 import { BUSY_SYNC_MS, predecessor, readLive, writeBeat, type Beat, type OrderMark } from '../../../../lib/liveSession';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { toast } from '../../../../lib/toast';
+import { sameLiveName } from '../../../../lib/liveOrder';
 import { t } from '../../../../../i18n/index.js';
 
 export const LIVE_POLL_MS = 3000;
@@ -84,7 +85,7 @@ export function useLiveTraining(
       if (pred && pb) {
         const key = `${pb.engineName}|${pb.setIdx}`;
         const prev = lastPred.current;
-        if (prev && prev.uid === pred && prev.key !== key && pb.engineName === engineName && pb.setIdx > 0) {
+        if (prev && prev.uid === pred && prev.key !== key && (isEnabled('live_order_sync_v1') ? sameLiveName(pb.engineName, engineName) : pb.engineName === engineName) && pb.setIdx > 0) {
           cueUntil.current = Date.now() + CUE_MS;
           try { navigator.vibrate?.(200); } catch { /* not supported */ }
           // Also over the rest card, wherever the screen is scrolled.

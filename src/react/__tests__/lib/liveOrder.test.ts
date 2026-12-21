@@ -3,7 +3,7 @@
 // order change must find the same exercise on MY list — by host slot or canonical name,
 // not by exact engineName — and only on what I have not started.
 import { describe, it, expect } from 'vitest';
-import { partnerDeferMove, partnerNowMove, sameLiveExercise, moveSlot, type OrderCtx } from '../../lib/liveOrder';
+import { partnerDeferMove, partnerNowMove, sameLiveExercise, sameLiveName, moveSlot, type OrderCtx } from '../../lib/liveOrder';
 import type { PlannedExercise } from '../../lib/engineWrappers';
 
 const ex = (engineName: string, extra: Partial<PlannedExercise> = {}): PlannedExercise =>
@@ -58,5 +58,16 @@ describe('live order — a friend pulled a lift forward ("Fa-l acum")', () => {
     expect(partnerNowMove({ engineName: 'Hammer Curl', at: 1 }, ctx({ history: { 0: [{}] } }), 1)).toBeNull();
     expect(partnerNowMove({ engineName: 'Incline DB Curl', at: 1 }, ctx({ history: { 2: [{}] } }), 0)).toBeNull();
     expect(partnerNowMove({ engineName: 'Leg Press', at: 1 }, ctx(), 0)).toBeNull();
+  });
+});
+
+describe('sameLiveName — "Treci si tu" / "Randul tau" across the two phones', () => {
+  it('the friend\'s Hammer Curl is my DB Hammer Curl Standing', () => {
+    expect(sameLiveName('Hammer Curl', 'DB Hammer Curl Standing')).toBe(true);
+    expect(sameLiveName('DB Hammer Curl Standing', 'Hammer Curl')).toBe(true);
+  });
+  it('different lifts stay different', () => {
+    expect(sameLiveName('Hammer Curl', 'Incline DB Curl')).toBe(false);
+    expect(sameLiveName(undefined, 'Hammer Curl')).toBe(false);
   });
 });

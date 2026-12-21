@@ -102,7 +102,7 @@ import { whyForExercise, whyLoadFor } from '../../../../src/react/lib/whyReason'
 import { useWorkoutSwap } from '../../../../src/react/routes/screens/antrenor/workout/useWorkoutSwap';
 import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
 import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../../src/react/lib/liveSession';
-import { followPartnerOrder, markNamesFor, ownMark } from '../../../../src/react/lib/liveOrder';
+import { followPartnerOrder, markNamesFor, ownMark, sameLiveExercise } from '../../../../src/react/lib/liveOrder';
 import { toast } from '../../../../src/react/lib/toast';
 import { debugLog } from '../../../../src/react/lib/debugLog';
 import { withAlpha } from '../../../lib/tokens';
@@ -1193,7 +1193,7 @@ function WorkoutScreen(): React.JSX.Element {
         : exercises.findIndex(
             (e, i) =>
               i > safeExIdx &&
-              (e.engineName ?? e.name) === engineName &&
+              (isEnabled('live_order_sync_v1') ? sameLiveExercise([engineName], e) : (e.engineName ?? e.name) === engineName) &&
               !droppedExercises[i] &&
               (history[i]?.length ?? 0) < e.sets,
           ),
