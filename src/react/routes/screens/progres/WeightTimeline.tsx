@@ -109,7 +109,7 @@ export function WeightTimeline(): JSX.Element {
   const earliest = sortedDesc[sortedDesc.length - 1];
   const delta =
     latest !== undefined && earliest !== undefined && latest !== earliest
-      ? latest.kg - earliest.kg
+      ? Math.round((latest.kg - earliest.kg) * 10) / 10 + 0 // rounded first: no "+0.0" / "-0.0" (audit 12-21)
       : null;
 
   const chartW = 320;
