@@ -1066,6 +1066,12 @@ export const FLAGS = Object.freeze({
   //   jumped past them. Sets of a deload session are marked (dl) and left out of DP's reads
   //   unless hard or heavier than shown. dp/deloadRows.js. Pinned OFF in fp + sims.
   dp_deload_rows_apart_v1: { rollout: 1, default: true },
+  // dp_rotation_day_floor_v1 (2026-12-22, probe sim12w) — the time trim held every set of a
+  //   group whose day dose is under its WEEKLY MEV. On a rotated full-body week that is every
+  //   group, every day, so nothing could be trimmed: Lat Pulldown 6 sets (back 14 a week, MEV 10)
+  //   on an 81 min day. A rotated group is held at what it needs that day (MEV / its days).
+  //   mevSafeTrim.ts. Pinned OFF in fp + sims.
+  dp_rotation_day_floor_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

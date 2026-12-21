@@ -5206,7 +5206,7 @@ export function buildSession(cluster, ctx) {
     }
   }
 
-  return rotationPlan ? { type: cluster, exercises, rotationGroups: rotationOrder } : { type: cluster, exercises };
+  return rotationPlan ? { type: cluster, exercises, rotationGroups: rotationOrder, rotationFloors: rotationPlan.perAppearance } : { type: cluster, exercises };
 }
 
 /**

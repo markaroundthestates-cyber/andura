@@ -9,6 +9,10 @@
 // first: one set off the last such exercise above its floor, else drop it). Groups at/
 // below MEV keep their planned sets, so the day is bounded by the sum of their MEV doses.
 // Nothing is added. Pure.
+// dp_rotation_day_floor_v1 (probe sim12w 2026-12-22): on a rotated full-body week a group is
+// trained 2-3 times, so its day dose is always under the weekly MEV and every set was held:
+// Lat Pulldown stayed at 6 sets (14 a week, MEV 10) and the day ran 81 min. Those groups are
+// held only down to what they need today (MEV / their days).
 
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
@@ -40,6 +44,7 @@ function mevOf(ro: string): number {
  * @param duration - session minutes of a list (standard estimate, warm-up included)
  * @param setFloor - the trim's set floor for a row at an index
  * @param loneDayGroups - RO groups trained once a week (plan.__loneDayGroups)
+ * @param dayFloors - RO group -> sets it needs today on a rotated week (plan.__dayFloors)
  * @returns `fatigueTrimmed` when no group at/below MEV lost sets there; else the MEV-safe day
  */
 export function mevSafeTrim<T extends SetsRow>(
@@ -51,22 +56,27 @@ export function mevSafeTrim<T extends SetsRow>(
   personaCapMin: number,
   pace: number,
   loneDayGroups: ReadonlyArray<string> | undefined,
+  dayFloors?: Readonly<Record<string, number>>,
 ): T[] {
   if (!(fatigueCapMin < personaCapMin) || !loneDayGroups?.length) return fatigueTrimmed;
   const before = setsByGroup(untrimmed);
   const after = setsByGroup(fatigueTrimmed);
   const held = new Set(Object.keys(before).filter((g) => loneDayGroups.includes(g) && mevOf(g) > 0 && before[g]! <= mevOf(g)));
-  if (![...held].some((g) => (after[g] ?? 0) < before[g]!)) return fatigueTrimmed;
+  if (![...held].some((g) => (after[g] ?? 0) < Math.min(before[g]!, dayFloors?.[g] ?? Infinity))) return fatigueTrimmed;
   const ownPace = Number.isFinite(pace) && pace > 0 ? pace : 1;
   const cap = Math.max(fatigueCapMin, personaCapMin / ownPace);
-  const isHeld = (e: T): boolean => held.has(groupOf(e) ?? '');
   let out = untrimmed.map((e) => ({ ...e }));
+  /** Would losing `lose` sets of this row take a held group under what it needs? */
+  const isHeld = (e: T, lose: number): boolean => {
+    const g = groupOf(e) ?? '';
+    return held.has(g) && !((setsByGroup(out)[g] ?? 0) - lose >= (dayFloors?.[g] ?? Infinity));
+  };
   while (duration(out) > cap) {
     let i = out.length - 1;
-    while (i >= 0 && (isHeld(out[i]!) || out[i]!.sets <= setFloor(out[i]!, i))) i--;
+    while (i >= 0 && (isHeld(out[i]!, 1) || out[i]!.sets <= setFloor(out[i]!, i))) i--;
     if (i >= 0) { out[i] = { ...out[i]!, sets: out[i]!.sets - 1 }; continue; }
     let d = out.length - 1;
-    while (d >= MIN_EXERCISES && isHeld(out[d]!)) d--;
+    while (d >= MIN_EXERCISES && isHeld(out[d]!, Number(out[d]!.sets) || 0)) d--;
     if (d < MIN_EXERCISES) break;
     out = out.filter((_, j) => j !== d);
   }

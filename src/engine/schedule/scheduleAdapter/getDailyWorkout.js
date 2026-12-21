@@ -1897,5 +1897,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
         ...(session?.rotationGroups ?? []),
       ] }
       : {}),
+    // dp_rotation_day_floor_v1 — the sets a rotated group needs TODAY (MEV / its days).
+    ...(session?.rotationFloors && isEnabled('dp_rotation_day_floor_v1') ? { __dayFloors: session.rotationFloors } : {}),
   };
 }
