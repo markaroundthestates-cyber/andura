@@ -60,6 +60,7 @@
       "@react-native-google-signin/google-signin",
       "expo-background-fetch",
       "./plugins/withHealthConnectAndroid",
+      "./plugins/withReleaseSize",
       "react-native-health-connect"
     ],
     "extra": {
