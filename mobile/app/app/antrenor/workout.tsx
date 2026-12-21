@@ -48,6 +48,7 @@ import {
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
+import { readSetEdit } from '../../../../src/react/lib/setEdit';
 import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
@@ -184,6 +185,7 @@ function WorkoutScreen(): React.JSX.Element {
   const [editingSet, setEditingSet] = useState<number | null>(null);
   const [editSetKg, setEditSetKg] = useState<string>('');
   const [editSetReps, setEditSetReps] = useState<string>('');
+  const [editSetError, setEditSetError] = useState<string | null>(null);
   const [dockH, setDockH] = useState<number>(270);
   const [headerMenuOpen, setHeaderMenuOpen] = useState<boolean>(false);
 
@@ -1256,14 +1258,19 @@ function WorkoutScreen(): React.JSX.Element {
     setEditingSet(idx);
     setEditSetKg(String(entry.kg));
     setEditSetReps(String(entry.reps));
+    setEditSetError(null);
   }
 
   function saveEditLoggedSet(): void {
     if (editingSet === null) return;
-    const nextKg = Number(editSetKg.replace(',', '.'));
-    const nextReps = Math.round(Number(editSetReps));
-    if (Number.isFinite(nextKg) && nextKg >= 0 && Number.isFinite(nextReps) && nextReps >= 1) {
-      editSessionSet(safeExIdx, editingSet, { kg: nextKg, reps: nextReps });
+    const entry = history[safeExIdx]?.[editingSet];
+    if (entry) {
+      const edit = readSetEdit(editSetKg, editSetReps, { exercise: currentEngineKey, loggedKg: entry.kg });
+      if (edit.error !== undefined) {
+        setEditSetError(edit.error);
+        return;
+      }
+      editSessionSet(safeExIdx, editingSet, edit);
     }
     setEditingSet(null);
   }
@@ -1750,7 +1757,7 @@ function WorkoutScreen(): React.JSX.Element {
                 <TextInput
                   testID="edit-logged-set-kg"
                   value={editSetKg}
-                  onChangeText={setEditSetKg}
+                  onChangeText={(v) => { setEditSetKg(v); setEditSetError(null); }}
                   keyboardType="decimal-pad"
                   accessibilityLabel={t('workout.editSet.kgAria')}
                   style={{
@@ -1770,7 +1777,7 @@ function WorkoutScreen(): React.JSX.Element {
                 <TextInput
                   testID="edit-logged-set-reps"
                   value={editSetReps}
-                  onChangeText={setEditSetReps}
+                  onChangeText={(v) => { setEditSetReps(v); setEditSetError(null); }}
                   keyboardType="number-pad"
                   accessibilityLabel={t('workout.editSet.repsAria')}
                   style={{
@@ -1807,6 +1814,11 @@ function WorkoutScreen(): React.JSX.Element {
                 >
                   <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
                 </PressScale>
+                {editSetError !== null && (
+                  <Text testID="edit-logged-set-error" accessibilityRole="alert" style={{ width: '100%', fontSize: 12, color: colors.brickDark }}>
+                    {editSetError}
+                  </Text>
+                )}
               </WorkoutCard>
             )}
 

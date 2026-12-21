@@ -26,6 +26,7 @@ import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
+import { readSetEdit } from '../../../../src/react/lib/setEdit';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
@@ -92,6 +93,7 @@ export default function IstoricDetail() {
   const [editKg, setEditKg] = useState<string>('');
   const [editReps, setEditReps] = useState<string>('');
   const [editRating, setEditRating] = useState<string>('');
+  const [editError, setEditError] = useState<string | null>(null);
 
   const paramNum = sessionId !== undefined ? Number(sessionId) : -1;
   // Support both timestamp deep-links (/app/istoric/1797336000000, PWA 1:1) and
@@ -106,16 +108,21 @@ export default function IstoricDetail() {
     setEditKg(String(kg));
     setEditReps(String(reps));
     setEditRating(rating);
+    setEditError(null);
   }
 
   function saveEdit(sessionTs: number): void {
     if (!editing) return;
-    const kg = Number(editKg.replace(',', '.'));
-    const reps = Number(editReps);
-    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
-    if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
-      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps, ...(rating ? { rating } : {}) });
+    const ex = session?.exercises?.find((e) => e.exerciseId === editing.exerciseId);
+    const logged = ex?.sets[editing.setIdx];
+    if (!ex || !logged) return;
+    const edit = readSetEdit(editKg, editReps, { exercise: ex.engineName ?? ex.exerciseName, loggedKg: logged.kg });
+    if (edit.error !== undefined) {
+      setEditError(edit.error);
+      return;
     }
+    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
+    editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { ...edit, ...(rating ? { rating } : {}) });
     setEditing(null);
   }
 
@@ -297,7 +304,7 @@ export default function IstoricDetail() {
                           accessibilityLabel={t('istoric.detail.edit.kgAria')}
                           keyboardType="decimal-pad"
                           value={editKg}
-                          onChangeText={(v) => setEditKg(sanitizeNum(v.replace(',', '.'), true))}
+                          onChangeText={(v) => { setEditKg(sanitizeNum(v.replace(',', '.'), true)); setEditError(null); }}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <TextInput
@@ -305,7 +312,7 @@ export default function IstoricDetail() {
                           accessibilityLabel={t('istoric.detail.edit.repsAria')}
                           keyboardType="number-pad"
                           value={editReps}
-                          onChangeText={(v) => setEditReps(sanitizeNum(v, false))}
+                          onChangeText={(v) => { setEditReps(sanitizeNum(v, false)); setEditError(null); }}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <Pressable
@@ -329,6 +336,11 @@ export default function IstoricDetail() {
                           <X size={14} color={colors.ink3} />
                         </Pressable>
                       </View>
+                      {editError !== null && (
+                        <Text testID="detail-set-edit-error" accessibilityRole="alert" style={{ fontSize: 12, color: colors.brickDark }}>
+                          {editError}
+                        </Text>
+                      )}
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         {(['usor', 'potrivit', 'greu'] as const).map((rKey) => {
                           const active = editRating === rKey;

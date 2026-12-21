@@ -1549,6 +1549,7 @@
     "kgLabelRequired": "kg *",
     "repsLabelRequired": "Reps *",
     "kgError": "Kg between 1 and 500.",
+    "kgErrorBodyweight": "Kg between 0 and 500.",
     "repsError": "Reps between 1 and 100.",
     "confirmSetCta": "Confirm set",
     "youDidLabel": "You did",

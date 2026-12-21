@@ -221,6 +221,27 @@ describe('IstoricDetail (RN)', () => {
     expect(screen.getByTestId('detail-sets')).toBeTruthy();
   });
 
+  it('fixing a set: 0 kg on a loaded lift or empty reps says why, stays open and saves nothing', () => {
+    act(() => {
+      useWorkoutStore.setState({ sessionsHistory: [seededSession(Date.now() - DAY)] });
+    });
+    mockSearchParams = { sessionId: '0' };
+    render(<IstoricDetail />);
+    const set0 = () => useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0];
+    fireEvent.press(screen.getByTestId('detail-set-fix-bench-0'));
+    fireEvent.changeText(screen.getByTestId('detail-edit-kg-bench-0'), '0');
+    fireEvent.press(screen.getByTestId('detail-edit-save-bench-0'));
+    expect(screen.getByTestId('detail-set-edit-error')).toHaveTextContent(t('setLog.kgError'));
+    fireEvent.changeText(screen.getByTestId('detail-edit-kg-bench-0'), '75');
+    fireEvent.changeText(screen.getByTestId('detail-edit-reps-bench-0'), '');
+    fireEvent.press(screen.getByTestId('detail-edit-save-bench-0'));
+    expect(screen.getByTestId('detail-set-edit-error')).toHaveTextContent(t('setLog.repsError'));
+    expect(set0()).toMatchObject({ kg: 80, reps: 8 });
+    fireEvent.changeText(screen.getByTestId('detail-edit-reps-bench-0'), '9');
+    fireEvent.press(screen.getByTestId('detail-edit-save-bench-0'));
+    expect(set0()).toMatchObject({ kg: 75, reps: 9 });
+  });
+
   it('deletes the session via the two-tap confirm + returns to the tab', () => {
     const ts = Date.now() - DAY;
     act(() => {

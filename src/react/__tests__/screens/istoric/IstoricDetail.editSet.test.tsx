@@ -96,6 +96,25 @@ describe('IstoricDetail — edit a logged set', () => {
     expect(screen.getByTestId('detail-set-msp-0').textContent).toContain('Hard');
   });
 
+  it('0 kg on a loaded lift or empty reps: says why, stays open, saves nothing; the next try works', () => {
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
+    const type = (id: string, value: string) => fireEvent.change(screen.getByTestId(id), { target: { value } });
+    type('detail-set-edit-kg', '0');
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+    expect(screen.getByRole('alert').textContent).toBe('Kg between 1 and 500.');
+    type('detail-set-edit-kg', '55');
+    expect(screen.queryByRole('alert')).toBeNull();
+    type('detail-set-edit-reps', '');
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+    expect(screen.getByRole('alert').textContent).toBe('Reps between 1 and 100.');
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]).toMatchObject({ kg: 60, reps: 10 });
+    expect((DB.get('logs') as Array<{ w: number }>)[0]!.w).toBe(60);
+    type('detail-set-edit-reps', '9');
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]).toMatchObject({ kg: 55, reps: 9 });
+  });
+
   it('cancel leaves everything untouched', () => {
     renderDetail();
     fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
