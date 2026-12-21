@@ -32,6 +32,7 @@ import { installMetabolicLedger } from '../lib/metabolicLedger';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
 import { closeStaleSession } from '../lib/staleSession';
+import { setCrashRoute } from '../lib/crashLog';
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -42,6 +43,7 @@ export default function RootLayout() {
   useThemeColorSchemeSync();
   const { colors, isDark } = useTheme();
   const pathname = usePathname();
+  useEffect(() => { setCrashRoute(pathname); }, [pathname]);
 
   // Launch-time OTA auto-check (§D102) + idempotent Andura boot orchestration
   // (migrations, tier rotation, storeSync push subs, liveSync pull, session
