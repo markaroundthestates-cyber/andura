@@ -157,6 +157,17 @@ describe('Signature Coach hero', () => {
     expect(screen.getAllByTestId('resume-session-resume')).toHaveLength(1);
   });
 
+  it('a "Name (muscles)" title splits into the display word and the line under it', async () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85, {
+      plannedWorkout: { workoutTitle: 'Pull (back and biceps)', sessionType: 'PULL', exerciseCount: 5, estimatedDuration: 48, intensityMod: 'normal', exercises: [], volumeKg: 0, warmup: null },
+    }));
+    render(<Antrenor />);
+    const title = await screen.findByTestId('antrenor-day-title');
+    expect(title.props.children).toBe('Pull');
+    expect(screen.getByText('Back and biceps')).toBeTruthy();
+  });
+
   it('no provisional title while the plan loads', () => {
     setup(true);
     jest.spyOn(coachMod, 'getCoachToday').mockImplementation(() => new Promise(() => {}));

@@ -55,6 +55,10 @@ export function SignatureCoachHero({
 }: Props): React.JSX.Element {
   const s = useSignature();
   const gutter = SIGNATURE_METRICS.gutter;
+  // "Pull (back and biceps)" → a short display word + the muscles as the line under it (design: PULL / Back & biceps).
+  const split = title !== null ? /^(.+?)\s*\((.+)\)\s*$/.exec(title) : null;
+  const heroWord = split ? split[1] : title;
+  const heroSub = split ? split[2].charAt(0).toUpperCase() + split[2].slice(1) : subtitle;
   return (
     <View testID="antrenor-signature-hero" style={{ marginHorizontal: -gutter, paddingHorizontal: gutter, marginBottom: SIGNATURE_METRICS.sectionGap }}>
       {/* Left mask: keeps the text readable over the art. */}
@@ -100,16 +104,16 @@ export function SignatureCoachHero({
         >
           {dateLabel}
         </Text>
-        {title !== null && (
+        {heroWord !== null && (
           <DisplayTitle
             testID="antrenor-day-title"
-            size={title.length > HERO_TITLE_MAX ? 'name' : 'hero'}
+            size={heroWord.length > HERO_TITLE_MAX ? 'name' : 'hero'}
             style={{ marginTop: 6, ...shadow }}
           >
-            {title}
+            {heroWord}
           </DisplayTitle>
         )}
-        <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 14, color: s.text, marginTop: 4, ...shadow }}>{subtitle}</Text>
+        <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 14, color: s.text, marginTop: 4, ...shadow }}>{heroSub}</Text>
       </View>
 
       {priority}
