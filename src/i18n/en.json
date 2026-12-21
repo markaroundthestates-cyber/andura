@@ -281,10 +281,10 @@
     "daysSince": {
       "yesterday": "yesterday",
       "hoursFmt": "{n}h ago",
-      "daysFmt": "{n} days",
+      "daysFmt": "{n} days ago",
       "lastWeek": "last week"
     },
-    "recoveredQuote": "{group} has recovered since {when} — let's nail it.",
+    "recoveredQuote": "{group}: last trained {when}, rested today — let's nail it.",
     "fallbackQuote": "Today is your day. Show up — your future self will thank you.",
     "laggingSignal": "{group} undervolume {weeks} wks — focus on it today.",
     "weekMakeup": {

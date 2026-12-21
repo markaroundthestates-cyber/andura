@@ -16,7 +16,7 @@ import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../en
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
-import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
+import { refreshPRRecordsFromLogs, enrichExercisesWithPR } from '../lib/prRecordsWriteback';
 import { markTombstones } from '../../util/tombstones.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
@@ -34,6 +34,7 @@ import type {
   EnergyLight,
   LastSessionSummary,
   LogEntry,
+  SessionExerciseBreakdown,
 } from './workoutStore.types';
 
 // Non-localized paused-session title SENTINEL (NOT user copy). Persisted on the
@@ -625,4 +626,139 @@ export function applySetEditToLogs(
     return { ...rest, w: edit.kg, kg: edit.kg, reps: String(edit.reps), ...rpe } as LogEntry;
   });
   return touched ? out : null;
+}
+
+// dp_pr_flags_recompute_v1 (2026-12-21) — the engine key of one breakdown exercise, the
+// same derivation buildLogEntriesFromSummary writes logs[].ex with.
+export function logKeyOfExercise(ex: { engineName?: string; exerciseName: string }): string {
+  const rawKey = ex.engineName ?? ex.exerciseName;
+  return isEnabled('dp_library_chains_v1') ? resolveCanonical(rawKey) : rawKey;
+}
+
+type BreakdownSet = SessionExerciseBreakdown['sets'][number];
+
+/** Re-stamp the per-set isPR/prType of ONE lift, chronologically, from `fromTs` on, after
+ *  a set of it was corrected or a session of it deleted. Same rule as the finish path
+ *  (enrichExercisesWithPR over detectPR, calibration and baseline excluded): a session's
+ *  sets are judged against every earlier row of the lift — the other sessions in the
+ *  history plus the log rows older than them. Returns ONLY the sessions whose flags
+ *  changed (ts -> new summary), so an untouched session is never rewritten. */
+export function recomputeExercisePRFlags(
+  sessions: ReadonlyArray<LastSessionSummary>,
+  key: string,
+  fromTs: number,
+  logs: ReadonlyArray<LogEntry>,
+): Map<number, LastSessionSummary> {
+  const changed = new Map<number, LastSessionSummary>();
+  const withLift = sessions
+    .filter((sess) => (sess.exercises ?? []).some((e) => logKeyOfExercise(e) === key))
+    .sort((a, b) => a.ts - b.ts);
+  if (withLift.length === 0) return changed;
+  const setTs = (sess: LastSessionSummary, s: BreakdownSet): number => (Number.isFinite(s.timestamp) ? s.timestamp : sess.ts);
+  // Every row of the lift: the history's sets (current truth) + log rows no session holds.
+  const rows: Array<{ ex: string; w: number; reps: number; ts: number; session: number; calibration?: boolean; baseline?: boolean }> = [];
+  const own = new Set<number>();
+  for (const sess of withLift) {
+    for (const e of sess.exercises ?? []) {
+      if (logKeyOfExercise(e) !== key) continue;
+      for (const s of e.sets) {
+        const ts = setTs(sess, s);
+        own.add(ts);
+        rows.push({ ex: key, w: s.kg, reps: s.reps, ts, session: sess.ts, ...(s.calibration ? { calibration: true } : {}) });
+      }
+    }
+  }
+  for (const l of logs) {
+    if (!l || l.ex !== key || own.has(l.ts)) continue;
+    const b = l as LogEntry & { baseline?: boolean; calibration?: boolean };
+    rows.push({ ex: key, w: Number(l.w), reps: Number(l.reps), ts: l.ts, session: NaN,
+      ...(b.calibration ? { calibration: true } : {}), ...(b.baseline ? { baseline: true } : {}) });
+  }
+  for (const sess of withLift) {
+    if (sess.ts < fromTs) continue;
+    const exercises = sess.exercises ?? [];
+    const mine = exercises.map((e, i) => ({ e, i })).filter(({ e }) => logKeyOfExercise(e) === key);
+    let first = Infinity;
+    for (const { e } of mine) for (const s of e.sets) first = Math.min(first, setTs(sess, s));
+    const prior = rows.filter((r) => r.session !== sess.ts && r.ts < first);
+    const stripped = mine.map(({ e }) => ({
+      ...e,
+      engineName: key,
+      sets: e.sets.map((s) => {
+        const { isPR: _pr, prType: _pt, ...rest } = s;
+        return rest;
+      }),
+    }));
+    const judged = enrichExercisesWithPR(stripped, prior);
+    let differs = false;
+    const next = exercises.slice();
+    mine.forEach(({ e, i }, k) => {
+      const sets = judged[k]!.sets;
+      if (sets.some((s, j) => !!s.isPR !== !!e.sets[j]!.isPR || (s.prType ?? null) !== (e.sets[j]!.prType ?? null))) {
+        differs = true;
+        next[i] = { ...e, sets };
+      }
+    });
+    if (differs) changed.set(sess.ts, { ...sess, exercises: next });
+  }
+  return changed;
+}
+
+/** Carry the re-stamped flags onto the durable log rows of the changed sessions (the
+ *  proactive "record recent" reads logs[].isPR). A row that changes gets `editedAt`, like
+ *  a corrected set. Returns the new array, or null when no row changed. */
+export function applyPRFlagsToLogs(
+  logs: ReadonlyArray<LogEntry>,
+  changed: ReadonlyMap<number, LastSessionSummary>,
+  key: string,
+  editedAt: number,
+): LogEntry[] | null {
+  const flagAt = new Map<number, boolean>();
+  for (const sess of changed.values()) {
+    for (const e of sess.exercises ?? []) {
+      if (logKeyOfExercise(e) !== key) continue;
+      for (const s of e.sets) if (Number.isFinite(s.timestamp)) flagAt.set(s.timestamp, !!s.isPR);
+    }
+  }
+  let touched = false;
+  const out = logs.map((row) => {
+    const pr = flagAt.get(row.ts);
+    if (pr === undefined || row.ex !== key || pr === !!row.isPR) return row;
+    touched = true;
+    const { isPR: _pr, ...rest } = row;
+    return { ...rest, ...(pr ? { isPR: true } : {}), editedAt } as LogEntry;
+  });
+  return touched ? out : null;
+}
+
+/** dp_pr_flags_recompute_v1 — after an Istoric correction or a delete: re-stamp the PR
+ *  flags of the affected lifts in the history + the log rows. Returns the new history
+ *  (changed sessions carry `editedAt`, so the other devices take them), or null when no
+ *  flag moved. Soft-fail: a throw leaves the flags as they were. */
+export function restampPRFlags(
+  sessions: ReadonlyArray<LastSessionSummary>,
+  keys: ReadonlyArray<string>,
+  fromTs: number,
+  editedAt: number,
+): LastSessionSummary[] | null {
+  if (!isEnabled('dp_pr_flags_recompute_v1')) return null;
+  try {
+    let logs = DB.get<LogEntry[]>('logs') ?? [];
+    let next: LastSessionSummary[] | null = null;
+    let logsChanged = false;
+    for (const key of new Set(keys)) {
+      const changed = recomputeExercisePRFlags(next ?? sessions, key, fromTs, logs);
+      if (changed.size === 0) continue;
+      next = (next ?? sessions).map((sess) => {
+        const c = changed.get(sess.ts);
+        return c ? { ...c, editedAt } : sess;
+      });
+      const newLogs = applyPRFlagsToLogs(logs, changed, key, editedAt);
+      if (newLogs) { logs = newLogs; logsChanged = true; }
+    }
+    if (logsChanged) DB.set('logs', logs);
+    return next;
+  } catch {
+    return null;
+  }
 }
