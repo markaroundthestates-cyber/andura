@@ -9,6 +9,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useOnboardingStore } from './onboardingStore';
+import { isEnabled } from '../../util/featureFlags.js';
 
 export type DayKind = 'training' | 'rest';
 
@@ -68,7 +69,8 @@ export interface ScheduleActions {
   setEditMode: (mode: boolean) => void;
   toggleDay: (idx: number) => void;
   saveWeekly: () => void; // Phase 4 stub silent dispatch
-  resetWeekly: (newWeekStartISO?: string) => void;
+  /** `asEdit`: a reset the user asked for (frequency change) — stamped, so the other device adopts it. */
+  resetWeekly: (newWeekStartISO?: string, asEdit?: boolean) => void;
 }
 
 export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
@@ -168,14 +170,17 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
         }
         set({ editMode: false });
       },
-      resetWeekly: (newWeekStartISO) =>
+      resetWeekly: (newWeekStartISO, asEdit) =>
         // Reset saptamanal foloseste acelasi default derivat din frequency
         // (NU 4 hardcodat), deci frecventa aleasa persista de la o saptamana la alta.
+        // A frequency change is an edit with its own time (sync_schedule_reseed_edit_v1,
+        // 2026-12-21): at 0 the other device's older toggle this week beat it and pushed
+        // the old calendar back. The Monday rollover and the wipes stay 0, under any real edit.
         set({
           weekStartISO: newWeekStartISO ?? weekStartIso(),
           days: defaultWeekForFrequency(useOnboardingStore.getState().data.frequency),
           editMode: false,
-          editedAt: 0,
+          editedAt: asEdit && isEnabled('sync_schedule_reseed_edit_v1') ? Date.now() : 0,
         }),
     }),
     {
