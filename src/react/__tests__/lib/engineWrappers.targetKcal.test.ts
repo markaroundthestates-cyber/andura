@@ -66,7 +66,10 @@ function setUserStats(
 }
 
 function isoInDays(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toLocaleDateString('sv');
+  // Calendar days, not 24h blocks: across the DST change the latter lands a day late after 23:00.
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('sv');
 }
 
 describe('engineWrappers — coherent goal/phase ↔ kcal sizing', () => {
