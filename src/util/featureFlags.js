@@ -775,6 +775,13 @@ export const FLAGS = Object.freeze({
   // (swap, never an added exercise) and each group gets ceil(MEV / its days) sets, so no
   // group ends the week under MEV. No plan when the slot budget cannot fit them all.
   dp_fullbody_rotation_v1: { rollout: 1, default: true },
+  // dp_beginner_machines_first_v1 (2026-12-21, §D189 #3, probe firstweek1221) — a fresh
+  //   beginner got barbell Romanian Deadlift + Back Squat on day 1. For a beginner the leg
+  //   pools (quads / hams / glutes) now put the unlogged barbell lifts last, so the same
+  //   slot takes the machine (Pendulum / Hack / Leg Press / Leg Curl / Glute Drive). Swap
+  //   only, never an added exercise; a lift he already logged keeps its place; non-beginners
+  //   unchanged. getDailyWorkout → sessionBuilder.buildSession. Pinned OFF in fp + sims.
+  dp_beginner_machines_first_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).
