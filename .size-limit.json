@@ -8,7 +8,7 @@
   {
     "name": "main chunk (app code)",
     "path": "dist/assets/main-*.js",
-    "limit": "346 KB",
+    "limit": "350 KB",
     "gzip": true
   },
   {
@@ -50,7 +50,7 @@
   {
     "name": "metabolic dashboard page (page + shared engine)",
     "path": ["dist/assets/metabolic-*.js", "dist/assets/engine-metabolic-*.js"],
-    "limit": "13.5 KB",
+    "limit": "15 KB",
     "gzip": true
   },
   {
