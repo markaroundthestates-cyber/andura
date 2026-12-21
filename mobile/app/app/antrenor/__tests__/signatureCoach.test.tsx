@@ -139,6 +139,18 @@ describe('Signature Coach hero', () => {
     expect(screen.getByTestId('coach-today-duration')).toBeTruthy();
   });
 
+  it('names a generic logged workout from its sets even when the plan says Pull', async () => {
+    setup(true);
+    useWorkoutStore.setState({ sessionsHistory: [{
+      ts: Date.now(), title: 'Workout', exercises: [{ engineName: 'Flat Chest Press Machine', sets: [{}] }],
+    } as never] });
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    await screen.findByTestId('focus-summary');
+    expect(screen.getByText('Push')).toBeTruthy();
+    expect(screen.queryByText('Workout')).toBeNull();
+  });
+
   it('opens the logged session and keeps its options instead of recommending it again', async () => {
     setup(true);
     const ts = Date.now();

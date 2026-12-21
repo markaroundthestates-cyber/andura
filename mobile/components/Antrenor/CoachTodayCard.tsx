@@ -37,6 +37,7 @@ import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
 import { useTutorialAnchor } from '../Tutorial/anchors';
+import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
 import { getCurrentLocale, t } from '../../../src/i18n/index.js';
 
 interface Props {
@@ -201,6 +202,12 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
   );
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
   const completed = signature && todaySession;
+  const saved = completed ? completed.title?.trim() ?? '' : '';
+  const display = completed ? sessionDisplayTitle(completed) : '';
+  // Only strip the generic prefix added by History, never a custom title.
+  const dayName = display !== saved && display.includes(' - ')
+    ? display.slice(display.indexOf(' - ') + 3).replace(/\s*\([^()]+\)$/, '')
+    : display;
   const ro = signature && getCurrentLocale() === 'ro';
   const [traceOpen, setTraceOpen] = useState(false);
   const trace = Array.isArray(workout?.decisionTrace) ? workout.decisionTrace : [];
@@ -256,7 +263,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
         <View>
           <CoachKicker color={colors.olive}>{ro ? 'Antrenament finalizat' : 'Workout complete'}</CoachKicker>
           <Text style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 19, marginVertical: 10 }}>
-            {completed.title}
+            {dayName}
           </Text>
           <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 14 }}>{completed.meta}</Text>
           <SignatureButton testID="focus-summary" label={ro ? 'Vezi rezumatul' : 'View summary'}

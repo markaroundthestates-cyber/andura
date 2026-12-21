@@ -92,7 +92,8 @@ function glowDot(color: string, hollow = false) {
   } as const;
 }
 
-export function CalendarHeatmap({ onDay, selected }: {
+export function CalendarHeatmap({ onDay, selected, accent }: {
+  accent?: string;
   onDay?: (day: { key: string; timestamps: number[] } | null) => void;
   selected?: string;
 } = {}) {
@@ -290,9 +291,11 @@ export function CalendarHeatmap({ onDay, selected }: {
                     borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: selected === cell.key ? withAlpha(colors.brick, 0.35) : isFuture ? 'transparent' : colors.surface.tile,
-                    borderWidth: isToday ? 2 : 0,
-                    borderColor: isToday ? colors.brick : 'transparent',
+                    backgroundColor: accent && hasSession
+                      ? withAlpha(accent, selected === cell.key ? 0.38 : 0.20)
+                      : isFuture ? 'transparent' : colors.surface.tile,
+                    borderWidth: isToday || selected === cell.key ? 2 : 0,
+                    borderColor: accent && selected === cell.key ? colors.ink : isToday ? (accent ?? colors.brick) : 'transparent',
                   }}
                 >
                   <Text

@@ -136,7 +136,7 @@ export default function Progres(): React.JSX.Element {
       contentContainerStyle={{ padding: pad, paddingTop: 24, paddingBottom: 48 }}
     >
       {/* Pulse header — display wordmark + italic tagline (Signature: brand label + display title). */}
-      <SkinStrip kind="progress" bleed={pad} lead={24}>
+      <SkinStrip kind="progress" bleed={pad} lead={signed ? 36 : 24}>
       {signed ? (
         <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 4 }}>
           <SectionLabel header={false}>Andura</SectionLabel>
@@ -162,7 +162,7 @@ export default function Progres(): React.JSX.Element {
       </>)}
       </SkinStrip>
       {signed && (
-        <View style={{ flexDirection: 'row', marginBottom: 14 }}>
+        <View style={{ flexDirection: 'row', marginBottom: 6 }}>
           {tabs.map(({ key, label }) => (
             <PressScale key={key} testID={`focus-${key}`} accessibilityRole="tab"
               accessibilityState={{ selected: active === key }} onPress={() => setSection(key)}
