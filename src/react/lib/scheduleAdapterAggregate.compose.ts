@@ -12,6 +12,8 @@ import { getDailyWorkout } from '../../engine/schedule/scheduleAdapter.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
+import { buildRecTrace, watchRec } from '../../engine/recTrace';
+import type { RecLike } from '../../engine/recTrace';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { COMPOUND_EX } from '../../constants.js';
@@ -314,7 +316,9 @@ function toPlannedExercise(
   // male default. Always passed (the ceiling runs under dp_ceiling_v1, already ON);
   // absent/invalid → omitted → ceilingE1RM falls back to male = byte-identical legacy.
   const sexRaw = useOnboardingStore.getState().data.sex;
-  const rec = DP.getSmartRecommendation(
+  // dp_rec_trace_v1 (idea #6, default OFF) — same single call, with its inner stages noted.
+  const traceOn = isEnabled('dp_rec_trace_v1');
+  const recommendWith = (dp: typeof DP): DpRecommendation | null => dp.getSmartRecommendation(
     engineEx.name,
     readinessScore,
     null,
@@ -330,6 +334,8 @@ function toPlannedExercise(
       ...(sexRaw === 'm' || sexRaw === 'f' ? { sex: sexRaw } : {}),
     },
   ) as DpRecommendation | null;
+  const watched = traceOn ? watchRec(DP, recommendWith) : null;
+  const rec = watched ? watched.rec : recommendWith(DP);
   const hasHistory = DP.getLogs(engineEx.name, 1).length > 0;
   const targetReps =
     rec && typeof rec.repsTarget === 'number' ? rec.repsTarget : 10;
@@ -459,6 +465,16 @@ function toPlannedExercise(
     ? openerFrom(shapeLogs, targetKg, snapTo)
     : null;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
+  // Only on a lift with history: a cold start has no steps, its load is a seed.
+  const recTrace = watched && rec && hasHistory
+    ? buildRecTrace({
+        raw: watched.raw,
+        base: watched.base,
+        final: rec as RecLike,
+        plan: { kg: targetKg, reps: finalTargetReps },
+        readinessScore,
+      })
+    : null;
   return {
     id: `${slug}-${idx}`,
     name: display.name,
@@ -510,6 +526,7 @@ function toPlannedExercise(
           },
         }
       : {}),
+    ...(recTrace && recTrace.length > 0 ? { recTrace } : {}),
     // F5-W0 — carry the strength-posterior UNCERTAINTY (sigma) + observation count.
     // DP._posteriorConfidence is a pure recompute from the e1RM log stream (no DB
     // write, driver-flag-independent), returning { sigma:null, n:0 } for a

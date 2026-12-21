@@ -65,6 +65,7 @@ import { GoalForecastBlock } from '../../../components/Progres/GoalForecastBlock
 import { BodyFatStrip } from '../../../components/Progres/BodyFatStrip';
 import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecoveryGrid';
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
+import { WeekSummaryCard } from '../../../components/Progres/WeekSummaryCard';
 import { ObiectivCard } from '../../../components/Progres/ObiectivCard';
 import { ObiectivGoalCard } from '../../../components/Progres/ObiectivGoalCard';
 import { GoalPivotBanner } from '../../../components/Progres/GoalPivotBanner';
@@ -162,6 +163,9 @@ export function Progres(): JSX.Element {
           italic serif tagline. Keeps the existing i18n keys + testid contract. */}
       <h1 className="font-display text-3xl font-bold text-ink mb-0.5">{t('tabs.progres.title')}</h1>
       <p className="font-serif italic text-sm text-ink2 mb-2">{t('tabs.progres.subtitle')}</p>
+
+      {/* The finished week, folded (progres_week_summary_v1, OFF → nothing). */}
+      <WeekSummaryCard />
 
       {/* ── ZONE 2: RECUPERARE — anatomical muscle recovery body map. ────────
           Daniel 2026-05-30 arrow UP: the body-model recovery section is moved

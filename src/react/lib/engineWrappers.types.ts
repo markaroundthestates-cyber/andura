@@ -141,6 +141,9 @@ export interface PlannedExercise {
   // cold-start row with no rec, or on a pre-W0 fixture → consumers degrade to the
   // honest fallback. CARRIED ONLY — nothing renders this yet.
   recReason?: { status: string; note?: string };
+  // dp_rec_trace_v1 (default OFF) — every rule that moved this load, in order, ending on
+  // targetKg / targetReps (engine/recTrace.ts). Nothing renders it yet.
+  recTrace?: ReadonlyArray<{ rule: string; kg: number; reps: number }>;
   // F5-W0 — the per-exercise strength-posterior UNCERTAINTY (Kalman sigma) +
   // observation count, carried forward via DP._posteriorSigma (a pure recompute
   // from the e1RM log stream, no DB write, independent of dp_strength_kalman_v1).
