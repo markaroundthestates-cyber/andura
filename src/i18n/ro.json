@@ -1091,6 +1091,17 @@
       "projectedBfSuffix": "(~{pct}% grasime)",
       "disclaimer": "Estimare la ritmul curent, nu o promisiune."
     },
+    "weekSummary": {
+      "title": "Saptamana incheiata",
+      "summary": "Antrenamente: {sessions} · recorduri pe 4 saptamani: {best} · la fel: {held} · sub obisnuit: {under}",
+      "quiet": "Antrenamente: {sessions} · nimic iesit din comun",
+      "best": "{lift}: {kg} kg × {reps}, cel mai bun din ultimele 4 saptamani",
+      "under": "{lift}: {kg} kg × {reps}, sub cat faci de obicei",
+      "underCut": "{lift}: {kg} kg × {reps}, sub cat faci de obicei; se intampla in deficit",
+      "held": "Exercitii la nivelul obisnuit: {held}",
+      "heldCut": "Exercitii la nivelul obisnuit: {held}. In deficit e o reusita",
+      "note": "Compara saptamana cu cele 4 dinainte. Nu spune ce urmeaza."
+    },
     "liftTrend": {
       "title": "Forta — ultimele 8 saptamani",
       "summary": "{up} urca · {holding} se tin · {down} scad",

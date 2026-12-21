@@ -3023,6 +3023,10 @@ export const FLAGS = Object.freeze({
   //   rules that moved its load, in order (engine/recTrace.ts). Observation only: OFF = no
   //   field; ON = the same plan plus the field. Default OFF until Daniel decides.
   dp_rec_trace_v1: { rollout: 0, default: false },
+  // progres_week_summary_v1 (2026-12-22, Intelligence stage B) — the finished week on
+  //   Progres, folded: bests of 4 weeks, lifts under their usual, how many held. Reads
+  //   the log only; does not touch training. Default OFF until Daniel decides.
+  progres_week_summary_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */
