@@ -29,10 +29,10 @@ import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../../src/react/stores/workoutStore';
 import { startLiveSession } from '../../../../src/react/lib/liveSession';
-import { Kicker } from '../../../components/pulse/Kicker';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
-import { PulseCard } from '../../../components/pulse/PulseCard';
 import { PulseButton } from '../../../components/pulse/PulseButton';
+import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
+import { DisplayTitle, SignatureButton } from '../../../components/signature';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme, themeInk } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -96,6 +96,7 @@ function parseJsonParam<T>(raw: string | string[] | undefined): T | null {
 
 export default function WorkoutPreview(): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const signature = useSignatureOn();
   const params = useLocalSearchParams<{
     intensityMod?: string;
     overrideKind?: string;
@@ -315,10 +316,16 @@ export default function WorkoutPreview(): React.JSX.Element {
           accessibilityLabel={t('workout.preview.ariaLabel')}
           style={{ marginBottom: 16 }}
         >
-          <Kicker color={colors.brick}>{t('workout.preview.todaysSessionKicker')}</Kicker>
-          <Text className="font-display" style={{ fontSize: 25, fontFamily: 'SpaceGrotesk-Bold', marginTop: 6, color: colors.ink }}>
-            {title}
-          </Text>
+          <CoachKicker color={colors.brick}>{t('workout.preview.todaysSessionKicker')}</CoachKicker>
+          {signature ? (
+            <DisplayTitle testID="preview-title" size="name" style={{ marginTop: 6 }}>
+              {title}
+            </DisplayTitle>
+          ) : (
+            <Text className="font-display" style={{ fontSize: 25, fontFamily: 'SpaceGrotesk-Bold', marginTop: 6, color: colors.ink }}>
+              {title}
+            </Text>
+          )}
           {!hasNoPlan && !loading && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, columnGap: 16, rowGap: 6 }}>
               <View testID="preview-duration" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -372,10 +379,11 @@ export default function WorkoutPreview(): React.JSX.Element {
         </Animated.View>
 
         {workout?.warmup && (
-          <PulseCard
+          <CoachSurface
             testID="preview-warmup-row"
             accessibilityLabel={t('workout.preview.warmupAriaLabel')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 14 }}
+            style={{ marginBottom: 14 }}
+            inner={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}
           >
             <Flame size={16} color={colors.brick} />
             <Text style={{ flex: 1, fontStyle: 'italic', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>
@@ -383,29 +391,30 @@ export default function WorkoutPreview(): React.JSX.Element {
                 ? t('workout.preview.warmupLine', { min: workout.warmup.durationMin })
                 : workout.warmup.line}
             </Text>
-          </PulseCard>
+          </CoachSurface>
         )}
 
         {workout?.tempoCue && (
-          <PulseCard
+          <CoachSurface
             testID="preview-tempo-row"
             accessibilityLabel={t('workout.preview.tempoAriaLabel')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, marginBottom: 16 }}
+            style={{ marginBottom: 16 }}
+            inner={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}
           >
             <Clock size={16} color={colors.brick} />
             <Text style={{ flex: 1, fontStyle: 'italic', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>
               {localizeTempoCue(workout.tempoCue)}
             </Text>
-          </PulseCard>
+          </CoachSurface>
         )}
 
         {loading ? (
-          <PulseCard style={{ padding: 28, alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 16 }}>
+          <CoachSurface style={{ marginBottom: 16 }} inner={{ padding: 28, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <ActivityIndicator size="small" color={colors.brick} />
             <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('workout.loading')}</Text>
-          </PulseCard>
+          </CoachSurface>
         ) : hasNoPlan ? (
-          <PulseCard testID="preview-empty-plan" style={{ padding: 20, marginBottom: 16 }}>
+          <CoachSurface testID="preview-empty-plan" style={{ marginBottom: 16 }} inner={{ padding: 20 }}>
             <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
               {t('workout.preview.emptyPlan.heading')}
             </Text>
@@ -413,7 +422,7 @@ export default function WorkoutPreview(): React.JSX.Element {
               {t('workout.preview.emptyPlan.body')}
             </Text>
             <View style={{ gap: 10 }}>
-              <PulseButton
+              <SignatureButton
                 testID="preview-empty-retry"
                 label={t('workout.preview.emptyPlan.retry')}
                 onPress={() => setReloadKey((k) => k + 1)}
@@ -435,14 +444,14 @@ export default function WorkoutPreview(): React.JSX.Element {
                 </Text>
               </PressScale>
             </View>
-          </PulseCard>
+          </CoachSurface>
         ) : (
           <>
             <View style={{ marginBottom: 10 }}>
-              <Kicker>{t('workout.preview.exercisesHeading')}</Kicker>
+              <CoachKicker>{t('workout.preview.exercisesHeading')}</CoachKicker>
             </View>
             <Animated.View entering={enterList}>
-              <PulseCard testID="preview-exercise-list" style={{ marginBottom: 16 }}>
+              <CoachSurface testID="preview-exercise-list" style={{ marginBottom: 16 }}>
                 {rows.map((item, i) => (
                   <View
                     key={item.key}
@@ -514,7 +523,7 @@ export default function WorkoutPreview(): React.JSX.Element {
                     </View>
                   </View>
                 ))}
-              </PulseCard>
+              </CoachSurface>
             </Animated.View>
 
             {coachLine ? (
@@ -534,12 +543,16 @@ export default function WorkoutPreview(): React.JSX.Element {
             </Text>
 
             <Animated.View entering={enterCta}>
-              <PulseButton
-                testID="preview-start-cta"
-                label={t('workout.preview.confirmStartCta')}
-                icon={<Check size={19} color={colors.onAccent} />}
-                onPress={handleStart}
-              />
+              {signature ? (
+                <SignatureButton testID="preview-start-cta" label={t('workout.preview.confirmStartCta')} onPress={handleStart} />
+              ) : (
+                <PulseButton
+                  testID="preview-start-cta"
+                  label={t('workout.preview.confirmStartCta')}
+                  icon={<Check size={19} color={colors.onAccent} />}
+                  onPress={handleStart}
+                />
+              )}
             </Animated.View>
           </>
         )}
