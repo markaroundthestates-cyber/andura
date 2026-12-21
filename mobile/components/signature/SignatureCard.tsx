@@ -105,7 +105,7 @@ export function SignatureCard({
           <Decor style={{ position: 'absolute', left: 4, top: 4, right: -4, bottom: -4, borderRadius: r, backgroundColor: withAlpha(mixHex(s.accent, '#000000', 0.45), 0.4) }} />
         </>
       )}
-      <View testID={testID ? `${testID}-body` : 'signature-card-body'} onLayout={onLayout} style={body}>
+      <View testID={testID ? `${testID}-body` : 'signature-card-body'} onLayout={s.shape === 'cut' ? onLayout : undefined} style={body}>
         {s.shape === 'cut' ? (
           box && <CutBack s={s} w={box.w} h={box.h} id={`sig-cut-${box.w}-${box.h}`} />
         ) : (
