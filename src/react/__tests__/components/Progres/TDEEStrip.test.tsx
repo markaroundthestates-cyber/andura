@@ -428,6 +428,17 @@ describe('TDEEStrip — select-all-on-tap kcal/protein override inputs', () => {
     expect(input.value).toBe('1800');
   });
 
+  it('an emptied kcal field saves nothing (not a day at 0 kcal = a huge fake deficit)', async () => {
+    render(<TDEEStrip />);
+    await waitFor(() => {
+      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+    });
+    fireEvent.click(screen.getByTestId('nutri-kcal-edit'));
+    fireEvent.change(screen.getByTestId('nutri-kcal-input'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('nutri-save'));
+    expect(useNutritionStore.getState().dailyLog.some((e) => e.kcal === 0)).toBe(false);
+  });
+
   it('protein override input is type="text" + inputMode="numeric"', async () => {
     render(<TDEEStrip />);
     await waitFor(() => {
