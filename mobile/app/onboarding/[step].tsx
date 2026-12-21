@@ -22,7 +22,7 @@ import { toast } from '../../../src/react/lib/toast';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import { Step1, Step6, Step7Height } from '../../components/onboarding/NumericSteps';
-import { Step2, StepTrainingType, Step3, Step4, Step5 } from '../../components/onboarding/ChoiceSteps';
+import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury } from '../../components/onboarding/ChoiceSteps';
 import { Step8Summary } from '../../components/onboarding/Step8Summary';
 
 /** Local ISO YYYY-MM-DD (date-only) — mirror the web's todayIso (date-tz local). */
@@ -34,10 +34,11 @@ function todayIso(): string {
   return `${y}-${m}-${dd}`;
 }
 
-// Training-type step is at position 3 (after sex, before goal). Total steps = 9.
-const TOTAL_STEPS = 9;
+// Training-type step is at position 3 (after sex, before goal).
+// §D189 #1 — injury step at position 9 (before the summary, now 10).
+const TOTAL_STEPS = 10;
 
-type StepN = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+type StepN = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export default function Onboarding(): React.JSX.Element {
   const { colors } = useTheme();
@@ -156,7 +157,8 @@ export default function Onboarding(): React.JSX.Element {
           {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
           {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} />}
           {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-          {stepNum === 9 && <Step8Summary data={data} />}
+          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+          {stepNum === 10 && <Step8Summary data={data} />}
         </Entrance>
 
         <View style={{ flex: 1, minHeight: 24 }} />

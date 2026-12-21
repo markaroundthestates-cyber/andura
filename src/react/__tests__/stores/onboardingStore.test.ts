@@ -282,6 +282,24 @@ describe('onboardingStore — setField catastrophe rejection', () => {
 describe('onboardingStore — finalize gate (engine boundary)', () => {
   beforeEach(resetStore);
 
+  // D189: a lower back declared at onboarding outlives the 42-day pain report.
+  it('a lower back declared at onboarding also turns on the lumbar refusal', () => {
+    useOnboardingStore.setState({
+      data: { age: 32, sex: 'm', goal: 'forta', frequency: '3', experience: 'incepator', weight: 78, height: 175, injury: 'lombar' },
+    });
+    useOnboardingStore.getState().finalize();
+    expect(useOnboardingStore.getState().completed).toBe(true);
+    expect(useOnboardingStore.getState().data.refusedPatterns).toEqual(['lumbar']);
+  });
+
+  it('a knee declared at onboarding adds no refusal', () => {
+    useOnboardingStore.setState({
+      data: { age: 32, sex: 'm', goal: 'forta', frequency: '3', experience: 'incepator', weight: 78, height: 175, injury: 'genunchi' },
+    });
+    useOnboardingStore.getState().finalize();
+    expect(useOnboardingStore.getState().data.refusedPatterns ?? []).toEqual([]);
+  });
+
   it('refuses finalize cu age out-of-range (12)', () => {
     // Bypass setField to inject invalid value (simulate stale persisted state)
     useOnboardingStore.setState({

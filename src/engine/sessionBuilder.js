@@ -51,6 +51,10 @@ function clusterGroupsOrdered(cluster) {
 const ALWAYS_AVAILABLE_EQUIPMENT = 'bodyweight';
 // dp_leg_day_bodyweight_fill_v1 — the leg groups a day that trains legs must never lose all of.
 const LEG_FILL_GROUPS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese', 'gambe']);
+// dp_beginner_machines_first_v1 — leg groups where a beginner takes the machine before the bar.
+const BEGINNER_MACHINE_FIRST_GROUPS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese']);
+// Machines that are not beginner-friendly (lumbar extension / eccentric hamstring family).
+const BEGINNER_HARD_MACHINE_RE = /glute.?ham|nordic|hyperext|back\s*extension|reverse\s*hyper/i;
 // dp_vacation_no_station_v1 (founder 2026-10-23, "de sunt in concediu... light session
 // de bodyweight") — "bodyweight" in the library also covers lifts that need a STATION
 // (pull-up bar, dip bars, hyperextension bench, a foot anchor). A no-gym day (hotel,
@@ -1900,6 +1904,27 @@ export function buildSession(cluster, ctx) {
           poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal)
             .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
         );
+      }
+    }
+  }
+  // dp_beginner_machines_first_v1 (§D189 #3) — a beginner's leg pools keep only the guided
+  // machines / cables when the gym has any (plus the lifts he already logged), so the same
+  // slot seats Pendulum / Hack / Leg Press / Leg Curl / Glute Drive instead of barbell
+  // Back Squat / RDL / Hip Thrust, free weights or the Glute-Ham / hyperextension family.
+  // The compound-first and hinge picks scan these pools, so a reorder alone is not enough.
+  // No guided option (home gym) → the pool keeps everything, barbell last. Nothing is added.
+  // Absent (flag OFF / non-beginner) → no-op.
+  if (ctx?.beginnerMachinesFirst === true) {
+    const band = (e) => {
+      if (prNames.has(e.name)) return 0;
+      const eq = e.meta.equipment_type;
+      if (eq === 'barbell') return 2;
+      return (eq === 'machine' || eq === 'cable') && !BEGINNER_HARD_MACHINE_RE.test(e.name) ? 0 : 1;
+    };
+    for (const p of pools) {
+      if (BEGINNER_MACHINE_FIRST_GROUPS.has(p.group)) {
+        const guided = p.pool.filter((e) => band(e) === 0);
+        p.pool = guided.length > 0 ? guided : [1, 2].flatMap((b) => p.pool.filter((e) => band(e) === b));
       }
     }
   }

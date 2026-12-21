@@ -14,6 +14,8 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { recordPainReport } from '../../engine/injuredDayCap.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 export type Sex = 'm' | 'f';
 export type Goal = 'auto' | 'forta' | 'masa' | 'slabire' | 'mentenanta';
@@ -44,6 +46,18 @@ export type Experience = 'incepator' | 'intermediar' | 'avansat';
  * 'both' = gym workouts PLUS aerobic class logging.
  */
 export type TrainingType = 'gym' | 'aerobic' | 'both';
+/** Onboarding injury step (§D189 #1) — 'none' (default) or a region declared before session 1. */
+export type OnboardingInjury = 'none' | 'lombar' | 'genunchi' | 'umar';
+
+// Injury step → PainButton region (pain-cdl vocabulary). The side of a knee / shoulder
+// does not change the plan (both map to the same muscle groups in PAIN_REGION_GROUP_MAP).
+const INJURY_PAIN_REGION: Record<Exclude<OnboardingInjury, 'none'>, string> = {
+  lombar: 'lombar',
+  genunchi: 'genunchi-drept',
+  umar: 'umar-drept',
+};
+// "mediu": the exclusions apply, the week keeps its days (the day cap is for severe only).
+const INJURY_PAIN_INTENSITY = 2;
 
 export interface OnboardingData {
   age: number | null;
@@ -136,6 +150,12 @@ export interface OnboardingData {
    * missing-picker path (byte-identical).
    */
   equipmentProfile?: string[];
+  /**
+   * §D189 #1 — injury / pain declared in the onboarding wizard. Absent = 'none'. On
+   * finalize a declared region is written to pain-cdl like a PainButton report, so the
+   * exclusions apply from the first session.
+   */
+  injury?: OnboardingInjury;
 }
 
 /**
@@ -408,6 +428,19 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
           if (!result.ok) return;
         }
         set({ completed: true, completedAt: Date.now() });
+        // §D189 #1 — a declared injury becomes a pain-cdl report (same path as PainButton).
+        if (data.injury && data.injury !== 'none') {
+          recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY);
+        }
+        // A lower back declared up front is usually a lasting condition (disc), while the
+        // pain report expires after 42 days: it also turns on the "Spate / lombar" refusal,
+        // visible and removable in Preferinte (D189 #1 + #4, dp_lumbar_refusal_v1).
+        if (data.injury === 'lombar' && isEnabled('dp_lumbar_refusal_v1')) {
+          const refused = data.refusedPatterns ?? [];
+          if (!refused.includes('lumbar')) {
+            set({ data: { ...useOnboardingStore.getState().data, refusedPatterns: [...refused, 'lumbar'] } });
+          }
+        }
         // Seed the weekly schedule from the now-known frequency. scheduleStore's
         // initializer runs at app BOOT — before onboarding sets `frequency` — so it
         // defaults to a 4-day week; a 2/3/5-day user would otherwise see 4 selected
