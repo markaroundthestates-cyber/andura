@@ -101,6 +101,23 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
     expect(useAppStore.getState().isAuthenticated).toBe(false);
     expect(mockReplace).toHaveBeenCalledWith('/auth');
   });
+
+  it('while it runs: it says so, a second tap does nothing and there is no way out', async () => {
+    mockMark.mockClear();
+    let done: (v: boolean) => void = () => {};
+    mockMark.mockImplementation(() => new Promise<boolean>((r) => { done = r; }));
+    render(<DeleteAccountConfirm />);
+    await pressDelete();
+    expect(screen.getByText(t('confirm.deleteAccount.busyCta'))).toBeTruthy();
+    await pressDelete();
+    fireEvent.press(screen.getByTestId('delete-confirm-cancel'));
+    fireEvent.press(screen.getByTestId('delete-confirm-back'));
+    expect(mockMark).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    await act(async () => { done(false); });
+    expect(screen.queryByText(t('confirm.deleteAccount.busyCta'))).toBeNull();
+    expect(screen.getByTestId('delete-confirm-error')).toBeTruthy();
+  });
 });
 
 describe('RestoreAccount "delete now" — the desktop feed goes down first', () => {
@@ -124,6 +141,20 @@ describe('RestoreAccount "delete now" — the desktop feed goes down first', () 
       fireEvent.press(screen.getByTestId('restore-account-delete-now'));
     });
   }
+
+  it('while it deletes: a second tap or Back does nothing', async () => {
+    mockFeedOff.mockClear();
+    mockFeedOff.mockImplementation(() => new Promise<boolean>(() => {}));
+    render(<RestoreAccount />);
+    await pressDeleteNow();
+    expect(screen.getByText(t('confirm.deleteAccount.busyCta'))).toBeTruthy();
+    await pressDeleteNow();
+    fireEvent.press(screen.getByTestId('restore-account-restore'));
+    fireEvent.press(screen.getByTestId('restore-account-back'));
+    expect(mockFeedOff).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 
   it('feed not taken down → retry error, no purge, still signed in', async () => {
     mockFeedOff.mockImplementation(async () => false);

@@ -2303,6 +2303,7 @@
       "body2": "Copia din cloud este pastrata 30 de zile. Conecteaza-te din nou in 30 de zile ca sa iti recuperezi contul, altfel este sters definitiv.",
       "acceptCta": "Sterge contul",
       "cancelCta": "Anuleaza",
+      "busyCta": "Sterg contul...",
       "errorRetry": "Nu am putut contacta serverul ca sa iti stergem contul. Verifica conexiunea si incearca din nou."
     },
     "restoreAccount": {
@@ -2311,6 +2312,7 @@
       "body": "Ai cerut stergerea acestui cont. Datele tale sunt inca aici. Recupereaza-l acum sau sterge-l definitiv.",
       "bodyExpired": "Perioada de 30 de zile pentru recuperarea acestui cont a trecut, asa ca poate fi doar sters acum.",
       "restoreCta": "Recupereaza contul",
+      "restoringCta": "Recuperez contul...",
       "deleteNowCta": "Sterge acum"
     },
     "resetData": {

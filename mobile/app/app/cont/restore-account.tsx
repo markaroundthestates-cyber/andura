@@ -12,8 +12,8 @@
 // (localStorage.clear() on web, MMKV clearAll() on native — CR-03), so the
 // hard-delete-now path leaves no Tier-0 residue on the device (GDPR Art. 17).
 
-import { useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, View, Text, Pressable, ScrollView } from 'react-native';
 import { RotateCcw } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
@@ -71,6 +71,26 @@ export default function RestoreAccount() {
 
   const expired = pending?.expired === true;
 
+  // The cloud steps take seconds: one choice at a time, shown on its button, no way out meanwhile.
+  const [busy, setBusy] = useState<'restore' | 'delete' | null>(null);
+  const running = useRef(false);
+  useEffect(() => {
+    if (busy === null) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [busy]);
+  async function runOnce(which: 'restore' | 'delete', job: () => Promise<void>): Promise<void> {
+    if (running.current) return;
+    running.current = true;
+    setBusy(which);
+    try {
+      await job();
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  }
+
   async function handleRestore(): Promise<void> {
     await Promise.race([
       clearDeletionMarker(),
@@ -89,6 +109,7 @@ export default function RestoreAccount() {
   }
 
   function handleBack(): void {
+    if (running.current) return;
     setPendingDeletionRestore(null);
     authSignOut();
     setAuthenticated(false);
@@ -183,18 +204,22 @@ export default function RestoreAccount() {
               <Pressable
                 testID="restore-account-restore"
                 accessibilityRole="button"
-                onPress={() => { void handleRestore(); }}
-                style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 999, backgroundColor: colors.accent.volt }}
+                accessibilityState={{ disabled: busy !== null, busy: busy === 'restore' }}
+                disabled={busy !== null}
+                onPress={() => { void runOnce('restore', handleRestore); }}
+                style={{ paddingVertical: 16, alignItems: 'center', borderRadius: 999, backgroundColor: colors.accent.volt, opacity: busy === 'delete' ? 0.5 : 1 }}
               >
                 <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>
-                  {t('confirm.restoreAccount.restoreCta')}
+                  {busy === 'restore' ? t('confirm.restoreAccount.restoringCta') : t('confirm.restoreAccount.restoreCta')}
                 </Text>
               </Pressable>
             )}
             <Pressable
               testID="restore-account-delete-now"
               accessibilityRole="button"
-              onPress={() => { void handleDeleteNow(); }}
+              accessibilityState={{ disabled: busy !== null, busy: busy === 'delete' }}
+              disabled={busy !== null}
+              onPress={() => { void runOnce('delete', handleDeleteNow); }}
               style={{
                 paddingVertical: 16,
                 alignItems: 'center',
@@ -202,10 +227,11 @@ export default function RestoreAccount() {
                 borderWidth: 1,
                 borderColor: colors.line,
                 backgroundColor: colors.paper2,
+                opacity: busy === 'restore' ? 0.5 : 1,
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '500', color: colors.brickDark }}>
-                {t('confirm.restoreAccount.deleteNowCta')}
+                {busy === 'delete' ? t('confirm.deleteAccount.busyCta') : t('confirm.restoreAccount.deleteNowCta')}
               </Text>
             </Pressable>
           </View>

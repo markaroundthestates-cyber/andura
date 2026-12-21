@@ -2303,6 +2303,7 @@
       "body2": "Your cloud backup is kept for 30 days. Sign back in within 30 days to restore your account, or it is permanently deleted.",
       "acceptCta": "Delete account",
       "cancelCta": "Cancel",
+      "busyCta": "Deleting your account...",
       "errorRetry": "We could not reach the server to delete your account. Check your connection and try again."
     },
     "restoreAccount": {
@@ -2311,6 +2312,7 @@
       "body": "You asked to delete this account. Your data is still here. Restore it now, or delete it for good.",
       "bodyExpired": "The 30-day restore window for this account has passed, so it can only be deleted now.",
       "restoreCta": "Restore account",
+      "restoringCta": "Restoring your account...",
       "deleteNowCta": "Delete now"
     },
     "resetData": {

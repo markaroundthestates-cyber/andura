@@ -11,7 +11,7 @@
 // (localStorage.clear() on web, MMKV clearAll() on native — CR-03), so no
 // Tier-0 data lingers on the device after an account delete (GDPR Art. 17).
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
@@ -68,7 +68,23 @@ export default function DeleteAccountConfirm() {
   // happy path 1:1 and drop the query on the re-auth branch (still routes /auth).
   const [error, setError] = useState<string | null>(null);
 
+  // The cloud steps take seconds: one run at a time, shown on the button.
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+
   async function handleConfirm(): Promise<void> {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await deleteAccount();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount(): Promise<void> {
     setError(null);
     // §A016 — destructive action gate: require recent re-auth.
     if (!isAuthFresh()) {
@@ -137,12 +153,13 @@ export default function DeleteAccountConfirm() {
       dangerDisc
       heading={t('confirm.deleteAccount.heading')}
       body={[t('confirm.deleteAccount.body1'), t('confirm.deleteAccount.body2')]}
-      acceptLabel={t('confirm.deleteAccount.acceptCta')}
+      acceptLabel={busy ? t('confirm.deleteAccount.busyCta') : t('confirm.deleteAccount.acceptCta')}
       acceptTestID="delete-confirm-accept"
       acceptVariant="danger"
       onAccept={() => { void handleConfirm(); }}
       cancelLabel={t('confirm.deleteAccount.cancelCta')}
       cancelTestID="delete-confirm-cancel"
+      busy={busy}
     >
       {error && (
         <Text
