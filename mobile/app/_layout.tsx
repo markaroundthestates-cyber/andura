@@ -20,7 +20,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pulseFontMap } from '../lib/fonts';
 import { ToastViewport } from '../components/Toast';
-import { OverlayHost } from '../components/OverlayModal';
+import { OverlayHost, UnderOverlay } from '../components/OverlayModal';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { runLaunchUpdateCheck } from '../lib/updates';
 import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
@@ -106,14 +106,16 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <ErrorBoundary resetKey={pathname}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: 'fade_from_bottom',
-          animationDuration: 220,
-          contentStyle: { backgroundColor: colors.paper },
-        }}
-      />
+      <UnderOverlay>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade_from_bottom',
+            animationDuration: 220,
+            contentStyle: { backgroundColor: colors.paper },
+          }}
+        />
+      </UnderOverlay>
       </ErrorBoundary>
       <OverlayHost />
       <ToastViewport />
