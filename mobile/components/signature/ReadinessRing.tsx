@@ -8,6 +8,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, ringArc, ringGeometry, useSignature } from '../../lib/skins/signature';
 import { useTheme } from '../../lib/theme';
 import { Decor } from './Decor';
+import { CONDENSED_LINE } from './SignatureText';
 
 // A ring picture that failed once stays off until the app restarts.
 const broken = new Set<unknown>();
@@ -86,7 +87,7 @@ export function SignatureReadinessRing({
         style={{
           fontFamily: SIGNATURE_FONTS.condensed,
           fontSize: Math.round(size * 0.375),
-          lineHeight: Math.round(size * 0.42),
+          lineHeight: Math.round(size * 0.375 * CONDENSED_LINE),
           fontVariant: ['tabular-nums'],
           color: s.text,
           opacity: arc.empty ? 0.7 : 1,

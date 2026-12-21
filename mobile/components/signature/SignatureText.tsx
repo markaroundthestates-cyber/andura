@@ -46,6 +46,8 @@ const SIZE: Record<DisplaySize, number> = {
   name: SIGNATURE_METRICS.exerciseName,
   value: SIGNATURE_METRICS.stepperValue,
 };
+/** Anton's own line height (hhea 2409 + 674 over 2048 units). */
+export const CONDENSED_LINE = 1.51;
 /** The system serif is wider than the display face: smaller to keep the same width. */
 const SERIF_SCALE = 0.75;
 
@@ -56,8 +58,10 @@ export function displayTitleStyle(size: DisplaySize, title: 'condensed' | 'serif
     fontFamily: serif ? SIGNATURE_FONTS.serif : SIGNATURE_FONTS.condensed,
     fontWeight: serif ? '700' : undefined,
     fontSize,
-    // Room above capitals for Ș Ț Ă Â Î.
-    lineHeight: Math.round(fontSize * 1.12),
+    // Android keeps the whole descent and cuts a short line box from the TOP, so the
+    // condensed face (ascent 1.18 + descent 0.33 em) needs its full height or the tops of
+    // capitals, digits and Ș Ț Ă Â Î are clipped. The serif fits in 1.12.
+    lineHeight: Math.round(fontSize * (serif ? 1.12 : CONDENSED_LINE)),
     letterSpacing: 0,
     textTransform: size === 'value' ? 'none' : 'uppercase',
     fontVariant: ['tabular-nums'],
