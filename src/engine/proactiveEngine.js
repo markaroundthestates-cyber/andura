@@ -40,8 +40,9 @@ function _nowDate(nowMs) {
  * @param {DateMap | null | undefined} prots
  * @param {number | null | undefined} bodyweightKg
  * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
+ * @param {number | null} [targetG] the app's own protein target (g/day); defaults to 2.2 g/kg.
  */
-export function checkProteinDeficit(prots, bodyweightKg, nowMs) {
+export function checkProteinDeficit(prots, bodyweightKg, nowMs, targetG) {
   if (!prots || !bodyweightKg) return null;
   const last3 = Array.from({ length: 3 }, (_, i) => {
     const d = _nowDate(nowMs);
@@ -51,7 +52,7 @@ export function checkProteinDeficit(prots, bodyweightKg, nowMs) {
   const values = last3.map((d) => prots[d]).filter((v) => v !== undefined && v !== null);
   if (values.length === 0) return null;
   const avgProt = values.reduce((a, b) => a + Number(b), 0) / values.length;
-  const target = bodyweightKg * 2.2;
+  const target = targetG != null && targetG > 0 ? targetG : bodyweightKg * 2.2;
   if (avgProt < target * 0.8) {
     return {
       type: 'protein_deficit',
@@ -142,8 +143,9 @@ export function checkPROpportunity(readiness, logs, nowMs) {
  * @param {Record<string, any> | null | undefined} muscleState
  * @param {Record<string, string[]> | null | undefined} muscleExercises
  * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
+ * @param {number} [minDays] untrained for more than this many days; default 5.
  */
-export function checkRecoveryGroups(logs, muscleState, muscleExercises, nowMs) {
+export function checkRecoveryGroups(logs, muscleState, muscleExercises, nowMs, minDays = 5) {
   if (!logs || logs.length === 0) return null;
   if (!muscleExercises) return null;
 
@@ -162,7 +164,7 @@ export function checkRecoveryGroups(logs, muscleState, muscleExercises, nowMs) {
   }
 
   const undertrained = Object.entries(daysSinceLast)
-    .filter(([, days]) => days > 5)
+    .filter(([, days]) => days > minDays)
     .map(([group]) => group);
 
   if (undertrained.length > 0) {
@@ -170,7 +172,7 @@ export function checkRecoveryGroups(logs, muscleState, muscleExercises, nowMs) {
       type: 'undertrained_groups',
       severity: 'info',
       messageKey: 'proactive.undertrainedGroups',
-      messageParams: { groups: undertrained.join(', ') },
+      messageParams: { groups: undertrained.join(', '), days: minDays },
       groups: undertrained,
     };
   }
@@ -305,14 +307,15 @@ export function checkWeightTrend(weights, isInCut, nowMs) {
 /**
  * @param {PaLog | null | undefined} logs
  * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
+ * @param {number} [minDays] fires from this many days without training; default 4.
  */
-export function checkInactivity(logs, nowMs) {
+export function checkInactivity(logs, nowMs, minDays = 4) {
   if (!logs || logs.length === 0) return null;
   const lastTs = Math.max(...logs.map((l) => l.ts ?? 0).filter(Boolean));
   // No usable ts (empty filter → Math.max() === -Infinity) → cannot compute.
   if (!Number.isFinite(lastTs) || lastTs <= 0) return null;
   const daysSinceLast = ((nowMs == null ? clockNow() : nowMs) - lastTs) / (24 * 3600 * 1000);
-  if (daysSinceLast >= 4) {
+  if (daysSinceLast >= minDays) {
     return {
       type: 'inactivity',
       severity: 'warning',
@@ -360,19 +363,22 @@ export function runProactiveChecks(ctx) {
 
   const bodyweightKg = user?.weight ?? weights?.[tod()] ?? null;
   const currentKcalTarget = user?.kcalTarget ?? null;
+  // proactive_connected_v1 (D189 #9) — the React context passes the app's own protein
+  // target and the per-user day thresholds; absent → the historical defaults.
+  const proteinTargetG = user?.proteinTargetG ?? null;
 
   // §07.198-204: ctx.nowMs (optional) is threaded into every clock-reading check;
   // omitted in production → each check falls back to the real clock (byte-identical).
   const checks = [
-    checkProteinDeficit(prots, bodyweightKg, nowMs),
+    checkProteinDeficit(prots, bodyweightKg, nowMs, proteinTargetG),
     checkSleepDebt(readiness, nowMs),
     checkPROpportunity(readiness, logs, nowMs),
-    checkRecoveryGroups(logs, muscleState, safe.muscleExercises, nowMs),
+    checkRecoveryGroups(logs, muscleState, safe.muscleExercises, nowMs, safe.undertrainedMinDays),
     checkTrainingStreak(logs, nowMs),
     checkKcalDeficit(kcals, currentKcalTarget, nowMs),
     checkPeakHours(peakHours, nowMs),
     checkWeightTrend(weights, isInCut, nowMs),
-    checkInactivity(logs, nowMs),
+    checkInactivity(logs, nowMs, safe.inactivityMinDays),
     checkHydration(waters),
   ];
 

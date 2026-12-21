@@ -70,6 +70,7 @@ import { ObiectivGoalCard } from '../../../components/Progres/ObiectivGoalCard';
 import { GoalPivotBanner } from '../../../components/Progres/GoalPivotBanner';
 import { AlertsBanner } from '../../../components/Antrenor/AlertsBanner';
 import { getProactiveAlerts } from '../../../lib/engineWrappers';
+import { proactiveContext } from '../../../lib/proactiveContext';
 import type { ProactiveAlert } from '../../../lib/engineWrappers';
 import { Sparkline } from '../../../components/pulse/Sparkline';
 import { Kicker } from '../../../components/pulse/Kicker';
@@ -104,7 +105,7 @@ export function Progres(): JSX.Element {
   // source of exactly that list — same data, none of the pipeline.
   const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
   useEffect(() => {
-    setAlerts(getProactiveAlerts({}));
+    setAlerts(getProactiveAlerts(proactiveContext()));
   }, []);
 
   // Chronological view — weightLog is NOT date-sorted (addWeightEntry appends

@@ -103,6 +103,13 @@ export const NEVER_RESTORE_SENTINEL = '__never_restore__';
 export const OHP_REFUSED_SENTINEL = '__ohp_refused__';
 // Codex fix-review 12-16 prog #4: + (Wall-Supported) Handstand Push-up — an overhead press upside down.
 const OHP_REFUSED_EXTRA_RE = /pike\s*push|handstand/i;
+// dp_lumbar_refusal_v1 (D189, 2026-12-21) — the "spate/lombar" refusal. The library has
+// no spinal-load field, so the refusal reads the same movement tokens as the back-pain
+// map (deadlift / good-morning / squat + the LUMBAR_HINGE sentinel) plus `lunge`, and this
+// sentinel for the one hinge the tokens miss: the unsupported bent-over row (keys `row`,
+// shared with the safe cable / chest-supported rows, so the token cannot go).
+export const LUMBAR_REFUSED_SENTINEL = '__lumbar_refused__';
+const BENT_OVER_ROW_RE = /bent.?over|pendlay|yates|^(paused |snatch.?grip )?barbell row|^(landmine )?t.?bar row$|trap bar row/i;
 // Behind-the-back / behind-neck lateral + behind-neck press by NAME (the impingement
 // aggravators that the `lateral-raise` token / overhead-press name miss). "Behind-the-Back
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
@@ -198,6 +205,9 @@ export const REFUSAL_PATTERN_TOKENS = Object.freeze({
   lunge: Object.freeze(['lunge']),
   'hip-thrust': Object.freeze(['hip-thrust']),
   'overhead-press': Object.freeze(['press']),
+  // dp_lumbar_refusal_v1 — lower back: no axial squat, no hinge, no lunge. The hip thrust
+  // stays (it has its own refusal; the machine one is the safe glute option here).
+  lumbar: Object.freeze([LUMBAR_HINGE_SENTINEL, LUMBAR_REFUSED_SENTINEL, 'deadlift', 'good-morning', 'squat', 'lunge']),
 });
 
 // Shoulder-press variants that are SAFE under impingement (neutral-grip / landmine /
@@ -241,6 +251,7 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
     if (g === 'umeri') hasShoulder = true;
   }
   for (const r of refusedPatterns || []) {
+    if (r === 'lumbar' && !isEnabled('dp_lumbar_refusal_v1')) continue;
     if (REFUSAL_PATTERN_TOKENS[r]) hadRefusal = true;
     if (r === 'overhead-press' && isEnabled('dp_ohp_refusal_scoped_v1')) {
       tokens.add(OVERHEAD_PRESS_SENTINEL);
@@ -337,6 +348,9 @@ export function isExcludedMovement(name, movementToken, excl) {
   if (excl.tokens.has(OHP_REFUSED_SENTINEL) && !lower.includes('landmine') && (
     OVERHEAD_PRESS_NAME_RE.test(lower) || OHP_REFUSED_EXTRA_RE.test(lower)
     || (movementToken === 'press' && getExerciseMetadata(name)?.muscle_target_primary === 'umeri'))) {
+    return true;
+  }
+  if (excl.tokens.has(LUMBAR_REFUSED_SENTINEL) && BENT_OVER_ROW_RE.test(lower) && !/chest.?supported/.test(lower)) {
     return true;
   }
   if (!excl.tokens.has(movementToken)) return false;

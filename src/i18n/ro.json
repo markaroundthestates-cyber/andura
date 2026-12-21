@@ -1355,15 +1355,15 @@
   },
   "proactive": {
     "bulkLosing": "Esti pe masa, dar scazi in greutate de {weeks} saptamani. Mananci suficient?",
-    "proteinDeficit": "Proteina medie ultimele {days} zile: {avg}g. Tinta: {target}g. Creste aportul.",
-    "sleepDebt": "Readiness sub {threshold} pentru {days} zile consecutive. Prioritizeaza somnul.",
+    "proteinDeficit": "Proteina medie in ultimele {days} zile: {avg} g. Tinta ta: {target} g.",
+    "sleepDebt": "Energie scazuta la ultimele {days} verificari. Somnul si mancarea conteaza la fel de mult ca antrenamentul.",
     "prOpportunity": "Readiness la {score} — zi buna pentru un PR. Nu ai mai setat niciun PR in 14 zile.",
-    "undertrainedGroups": "Grupe musculare neantronate 5+ zile: {groups}.",
+    "undertrainedGroups": "Nu ai mai lucrat de peste {days} zile: {groups}.",
     "trainingStreak": "{streak} zile consecutive de antrenament! Mentine ritmul.",
     "kcalTooLow": "Kcal medii ultimele {days} zile: {avg}. Sub {target} kcal — risc de masa musculara.",
     "pastPeakHours": "Ati depasit orele de varf ({start}:00-{end}:00). Totusi antreneaza-te — orice sesiune conteaza.",
-    "weightIncreasingInCut": "Greutatea a crescut cu {delta}kg in CUT. Verifica caloriile.",
-    "inactivity": "Nu ai antrenat de {days} zile. Reincepe cu o sesiune usoara.",
+    "weightIncreasingInCut": "Esti pe slabire, dar cantarul urca de {weeks} saptamani. Verifica ce mananci.",
+    "inactivity": "Nu te-ai mai antrenat de {days} zile. Reincepe cu o sesiune usoara.",
     "lowHydration": "Hidratare azi: {ml}ml. Tinta: {target}ml. Bea apa inainte de antrenament."
   },
   "nutrition": {
@@ -2980,7 +2980,8 @@
       "deadlift": "Indreptari",
       "lunge": "Fandari",
       "hipThrust": "Hip thrust",
-      "overheadPress": "Impins deasupra capului"
+      "overheadPress": "Impins deasupra capului",
+      "lumbar": "Spate / lombar"
     },
     "equipment": {
       "barbell": "Bara",

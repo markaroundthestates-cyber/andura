@@ -9,13 +9,14 @@ import { View, Text } from 'react-native';
 import { Check } from 'lucide-react-native';
 import type { OnboardingData } from '../../../src/react/stores/onboardingStore';
 import { t } from '../../../src/i18n/index.js';
+import { isEnabled } from '../../../src/util/featureFlags.js';
 import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { Card } from './fields';
 
-const REFUSAL_PATTERN_KEYS = ['squat', 'deadlift', 'lunge', 'hip-thrust', 'overhead-press'] as const;
+const REFUSAL_PATTERN_KEYS = ['squat', 'deadlift', 'lunge', 'hip-thrust', 'overhead-press', 'lumbar'] as const;
 const EQUIPMENT_PROFILE_KEYS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'band'] as const;
 
 const REFUSAL_LABEL_KEYS: Record<string, string> = {
@@ -24,6 +25,7 @@ const REFUSAL_LABEL_KEYS: Record<string, string> = {
   lunge: 'preferences.refusal.lunge',
   'hip-thrust': 'preferences.refusal.hipThrust',
   'overhead-press': 'preferences.refusal.overheadPress',
+  lumbar: 'preferences.refusal.lumbar',
 };
 
 const EQUIPMENT_LABEL_KEYS: Record<string, string> = {
@@ -113,7 +115,7 @@ export function PreferencesSection({ draft, update }: PreferencesSectionProps): 
               {t('preferences.refusalDesc')}
             </Text>
             <ChipGrid
-              options={REFUSAL_PATTERN_KEYS}
+              options={REFUSAL_PATTERN_KEYS.filter((k) => k !== 'lumbar' || isEnabled('dp_lumbar_refusal_v1'))}
               labelKeys={REFUSAL_LABEL_KEYS}
               selected={refused}
               onToggle={(v) =>

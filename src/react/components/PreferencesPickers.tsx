@@ -19,10 +19,12 @@
 import type { JSX } from 'react';
 import { Check } from 'lucide-react';
 import { t } from '../../i18n/index.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 // The engine refusal keys (movementExclusion.REFUSAL_PATTERN_TOKENS). 'hinge' is
-// an alias of 'deadlift' there, so the UI offers the user-facing five.
-export const REFUSAL_PATTERN_KEYS = ['squat', 'deadlift', 'lunge', 'hip-thrust', 'overhead-press'] as const;
+// an alias of 'deadlift' there, so the UI offers the user-facing five (+ 'lumbar',
+// dp_lumbar_refusal_v1, D189).
+export const REFUSAL_PATTERN_KEYS = ['squat', 'deadlift', 'lunge', 'hip-thrust', 'overhead-press', 'lumbar'] as const;
 // The coarse library equipment_type values the #82 filter reads.
 export const EQUIPMENT_PROFILE_KEYS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'band'] as const;
 
@@ -32,6 +34,7 @@ const REFUSAL_LABEL_KEYS: Record<(typeof REFUSAL_PATTERN_KEYS)[number], string> 
   lunge: 'preferences.refusal.lunge',
   'hip-thrust': 'preferences.refusal.hipThrust',
   'overhead-press': 'preferences.refusal.overheadPress',
+  lumbar: 'preferences.refusal.lumbar',
 };
 
 const EQUIPMENT_LABEL_KEYS: Record<(typeof EQUIPMENT_PROFILE_KEYS)[number], string> = {
@@ -103,7 +106,7 @@ export function PreferencesPickers({
         <h3 className="text-sm font-semibold text-ink mb-1">{t('preferences.refusalTitle')}</h3>
         <p className="text-xs text-ink3 mb-3 leading-snug">{t('preferences.refusalDesc')}</p>
         <ChipGrid
-          options={REFUSAL_PATTERN_KEYS}
+          options={REFUSAL_PATTERN_KEYS.filter((k) => k !== 'lumbar' || isEnabled('dp_lumbar_refusal_v1'))}
           labelKeys={REFUSAL_LABEL_KEYS}
           selected={refusedPatterns}
           onToggle={(v) => onRefusedChange(toggleIn(refusedPatterns, v, REFUSAL_PATTERN_KEYS))}

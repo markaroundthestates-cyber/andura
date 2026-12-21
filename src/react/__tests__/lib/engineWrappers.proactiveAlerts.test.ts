@@ -97,7 +97,7 @@ describe('engineWrappers — getProactiveAlerts wrapper', () => {
   it('text extracted from alert.message', () => {
     vi.mocked(runProactiveChecks).mockReturnValue(
       createMockProactiveAlertList([
-        { type: 'pr_opportunity', severity: 'success', message: 'Zi de PR azi' },
+        { type: 'training_streak', severity: 'success', message: 'Zi de PR azi' },
       ]),
     );
     expect(getProactiveAlerts()[0]!.text).toBe('Zi de PR azi');
