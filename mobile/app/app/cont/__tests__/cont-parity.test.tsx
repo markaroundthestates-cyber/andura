@@ -84,6 +84,14 @@ describe('SettingsProfile parity', () => {
     fireEvent.press(screen.getByTestId('settings-profile-save'));
     expect(useOnboardingStore.getState().data.refusedPatterns).toEqual(['squat']);
   });
+
+  it('offers the lower-back refusal (D189) and saves it', () => {
+    render(<SettingsProfile />);
+    expect(screen.getByText(t('preferences.refusal.lumbar'))).toBeTruthy();
+    fireEvent.press(screen.getByTestId('pref-refusal-lumbar'));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.refusedPatterns).toEqual(['lumbar']);
+  });
 });
 
 describe('SalaMea parity', () => {

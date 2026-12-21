@@ -35,6 +35,7 @@ import { PulseCard } from '../../../components/pulse/PulseCard';
 import { useTheme } from '../../../lib/theme';
 import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
+import { proactiveContext } from '../../../../src/react/lib/proactiveContext';
 import type { ProactiveAlert } from '../../../../src/react/lib/engineWrappers';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -58,7 +59,7 @@ export default function Progres(): React.JSX.Element {
 
   const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
   useEffect(() => {
-    setAlerts(getProactiveAlerts({}));
+    setAlerts(getProactiveAlerts(proactiveContext()));
   }, []);
 
   const sortedWeightLog = useMemo(

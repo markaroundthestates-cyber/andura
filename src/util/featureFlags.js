@@ -2985,6 +2985,16 @@ export const FLAGS = Object.freeze({
   //   exact engineName equality missed 'Hammer Curl' vs 'DB Hammer Curl Standing' and the
   //   two logged each other's sets. react/lib/liveOrder.ts. Does not touch the engine.
   live_order_sync_v1: { rollout: 1, default: true },
+  // dp_lumbar_refusal_v1 (2026-12-21, D189 #4) — a "spate/lombar" refusal in Preferinte:
+  //   no squat / deadlift / RDL / good morning / lunge / bent-over row, plus the lumbar
+  //   family of the deadlift refusal. Swapped in the same slot (leg press, leg curl, hip
+  //   thrust machine). movementExclusion.js. Pinned OFF in fp + sims.
+  dp_lumbar_refusal_v1: { rollout: 1, default: true },
+  // proactive_connected_v1 (2026-12-21, D189 #9) — the proactive checks get real data
+  //   (lib/proactiveContext.ts) instead of {}: protein, low energy, untrained groups,
+  //   streak, break. PR day / kcal / water / peak hours stay out; Home shows one alert.
+  //   Does not touch training.
+  proactive_connected_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

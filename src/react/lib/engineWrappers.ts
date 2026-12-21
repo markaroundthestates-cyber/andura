@@ -804,23 +804,68 @@ function bulkLosingAlert(): ProactiveAlert | null {
   return { id: 'bulk_losing', severity: 'warn', text: __t('proactive.bulkLosing', { weeks }) };
 }
 
-export function getProactiveAlerts(ctx: Record<string, unknown> = {}): ProactiveAlert[] {
+/** proactive_connected_v1 — the mirror of bulkLosingAlert: a CUT whose scale trend has
+ * gone UP for 4+ weeks. Replaces the 7-day weight halves (+0.3 kg is scale noise). */
+function cutGainingAlert(): ProactiveAlert | null {
+  const mag = resolveEnergyMagnitude();
+  if (mag?.phase !== 'CUT' || mag.source !== 'scale') return null;
+  const weeks = mag.weeks ?? 0;
+  if (weeks < BULK_LOSING_MIN_WEEKS || (mag.kcalPerDay ?? 0) > -BULK_LOSING_MIN_KCAL) return null;
+  return { id: 'cut_gaining', severity: 'warn', text: __t('proactive.weightIncreasingInCut', { weeks }) };
+}
+
+// proactive_connected_v1 (D189 #9) — checks left out once the real data flows: the PR
+// day duplicates the readiness card's PR pill (which knows about a cut and the history;
+// this one fires on any "normal" energy answer, there is no isPR on a log row).
+const PROACTIVE_DROPPED = new Set(['pr_opportunity']);
+// Home shows ONE alert at most; the streak is already a Home stat and a long break
+// already has its own card (ReactivateCard, 14+ days). Progres shows them all.
+const HOME_SKIPPED = new Set(['training_streak']);
+const HOME_REACTIVATE_DAYS = 14;
+
+/** Untrained-groups copy with the groups as the user reads them, not engine keys. */
+function undertrainedText(alert: { groups?: unknown; messageParams?: { days?: number } }): string {
+  const groups = Array.isArray(alert.groups) ? alert.groups : [];
+  const labels = groups.map((g) => {
+    const key = `coachEngine.muscleGroupsBare.${String(g)}`;
+    const label = __t(key);
+    return label && label !== key ? label.toLowerCase() : String(g);
+  });
+  return __t('proactive.undertrainedGroups', { groups: labels.join(', '), days: alert.messageParams?.days ?? 5 });
+}
+
+export function getProactiveAlerts(
+  ctx: Record<string, unknown> = {},
+  opts: { home?: boolean } = {},
+): ProactiveAlert[] {
   try {
-    const raw = runProactiveChecks(ctx);
+    const connected = isEnabled('proactive_connected_v1');
+    let raw = runProactiveChecks(ctx);
     if (!Array.isArray(raw)) return [];
-    const bulk = bulkLosingAlert();
+    if (connected) {
+      const hasInactivity = raw.some((a) => a?.type === 'inactivity');
+      raw = raw.filter((a) => !PROACTIVE_DROPPED.has(a?.type)
+        // a break already says it: listing every group on top of it is noise
+        && !(hasInactivity && a?.type === 'undertrained_groups')
+        && !(opts.home && (HOME_SKIPPED.has(a?.type)
+          || (a?.type === 'inactivity' && (a?.daysSinceLast ?? 0) >= HOME_REACTIVATE_DAYS))));
+    }
+    const bulk = bulkLosingAlert() ?? (connected ? cutGainingAlert() : null);
     const out: ProactiveAlert[] = raw.map((alert, idx) => ({
       id: `${alert?.type ?? 'unknown'}_${idx}`,
       // i18n render boundary: the engine emits a semantic messageKey + params
       // (locale-agnostic). Resolve to localized copy here via t(). Legacy
       // `message` fallback kept for defensive parity (engine-internal callers /
       // older mocks that still pass raw text).
-      text: alert?.messageKey
+      text: connected && alert?.type === 'undertrained_groups'
+        ? undertrainedText(alert)
+        : alert?.messageKey
         ? __t(alert.messageKey, alert.messageParams ?? {})
         : (alert?.message ?? ''),
       severity: SEVERITY_MAP[alert?.severity] ?? DEFAULT_PROACTIVE_ALERT_SEVERITY,
     }));
-    return bulk ? [bulk, ...out] : out;
+    const all = bulk ? [bulk, ...out] : out;
+    return connected && opts.home ? all.slice(0, 1) : all;
   } catch (e) {
     logger.warn('[engineWrappers] getProactiveAlerts failed:', e);
     captureException(e, {
