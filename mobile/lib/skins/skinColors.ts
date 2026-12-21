@@ -1,7 +1,7 @@
 // Turns a pack's 11 colours into the full ThemeColors the app reads.
 import { buildVarMap, varColor, withAlpha } from '../tokens';
 import type { ThemeColors } from '../theme';
-import type { SkinPalette } from './types';
+import type { SkinPalette, SkinSignature } from './types';
 
 type Rgb = [number, number, number];
 const parse = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb;
@@ -35,7 +35,15 @@ export function readable(color: string, surfaces: readonly string[]): string {
   return out;
 }
 
-export function skinColors(p: SkinPalette): ThemeColors {
+/** The pack palette with its Signature colours on top (background, surface, accent and the
+ *  text on it). Without a signature the palette is unchanged. */
+export function signaturePalette(p: SkinPalette, sig?: SkinSignature): SkinPalette {
+  if (!sig) return p;
+  return { ...p, background: sig.background, surface: sig.surface, accent: sig.accent, accentText: sig.onAccent };
+}
+
+export function skinColors(palette: SkinPalette, sig?: SkinSignature): ThemeColors {
+  const p = signaturePalette(palette, sig);
   const surfaces = [p.background, p.surface, p.surface2];
   const ink = (c: string): string => readable(c, surfaces);
   const accent = ink(p.accent);
@@ -109,7 +117,9 @@ export function skinColors(p: SkinPalette): ThemeColors {
     accent: hues,
     cta: [mixHex(accent, '#ffffff', 0.35), accent, pale],
     ctaPair: [accent, pale],
-    recovery: { recovered: ink(p.success), partial: ink(p.warning), fatigued: danger },
+    recovery: sig?.recovery
+      ? { recovered: sig.recovery.fresh, partial: sig.recovery.easing, fatigued: sig.recovery.loaded }
+      : { recovered: ink(p.success), partial: ink(p.warning), fatigued: danger },
     mix: { brick16: withAlpha(accent, 0.16), brick55: withAlpha(accent, 0.55) },
     varColor: (v) => varColor(v, varMap),
   };

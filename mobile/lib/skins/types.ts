@@ -41,6 +41,34 @@ export type SkinSlot = 'home' | 'rest' | 'win' | 'pr';
  *  header strips (preview, active, last, progress). */
 export type LiveClip = 'home' | 'preview' | 'active' | 'last' | 'rest' | 'ready' | 'win' | 'progress';
 
+/** How a pack draws its cards and buttons (Signature). Generic shapes; the pack picks one. */
+export type SignatureShape = 'cut' | 'steel' | 'edge' | 'offset' | 'filigree' | 'arc';
+
+/** Signature look of a pack: four colours, a corner radius, a shape and a title face.
+ *  The colours replace the pack palette's; `recovery` the fresh/easing/loaded muscle scale. */
+export interface SkinSignature {
+  accent: string;
+  background: string;
+  surface: string;
+  onAccent: string;
+  radius: number;
+  shape: SignatureShape;
+  title: 'condensed' | 'serif';
+  recovery?: { fresh: string; easing: string; loaded: string };
+}
+
+/** Decorative readiness ring art: a square picture of `size` px whose empty band is the
+ *  circle at `center` with `radius` and `band` width. The real score is drawn over it. */
+export interface SkinRing {
+  src: ImageSourcePropType;
+  size: number;
+  center: readonly [number, number];
+  radius: number;
+  band: number;
+  neutral: string;
+  progress: string;
+}
+
 export interface SkinPack {
   id: string;
   name: string;
@@ -53,6 +81,10 @@ export interface SkinPack {
   pr: { title: string; tracks: readonly SkinTrack[]; video?: number };
   /** The pack's living clips; a moment without one keeps its still picture. */
   live?: Partial<Record<LiveClip, number>>;
+  /** Signature look; an older pack has none and keeps its palette and plain cards. */
+  signature?: SkinSignature;
+  /** Readiness ring art; an older pack has none and gets a plain arc. */
+  ring?: SkinRing;
 }
 
 export const SCENE_W = 1080;
