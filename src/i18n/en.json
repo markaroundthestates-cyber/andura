@@ -3049,6 +3049,8 @@
     "done": "finished",
     "follow": "Go too",
     "busyFollowed": "{who} marked {name} busy — moved it later for you too.",
+    "orderLater": "{who} moved {name} later — for you too.",
+    "orderNow": "{who} is doing {name} now — brought it up for you too.",
     "hostEnded": "The host finished the session.",
     "invite": {
       "title": "{name} is starting {what}. Training with them?",

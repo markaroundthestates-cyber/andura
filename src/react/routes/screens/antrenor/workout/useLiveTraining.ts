@@ -7,7 +7,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { partnerUid } from '../../../../lib/partner';
-import { BUSY_SYNC_MS, predecessor, readLive, writeBeat, type Beat } from '../../../../lib/liveSession';
+import { BUSY_SYNC_MS, predecessor, readLive, writeBeat, type Beat, type OrderMark } from '../../../../lib/liveSession';
+import { isEnabled } from '../../../../../util/featureFlags.js';
 import { toast } from '../../../../lib/toast';
 import { t } from '../../../../../i18n/index.js';
 
@@ -22,10 +23,19 @@ export interface LiveTraining {
 
 export interface LiveBusy {
   /** My busy marks (machines I deferred with "Ocupat"). */
-  busy?: ReadonlyArray<{ engineName: string; at: number }>;
+  busy?: ReadonlyArray<OrderMark>;
   /** A friend marked my current machine busy: defer it here too; false = nothing moved. */
   onPartnerBusy?: (who: string, engineName: string) => boolean;
+  /** My "Fa-l acum" marks (exercises I pulled forward). */
+  now?: ReadonlyArray<OrderMark>;
+  /** live_order_sync_v1: a friend's busy ('defer') or "Fa-l acum" ('now') mark, on any of
+   *  my exercises. true / false = followed (moved or not, never again); null = not now
+   *  (a set waits for its rating) → asked again at the next poll while the mark is fresh. */
+  onPartnerOrder?: (who: string, kind: 'defer' | 'now', mark: OrderMark) => boolean | null;
 }
+
+const fresh = (marks: ReadonlyArray<OrderMark>): OrderMark[] => marks.filter((b) => Date.now() - b.at < BUSY_SYNC_MS).map((b) => ({ ...b }));
+const markKey = (marks: ReadonlyArray<OrderMark>): string => marks.map((b) => `${b.engineName}|${b.of ?? ''}|${b.after ?? ''}|${b.at}`).join(',');
 
 export function useLiveTraining(
   current: { exName: string; engineName: string; setIdx: number; sets: number } | null,
@@ -43,7 +53,9 @@ export function useLiveTraining(
   const busyRef = useRef(liveBusy);
   busyRef.current = liveBusy;
   const myBusy = liveBusy.busy ?? [];
-  const myBusyKey = myBusy.map((b) => b.engineName + b.at).join(',');
+  const myBusyKey = markKey(myBusy);
+  const myNow = liveBusy.now ?? [];
+  const myNowKey = markKey(myNow);
 
   const exName = current?.exName ?? '';
   const engineName = current?.engineName ?? '';
@@ -54,10 +66,11 @@ export function useLiveTraining(
   useEffect(() => {
     if (!live || !current) return;
     if (setIdx > 0) cueUntil.current = 0; // I lifted — my turn is used
-    const busy = myBusy.filter((b) => Date.now() - b.at < BUSY_SYNC_MS).map((b) => ({ engineName: b.engineName, at: b.at }));
-    void writeBeat(live, { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}) });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` / `myBusy` are read through their fields / key
-  }, [live, exName, engineName, setIdx, sets, restEndsAt, sessionStart, myBusyKey]);
+    const busy = fresh(myBusy);
+    const now = fresh(myNow);
+    void writeBeat(live, { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` / `myBusy` / `myNow` are read through their fields / keys
+  }, [live, exName, engineName, setIdx, sets, restEndsAt, sessionStart, myBusyKey, myNowKey]);
 
   // The others' beats.
   useEffect(() => {
@@ -79,8 +92,28 @@ export function useLiveTraining(
         }
         lastPred.current = { uid: pred, key };
       }
-      // A friend's fresh busy mark on the machine I am on → the same move here.
-      for (const [uid, b] of Object.entries(s.beats)) {
+      // live_order_sync_v1: a friend's fresh busy / "Fa-l acum" mark → the same order here,
+      // on whichever of my exercises it is (the screen matches and moves), oldest first.
+      // One move per poll: the next mark is matched against the list that move made.
+      // Flag off: only a busy mark on the machine I am on, by exact name (below).
+      const follow = busyRef.current.onPartnerOrder;
+      if (follow && isEnabled('live_order_sync_v1')) {
+        let moved = false;
+        for (const [uid, b] of Object.entries(s.beats)) {
+          if (uid === me || moved) continue;
+          const marks = [
+            ...(Array.isArray(b.busy) ? b.busy.map((m) => ['defer', m] as const) : []),
+            ...(Array.isArray(b.now) ? b.now.map((m) => ['now', m] as const) : []),
+          ].sort((x, y) => x[1].at - y[1].at);
+          for (const [kind, mark] of marks) {
+            const k = `${uid}|${kind}|${mark.engineName}|${mark.at}`;
+            if (typeof mark.engineName !== 'string' || Date.now() - mark.at >= BUSY_SYNC_MS || busyHandled.current.has(k)) continue;
+            const r = follow(String(b.name ?? ''), kind, mark);
+            if (r !== null) busyHandled.current.add(k);
+            if (r === true) { moved = true; break; }
+          }
+        }
+      } else for (const [uid, b] of Object.entries(s.beats)) {
         if (uid === me || !Array.isArray(b.busy)) continue;
         for (const mark of b.busy) {
           const k = `${uid}|${mark.engineName}|${mark.at}`;

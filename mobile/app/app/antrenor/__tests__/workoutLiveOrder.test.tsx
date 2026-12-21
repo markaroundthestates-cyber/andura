@@ -1,0 +1,96 @@
+// ══ WORKOUT — the order follows the friend in a live session (native) ═══════
+// Founder 2026-12-21, APK, live with Dan: he marked DB Hammer Curl busy to do Incline
+// DB Curl first; Dan's phone kept Hammer Curl current and they logged each other's
+// sets. On the native screen, a friend's "Ocupat" defers the same lift here and his
+// "Fa-l acum" pulls it forward here — matched by the lift, not its exact name.
+
+import { render, screen, act, waitFor, within } from '@testing-library/react-native';
+
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  usePathname: () => '/app/antrenor/workout',
+  useLocalSearchParams: () => ({}),
+  Redirect: ({ href }: { href: string }) => {
+    const { Text } = require('react-native');
+    return <Text testID="redirect">{href}</Text>;
+  },
+}));
+
+const mockReadLive = jest.fn();
+jest.mock('../../../../../src/react/lib/liveSession', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/liveSession'),
+  readLive: (...a: unknown[]) => mockReadLive(...a),
+  writeBeat: jest.fn(() => Promise.resolve()),
+  endLive: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../../../../../src/react/lib/partner', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/partner'),
+  partnerUid: () => 'dan',
+}));
+
+import Workout from '../workout';
+import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
+import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
+import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
+import { toast } from '../../../../../src/react/lib/toast';
+import { DB } from '../../../../../src/db.js';
+import { setLocale } from '../../../../../src/i18n/index.js';
+
+const EXERCISES = [
+  { id: 'hammer-0', name: 'Ciocan', engineName: 'Hammer Curl', sets: 3, targetKg: 12, targetReps: 10, restSec: 90 },
+  { id: 'incline-1', name: 'Flexii inclinat', engineName: 'Incline DB Curl', sets: 3, targetKg: 10, targetReps: 10, restSec: 90 },
+  { id: 'push-2', name: 'Extensii triceps', engineName: 'Cable Triceps Pushdown Straight Bar', sets: 3, targetKg: 25, targetReps: 12, restSec: 60 },
+];
+const PLAN = { workoutTitle: 'Arms', sessionType: 'ARMS', estimatedDuration: 40, exerciseCount: 3, volumeKg: 1000, intensityMod: 'normal', exercises: EXERCISES };
+
+const hostBeat = (marks: Record<string, unknown>) => ({
+  hostName: 'Daniel',
+  endedAt: null,
+  beats: { daniel: { name: 'Daniel', exName: 'Ciocan', engineName: 'DB Hammer Curl Standing', setIdx: 0, sets: 3, restEndsAt: null, joinedAt: 1, ts: Date.now(), ...marks } },
+});
+
+const onCurrent = (name: string): boolean => within(screen.getByTestId('wv2-exname')).queryByText(name) !== null;
+let planSpy: jest.SpyInstance;
+
+beforeEach(() => {
+  mockReadLive.mockReset();
+  setLocale('ro');
+  toast.clear();
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'gym' } }));
+  DB.set('logs', []);
+  useWorkoutStore.setState({
+    phase: 'idle', sessionStart: null, pausedSnapshot: null, lastSession: null, exIdx: 0, setIdx: 0, history: {},
+    prHit: false, prData: null, sessionsHistory: [], sessionContext: null, sessionPlanOptions: null,
+    sessionExercises: null, performedExercises: {}, droppedExercises: {}, deferredExercises: {}, refusalTriedByEx: {},
+    restEndsAt: null, restInitialSec: 0, pendingAdvance: false, liveRec: null,
+    liveSession: { host: 'daniel', startedAt: Date.now() },
+  });
+  planSpy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue(PLAN as never);
+});
+
+afterEach(() => {
+  planSpy.mockRestore();
+  useWorkoutStore.setState({ liveSession: null });
+  toast.clear();
+});
+
+jest.setTimeout(20_000);
+
+describe('Workout (native) — the order follows the friend', () => {
+  it('his "Ocupat" on DB Hammer Curl Standing defers my Hammer Curl: Incline DB Curl is current here too', async () => {
+    mockReadLive.mockResolvedValue(hostBeat({ busy: [{ engineName: 'DB Hammer Curl Standing', at: Date.now(), after: 'Incline DB Curl' }] }));
+    render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(mockReadLive).toHaveBeenCalled(), { timeout: 5000 });
+    await waitFor(() => expect(onCurrent('Flexii inclinat')).toBe(true), { timeout: 8000 });
+    expect(useWorkoutStore.getState().sessionExercises?.list.map((e) => e.engineName)).toEqual(['Incline DB Curl', 'Hammer Curl', 'Cable Triceps Pushdown Straight Bar']);
+  });
+
+  it('his "Fa-l acum" pulls the same exercise forward here, with who', async () => {
+    mockReadLive.mockResolvedValue(hostBeat({ now: [{ engineName: 'Pushdown', at: Date.now() }] }));
+    render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(onCurrent('Extensii triceps')).toBe(true), { timeout: 5000 });
+    expect(toast.getSnapshot().map((x) => x.message).join(' ')).toMatch(/Daniel face acum Extensii triceps/);
+  });
+});

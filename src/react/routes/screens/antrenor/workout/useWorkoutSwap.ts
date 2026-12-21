@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { gotoPath } from '../../../../lib/navigation';
@@ -77,8 +77,9 @@ export interface UseWorkoutSwapArgs {
   bumpActivity: () => void;
   advanceOrFinish: () => void;
   navigate: NavigateFunction;
-  /** "Ocupat" deferred this machine (live session: the friends follow it). */
-  onBusyDeferred?: (engineName: string) => void;
+  /** "Ocupat" deferred this machine (live session: the friends follow it). `after` = the
+   *  exercise it now sits right behind (live_order_sync_v1: the friends land it there too). */
+  onBusyDeferred?: (engineName: string, extra?: { after?: string | undefined; of?: string | undefined }) => void;
 }
 
 export interface SwapPickSheetState {
@@ -266,8 +267,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   //     remaining sets around (an honest scope choice — DOCUMENTED in the report).
   // Defers the current, not-started exercise behind the best later slot; false when
   // there is nothing to defer (no list / mid-exercise / last slot) — the caller decides.
+  const deferredAfter = useRef<string | undefined>(undefined);
   const deferCurrent = useCallback((message: string): boolean => {
     const list = exercises;
+    deferredAfter.current = undefined;
     // No engineName fixture / no list → legacy pick-list (never strand the user).
     if (
       list === null ||
@@ -327,6 +330,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // After the forward rotation [safeExIdx..anchor], the busy exercise sits at
     // `anchor` (its old neighbours having shifted down by one). Reorder the local
     // list to match, then remap the store's index-keyed maps the same way.
+    deferredAfter.current = list[anchor]!.engineName ?? list[anchor]!.name;
     setExercises((prev) => {
       if (prev === null) return prev;
       const next = prev.slice();
@@ -365,8 +369,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       openPickList('equipment-swap');
       return;
     }
-    if (currentExercise.engineName) onBusyDeferred?.(currentExercise.engineName);
-  }, [bumpActivity, deferCurrent, currentExercise.name, currentExercise.engineName, openPickList, onBusyDeferred]);
+    if (currentExercise.engineName) onBusyDeferred?.(currentExercise.engineName, { after: deferredAfter.current, of: currentExercise.liveOf });
+  }, [bumpActivity, deferCurrent, currentExercise.name, currentExercise.engineName, currentExercise.liveOf, openPickList, onBusyDeferred]);
 
   // Live session (founder 2026-11-22): a friend marked this machine busy → the same move.
   const deferCurrentForPartner = useCallback(

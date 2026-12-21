@@ -31,8 +31,15 @@ export interface Beat {
   ts: number;
   done?: boolean;
   /** Machines I marked busy ("Ocupat") in the last BUSY_SYNC_MS (founder 2026-11-22). */
-  busy?: Array<{ engineName: string; at: number }>;
+  busy?: OrderMark[];
+  /** Exercises I pulled forward ("Fa-l acum") in the last BUSY_SYNC_MS (founder 2026-12-21).
+   *  Its own field: an older app reading `busy` must never defer what was brought forward. */
+  now?: OrderMark[];
 }
+
+/** One order change in a beat. `of` = the host engineName the slot runs for (livePlan);
+ *  `after` = the exercise a deferred one now sits right after (so the friend lands it there). */
+export interface OrderMark { engineName: string; at: number; of?: string; after?: string }
 
 // Founder 2026-11-22: "când dau busy la un aparat, iar Dan e cu mine în sesiune... și are
 // același aparat... nu ar fi normal să i se sincronizeze și lui busy-ul meu?" — a busy

@@ -89,7 +89,8 @@ import { useInactivityWatch } from './workout/useInactivityWatch';
 import { useWorkoutSwap } from './workout/useWorkoutSwap';
 import { useLiveTraining } from './workout/useLiveTraining';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
-import { BUSY_SYNC_MS, endLive } from '../../../lib/liveSession';
+import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../lib/liveSession';
+import { followPartnerOrder, markNamesFor, ownMark } from '../../../lib/liveOrder';
 import { toast } from '../../../lib/toast';
 import { debugLog } from '../../../lib/debugLog';
 
@@ -150,10 +151,13 @@ export function Workout(): JSX.Element {
   const bringExerciseForward = useWorkoutStore((s) => s.bringExerciseForward);
   // Live session (founder 2026-11-22) — my "Ocupat" marks, published in my beat so a
   // friend on the same machine gets the same move.
-  const [busyMarks, setBusyMarks] = useState<Array<{ engineName: string; at: number }>>([]);
-  const handleBusyDeferred = useCallback((engineName: string): void => {
-    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), { engineName, at: Date.now() }]);
+  const [busyMarks, setBusyMarks] = useState<OrderMark[]>([]);
+  const handleBusyDeferred = useCallback((engineName: string, extra?: { after?: string | undefined; of?: string | undefined }): void => {
+    const mark = isEnabled('live_order_sync_v1') ? ownMark(engineName, extra) : { engineName, at: Date.now() };
+    setBusyMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), mark]);
   }, []);
+  // live_order_sync_v1 (founder 2026-12-21) — my "Fa-l acum" marks: the friends pull it forward too.
+  const [nowMarks, setNowMarks] = useState<OrderMark[]>([]);
   // Daniel smoke 2026-05-28 (#2 + #6) — per-exIdx refusal-tried set + mutation.
   const refusalTriedByEx = useWorkoutStore((s) => s.refusalTriedByEx);
   const markRefusalTried = useWorkoutStore((s) => s.markRefusalTried);
@@ -1644,6 +1648,11 @@ export function Workout(): JSX.Element {
     (slotIdx: number, name: string): void => {
       bumpActivity();
       const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
+      const pulled = exercises?.[slotIdx];
+      if (pulled && isEnabled('live_order_sync_v1')) {
+        const { engineName: en, of } = markNamesFor(pulled);
+        setNowMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), ownMark(en, { of })]);
+      }
       if (to < slotIdx) {
         setExercises((prev) => {
           if (prev === null) return prev;
@@ -1659,7 +1668,7 @@ export function Workout(): JSX.Element {
         variant: 'success',
       });
     },
-    [bumpActivity, currentSetIdx, safeExIdx, bringExerciseForward],
+    [bumpActivity, currentSetIdx, safeExIdx, bringExerciseForward, exercises],
   );
   // Training together (founder 2026-11-07): where the friends in this live session
   // are, "Randul tau", and "Treci si tu" — a friend's exercise still ahead of me
@@ -1667,7 +1676,19 @@ export function Workout(): JSX.Element {
   const liveTraining = useLiveTraining(
     hasWorkout ? { exName: currentExercise.name, engineName: currentExercise.engineName ?? currentExercise.name, setIdx: currentSetIdx, sets: currentExercise.sets } : null,
     // A set waiting for its rating stays on its lift — no automatic move under it.
-    { busy: busyMarks, onPartnerBusy: (who) => (setLogged || editing ? false : deferCurrentForPartner(who)) },
+    {
+      busy: busyMarks,
+      onPartnerBusy: (who) => (setLogged || editing ? false : deferCurrentForPartner(who)),
+      now: nowMarks,
+      // live_order_sync_v1: a friend's busy / "Fa-l acum" on any exercise I have not started.
+      onPartnerOrder: (who, kind, mark) =>
+        followPartnerOrder(
+          who, kind, mark,
+          exercises === null ? null : { list: exercises, safeExIdx, history, dropped: droppedExercises },
+          currentSetIdx, setLogged || editing,
+          { deferCurrentForPartner, setExercises, deferExercise, bringExerciseForward },
+        ),
+    },
   );
   const liveSlotFor = useCallback(
     (engineName: string): number =>
