@@ -59,6 +59,7 @@ function resetStore(): void {
     lastRating: null,
     pausedSnapshot: null,
     lastSession: null,
+    sessionExercises: null,
     streak: 0,
   });
   localStorage.clear();
@@ -78,6 +79,31 @@ describe('SessionPill — conditional render', () => {
     useWorkoutStore.setState({ phase: 'logging', sessionStart: Date.now() });
     renderPill('/app/antrenor');
     expect(screen.getByTestId('session-pill')).toBeInTheDocument();
+  });
+
+  it('names the exercise of the running session, not the one the plan has in that slot', async () => {
+    const start = Date.now();
+    useWorkoutStore.setState({
+      phase: 'logging',
+      sessionStart: start,
+      exIdx: 1,
+      sessionExercises: { sessionStart: start, list: [{ name: 'Bench Press' }, { name: 'Arnold Press' }] as never },
+    });
+    renderPill('/app/antrenor');
+    await act(async () => {});
+    expect(screen.getByTestId('session-pill').textContent).toMatch(/^Arnold Press/);
+  });
+
+  it('a list kept from another session is ignored: the plan names the exercise', async () => {
+    const start = Date.now();
+    useWorkoutStore.setState({
+      phase: 'logging',
+      sessionStart: start,
+      exIdx: 1,
+      sessionExercises: { sessionStart: start - 1, list: [{ name: 'Bench Press' }, { name: 'Arnold Press' }] as never },
+    });
+    renderPill('/app/antrenor');
+    expect(await screen.findByText(/^Overhead Press/)).toBeInTheDocument();
   });
 
   it('NU render cand route=workout (anti-duplicate)', () => {

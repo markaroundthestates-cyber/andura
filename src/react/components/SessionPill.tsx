@@ -47,6 +47,7 @@ export function SessionPill(): JSX.Element | null {
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const pausedSnapshot = useWorkoutStore((s) => s.pausedSnapshot);
   const lastSession = useWorkoutStore((s) => s.lastSession);
+  const sessionExercises = useWorkoutStore((s) => s.sessionExercises);
   // Aerobic mode-gate (Daniel spec 2026-05-30) — a PURE aerobic user must never
   // see a gym "resume workout" pill (it taps straight into the gym workout
   // flow). Read before any conditional return (Rules of Hooks). 'gym' + 'both'
@@ -139,10 +140,12 @@ export function SessionPill(): JSX.Element | null {
 
   if (!active && !paused) return null;
 
-  // Phase 4 demo: derive workout title + exercise name din planned aggregate.
-  // Fallback "Sesiune" cand engine returns null or still loading.
+  // The name comes from the list this session really runs (a swap or "Ocupat" changes it),
+  // else from the plan; the generic "Session" label when neither is there yet.
+  const list =
+    sessionExercises && sessionExercises.sessionStart === sessionStart ? sessionExercises.list : planned?.exercises;
   const currentExerciseName =
-    planned?.exercises[Math.min(exIdx, (planned?.exercises.length ?? 1) - 1)]?.name ?? t('sessionPill.sessionFallback');
+    list?.[Math.min(exIdx, list.length - 1)]?.name ?? t('sessionPill.sessionFallback');
 
   const label = paused
     ? t('sessionPill.ariaLabel')
