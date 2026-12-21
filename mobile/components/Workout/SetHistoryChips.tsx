@@ -27,8 +27,8 @@ export function SetHistoryChips({
   const pendingBg = isDark ? colors.surface.glass2 : colors.surface.s2;
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
-  // Signature: a tappable 34 dp chip reaches a 48 dp target.
-  const slop = signed ? (SIGNATURE_METRICS.minTouch - 34) / 2 : undefined;
+  // A tappable 34 dp chip reaches a 48 dp target.
+  const slop = (SIGNATURE_METRICS.minTouch - 34) / 2;
 
   return (
     <View testID="set-history" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
@@ -39,9 +39,9 @@ export function SetHistoryChips({
         const detail = isDone
           ? isBodyweight
             ? (logged.addedKg ?? 0) > 0
-              ? `+${logged.addedKg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
-              : `${t('setLog.bodyweightLabel')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
-            : `${logged.kg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
+              ? `+${logged.addedKg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
+              : `${t('setLog.bodyweightLabel')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
+            : `${logged.kg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
           : undefined;
         // The value on the chip: the set he taps to correct is the one he means.
         const short = isDone && !isBodyweight ? `${logged.kg}×${logged.reps}` : null;

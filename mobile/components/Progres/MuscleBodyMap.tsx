@@ -320,6 +320,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                 <PressScale
                   key={v}
                   testID={v === 'front' ? 'body-map-view-front' : 'body-map-view-back'}
+                  hitSlop={{ top: 11, bottom: 11 }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => setView(v)}

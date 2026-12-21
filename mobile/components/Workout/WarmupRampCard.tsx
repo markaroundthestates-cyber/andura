@@ -118,7 +118,7 @@ export function WarmupRampCard({
             {t('workout.warmupCard.title')}
           </Text>
         </View>
-        <PressScale testID="warmup-dismiss" accessibilityRole="button" onPress={dismissAll}>
+        <PressScale testID="warmup-dismiss" hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }} accessibilityRole="button" onPress={dismissAll}>
           <Text style={{ fontSize: 12, fontWeight: '500', color: colors.ink3 }}>
             {t('workout.warmupCard.dismiss')}
           </Text>
@@ -164,7 +164,7 @@ export function WarmupRampCard({
           <Text style={{ fontSize: 14, color: colors.ink2 }}>
             {t('workout.warmupCard.resting', { sec: restLeft })}
           </Text>
-          <PressScale testID="warmup-rest-skip" accessibilityRole="button" onPress={skipRest}>
+          <PressScale testID="warmup-rest-skip" hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }} accessibilityRole="button" onPress={skipRest}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: colors.aquaInk }}>
               {t('workout.warmupCard.skipRest')}
             </Text>
@@ -173,6 +173,7 @@ export function WarmupRampCard({
       ) : (
         <PressScale
           testID="warmup-step-done"
+          hitSlop={{ top: 5, bottom: 5 }}
           accessibilityRole="button"
           onPress={completeStep}
           style={{

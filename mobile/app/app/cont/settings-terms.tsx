@@ -42,6 +42,7 @@ export default function SettingsTerms({ embedded = false }: { embedded?: boolean
     return (
       <Pressable
         testID={testID}
+        hitSlop={{ top: 4, bottom: 4 }}
         accessibilityRole="tab"
         accessibilityState={{ selected: on }}
         onPress={() => setActive(doc)}

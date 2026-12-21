@@ -99,6 +99,7 @@ export default function Noutati(): React.JSX.Element {
               </Text>
               <PressScale
                 testID="announcements-retry"
+                hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
                 accessibilityRole="button"
                 onPress={() => void load()}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}

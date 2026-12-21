@@ -418,6 +418,7 @@ export default function SettingsPrefs() {
               </Text>
               <Pressable
                 testID="advanced-desktop-feed-copy"
+                hitSlop={{ top: 8, bottom: 8 }}
                 accessibilityRole="button"
                 onPress={() => void handleCopyFeedUrl()}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}
@@ -479,6 +480,7 @@ export default function SettingsPrefs() {
               />
               <Pressable
                 testID="metabolic-event-add"
+                hitSlop={{ top: 6, bottom: 6 }}
                 accessibilityRole="button"
                 onPress={() => {
                   if (/^\d{4}-\d{2}-\d{2}$/.test(evDate.trim())) {
@@ -505,6 +507,7 @@ export default function SettingsPrefs() {
                   <Pressable
                     key={k}
                     testID={`metabolic-event-kind-${k}`}
+                    hitSlop={{ top: 3, bottom: 3, left: 3, right: 3 }}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => setEvKind(k)}
@@ -550,6 +553,7 @@ export default function SettingsPrefs() {
                     </Text>
                     <Pressable
                       testID={`metabolic-event-del-${ev.id}`}
+                      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
                       accessibilityRole="button"
                       onPress={() => removeMetabolicEvent(ev.id)}
                       style={{ paddingHorizontal: 6, paddingVertical: 2 }}
@@ -573,6 +577,7 @@ export default function SettingsPrefs() {
               <Pressable
                 key={b.scope}
                 testID={b.testID}
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 onPress={() => void handleExportDebugLog(b.scope)}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}

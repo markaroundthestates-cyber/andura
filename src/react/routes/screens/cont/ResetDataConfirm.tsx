@@ -8,15 +8,8 @@ import type { JSX } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { logger } from '../../../../util/logger.js';
-import { useWorkoutStore } from '../../../stores/workoutStore';
+import { resetInMemoryStores } from '../../../lib/resetStores';
 import { SubHeader } from '../../../components/SubHeader';
-import { useNutritionStore } from '../../../stores/nutritionStore';
-import { useOnboardingStore } from '../../../stores/onboardingStore';
-import { useSettingsStore } from '../../../stores/settingsStore';
-import { useScheduleStore } from '../../../stores/scheduleStore';
-import { useProgresStore } from '../../../stores/progresStore';
-import { useAerobicStore } from '../../../stores/aerobicStore';
-import { useCoachStore } from '../../../stores/coachStore';
 import { clearUserDataKeys, clearUserIndexedDB, clearUserCloudData } from '../../../../util/dataReset.js';
 import { forgetStaleReads } from '../../../lib/storeSync';
 import { gotoPath } from '../../../lib/navigation';
@@ -36,19 +29,7 @@ function wipeAllLocalData(): void {
     forgetStaleReads();
     // 1. In-memory Zustand resets so the UI reflects empty state immediately
     //    (without waiting for a reload to re-hydrate from the now-cleared keys).
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], abandonedSession: null });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useProgresStore.getState().reset();
-    // XCUT-2 — aerobicStore + coachStore were added AFTER this wipe was built, so
-    // a pure-SPA reset (no reload) left the prior user's aerobic classes + coach
-    // win-back state in memory until a manual refresh (shared-device PII leak).
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    resetInMemoryStores();
     // 2. Authoritative localStorage wipe — wv2-* stores + unprefixed engine keys
     //    + dynamic-prefix keys, preserving session + device-id + theme.
     clearUserDataKeys();

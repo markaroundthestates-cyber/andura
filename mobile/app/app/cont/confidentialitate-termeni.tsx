@@ -45,6 +45,7 @@ export default function ConfidentialitateTermeni(): React.JSX.Element {
               <PressScale
                 key={seg.id}
                 testID={`hub-tab-${seg.id}`}
+                hitSlop={{ top: 8, bottom: 8 }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 onPress={() => setTab(seg.id)}

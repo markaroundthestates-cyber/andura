@@ -204,6 +204,7 @@ export function PartnerInbox(): React.JSX.Element | null {
             </Text>
             <TextInput
               testID="partner-request-name"
+              accessibilityLabel={t('partner.nameLabel')}
               value={name}
               maxLength={40}
               onChangeText={setName}
@@ -370,6 +371,7 @@ function PartnerSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID={`${testId}-backdrop`}
+          accessible={false}
           onPress={onDismiss}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />

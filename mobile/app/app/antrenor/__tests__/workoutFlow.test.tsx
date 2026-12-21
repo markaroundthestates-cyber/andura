@@ -128,6 +128,27 @@ afterEach(() => {
   planSpy.mockRestore();
 });
 
+describe('"Ocupat" with nothing left after this exercise', () => {
+  it('opens the replacements instead of moving it behind finished work and straight back', async () => {
+    const ex = (id: string, engineName: string) => ({ id, name: engineName, engineName, sub: '', sets: 1, targetKg: 40, targetReps: 10, restSec: 60 });
+    planForCall = () => ({ ...PLAN, exerciseCount: 2, exercises: [ex('a', ENGINE), ex('b', 'Leg Extension')] });
+    const start = Date.now() - 60_000;
+    // The first exercise was skipped, the second is done, then the first was restored.
+    useWorkoutStore.setState({
+      phase: 'logging',
+      sessionStart: start,
+      exIdx: 0,
+      history: { 1: [{ kg: 40, reps: 10, rating: 'potrivit', timestamp: start, engineName: 'Leg Extension' }] } as never,
+    });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('wv2-ex-action-ocupat'));
+    expect(await screen.findByTestId('swap-pick-sheet')).toBeTruthy();
+    expect(useWorkoutStore.getState().deferredExercises).toEqual({});
+  });
+});
+
 describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => {
   it('2 sets + rating: sessionsHistory, lastSession.rating and engine logs keyed by engineName', async () => {
     const view = render(<Workout />);

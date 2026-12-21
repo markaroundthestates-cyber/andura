@@ -57,6 +57,7 @@ function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={ariaLabel}
+      hitSlop={signed ? undefined : { top: 6, bottom: 6, left: 4, right: 4 }}
       onPress={() => {
         haptic(8);
         onPress();
@@ -176,6 +177,7 @@ function DialTile({
       </Text>
       <TextInput
         testID={testID}
+        accessibilityLabel={label}
         value={buf}
         onChangeText={(raw) => {
           const clean = sanitizeNumericInput(raw, allowDecimal);
@@ -296,7 +298,7 @@ export function SetLogInput({
               accessibilityRole="button"
               accessibilityLabel={t('setLog.editAriaLabel')}
               onPress={onEdit}
-              style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
+              style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
             >
               <Pencil size={16} color={colors.ink2} />
             </PressScale>
@@ -360,7 +362,7 @@ export function SetLogInput({
           />
         </View>
         {secError && (
-          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: colors.accent.emberRed }}>
+          <Text testID="setlog-seconds-error" accessibilityRole="alert" style={{ marginBottom: 8, fontSize: 12, color: colors.brickDark }}>
             {secError}
           </Text>
         )}
@@ -488,7 +490,7 @@ export function SetLogInput({
             accessibilityRole="button"
             accessibilityLabel={t('setLog.editAriaLabel')}
             onPress={onEdit}
-            style={{ minWidth: 42, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
+            style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 999 }}
           >
             <Pencil size={16} color={colors.ink2} />
           </PressScale>
@@ -517,7 +519,7 @@ export function SetLogInput({
             plusTestID="kg-plus"
           />
           {kgInvalid && (
-            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
+            <Text testID="kg-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.brickDark }}>
               {t('setLog.kgError')}
             </Text>
           )}
@@ -537,7 +539,7 @@ export function SetLogInput({
             plusTestID="reps-plus"
           />
           {repsInvalid && (
-            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.accent.emberRed }}>
+            <Text testID="reps-input-error" accessibilityRole="alert" style={{ marginTop: 4, fontSize: 12, color: colors.brickDark }}>
               {t('setLog.repsError')}
             </Text>
           )}

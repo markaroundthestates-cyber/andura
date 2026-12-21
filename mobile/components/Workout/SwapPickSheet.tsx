@@ -43,6 +43,7 @@ export function SwapPickSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="swap-pick-sheet-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
@@ -164,6 +165,7 @@ export function SwapPickSheet({
               </PressScale>
               <PressScale
                 testID="swap-pick-cancel"
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 onPress={onClose}
                 style={{ paddingVertical: 10, alignItems: 'center', marginTop: 4, ...shapes.button }}

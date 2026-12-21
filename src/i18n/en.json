@@ -2322,6 +2322,7 @@
       "body2": "Your cloud backup is kept for 30 days. Sign back in within 30 days to restore your account, or it is permanently deleted.",
       "acceptCta": "Delete account",
       "cancelCta": "Cancel",
+      "busyCta": "Deleting your account...",
       "errorRetry": "We could not reach the server to delete your account. Check your connection and try again."
     },
     "restoreAccount": {
@@ -2330,6 +2331,7 @@
       "body": "You asked to delete this account. Your data is still here. Restore it now, or delete it for good.",
       "bodyExpired": "The 30-day restore window for this account has passed, so it can only be deleted now.",
       "restoreCta": "Restore account",
+      "restoringCta": "Restoring your account...",
       "deleteNowCta": "Delete now"
     },
     "resetData": {
@@ -2542,6 +2544,9 @@
     "sentBody": "We sent a sign-in link to {email}. Tap it to continue.",
     "errorInvalid": "Please enter a valid email address.",
     "errorGeneric": "Couldn't send the link. Please try again.",
+    "errorGoogle": "Google sign-in failed ({error}). Please try again.",
+    "reauthDelete": "To delete your account, sign in again. We will take you back to finish.",
+    "syncing": "Getting your account data...",
     "errorVerify": "That sign-in link didn't work. It may have expired or already been used. Send a new one.",
     "backAriaLabel": "Back",
     "loginTitle": "Welcome back",

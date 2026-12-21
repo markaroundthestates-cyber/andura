@@ -251,6 +251,7 @@ export function ScheduleDayPreviewSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="schedule-day-preview-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
         />
@@ -357,6 +358,7 @@ export function ScheduleDayPreviewSheet({
                       >
                         <PressScale
                           testID={`schedule-day-preview-exercise-toggle-${i}`}
+                          hitSlop={{ top: 2, bottom: 2 }}
                           accessibilityRole="button"
                           accessibilityState={{ expanded: isOpen }}
                           onPress={() => setExpandedIdx(isOpen ? null : i)}
@@ -404,6 +406,7 @@ export function ScheduleDayPreviewSheet({
                             </View>
                             <PressScale
                               testID={`schedule-day-preview-cantdo-${i}`}
+                              hitSlop={{ top: 2, bottom: 2 }}
                               accessibilityRole="button"
                               onPress={() => handleCantDo(ex)}
                               style={{
@@ -501,6 +504,7 @@ export function ScheduleDayPreviewSheet({
 
             <PressScale
               testID="schedule-day-preview-close"
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               onPress={onClose}
               style={{ marginTop: 4, paddingVertical: 10, minHeight: 44, justifyContent: 'center' }}

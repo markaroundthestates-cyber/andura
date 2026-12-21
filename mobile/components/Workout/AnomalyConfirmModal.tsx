@@ -86,6 +86,7 @@ export function AnomalyConfirmModal({
           </PressScale>
           <PressScale
             testID="anomaly-confirm-confirm"
+            hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="button"
             onPress={onConfirm}
             style={{ paddingVertical: 8, alignItems: 'center', ...shapes.button }}

@@ -154,6 +154,25 @@ describe('Auth', () => {
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
 
+  it('a failed Google sign-in speaks the app language', async () => {
+    (authMod.signInWithGoogleIdToken as jest.Mock).mockResolvedValueOnce({ ok: false, error: 'boom' });
+    render(<Auth />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    expect(await screen.findByText(t('auth.errorGoogle', { error: 'boom' }))).toBeTruthy();
+  });
+
+  it('sent here to delete the account: says why and returns to the delete screen', async () => {
+    useParamsMock.mockReturnValue({ reason: 'delete' });
+    render(<Auth />);
+    expect(screen.getByText(t('auth.reauthDelete'))).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/app/cont/delete-account-confirm'));
+  });
+
   it('skip-auth test drive sets the flag + routes to onboarding', () => {
     render(<Auth />);
     fireEvent.press(screen.getByTestId('auth-skip'));

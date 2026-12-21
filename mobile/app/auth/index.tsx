@@ -30,6 +30,7 @@ import { t, tArray } from '../../../src/i18n/index.js';
 
 const APP_HOME = '/app/antrenor';
 const RESTORE_ROUTE = '/app/cont/restore-account';
+const DELETE_ROUTE = '/app/cont/delete-account-confirm';
 const RESTORE_GATE_TIMEOUT_MS = 6000;
 
 async function awaitRestoreOrTimeout(): Promise<void> {
@@ -46,9 +47,11 @@ async function awaitRestoreOrTimeout(): Promise<void> {
 
 export default function Auth(): React.JSX.Element {
   const { colors } = useTheme();
-  const params = useLocalSearchParams<{ mode?: string; error?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; error?: string; reason?: string }>();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
   const setSkipAuth = useAppStore((s) => s.setSkipAuth);
+  // Sent here by "delete account" (it needs a recent sign-in): say so, then go back there.
+  const reauthForDelete = params.reason === 'delete';
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showVerifyError, setShowVerifyError] = useState(params.error != null);
@@ -92,7 +95,7 @@ export default function Auth(): React.JSX.Element {
     setSigningIn(false);
     const target = useAppStore.getState().pendingDeletionRestore
       ? RESTORE_ROUTE
-      : APP_HOME;
+      : reauthForDelete ? DELETE_ROUTE : APP_HOME;
     router.replace(target as never);
   }
 
@@ -116,6 +119,7 @@ export default function Auth(): React.JSX.Element {
         accessibilityRole="button"
         accessibilityLabel={t('auth.backAriaLabel')}
         testID="auth-back-splash"
+        hitSlop={6}
         style={{ position: 'absolute', top: 12, left: 12, padding: 8, zIndex: 10 }}
       >
         <ArrowLeft size={20} color={colors.ink2} />
@@ -136,6 +140,12 @@ export default function Auth(): React.JSX.Element {
             {mode === 'signup' ? t('auth.googleSignupSubtitle') : t('auth.googleLoginSubtitle')}
           </Text>
 
+          {reauthForDelete && (
+            <Text testID="auth-reauth-delete" accessibilityRole="alert" style={{ color: colors.ink, fontSize: 14, marginBottom: 16, textAlign: 'center', lineHeight: 20 }}>
+              {t('auth.reauthDelete')}
+            </Text>
+          )}
+
           {mode === 'signup' && (
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 16 }} testID="auth-consent">
               <Pressable
@@ -143,6 +153,7 @@ export default function Auth(): React.JSX.Element {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: consent }}
                 testID="auth-consent-checkbox"
+                hitSlop={15}
                 style={{
                   marginTop: 2,
                   width: 18,
@@ -213,7 +224,7 @@ export default function Auth(): React.JSX.Element {
             >
               {showVerifyError
                 ? t('auth.errorVerify')
-                : `Google sign-in failed (${error}). Please try again.`}
+                : t('auth.errorGoogle', { error: error ?? '' })}
             </Text>
           )}
 
@@ -221,6 +232,7 @@ export default function Auth(): React.JSX.Element {
             <Pressable
               onPress={() => { setMode('signup'); setError(null); }}
               testID="auth-to-signup"
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 16, paddingVertical: 8, alignItems: 'center' }}
             >
@@ -232,6 +244,7 @@ export default function Auth(): React.JSX.Element {
             <Pressable
               onPress={() => { setMode('login'); setConsent(false); setError(null); }}
               testID="auth-to-login"
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               style={{ width: '100%', marginTop: 12, paddingVertical: 8, alignItems: 'center' }}
             >
@@ -250,6 +263,7 @@ export default function Auth(): React.JSX.Element {
               <Pressable
                 onPress={handleSkipAuth}
                 testID="auth-skip"
+                hitSlop={{ top: 3, bottom: 3 }}
                 accessibilityRole="button"
                 className="border"
                 style={{ backgroundColor: colors.paper2, borderColor: colors.lineStrong, width: '100%', marginTop: 12, paddingVertical: 12, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
@@ -329,6 +343,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Pressable
           testID="auth-legal-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]}
         />
@@ -341,7 +356,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
             <Text className="font-bold" style={{ color: colors.ink, fontSize: 16 }}>
               {isTerms ? t('auth.legal.terms.title') : t('auth.legal.privacy.title')}
             </Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('auth.legal.closeAriaLabel')} testID="auth-legal-close" style={{ padding: 4 }}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('auth.legal.closeAriaLabel')} testID="auth-legal-close" hitSlop={10} style={{ padding: 4 }}>
               <X size={20} color={colors.ink2} />
             </Pressable>
           </View>

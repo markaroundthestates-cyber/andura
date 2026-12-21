@@ -7,14 +7,7 @@
 
 import { RotateCcw } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
-import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
-import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
-import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
-import { useProgresStore } from '../../../../src/react/stores/progresStore';
-import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
-import { useCoachStore } from '../../../../src/react/stores/coachStore';
+import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import {
   clearUserDataKeys,
   clearUserIndexedDB,
@@ -33,16 +26,7 @@ import { useTheme } from '../../../lib/theme';
 function wipeAllLocalData(): void {
   try {
     forgetStaleReads();
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], abandonedSession: null });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useProgresStore.getState().reset();
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    resetInMemoryStores();
     clearUserDataKeys();
     void clearUserIndexedDB();
   } catch (e) {

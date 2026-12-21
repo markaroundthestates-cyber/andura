@@ -26,7 +26,7 @@ export function Toggle({ checked, onToggle, ariaLabel, testId, disabled = false 
       testID={testId}
       disabled={disabled}
       onPress={onToggle}
-      hitSlop={10}
+      hitSlop={12}
       style={{
         width: 48,
         height: 24,

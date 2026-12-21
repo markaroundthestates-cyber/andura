@@ -58,6 +58,7 @@ export function MissingEquipmentConfirmSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID={k.testBackdrop}
+          accessible={false}
           onPress={onCancel}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
@@ -105,6 +106,7 @@ export function MissingEquipmentConfirmSheet({
             </PressScale>
             <PressScale
               testID={k.testCancel}
+              hitSlop={{ top: 4, bottom: 4 }}
               accessibilityRole="button"
               onPress={onCancel}
               style={{ paddingVertical: 10, alignItems: 'center', ...shapes.button }}

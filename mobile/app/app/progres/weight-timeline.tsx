@@ -179,6 +179,7 @@ export default function WeightTimeline(): React.JSX.Element {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 testID={`weight-timeline-range-${r.key}`}
+                hitSlop={{ top: 8, bottom: 8 }}
                 onPress={() => setRange(r.key)}
                 style={{
                   flex: 1,

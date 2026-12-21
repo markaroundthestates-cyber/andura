@@ -85,6 +85,7 @@ function ErrorFallback({ title, onReset }: { title: string | undefined; onReset:
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
         <Pressable
           testID="error-reset"
+          hitSlop={{ top: 3, bottom: 3 }}
           accessibilityRole="button"
           onPress={onReset}
           style={{ backgroundColor: colors.brick, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 14 }}
@@ -95,6 +96,7 @@ function ErrorFallback({ title, onReset }: { title: string | undefined; onReset:
         </Pressable>
         <Pressable
           testID="error-reload"
+          hitSlop={{ top: 3, bottom: 3 }}
           accessibilityRole="button"
           onPress={onReset}
           className="border"

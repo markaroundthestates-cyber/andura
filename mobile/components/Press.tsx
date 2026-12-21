@@ -59,6 +59,7 @@ export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
       <Animated.View style={animatedStyle}>
         <Pressable
           ref={ref}
+          accessibilityRole="button"
           disabled={disabled}
           onPressIn={(e) => {
             if (!reduced) progress.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.quad) });
@@ -78,6 +79,7 @@ export const PressScale = forwardRef<View, PressScaleProps>(function PressScale(
   return (
     <AnimatedPressable
       ref={ref}
+      accessibilityRole="button"
       disabled={disabled}
       onPressIn={(e) => {
         if (!reduced) progress.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.quad) });

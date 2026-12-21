@@ -101,7 +101,7 @@ export default function EnergyCause(): React.JSX.Element {
             </CauseRow>
           ))}
         </View>
-        <PressScale testID="energy-cause-skip" onPress={handleSkip} style={{ marginTop: 24, paddingVertical: 12, alignItems: 'center' }}>
+        <PressScale testID="energy-cause-skip" hitSlop={{ top: 3, bottom: 3 }} onPress={handleSkip} style={{ marginTop: 24, paddingVertical: 12, alignItems: 'center' }}>
           <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('energyCause.skipCta')}</Text>
         </PressScale>
       </ScrollView>

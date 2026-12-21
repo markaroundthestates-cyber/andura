@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text, Pressable, Image, InteractionManager } from 'react-native';
+import { AppState, ScrollView, View, Text, Pressable, Image, InteractionManager } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
@@ -266,6 +266,19 @@ export default function Antrenor(): React.JSX.Element {
     };
   }, [refreshCoach]);
 
+  // Left open overnight and brought back: another day, another plan. The sync above would
+  // redo it, but only with signal.
+  const shownDay = useRef(todayLocalKey());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' || shownDay.current === todayLocalKey()) return;
+      shownDay.current = todayLocalKey();
+      setReadinessTick((n) => n + 1);
+      refreshCoach();
+    });
+    return () => sub.remove();
+  }, [refreshCoach]);
+
   const readiness = coach?.readiness ?? null;
   // readinessTick guarantees fresh DB.get('readiness') read after focus / cloud sync.
   void readinessTick;
@@ -403,6 +416,7 @@ export default function Antrenor(): React.JSX.Element {
             <Pressable
               onPress={() => goto('cont')}
               testID="antrenor-header-avatar"
+              hitSlop={7}
               accessibilityRole="button"
               accessibilityLabel={t('cont.avatar.headerLabel')}
             >

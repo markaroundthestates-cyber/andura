@@ -126,7 +126,7 @@ export default function Istoric() {
       ) : (
       <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: colors.surface.glass2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
         {(['sessions', 'records'] as const).map((key) => (
-          <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
+          <Pressable key={key} testID={`istoric-tab-${key}`} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => {
               if (key !== tab) setExpanded(false);
               setTab(key);

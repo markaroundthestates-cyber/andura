@@ -56,6 +56,7 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <PressScale
           testID="inactivity-continue"
+          hitSlop={{ top: 5, bottom: 5 }}
           accessibilityRole="button"
           onPress={onContinue}
           style={{ flex: 1, backgroundColor: colors.brick, borderRadius: 10, paddingVertical: 10, ...shapes.button }}
@@ -66,6 +67,7 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
         </PressScale>
         <PressScale
           testID="inactivity-save-exit"
+          hitSlop={{ top: 5, bottom: 5 }}
           accessibilityRole="button"
           onPress={onSaveExit}
           style={{ borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, ...shapes.button }}

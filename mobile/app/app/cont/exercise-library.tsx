@@ -165,7 +165,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       <Text style={{ fontSize: 14, fontWeight: '600', color: isExcluded ? colors.ink3 : colors.ink }}>
                         {display.name}
                       </Text>
-                      <Text style={{ fontSize: 12, color: isExcluded ? colors.accent.ember : colors.ink3 }}>
+                      <Text style={{ fontSize: 12, color: isExcluded ? colors.emberInk : colors.ink3 }}>
                         {isExcluded ? t('exerciseLibrary.detail.excludedTag') : (display.sub ?? equipmentLabel(meta?.equipment_type))}
                       </Text>
                     </View>
@@ -199,6 +199,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       </View>
                       <PressScale
                         testID={`exercise-library-cantdo-${item.engineName}`}
+                        hitSlop={{ top: 6, bottom: 6 }}
                         accessibilityRole="button"
                         onPress={() => {
                           if (isExcluded) {
@@ -226,7 +227,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                         ) : (
                           <Ban size={14} color={colors.accent.ember} />
                         )}
-                        <Text style={{ fontSize: 13, fontWeight: '600', color: isExcluded ? colors.brick : colors.accent.ember }}>
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: isExcluded ? colors.brick : colors.emberInk }}>
                           {t(isExcluded ? 'exerciseLibrary.detail.canDoAgain' : 'exerciseLibrary.detail.cantDo')}
                         </Text>
                       </PressScale>

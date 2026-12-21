@@ -4,6 +4,7 @@
 // and CoachTodayCard renders the PWA duration band + week make-up note + passes
 // the scheduled session type to ScheduleOverride.
 
+import { AppState } from 'react-native';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -27,6 +28,7 @@ import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useCoachStore } from '../../../../../src/react/stores/coachStore';
 import { useScheduleStore, weekStartIso } from '../../../../../src/react/stores/scheduleStore';
+import * as coachDirector from '../../../../../src/react/lib/coachDirectorAggregate';
 import type { PlannedWorkoutOutput } from '../../../../../src/react/lib/engineWrappers';
 import { groupForExerciseBig11 } from '../../../../../src/engine/muscleRecovery.js';
 import { DB, tod } from '../../../../../src/db.js';
@@ -131,6 +133,32 @@ describe('Coach home parity', () => {
     expect(req.identifier).toBe(REST_NOTIF_ID);
     expect(req.trigger.seconds).toBeGreaterThanOrEqual(39);
     expect(req.trigger.seconds).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('Coach home left open overnight', () => {
+  it('coming back on another day composes that day again, without waiting for a sync', async () => {
+    resetStores();
+    const listeners: ((s: string) => void)[] = [];
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_e: string, cb: (s: string) => void) => {
+      listeners.push(cb);
+      return { remove: jest.fn() };
+    }) as never);
+    const compose = jest.spyOn(coachDirector, 'getCoachToday');
+    try {
+      render(<Antrenor />);
+      await act(async () => {});
+      compose.mockClear();
+      await act(async () => { listeners.forEach((cb) => cb('active')); });
+      expect(compose).not.toHaveBeenCalled(); // same day: nothing to redo
+      jest.useFakeTimers({ now: Date.now() + 86400000, doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'nextTick', 'queueMicrotask'] });
+      await act(async () => { listeners.forEach((cb) => cb('active')); });
+      expect(compose).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+      compose.mockRestore();
+      spy.mockRestore();
+    }
   });
 });
 

@@ -53,6 +53,7 @@ export default function Terms(): React.JSX.Element {
           accessibilityRole="button"
           accessibilityLabel={t('legalPage.back')}
           testID="terms-back"
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}
         >
           <ArrowLeft size={20} color={colors.ink2} />

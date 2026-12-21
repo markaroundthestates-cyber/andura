@@ -101,6 +101,7 @@ export function CoachRestCard({
       </View>
       <PressScale
         onPress={onLightSession}
+        hitSlop={{ top: 5, bottom: 5 }}
         style={{
           marginTop: 14,
           borderWidth: 1,
@@ -115,7 +116,7 @@ export function CoachRestCard({
           {t('coachRest.lightSessionCta')}
         </Text>
       </PressScale>
-      <PressScale onPress={onOverride} style={{ marginTop: 10, alignItems: 'center', ...minTouch }}>
+      <PressScale onPress={onOverride} hitSlop={{ top: 10, bottom: 18 }} style={{ marginTop: 10, alignItems: 'center', ...minTouch }}>
         <Text style={{ fontSize: 14, color: colors.ink2, textDecorationLine: 'underline' }}>
           {t('coachRest.overrideCta')}
         </Text>

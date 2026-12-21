@@ -63,6 +63,7 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
       >
         <PressScale
           testID="resume-session-resume"
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           onPress={onResume}
           style={{
@@ -80,6 +81,7 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
         </PressScale>
         <PressScale
           testID="resume-session-discard"
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           onPress={onDiscard}
           style={{

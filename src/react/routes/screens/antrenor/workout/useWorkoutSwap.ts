@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
+import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { gotoPath } from '../../../../lib/navigation';
 import {
   dedupQueueAfterSwap,
@@ -288,10 +289,13 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // must NOT have just pre-fatigued. Empty when muscles are unknown → the
     // muscle-safe predicate is vacuously true (we never block on missing data).
     const busyEngine = muscleSetFor(currentExercise.engineName ?? undefined);
-    // Slots strictly AFTER the current one.
+    // Slots strictly AFTER the current one that still have work: behind a finished or
+    // skipped one the exercise would come straight back.
+    const { history, droppedExercises } = useWorkoutStore.getState();
     const following: number[] = [];
     for (let i = safeExIdx + 1; i < list.length; i++) {
-      if (list[i]) following.push(i);
+      const ex = list[i];
+      if (ex && !droppedExercises[i] && (history[i]?.length ?? 0) < ex.sets) following.push(i);
     }
     // Nothing to defer behind → swap pick-list (deferring is meaningless).
     if (following.length === 0) {
