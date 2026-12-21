@@ -33,6 +33,10 @@ import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh 
 import { installNativePush } from '../lib/nativePush';
 import { closeStaleSession } from '../lib/staleSession';
 import { setCrashRoute } from '../lib/crashLog';
+import { installComposeYield } from '../lib/composeYield';
+
+// Before any screen composes a plan.
+installComposeYield();
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.

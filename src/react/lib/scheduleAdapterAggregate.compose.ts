@@ -35,6 +35,8 @@ import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
 import { cachedPlan } from './planCache';
+import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
+import type { ComposeRun } from '../../engine/composeSteps.js';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import {
   emphasizedGroups as resolveEmphasizedGroups,
@@ -1550,15 +1552,19 @@ export async function composePlannedWorkoutToday(
     /** Today is a rest day in the calendar but the user started a session anyway. */
     trainOnRestDay?: boolean;
     _mrvRecompute?: boolean;
+    /** The compose run (composeSteps): yields between steps, stops when superseded. */
+    _run?: ComposeRun | null;
   } = {},
 ): Promise<PlannedWorkoutOutput | null> {
+  const run = options._run ?? null;
   try {
-    const userState = readScoped(buildUserStateForPipeline);
+    const userState = await composeStep(run, 'userState', buildUserStateForPipeline);
     // "Different group" ephemeral override threaded into the engine (the engine
     // swaps today's scheduled cluster for the most-recovered alternative, in-memory
     // only). Default {} → byte-identical to the prior single-arg behavior.
     const plan = await getDailyWorkout(userState, now, options);
     if (plan === null) return null;
+    await composeYield(run);
     // Signal-bus sink (dev-gated, default OFF → no-op). The engine attaches the
     // PURE computed-vs-applied trace as an additive `__signalTrace` field; only
     // this React boundary persists it (engine stays React-free).
@@ -1711,7 +1717,11 @@ export async function composePlannedWorkoutToday(
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
       )
       : stationed;
-    const mapped = readScoped(() => planExercises.map((ex, idx) =>
+    // One step per exercise (each a full DP recommendation): the UI breathes in between.
+    const mapped: PlannedExercise[] = [];
+    for (let idx = 0; idx < planExercises.length; idx++) {
+      const ex = planExercises[idx]!;
+      mapped.push(await composeStep(run, 'exercise', () =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1726,7 +1736,8 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-    ));
+      ));
+    }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
     // userState slice the pipeline + specialization Gate 1 consume); null/unknown
@@ -1996,21 +2007,25 @@ export async function composePlannedWorkoutToday(
         const {
           differentMuscle: _omitToday,
           differentMuscleCluster: _omitTodayPick,
+          _run: _omitRun,
           ...baseOpts
         } = options;
         const composeDay = async (dIdx: number) => {
           // A sibling day == today → reuse the already-built final plan (no recompose).
           if (dIdx === planDayIdx) return { exercises: trimmedExercises };
+          // Superseded: no more siblings for a plan nobody will get.
+          if (run && run.superseded) throw new ComposeSuperseded();
           const d = new Date(monday);
           d.setDate(monday.getDate() + dIdx);
           // Siblings are the same for every caller this week (today's card, each
           // day preview, the workout screen): share them through the plan cache,
           // which recomposes on any stored change, a new day or after 15 min.
           const sibKey = `mrvsib|${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}|${JSON.stringify(baseOpts)}`;
-          const sib = await cachedPlan(sibKey, () =>
+          const sib = await cachedPlan(sibKey, (sibRun) =>
             composePlannedWorkoutToday(d, {
               ...baseOpts,
               _mrvRecompute: true,
+              _run: sibRun,
             }),
           );
           return sib ? { exercises: sib.exercises } : null;
@@ -2019,6 +2034,7 @@ export async function composePlannedWorkoutToday(
           activeWeek: planActiveWeek,
           composeDay,
         });
+        await composeYield(run);
         const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
       }
@@ -2163,6 +2179,7 @@ export async function composePlannedWorkoutToday(
       ...(decisionTrace !== null ? { decisionTrace } : {}),
     };
   } catch (e) {
+    if (e instanceof ComposeSuperseded) throw e;
     logger.warn('[scheduleAdapterAggregate] composePlannedWorkoutToday failed:', e);
     return null;
   }

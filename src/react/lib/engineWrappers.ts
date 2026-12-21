@@ -369,7 +369,7 @@ export async function getTodayWorkout(
     // "Different group" ephemeral override (ScheduleOverride "Alta grupa") threaded
     // through. Default {} → byte-identical to the prior no-arg behavior for every
     // other consumer (Antrenor / Workout / PostRpe / SessionPill / coachDirector).
-    const planned = await cachedPlan(`today|${JSON.stringify(options)}`, () => composePlannedWorkoutToday(new Date(), options));
+    const planned = await cachedPlan(`today|${JSON.stringify(options)}`, (run) => composePlannedWorkoutToday(new Date(), { ...options, _run: run }));
     if (planned === null) return null;
     return applyMmiCapToWorkout(planned);
   } catch (e) {
@@ -398,7 +398,7 @@ export async function getTodayWorkout(
  */
 export async function getWorkoutForDay(dayIdx: number): Promise<PlannedWorkoutOutput | null> {
   try {
-    const planned = await cachedPlan(`day|${dayIdx}`, () => composePlannedWorkoutToday(dateForWeekdayIndex(dayIdx)));
+    const planned = await cachedPlan(`day|${dayIdx}`, (run) => composePlannedWorkoutToday(dateForWeekdayIndex(dayIdx), { _run: run }));
     if (planned === null) return null;
     return applyMmiCapToWorkout(planned);
   } catch (e) {

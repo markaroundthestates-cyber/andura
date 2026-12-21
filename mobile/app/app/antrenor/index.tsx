@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text, Pressable, Image } from 'react-native';
+import { ScrollView, View, Text, Pressable, Image, InteractionManager } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
@@ -26,6 +26,8 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
 import { planFingerprint } from '../../../../src/react/lib/planCache';
+import { newComposeRun, ComposeSuperseded } from '../../../../src/engine/composeSteps.js';
+import type { ComposeRun } from '../../../../src/engine/composeSteps.js';
 import { getTodayReadiness } from '../../../../src/engine/readiness.js';
 import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
@@ -191,21 +193,28 @@ export default function Antrenor(): React.JSX.Element {
   const [coachError, setCoachError] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
+  // The refresh still composing. A newer trigger (focus, cloud sync, schedule) supersedes
+  // it: the compose yields between steps now, so the sync callback lands mid-compose and
+  // the old run stops at its next step instead of finishing a plan nobody will show.
+  const coachRunRef = useRef<ComposeRun | null>(null);
   const refreshCoach = useCallback(() => {
     if (scheduleEditMode || !coldReadDone) return () => {};
     let cancelled = false;
     const run = () => {
-      getCoachToday()
+      if (coachRunRef.current) coachRunRef.current.superseded = true;
+      const coachRun = newComposeRun();
+      coachRunRef.current = coachRun;
+      getCoachToday({ run: coachRun })
         .then((c) => {
-          if (!cancelled) {
+          if (!cancelled && !coachRun.superseded) {
             writePersistedCoachSnapshot(c);
             setCoach(c);
             setCoachError(false);
             setReadinessTick((n) => n + 1);
           }
         })
-        .catch(() => {
-          if (!cancelled) setCoachError(true);
+        .catch((e: unknown) => {
+          if (!cancelled && !(e instanceof ComposeSuperseded)) setCoachError(true);
         });
     };
     if (IS_JEST) {
@@ -214,10 +223,16 @@ export default function Antrenor(): React.JSX.Element {
         cancelled = true;
       };
     }
-    const timer = setTimeout(run, _cachedCoach ? 32 : 16);
+    // After the running interactions (tab switch, entrance animations); the compose
+    // itself yields between steps (composeSteps), so taps get through while it runs.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(run, _cachedCoach ? 32 : 16);
+    });
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      task.cancel();
+      if (timer !== null) clearTimeout(timer);
     };
   }, [scheduleEditMode, coldReadDone]);
 

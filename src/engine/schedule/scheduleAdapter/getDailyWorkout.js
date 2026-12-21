@@ -5,7 +5,7 @@ import { buildEngineContext } from '../../../coach/orchestrator/contextBuilder.j
 import { runPipeline } from '../../../coach/orchestrator/index.js';
 import { logger } from '../../../util/logger.js';
 import { captureException } from '../../../util/sentry.js';
-import { DB } from '../../../db.js';
+import { composeYield, composeStep, ComposeSuperseded } from '../../composeSteps.js';
 import {
   periodizationAdapter,
   goalAdaptationAdapter,
@@ -104,11 +104,12 @@ import {
  *
  * @param {object} [userState] - { user, recentSessions, weights, profileTier, flags, meta }
  * @param {Date} [now=new Date()] - injected for deterministic testing
- * @param {{differentMuscle?: boolean, differentMuscleCluster?: string, trainOnRestDay?: boolean, _mrvRecompute?: boolean}} [options]
+ * @param {{differentMuscle?: boolean, differentMuscleCluster?: string, trainOnRestDay?: boolean, _mrvRecompute?: boolean, _run?: import('../../composeSteps.js').ComposeRun|null}} [options]
  *   differentMuscle = swap today's cluster for an alternative (today only, never
  *   persisted); differentMuscleCluster = the user's OWN pick among the ranked
  *   alternatives (ignored unless differentMuscle is set and it names a real,
  *   non-scheduled Big-6 cluster → engine picks the freshest, as before)
+ *   _run = the compose run (composeSteps): yields between engines, stops when superseded
  * @returns {Promise<{
  *   type: 'training',
  *   sessionType: string,
@@ -176,9 +177,13 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     deloadAdapter,
   ];
 
+  // A yield point before each engine (composeSteps: none unless installed).
+  const run = options?._run ?? null;
+  const stepped = adapters.map((a) => ({ ...a, invoke: async (/** @type {any} */ c) => { await composeYield(run); return a.invoke(c); } }));
+
   let results;
   try {
-    results = await runPipeline(ctx, adapters);
+    results = await runPipeline(ctx, stepped);
   } catch (err) {
     // M-1 audit 2026-06-10: a crashed pipeline used to be swallowed silently and
     // rendered as a rest day — indistinguishable from a real rest day for both
@@ -188,12 +193,13 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     return null;
   }
 
+  // Superseded mid-pipeline: the halted pipeline is not a rest day.
+  if (run && run.superseded) throw new ComposeSuperseded();
+
   // Everything after the pipeline is synchronous: run it in one storage read scope
   // (each stored key fetched once instead of thousands of times on native).
   const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse };
-  return DB.readScope
-    ? DB.readScope(() => planFromPipeline(userState, options, results, pre))
-    : planFromPipeline(userState, options, results, pre);
+  return composeStep(run, 'plan', () => planFromPipeline(userState, options, results, pre));
 }
 
 /**
