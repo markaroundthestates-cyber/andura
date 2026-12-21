@@ -208,6 +208,7 @@ export function ObiectivCard(): React.JSX.Element {
             }}
             onChangeText={handleWeightChange}
             testID="obiectiv-target-weight-input"
+            accessibilityLabel={t('obiectiv.targetWeightLabel')}
             placeholder="—"
             placeholderTextColor={colors.ink3}
             style={{
@@ -246,6 +247,7 @@ export function ObiectivCard(): React.JSX.Element {
             onBlur={() => setDeadlineFocused(false)}
             onChangeText={handleDeadlineChange}
             testID="obiectiv-target-month-input"
+            accessibilityLabel={t('obiectiv.targetMonthLabel')}
             placeholder="DD/MM/YYYY"
             placeholderTextColor={colors.ink3}
             style={{

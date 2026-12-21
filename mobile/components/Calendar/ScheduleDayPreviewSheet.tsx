@@ -251,6 +251,7 @@ export function ScheduleDayPreviewSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="schedule-day-preview-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]}
         />

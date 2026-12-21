@@ -39,9 +39,9 @@ export function SetHistoryChips({
         const detail = isDone
           ? isBodyweight
             ? (logged.addedKg ?? 0) > 0
-              ? `+${logged.addedKg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
-              : `${t('setLog.bodyweightLabel')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
-            : `${logged.kg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${logged.rating}`
+              ? `+${logged.addedKg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
+              : `${t('setLog.bodyweightLabel')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
+            : `${logged.kg} ${t('common.kg')} x ${logged.reps} ${t('common.reps')} - ${t(`setRating.options.${logged.rating}`)}`
           : undefined;
         // The value on the chip: the set he taps to correct is the one he means.
         const short = isDone && !isBodyweight ? `${logged.kg}×${logged.reps}` : null;

@@ -164,6 +164,7 @@ export default function SalaMea(): React.JSX.Element {
                   </View>
                   <PressScale
                     testID={`sala-mea-gym-${g.id}-select`}
+                    accessibilityState={{ selected: isActive }}
                     onPress={() => {
                       setActiveGym(g.id);
                       setDrafts({});
@@ -202,6 +203,7 @@ export default function SalaMea(): React.JSX.Element {
                       </PressScale>
                       <PressScale
                         testID={`sala-mea-gym-${g.id}-delete-no`}
+                        accessibilityLabel={t('gymProfile.cancel')}
                         onPress={() => setConfirmDeleteId(null)}
                         style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
                       >
@@ -211,6 +213,7 @@ export default function SalaMea(): React.JSX.Element {
                   ) : (
                     <PressScale
                       testID={`sala-mea-gym-${g.id}-delete`}
+                      accessibilityLabel={`${t('gymProfile.delete')}: ${g.name}`}
                       onPress={() => setConfirmDeleteId(g.id)}
                       style={{ width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }}
                     >
@@ -227,6 +230,7 @@ export default function SalaMea(): React.JSX.Element {
           <Card testID="sala-mea-add-form" style={{ padding: 16, gap: 12 }}>
             <TextInput
               testID="sala-mea-new-name"
+              accessibilityLabel={t('gymProfile.namePlaceholder')}
               value={newName}
               onChangeText={setNewName}
               onSubmitEditing={handleAdd}
@@ -298,6 +302,7 @@ export default function SalaMea(): React.JSX.Element {
                     </View>
                     <TextInput
                       testID={`sala-mea-stack-${st}`}
+                      accessibilityLabel={t(`gymProfile.stations.${st}`)}
                       value={stackText(st)}
                       onChangeText={(val) => setDrafts((d) => ({ ...d, [st]: val }))}
                       onBlur={() => commitStack(st)}

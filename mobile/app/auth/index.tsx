@@ -338,6 +338,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Pressable
           testID="auth-legal-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]}
         />

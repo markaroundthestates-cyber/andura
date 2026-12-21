@@ -23,6 +23,7 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="why-modal-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />

@@ -118,6 +118,7 @@ export default function Prieteni(): React.JSX.Element {
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.nameLabel')}</Text>
           <TextInput
             testID="prieteni-name"
+            accessibilityLabel={t('partner.nameLabel')}
             value={name}
             maxLength={40}
             onChangeText={setName}
@@ -223,6 +224,7 @@ export default function Prieteni(): React.JSX.Element {
           </View>
           <TextInput
             testID="prieteni-email"
+            accessibilityLabel={t('partner.emailPlaceholder')}
             keyboardType="email-address"
             autoCapitalize="none"
             value={email}

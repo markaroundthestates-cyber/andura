@@ -43,6 +43,7 @@ export function SwapPickSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="swap-pick-sheet-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />

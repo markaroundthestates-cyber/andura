@@ -163,7 +163,7 @@ export default function LogWeight(): React.JSX.Element {
           onPress={handleSave}
           style={{ width: '100%' }}
         />
-        <Pressable onPress={handleCancel} testID="weight-cancel" style={{ width: '100%', paddingVertical: 12, alignItems: 'center', minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined, justifyContent: 'center' }}>
+        <Pressable onPress={handleCancel} testID="weight-cancel" accessibilityRole="button" style={{ width: '100%', paddingVertical: 12, alignItems: 'center', minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined, justifyContent: 'center' }}>
           <Text style={{ fontSize: 14, color: colors.ink3 }}>
             {t('progres.logWeight.cancelCta')}
           </Text>

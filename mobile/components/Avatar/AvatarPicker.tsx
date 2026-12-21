@@ -29,6 +29,7 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
           onPress={() => setSelected(null)}
           testID="avatar-pick-none"
           accessibilityRole="button"
+          accessibilityState={{ selected: selected === null }}
           style={{
             padding: 3,
             borderRadius: 999,
@@ -46,6 +47,8 @@ export function AvatarPicker({ currentId, initial, onConfirm, onCancel }: Avatar
               onPress={() => setSelected(id)}
               testID={`avatar-pick-${id}`}
               accessibilityRole="button"
+              accessibilityLabel={t(`cont.avatar.presets.${id}`)}
+              accessibilityState={{ selected: active }}
               style={{
                 padding: 3,
                 borderRadius: 999,

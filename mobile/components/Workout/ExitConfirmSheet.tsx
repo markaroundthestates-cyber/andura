@@ -34,6 +34,7 @@ export function ExitConfirmSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="exit-sheet-backdrop"
+          accessible={false}
           onPress={() => onChoose('continue')}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />

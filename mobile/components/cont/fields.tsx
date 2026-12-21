@@ -12,12 +12,15 @@ import { PulseCard, type PulseGlowVariant } from '../pulse/PulseCard';
 // source. Pulse field idiom (global.css .pulse-field: --surface-2 glass fill +
 // hairline --line border) is reproduced with the dark tokens.
 
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { SignatureCard, useSignature } from '../signature';
+
+/** The row's label, read out by the input inside it. */
+const RowLabel = createContext<string | undefined>(undefined);
 
 // ── LabelRow — row text on the left, control on the right ────────────────────
 // RN twin of rows.tsx LabelRow. The web wrapped INPUT children in <label> for
@@ -47,7 +50,7 @@ export function LabelRow({
       }}
     >
       <Text style={{ fontSize: 14, color: colors.ink, flexShrink: 1 }}>{label}</Text>
-      {children}
+      <RowLabel.Provider value={label}>{children}</RowLabel.Provider>
     </View>
   );
 }
@@ -64,6 +67,7 @@ export function NumberField({
   disabled = false,
   placeholder,
   invalid = false,
+  label,
 }: {
   value: string;
   onChangeText: (v: string) => void;
@@ -72,11 +76,15 @@ export function NumberField({
   disabled?: boolean;
   placeholder?: string;
   invalid?: boolean;
+  /** Only outside a LabelRow, which gives its own. */
+  label?: string;
 }) {
   const { colors } = useTheme();
+  const rowLabel = useContext(RowLabel);
   return (
     <TextInput
       testID={testID}
+      accessibilityLabel={label ?? rowLabel}
       value={value}
       // Some locale keypads offer only a comma.
       onChangeText={(v) => onChangeText(decimal ? v.replace(',', '.') : v)}

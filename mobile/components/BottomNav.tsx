@@ -138,6 +138,7 @@ export function BottomNav() {
               key={id}
               testID={`bottom-nav-${id}`}
               accessibilityRole="tab"
+              accessibilityLabel={t(`nav.tabs.${id}`)}
               accessibilityState={{ selected: active }}
               onPress={() => {
                 if (!active) {

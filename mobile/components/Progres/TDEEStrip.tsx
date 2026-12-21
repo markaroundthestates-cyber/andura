@@ -330,6 +330,7 @@ export function TDEEStrip(): React.JSX.Element {
           <Pressable
             onPress={saveBoth}
             testID="nutri-save"
+            accessibilityRole="button"
             style={{
               marginTop: 12,
               minHeight: 44,

@@ -176,6 +176,7 @@ function DialTile({
       </Text>
       <TextInput
         testID={testID}
+        accessibilityLabel={label}
         value={buf}
         onChangeText={(raw) => {
           const clean = sanitizeNumericInput(raw, allowDecimal);

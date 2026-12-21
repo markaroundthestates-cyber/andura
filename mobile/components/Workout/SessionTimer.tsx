@@ -234,6 +234,7 @@ function SessionTimerImpl({
           <View style={{ flex: 1, justifyContent: 'flex-end' }}>
             <Pressable
               testID="workout-menu-backdrop"
+              accessible={false}
               onPress={closeMenu}
               style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
             />
