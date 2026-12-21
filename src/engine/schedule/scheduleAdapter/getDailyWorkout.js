@@ -50,6 +50,7 @@ import {
   reshapeMaintenanceWeek,
 } from './frequencySplit.js';
 import { pickAlternativeCluster } from './alternativeCluster.js';
+import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
 import { resolveExperienceId } from '../../periodization/volumeLandmarks.js';
@@ -320,7 +321,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
         : Math.min(maintMaxDays, lowCapMaxDays);
   const activeWeek =
     effectiveMaxDays !== null
-      ? reshapeMaintenanceWeek(resolvedActiveWeek, effectiveMaxDays)
+      ? (isEnabled('dp_injured_cap_own_days_v1') ? reshapeWithinActiveDays : reshapeMaintenanceWeek)(resolvedActiveWeek, effectiveMaxDays)
       : resolvedActiveWeek;
   // A day the reshape turned from nominal-training into REST is now a real rest day:
   // return null (the same contract the calendar-override rest-day check uses above).

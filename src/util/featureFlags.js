@@ -739,6 +739,12 @@ export const FLAGS = Object.freeze({
   //   the fatigue-scaled trim takes sets from a group whose day dose is at/below its weekly
   //   MEV, the day may run to the persona cap in his own minutes. Pinned OFF in fp + sims.
   dp_lone_day_mev_time_v1: { rollout: 1, default: true },
+  // dp_injured_cap_own_days_v1 (2026-12-21, audit firstweek1221) — the day cap (injured 3,
+  //   maintenance / older) kept fixed weekdays Mon/Thu/Sun whatever his calendar said: a
+  //   lumbar Mon/Tue/Thu/Fri week kept Mon + Thu (Sunday is his rest day) -> 2 sessions, every
+  //   group under MEV. The capped days are now picked AMONG his calendar days, spread widest
+  //   (injuredCapOwnDays.js). Pinned OFF in fp + sims.
+  dp_injured_cap_own_days_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).
