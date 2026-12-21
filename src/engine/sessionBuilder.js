@@ -19,6 +19,7 @@ import { isoWeek } from '../util/isoWeek.js';
 // cycle-safe: lumbarDedup → frequencySplit → (constants, focus) only.
 import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
+import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
 // lower/full) — the target muscle groups + their session-slot bias come from the
@@ -4346,6 +4347,30 @@ export function buildSession(cluster, ctx) {
     }
   }
 
+  // dp_fullbody_rotation_v1 — the group a full-body day drops rotates across the week
+  // (schedule/fullbodyRotation.js); swaps only, sets floored to MEV/appearances below.
+  const mevOfRo = (g) => ISRAETEL_BASELINES[BIG11_RO_TO_EN_MAP[g] ?? g]?.MEV ?? 0;
+  const rotationOrder = cluster === 'full' && ctx?.fullbodyRotation
+    ? targets.filter((g) => mevOfRo(g) > 0) : [];
+  const rotationPlan = rotationOrder.length
+    ? fullbodyRotationPlan(rotationOrder.map((g) => ({ g, mev: mevOfRo(g) })), effectiveCap, ctx.fullbodyRotation.n)
+    : null;
+  if (rotationPlan) {
+    applyRotationSwaps({
+      chosen, order: rotationOrder, skipDay: rotationPlan.skipDay, k: ctx.fullbodyRotation.k, groupOf,
+      isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
+      isProtected: (g) => emphSet.has(g) || recoveryState[g] === 'fatigued',
+      pickFor: (g) => (pools.find((p) => p.group === g)?.pool ?? []).find((e) => !isTaken(e)) ?? null,
+      replace: (i, ex) => {
+        chosenNames.delete(chosen[i].name);
+        chosenMovements.delete(dedupKey(chosen[i].name, metaOf(chosen[i].name)));
+        chosen.splice(i, 1, { name: ex.name, sets: DEFAULT_SETS });
+        chosenNames.add(ex.name);
+        chosenMovements.add(dedupKey(ex.name, ex.meta));
+      },
+    });
+  }
+
   // Set-count from the periodization volume signal (sets/week per group),
   // distributed across the exercises hitting each group this session with the
   // PRIMARY COMPOUND weighted higher than isolation (BUG 1 — compound-anchored,
@@ -4470,7 +4495,11 @@ export function buildSession(cluster, ctx) {
     const filled = Array.isArray(ctx?.loneDayMevGroups) && ctx.loneDayMevGroups.includes(g)
       ? fillLoneDayMev(exs, counts, budget, g, (i) => exs[i].tier !== COMPOUND_TIER)
       : counts;
-    exs.forEach((e, i) => { setsByName[e.name] = filled[i]; });
+    const floored = rotationPlan && rotationPlan.perAppearance[g]
+      ? fillToFloor(filled, rotationPlan.perAppearance[g],
+        (i) => (exs[i].tier === COMPOUND_TIER ? COMPOUND_MAX_SETS : ISOLATION_MAX_SETS))
+      : filled;
+    exs.forEach((e, i) => { setsByName[e.name] = floored[i]; });
   }
   let exercises = chosen.map((e) => ({
     name: e.name,
@@ -5142,7 +5171,7 @@ export function buildSession(cluster, ctx) {
     }
   }
 
-  return { type: cluster, exercises };
+  return rotationPlan ? { type: cluster, exercises, rotationGroups: rotationOrder } : { type: cluster, exercises };
 }
 
 /**
