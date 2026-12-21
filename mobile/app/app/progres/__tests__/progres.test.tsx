@@ -175,6 +175,28 @@ describe('WeightTimeline screen', () => {
     fireEvent.press(screen.getByTestId('weight-timeline-range-all'));
     expect(screen.getByTestId('weight-timeline-chart-svg')).toBeTruthy();
   });
+  // Audit 12-21: 80.04 -> 80.0 read "-0.0 kg", 80.0 -> 80.04 "+0.0 kg".
+  it.each([[80.04, 80.0], [80.0, 80.04]])('a change under 0.05 kg reads "0.0 kg", no sign (%s -> %s)', (from, to) => {
+    const now = Date.now();
+    const iso = (daysAgo: number) => new Date(now - daysAgo * 86400000).toLocaleDateString('sv');
+    act(() => {
+      useProgresStore.setState({
+        weightLog: [
+          { kg: from, date: iso(5), ts: now - 5 * 86400000 },
+          { kg: to, date: iso(1), ts: now - 1 * 86400000 },
+        ],
+      } as never);
+    });
+    render(<WeightTimeline />);
+    const node = screen.getByTestId('weight-timeline-kpi-delta');
+    const text = (function flat(c: unknown): string {
+      if (c == null || typeof c === 'boolean') return '';
+      if (typeof c === 'string' || typeof c === 'number') return String(c);
+      if (Array.isArray(c)) return c.map(flat).join('');
+      return flat((c as { props?: { children?: unknown } }).props?.children);
+    })(node.props.children);
+    expect(text).toMatch(/^0\.0 kg/);
+  });
 });
 
 describe('MuscleBodyMap', () => {
