@@ -270,7 +270,6 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           {title}
         </Text>
       )}
-      {!signature && (<>
       <Text
         testID="coach-today-quote"
         className="font-serif"
@@ -287,6 +286,8 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
         {`“${coachQuote}”`}
       </Text>
       </>)}
+      {/* After a logged session (Focus) the plan's quote and meta give way to the real numbers
+          above; the coach's warnings and notes below stay in both states. */}
       {laggingSignal && (
         <Text
           testID="coach-today-lagging"
@@ -306,7 +307,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           {`“${laggingSignal}”`}
         </Text>
       )}
-      {metaRow}
+      {!completed && metaRow}
       {coachWhyLine && (
         <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
           <Sparkles size={16} color={colors.olive} style={{ marginTop: 2 }} />
@@ -330,7 +331,6 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
         </View>
       )}
-      </>)}
       {trace.length > 0 && (
         <View testID="coach-today-trace" style={{ marginTop: 14 }}>
           <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}

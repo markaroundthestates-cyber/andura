@@ -131,6 +131,14 @@ describe('Signature Coach hero', () => {
     expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/energy-check');
   });
 
+  it('before the session the coach quote (engine data) stays on the card', async () => {
+    setup(true);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
+    render(<Antrenor />);
+    expect(await screen.findByTestId('coach-today-quote')).toBeTruthy();
+    expect(screen.getByTestId('coach-today-duration')).toBeTruthy();
+  });
+
   it('opens the logged session and keeps its options instead of recommending it again', async () => {
     setup(true);
     const ts = Date.now();
