@@ -1872,6 +1872,19 @@ describe('Workout — (8) PR vs calibration', async () => {
     const flash = await screen.findByTestId('pr-flash');
     expect(flash).toHaveAttribute('data-variant', 'pr');
   });
+  it('a reps record (no kg gain) still plays the PR flash, like the badge', async () => {
+    // Daniel 2026-12-21: 10 kg x 30 after a best of 12 x 19 was badged, never flashed.
+    seedRealHistory();
+    vi.mocked(getPRDelta).mockReturnValue({
+      type: 'reps' as const, kg: 20, reps: 30, prevBest: { ex: 'Bench Press', w: 22, reps: 19 },
+      deltaKg: -2, deltaPct: 0, oneRMEstimate: 40,
+    });
+    await renderWorkoutAndWait();
+    logSetWithEdit('Potrivit', { kg: '20' });
+    const flash = await screen.findByTestId('pr-flash');
+    expect(flash).toHaveAttribute('data-variant', 'pr');
+    expect(screen.getByTestId('pr-flash-detail').textContent).not.toContain('-2');
+  });
 });
 
 describe('Workout — inactivity watch (task_15 §A)', async () => {
