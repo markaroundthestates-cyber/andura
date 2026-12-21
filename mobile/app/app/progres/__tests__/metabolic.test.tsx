@@ -52,7 +52,7 @@ it('estimate: number, range, explanation on tap, way to the events', async () =>
   fireEvent.press(screen.getByTestId('metabolic-sure'));
   expect(screen.getByTestId('metabolic-sure-body')).toBeTruthy();
   fireEvent.press(screen.getByTestId('metabolic-changed'));
-  expect(mockPush).toHaveBeenCalledWith('/app/cont/settings-prefs');
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/app/cont/settings-prefs', params: { section: 'events' } });
 });
 
 it('the test in the background: only how far it is, inside the explanation', async () => {

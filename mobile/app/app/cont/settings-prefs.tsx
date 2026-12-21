@@ -16,8 +16,9 @@
 //    is kept (graceful no-op on native — the SW virtual module is absent); the
 //    row stays for parity and gets the expo-updates wire at W-Final.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput, Share } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, HeartPulse, Bug, Monitor, Share2 } from 'lucide-react-native';
 import { Toggle } from '../../../components/Toggle';
@@ -155,6 +156,19 @@ export default function SettingsPrefs() {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
   const eventLabel = (k: MetabolicEventKind) => t(`settings.prefs.advanced.metabolicEventKind_${k}`);
 
+  // "Something changed?" on the Metabolic screen lands on the events (?section=events), not on
+  // the units at the top. Once per arrival, like Progres ?zone=azi.
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const scrollRef = useRef<ScrollView>(null);
+  const [advancedY, setAdvancedY] = useState<number | null>(null);
+  const [eventsY, setEventsY] = useState<number | null>(null);
+  const scrolledToEvents = useRef(false);
+  useEffect(() => {
+    if (section !== 'events' || advancedY === null || eventsY === null || scrolledToEvents.current) return;
+    scrolledToEvents.current = true;
+    scrollRef.current?.scrollTo({ y: Math.max(0, advancedY + eventsY - 12), animated: true });
+  }, [section, advancedY, eventsY]);
+
   const [locale, setLocaleState] = useState<Locale>(() => getCurrentLocale() as Locale);
   const [hcBusy, setHcBusy] = useState(false);
 
@@ -258,7 +272,7 @@ export default function SettingsPrefs() {
     <View testID="settings-prefs" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.prefs.title')} onBack={goBack} testIdBack="settings-prefs-back" />
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
         {/* UNITS */}
         <Heading>{t('settings.prefs.units.heading')}</Heading>
         <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: colors.surface.glass2 }}>
@@ -298,7 +312,7 @@ export default function SettingsPrefs() {
 
         {/* ADVANCED */}
         <Heading>{t('settings.prefs.advanced.heading')}</Heading>
-        <View style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden' }}>
+        <View testID="advanced-card" onLayout={(e) => setAdvancedY(e.nativeEvent.layout.y)} style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden' }}>
           {advancedRows.map((row) => {
             const Icon = row.Icon;
             return (
@@ -435,7 +449,7 @@ export default function SettingsPrefs() {
           )}
 
           {/* Private Metabolic Events — synced privately in wv2/nutrition, never published to public feed. */}
-          <View testID="advanced-metabolic-events" style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+          <View testID="advanced-metabolic-events" onLayout={(e) => setEventsY(e.nativeEvent.layout.y)} style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
             <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
               {t('settings.prefs.advanced.metabolicEventsTitle')}
             </Text>

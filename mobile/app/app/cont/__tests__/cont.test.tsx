@@ -12,6 +12,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true, back: jest.fn() },
   usePathname: () => '/app/cont',
+  useLocalSearchParams: () => ({}),
 }));
 
 import { router } from 'expo-router';

@@ -4,7 +4,7 @@
 
 import { useCallback, useState } from 'react';
 import { InteractionManager, Pressable, ScrollView, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { readMetabolicView } from '../../../../src/react/lib/metabolicScreen';
 import { ledgerProgress } from '../../../../src/react/lib/metabolicLedger';
@@ -14,9 +14,14 @@ import { SubHeader } from '../../../components/SubHeader';
 import { ProgresCard } from '../../../components/Progres/ProgresCard';
 import { SIGNATURE_METRICS, SignatureButton, useSignature } from '../../../components/signature';
 import { PressScale } from '../../../components/Press';
-import { goBack, goto } from '../../../lib/nav';
+import { goBack, gotoPath } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
+
+/** Straight to the private events, far down the preferences. */
+function openEvents(): void {
+  router.push({ pathname: gotoPath('settings-prefs'), params: { section: 'events' } } as never);
+}
 
 export default function Metabolic(): React.JSX.Element {
   const { colors } = useTheme();
@@ -73,14 +78,14 @@ export default function Metabolic(): React.JSX.Element {
             testID="metabolic-changed"
             variant="secondary"
             label={t('progres.metabolic.changed')}
-            onPress={() => goto('settings-prefs')}
+            onPress={openEvents}
             trailingIcon={<ChevronRight size={18} color={sig.accent} />}
           />
         ) : (
           <PressScale
             testID="metabolic-changed"
             accessibilityRole="button"
-            onPress={() => goto('settings-prefs')}
+            onPress={openEvents}
             style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong }}
           >
             <Text style={{ flex: 1, fontFamily: 'Manrope-SemiBold', fontSize: 15, color: colors.ink }}>{t('progres.metabolic.changed')}</Text>

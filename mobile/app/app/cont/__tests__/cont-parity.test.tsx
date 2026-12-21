@@ -11,9 +11,11 @@ jest.mock('../../../../lib/nativeFiles', () => ({
   shareTextFile: (n: string, c: string, m: string) => mockShareFile(n, c, m),
   pickTextFiles: jest.fn(async () => []),
 }));
+let mockParams: { section?: string } = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), canGoBack: () => true, back: jest.fn() },
   usePathname: () => '/app/cont',
+  useLocalSearchParams: () => mockParams,
 }));
 
 import Cont from '../index';
@@ -198,6 +200,35 @@ describe('SettingsPrefs advanced (PWA D107 + desktop feed)', () => {
     expect(screen.getByTestId('advanced-desktop-feed-toggle')).toBeTruthy();
     expect(screen.getByTestId('advanced-debug-copy')).toBeTruthy();
     expect(screen.getByTestId('advanced-debug-copy-all')).toBeTruthy();
+  });
+});
+
+describe('SettingsPrefs opened from "Something changed?" (?section=events)', () => {
+  const { ScrollView } = require('react-native');
+  const SettingsPrefs = require('../settings-prefs').default;
+  const layout = (testID: string, y: number) =>
+    fireEvent(screen.getByTestId(testID), 'layout', { nativeEvent: { layout: { x: 0, y, width: 360, height: 400 } } });
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+
+  beforeEach(() => scrollTo.mockClear());
+  afterEach(() => { mockParams = {}; });
+
+  it('scrolls to the events once, whichever layout comes first', () => {
+    mockParams = { section: 'events' };
+    render(<SettingsPrefs />);
+    layout('advanced-metabolic-events', 640);
+    expect(scrollTo).not.toHaveBeenCalled();
+    layout('advanced-card', 310);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 938, animated: true });
+    layout('advanced-metabolic-events', 760); // the feed row opened: no yank back
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('opened the usual way: stays at the top', () => {
+    render(<SettingsPrefs />);
+    layout('advanced-card', 310);
+    layout('advanced-metabolic-events', 640);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
 
