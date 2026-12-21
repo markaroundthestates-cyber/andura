@@ -1060,6 +1060,12 @@ export const FLAGS = Object.freeze({
   //   the whole body on -12.5% (26 of 72 sessions for a recovered 5-day lifter). A lift whose
   //   e1RM held no longer votes. dp/subRecoveryDrift.js. Pinned OFF in fp + sims.
   dp_drift_strength_held_v1: { rollout: 1, default: true },
+  // dp_deload_rows_apart_v1 (2026-12-22, probe sim12w) — the week after a deload started from
+  //   the deload's own loads (Machine Shrug 70 -> 60, Close-Grip Bench 35 -> 32.5): easy sets at
+  //   -12.5% became the working level, and older hard sets left the window, so the load then
+  //   jumped past them. Sets of a deload session are marked (dl) and left out of DP's reads
+  //   unless hard or heavier than shown. dp/deloadRows.js. Pinned OFF in fp + sims.
+  dp_deload_rows_apart_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

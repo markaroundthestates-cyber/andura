@@ -203,6 +203,8 @@ export interface LastSessionSummary {
   // The post-session rating given on PostRpe (dp_session_rating_on_summary_v1). Absent
   // when the session was saved without one (abandoned, a friend's Live copy).
   rating?: 'usoara' | 'normala' | 'grea';
+  // The session ran on the engine's lighter deload loads (dp_deload_rows_apart_v1).
+  deload?: true;
   // Phase 4 task_10: numeric fields preserved separat de display string
   // pentru clean consumption (eliminate PostSummary parseMeta regex stub).
   // Optional pentru backward compat cand persisted pre-migration.
@@ -275,6 +277,8 @@ export interface LogEntry {
   durationSec?: number;
   // dp_refused_rungs_v1 — the load recommended for this set (dp/loggedRungs).
   rk?: number;
+  // Set of a deload session: not read as his working level (dp/deloadRows.js).
+  dl?: true;
   // When this row was last corrected (Istoric edit) — the later correction wins the merge.
   editedAt?: number;
   // dp_gym_scoped_rungs_v1 — the active gym (dp-gyms id) the set was done at.

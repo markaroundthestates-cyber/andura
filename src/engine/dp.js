@@ -41,6 +41,7 @@ import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
+import { withoutDeload } from './dp/deloadRows.js';
 import { easyHit, easyHitRun, easyRunGrowth } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
@@ -512,10 +513,11 @@ export const DP = {
 
   /** Last N logs for exercise, newest first (dp_read_memo_v1: memoized in dp/logIdentity).
    * @param {string} ex
-   * @param {number} [n]
+   * @param {number} [n] @param {boolean} [all]
    */
-  getLogs(ex, n=10) {
-    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return memo.slice(0, n).map((l) => ({ ...l }));
+  getLogs(ex, n=10, all=false) { // all: deload sets too (dp/deloadRows.js)
+    const pick = (/** @type {any[]} */ r) => (all ? r.slice(0, n) : withoutDeload(r, n));
+    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return pick(memo).map((l) => ({ ...l }));
     /** @type {Array<{ex?: string, w?: number, reps?: number | string, rpe?: number, ts?: number}>} */
     const logs = /** @type {any} */ (DB.get('logs')) || [];
     // ID-migration Phase 2: match rows by canonical identity (dp/logIdentity.js).
@@ -526,10 +528,9 @@ export const DP = {
     // union + legacy IDB-handover merges don't guarantee it). Entries missing
     // `ts` (legacy logs) fall back to 0 → sort to the end; stable sort keeps
     // their relative insertion order. Sort a copy — never mutate the DB array.
-    return logs
+    return pick(logs
       .filter((l) => matches(l) && Number.isFinite(l.w) && l.w > 0) // F-4: reject negative/NaN weights
-      .sort((a, b) => (b.ts || 0) - (a.ts || 0))
-      .slice(0, n);
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0)));
   },
 
   // ── DEEP ADAPTATION: demonstrated working capacity (Daniel decision #6) ──────
@@ -559,7 +560,7 @@ export const DP = {
   // byte-unchanged for a brand-new user.
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
-  _demoLogs(ex) { const l = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _demoLogs(ex) { const l = withoutDeload(readOnlyLogs(ex, 60) ?? this.getLogs(ex, 60, true), 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
 
   /**
    * @param {string} ex
@@ -654,7 +655,7 @@ export const DP = {
   // ceiling's attainable fraction). Rows are SETS: 12 rows were ~4 days (dp_training_age_all_v1).
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n);
+    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n, true);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -1316,7 +1317,7 @@ export const DP = {
     const perSession = isEnabled('dp_return_deload_sessions_v1');
     const chain = perSession && isEnabled('dp_return_anchor_chain_v1'); // dp/returnGap.js
     const rows = chain ? 120 : perSession ? 40 : 12;
-    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows); // newest-first, ts DESC
+    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows, true); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
@@ -1334,7 +1335,7 @@ export const DP = {
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
-    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1))) return null;
+    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1, true))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
     const multiplier = multAt(gapMs, session);

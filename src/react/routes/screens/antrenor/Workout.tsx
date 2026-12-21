@@ -236,9 +236,13 @@ export function Workout(): JSX.Element {
   useEffect(() => {
     const start = useWorkoutStore.getState().sessionStart;
     if (exercises !== null && exercises.length > 0 && start !== null) {
-      useWorkoutStore.getState().setSessionExercises(start, exercises);
+      useWorkoutStore.getState().setSessionExercises(start, exercises, {
+        intensityMod: engineIntensityMod,
+        energyAdjustment: energyAdjustment ?? null,
+        deloadPctDecrement,
+      });
     }
-  }, [exercises, sessionStart]);
+  }, [exercises, sessionStart, engineIntensityMod, energyAdjustment, deloadPctDecrement]);
 
   // Bound exIdx în caz session state contamination (NU index past array).
   // 3-state guard: exercises===null → loading state; [] → empty state branch;
