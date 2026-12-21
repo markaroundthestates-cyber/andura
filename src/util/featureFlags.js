@@ -658,6 +658,12 @@ export const FLAGS = Object.freeze({
   //   clear on one device came back from the other. Last-write-wins (mirror _lww_<node>),
   //   union on the first adopt. firebase.js LWW_MAP_KEYS.
   sync_lww_maps_v1: { rollout: 1, default: true },
+  // sync_pain_cdl_v1 (2026-12-21, probe midweek1221) — pain-cdl (the PainButton log the
+  //   exclusions, recovery and the injured day cap read) was device-local: a pain told on
+  //   the phone excluded lifts there but not on the PC, and a "Nu ma mai doare" clear on
+  //   one device never reached the other. Joins the flat sync as an append-only array
+  //   (union by ts, like its dp-exercise-pain / dp-pain-memory siblings already synced).
+  sync_pain_cdl_v1: { rollout: 1, default: true },
   // sync_onboarding_fields_v1 (audit 2026-12-21) — the profile synced as one block (newest
   //   completedAt wins): goal changed on one device and weight on the other, offline, lost the
   //   goal. Now field by field where the edits were stamped (onboardingStore fieldTs).

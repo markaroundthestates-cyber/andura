@@ -131,7 +131,11 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'wv2-equipment-missing-exercises', // wv2-equipment-missing-exercises — the user's per-exercise exclusions ("Nu pot face asta" in the library / "Aparat lipsa"): string[] of EN canonical names. Was device-local (founder 2026-10-23: lost on a phone switch, and the exclusions set for his friend's back could not reach his phone); last-write-wins sync (LWW_SYNC_KEYS, sync_exclusions_lww_v1), per-UID, durable
   'dp-gyms', // dp-gyms — per-gym curated equipment stacks ("Sala mea" 2026-07-02): {activeId, gyms:{[id]:{id,name,stacks:{[equipType]:number[]}}}}. Fixed-shape object; ids are gym_<ts> + equipType tokens (Firebase-safe → NOT name-keyed, like dp-pivot-prompts) — except the nested per-gym `equivalents` name map, encoded by _toCloud; last-write-wins sync (LWW_SYNC_KEYS), per-UID, durable across sessions/devices
   'meso-deload-pull', // meso-deload-pull — dp_deload_pull_latch_v1 {meso, pulled}: this mesocycle's W3 deload pull-forward. Was device-local (Codex fix-review 12-16 prog #3): a second device opened first in W4 had no latch and deloaded again; last-write-wins sync (LWW_SYNC_KEYS), per-UID
+  'pain-cdl', // pain-cdl — PainButton append-only pain log [{type:'pain'|'pain-cleared', region, intensity?, ts}] read by exclusions / recovery / the injured day cap. Was device-local (probe midweek1221): a pain told on the phone excluded lifts there but not on the PC. Array union by ts (append-only), sync_pain_cdl_v1, per-UID
 ];
+
+/** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag. @param {string} k */
+const _flatSynced = (k) => k !== 'pain-cdl' || isEnabled('sync_pain_cdl_v1');
 
 // RTDB key sanitizer — Firebase Realtime Database forbids `. $ # [ ] /` in node
 // keys (any path/PATCH-body key containing one returns 400 Bad Request). The
@@ -634,7 +638,7 @@ async function _pushDoc(overlapping = false) {
     const receipts = takeUnsent(userPath, FLAT_NODE, true);
     /** @type {Record<string, unknown>} */
     const payload = {};
-    SYNC_KEYS.forEach(k => {
+    SYNC_KEYS.filter(_flatSynced).forEach(k => {
       const v = DB.get(k);
       if (v == null) return;
       // Remote node name must be a valid RTDB key (sanitize forbidden chars,
@@ -679,7 +683,7 @@ const _FB_READ_FAILED = Symbol('fb_read_failed');
 
 // Lists the app reads as arrays. RTDB returns one with gaps as {"0":…,"9":…} or with nulls;
 // restored as it came on an empty phone, the log refused every later workout (review 12-20).
-const LIST_KEYS = ['logs', 'pr-records', 'coach-decisions', 'phase-log'];
+const LIST_KEYS = ['logs', 'pr-records', 'coach-decisions', 'phase-log', 'pain-cdl'];
 /** @param {string} k @param {any} v */
 function _asList(k, v) {
   if (!LIST_KEYS.includes(k) || v === null || typeof v !== 'object') return v;
@@ -787,7 +791,7 @@ export async function syncFromFirebase() {
         const list = _asList(k, raw);
         if (list !== raw && (!Array.isArray(raw) || list.length !== raw.length)) DB.set(k, list);
       });
-      SYNC_KEYS.forEach(k => {
+      SYNC_KEYS.filter(_flatSynced).forEach(k => {
         // Read from the sanitized remote node name (matches the push side), but
         // keep writing to the original localStorage key `k`.
         const rk = fbKey(k);
@@ -904,7 +908,7 @@ export async function syncFromFirebase() {
       const one = Array.isArray(pr) ? dedupPrRecordsByEx(pr) : pr;
       if (Array.isArray(pr) && one.length !== pr.length) DB.set('pr-records', one);
     }
-    SYNC_KEYS.forEach((k) => {
+    SYNC_KEYS.filter(_flatSynced).forEach((k) => {
       if (owes) return;
       const li = lwwOn && _lwwActive(k) ? LWW_SYNC_KEYS.indexOf(k) : -1;
       if (li >= 0 && typeof stamps[k] === 'number') {

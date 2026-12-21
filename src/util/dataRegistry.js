@@ -31,6 +31,8 @@ export const USER_DATA_KEYS = [
   // dp_deload_pull_latch_v1 — this mesocycle's deload pull-forward, decided on its first W3 day
   // (synced last-write-wins, firebase.js LWW_SYNC_KEYS).
   'meso-deload-pull',
+  // pain-cdl — the PainButton pain log, synced from 2026-12-21 (sync_pain_cdl_v1).
+  'pain-cdl',
   // dp_meso_anchor_cap_v1 — the first session's ts once the history cap dropped it.
   'training-start-ts',
   // dp_energy_scale_v1 — the effective phase last seen + since when (scale settle window).
@@ -133,6 +135,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'cdl-patterns': 'append-only',
   'applied-patterns': 'append-only',
   'profile-history': 'append-only',
+  'pain-cdl': 'append-only', // PainButton pain log + pain-cleared markers (union by ts)
 
   // ── mutable — objects/scalars, last-write-wins on sync ──────────────────
   'weights': 'mutable',
