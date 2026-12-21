@@ -17,11 +17,18 @@ import { todDate } from '../../../../src/db.js';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { Kicker } from '../../../components/pulse/Kicker';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { ProgresCard } from '../../../components/Progres/ProgresCard';
+import { SIGNATURE_METRICS, SignatureSegmented, useSignature } from '../../../components/signature';
 import { PressScale } from '../../../components/Press';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
+
+// The chart card: the Signature card with a skin, the plain panel (on the parent) without.
+function ChartFrame({ signed, children }: { signed: boolean; children: React.ReactNode }): React.JSX.Element {
+  if (!signed) return <>{children}</>;
+  return <ProgresCard style={{ padding: 16 }}>{children}</ProgresCard>;
+}
 
 type RangeKey = '30' | '60' | '90' | 'all';
 
@@ -81,6 +88,10 @@ function buildChart(
 
 export default function WeightTimeline(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  // Line, area and dots of the chart; the accent with a Signature skin.
+  const lineInk = signed ? sig.accent : colors.accent.aqua;
   const weightLog = useProgresStore((s) => s.weightLog);
   const [range, setRange] = useState<RangeKey>('30');
   // Measured chart width: Svg width="100%" does not track its parent on Android.
@@ -136,13 +147,13 @@ export default function WeightTimeline(): React.JSX.Element {
         testIdBack="weight-timeline-back"
       />
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: signed ? SIGNATURE_METRICS.gutter : 20 }}>
         {/* Range segment — Pulse pill group, active fills with accent (NativeWind-safe plain style). */}
         <Animated.View
           entering={FadeInUp.duration(420)}
           testID="weight-timeline-range-tabs"
-          accessibilityRole="tablist"
-          style={{
+          accessibilityRole={signed ? undefined : 'tablist'}
+          style={signed ? { marginBottom: 16 } : {
             flexDirection: 'row',
             gap: 4,
             padding: 4,
@@ -153,7 +164,14 @@ export default function WeightTimeline(): React.JSX.Element {
             borderColor: colors.line,
           }}
         >
-          {RANGES.map((r) => {
+          {signed ? (
+            <SignatureSegmented
+              accessibilityLabel={rangeLabel}
+              value={range}
+              onChange={setRange}
+              options={RANGES.map((r) => ({ key: r.key, label: t(`progres.weightTimeline.ranges.${r.key}`), testID: `weight-timeline-range-${r.key}` }))}
+            />
+          ) : RANGES.map((r) => {
             const active = range === r.key;
             return (
               <PressScale
@@ -184,8 +202,8 @@ export default function WeightTimeline(): React.JSX.Element {
 
         {/* KPI card — hero current weight. */}
         <Animated.View entering={FadeInUp.duration(440).delay(80)}>
-          <PulseCard testID="weight-timeline-kpi" style={{ padding: 16, marginBottom: 16 }}>
-            <Kicker color={colors.aquaInk}>{t('progres.weightTimeline.kpiHeading')}</Kicker>
+          <ProgresCard seal testID="weight-timeline-kpi" style={{ padding: 16, marginBottom: 16 }}>
+            <Kicker color={signed ? sig.accent : colors.aquaInk}>{t('progres.weightTimeline.kpiHeading')}</Kicker>
             {latest === undefined ? (
               <Text testID="weight-timeline-kpi-empty" style={{ fontSize: 14, marginTop: 8, color: colors.ink2 }}>
                 {t('progres.weightTimeline.kpiEmpty')}
@@ -206,16 +224,17 @@ export default function WeightTimeline(): React.JSX.Element {
                 )}
             </>
           )}
-          </PulseCard>
+          </ProgresCard>
         </Animated.View>
 
         {/* Trend chart — Pulse aqua line + gradient fill. */}
-        <Animated.View entering={FadeInUp.duration(440).delay(160)} testID="weight-timeline-chart-card" style={{ borderRadius: 22, padding: 16, marginBottom: 16, backgroundColor: colors.surface.panel, borderWidth: 1, borderColor: colors.line }}>
+        <Animated.View entering={FadeInUp.duration(440).delay(160)} testID="weight-timeline-chart-card" style={signed ? { marginBottom: 16 } : { borderRadius: 22, padding: 16, marginBottom: 16, backgroundColor: colors.surface.panel, borderWidth: 1, borderColor: colors.line }}>
+          <ChartFrame signed={signed}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
             <Text className="font-display font-bold" style={{ color: colors.ink, fontSize: 14 }}>
               {t('progres.weightTimeline.trendHeading')}
             </Text>
-            <Kicker color={colors.aquaInk}>{rangeLabel}</Kicker>
+            <Kicker color={signed ? sig.accent : colors.aquaInk}>{rangeLabel}</Kicker>
             <Text testID="weight-timeline-range-label" style={{ width: 0, height: 0, opacity: 0 }}>
               {rangeLabel}
             </Text>
@@ -236,8 +255,8 @@ export default function WeightTimeline(): React.JSX.Element {
             >
               <Defs>
                 <LinearGradient id="weight-timeline-area" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0%" stopColor={colors.accent.aqua} stopOpacity={0.26} />
-                  <Stop offset="100%" stopColor={colors.accent.aqua} stopOpacity={0} />
+                  <Stop offset="0%" stopColor={lineInk} stopOpacity={0.26} />
+                  <Stop offset="100%" stopColor={lineInk} stopOpacity={0} />
                 </LinearGradient>
               </Defs>
               <Line x1="0" y1={chartH / 4} x2={chartW} y2={chartH / 4} stroke={colors.line} strokeWidth={1} />
@@ -249,7 +268,7 @@ export default function WeightTimeline(): React.JSX.Element {
                   {/* Glow under-line (no RN SVG drop-shadow). */}
                   <Polyline
                     fill="none"
-                    stroke={withAlpha(colors.accent.aqua, 0.4)}
+                    stroke={withAlpha(lineInk, 0.4)}
                     strokeWidth={6}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -257,7 +276,7 @@ export default function WeightTimeline(): React.JSX.Element {
                   />
                   <Polyline
                     fill="none"
-                    stroke={colors.accent.aqua}
+                    stroke={lineInk}
                     strokeWidth={2.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -273,7 +292,7 @@ export default function WeightTimeline(): React.JSX.Element {
                     cx={p.x}
                     cy={p.y}
                     r={isLast ? 5.5 : 4}
-                    fill={colors.accent.aqua}
+                    fill={lineInk}
                     stroke={isLast ? colors.paper : undefined}
                     strokeWidth={isLast ? 2 : undefined}
                     testID={`weight-timeline-chart-dot-${idx}`}
@@ -283,6 +302,7 @@ export default function WeightTimeline(): React.JSX.Element {
             </Svg>
             </View>
           )}
+          </ChartFrame>
         </Animated.View>
 
         {/* Loguri recente CTA (NativeWind-safe plain style so arrow stays inline on right). */}
@@ -294,13 +314,14 @@ export default function WeightTimeline(): React.JSX.Element {
             alignItems: 'center',
             gap: 12,
             padding: 16,
-            borderRadius: 22,
-            backgroundColor: colors.surface.panel,
+            minHeight: SIGNATURE_METRICS.minTouch,
+            borderRadius: signed ? Math.min(sig.radius, 22) : 22,
+            backgroundColor: signed ? sig.surface : colors.surface.panel,
             borderWidth: 1,
-            borderColor: colors.line,
+            borderColor: signed ? sig.edge : colors.line,
           }}
         >
-          <List size={20} color={colors.ink2} />
+          <List size={20} color={signed ? sig.accent : colors.ink2} />
           <Text className="font-semibold" style={{ flex: 1, fontSize: 14, color: colors.ink }}>
             {t('progres.weightTimeline.logsCta')}
           </Text>

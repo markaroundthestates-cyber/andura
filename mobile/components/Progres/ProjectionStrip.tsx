@@ -1,4 +1,4 @@
-import { PulseCard } from '../pulse/PulseCard';
+import { ProgresCard } from './ProgresCard';
 // ══ PROJECTION STRIP (RN port) — "Preconizare" forward projection ════════
 // RN twin of src/react/components/Progres/ProjectionStrip.tsx. readNutrition
 // Projection async wire + maintain/empty/projected branches kept verbatim;
@@ -47,7 +47,7 @@ export function ProjectionStrip(): React.JSX.Element | null {
 
   if (proj.direction === 'maintain') {
     return (
-      <PulseCard
+      <ProgresCard
         testID="projection-strip"
         tight
         style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
@@ -65,12 +65,12 @@ export function ProjectionStrip(): React.JSX.Element | null {
             {t('bodyComp.projectionStrip.maintain', { kg: fmtKg(proj.projectedWeightKg) })}
           </Text>
         </View>
-      </PulseCard>
+      </ProgresCard>
     );
   }
 
   return (
-    <PulseCard
+    <ProgresCard
       testID="projection-strip"
       tight
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
@@ -101,6 +101,6 @@ export function ProjectionStrip(): React.JSX.Element | null {
           {t('bodyComp.projectionStrip.disclaimer')}
         </Text>
       </View>
-    </PulseCard>
+    </ProgresCard>
   );
 }

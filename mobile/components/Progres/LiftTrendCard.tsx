@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChevronDown, ChevronUp, TrendingUp } from 'lucide-react-native';
-import { PulseCard } from '../pulse/PulseCard';
+import { ProgresCard } from './ProgresCard';
 import { readLiftTrends } from '../../../src/react/lib/liftTrends';
 import type { LiftTrendsView } from '../../../src/react/lib/liftTrends';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
@@ -32,7 +32,7 @@ export function LiftTrendCard(): React.JSX.Element | null {
   const count = (s: string): number => view.lifts.filter((l) => l.status === s).length;
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <PulseCard tight testID="lift-trend" style={{ marginBottom: 16 }}>
+    <ProgresCard tight testID="lift-trend" style={{ marginBottom: 16 }}>
       <Pressable
         testID="lift-trend-toggle"
         accessibilityRole="button"
@@ -75,6 +75,6 @@ export function LiftTrendCard(): React.JSX.Element | null {
           <Text style={{ marginTop: 8, fontSize: 12, color: colors.ink2 }}>{t('bodyComp.liftTrend.note')}</Text>
         </View>
       )}
-    </PulseCard>
+    </ProgresCard>
   );
 }

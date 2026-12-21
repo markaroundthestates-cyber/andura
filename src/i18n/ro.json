@@ -1026,7 +1026,9 @@
         "legendTitle": "Recuperare",
         "viewFront": "Fata",
         "viewBack": "Spate",
-        "viewToggleAriaLabel": "Comuta vedere fata / spate"
+        "viewToggleAriaLabel": "Comuta vedere fata / spate",
+        "locateHint": "Alege un muschi ca sa-l vezi pe harta",
+        "selectedHint": "{group} · {state} · Apasa din nou ca sa anulezi"
       }
     },
     "logWeight": {

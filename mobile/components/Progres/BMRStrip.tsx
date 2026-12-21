@@ -1,4 +1,4 @@
-import { PulseCard } from '../pulse/PulseCard';
+import { ProgresCard } from './ProgresCard';
 // ══ BMR STRIP (RN port) — "Calorii baza" Mifflin-St Jeor strip ═══════════
 // RN twin of src/react/components/Progres/BMRStrip.tsx. Pure compute (Mifflin-
 // St Jeor + RO sex-avg height fallback) + count-up hero kept verbatim; only the
@@ -49,7 +49,7 @@ export function BMRStrip(): React.JSX.Element {
   const bmrDisplay = useCountUp(bmr ?? 0);
 
   return (
-    <PulseCard
+    <ProgresCard
       testID="bmr-strip"
       tight
       style={{ padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}
@@ -76,6 +76,6 @@ export function BMRStrip(): React.JSX.Element {
           </Text>
         )}
       </View>
-    </PulseCard>
+    </ProgresCard>
   );
 }

@@ -10,6 +10,7 @@ import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { withAlpha } from '../../../lib/tokens';
+import { SIGNATURE_METRICS, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
@@ -31,6 +32,8 @@ function formatDate(iso: string): string {
 
 export default function WeightLogList(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const weightLog = useProgresStore((s) => s.weightLog);
   // Newest-first by entry `date`, `ts` tiebreaker (PWA): a back-dated weigh-in
   // must not sit on top as the latest row.
@@ -48,7 +51,7 @@ export default function WeightLogList(): React.JSX.Element {
         testIdBack="weight-log-list-back"
       />
 
-      <ScrollView contentContainerStyle={{ padding: 20 }}>
+      <ScrollView contentContainerStyle={{ padding: signed ? SIGNATURE_METRICS.gutter : 20 }}>
         <Text style={{ color: colors.ink2, fontSize: 12, marginBottom: 16, lineHeight: 17 }}>
           {t('progres.weightLogList.intro')}
         </Text>
@@ -77,7 +80,9 @@ export default function WeightLogList(): React.JSX.Element {
           </View>
         ) : (
           <>
-            <View className="border" style={{ backgroundColor: colors.paper2, borderColor: colors.line, borderRadius: 22, overflow: 'hidden' }}>
+            <View className="border" style={signed
+              ? { backgroundColor: sig.surface, borderColor: sig.edge, borderWidth: 1, borderRadius: Math.min(sig.radius, 22), overflow: 'hidden' }
+              : { backgroundColor: colors.paper2, borderColor: colors.line, borderRadius: 22, overflow: 'hidden' }}>
               {sorted.map((entry, idx) => (
                 <Animated.View
                   key={`${entry.date}-${entry.ts}`}
@@ -97,7 +102,7 @@ export default function WeightLogList(): React.JSX.Element {
                   </Text>
                   <Text
                     className="font-mono"
-                    style={{ fontSize: 14, color: idx === 0 ? colors.aquaInk : colors.ink2 }}
+                    style={{ fontSize: 14, color: idx === 0 ? (signed ? sig.accent : colors.aquaInk) : colors.ink2 }}
                   >
                     {entry.kg.toFixed(1)} kg
                   </Text>
