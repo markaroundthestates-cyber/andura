@@ -46,8 +46,13 @@ describe('exerciseMedia — interim public-domain images', () => {
   // Antagonist-only / alias gaps the family graph can't reach are hand-mapped to
   // the closest covered sibling (Daniel-approved interim "varianta cealalta").
   it('hand-aliased gaps resolve to the closest covered sibling', () => {
-    expect(getExerciseMedia('Tibialis Raise')!.url).toBe('/exercise-media/standing-calf-raise-machine.webp');
+    // Not the calf raise: a tibialis raise is the opposite movement.
+    expect(getExerciseMedia('DB Tibialis Raise')!.url).toBe('/exercise-media/tibialis-raise.webp');
     expect(getExerciseMedia('Face Pulls')!.url).toBe('/exercise-media/face-pull.webp');
+    // The automatic sibling walk lands on a different movement for these.
+    expect(getExerciseMedia('Bodyweight Donkey Calf Raise')!.url).toBe('/exercise-media/standing-calf-raise-machine.webp');
+    expect(getExerciseMedia('Seated Good Morning')!.url).toBe('/exercise-media/romanian-deadlift.webp');
+    expect(getExerciseMedia('Kettlebell Front Rack Carry')!.url).toBe('/exercise-media/farmer-s-walk-db.webp');
   });
 
   it('alt text is the RO demonstration label', () => {

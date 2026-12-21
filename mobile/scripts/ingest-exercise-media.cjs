@@ -3,7 +3,7 @@
 //   node mobile/scripts/ingest-exercise-media.cjs <inbox dir> [--check]
 // Each exercise is <id>.webp (start) + <id>-2.webp (end), 512x512 WebP, id = an
 // exercise id from src/engine/exercises.json. A static hold sends two identical
-// files: only the start is kept, so the card shows one picture instead of a pair.
+// files, or only the start when it is listed in STATIC_HOLDS: one picture is kept.
 // Copies into public/exercise-media, adds new slugs to EXERCISE_MEDIA_SLUGS and
 // rewrites mobile/lib/exerciseMediaAssets.ts from the folder. --check = report only.
 const fs = require('node:fs');
@@ -21,6 +21,8 @@ if (!inbox || !fs.existsSync(inbox)) { console.error('usage: ingest-exercise-med
 let lib = require(path.join(ROOT, 'src/engine/exercises.json'));
 lib = Array.isArray(lib) ? lib : (lib.exercises || Object.values(lib));
 const ids = new Set(lib.map((e) => e.id));
+// May come without a `-2` file; for any other exercise a missing end is a problem.
+const STATIC_HOLDS = new Set(['dead-hang', 'plank', 'plate-pinch-hold', 'side-plank']);
 
 function writeAssetMap() {
   const files = fs.readdirSync(MEDIA).filter((f) => f.endsWith('.webp'))
@@ -37,13 +39,14 @@ function writeAssetMap() {
   for (const id of [...new Set(names.map((f) => f.replace(/(-2)?\.webp$/, '')))].sort()) {
     const a = path.join(inbox, `${id}.webp`), b = path.join(inbox, `${id}-2.webp`);
     if (!ids.has(id)) { problems.push(`${id}: not an exercise id`); continue; }
-    if (!fs.existsSync(a) || !fs.existsSync(b)) { problems.push(`${id}: needs both ${id}.webp and ${id}-2.webp`); continue; }
+    const startOnly = STATIC_HOLDS.has(id) && fs.existsSync(a) && !fs.existsSync(b);
+    if (!startOnly && (!fs.existsSync(a) || !fs.existsSync(b))) { problems.push(`${id}: needs both ${id}.webp and ${id}-2.webp`); continue; }
     let bad = false;
-    for (const f of [a, b]) {
+    for (const f of startOnly ? [a] : [a, b]) {
       const m = await sharp(f).metadata();
       if (m.format !== 'webp' || m.width !== 512 || m.height !== 512) { problems.push(`${path.basename(f)}: ${m.format} ${m.width}x${m.height}, want webp 512x512`); bad = true; }
     }
-    if (!bad) ready.push({ id, a, b, still: fs.readFileSync(a).equals(fs.readFileSync(b)) });
+    if (!bad) ready.push({ id, a, b, still: startOnly || fs.readFileSync(a).equals(fs.readFileSync(b)) });
   }
   console.log(`${ready.length} ready (${ready.filter((r) => r.still).length} static), ${problems.length} problems`);
   problems.forEach((p) => console.log('  ' + p));

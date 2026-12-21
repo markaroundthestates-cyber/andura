@@ -58,6 +58,16 @@ export interface ExerciseMediaInfo {
 // (scripts/_media_slugs.json). Only the curated 1:1 matches are present, so a
 // shown image is always the CORRECT movement (a near-miss stays a placeholder).
 const EXERCISE_MEDIA_SLUGS: ReadonlySet<string> = new Set([
+  '45-hyperextension',
+  'adduction-machine',
+  'cable-pec-deck',
+  'cable-triceps-kickback-rope',
+  'hammer-curl',
+  'hip-abduction-machine',
+  'preacher-curl',
+  'rear-delt-fly',
+  'tibialis-raise',
+  'wrist-curl-db-seated-palms-up',
   'ab-wheel-rollout', 'assisted-dip-machine', 'band-assisted-pull-up', 'band-leg-curl',
   'band-pull-apart', 'barbell-back-squat-high-bar', 'barbell-curl-standing', 'barbell-row',
   'bayesian-curl', 'bb-shrug', 'belt-squat', 'bicycle-crunch',
@@ -117,8 +127,7 @@ function toMediaSlug(engineName: string): string {
 // ALIAS_OVERRIDE — a handful of generic/alias + antagonist-only movements the
 // family graph cannot reach (no equipment_alternatives into a covered node). Mapped
 // by hand to the closest covered sibling (Daniel-approved interim "varianta
-// cealalta"). The tibialis family points at the calf-raise photo: same lower-leg
-// region (the honest exact photo arrives with Daniel's own shots).
+// cealalta"). A hand pick wins over the automatic sibling walk.
 const ALIAS_OVERRIDE: Readonly<Record<string, string>> = {
   'Lateral Raises': 'DB Lateral Raise',
   'Lateral Raises (cable)': 'Cable Lateral Raise',
@@ -133,12 +142,15 @@ const ALIAS_OVERRIDE: Readonly<Record<string, string>> = {
   'Rope Face Pull': 'Face Pull',
   'Single-Arm Face Pull': 'Face Pull',
   'Calf Raises': 'Standing Calf Raise Machine',
-  'Reverse Calf Raise': 'Standing Calf Raise Machine',
-  'Tibialis Raise': 'Standing Calf Raise Machine',
-  'Standing Tibialis Raise': 'Standing Calf Raise Machine',
-  'Cable Tibialis Raise': 'Standing Calf Raise Machine',
-  'Banded Tibialis Raise': 'Standing Calf Raise Machine',
-  'DB Tibialis Raise': 'Standing Calf Raise Machine',
+  'Reverse Calf Raise': 'Tibialis Raise',
+  'Standing Tibialis Raise': 'Tibialis Raise',
+  'Cable Tibialis Raise': 'Tibialis Raise',
+  'Banded Tibialis Raise': 'Tibialis Raise',
+  'DB Tibialis Raise': 'Tibialis Raise',
+  'Bodyweight Donkey Calf Raise': 'Standing Calf Raise Machine',
+  'Banded Good Morning': 'Romanian Deadlift',
+  'Seated Good Morning': 'Romanian Deadlift',
+  'Kettlebell Front Rack Carry': 'Farmer\'s Walk DB',
 };
 
 /** Covered slug for a name when its OWN photo exists, else undefined. */
@@ -165,13 +177,14 @@ function siblingNames(name: string): string[] {
 // Memoized per session — resolution is pure over the static library + manifest.
 const slugCache = new Map<string, string | null>();
 
-/** Resolve the photo slug to show for a movement: own photo → nearest sibling
- *  photo (BFS, max 2 hops) → hand alias → null. */
+/** Resolve the photo slug to show for a movement: own photo → hand alias →
+ *  nearest sibling photo (BFS, max 2 hops) → null. */
 function resolvePhotoSlug(engineName: string): string | null {
   const cached = slugCache.get(engineName);
   if (cached !== undefined) return cached;
 
-  let result: string | null = directSlug(engineName) ?? null;
+  const alias = ALIAS_OVERRIDE[engineName];
+  let result: string | null = directSlug(engineName) ?? (alias ? directSlug(alias) : undefined) ?? null;
   if (result === null) {
     const seen = new Set<string>([engineName]);
     let frontier = [engineName];
@@ -190,10 +203,6 @@ function resolvePhotoSlug(engineName: string): string | null {
       frontier = next;
     }
   }
-  if (result === null) {
-    const alias = ALIAS_OVERRIDE[engineName];
-    if (alias) result = directSlug(alias) ?? null;
-  }
 
   slugCache.set(engineName, result);
   return result;
@@ -202,7 +211,10 @@ function resolvePhotoSlug(engineName: string): string | null {
 // Static holds (start = end): one picture, no `-2` file. Kept by
 // mobile/scripts/ingest-exercise-media.cjs.
 const SINGLE_FRAME_SLUGS: ReadonlySet<string> = new Set([
+  'dead-hang',
   'plank',
+  'plate-pinch-hold',
+  'side-plank',
 ]);
 
 /**
