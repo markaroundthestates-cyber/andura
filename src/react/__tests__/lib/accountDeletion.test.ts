@@ -145,6 +145,6 @@ describe('hardDeleteCloudUser', () => {
     const fetchSpy = vi.fn(async () => new Response(null, { status: 500 }));
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
     expect(await hardDeleteCloudUser()).toBe(false);
-    expect(fetchSpy.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].method ?? 'GET')).toEqual(['GET', 'DELETE']);
+    expect(fetchSpy.mock.calls.map((c) => (c as unknown as [string, RequestInit])[1].method ?? 'GET')).toEqual(['GET', 'GET', 'DELETE']);
   });
 });

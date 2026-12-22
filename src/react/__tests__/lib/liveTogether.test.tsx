@@ -20,6 +20,7 @@ vi.mock('../../../firebase.js', async (orig) => ({
 
 import * as partner from '../../lib/partner';
 import * as live from '../../lib/liveSession';
+import { hardDeleteCloudUser } from '../../lib/accountDeletion';
 import { useLiveTraining, LIVE_POLL_MS } from '../../routes/screens/antrenor/workout/useLiveTraining';
 import PartnerInbox from '../../components/PartnerInbox';
 import { useWorkoutStore } from '../../stores/workoutStore';
@@ -430,4 +431,30 @@ describe('friends and accounts change mid-session', () => {
   });
 });
 
-describe('"Delete now"', () => {});
+describe('"Delete now"', () => {
+  it('takes back requests sent from another device, and leaves the friend\'s live session', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await join('bob');
+    await lift('Leg Press', 1);
+    on('bob', 'bob-pc');
+    partner.setMyPartnerName('bob');
+    expect(await partner.sendFriendRequest(EMAIL['cip']!)).toBe('ok');
+    on('bob', 'bob-new-phone'); // signed in again: nothing local
+    expect(await hardDeleteCloudUser()).toBe(true);
+    expect(db.get('friendRequests')).toBeUndefined();
+    expect(beat('ana', 'bob')).toBeUndefined();
+    expect(db.get('users/bob')).toBeUndefined();
+    // His place in the host's member list is the host's to remove: at the host's next check.
+    on('ana');
+    await partner.checkPartnerInbox();
+    expect(JSON.stringify(db.tree)).not.toContain('bob');
+  });
+
+  it('a cancelled request is not kept in the account', async () => {
+    await befriend('ana', 'bob');
+    expect(await partner.sendFriendRequest(EMAIL['cip']!)).toBe('ok');
+    expect(await partner.cancelFriendRequest(EMAIL['cip']!)).toBe(true);
+    expect(Object.keys(db.get('users/ana') as Tree)).toEqual(['partners']);
+  });
+});
