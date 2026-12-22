@@ -49,6 +49,15 @@ describe('why line = what the plan did', () => {
     expect(why({ readiness: 45 }).ro).toMatch(/refacut/);
   });
 
+  it('a catch-up does not claim the user found it easy (it also fires after "potrivit")', () => {
+    for (const loc of ['ro', 'en'] as const) {
+      const w = (_getBundle(loc) as { why: Record<string, Record<string, string>> }).why;
+      for (const group of ['reason', 'reasonMetric']) {
+        expect(w[group]!.catchUp).not.toMatch(/usor|eas(y|ily)/i);
+      }
+    }
+  });
+
   it('an easy set below the rep ceiling raises the reps, not the weight', () => {
     logSessions([{ w: 60, reps: 8, rpe: 8 }, { w: 60, reps: 9, rpe: 6.5 }]);
     const r = why();

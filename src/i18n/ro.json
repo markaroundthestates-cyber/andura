@@ -16,7 +16,7 @@
     },
     "reason": {
       "increase": "Ai pus usor ultima data, asa ca urc putin greutatea.",
-      "catchUp": "Te descurci usor — urc catre greutatea ta reala.",
+      "catchUp": "Seturile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
       "easeBack": "A fost greu de cateva ori, asa ca usurez putin ca sa stapanesti miscarea.",
       "consolidate": "Nu esti complet refacut, asa ca azi ramanem la aceeasi greutate.",
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa primul set.",
@@ -39,7 +39,7 @@
     },
     "reasonMetric": {
       "increase": "Ai tinut usor ultima data, asa ca urc putin provocarea.",
-      "catchUp": "Te descurci usor — urc catre nivelul tau real.",
+      "catchUp": "Seriile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
       "easeBack": "A fost greu de cateva ori, asa ca usurez putin ca sa stapanesti tinuta.",
       "consolidate": "Nu esti complet refacut, asa ca azi ramanem la aceeasi tinta.",
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa prima tinuta.",

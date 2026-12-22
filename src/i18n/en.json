@@ -16,7 +16,7 @@
     },
     "reason": {
       "increase": "You handled it easily last time, so I'm nudging the weight up.",
-      "catchUp": "You're handling this easily — climbing toward your real weight.",
+      "catchUp": "Your sets show you have more in reserve, so I'm climbing step by step toward your level.",
       "easeBack": "It's been hard a few times, so I'm easing off so you own the movement.",
       "consolidate": "You're not fully recovered, so today we hold the same weight.",
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first set.",
@@ -39,7 +39,7 @@
     },
     "reasonMetric": {
       "increase": "You held it easily last time, so I'm nudging the challenge up.",
-      "catchUp": "You're handling this easily — climbing toward your real level.",
+      "catchUp": "Your holds show you have more in reserve, so I'm climbing step by step toward your level.",
       "easeBack": "It's been hard a few times, so I'm easing off so you own the hold.",
       "consolidate": "You're not fully recovered, so today we hold the same target.",
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first hold.",
