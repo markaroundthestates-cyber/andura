@@ -2919,6 +2919,12 @@ export const FLAGS = Object.freeze({
   // frozen full-path hashes stay byte-for-byte. Proven on the muscleRecovery aerobic-cap
   // regression test.
   dp_aerobic_load_cap_v1: { rollout: 1, default: true },
+  // dp_aerobic_next_day_v1 (founder 2026-12-22) — the fade after an evening class ended in the
+  //   middle of the next day, so the same day's plan had lighter legs in the morning and full
+  //   legs later. A class from 16:00 on (or yesterday's, logged without its hour) now eases its
+  //   groups until the end of the next local day; an earlier class fades as before. Still at
+  //   most 'partial'. No class → same plan. muscleRecovery.js. Pinned OFF in fp + sims.
+  dp_aerobic_next_day_v1: { rollout: 1, default: true },
 
   // REFUSAL → PERMANENT-EXCLUDE prompt (founder Pendulum-Squat 2026-06-28). The
   // 3-refusal "permanent?" confirm (REFUSAL_COUNTER_THRESHOLD = 3, the long-defined

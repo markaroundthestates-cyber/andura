@@ -636,7 +636,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   // additive full-gradient accumulation runs in both A/B arms → BOTH frozen baselines
   // (hashOff/hashOn) stay byte-for-byte. ON is proven on the muscleRecovery aerobic-cap
   // regression test, NOT in this determinism stream.
-  'dp_aerobic_load_cap_v1',
+  'dp_aerobic_load_cap_v1', 'dp_aerobic_next_day_v1',
   // THE FLIP 2026-06-17 (readiness×energy MIN-compose) — dp_readiness_energy_min_v1
   // defaults ON. The compose seam composed the readiness volumeMultiplier + the energy
   // volumeFactor with a single MIN (applied ONCE) instead of running the two scalers

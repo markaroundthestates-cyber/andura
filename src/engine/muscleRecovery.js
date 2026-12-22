@@ -360,6 +360,12 @@ const AEROBIC_RECOVERY_WINDOW_HOURS = 24;
 // while the light upper-body touch stays mostly below the bar — honest: cardio
 // barely taxes the upper body.
 const AEROBIC_EASE_THRESHOLD = 0.35;
+// dp_aerobic_next_day_v1 — a class from this local hour on is an EVENING class: the groups
+// still eased at midnight stay eased for the whole next day. An earlier class keeps the 24h
+// fade (over by the next morning): the user already had the rest of that day.
+const AEROBIC_EVENING_HOUR = 16;
+// The hour assumed for yesterday's class when only its date is known (logged the day after).
+const AEROBIC_UNKNOWN_HOUR = 18;
 
 // UPPER-BODY groups a GENERIC full-body class (aerobic/step/zumba/alta) should NOT
 // ease (dp_aerobic_load_cap_v1). A generic studio class genuinely taxes legs+core,
@@ -412,11 +418,24 @@ export function getAerobicRecoveryContribution(sessions, now = Date.now()) {
       ts = rawTs || noonTs;
     }
     if (!ts) continue;
-    const hoursAgo = (now - ts) / (60 * 60 * 1000);
+    // dp_aerobic_next_day_v1 — the day after an evening class, read the fade as it stood at
+    // midnight, so the plan is the same all day. Calendar days (local), not 24h: right on the
+    // 23h / 25h days too.
+    let at = now;
+    if (isEnabled('dp_aerobic_next_day_v1')) {
+      const day = new Date(ts);
+      const midnight = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+      const dayAfter = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 2).getTime();
+      if (now >= midnight && now < dayAfter) {
+        if (ts === noonTs && ts !== rawTs) ts = day.setHours(AEROBIC_UNKNOWN_HOUR);
+        if (new Date(ts).getHours() >= AEROBIC_EVENING_HOUR) at = midnight;
+      }
+    }
+    const hoursAgo = (at - ts) / (60 * 60 * 1000);
     if (hoursAgo < 0 || hoursAgo > AEROBIC_RECOVERY_WINDOW_HOURS) continue;
     // Linear fade across the 24h window (light + fast: a class eases most right
     // after, and is gone by the next day).
-    const decay = 1 - (now - ts) / windowMs;
+    const decay = 1 - (at - ts) / windowMs;
     // dp_aerobic_load_cap_v1 (cycle-25b): two coupled corrections for the upper-body
     // false-ease (a both-user's push/pull resistance volume cut ~20% when it shouldn't):
     //   (a) a GENERIC full-body class (aerobic/step/zumba/alta) only eases legs+core —
