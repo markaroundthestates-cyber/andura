@@ -54,7 +54,7 @@ import {
 import { pickAlternativeCluster } from './alternativeCluster.js';
 import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
 import { injuredCapApplies } from '../../injuredDayCap.js';
-import { loggedToday, planSecondSession, secondSessionExercises } from './secondSession.js';
+import { loggedToday, planSecondSession, restOfDay, secondSessionExercises } from './secondSession.js';
 import { owedTonight, relayWeek, weekSessions } from './secondSessionWeek.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
@@ -220,7 +220,8 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
  * @param {any} results
  * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, availableCoarse: any}} pre
  */
-function planFromPipeline(userState, options, results, { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse }) {
+function planFromPipeline(userState, options, results, pre) {
+  const { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse } = pre;
   if (!Array.isArray(results) || results.length === 0) return null;
 
   // Hard halt detection — first hard error short-circuits pipeline downstream
@@ -412,7 +413,15 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     ? options.differentMuscleCluster
     : null;
   const doneToday = (!wantDifferentMuscle || userPick) && options?._mrvRecompute !== true && isEnabled('dp_second_session_v1')
-    ? loggedToday(recoveryLogs, date, groupOfLift)
+    ? loggedToday(recoveryLogs, date, groupOfLift, isEnabled('dp_second_session_rest_v1'))
+    : null;
+  // dp_second_session_rest_v1 — the day as it stood before today's sets, so what is left of it
+  // is known set by set.
+  const dayPlan = doneToday && !userPick && activeWeek[dayIdx] && isEnabled('dp_second_session_rest_v1')
+    ? planFromPipeline({
+      ...userState,
+      recentSessions: userState.recentSessions.filter((/** @type {any} */ s) => !flattenSessionsToRecoveryLogs([s]).some((r) => r.ts >= doneToday.firstTs)),
+    }, options, results, { ...pre, date: new Date(doneToday.firstTs) })
     : null;
   const recoveryNow = extraDay || doneToday
     ? getRecoveryByGroup(recoveryLogs, undefined, doneToday?.lastTs ?? date.getTime())
@@ -446,8 +455,17 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
           recoveryState: recoveryNow,
         })
         : undefined,
+      dayPlan: dayPlan?.exercises ?? null,
+      groupOf: groupOfLift,
     })
     : null;
+  if (second?.mode === 'finish' && dayPlan) {
+    return {
+      ...dayPlan,
+      exercises: restOfDay(dayPlan.exercises, doneToday, groupOfLift),
+      coachAdaptations: [...(dayPlan.coachAdaptations ?? []), { kind: 'second-session', cause: 'finish' }],
+    };
+  }
   const extraCluster = extraDay && !second ? bonusCluster : null;
   const scheduledCluster = second
     ? second.cluster

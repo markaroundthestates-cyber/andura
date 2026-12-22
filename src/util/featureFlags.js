@@ -3222,6 +3222,11 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_second_session_rest_v1 (audit R4-161/162/163) — a session cut short: two sets done on a
+  //   group removed all of it from the evening. The evening is now the day's plan minus the
+  //   sets done, lift by lift, and only sets of a known group count toward "stopped early".
+  //   schedule/scheduleAdapter/secondSession.js. Pinned OFF in fp + sims.
+  dp_second_session_rest_v1: { rollout: 1, default: true },
   // dp_learned_volume_steady_v1 (audit R4-025) — one light or partial week lowered the learned
   //   weekly volume for good (chest 8 -> 6 sets, under its minimum). Only full normal weeks
   //   teach, the median of the stalled ones counts, and nothing learned plans a group under

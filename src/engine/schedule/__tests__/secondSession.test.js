@@ -1,7 +1,7 @@
 // dp_second_session_v1 (2026-12-22, probe follow1222) — a second session on the same day was
 // the first one again: Smith squat and RDL at 08:00 and at 18:00.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { loggedToday, planSecondSession, secondSessionExercises } from '../scheduleAdapter/secondSession.js';
+import { loggedToday, planSecondSession, restOfDay, secondSessionExercises } from '../scheduleAdapter/secondSession.js';
 import { getDailyWorkout } from '../scheduleAdapter/getDailyWorkout.js';
 import { getExerciseMetadata } from '../../exerciseLibrary.js';
 
@@ -48,6 +48,55 @@ describe('a second session on the same day', () => {
   it('the week recomposed for the volume ceiling keeps the planned day', async () => {
     const plan = await getDailyWorkout(user([...HISTORY, session(LEGS, morning)]), evening, { _mrvRecompute: true });
     expect(groups(plan).has('picioare-quads')).toBe(true);
+  });
+});
+
+describe('what is left of a day cut short (dp_second_session_rest_v1)', () => {
+  beforeEach(() => localStorage.clear());
+  const monday = new Date(2026, 11, 7, 8, 0).getTime();
+  const past = [session(UPPER, monday - 7 * DAY), session(LEGS, monday - 6 * DAY), session(UPPER, monday - 4 * DAY), session(LEGS, monday - 3 * DAY)];
+  /** @param {Array<any>} lifts done at 08:00; the plan at 18:00 */
+  const rest = (lifts) => getDailyWorkout(user([...past, session(lifts, monday)]), new Date(2026, 11, 7, 18, 0));
+  /** @param {any} p */
+  const perGroup = (p) => p.exercises.reduce((/** @type {any} */ o, /** @type {any} */ e) => ({ ...o, [groupOf(e.name)]: (o[groupOf(e.name)] ?? 0) + e.sets }), {});
+
+  it('two chest sets in the morning: the evening is the plan minus those two', async () => {
+    const full = await getDailyWorkout(user(past), new Date(monday));
+    const chest = full.exercises.find((/** @type {any} */ e) => groupOf(e.name) === 'piept').name;
+    const plan = await rest([[chest, 2]]);
+    expect(perGroup(full).piept).toBeGreaterThan(2);
+    expect(perGroup(plan)).toEqual({ ...perGroup(full), piept: perGroup(full).piept - 2 });
+    expect(plan.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
+  });
+
+  it('off: no chest at all in the evening', async () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_second_session_rest_v1: false }));
+    expect(perGroup(await rest([['Flat Chest Press Machine', 2]])).piept).toBeUndefined();
+  });
+
+  it('nine sets, some of them on a lift the library does not know: still stopped early', async () => {
+    const plan = await rest([['Flat Chest Press Machine', 3], ['Lat Pulldown', 3], ['Aparatul din colt', 5]]);
+    expect(plan.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
+  });
+
+  const DAY_PLAN = [{ name: 'Flat Chest Press Machine', sets: 4 }, { name: 'Lat Pulldown', sets: 4 }, { name: 'Incline DB Press', sets: 3 }, { name: 'Incline DB Curl', sets: 3 }];
+  /** @param {Record<string, number>} lifts */
+  const after = (lifts) => {
+    /** @type {Record<string, number>} */
+    const sets = {};
+    for (const [n, k] of Object.entries(lifts)) sets[groupOf(n)] = (sets[groupOf(n)] ?? 0) + k;
+    return restOfDay(DAY_PLAN, { sets, lifts }, groupOf).map((e) => [e.name, e.sets]);
+  };
+
+  it('off the same lift first; another lift of the group comes off the last one', () => {
+    expect(after({ 'Flat Chest Press Machine': 2 })[0]).toEqual(['Flat Chest Press Machine', 2]);
+    expect(after({ 'Pec Deck / Cable Fly': 3 })).toEqual([['Flat Chest Press Machine', 4], ['Lat Pulldown', 4], ['Incline DB Curl', 3]]);
+  });
+
+  it('more sets than planned on one lift count for the group; one set left goes to its mate', () => {
+    expect(after({ 'Flat Chest Press Machine': 7 }).map(([n]) => n)).toEqual(['Lat Pulldown', 'Incline DB Curl']);
+    expect(after({ 'Flat Chest Press Machine': 3 })).toContainEqual(['Incline DB Press', 4]);
+    expect(after({ 'Lat Pulldown': 3 })).toContainEqual(['Lat Pulldown', 1]);
   });
 });
 
