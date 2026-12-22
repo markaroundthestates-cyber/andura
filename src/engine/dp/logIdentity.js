@@ -14,6 +14,7 @@ import { resolveCanonical } from '../exerciseAliases.js';
 import { gymEquivalentFor, activeGym } from './gymProfile.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
+import { now as clockNow } from '../clock.js';
 
 // dp_same_lift_variants_v1 (founder 2026-10-10: "lat pulldown si wide grip lat
 // pulldown... sunt una si aceeasi") — library entries that are ONE lift (same machine,
@@ -333,12 +334,62 @@ export function lastSessionTops(rows, n) {
 }
 
 /**
+ * dp_rep_progress_v1 — more work at the same top load is progress: 10/9/8 → 10/10/8 → 10/10/9
+ * read as a stall, because only the top loads were compared. True when the newest of the last
+ * `n` sessions beats the oldest without falling back from the one before it. Heaviest sets
+ * first, set for set, each by its estimated max, so 80/80/75 beats 80/75/75 and growing back-off
+ * sets count. Two sessions are compared on the sets both have: an extra set, however long, is no
+ * progress, and a day cut to one set hides nothing. Calibration sets are not work.
+ * @param {ReadonlyArray<{w?: number, reps?: number|string, session?: number, date?: string, ts?: number, calibration?: boolean}>} rows newest first
+ * @param {number} n
+ */
+export function repsRising(rows, n) {
+  if (new Set(lastSessionTops(rows, n)).size !== 1) return false;
+  /** @type {Map<unknown, Array<{w: number, max: number}>>} */
+  const bySession = new Map();
+  rows.forEach((r, i) => {
+    const key = r.session ?? r.date ?? (Number(r.ts) > 0 ? new Date(Number(r.ts)).toDateString() : -1 - i);
+    if (bySession.size === n && !bySession.has(key)) return;
+    if (!bySession.has(key)) bySession.set(key, []);
+    // Past 20 reps the estimate says endurance, not strength.
+    const reps = Math.min(20, parseInt(String(r.reps), 10));
+    const w = Number(r.w);
+    if (reps > 0 && w > 0 && !r.calibration) bySession.get(key)?.push({ w, max: w * (1 + reps / 30) });
+  });
+  const days = [...bySession.values()].map((d) => d.sort((a, b) => b.w - a.w || b.max - a.max).map((x) => x.max));
+  const newest = days[0];
+  if (!newest || days.length < n || days.some((d) => !d.length)) return false;
+  /** The newest session minus another, on the sets both have. @param {number[]} other */
+  const gain = (other) => {
+    const shared = Math.min(newest.length, other.length);
+    return newest.slice(0, shared).reduce((sum, v, x) => sum + v - (other[x] ?? 0), 0);
+  };
+  return gain(days[n - 1] ?? newest) > 0.01 && gain(days[1] ?? newest) > -0.01;
+}
+
+/**
  * dp_extra_sets_per_plateau_v1 — the "+1 set" step of a plateau is remembered by the
  * load it was taken at, so the next plateau, at another load, starts from +1 set again
  * instead of jumping straight to the drop set. Off: the old flag that never reset.
+ * dp_plateau_step_done_v1 — the step is only taken once he trained after it was first offered
+ * (`at`). Opening the plan twice used to jump from +1 set to the drop set, so a bare load, saved
+ * by merely showing the plan, proves nothing: the step is offered once more.
  * @param {unknown} stored the ex-extra-sets-<ex> value @param {number} lastW the plateau (session top) load
+ * @param {number} [newestTs] his newest set of the lift
  */
-export function plateauExtraSets(stored, lastW) {
+export function plateauExtraSets(stored, lastW, newestTs = 0) {
   if (!isEnabled('dp_extra_sets_per_plateau_v1')) return /** @type {number} */ (stored) || 0;
+  if (isEnabled('dp_plateau_step_done_v1')) {
+    const step = /** @type {any} */ (stored);
+    return step?.w === lastW && newestTs > step.at ? 1 : 0;
+  }
   return typeof stored === 'number' && stored > 0 && stored === lastW ? 1 : 0;
+}
+
+/** Remember when the "+1 set" step was first offered for this plateau. @param {string} ex @param {number} plateauW */
+export function offerPlateauSet(ex, plateauW) {
+  const key = `ex-extra-sets-${ex}`;
+  if (!isEnabled('dp_extra_sets_per_plateau_v1')) DB.set(key, 1);
+  else if (!isEnabled('dp_plateau_step_done_v1')) DB.set(key, plateauW);
+  else if (/** @type {any} */ (DB.get(key))?.w !== plateauW) DB.set(key, { w: plateauW, at: clockNow() });
 }

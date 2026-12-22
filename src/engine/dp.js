@@ -6,7 +6,7 @@ import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS } from '../constants.js';
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, plateauExtraSets } from './dp/logIdentity.js';
+import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
@@ -1375,7 +1375,7 @@ export const DP = {
 
     // Check stagnation (same weight last 3+ sessions; rows are SETS, see lastSessionTops)
     const last3W = isEnabled('dp_stagnant_by_session_v1') ? lastSessionTops(this.getLogs(ex, 24), 3) : logs.slice(0,3).map((l) => l.w);
-    let isStagnant = last3W.length >= 3 && last3W.every(w => w === last3W[0]);
+    let isStagnant = last3W.length >= 3 && last3W.every(w => w === last3W[0]) && !(isEnabled('dp_rep_progress_v1') && repsRising(this.getLogs(ex, 24), 3));
     // F6c #31 — noise-aware refinement (flag dp_trend_signal_v1, default OFF →
     // byte-identical). The legacy raw-kg equality test cannot tell a real plateau
     // from a confidently CLIMBING lift whose last 3 logs happen to share a kg (e.g.
@@ -1423,7 +1423,7 @@ export const DP = {
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
     const currentSets = exSets[ex] || 3;
-    const plateauW = last3W[0] ?? lastW; const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), plateauW);
+    const plateauW = last3W[0] ?? lastW; const extraSets = plateauExtraSets(DB.get(`ex-extra-sets-${ex}`), plateauW, Number(this.getLogs(ex, 1)[0]?.ts) || 0);
 
     return {
       lastW, lastReps, lastRPE, isStagnant, atTopReps,
@@ -2171,7 +2171,7 @@ export const DP = {
 
     // Stage 3: STAGNATION — add 1 set (max once)
     if (isStagnant && typeof extraSets === 'number' && extraSets === 0) {
-      DB.set(`ex-extra-sets-${ex}`, isEnabled('dp_extra_sets_per_plateau_v1') ? plateauW : 1);
+      offerPlateauSet(ex, plateauW);
       return {
         kg: lastW, repsTarget: rMax, rir: 2,
         status: 'STAGNANT +SET',

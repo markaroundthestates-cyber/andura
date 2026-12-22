@@ -3207,6 +3207,13 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_rep_progress_v1 (2026-12-22) — the same load for 3 sessions was a stall even while the
+  //   reps grew (10/9/8 → 10/10/9), and brought an extra set, then a drop set. dp/logIdentity.js
+  //   repsRising. Pinned OFF in fp + sims.
+  dp_rep_progress_v1: { rollout: 1, default: true },
+  // dp_plateau_step_done_v1 (2026-12-22) — the plan opened twice during a stall jumped from the
+  //   extra set to the drop set with nothing trained between. dp/logIdentity.js. Pinned OFF in fp + sims.
+  dp_plateau_step_done_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { DB } from '../../db.js';
 import { plateauExtraSets } from '../dp/logIdentity.js';
 
-const flags = (on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_extra_sets_per_plateau_v1: on }));
+const flags = (on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_extra_sets_per_plateau_v1: on, dp_plateau_step_done_v1: false }));
 beforeEach(() => { localStorage.clear(); DB.set('logs', []); });
 
 describe('plateauExtraSets', () => {
