@@ -359,7 +359,10 @@
       "secondSession": {
         "finish": "You already trained today — this is the rest of today's plan.",
         "bonus": "You already trained today — this one works other muscles, with fewer sets.",
-        "light": "You already trained today — a short, light one, so tomorrow stays fresh."
+        "light": "You already trained today — a short, light one, so tomorrow stays fresh.",
+        "full": "You already trained today — this makes up for what you missed this week, with all its sets.",
+        "picked": "You already trained today — this is what you picked, with all its sets, minus the muscles you already worked.",
+        "pickedDue": "You picked muscles you also train tomorrow — they get fewer sets today."
       }
     }
   },

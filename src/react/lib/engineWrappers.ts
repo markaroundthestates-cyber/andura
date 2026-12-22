@@ -103,6 +103,9 @@ import {
   resolveSessionTitle as resolveSessionTitleLocal,
 } from './engineWrappers.session';
 import { rankAlternativeClusters } from '../../engine/schedule/scheduleAdapter/alternativeCluster.js';
+import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
+import { loggedToday } from '../../engine/schedule/scheduleAdapter/secondSession.js';
+import { mainGroups } from '../../engine/schedule/scheduleAdapter/secondSessionWeek.js';
 import {
   flattenSessionsToEngineLogs,
   estimateOneRM,
@@ -925,7 +928,12 @@ export async function getAlternativeClusterOptions(
     const scheduled = sessionType.toLowerCase();
     const logs = flattenSessionsToRecoveryLogs(useWorkoutStore.getState().sessionsHistory);
     const recoveryState = logs.length > 0 ? getRecoveryByGroup(logs, undefined, now.getTime()) : {};
-    return rankAlternativeClusters(scheduled, recoveryState).map((row, i) => ({
+    // dp_second_session_full_v1 — already trained today: the card shows a second session, so its
+    // group is on offer too (picked = all its sets); what he fully worked today is not.
+    const groupOf = (n: string): string | undefined => getExerciseMetadata(n)?.muscle_target_primary;
+    const done = isEnabled('dp_second_session_v1') && isEnabled('dp_second_session_full_v1') ? loggedToday(logs, now, groupOf) : null;
+    const open = (cluster: string): boolean => !done || mainGroups(cluster).some((g) => (done.sets[g] ?? 0) < 2);
+    return rankAlternativeClusters(done ? '' : scheduled, recoveryState).filter((row) => open(row.cluster)).map((row, i) => ({
       cluster: row.cluster,
       label: resolveSessionTitleLocal(row.cluster.toUpperCase()),
       recommended: i === 0,

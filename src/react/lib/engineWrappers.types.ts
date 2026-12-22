@@ -180,7 +180,7 @@ export interface CoachAdaptation {
   group?: string;
   // recovery-cut origin: a recent aerobic class vs a heavy resistance session.
   // second-session: what the day's second session is (secondSession.js).
-  cause?: 'aerobic' | 'resistance' | 'finish' | 'bonus' | 'light';
+  cause?: 'aerobic' | 'resistance' | 'finish' | 'bonus' | 'light' | 'full' | 'picked' | 'pickedDue';
 }
 
 export interface PlannedWorkoutOutput {

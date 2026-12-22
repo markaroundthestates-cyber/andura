@@ -1095,6 +1095,12 @@ export const FLAGS = Object.freeze({
   //   first session cut short gets the rest of its plan. schedule/scheduleAdapter/
   //   secondSession.js. Pinned OFF in fp + sims.
   dp_second_session_v1: { rollout: 1, default: true },
+  // dp_second_session_full_v1 (founder 2026-12-22) — every second session of a day got 60% of
+  //   the sets. It is a full one when the week missed that work and no day left can hold it, or
+  //   when he picked the group himself (fewer sets for the groups tomorrow trains); the rest of
+  //   the week is then laid out again so the same group does not come back too soon. A bonus
+  //   stays at 60%. schedule/scheduleAdapter/secondSessionWeek.js. Pinned OFF in fp + sims.
+  dp_second_session_full_v1: { rollout: 1, default: true },
   // dp_climb_known_limit_v1 (2026-12-22, probe follow1222) — a run of easy sessions after a
   //   deload, a break or a lighter day took the +20-50% find-your-weight step over loads he
   //   had already found hard: DB Shrug 27.5 -> 40 = 1 rep, calf press 165 -> 205 = 5. With a

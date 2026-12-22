@@ -359,7 +359,10 @@
       "secondSession": {
         "finish": "Te-ai antrenat deja azi - asta e restul planului de azi.",
         "bonus": "Te-ai antrenat deja azi - acum lucram alti muschi, cu mai putine serii.",
-        "light": "Te-ai antrenat deja azi - una scurta si usoara, sa fii odihnit maine."
+        "light": "Te-ai antrenat deja azi - una scurta si usoara, sa fii odihnit maine.",
+        "full": "Te-ai antrenat deja azi - recuperam ce ai ratat saptamana asta, cu toate seriile.",
+        "picked": "Te-ai antrenat deja azi - facem ce ai ales, cu toate seriile, fara muschii lucrati deja.",
+        "pickedDue": "Ai ales muschi pe care ii lucrezi si maine - la ei am lasat azi mai putine serii."
       }
     }
   },
