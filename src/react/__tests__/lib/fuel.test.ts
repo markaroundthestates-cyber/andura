@@ -40,6 +40,15 @@ describe("yesterday's food in the readiness score", () => {
     expect(usualKcalBefore(iso(1))).toBeNull();
     expect(readinessWithFuel(1771, null)).toBe(75);
   });
+  it('two weeks logged on a bulk months ago are not his usual now (audit R5-004)', () => {
+    const old = Array.from({ length: 14 }, (_, i) => ({ dateISO: iso(100 + i), kcal: 3200, protein: null, ts: 1 }));
+    useNutritionStore.setState({ dailyLog: [...old, { dateISO: iso(1), kcal: 2000, protein: null, ts: 1 }] } as never);
+    expect(usualKcalBefore(iso(1))).toBeNull();
+    const now = readinessWithFuel(2200, null) as number;
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_usual_food_recent_v1: false }));
+    expect(usualKcalBefore(iso(1))).toBe(3200);
+    expect(readinessWithFuel(2200, null)).toBeLessThan(now);
+  });
 });
 
 describe('the line on the energy screen', () => {

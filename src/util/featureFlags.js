@@ -920,6 +920,10 @@ export const FLAGS = Object.freeze({
   // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
   dp_readiness_food_v1: { rollout: 1, default: true },
   dp_used_compound_v1: { rollout: 1, default: true },
+  // dp_usual_food_recent_v1 (audit R5-004) — back to the food log after months, "what he usually
+  //   eats" was the median of days from another phase. Only the last four weeks count; without a
+  //   week of them, maintenance is the reference. react/lib/fuel.ts. Pinned OFF in fp + sims.
+  dp_usual_food_recent_v1: { rollout: 1, default: true },
   // dp_used_variant_equipment_v1 (2026-12-21, probe midweek1221) — the used-variant rename
   //   swapped in the hinge he trains most without the equipment check: a dumbbell-only profile
   //   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40. Twins and

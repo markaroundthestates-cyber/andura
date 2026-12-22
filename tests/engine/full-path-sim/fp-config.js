@@ -586,6 +586,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   // week-1 users no longer pinned to 4.0, steady 2-3wk users no false spike) is proven
   // on the acwrReadiness cluster-9 regression suite, NOT in this determinism stream.
   'dp_acwr_uncoupled_v1',
+  'dp_usual_food_recent_v1',
   'dp_override_bottom_rung_v1',
   'dp_override_up_reps_v1',
   'dp_shape_reps_at_load_v1',
