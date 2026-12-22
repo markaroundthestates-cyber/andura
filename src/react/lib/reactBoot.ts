@@ -258,6 +258,14 @@ export function onForeignAuthChange(e: StorageEvent, reload: () => void = () => 
   if (e.key === AUTH_STORAGE_KEYS.uid || e.key === null) reload();
 }
 
+/** The in-memory half of an account switch. The store pushes stop first: the reset would
+ *  otherwise schedule empty nodes for the NEW account, landing before its restore. */
+function leavePriorAccount(): void {
+  stopStoreSyncSubscriptions();
+  clearPendingStorePushes();
+  resetInMemoryStores();
+}
+
 export async function runPostAuthSync(): Promise<void> {
   // RE-S-03 — capture the current uid up-front. Dedup only when THIS uid has
   // already synced this page load; a different uid (in-session account switch
@@ -268,8 +276,16 @@ export async function runPostAuthSync(): Promise<void> {
   if (_postAuthInFlight && _postAuthInFlightUid === uid) return _postAuthInFlight;
   if (_postAuthInFlight) {
     // Another account's sync is still running — let it finish (its own uid
-    // checks stop it writing anything), then run this account's.
-    await _postAuthInFlight.catch(() => {});
+    // checks stop it writing anything), then run this account's. Its data goes now:
+    // on a bad network the wait outlasts the sign-in screen, so this user saw it and
+    // lost whatever he logged until the wipe (review 12-22).
+    const running = _postAuthInFlight;
+    if (ownedByAnother(uid)) {
+      leavePriorAccount();
+      await enforceDataOwner(uid).catch((err) => logger.warn('[Auth] data-owner guard threw:', err));
+      startStoreSyncSubscriptions();
+    }
+    await running.catch(() => {});
     return runPostAuthSync();
   }
   const stillThisUser = (): boolean => getAuthState()?.uid === uid;
@@ -286,12 +302,9 @@ export async function runPostAuthSync(): Promise<void> {
       const dataSwitch = ownedByAnother(uid);
       if (dataSwitch) {
         // The in-memory stores still hold the PRIOR user's state, and the hydrate would
-        // merge it into B's. Pause the store pushes first: the reset would otherwise
-        // schedule empty nodes for the NEW account, landing before its restore.
-        stopStoreSyncSubscriptions();
-        clearPendingStorePushes();
+        // merge it into B's.
+        leavePriorAccount();
         pausedPushes = true;
-        resetInMemoryStores();
       }
       try {
         await enforceDataOwner(uid);

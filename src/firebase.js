@@ -329,6 +329,13 @@ function _lwwSent() {
   return (s && typeof s === 'object' && !Array.isArray(s)) ? { .../** @type {Record<string, number>} */ (s) } : {};
 }
 
+/** This device has read the account: from here on the later write wins whole. 0 = nothing sent. */
+function _markMet() {
+  const sent = _lwwSent();
+  if (LWW_SYNC_KEYS.every((k) => sent[k] !== undefined)) return;
+  _origSet(LWW_SENT_KEY, { ...Object.fromEntries(LWW_SYNC_KEYS.map((k) => [k, 0])), ...sent });
+}
+
 /** @param {string} k */
 function _lwwActive(k) {
   return LWW_SYNC_KEYS.includes(k)
@@ -714,6 +721,16 @@ const _FB_READ_FAILED = Symbol('fb_read_failed');
 const LIST_KEYS = ['logs', 'pr-records', 'coach-decisions', 'phase-log', 'pain-cdl'];
 /** @param {any} v */
 const _isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+/** What two devices that never met hold together, for lists and maps the user fills; null for
+ *  the rest. An entry on both sides stays as it is here. @param {string} k @param {any} mine @param {any} theirs */
+function _joined(k, mine, theirs) {
+  if (k === JOINED_BEFORE_SYNC || LWW_UNION_FIRST_KEYS.includes(k)) {
+    return Array.isArray(mine) && Array.isArray(theirs) ? [...new Set([...theirs, ...mine])] : null;
+  }
+  if (!(LWW_MAP_KEYS.includes(k) || k === 'dp-gyms') || !_isMap(mine) || !_isMap(theirs)) return null;
+  const both = { ...theirs, ...mine };
+  return k === 'dp-gyms' ? { ...both, gyms: { ...theirs.gyms, ...mine.gyms } } : both;
+}
 /** @param {string} k @param {any} v */
 function _asList(k, v) {
   if (!LIST_KEYS.includes(k) || v === null || typeof v !== 'object') return v;
@@ -786,7 +803,7 @@ export async function syncFromFirebase() {
     // Signed out / switched while the GET was in flight → not this account's data.
     if (getUserPath() !== userPath || epoch !== _epoch) return false;
     if (remote === _FB_READ_FAILED) { _readStale = true; return false; }
-    if (remote === null) { _readPath = userPath; _readStale = line !== _line; return false; }
+    if (remote === null) { _markMet(); _readPath = userPath; _readStale = line !== _line; return false; }
 
     // Defensive: a well-formed user-doc is a plain object keyed by SYNC_KEYS +
     // metadata. A corrupted/hostile remote scalar or array must NOT reach the
@@ -842,6 +859,16 @@ export async function syncFromFirebase() {
             stamps[k] = grew ? Math.max(r.ts, stamps[k]) + 1 : r.ts;
             if (grew) owes = true;
             return;
+          }
+          // Written on a reinstalled phone before its first read (audit 12-22): one new pain pin, gym
+          // or missing machine replaced all of the account's. Joined that once.
+          if (typeof stamps[k] === 'number' && !_isBeforeSync(stamps[k]) && typeof r?.ts === 'number' && _lwwSent()[k] === undefined) {
+            const both = _joined(k, DB.get(k), _fromCloud(k, r.v));
+            if (both) {
+              DB.set(k, both);
+              stamps[k] = Math.max(Date.now(), stamps[k] + 1, r.ts + 1);
+              return;
+            }
           }
           if (r && typeof r === 'object' && typeof r.ts === 'number' && r.ts > (stamps[k] || 0)) {
             let v = r.v == null ? null : _fromCloud(k, r.v);
@@ -950,6 +977,7 @@ export async function syncFromFirebase() {
         else sent[k] = 0;
       });
       _origSet(LWW_SENT_KEY, sent);
+      _markMet();
     }
 
     // Apply tombstone filter (Memory Paradox hotfix — Batch B Task 2).

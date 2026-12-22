@@ -387,6 +387,8 @@ describe('firebase — the per-exercise exclusion list syncs (sync_exclusions_lw
   });
 
   it('an un-exclude made here after the remote write sticks (last write wins)', async () => {
+    remote({ [`_lww_${KEY}`]: { ts: T_SERVER - 120_000, v: ['Cable Row', 'Glute-Ham Raise'] } });
+    await syncFromFirebase(); // this device has read the account before
     vi.setSystemTime(new Date(T_SERVER + 60_000));
     DB.set(KEY, ['Cable Row']); // "Il pun la loc" on Glute-Ham Raise, stamped later
     vi.useRealTimers();
@@ -396,6 +398,8 @@ describe('firebase — the per-exercise exclusion list syncs (sync_exclusions_lw
   });
 
   it('a newer remote list replaces a stamped local one (no union once synced)', async () => {
+    remote({ [`_lww_${KEY}`]: { ts: T_SERVER - 120_000, v: ['Cable Row', 'Glute-Ham Raise'] } });
+    await syncFromFirebase(); // this device has read the account before
     vi.setSystemTime(new Date(T_SERVER - 60_000));
     DB.set(KEY, ['Cable Row', 'Glute-Ham Raise']);
     vi.useRealTimers();

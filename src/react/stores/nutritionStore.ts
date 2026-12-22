@@ -108,9 +108,8 @@ export const useNutritionStore = create<NutritionState & NutritionActions>()(
       removeMetabolicEvent: (id) =>
         set((s) => {
           const prev = Array.isArray(s.metabolicEvents) ? s.metabolicEvents : [];
-          const now = Date.now();
           return {
-            metabolicEvents: prev.map((e) => (e.id === id ? { ...e, deletedAt: now } : e)),
+            metabolicEvents: prev.map((e) => (e.id === id ? { ...e, deletedAt: stampAfter(e.ts) } : e)),
           };
         }),
       reset: () => set({ dailyLog: [], metabolicEvents: [] }),
