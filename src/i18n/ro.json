@@ -2721,15 +2721,18 @@
       "5": {
         "title": "Cat de des te antrenezi?",
         "desc": "Zile pe saptamana in care poti sa te antrenezi.",
+        "descBoth": "Zilele de sala pe saptamana. Clasele le loghezi separat, cand le faci.",
         "ariaLabelFmt": "{n} sesiuni pe saptamana"
       },
       "6": {
         "title": "Cata experienta ai?",
-        "desc": "Calibram volumul si progresia de start."
+        "desc": "Calibram volumul si progresia de start.",
+        "descAerobic": "O folosim daca adaugi mai tarziu si sala."
       },
       "7": {
         "title": "Cat cantaresti?",
         "desc": "Calculam volum + tonaj real.",
+        "descAerobic": "Din ea estimam caloriile de care ai nevoie si pe cele arse la clase.",
         "ariaLabel": "Greutate in kilograme",
         "placeholder": "ex. 78",
         "helper": "Intre 30 si 250 kg",
@@ -2751,7 +2754,8 @@
       },
       "injury": {
         "title": "Te doare ceva?",
-        "desc": "Daca ai o problema, evitam exercitiile care o pot agrava inca de la primul antrenament."
+        "desc": "Daca ai o problema, evitam exercitiile care o pot agrava inca de la primul antrenament.",
+        "descAerobic": "Daca adaugi mai tarziu si sala, evitam exercitiile care o pot agrava."
       }
     },
     "options": {

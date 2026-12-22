@@ -2721,15 +2721,18 @@
       "5": {
         "title": "How often do you train?",
         "desc": "Days per week you can train.",
+        "descBoth": "Your gym days per week. You log classes separately, whenever you do them.",
         "ariaLabelFmt": "{n} sessions per week"
       },
       "6": {
         "title": "How much experience do you have?",
-        "desc": "Calibrates starting volume and progression."
+        "desc": "Calibrates starting volume and progression.",
+        "descAerobic": "We use it if you add gym workouts later."
       },
       "7": {
         "title": "How much do you weigh?",
         "desc": "We calculate real volume + tonnage.",
+        "descAerobic": "Used to estimate the calories you need and the ones you burn in class.",
         "ariaLabel": "Weight in kilograms",
         "placeholder": "e.g. 78",
         "helper": "Between 30 and 250 kg",
@@ -2751,7 +2754,8 @@
       },
       "injury": {
         "title": "Does anything hurt?",
-        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout."
+        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout.",
+        "descAerobic": "If you add gym workouts later, we skip the exercises that could make it worse."
       }
     },
     "options": {

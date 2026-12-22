@@ -153,11 +153,11 @@ export default function Onboarding(): React.JSX.Element {
           {stepNum === 2 && <Step2 value={data.sex} onChange={(v) => setField('sex', v)} />}
           {stepNum === 3 && <StepTrainingType value={data.trainingType ?? 'gym'} onChange={(v) => setField('trainingType', v)} />}
           {stepNum === 4 && <Step3 value={data.goal} onChange={(v) => setField('goal', v)} />}
-          {stepNum === 5 && <Step4 value={data.frequency} onChange={(v) => setField('frequency', v)} />}
-          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
-          {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} />}
+          {stepNum === 5 && <Step4 value={data.frequency} onChange={(v) => setField('frequency', v)} trainingType={data.trainingType} />}
+          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} trainingType={data.trainingType} />}
+          {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} classesOnly={data.trainingType === 'aerobic'} />}
           {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} trainingType={data.trainingType} />}
           {stepNum === 10 && <Step8Summary data={data} />}
         </Entrance>
 

@@ -213,11 +213,11 @@ const FREQ_OPTIONS: ReadonlyArray<{ value: Frequency; labelKey: string; subtitle
   { value: '5', labelKey: 'onboarding.options.frequency.5', subtitleKey: 'onboarding.options.frequency.5Subtitle' },
 ];
 
-export function Step4({ value, onChange }: OptionStepProps<Frequency>): JSX.Element {
+export function Step4({ value, onChange, trainingType }: OptionStepProps<Frequency> & { trainingType?: TrainingType | undefined }): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.5.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.5.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'both' ? 'onboarding.steps.5.descBoth' : 'onboarding.steps.5.desc')}</p>
       {/* aria-label pe fiecare buton numeric pastrat (Screen readers anunta
           numeric value semantic "3 sesiuni pe saptamana" nu doar "3"). */}
       <div className="flex flex-col gap-3">
@@ -270,11 +270,11 @@ const EXP_OPTIONS: ReadonlyArray<{ value: Experience; labelKey: string; subtitle
   { value: 'avansat', labelKey: 'onboarding.options.experience.avansat', subtitleKey: 'onboarding.options.experience.avansatSubtitle' },
 ];
 
-export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Element {
+export function Step5({ value, onChange, trainingType }: OptionStepProps<Experience> & { trainingType?: TrainingType | undefined }): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.6.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.6.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.6.descAerobic' : 'onboarding.steps.6.desc')}</p>
       <div className="flex flex-col gap-3">
         {EXP_OPTIONS.map(({ value: v, labelKey, subtitleKey }, idx) => {
           const selected = value === v;
@@ -315,11 +315,11 @@ export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Ele
 // skips the lifts that could aggravate it from session 1. Same row pattern as experience.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
-export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): JSX.Element {
+export function StepInjury({ value, onChange, trainingType }: OptionStepProps<OnboardingInjury> & { trainingType?: TrainingType | undefined }): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.injury.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.injury.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.injury.descAerobic' : 'onboarding.steps.injury.desc')}</p>
       <div className="flex flex-col gap-3">
         {INJURY_OPTIONS.map((v, idx) => {
           const selected = value === v;

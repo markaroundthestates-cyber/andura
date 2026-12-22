@@ -1,0 +1,23 @@
+// Audit 2026-12-22 (classes path): the steps describe what this user will get.
+import { render, screen } from '@testing-library/react-native';
+
+let mockStep = '5';
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false },
+  useLocalSearchParams: () => ({ step: mockStep }),
+  Redirect: () => null,
+}));
+
+import Onboarding from '../../../app/onboarding/[step]';
+import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { setLocale } from '../../../../src/i18n/index.js';
+
+const DATA = { age: 38, sex: 'f', goal: 'slabire', frequency: '3', experience: 'incepator', weight: 71, height: 165 } as const;
+
+it.each([['5', 'both', 'Zilele de sala pe saptamana. Clasele le loghezi separat, cand le faci.'], ['6', 'aerobic', 'O folosim daca adaugi mai tarziu si sala.'], ['7', 'aerobic', 'Din ea estimam caloriile de care ai nevoie si pe cele arse la clase.'], ['9', 'aerobic', 'Daca adaugi mai tarziu si sala, evitam exercitiile care o pot agrava.'], ['7', 'gym', 'Calculam volum + tonaj real.']] as const)('step %s, %s', (step, trainingType, text) => {
+  setLocale('ro');
+  mockStep = step;
+  useOnboardingStore.setState((s) => ({ completed: false, data: { ...s.data, ...DATA, trainingType } }));
+  render(<Onboarding />);
+  expect(screen.getByText(text)).toBeTruthy();
+});
