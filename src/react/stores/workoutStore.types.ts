@@ -372,7 +372,7 @@ export interface WorkoutState {
   // A session left open (never finished) whose rehydrate found it stale (>6h):
   // the logged sets wait here until boot saves them (lib/abandonedSession.ts).
   // Founder 2026-12-02: the friend's Monday push (13 sets, no Finish) vanished.
-  abandonedSession: { sessionStart: number; history: Record<number, ExerciseHistoryEntry[]> } | null;
+  abandonedSession: { sessionStart: number; history: Record<number, ExerciseHistoryEntry[]>; deload?: true } | null;
   // Daniel smoke 2026-05-28 (#2 + #6) — "Nu vreau" exhaustive cycle. Per-exIdx
   // set of English canonical engine names the user has refused this session
   // (the original + every prior swap). resolveRefusalSwap consults this so each

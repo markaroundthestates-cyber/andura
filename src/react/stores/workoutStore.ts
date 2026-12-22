@@ -207,7 +207,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // Sets logged before that pause are real training: boot's rescue saves them on
           // their own day. Throwing a pause away is what "discard" is for.
           ...(s.pausedSnapshot && Object.values(s.pausedSnapshot.history).some((sets) => sets.length > 0)
-            ? { abandonedSession: { sessionStart: s.pausedSnapshot.sessionStart, history: s.pausedSnapshot.history } }
+            ? { abandonedSession: { sessionStart: s.pausedSnapshot.sessionStart, history: s.pausedSnapshot.history, ...(ranAsDeload(s, s.pausedSnapshot.sessionStart) ? { deload: true as const } : {}) } }
             : {}),
           sessionStart,
           phase: 'logging',
@@ -862,7 +862,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // The sets already logged are real training — keep them for boot to
           // save on their own day instead of dropping them with the ghost.
           if (Object.values(merged.history ?? {}).some((sets) => sets.length > 0)) {
-            merged.abandonedSession = { sessionStart: merged.sessionStart, history: merged.history };
+            merged.abandonedSession = { sessionStart: merged.sessionStart, history: merged.history, ...(ranAsDeload(merged, merged.sessionStart) ? { deload: true as const } : {}) };
           }
           merged.sessionStart = null;
           merged.exIdx = 0;

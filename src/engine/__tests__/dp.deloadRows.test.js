@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../dp.js';
 import { DB } from '../../db.js';
 import { useWorkoutStore } from '../../react/stores/workoutStore';
+import { rescueAbandonedSession } from '../../react/lib/abandonedSession';
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 9, 5, 16);
@@ -70,5 +71,22 @@ describe('workoutStore.finishSession', () => {
     expect(finish(load).dl).toBeUndefined();
     useWorkoutStore.setState({ sessionContext: { intensityMod: 'minus', userIntensity: 'plus', painContext: { region: 'umar-drept', intensity: 1 } } });
     expect(finish(load).dl).toBe(true);
+  });
+  it('a deload session left open keeps its mark when it is saved later', async () => {
+    const load = { intensityMod: 'minus', energyAdjustment: null, deloadPctDecrement: 12.5 };
+    const start = Date.now() - 9 * 3600000;
+    const history = { 0: [{ kg: 60, reps: 12, rating: 'usor', timestamp: start + 60000, recKg: 60, exerciseName: EX, engineName: EX }] };
+    const open = { sessionsHistory: [], deletedSessionTs: [], sessionContext: null, abandonedSession: null, sessionExercises: { sessionStart: start, list: [], load } };
+    // Another workout started over the paused one.
+    useWorkoutStore.setState({ ...open, sessionStart: null, pausedSnapshot: { sessionStart: start, history } });
+    useWorkoutStore.getState().startSession(Date.now());
+    rescueAbandonedSession();
+    expect(DB.get('logs')[0].dl).toBe(true);
+    // The app reopened hours after it was killed.
+    DB.set('logs', []);
+    useWorkoutStore.setState({ ...open, sessionStart: start, pausedSnapshot: null, history });
+    await useWorkoutStore.persist.rehydrate();
+    rescueAbandonedSession();
+    expect(DB.get('logs')[0].dl).toBe(true);
   });
 });
