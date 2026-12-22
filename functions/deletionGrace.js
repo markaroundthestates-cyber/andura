@@ -54,7 +54,6 @@ function selectExpiredUids(users, now) {
 
 /** One non-empty RTDB key: no '/', nothing else the database refuses in a key. */
 function isSafeKey(key) {
-  // eslint-disable-next-line no-control-regex
   return typeof key === 'string' && key.length > 0 && key.length <= 768 && !/[.#$[\]/\x00-\x1f\x7f]/.test(key);
 }
 
