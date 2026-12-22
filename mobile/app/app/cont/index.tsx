@@ -50,7 +50,7 @@ import { useSkin } from '../../../lib/skins/skinStore';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { withAlpha } from '../../../lib/tokens';
-import { Decor, SIGNATURE_FONTS, useSignature } from '../../../components/signature';
+import { Decor, DisplayTitle, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
@@ -183,7 +183,12 @@ export default function Cont() {
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
       {/* Pulse header — display wordmark (tabs.cont.title); Signature: emblem + spaced label. */}
-      {signed ? (
+      {sig.shape === 'gym' ? (
+        <View style={{ marginBottom: 16 }}>
+          <SectionLabel header={false} style={{ color: sig.text }}>Andura</SectionLabel>
+          <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.cont.title')}</DisplayTitle>
+        </View>
+      ) : signed ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
           {sig.emblem ? (
             <Decor>

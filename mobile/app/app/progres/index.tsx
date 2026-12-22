@@ -33,7 +33,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { Pill } from '../../../components/pulse/Pill';
 import { ProgresCard } from '../../../components/Progres/ProgresCard';
-import { DisplayTitle, SIGNATURE_METRICS, SectionLabel, SignatureButton, useSignature } from '../../../components/signature';
+import { DisplayTitle, SIGNATURE_METRICS, SectionLabel, SignatureButton, SignatureSegmented, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
 import { PressScale } from '../../../components/Press';
 import { getProactiveAlerts } from '../../../../src/react/lib/engineWrappers';
@@ -68,6 +68,7 @@ export default function Progres(): React.JSX.Element {
   const { colors } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const gym = sig.shape === 'gym';
   // Signature screens sit on the narrower 15 dp gutter.
   const pad = signed ? SIGNATURE_METRICS.gutter : 24;
   const trendInk = signed ? sig.accent : colors.aquaInk;
@@ -140,7 +141,7 @@ export default function Progres(): React.JSX.Element {
       <SkinStrip kind="progress" bleed={pad} lead={signed ? 36 : 24}>
       {signed ? (
         <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 4 }}>
-          <SectionLabel header={false}>Andura</SectionLabel>
+          <SectionLabel header={false} style={gym ? { color: sig.text } : undefined}>Andura</SectionLabel>
           <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.progres.title')}</DisplayTitle>
         </Animated.View>
       ) : (
@@ -162,7 +163,15 @@ export default function Progres(): React.JSX.Element {
       </Animated.Text>
       </>)}
       </SkinStrip>
-      {signed && (
+      {gym && (
+        <SignatureSegmented
+          style={{ marginTop: 6, marginBottom: 12 }}
+          value={active}
+          onChange={setSection}
+          options={tabs.map(({ key, label }) => ({ key, label, testID: `focus-${key}` }))}
+        />
+      )}
+      {signed && !gym && (
         <View style={{ flexDirection: 'row', marginBottom: 6 }}>
           {tabs.map(({ key, label }) => (
             <PressScale key={key} testID={`focus-${key}`} accessibilityRole="tab"

@@ -41,10 +41,11 @@ export default function PrWall() {
     const d = new Date(pr.sessionTs);
     return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
   }).length;
+  const gym = useSignature().shape === 'gym';
   const distinctExercises = new Set(prList.map((pr) => pr.exerciseId)).size;
 
   return (
-    <View testID="pr-wall" style={{ flex: 1, backgroundColor: colors.paper }}>
+    <View testID="pr-wall" style={{ flex: 1, backgroundColor: gym ? 'transparent' : colors.paper }}>
       <SubHeader
         title={t('istoric.prWallScreen.title')}
         onBack={() => router.replace('/app/istoric')}
