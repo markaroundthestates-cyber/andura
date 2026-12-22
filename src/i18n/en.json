@@ -491,6 +491,17 @@
         "cancelDesc": "You lose progress from the current session"
       }
     },
+    "machineNote": {
+      "line": "Settings: {note}",
+      "add": "Add your settings (seat, backrest)",
+      "edit": "Change your settings",
+      "title": "Your settings for {name}",
+      "hint": "Write them once and see them under the exercise every time, at this gym.",
+      "placeholder": "seat 4, backrest 2",
+      "save": "Save",
+      "remove": "Delete",
+      "back": "Back"
+    },
     "timeLeft": {
       "title": "How many minutes do you have left?",
       "choice": "{n} min",

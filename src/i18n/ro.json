@@ -491,6 +491,17 @@
         "cancelDesc": "Pierzi progresul din sesiunea curenta"
       }
     },
+    "machineNote": {
+      "line": "Reglaje: {note}",
+      "add": "Adauga reglajele tale (scaun, spatar)",
+      "edit": "Schimba reglajele tale",
+      "title": "Reglajele tale la {name}",
+      "hint": "Le scrii o data si le vezi sub exercitiu de fiecare data, la sala asta.",
+      "placeholder": "scaun 4, spatar 2",
+      "save": "Salveaza",
+      "remove": "Sterge",
+      "back": "Inapoi"
+    },
     "timeLeft": {
       "title": "Cate minute mai ai?",
       "choice": "{n} min",

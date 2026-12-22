@@ -139,12 +139,13 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'andura-skin', // andura-skin — character theme {id, mode}; a build without that pack shows the classic look and keeps the id
   'wv2-partner-myname', // wv2-partner-myname — the name friends see
   'dp-lift-proposals', // dp-lift-proposals — answers to "try X instead of Y?" (engine/liftProposalStorage.js)
+  'dp-machine-notes', // dp-machine-notes — the user's settings per gym and exercise ("gym|exercise" -> {note}); name-keyed, last-write-wins (LWW_MAP_KEYS), never sent to friends (engine/dp/machineNotes.js)
   'wv2-missing-equipment', // wv2-missing-equipment — equipment types the user has no access to (Aparate lipsa picker)
 ];
 
 // Last-write-wins keys kept in the account ONLY as their `_lww_` mirror. No older version
 // knows them, so a plain copy would serve nobody.
-const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname', 'wv2-missing-equipment', 'dp-lift-proposals']);
+const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname', 'wv2-missing-equipment', 'dp-lift-proposals', 'dp-machine-notes']);
 
 /** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag; the activity log
  *  only while its switch is on. @param {string} k */
@@ -187,7 +188,7 @@ export function fbKey(localKey) {
 // `dp-cal-factors` is the only one (pr-records/coach-decisions/logs are arrays;
 // step-streaks/sf.userConfig are fixed-key objects). Listed so any future
 // name-keyed map opts in by key name alone.
-export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference', 'wv2-exclusion-info']);
+export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference', 'wv2-exclusion-info', 'dp-machine-notes']);
 
 // Reserved sentinel key for the scalar/array wrapper (audit 2026-06-07 L-1).
 // A non-object value is wrapped under this key instead of the ambiguous `value`
@@ -303,8 +304,8 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 // preference or quarantine came straight back from the other device's copy. Last-write-
 // wins makes a clear stick; a device's map that predates the sync is unioned on the first
 // adopt (like the exclusions), so neither side's pins are lost in the switch.
-const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine', 'wv2-exclusion-info']);
-export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', 'bf-override', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
+const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine', 'wv2-exclusion-info', 'dp-machine-notes']);
+export const LWW_SYNC_KEYS = Object.freeze([...new Set(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', 'bf-override', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS])]);
 // Choices made before they were synced carry no write time. They get this one at the first
 // start of a version that syncs them (_claimChoices): sent to an account that has none, beaten
 // by any real change. Two such choices tie: each device keeps its own, the account keeps the

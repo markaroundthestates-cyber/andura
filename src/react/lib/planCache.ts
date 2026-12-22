@@ -71,6 +71,8 @@ const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
   // The debug engine trace: written BY compose (one per composed session), never read
   // by it, so it made every compose miss the next cold boot (A13 2026-12-21).
   'andura-engine-signal',
+  // The user's machine settings ("scaun 4"), written mid-workout: shown, never planned on.
+  'dp-machine-notes',
 ]);
 
 // Per-key value hash, reused while the stored string is unchanged.

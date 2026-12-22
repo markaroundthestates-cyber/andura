@@ -65,6 +65,8 @@ import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
+import { useMachineNote } from './workout/useMachineNote';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -1669,6 +1671,7 @@ export function Workout(): JSX.Element {
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
 
+  const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -2033,6 +2036,7 @@ export function Workout(): JSX.Element {
   //   - pickSheet.open   swap / "Nu vreau" alternatives picker (SwapPickSheet, z-50)
   //   - whyText !== null "why this exercise?" explainer sheet  (WhyExerciseModal, z-50)
   //   - timeLeftSheet.open  "Plec in cateva minute"            (TimeLeftSheet, z-50)
+  //   - machineNote.open  "Reglajele tale"                      (MachineNoteSheet, z-50)
   //   - prFlash          mid-session PR celebration burst       (PrFlash, z-48)
   // NOT in this list (deliberate):
   //   - RestOverlay — the REST PHASE itself hides the dock (the dock only renders
@@ -2052,6 +2056,7 @@ export function Workout(): JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    machineNote.open ||
     prFlash !== null;
 
   // ── WARM-UP GATING (founder: "daca user o vede inainte de warmup nu mai face
@@ -2230,6 +2235,11 @@ export function Workout(): JSX.Element {
                 {currentExercise.sub}
               </p>
             )}
+            {machineNote.note && (
+              <p className="text-sm text-ink2 mt-1" data-testid="wv2-machine-note">
+                {t('workout.machineNote.line', { note: machineNote.note })}
+              </p>
+            )}
             {/* Set progress, elevated into the hero (was a faint line above the
                 log card). A small volt-tinted pill so "Set X/Y" is perceptible
                 at arm's length. Canonical setLabel text preserved for the RTL
@@ -2308,6 +2318,7 @@ export function Workout(): JSX.Element {
                     </p>
                   ) : null;
                 })()}
+                <MachineNoteButton state={machineNote} />
               </div>
             )}
           </div>
@@ -2735,6 +2746,7 @@ export function Workout(): JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}

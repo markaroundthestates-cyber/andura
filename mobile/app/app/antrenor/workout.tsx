@@ -73,6 +73,8 @@ import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
+import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -1134,6 +1136,7 @@ function WorkoutScreen(): React.JSX.Element {
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
+  const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -1480,6 +1483,7 @@ function WorkoutScreen(): React.JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    machineNote.open ||
     prFlash !== null;
 
   const warmupCardShown =
@@ -1650,6 +1654,11 @@ function WorkoutScreen(): React.JSX.Element {
                   {currentExercise.sub}
                 </Text>
               ) : null}
+              {machineNote.note ? (
+                <Text testID="wv2-machine-note" style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>
+                  {t('workout.machineNote.line', { note: machineNote.note })}
+                </Text>
+              ) : null}
             </View>
             </SkinStrip>
 
@@ -1669,6 +1678,7 @@ function WorkoutScreen(): React.JSX.Element {
                       {t(cueKey)}
                     </Text>
                   ) : null}
+                  <MachineNoteButton state={machineNote} />
                 </View>
               </WorkoutCard>
             )}
@@ -2034,6 +2044,7 @@ function WorkoutScreen(): React.JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}
