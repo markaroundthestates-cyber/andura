@@ -15,7 +15,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { dailyFieldTs, stampAfter } from '../lib/storeMerge';
+import { dailyFieldTs, listOf, stampAfter } from '../lib/storeMerge';
 import type { MetabolicEventKind } from '../../engine/metabolic/events';
 
 export interface StoredMetabolicEvent {
@@ -27,6 +27,13 @@ export interface StoredMetabolicEvent {
   /** Soft-delete tombstone so cross-device sync never resurrects a deleted event. */
   deletedAt?: number;
 }
+
+/** Kinds the app no longer keeps (2026-12-22): a fitness app has no business holding them. */
+const RETIRED_EVENT_KINDS: readonly string[] = ['medication_change', 'illness'];
+
+/** The events we keep. An older phone may still send a retired kind, live or deleted. */
+export const keptMetabolicEvents = (events: readonly StoredMetabolicEvent[] | undefined | null): StoredMetabolicEvent[] =>
+  listOf(events).filter((e) => !RETIRED_EVENT_KINDS.includes(e.kind));
 
 export interface NutritionDailyEntry {
   dateISO: string; // YYYY-MM-DD
@@ -127,3 +134,12 @@ export const useNutritionStore = create<NutritionState & NutritionActions>()(
     }
   )
 );
+
+// Retired kinds leave the phone on load; the cleaned list is written back at once.
+const dropRetiredEvents = (): void => {
+  const { metabolicEvents } = useNutritionStore.getState();
+  const kept = keptMetabolicEvents(metabolicEvents);
+  if (kept.length !== listOf(metabolicEvents).length) useNutritionStore.setState({ metabolicEvents: kept });
+};
+dropRetiredEvents();
+useNutritionStore.persist.onFinishHydration(dropRetiredEvents);

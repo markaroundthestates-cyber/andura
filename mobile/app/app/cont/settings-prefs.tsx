@@ -132,8 +132,6 @@ const METABOLIC_EVENT_KINDS: readonly MetabolicEventKind[] = [
   'creatine_stop',
   'reverse_start',
   'intake_step',
-  'medication_change',
-  'illness',
   'travel_deload',
 ];
 

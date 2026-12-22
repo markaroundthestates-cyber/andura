@@ -267,7 +267,7 @@ describe('metabolic block — ON', () => {
 
   it('private metabolic events suspend live B2 in TRANSITION and NEVER leak into the public feed', () => {
     seedHistory();
-    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'medication_change');
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'travel_deload');
     useNutritionStore.getState().addMetabolicEvent(dayIso(-2), 'creatine_start');
     const m = buildMetabolicBlock(NOW);
     expect(m.today?.regime).toBe('TRANSITION');
@@ -277,7 +277,7 @@ describe('metabolic block — ON', () => {
     expect(Number.isInteger(m.today?.lastStableMaintenance?.value)).toBe(true);
     // Strict privacy invariant: zero event kinds, IDs, or labels in serialized public feed.
     const raw = JSON.stringify(m);
-    expect(raw).not.toMatch(/creatine|medication|reverse|illness|travel_deload|metabolicEvents/i);
+    expect(raw).not.toMatch(/creatine|reverse|travel_deload|metabolicEvents/i);
   });
 });
 
@@ -314,12 +314,12 @@ describe('metabolic block — clean input + honest status (each flag on its own)
 
   it('a declared change: nothing but the hold is published, and the page shows the same', () => {
     seedHistory();
-    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'medication_change');
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'travel_deload');
     on('metabolic_honest_status_v1');
     const m = buildMetabolicBlock(NOW);
     expect(m.today).toMatchObject({ official: 1, regime: 'TRANSITION' });
     for (const k of ['maintenance', 'trendKgWeek', 'engine', 'engineRange']) expect(m.today).not.toHaveProperty(k);
-    expect(JSON.stringify(m)).not.toMatch(/medication|metabolicEvents/i);
+    expect(JSON.stringify(m)).not.toMatch(/travel_deload|metabolicEvents/i);
     const vm = dashboard(m);
     expect(vm.hold?.lastStable).toEqual(m.today!.lastStableMaintenance);
     expect([vm.maintenance, vm.trendKgWeek, vm.yesterday]).toEqual([null, null, null]);
@@ -327,7 +327,7 @@ describe('metabolic block — clean input + honest status (each flag on its own)
 
   it('a deleted event holds nothing; page and feed agree on number and status', () => {
     seedHistory();
-    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'illness');
+    useNutritionStore.getState().addMetabolicEvent(dayIso(-3), 'travel_deload');
     useNutritionStore.getState().removeMetabolicEvent(useNutritionStore.getState().metabolicEvents![0]!.id);
     on('metabolic_honest_status_v1');
     const m = buildMetabolicBlock(NOW);

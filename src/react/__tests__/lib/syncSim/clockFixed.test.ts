@@ -72,7 +72,7 @@ it('a declared change removed after the clock was set right stays removed', asyn
   sim = new Sim(1, Date.parse('2026-12-07T07:00:00Z'));
   sim.install();
   const a = await sim.addDevice('a', 3 * 3600_000);
-  await sim.on(a, (m) => m.n.getState().addMetabolicEvent('2026-12-07', 'illness'));
+  await sim.on(a, (m) => m.n.getState().addMetabolicEvent('2026-12-07', 'travel_deload'));
   await sim.advance(60_000);
   const b = await sim.addDevice('b');
   await sim.advance(60_000);

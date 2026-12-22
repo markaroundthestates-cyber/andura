@@ -40,7 +40,7 @@ import {
 import { useWorkoutStore } from '../stores/workoutStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
-import { useNutritionStore } from '../stores/nutritionStore';
+import { keptMetabolicEvents, useNutritionStore } from '../stores/nutritionStore';
 import { useScheduleStore } from '../stores/scheduleStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useAerobicStore } from '../stores/aerobicStore';
@@ -388,12 +388,12 @@ const SYNCED: SyncedStore[] = [
       if (d == null || typeof d !== 'object') return;
       const local = useNutritionStore.getState();
       const dailyLog = mergeDailyFields(local.dailyLog, d.dailyLog);
-      const metabolicEvents = mergeArrayNewest(
+      const metabolicEvents = keptMetabolicEvents(mergeArrayNewest(
         local.metabolicEvents,
         d.metabolicEvents,
         'id',
         (e) => e?.deletedAt ?? e?.ts,
-      );
+      ));
       adopt(useNutritionStore, { dailyLog, metabolicEvents });
     },
   },
