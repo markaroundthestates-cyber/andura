@@ -95,7 +95,7 @@ interface NotifEvent {
 }
 const NOTIF_EVENTS_ANTRENAMENT: ReadonlyArray<NotifEvent> = [
   { key: 'session-reminder', testId: 'notif-event-session-reminder', titleKey: 'settings.notifications.events.sessionReminderTitle', descKey: 'settings.notifications.events.sessionReminderDesc', defaultOn: true },
-  { key: 'rest-timer', testId: 'notif-event-rest-timer', titleKey: 'settings.notifications.events.restTimerTitle', descKey: 'settings.notifications.events.restTimerDesc', defaultOn: true },
+  { key: 'rest-timer', testId: 'notif-event-rest-timer', titleKey: 'settings.notifications.events.restTimerTitle', descKey: 'settings.notifications.events.restTimerDescNative', defaultOn: true },
   { key: 'session-missed', testId: 'notif-event-session-missed', titleKey: 'settings.notifications.events.sessionMissedTitle', descKey: 'settings.notifications.events.sessionMissedDesc', defaultOn: false },
 ];
 const NOTIF_EVENTS_COACHING: ReadonlyArray<NotifEvent> = [
