@@ -1139,6 +1139,11 @@ export const FLAGS = Object.freeze({
   //   pin (nothing to drop to) the next set asks for the reps he did, not the full target again.
   //   dp/failedLoad.failedSetTarget. Pinned OFF in fp + sims.
   dp_failed_set_lighten_v1: { rollout: 1, default: true },
+  // dp_hard_load_follow_v1 (founder 2026-12-22) — after a hard session under what was asked, the
+  //   best of the last three sessions lifted the next load above the one he managed (asked 80,
+  //   did 72.5 x 8 hard, next 80). It may now come down to the load he really worked with, never
+  //   under it. dp/failedLoad.workedAfterHard. Pinned OFF in fp + sims.
+  dp_hard_load_follow_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30
