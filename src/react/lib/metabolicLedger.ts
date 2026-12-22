@@ -58,6 +58,11 @@ export function runMetabolicLedger(now: number = Date.now()): boolean {
   return true;
 }
 
+/** The last day whose food a written forecast was made from; null before the first one. */
+export function sealedThrough(): string | null {
+  return ledger().forecasts.reduce<string | null>((last, f) => (!f.skipped && (last === null || f.origin > last) ? f.origin : last), null);
+}
+
 /** Only how far the test is, never who leads (README). Null before the first forecast. */
 export function ledgerProgress(now: number = Date.now()): { done: number; needed: number } | null {
   if (!on()) return null;

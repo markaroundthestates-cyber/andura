@@ -18,7 +18,7 @@ import {
   type FriendRequest, type PartnerSessionMessage,
 } from '../lib/partner';
 import { sessionDisplayTitle, sessionGroupType } from '../lib/sessionTitle';
-import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, type LiveInvite } from '../lib/liveSession';
+import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, pausedSetsWaiting, type LiveInvite } from '../lib/liveSession';
 import { gotoPath } from '../lib/navigation';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { toExerciseDisplay } from '../lib/exerciseDisplay';
@@ -42,8 +42,8 @@ export default function PartnerInbox(): JSX.Element | null {
     const { sessions, requests: incoming } = await checkPartnerInbox();
     setQueue((cur) => (cur.length > 0 ? cur : sessions));
     setRequests((cur) => (cur.length > 0 ? cur : incoming));
-    // Not while a session of my own is open (a paused one included).
-    const busy = useWorkoutStore.getState().sessionStart !== null || useWorkoutStore.getState().pausedSnapshot !== null;
+    // Not while a session of my own is under way; a paused one may be days old.
+    const busy = useWorkoutStore.getState().sessionStart !== null;
     const live = busy ? [] : await findLiveInvites();
     // Replaced, not kept: a session that ended since is no longer one to join.
     setInvites(live.filter(inviteOpen));
@@ -83,6 +83,9 @@ export default function PartnerInbox(): JSX.Element | null {
           </h2>
         </div>
         <p className="text-sm text-ink2 mb-4">{t('live.invite.body', { count: invite.plan.exercises.length })}</p>
+        {pausedSetsWaiting() && (
+          <p className="text-sm text-ink mb-4" data-testid="live-invite-paused">{t('live.invite.pausedNote')}</p>
+        )}
         <button
           ref={primaryRef}
           type="button"

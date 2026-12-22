@@ -3,7 +3,7 @@
 // toggle (settingsStore; here it gates mobile/lib/crashLog.ts, there is no Sentry in
 // the app) + the live GDPR Privacy Policy article (§A025). Store wires + i18n keys (incl. tArray policy lists) +
 // testIDs verbatim; markup → RN, shared Toggle. The inline mailto anchors
-// (privacy@andura.app) → inline pressable Text → Linking.openURL.
+// (support@andura.app) → inline pressable Text → Linking.openURL.
 
 import { View, Text, ScrollView, Linking } from 'react-native';
 import { ShieldCheck } from 'lucide-react-native';
@@ -15,7 +15,7 @@ import { Card } from '../../../components/cont/fields';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 
-const PRIVACY_EMAIL = 'privacy@andura.app';
+const PRIVACY_EMAIL = 'support@andura.app';
 
 function ToggleRow({
   testID,

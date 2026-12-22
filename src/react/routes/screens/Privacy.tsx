@@ -141,10 +141,10 @@ export function Privacy(): JSX.Element {
             <p className="text-ink2">
               {t('legalPage.privacyContactBody')}{' '}
               <a
-                href="mailto:privacy@andura.app"
+                href="mailto:support@andura.app"
                 className="underline text-brick"
               >
-                privacy@andura.app
+                support@andura.app
               </a>
               .
             </p>

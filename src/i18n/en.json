@@ -1122,11 +1122,9 @@
     },
     "weekSummary": {
       "title": "The week you finished",
-      "summary": "Workouts: {sessions} · 4-week bests: {best} · same: {held} · under usual: {under}",
-      "quiet": "Workouts: {sessions} · nothing out of the ordinary",
+      "summary": "Workouts: {sessions} · 4-week bests: {best} · same: {held}",
+      "quiet": "Workouts: {sessions} · same: {held}",
       "best": "{lift}: {kg} kg × {reps}, your best in 4 weeks",
-      "under": "{lift}: {kg} kg × {reps}, under your usual",
-      "underCut": "{lift}: {kg} kg × {reps}, under your usual; it happens on a cut",
       "held": "Lifts at your usual level: {held}",
       "heldCut": "Lifts at your usual level: {held}. On a cut that is a win",
       "note": "Compares the week with the 4 before it. It does not say what comes next."
@@ -2225,9 +2223,7 @@
       "comingSoonTitle": "Coming soon",
       "comingSoonBody": "We're working on clear subscription plans. Until then, everything is free for Beta users.",
       "freeBetaTitle": "Free Beta",
-      "freeBetaSubtitle": "Full access - no card needed",
-      "notifyCta": "Notify me when it's ready",
-      "notifiedCta": "We'll let you know when it's ready"
+      "freeBetaSubtitle": "Full access - no card needed"
     },
     "support": {
       "title": "Support",
@@ -2645,7 +2641,7 @@
       "fullTextLabel": "Full text:",
       "fullTextLink": "andura.app/terms",
       "gdprPrefix": "· GDPR questions:",
-      "gdprEmail": "privacy@andura.app",
+      "gdprEmail": "support@andura.app",
       "terms": {
         "title": "Terms and conditions",
         "intro": "Andura is a training coach. By using the app you accept:",
@@ -3143,6 +3139,7 @@
     "invite": {
       "title": "{name} is starting {what}. Training with them?",
       "body": "You do the same {count} exercises, with your own weights. Each of you logs your own sets.",
+      "pausedNote": "You have a paused workout. When you start this one, the sets you did are saved to your history.",
       "joinCta": "Train with {name}",
       "skipCta": "Not today"
     }

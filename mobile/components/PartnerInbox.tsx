@@ -27,7 +27,7 @@ import {
   type PartnerSessionMessage,
 } from '../../src/react/lib/partner';
 import { sessionDisplayTitle, sessionGroupType } from '../../src/react/lib/sessionTitle';
-import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, type LiveInvite } from '../../src/react/lib/liveSession';
+import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, pausedSetsWaiting, type LiveInvite } from '../../src/react/lib/liveSession';
 import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 import { toExerciseDisplay } from '../../src/react/lib/exerciseDisplay';
 import { formatDateDMY } from '../../src/react/lib/format';
@@ -62,9 +62,8 @@ export function PartnerInbox(): React.JSX.Element | null {
       emitPartnersUpdated();
       setQueue((cur) => (cur.length > 0 ? cur : sessions));
       setRequests((cur) => (cur.length > 0 ? cur : incoming));
-      const inWorkout =
-        useWorkoutStore.getState().sessionStart !== null ||
-        useWorkoutStore.getState().pausedSnapshot !== null;
+      // A paused workout may be days old: it does not hold the invite back.
+      const inWorkout = useWorkoutStore.getState().sessionStart !== null;
       const live = inWorkout ? [] : await findLiveInvites();
       // Replaced, not kept: a session that ended since is no longer one to join.
       setInvites(live.filter(inviteOpen));
@@ -132,6 +131,11 @@ export function PartnerInbox(): React.JSX.Element | null {
         <Text style={{ fontSize: 14, color: colors.ink2, marginBottom: 16 }}>
           {t('live.invite.body', { count: invite.plan.exercises.length })}
         </Text>
+        {pausedSetsWaiting() && (
+          <Text testID="live-invite-paused" style={{ fontSize: 14, color: colors.ink, marginBottom: 16 }}>
+            {t('live.invite.pausedNote')}
+          </Text>
+        )}
         <PressScale
           testID="live-invite-join"
           accessibilityRole="button"

@@ -392,7 +392,7 @@ function LegalModal({ doc, onClose }: { doc: 'terms' | 'privacy' | null; onClose
               {!isTerms && (
                 <Text style={{ color: colors.ink2 }}>
                   {' '}{t('auth.legal.gdprPrefix')}{' '}
-                  <Text onPress={() => { void Linking.openURL('mailto:privacy@andura.app'); }} style={{ color: colors.brick, textDecorationLine: 'underline' }}>
+                  <Text onPress={() => { void Linking.openURL('mailto:support@andura.app'); }} style={{ color: colors.brick, textDecorationLine: 'underline' }}>
                     {t('auth.legal.gdprEmail')}
                   </Text>
                 </Text>

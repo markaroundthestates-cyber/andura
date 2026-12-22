@@ -82,7 +82,7 @@ export default function Privacy(): React.JSX.Element {
             {t('legalPage.privacyContactHeading')}
           </Text>
           <Text style={{ color: colors.ink2, fontSize: 14, lineHeight: 22 }}>
-            {t('legalPage.privacyContactBody')} privacy@andura.app.
+            {t('legalPage.privacyContactBody')} support@andura.app.
           </Text>
         </View>
       </ScrollView>

@@ -355,6 +355,48 @@ describe('invites', () => {
     await waitFor(() => expect(screen.queryByTestId('live-invite')).toBeNull());
   });
 
+  it('a forgotten paused workout: still asked, told its sets are kept, and Start keeps them', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    const monday = Date.now() - 4 * 24 * 3600e3;
+    const st = useWorkoutStore.getState();
+    st.startSession(monday);
+    st.logSet(0, { kg: 62.5, reps: 8, rating: 'potrivit', engineName: 'Leg Press', exerciseName: 'Presa', timestamp: monday + 300_000 });
+    st.pauseSession('Picioare');
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    expect(await screen.findByTestId('live-invite-paused')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('live-invite-join'));
+    // Only looking at the preview: the pause is still there to resume.
+    expect(useWorkoutStore.getState().pausedSnapshot?.sessionStart).toBe(monday);
+    st.startSession(Date.now());
+    expect(useWorkoutStore.getState().abandonedSession).toMatchObject({ sessionStart: monday, history: { 0: [{ kg: 62.5, reps: 8 }] } });
+    useWorkoutStore.setState({ history: {}, abandonedSession: null });
+  });
+
+  it('"Not today" leaves the paused workout alone; one without sets has nothing to announce', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    const st = useWorkoutStore.getState();
+    st.startSession(Date.now() - 3600e3);
+    st.pauseSession('Picioare');
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    fireEvent.click(await screen.findByTestId('live-invite-skip'));
+    expect(screen.queryByTestId('live-invite-paused')).toBeNull();
+    expect(useWorkoutStore.getState().pausedSnapshot).not.toBeNull();
+  });
+
+  it('no invite in the middle of a workout', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    useWorkoutStore.getState().startSession(Date.now());
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(screen.queryByTestId('live-invite')).toBeNull();
+  });
+
   it('"Train with" then the app dies before Start: the invite is still there', async () => {
     await befriend('ana', 'bob');
     await host('ana', ['bob']);

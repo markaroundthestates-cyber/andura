@@ -5,7 +5,7 @@
 //   2. Sub-procesatori section RENDERS with Firebase + Sentry named
 //   3. ANSPDCP authority mention present
 //   4. EU data-residency disclosure (europe-west1) present
-//   5. mailto privacy@andura.app contact link present
+//   5. mailto support@andura.app contact link present
 
 import type { JSX } from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -108,9 +108,9 @@ describe('SettingsPrivacy — Romanian DPA + contact', () => {
     expect(article.textContent).toMatch(/ANSPDCP/i);
   });
 
-  it('exposes mailto privacy@andura.app contact', () => {
+  it('exposes mailto support@andura.app contact', () => {
     renderScreen();
-    const links = screen.getAllByRole('link', { name: /privacy@andura\.app/i });
+    const links = screen.getAllByRole('link', { name: /support@andura\.app/i });
     expect(links.length).toBeGreaterThanOrEqual(1);
     // At least one link must have proper mailto: scheme.
     expect(links.some((a) => (a.getAttribute('href') ?? '').startsWith('mailto:'))).toBe(true);

@@ -27,7 +27,6 @@ import Noutati from '../noutati';
 import SettingsSubscription from '../settings-subscription';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { getGymsState, upsertGym, setActiveGym, removeGym } from '../../../../../src/engine/dp/gymProfile.js';
-import { BETA_NOTIFY_FLAG_KEY } from '../../../../../src/react/lib/betaNotify';
 import { ANNOUNCEMENTS_CACHE_KEY, ANNOUNCEMENTS_LAST_SEEN_KEY } from '../../../../../src/react/lib/announcements';
 import { DB } from '../../../../../src/db.js';
 import { t } from '../../../../../src/i18n/index.js';
@@ -169,12 +168,11 @@ describe('Noutati loading', () => {
   });
 });
 
-describe('Subscription notify', () => {
-  it('persists the notify-me tap like the PWA', () => {
-    localStorage.removeItem(BETA_NOTIFY_FLAG_KEY);
+describe('Subscription', () => {
+  it('says it is free and promises no notification', () => {
     render(<SettingsSubscription />);
-    fireEvent.press(screen.getByTestId('subscription-notify-cta'));
-    expect(localStorage.getItem(BETA_NOTIFY_FLAG_KEY)).toBe('1');
+    expect(screen.getByTestId('subscription-beta-card')).toBeTruthy();
+    expect(screen.queryByTestId('subscription-notify-cta')).toBeNull();
   });
 });
 

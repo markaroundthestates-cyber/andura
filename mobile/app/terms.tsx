@@ -79,7 +79,7 @@ export default function Terms(): React.JSX.Element {
         ))}
 
         <Text style={{ color: colors.ink2, fontSize: 12, lineHeight: 20, marginTop: 8 }}>
-          {t('legalPage.termsQuestions')} privacy@andura.app
+          {t('legalPage.termsQuestions')} support@andura.app
         </Text>
       </ScrollView>
     </SafeAreaView>
