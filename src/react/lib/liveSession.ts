@@ -63,22 +63,47 @@ function answered(): string[] {
   try { return JSON.parse(localStorage.getItem(ANSWERED_KEY) ?? '[]') as string[]; } catch { return []; }
 }
 
-/** Host: publish today's session for the friends picked on the TimeBudget step. */
+const RETRY_MS = 10_000;
+const PUBLISH_TRIES = 90; // 15 min: from a basement changing room to the first sets
+const END_TRIES = 12;
+let publishNo = 0; // a newer Start replaces one still waiting for signal
+
+/** Send until it lands (gyms lose signal); false = gave up, or `still` said stop. */
+async function untilSent(send: () => Promise<boolean>, still: () => boolean, tries: number): Promise<boolean> {
+  for (let i = 0; i < tries && still(); i++) {
+    if (await send()) return true;
+    await new Promise((r) => setTimeout(r, RETRY_MS));
+  }
+  return false;
+}
+
+/** Host: publish today's session for the friends picked on the TimeBudget step. Without
+ *  signal it keeps trying while this workout (its picks) is still the one going on. */
 export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids: readonly string[]): Promise<boolean> {
   const uid = myUid();
   const friends = cachedFriends().filter((f) => friendUids.includes(f.uid));
   if (!uid || friends.length === 0) return false;
   const startedAt = Date.now();
-  const r = await rest(`liveSessions/${uid}`, 'PUT', {
+  const picks = (): string => useWorkoutStore.getState().sessionTrainWith.join();
+  const mine = picks();
+  const no = ++publishNo;
+  const still = (): boolean => no === publishNo && myUid() === uid && picks() === mine;
+  const body = {
     hostName: myPartnerName(),
     title: workout.workoutTitle,
     ...(workout.sessionType ? { sessionType: workout.sessionType } : {}),
     startedAt,
     members: Object.fromEntries(friends.map((f) => [f.uid, true])),
     plan: workout.exercises.map((e) => ({ engineName: e.engineName ?? e.name, sets: e.sets })),
-  });
-  if (r.ok) useWorkoutStore.getState().setLiveSession({ host: uid, startedAt });
-  return r.ok;
+  };
+  if (!(await untilSent(async () => (await rest(`liveSessions/${uid}`, 'PUT', body)).ok, still, PUBLISH_TRIES))) return false;
+  // Dropped while the invite was on its way: close it, and keep it off the next workout.
+  if (!still()) {
+    if (no === publishNo) await endLive({ host: uid });
+    return false;
+  }
+  useWorkoutStore.getState().setLiveSession({ host: uid, startedAt });
+  return true;
 }
 
 /** Friend: a live session one of my friends started with me, not answered yet. */
@@ -119,10 +144,12 @@ export function markInviteAnswered(invite: LiveInvite): void {
   try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), `${invite.host}:${invite.plan.startedAt}`].slice(-20))); } catch { /* private mode */ }
 }
 
-export async function writeBeat(live: { host: string }, beat: Omit<Beat, 'name' | 'ts'>): Promise<void> {
+/** False = it did not leave the phone, send it again (a refused one never will: settled). */
+export async function writeBeat(live: { host: string }, beat: Omit<Beat, 'name' | 'ts'>): Promise<boolean> {
   const uid = myUid();
-  if (!uid) return;
-  await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, name: myPartnerName(), ts: Date.now() });
+  if (!uid) return true;
+  const r = await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, name: myPartnerName(), ts: Date.now() });
+  return r.ok || r.denied === true;
 }
 
 export async function readLive(live: { host: string }): Promise<LiveState | null> {
@@ -136,8 +163,10 @@ export async function readLive(live: { host: string }): Promise<LiveState | null
 export async function endLive(live: { host: string }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
   const uid = myUid();
   if (!uid) return;
-  if (live.host === uid) await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now());
-  else if (last) await writeBeat(live, { ...last, done: true, restEndsAt: null });
+  await untilSent(async () => {
+    if (live.host === uid) return (await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now())).ok;
+    return !last || writeBeat(live, { ...last, done: true, restEndsAt: null });
+  }, () => myUid() === uid, END_TRIES);
 }
 
 /**

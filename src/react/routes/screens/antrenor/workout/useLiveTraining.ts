@@ -63,13 +63,29 @@ export function useLiveTraining(
   const setIdx = current?.setIdx ?? 0;
   const sets = current?.sets ?? 0;
 
+  // The last beat, until it is delivered: one request at a time (an older one must not
+  // land after a newer one), and the poll below sends it again after a lost signal.
+  const unsent = useRef<{ live: { host: string }; beat: Parameters<typeof writeBeat>[1] } | null>(null);
+  const sending = useRef(false);
+  const flush = useRef(async (): Promise<void> => {
+    if (sending.current) return;
+    sending.current = true;
+    while (unsent.current) {
+      const b = unsent.current;
+      if ((await writeBeat(b.live, b.beat)) === false) break;
+      if (unsent.current === b) unsent.current = null;
+    }
+    sending.current = false;
+  });
+
   // My beat, on every change that matters to the others.
   useEffect(() => {
     if (!live || !current) return;
     if (setIdx > 0) cueUntil.current = 0; // I lifted — my turn is used
     const busy = fresh(myBusy);
     const now = fresh(myNow);
-    void writeBeat(live, { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}) });
+    unsent.current = { live, beat: { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}) } };
+    void flush.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` / `myBusy` / `myNow` are read through their fields / keys
   }, [live, exName, engineName, setIdx, sets, restEndsAt, sessionStart, myBusyKey, myNowKey]);
 
@@ -78,6 +94,7 @@ export function useLiveTraining(
     if (!live || !me) return undefined;
     let alive = true;
     const tick = async (): Promise<void> => {
+      if (unsent.current) void flush.current();
       const s = await readLive(live);
       if (!alive || !s) return;
       const pred = predecessor(live.host, me, s.beats);

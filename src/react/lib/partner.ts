@@ -100,14 +100,14 @@ export function emailKey(email: string): string {
   return email.trim().toLowerCase().split('.').join(',');
 }
 
-async function rest(path: string, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<{ ok: boolean; data: unknown }> {
+async function rest(path: string, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<{ ok: boolean; data: unknown; denied?: boolean }> {
   try {
     const r = await fetch(await buildAuthUrl(path), {
       method,
       ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
       signal: AbortSignal.timeout(FIREBASE_FETCH_TIMEOUT_MS),
     });
-    return { ok: r.ok, data: r.ok && method === 'GET' ? await r.json() : null };
+    return { ok: r.ok, data: r.ok && method === 'GET' ? await r.json() : null, denied: r.status === 401 || r.status === 403 };
   } catch { return { ok: false, data: null }; }
 }
 

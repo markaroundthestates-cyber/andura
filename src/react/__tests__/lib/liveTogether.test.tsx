@@ -1,0 +1,223 @@
+// Training together with 2 and 3 people, end to end: several "phones" (each with its
+// own localStorage and workout store) over one in-memory RTDB judged by the real
+// database.rules.json (fakeRtdb.ts). One phone is awake at a time; the others are
+// moved by switching to them.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { FakeRtdb, type Tree } from './fakeRtdb';
+
+const EMAIL: Record<string, string> = { ana: 'ana.host@example.com', bob: 'Bob@example.com', cip: 'cip.x.y@example.com' };
+let me: string | null = null;
+vi.mock('../../../auth.js', async (orig) => ({
+  ...(await orig<typeof import('../../../auth.js')>()),
+  getAuthState: () => (me ? { uid: me, idToken: `h.${btoa(JSON.stringify({ email: EMAIL[me] })).replace(/=+$/, '')}.s`, expiry: Date.now() + 3600e3 } : null),
+}));
+vi.mock('../../../firebase.js', async (orig) => ({
+  ...(await orig<typeof import('../../../firebase.js')>()),
+  buildAuthUrl: async (p: string) => `https://rtdb.test/${p}.json`,
+}));
+
+import * as partner from '../../lib/partner';
+import * as live from '../../lib/liveSession';
+import { useLiveTraining, LIVE_POLL_MS } from '../../routes/screens/antrenor/workout/useLiveTraining';
+import PartnerInbox from '../../components/PartnerInbox';
+import { useWorkoutStore } from '../../stores/workoutStore';
+
+let db: FakeRtdb;
+type Phone = { ls: Record<string, string>; store: Partial<ReturnType<typeof useWorkoutStore.getState>> };
+let phones: Record<string, Phone> = {};
+let awake: string | null = null;
+const IDLE = { liveSession: null, sessionStart: null, pausedSnapshot: null, restEndsAt: null, sessionTrainWith: [] as string[], sessionPlanOptions: null };
+
+/** Pick up a phone. `device` tells two phones on one account apart. */
+function on(uid: string, device = uid): void {
+  const s = useWorkoutStore.getState();
+  if (awake) {
+    phones[awake] = {
+      ls: { ...localStorage } as Record<string, string>,
+      store: { liveSession: s.liveSession, sessionStart: s.sessionStart, pausedSnapshot: s.pausedSnapshot, restEndsAt: s.restEndsAt, sessionTrainWith: s.sessionTrainWith, sessionPlanOptions: s.sessionPlanOptions },
+    };
+  }
+  useWorkoutStore.setState({ ...IDLE, ...(phones[device]?.store ?? {}) });
+  localStorage.clear();
+  for (const [k, v] of Object.entries(phones[device]?.ls ?? {})) localStorage.setItem(k, v);
+  awake = device;
+  me = uid;
+  db.auth = { uid, token: { email: EMAIL[uid]!, email_verified: true } };
+}
+
+const WORKOUT = {
+  workoutTitle: 'Workout', sessionType: 'LOWER',
+  exercises: [{ name: 'Presa', engineName: 'Leg Press', sets: 3 }, { name: 'Flexii', engineName: 'Leg Curl', sets: 3 }],
+} as never;
+const at = (engineName: string, setIdx: number) => ({ exName: engineName, engineName, setIdx, sets: 3 });
+const BYE = { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: 0 };
+
+async function befriend(a: string, b: string): Promise<void> {
+  on(a);
+  partner.setMyPartnerName(a);
+  expect(await partner.sendFriendRequest(EMAIL[b]!)).toBe('ok');
+  on(b);
+  partner.setMyPartnerName(b);
+  const { requests } = await partner.checkPartnerInbox();
+  expect(await partner.acceptFriendRequest(requests.find((r) => r.from === a)!)).toBe(true);
+  on(a);
+  await partner.checkPartnerInbox();
+}
+
+async function host(uid: string, friends: string[]): Promise<void> {
+  on(uid);
+  useWorkoutStore.setState({ sessionTrainWith: friends, sessionStart: Date.now() });
+  expect(await live.startLiveSession(WORKOUT, friends)).toBe(true);
+}
+
+async function join(uid: string, device = uid): Promise<void> {
+  on(uid, device);
+  const [invite] = await live.findLiveInvites();
+  live.markInviteAnswered(invite!);
+  useWorkoutStore.setState({ liveSession: { host: invite!.host, startedAt: invite!.plan.startedAt }, sessionStart: Date.now() });
+}
+
+/** The phone in hand shows this exercise and set, long enough for one read of the others. */
+async function lift(engineName: string, setIdx: number): Promise<void> {
+  const h = renderHook(() => useLiveTraining(at(engineName, setIdx)));
+  await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+  h.unmount();
+}
+const poll = async (n = 1): Promise<void> => { await act(async () => { await vi.advanceTimersByTimeAsync(LIVE_POLL_MS * n + 20); }); };
+const beat = (h: string, uid: string): Tree | undefined => db.get(`liveSessions/${h}/beats/${uid}`) as Tree | undefined;
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  db = new FakeRtdb();
+  phones = {};
+  awake = null;
+  localStorage.clear();
+  useWorkoutStore.setState({ ...IDLE, sessionsHistory: [], lastSession: null });
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) =>
+    (url.startsWith('https://rtdb.test/') ? db.fetch(url, init) : Promise.resolve(new Response('{}', { status: 200 })))));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  me = null;
+  useWorkoutStore.setState(IDLE);
+});
+
+describe('three people, the whole way', () => {
+  it('request, accept, start, join, take turns, finish: nobody is refused anything', async () => {
+    await befriend('ana', 'bob');
+    await befriend('ana', 'cip');
+    db.calls = [];
+    await host('ana', ['bob', 'cip']);
+    await lift('Leg Press', 0);
+    await join('bob');
+    await lift('Leg Press', 0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await join('cip');
+    const cip = renderHook(() => useLiveTraining(at('Leg Press', 0)));
+    await poll();
+    expect(cip.result.current.others.map((o) => o.uid).sort()).toEqual(['ana', 'bob']);
+    expect(cip.result.current.cue).toBe(false);
+    db.put('liveSessions/ana/beats/ana/setIdx', 1); // not the one right before him
+    await poll();
+    expect(cip.result.current.cue).toBe(false);
+    db.put('liveSessions/ana/beats/bob/setIdx', 1);
+    await poll();
+    expect(cip.result.current.cue).toBe(true);
+    cip.unmount();
+    await live.endLive(useWorkoutStore.getState().liveSession!, BYE);
+    expect(beat('ana', 'cip')).toMatchObject({ done: true });
+    expect(db.calls.filter((c) => c.startsWith('!'))).toEqual([]);
+  });
+});
+
+describe('the host leaves first', () => {
+  it('a friend who has not answered yet is not invited into a session the host has left', async () => {
+    await befriend('ana', 'bob');
+    await befriend('ana', 'cip');
+    await host('ana', ['bob', 'cip']);
+    await lift('Leg Press', 0);
+    await live.endLive(useWorkoutStore.getState().liveSession!, BYE);
+    expect(db.get('liveSessions/ana/endedAt')).toEqual(expect.any(Number));
+    on('bob');
+    expect(await live.findLiveInvites()).toEqual([]);
+  });
+
+  it('saved with no signal, the session still closes once it is back', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    db.online = false;
+    const done = live.endLive(useWorkoutStore.getState().liveSession!, BYE);
+    await vi.advanceTimersByTimeAsync(5000);
+    db.online = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    await done;
+    expect(db.get('liveSessions/ana/endedAt')).toEqual(expect.any(Number));
+  });
+});
+
+describe('"your turn"', () => {
+  it('arriving at a machine where a friend already lifted is not a turn', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await lift('Leg Press', 0);
+    await join('bob');
+    const bob = renderHook(({ ex }) => useLiveTraining(at(ex, 0)), { initialProps: { ex: 'Leg Curl' } });
+    await poll();
+    db.put('liveSessions/ana/beats/ana/setIdx', 2);
+    await poll();
+    bob.rerender({ ex: 'Leg Press' });
+    await poll();
+    expect(bob.result.current.cue).toBe(false);
+    bob.unmount();
+  });
+});
+
+describe('signal', () => {
+  it('a set logged without signal reaches the friend when it is back', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    const ana = renderHook(({ s }) => useLiveTraining(at('Leg Press', s)), { initialProps: { s: 0 } });
+    await poll();
+    db.online = false;
+    ana.rerender({ s: 1 });
+    await poll();
+    db.online = true;
+    await poll(2);
+    expect(beat('ana', 'ana')).toMatchObject({ setIdx: 1 });
+    ana.unmount();
+  });
+
+  it('Start without signal: the invite goes out once it is back', async () => {
+    await befriend('ana', 'bob');
+    useWorkoutStore.setState({ sessionTrainWith: ['bob'], sessionStart: Date.now() });
+    db.online = false;
+    const sent = live.startLiveSession(WORKOUT, ['bob']);
+    await vi.advanceTimersByTimeAsync(5000);
+    db.online = true;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await sent).toBe(true);
+    expect(useWorkoutStore.getState().liveSession).toMatchObject({ host: 'ana' });
+    on('bob');
+    expect(await live.findLiveInvites()).toHaveLength(1);
+  });
+
+  it('a workout dropped while its invite is still on the way stays dropped', async () => {
+    await befriend('ana', 'bob');
+    useWorkoutStore.setState({ sessionTrainWith: ['bob'], sessionStart: Date.now() });
+    const sent = live.startLiveSession(WORKOUT, ['bob']);
+    useWorkoutStore.getState().discardSession();
+    await sent;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(useWorkoutStore.getState().liveSession).toBeNull();
+    on('bob');
+    expect(await live.findLiveInvites()).toEqual([]);
+  });
+});
+
+describe('an older session does not leak into a newer one', () => {});
+describe('invites', () => {});
+describe('friends and accounts change mid-session', () => {});
+describe('"Delete now"', () => {});
