@@ -132,6 +132,33 @@ const LIGHT_LIFT_SHARE = /** @type {Record<string, number>} */ (Object.freeze({
   'Straight-Arm Lat Pulldown': 0.6,    // read as 'pulldown'; no elbow flexors
   'Cable Triceps Kickback Rope': 0.5,
   'Seated Calf Raise Machine': 0.6,    // soleus only, against the standing raise
+  // Picked by hand from the library only (review 2026-12-22): a cuff rotation opened at 36 kg,
+  // a front raise at 20 kg per hand, a one-leg cable abduction at 59 kg.
+  'External Rotation Cable': 0.15,
+  'Internal Rotation Cable': 0.2,
+  'Y Raise Prone': 0.15,
+  'Y-T-W Raise': 0.15,
+  'Lu Raise': 0.3,
+  'DB Front Raise': 0.35,
+  'Alternating Front Raise': 0.35,
+  'Single-Arm Front Raise': 0.35,
+  'Incline Front Raise': 0.3,
+  'Lying Front Raise': 0.3,
+  'Plate Front Raise': 0.5,            // one plate, both hands
+  'Cable Front Raise': 0.35,
+  'Machine Front Raise': 0.5,
+  'Single-Arm Cable Glute Kickback': 0.25,
+  'Standing Cable Hip Abduction': 0.2,
+  'Cable Hip Extension': 0.3,
+  'Cable Crossover Standing': 0.45,
+  'Kneeling Cable Crossover': 0.45,
+  'Cable Pullover': 0.6,
+  'Pallof Press Half-Kneeling': 0.4,
+  'Cable Woodchop Low-to-High': 0.5,
+  'Med Ball Woodchop': 0.4,
+  'DB Kickback Standing': 0.5,
+  'DB Kickback Bench Support': 0.5,
+  'Cable Tibialis Raise': 0.5,
 }));
 const ONE_LEG_RE = /lunge|split squat|step-?up|single-leg|pistol/i;
 const ONE_ARM_RE = /single-arm|one-arm/i;

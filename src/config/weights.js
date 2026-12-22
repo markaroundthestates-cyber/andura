@@ -329,6 +329,17 @@ export const EXERCISE_EQUIPMENT_MAP = {
   // ── Tiny DB rear/lower-trap raise — light DB ladder (floor 2kg), like the
   // lateral/rear-delt isolations (a Y raise true load is ~2-6kg).
   'Y Raise':                   'light_iso_db',
+  // The same small dumbbells: on the main rack these could not open under 7 kg per hand.
+  'Y Raise Prone':             'light_iso_db',
+  'Y-T-W Raise':               'light_iso_db',
+  'Lu Raise':                  'light_iso_db',
+  'DB Front Raise':            'light_iso_db',
+  'Alternating Front Raise':   'light_iso_db',
+  'Single-Arm Front Raise':    'light_iso_db',
+  'Incline Front Raise':       'light_iso_db',
+  'Lying Front Raise':         'light_iso_db',
+  'DB Kickback Standing':      'light_iso_db',
+  'DB Kickback Bench Support': 'light_iso_db',
 
   // ── BAND resistance — no stack; a fine light ladder is the closest proxy for
   // the band-tension "kg" the user logs (band-assisted pull-up assist, pull-apart

@@ -18,11 +18,25 @@ describe('first load on light lifts', () => {
     ['Pallof Press Cable Standing', 7.5, 15],
     ['Seated Calf Raise Machine', 30, 70],
     ['Walking Lunge', 8, 20],
+    // Reachable only by picking them from the library.
+    ['DB Front Raise', 4, 8],
+    ['Y-T-W Raise', 2, 5],
+    ['Single-Arm Cable Glute Kickback', 8.75, 17.5],
+    ['Standing Cable Hip Abduction', 7.5, 15],
+    ['Cable Hip Extension', 9, 20],
+    ['Pallof Press Half-Kneeling', 7.5, 15],
+    ['DB Kickback Standing', 4, 7],
   ])('%s opens at a load a coach would give', (ex, woman, man) => {
     expect(seed(ex, WOMAN)).toBeLessThanOrEqual(woman);
     expect(seed(ex, MAN)).toBeLessThanOrEqual(man);
     expect(seed(ex, WOMAN)).toBeGreaterThan(0);
     expect(seed(ex, MAN)).toBeGreaterThan(seed(ex, WOMAN));
+  });
+
+  it('a cuff rotation opens on the first pins for everyone', () => {
+    for (const ex of ['External Rotation Cable', 'Internal Rotation Cable']) {
+      for (const who of [WOMAN, MAN]) expect(seed(ex, who)).toBeLessThanOrEqual(5);
+    }
   });
 
   it('the crossover opens like the cable fly it is, not like a press', () => {
