@@ -1,7 +1,8 @@
 // Audit 2026-12-22 (classes path) — what the class card and the class list say.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
+import { ClassLogger, TodayClassList } from '../../../components/Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../stores/aerobicStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
 import { setLocale } from '../../../../i18n/index.js';
@@ -24,5 +25,17 @@ describe('gym plus classes card', () => {
     useAerobicStore.setState({ sessions: [cls(1), cls(2)] });
     render(<BothModeAerobicCard />);
     expect(screen.getByTestId('both-aerobic-week-val').textContent).toBe('2 clase');
+  });
+});
+
+describe('a class on a past day', () => {
+  it('is not called today: neither the list nor the already-logged question', () => {
+    const past = aerobicTodayIso(new Date(Date.now() - 3 * 86400000));
+    useAerobicStore.setState({ sessions: [{ ...cls(1), date: past }] });
+    render(<><TodayClassList dateISO={past} /><ClassLogger dateISO={past} onDone={() => {}} /></>);
+    fireEvent.click(screen.getByTestId('aerobic-logger-save'));
+    expect(screen.getByText('Clasele din ziua aleasa')).toBeTruthy();
+    expect(screen.getByText('Ai logat deja o clasa in ziua aleasa')).toBeTruthy();
+    expect(screen.queryByText('Clasele de azi')).toBeNull();
   });
 });

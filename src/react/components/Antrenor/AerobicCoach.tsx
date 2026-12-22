@@ -260,7 +260,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): JSX.Element | 
     >
       <div className="flex items-center gap-2 mb-3">
         <Activity className="w-4 h-4" style={{ color: 'var(--aqua-deep)' }} aria-hidden="true" />
-        <Kicker color="var(--aqua-ink)">{t('antrenor.aerobic.todayKicker')}</Kicker>
+        <Kicker color="var(--aqua-ink)">{t(dateISO === todayIso() ? 'antrenor.aerobic.todayKicker' : 'antrenor.aerobic.dayKicker')}</Kicker>
       </div>
       <ul className="flex flex-col gap-2">
         {today.map((s) => (
@@ -459,7 +459,7 @@ export function ClassLogger({
           className="mt-4 p-3 rounded-xl bg-paper2 border border-lineStrong"
           data-testid="aerobic-already-logged"
         >
-          <p className="text-sm font-semibold text-ink">{t('antrenor.aerobic.alreadyLoggedTitle')}</p>
+          <p className="text-sm font-semibold text-ink">{t(dateISO === todayIso() ? 'antrenor.aerobic.alreadyLoggedTitle' : 'antrenor.aerobic.alreadyLoggedDayTitle')}</p>
           <p className="text-xs text-ink2 mt-1">{t('antrenor.aerobic.alreadyLoggedBody')}</p>
           <div className="flex gap-3 mt-3">
             <button

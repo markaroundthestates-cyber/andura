@@ -283,7 +283,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
     <CoachSurface tight testID="aerobic-today-list" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Activity size={16} color={colors.accent.aquaDeep} />
-        <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.todayKicker')}</CoachKicker>
+        <CoachKicker color={colors.aquaInk}>{t(dateISO === todayIso() ? 'antrenor.aerobic.todayKicker' : 'antrenor.aerobic.dayKicker')}</CoachKicker>
       </View>
       <View style={{ gap: 8 }}>
         {today.map((s) => (
@@ -493,7 +493,7 @@ export function ClassLogger({
           style={{ marginTop: 16, padding: 12, borderRadius: 12, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong }}
         >
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
-            {t('antrenor.aerobic.alreadyLoggedTitle')}
+            {t(dateISO === todayIso() ? 'antrenor.aerobic.alreadyLoggedTitle' : 'antrenor.aerobic.alreadyLoggedDayTitle')}
           </Text>
           <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
             {t('antrenor.aerobic.alreadyLoggedBody')}
