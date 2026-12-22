@@ -3222,6 +3222,11 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_learned_volume_steady_v1 (audit R4-025) — one light or partial week lowered the learned
+  //   weekly volume for good (chest 8 -> 6 sets, under its minimum). Only full normal weeks
+  //   teach, the median of the stalled ones counts, and nothing learned plans a group under
+  //   its weekly minimum. learnedVolume.js + volumeLandmarks.js. Pinned OFF in fp + sims.
+  dp_learned_volume_steady_v1: { rollout: 1, default: true },
   // dp_proposal_back_days_v1 (audit R4-111) — back on the old lift for two DAYS undoes an
   //   accepted swap; two sessions in one day counted as two. engine/liftProposal.js. Pinned
   //   OFF in fp + sims.

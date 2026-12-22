@@ -48,6 +48,21 @@ const STALL_EPS = 0.005;                      // ±0.5% weekly 1RM delta = "flat
 const DELOAD_SETS_FRACTION = 0.7;
 
 /**
+ * dp_learned_volume_steady_v1 (audit R4-025) — weeks that say nothing about how much volume
+ * works for a muscle: his first logged week when it did not start on a Monday, the week still
+ * running (the newest logged), weeks done as a light week, and weeks well under the usual
+ * number of sets. PURE.
+ * @param {Array<{week: string, count: number, light: number}>} weeks one muscle's, oldest first
+ * @param {{first: string|null, current: string}} edges first = the first week when partial
+ * @returns {boolean[]}
+ */
+function unsteadyWeeks(weeks, { first, current }) {
+  const out = weeks.map((w) => w.week === first || w.week === current || w.light * 2 >= w.count);
+  const usual = median(weeks.filter((_, i) => !out[i]).map((w) => w.count));
+  return out.map((skip, i) => skip || weeks[i].count <= usual * DELOAD_SETS_FRACTION);
+}
+
+/**
  * Sum the weekly set count a muscle group received in one ISO-week's logs. When
  * `useEffective` is true (dp_effective_reps_v1 ON), each set contributes its
  * stimulus weight (effectiveReps / EFFECTIVE_WINDOW) instead of a flat 1 — so a
@@ -106,10 +121,13 @@ function medianLoad(sets) {
  * @param {Record<string, {mev:number, mav:number, n:number}>} [prior] the persisted
  *   `dp-learned-volume` — only its learn counter `n` is carried. `logs` is the FULL
  *   history, so the landmarks always re-derive from the Israetel prior (idempotent).
- * @param {{ effective?: boolean, fixInversions?: boolean }} [opts] effective: learn on
+ * @param {{ effective?: boolean, fixInversions?: boolean, steady?: boolean }} [opts] effective: learn on
  *   stimulus volume (V3 dose link). fixInversions (dp_learned_volume_fix_v1): apply the
  *   cycle-9 LV-1/LV-2/LV-3 corrections (deload exclusion + low-dose-only MEV + true-
  *   plateau MAV). OFF → the original (pre-fix) landmark math, byte-identical.
+ *   steady (dp_learned_volume_steady_v1): only full normal weeks teach (unsteadyWeeks), the
+ *   plateau dose is the median of the stalled weeks, and a muscle with a stored band but no
+ *   signal left goes back to the table instead of keeping the old value.
  * @returns {Record<string, {mev:number, mav:number, n:number}>} keyed on ISRAETEL EN muscle
  */
 export function learnVolumeLandmarks(logs, prior, opts) {
@@ -119,6 +137,9 @@ export function learnVolumeLandmarks(logs, prior, opts) {
   if (rows.length === 0) return out;
   const useEffective = !!(opts && opts.effective);
   const fixInversions = !!(opts && opts.fixInversions);
+  const steady = !!(opts && opts.steady);
+  let firstTs = Infinity;
+  let lastTs = 0;
 
   // Bucket per (EN muscle, ISO-week) → { sets[], best1RM }.
   /** @type {Record<string, Map<string, { sets: any[], best: number }>>} */
@@ -126,6 +147,8 @@ export function learnVolumeLandmarks(logs, prior, opts) {
   for (const l of rows) {
     const ts = Number(l.ts) || new Date(l.date ?? '').getTime();
     if (!Number.isFinite(ts) || ts <= 0) continue;
+    if (ts < firstTs) firstTs = ts;
+    if (ts > lastTs) lastTs = ts;
     const week = isoWeek(ts);
     const reps = typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps);
     const orm = brzycki1RM(Number(l.w), reps);
@@ -141,11 +164,21 @@ export function learnVolumeLandmarks(logs, prior, opts) {
     }
   }
 
+  const edges = steady && lastTs > 0
+    ? { first: new Date(firstTs).getDay() === 1 ? null : isoWeek(firstTs), current: isoWeek(lastTs) }
+    : null;
+  if (steady) {
+    for (const m of Object.keys(prior ?? {})) {
+      const base = ISRAETEL_BASELINES[m];
+      if (base) out[m] = { mev: base.MEV, mav: base.MAV, n: Number(prior?.[m]?.n) || 0 };
+    }
+  }
+
   for (const enMuscle of Object.keys(perMuscle)) {
     const baseline = ISRAETEL_BASELINES[enMuscle];
     const weeks = [...perMuscle[enMuscle].entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([, cell]) => ({ sets: weeklySetWeight(cell.sets, useEffective), best: cell.best, load: medianLoad(cell.sets) }))
+      .map(([week, cell]) => ({ week, count: cell.sets.length, light: cell.sets.filter((s) => s.dl === true).length, sets: weeklySetWeight(cell.sets, useEffective), best: cell.best, load: medianLoad(cell.sets) }))
       .filter((w) => w.best > 0);
     if (weeks.length < LEARNED_VOLUME_MIN_WEEKS + 1) continue;
 
@@ -158,7 +191,7 @@ export function learnVolumeLandmarks(logs, prior, opts) {
     // working load dropped below it (the deload signature) so it can be excluded from
     // the response curve. Pure — detected from the logs themselves (the meso phase is
     // not carried per log row). OFF → empty mask → the original curve (byte-identical).
-    const isDeload = weeks.map((w, i) => {
+    const isDeload = edges ? unsteadyWeeks(weeks, edges) : weeks.map((w, i) => {
       if (!fixInversions || i === 0) return false; // need trailing context to call a deload
       const trail = weeks.slice(0, i);
       const medSets = median(trail.map((t) => t.sets));
@@ -208,7 +241,7 @@ export function learnVolumeLandmarks(logs, prior, opts) {
       .map((p) => p.sets);
 
     if (stalled.length) {
-      const observedMav = Math.min(...stalled);
+      const observedMav = steady ? median(stalled) : Math.min(...stalled);
       mav = mav + LEARNED_VOLUME_EMA_ALPHA * (observedMav - mav);
     }
     if (regressed.length) {

@@ -23,6 +23,7 @@ import {
   BIG11_EN_TO_RO_MAP,
 } from './constants.js';
 import { getRecoveryByGroup, mergeAerobicRecovery } from '../muscleRecovery.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 /**
  * Resolve persona id from user object. Priority:
@@ -226,8 +227,15 @@ export function computeMuscleVolumeTarget({
   // Maria-sanatate sub-MEV maintenance dose) is unchanged. A group with MEV 0
   // (abs/forearms) has no floor either way. Uses the learned MEV when present.
   const flooredPre = experienceCuts ? Math.max(cappedAtMrv, mevFloorVal) : cappedAtMrv;
+  // dp_learned_volume_steady_v1 (audit R4-025) — what was learned may lower the dose, never
+  // under the group's weekly minimum: chest went from 8 to 6 sets a week after one light week.
+  // Where the table alone already plans less than the minimum, that dose is the floor.
+  const tableDose = Math.min(preDeloadRaw * (baseline.MAV / mavDriver), baseline.MRV);
+  const steadyPre = learnedMu && isEnabled('dp_learned_volume_steady_v1')
+    ? Math.max(flooredPre, experienceCuts ? baseline.MEV : Math.min(tableDose, baseline.MEV))
+    : flooredPre;
   // Phase (DELOAD 0.55, else 1.0) applied LAST — the deload is allowed below MEV.
-  const sets = Math.max(0, Math.round(flooredPre * phase));
+  const sets = Math.max(0, Math.round(steadyPre * phase));
 
   return {
     sets,
