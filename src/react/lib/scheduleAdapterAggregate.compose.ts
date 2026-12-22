@@ -37,6 +37,7 @@ import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { assistedStartKg, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
 import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
 import { allLoggedRows, loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { getCurrentWeightKg } from './userTdee';
@@ -401,8 +402,11 @@ function toPlannedExercise(
           age: typeof ageRaw === 'number' && Number.isFinite(ageRaw) ? ageRaw : null,
         })
       : null;
-  const rawColdStartKg =
-    transferSeed && transferSeed.kg > 0
+  // On an assisted lift the kg is help: its own start, no load cap, no lighter opener.
+  const assisted = isAssisted(engineEx.name);
+  const rawColdStartKg = assisted && !hasHistory
+    ? assistedStartKg(DP, engineEx.name, { reps: targetReps, bodyKg: csProfile?.bodyweightKg ?? null, sex: sexRaw ?? null, experience: experienceEn })
+    : transferSeed && transferSeed.kg > 0
       ? transferSeed.kg
       : populationSeed && populationSeed.kg > 0
         ? populationSeed.kg
@@ -416,7 +420,7 @@ function toPlannedExercise(
   // (umeri raise → 25) with no ceiling → an ego-load preview. The same cap, applied
   // where the cold-start rec is BORN. With-history rows already come capped from
   // dp.recommend, so this is scoped to the cold-start branch only.
-  const coldStartCap = isBw
+  const coldStartCap = isBw || assisted
     ? null
     : resolveMaxKg({
         curated: (DP.MAX_KG as Record<string, number>)[engineEx.name],
@@ -480,7 +484,7 @@ function toPlannedExercise(
   const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? targetReps;
   // dp_set_shape_v1 — his whole usual set shape (opener → top → back-offs); else
   // dp_opener_set_v1 — set 1 offers his usual opener.
-  const shapeEligible = hasHistory && !isBw && !honorMetric && engineEx.sets >= 2;
+  const shapeEligible = hasHistory && !isBw && !assisted && !honorMetric && engineEx.sets >= 2;
   const snapTo = (kg: number): number => roundToEquipmentWeight(kg, engineEx.name);
   const shapeLogs = shapeEligible ? DP.getLogs(engineEx.name, 40) : [];
   const setShape = shapeEligible && isEnabled('dp_set_shape_v1')
@@ -659,6 +663,7 @@ export function computePlannedVolumeKg(
     targetKg: number;
     isBodyweight?: boolean;
     bwFraction?: number;
+    engineName?: string;
   }>,
   bodyweightKg: number | null = null,
 ): number | null {
@@ -675,7 +680,7 @@ export function computePlannedVolumeKg(
     // (bodyweight x reps x sets) instead of 0 — the old bug under-counted it.
     const kg = ex.isBodyweight
       ? (hasBw ? bw * (Number(ex.bwFraction) || 0) : 0) + (Number.isFinite(added) ? added : 0)
-      : added;
+      : loadOf(ex.engineName, added);
     if (Number.isFinite(sets) && Number.isFinite(reps) && Number.isFinite(kg)) {
       total += sets * reps * kg;
     }
@@ -2190,7 +2195,7 @@ export async function composePlannedWorkoutToday(
       isEnabled('dp_warmup_ramp_v1') &&
       lead != null &&
       leadTier === 1 &&
-      !lead.isBodyweight &&
+      !lead.isBodyweight && !isAssisted(lead.engineName ?? lead.name) &&
       getMetricType(lead.engineName ?? lead.name) === 'reps'
         ? readScoped(() => warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name }))
         : [];

@@ -86,6 +86,7 @@ import { roundToEquipmentWeight, getNextWeight, getPrevWeight, getPrevWeightGym,
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
 import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
+import { isAssisted, loadOf } from '../../../../engine/dp/assistedLift.js';
 import { useWakeLock } from './workout/useWakeLock';
 import { useWhyModalA11y } from './workout/useWhyModalA11y';
 import { useInactivityWatch } from './workout/useInactivityWatch';
@@ -955,7 +956,7 @@ export function Workout(): JSX.Element {
   // time a set lands. useCountUp must run at top level (rules-of-hooks) above
   // the loading/empty early returns; history is [] pre-session so it reads 0.
   const liveVolumeKg = Object.values(history).reduce(
-    (acc, sets) => acc + sets.reduce((s, set) => s + set.kg * set.reps, 0),
+    (acc, sets) => acc + sets.reduce((s, set) => s + loadOf(set.engineName ?? set.exerciseName, set.kg) * set.reps, 0),
     0,
   );
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
@@ -1450,7 +1451,8 @@ export function Workout(): JSX.Element {
     // the modal's advice ("+30s recovery / pace yourself") is meaningless when
     // nothing follows the set ("imi da ala de pauza 30 sec extra chiar daca dupa
     // pauza e end of training"). Anomaly/typo guard above still ran.
-    if (!(isLastSetOfExercise && isLastExercise)) {
+    // On an assisted lift more kg is more help, so there is no overload to slow down.
+    if (!(isLastSetOfExercise && isLastExercise) && !isAssisted(currentExercise.engineName ?? currentExercise.name)) {
       const check = detectAggressiveLoad(samples, {
         kg: kgInput,
         reps: repsInput,

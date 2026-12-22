@@ -16,6 +16,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { classifyPattern, transferCompatibleLifts } from './ceiling.js';
 import { lightLiftTransfer } from './populationPrior.js';
 import { matchedLogs } from './logIdentity.js';
+import { isAssisted } from './assistedLift.js';
 import { getPrevWeightGym } from '../../config/weights.js';
 
 const RETRY_DAYS = 45;
@@ -82,7 +83,7 @@ function easierThan(name, max, { minReps, allowed }) {
   };
   return Object.entries(EXERCISE_METADATA).filter(([n, m]) => {
     if (n === name || m.status !== 'CORE_AUTO' || m.tier !== meta.tier || m.muscle_target_primary !== meta.muscle_target_primary) return false;
-    if (m.equipment_type === 'bodyweight' || m.equipment_type === 'band') return false;
+    if (m.equipment_type === 'bodyweight' || m.equipment_type === 'band' || isAssisted(n)) return false;
     if (!chain.includes(n) && movementKey(n, m, true) !== move) return false;
     if (!transferCompatibleLifts(n, name) || !allowed(n)) return false;
     const ratio = getSimilarityMultiplier(n, name, (x) => getExerciseMetadata(x)?.equipment_type, (x) => classifyPattern(x))
@@ -106,7 +107,7 @@ export function onEasierLifts(exercises, { now, minReps, allowed }) {
   let out = exercises;
   exercises.forEach((e, i) => {
     const type = getExerciseMetadata(e.name)?.equipment_type;
-    if (!type || type === 'bodyweight' || type === 'band') return;
+    if (!type || type === 'bodyweight' || type === 'band' || isAssisted(e.name)) return;
     const max = stuckAtBottom(matchedLogs(e.name) ?? [], { now, minReps: minReps(e.name), prev: (kg) => getPrevWeightGym(kg, e.name) });
     if (!(max > 0)) return;
     const easier = easierThan(e.name, max, { minReps, allowed: (n) => !taken.has(n) && allowed(n) })[0];

@@ -4,6 +4,7 @@
 
 import { brzycki1RM } from './weaknessDetector.js';
 import { isoWeek } from '../util/isoWeek.js';
+import { isAssisted } from './dp/assistedLift.js';
 import { loggedNameMatchesCI } from './dp/logIdentity.js';
 
 /**
@@ -34,6 +35,7 @@ function avg1RM(logs) {
  * @returns {Array<{ week: string, avg1RM: number }>} cronologic
  */
 export function weeklyProgression(exerciseName, logs) {
+  if (isAssisted(exerciseName)) return []; // less help over the weeks would read as a decline
   /** @type {Map<string, Array<StagnationLog>>} */
   const byWeek = new Map();
   // Phase-2b read-side: match rows by CANONICAL identity, not the raw display name.

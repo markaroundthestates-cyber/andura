@@ -17,6 +17,7 @@
 // the workout flow uses), so the user-facing name matches the rest of the app.
 
 import { DB, todTs } from '../../db.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import { listOf } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { useAerobicStore } from '../stores/aerobicStore';
@@ -108,7 +109,7 @@ function readPrRecords(): PRRecordEntry[] {
     const raw = DB.get<PRRecordEntry[]>('pr-records');
     if (!Array.isArray(raw) || raw.length === 0) return [];
     const beaten = matchedByCalibration();
-    return dedupByExerciseMaxE1RM(raw).filter((r) => !beaten(r));
+    return dedupByExerciseMaxE1RM(raw).filter((r) => !beaten(r) && !isAssisted(r.ex));
   } catch {
     return [];
   }

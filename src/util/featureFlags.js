@@ -3222,6 +3222,11 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_assisted_lifts_v1 (audit R4, 2026-12-22) — on an assisted dip or pull-up the logged kg
+  //   is HELP: easy sets asked for more of it, hard ones for less, and more help was a record.
+  //   Its own progression, and the kg stays out of strength and tonnage. dp/assistedLift.js.
+  //   Pinned OFF in fp + sims.
+  dp_assisted_lifts_v1: { rollout: 1, default: true },
   // dp_bodyweight_reps_progress_v1 (audit R3-38) — a bodyweight core lift logs 0 kg, which the
   //   engine's history skips: 3 x 25 easy for five sessions still asked for 12. Its rep target
   //   now follows the last session. dp/bodyweightNextSet.js + compose. Pinned OFF in fp + sims.

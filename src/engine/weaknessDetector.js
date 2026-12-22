@@ -9,6 +9,7 @@
 // from reps-to-fatigue." J Phys Ed Recreation & Dance 64(1): 88-90.
 
 import { EXERCISE_MUSCLES, musclesForExercise } from './muscleMap.js';
+import { isAssisted } from './dp/assistedLift.js';
 
 /**
  * Brzycki formula: 1RM = weight × (36 / (37 - reps))
@@ -118,7 +119,7 @@ export function compute1RMByGroup(logs) {
 
   for (const [ex, log] of lastPerEx) {
     const group = resolveGroup(ex);
-    if (!group) continue;
+    if (!group || isAssisted(ex)) continue;
     const w = log.w;
     const r = typeof log.reps === 'string' ? parseInt(log.reps, 10) : log.reps;
     const orm = brzycki1RM(w, r);

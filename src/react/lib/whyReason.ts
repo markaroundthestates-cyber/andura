@@ -16,6 +16,7 @@
 
 import { DP } from '../../engine/dp.js';
 import { t } from '../../i18n/index.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import { scaledTargetKg } from './sessionLoad';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
 
@@ -100,6 +101,7 @@ export function whyForExercise(
   ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason'> & { engineName?: string },
   opts: { metric?: boolean; load?: WhyLoad | undefined } = {},
 ): string | null {
+  if (isAssisted(ex.engineName ?? ex.name)) return whyAssisted(ex.recReason?.status, opts.load);
   if (opts.load) return `why.load.${opts.load}`;
   const base = whyForStatus(ex.recReason?.status);
   if (base === null) return null;
@@ -128,6 +130,20 @@ export function whyForExercise(
     }
   }
   return `why.reason.${leaf}`;
+}
+
+/** On an assisted lift the kg is help, so none of the weight lines are true for it. */
+function whyAssisted(status: string | undefined, load: WhyLoad | undefined): string | null {
+  if (load) return load === 'harder' ? 'why.assisted.harderDay' : 'why.assisted.easierDay';
+  switch (status) {
+    case undefined: return null;
+    case 'INIT': return 'why.reason.init';
+    case 'INCREASE': return 'why.assisted.less';
+    case 'EASE BACK': return 'why.assisted.more';
+    case 'RETURN DELOAD': return 'why.assisted.back';
+    case 'ON TARGET': return 'why.assisted.lightest';
+    default: return 'why.assisted.same';
+  }
 }
 
 function lastLoggedKg(engineName: string): number | null {

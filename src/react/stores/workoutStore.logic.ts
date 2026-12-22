@@ -30,6 +30,7 @@ import {
 } from '../../engine/schedule/scheduleAdapter/frequencySplit.js';
 import { getCalendarOverride } from '../../engine/schedule/scheduleAdapter/calendarOverrideStorage.js';
 import { activeGym } from '../../engine/dp/gymProfile.js';
+import { loadOf } from '../../engine/dp/assistedLift.js';
 import type {
   SessionIntensityMod,
   EnergyLight,
@@ -559,12 +560,13 @@ function validSetEdit(edit: SetEdit): boolean {
   );
 }
 
-function setAggregates(sets: SessionExerciseBreakdown['sets']): Pick<SessionExerciseBreakdown, 'totalVolume' | 'peakOneRM'> {
+function setAggregates(sets: SessionExerciseBreakdown['sets'], name: string): Pick<SessionExerciseBreakdown, 'totalVolume' | 'peakOneRM'> {
   let totalVolume = 0;
   let peakOneRM = 0;
   for (const s of sets) {
-    totalVolume += s.kg * s.reps;
-    const oneRM = s.kg * (1 + s.reps / 30); // Epley — same formula as PostRpe
+    const kg = loadOf(name, s.kg);
+    totalVolume += kg * s.reps;
+    const oneRM = kg * (1 + s.reps / 30); // Epley — same formula as PostRpe
     if (oneRM > peakOneRM) peakOneRM = oneRM;
   }
   return { totalVolume, peakOneRM: Math.round(peakOneRM * 10) / 10 };
@@ -597,12 +599,12 @@ export function applySetEditToSummary(
     const { isPR: _pr, prType: _pt, ...rest } = s as typeof s & { isPR?: boolean; prType?: string };
     return { ...rest, kg: edit.kg, reps: edit.reps, ...rated };
   });
-  const newEx = { ...ex, sets: newSets, ...setAggregates(newSets) };
+  const newEx = { ...ex, sets: newSets, ...setAggregates(newSets, ex.engineName ?? ex.exerciseName) };
   // The session totals follow the corrected set, so Istoric's tonnage and meta line
   // stop showing the old load (Codex fix-review 12-16 sync #7).
   const totals: Partial<LastSessionSummary> = {};
   if (loadChanged && typeof summary.volumeKg === 'number') {
-    totals.volumeKg = summary.volumeKg - target.kg * target.reps + edit.kg * edit.reps;
+    totals.volumeKg = summary.volumeKg + loadOf(ex.engineName ?? ex.exerciseName, edit.kg * edit.reps - target.kg * target.reps);
     const oldKg = `${formatKg(summary.volumeKg)} kg`;
     if (typeof summary.meta === 'string' && summary.meta.endsWith(oldKg)) {
       totals.meta = `${summary.meta.slice(0, -oldKg.length)}${formatKg(totals.volumeKg)} kg`;
@@ -635,7 +637,7 @@ export function applySetDeleteToSummary(
     }
   }
   if (typeof summary.volumeKg === 'number') {
-    totals.volumeKg = summary.volumeKg - target.kg * target.reps;
+    totals.volumeKg = summary.volumeKg - loadOf(ex.engineName ?? ex.exerciseName, target.kg) * target.reps;
     const oldKg = `${formatKg(summary.volumeKg)} kg`;
     if (typeof meta === 'string' && meta.endsWith(oldKg)) {
       meta = `${meta.slice(0, -oldKg.length)}${formatKg(totals.volumeKg)} kg`;
@@ -646,7 +648,7 @@ export function applySetDeleteToSummary(
     ...totals,
     meta,
     exercises: sets.length > 0
-      ? exercises.map((e, i) => (i === exPos ? { ...ex, sets, ...setAggregates(sets) } : e))
+      ? exercises.map((e, i) => (i === exPos ? { ...ex, sets, ...setAggregates(sets, ex.engineName ?? ex.exerciseName) } : e))
       : exercises.filter((_, i) => i !== exPos),
   };
 }

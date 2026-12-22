@@ -95,6 +95,7 @@ import { regularLifts } from '../../regularLifts.js';
 import { withAcceptedSwaps } from '../../liftProposal.js';
 import { readProposals } from '../../liftProposalStorage.js';
 import { crowdedLifts } from '../../crowdedStations.js';
+import { isAssisted } from '../../dp/assistedLift.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1762,7 +1763,7 @@ function planFromPipeline(userState, options, results, pre) {
     // byte-identical.
     progressionBonus: isEnabled('dp_progression_bonus_v1'),
     progressingNames: isEnabled('dp_progression_bonus_v1')
-      ? progressingNames(DP._loggedExerciseNames(), (name) => DP.getLogs(name, 12), null)
+      ? progressingNames(DP._loggedExerciseNames().filter((n) => !isAssisted(n)), (name) => DP.getLogs(name, 12), null)
       : null,
     // Wave 1.3-B focus-policy resolver (dp_focus_policy_v1, ON → LIVE). When ON
     // (the live default), buildSession applies the per-focus LOCAL

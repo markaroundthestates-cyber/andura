@@ -4,7 +4,8 @@
 // weights and the session then asked for lighter ones.
 
 import { DP } from '../../engine/dp.js';
-import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
+import { roundToEquipmentWeight, getPrevWeightGym, getNextWeightGym } from '../../config/weights.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { resolveIntensityFactors } from './scheduleAdapterAggregate';
@@ -27,6 +28,8 @@ export function scaledTargetKg(
   const raw = ex.targetKg;
   if (ex.isBodyweight || mod === 'normal') return raw;
   const key = ex.engineName ?? ex.name;
+  // The kg is help there: a lighter day is one pin more of it, a harder one a pin less.
+  if (isAssisted(key)) return (mod === 'plus' ? getPrevWeightGym(raw, key) : getNextWeightGym(raw, key)) || raw;
   const { minus, plus } = resolveIntensityFactors(ctx.energyAdjustment ?? null, ctx.deloadPctDecrement);
   if (mod === 'plus') return roundToEquipmentWeight(raw * plus, key);
   const scaled = roundToEquipmentWeight(raw * minus, key);

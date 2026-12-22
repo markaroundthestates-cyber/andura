@@ -30,6 +30,7 @@ import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
 import { readSetEdit } from '../../../../src/react/lib/setEdit';
 import { savedLiftName } from '../../../../src/react/lib/exerciseDisplay';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
+import { isAssisted } from '../../../../src/engine/dp/assistedLift.js';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
 // Per-type PR badge (dp_rep_volume_pr_v1) — "Reps record" / "Volum record" (PWA).
@@ -270,7 +271,7 @@ export default function IstoricDetail() {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, flexShrink: 1 }}>{savedLiftName(ex.exerciseName, ex.engineName)}</Text>
-                {!isMetric && (
+                {!isMetric && !isAssisted(ex.engineName ?? ex.exerciseName) && (
                   <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                     {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
                   </Text>
@@ -288,7 +289,7 @@ export default function IstoricDetail() {
                         seconds: maxSeconds,
                         setsLabel: formatSetsLabel(ex.sets.length),
                       })
-                  : t('istoric.detail.exerciseVolumeSets', {
+                  : isAssisted(ex.engineName ?? ex.exerciseName) ? formatSetsLabel(ex.sets.length) : t('istoric.detail.exerciseVolumeSets', {
                       kg: formatKg(ex.totalVolume),
                       setsLabel: formatSetsLabel(ex.sets.length),
                     })}

@@ -48,6 +48,7 @@ import { toast } from '../../../lib/toast';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { endLive, liveWith } from '../../../lib/liveSession';
 import { t } from '../../../../i18n/index.js';
+import { loadOf } from '../../../../engine/dp/assistedLift.js';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
 
@@ -125,7 +126,7 @@ export function PostRpe(): JSX.Element {
 
     const entries = Object.values(history).flat();
     const setsDone = entries.length;
-    const volume = entries.reduce((acc, h) => acc + h.kg * h.reps, 0);
+    const volume = entries.reduce((acc, h) => acc + loadOf(h.engineName ?? h.exerciseName, h.kg) * h.reps, 0);
     // Duration = elapsed from session start to now. The mount-gate fix
     // (Workout.tsx §44-C1) sets sessionStart for every new session, but a
     // returning user whose start was lost on an older lifecycle path used to
@@ -230,8 +231,9 @@ export function PostRpe(): JSX.Element {
         let totalVolume = 0;
         let peakOneRM = 0;
         const breakdownSets = sets.map((s) => {
-          totalVolume += s.kg * s.reps;
-          const oneRM = s.kg * (1 + s.reps / 30);
+          const loadKg = loadOf(engineName, s.kg);
+          totalVolume += loadKg * s.reps;
+          const oneRM = loadKg * (1 + s.reps / 30);
           if (oneRM > peakOneRM) peakOneRM = oneRM;
           return {
             kg: s.kg,

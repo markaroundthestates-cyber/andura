@@ -26,6 +26,7 @@ import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { t, getCurrentLocale } from '../../../../i18n/index.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
+import { isAssisted } from '../../../../engine/dp/assistedLift.js';
 
 // BUILD F6b V2 #14 — per-type PR badge label (spec §1b.2). When
 // dp_rep_volume_pr_v1 is ON and the set carries a `prType`, render the typed
@@ -271,7 +272,7 @@ export function IstoricDetail(): JSX.Element {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-semibold text-ink text-sm">{savedLiftName(ex.exerciseName, ex.engineName)}</h3>
-                {!isMetric && (
+                {!isMetric && !isAssisted(ex.engineName ?? ex.exerciseName) && (
                   <span className="text-xs text-ink2 font-mono" data-testid="detail-ex-1rm">
                     {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
                   </span>
@@ -289,7 +290,7 @@ export function IstoricDetail(): JSX.Element {
                         seconds: maxSeconds,
                         setsLabel: formatSetsLabel(ex.sets.length),
                       }))
-                  : t('istoric.detail.exerciseVolumeSets', {
+                  : isAssisted(ex.engineName ?? ex.exerciseName) ? formatSetsLabel(ex.sets.length) : t('istoric.detail.exerciseVolumeSets', {
                       kg: formatKg(ex.totalVolume),
                       setsLabel: formatSetsLabel(ex.sets.length),
                     })}

@@ -27,6 +27,7 @@
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { brzycki1RM } from '../weaknessDetector.js';
+import { loadOf } from '../dp/assistedLift.js';
 import { groupForExerciseBig11 } from '../muscleRecovery.js';
 import { effectiveReps } from '../dp/effectiveReps.js';
 import { isoWeek } from '../../util/isoWeek.js';
@@ -151,7 +152,7 @@ export function learnVolumeLandmarks(logs, prior, opts) {
     if (ts > lastTs) lastTs = ts;
     const week = isoWeek(ts);
     const reps = typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps);
-    const orm = brzycki1RM(Number(l.w), reps);
+    const orm = brzycki1RM(loadOf(l.ex, Number(l.w)), reps);
     // The muscle(s) this exercise primarily loads (Big-11 RO) → ISRAETEL EN key.
     for (const roGroup of groupForExerciseBig11(l.ex)) {
       const enMuscle = /** @type {Record<string,string>} */ (BIG11_RO_TO_EN_MAP)[roGroup];

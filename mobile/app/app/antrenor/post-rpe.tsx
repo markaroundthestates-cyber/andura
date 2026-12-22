@@ -37,6 +37,7 @@ import { Kicker } from '../../../components/pulse/Kicker';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme, themeInk } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
+import { loadOf } from '../../../../src/engine/dp/assistedLift.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
@@ -93,7 +94,7 @@ export default function PostRpe(): React.JSX.Element {
 
     const entries = Object.values(history).flat();
     const setsDone = entries.length;
-    const volume = entries.reduce((acc, h) => acc + h.kg * h.reps, 0);
+    const volume = entries.reduce((acc, h) => acc + loadOf(h.engineName ?? h.exerciseName, h.kg) * h.reps, 0);
     // No sessionStart (older lifecycle path) → recover the real elapsed from the
     // earliest logged set, so a real session never records a bogus 0 min.
     const earliestSetTs = entries.reduce<number | null>((min, h) => {
@@ -160,8 +161,9 @@ export default function PostRpe(): React.JSX.Element {
         let totalVolume = 0;
         let peakOneRM = 0;
         const breakdownSets = sets.map((s) => {
-          totalVolume += s.kg * s.reps;
-          const oneRM = s.kg * (1 + s.reps / 30);
+          const loadKg = loadOf(engineName, s.kg);
+          totalVolume += loadKg * s.reps;
+          const oneRM = loadKg * (1 + s.reps / 30);
           if (oneRM > peakOneRM) peakOneRM = oneRM;
           return {
             kg: s.kg,

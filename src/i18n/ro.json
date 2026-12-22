@@ -37,6 +37,15 @@
       "easier": "Ai ales mai usor azi, asa ca am coborat greutatea din plan.",
       "harder": "Ai ales mai greu azi, asa ca am urcat greutatea din plan."
     },
+    "assisted": {
+      "less": "Te descurci bine, asa ca azi ai mai putin ajutor.",
+      "more": "Data trecuta a fost prea greu, asa ca azi ai mai mult ajutor.",
+      "same": "Ramanem la acelasi ajutor pana iti ies toate repetarile, apoi il scadem.",
+      "lightest": "Esti la cel mai mic ajutor de pe aparat, asa ca urcam repetarile.",
+      "back": "Revii dupa o pauza, asa ca pornim cu mai mult ajutor si il scadem treptat.",
+      "easierDay": "Azi e mai usor, asa ca ai mai mult ajutor decat in plan.",
+      "harderDay": "Ai ales mai greu azi, asa ca ai mai putin ajutor decat in plan."
+    },
     "reasonMetric": {
       "increase": "Ai tinut usor ultima data, asa ca urc putin provocarea.",
       "catchUp": "Seriile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
@@ -437,6 +446,9 @@
       "underWeight": "A fost prea greu - coboram la {kg} kg pe setul urmator",
       "underReps": "A fost prea greu - coboram la {reps} reps pe setul urmator",
       "potrivitWeight": "Am notat - ramanem la {kg} kg pe setul urmator",
+      "assistMore": "Prea greu - setul urmator cu mai mult ajutor: {kg} kg",
+      "assistLess": "Ti-a fost usor - setul urmator cu mai putin ajutor: {kg} kg",
+      "assistKeep": "Am notat - ramanem la {kg} kg ajutor pe setul urmator",
       "egoCap": "Ai sarit prea sus si a fost prea greu - ramanem la {kg} kg sa construim corect",
       "openerToWorking": "Gata deschiderea - acum seria de lucru: {kg} kg x {reps}",
       "shapeUp": "Urmatoarea serie: urci la {kg} kg x {reps}",
