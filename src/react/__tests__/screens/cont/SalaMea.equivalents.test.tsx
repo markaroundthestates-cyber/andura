@@ -10,6 +10,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { SalaMea } from '../../../routes/screens/cont/SalaMea';
 import { DB } from '../../../../db.js';
 import { GYMS_KEY, getGymsState, gymEquivalentFor } from '../../../../engine/dp/gymProfile.js';
+import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
 
 const TS = 1787000000000;
@@ -42,6 +43,33 @@ beforeEach(() => {
     { ex: 'Cable Fly', w: 18, reps: '14', ts: TS - 1000, session: TS - 1000 },
     { ex: 'Machine Shoulder Press', w: 80, reps: '8', ts: TS - 2000, session: TS - 2000 },
   ]);
+});
+
+describe('SalaMea — machine names (founder 2026-12-22: Chest Fly = his M-Torture pec deck)', () => {
+  const NAME = 'Pec Deck / Cable Fly';
+  const field = () => screen.getByTestId('sala-mea-name-' + NAME) as HTMLInputElement;
+  const type = (value: string) => { fireEvent.change(field(), { target: { value } }); fireEvent.blur(field()); };
+
+  it('the name he types shows everywhere, the usual one goes under it; clearing brings it back', () => {
+    const usual = toExerciseDisplay(NAME);
+    renderSala();
+    type('  M-Torture   Pec Deck ');
+    expect(getGymsState().gyms.gym_mygym!.labels).toEqual({ [NAME]: 'M-Torture Pec Deck' });
+    expect(toExerciseDisplay(NAME)).toEqual({ name: 'M-Torture Pec Deck', sub: usual.name });
+    expect(toExerciseDisplay('Machine Shoulder Press').name).not.toBe('M-Torture Pec Deck');
+    type('');
+    expect(getGymsState().gyms.gym_mygym!.labels).toBeUndefined();
+    expect(toExerciseDisplay(NAME)).toEqual(usual);
+  });
+
+  it('another gym keeps the usual name, and the logs keep the engine name', () => {
+    renderSala();
+    type('M-Torture Pec Deck');
+    const s = getGymsState();
+    DB.set(GYMS_KEY, { activeId: 'gym_b', gyms: { ...s.gyms, gym_b: { id: 'gym_b', name: 'B', stacks: {} } } });
+    expect(toExerciseDisplay(NAME).name).not.toBe('M-Torture Pec Deck');
+    expect((DB.get('logs') as { ex: string }[])[0]!.ex).toBe(NAME);
+  });
 });
 
 describe('SalaMea — same-machine equivalences', () => {

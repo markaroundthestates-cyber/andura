@@ -189,6 +189,23 @@ describe('firebase — last-write-wins settings (phase-override, phase-change-da
     _assertNoForbiddenKeys(body['_lww_dp-gyms']);
   });
 
+  it('dp-gyms: machine names round-trip, a slashed name never becomes a cloud key', async () => {
+    const named = structuredClone(GYMS);
+    named.gyms.gym_mygym_domnesti.labels = { 'Pec Deck / Cable Fly': 'M-Torture Pec Deck' };
+    _legacyLocal('dp-gyms', GYMS);
+    DB.set('dp-gyms', named);
+    await syncToFirebase();
+    const pushed = lastPatch();
+    _assertNoForbiddenKeys(pushed['dp-gyms']);
+    _assertNoForbiddenKeys(pushed['_lww_dp-gyms']);
+    localStorage.clear();
+    _seedAuth();
+    _legacyLocal('dp-gyms', GYMS);
+    remote({ 'dp-gyms': pushed['dp-gyms'], '_lww_dp-gyms': pushed['_lww_dp-gyms'] });
+    await syncFromFirebase();
+    expect(DB.get('dp-gyms')).toEqual(named);
+  });
+
   it('dp-gyms: the equivalences written elsewhere land on a device that already had the gym', async () => {
     const before = structuredClone(GYMS);
     delete before.gyms.gym_mygym_domnesti.equivalents;

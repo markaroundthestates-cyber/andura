@@ -15,10 +15,10 @@ import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
 import { t } from '../../../../i18n/index.js';
 import {
-  getGymsState, setActiveGym, upsertGym, setGymStack, removeGym, setGymEquivalent,
+  getGymsState, setActiveGym, upsertGym, setGymStack, removeGym, setGymEquivalent, setGymLabel, GYM_LABEL_MAX,
 } from '../../../../engine/dp/gymProfile.js';
 import { DB } from '../../../../db.js';
-import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { libraryDisplay, toExerciseDisplay } from '../../../lib/exerciseDisplay';
 
 // Equipment-type stations exposed in the editor (friendly RO label via i18n). Keys
 // mirror config/weights.js EQUIPMENT_WEIGHTS — one stack per station covers every lift
@@ -95,6 +95,12 @@ export function SalaMea(): JSX.Element {
   const handleSetEquivalent = (from: string, to: string): void => {
     if (!activeId) return;
     setGymEquivalent(activeId, from, to);
+    refresh();
+  };
+
+  const commitLabel = (name: string, value: string): void => {
+    if (!activeId || value.trim() === (active?.labels?.[name] ?? '')) return;
+    setGymLabel(activeId, name, value);
     refresh();
   };
 
@@ -251,6 +257,37 @@ export function SalaMea(): JSX.Element {
                       placeholder="4.5, 11, 18, 25, ..."
                       className="pulse-field w-full px-3 py-2 rounded-xl text-sm font-mono"
                       data-testid={`sala-mea-stack-${key}-input`}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {active && loggedNames.length > 0 && (
+          <div className="space-y-2" data-testid="sala-mea-names">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink3 px-1">
+              {t('gymProfile.machineNamesTitle')}
+            </div>
+            <p className="text-xs text-ink3 px-1 leading-relaxed">{t('gymProfile.machineNamesHint')}</p>
+            <div className="pulse-card p-1 overflow-hidden">
+              {loggedNames.map((name) => {
+                const usual = libraryDisplay(name).name;
+                return (
+                  <div key={name} className="px-4 py-3 border-b border-line last:border-b-0">
+                    <div className="text-sm font-semibold text-ink mb-1.5">{usual}</div>
+                    <input
+                      key={`${activeId}-${active.labels?.[name] ?? ''}`}
+                      type="text"
+                      defaultValue={active.labels?.[name] ?? ''}
+                      maxLength={GYM_LABEL_MAX}
+                      placeholder={usual}
+                      onBlur={(e) => commitLabel(name, e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                      className="pulse-field w-full px-3 py-2 rounded-xl text-sm"
+                      data-testid={`sala-mea-name-${name}`}
+                      aria-label={t('gymProfile.machineNameAria', { exercise: usual })}
                     />
                   </div>
                 );

@@ -32,6 +32,7 @@
 
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { getCurrentLocale } from '../../i18n/index.js';
+import { gymLabelFor } from '../../engine/dp/gymProfile.js';
 
 export interface ExerciseDisplay {
   name: string;
@@ -160,6 +161,14 @@ const EXERCISE_DISPLAY: Readonly<Record<string, ExerciseDisplay>> = {
  *   3. EN fallback — original string with NO subtitle when truly unknown.
  */
 export function toExerciseDisplay(engineName: string): ExerciseDisplay {
+  const base = libraryDisplay(engineName);
+  // The active gym's own name for the machine ("Sala mea"); the library name goes under it.
+  const label = gymLabelFor(engineName);
+  return label ? { name: label, sub: base.name } : base;
+}
+
+/** The library's name, whatever the gym calls the machine. */
+export function libraryDisplay(engineName: string): ExerciseDisplay {
   const locale = getCurrentLocale();
   if (locale === 'en') {
     const enCurated = EXERCISE_DISPLAY_EN[engineName];

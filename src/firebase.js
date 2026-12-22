@@ -240,7 +240,7 @@ export function decodeNameKeyed(arr) {
 // ({fromEngineName -> toEngineName}, Sala mea 2026-08-28). The editor offers every
 // logged name as a source, so picking "Pec Deck / Cable Fly" put a `/` in a nested
 // key → the same whole-PATCH 400 that NAME_KEYED_SYNC_KEYS closed for the learned
-// maps. Only that nested map is encoded (array of {name, ...}); stacks/ids stay as-is.
+// maps. Only the nested name-keyed maps (`equivalents`, `labels`) are encoded (array of {name, ...}); stacks/ids stay as-is.
 // A pre-fix client reading the array shape sees no equivalences (gymEquivalentFor
 // rejects arrays) — degraded, never broken.
 /** @param {unknown} state @param {(m: unknown) => unknown} fn */
@@ -250,9 +250,13 @@ function _mapGymEquivalents(state, fn) {
   /** @type {Record<string, unknown>} */
   const gyms = {};
   for (const [id, g] of Object.entries(s.gyms)) {
-    gyms[id] = (g && typeof g === 'object' && /** @type {any} */ (g).equivalents)
-      ? { .../** @type {any} */ (g), equivalents: fn(/** @type {any} */ (g).equivalents) }
-      : g;
+    if (!g || typeof g !== 'object') { gyms[id] = g; continue; }
+    const { equivalents, labels } = /** @type {any} */ (g);
+    gyms[id] = {
+      .../** @type {any} */ (g),
+      ...(equivalents ? { equivalents: fn(equivalents) } : {}),
+      ...(labels ? { labels: fn(labels) } : {}),
+    };
   }
   return { ...s, gyms };
 }
