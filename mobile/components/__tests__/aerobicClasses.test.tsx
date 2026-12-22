@@ -1,7 +1,10 @@
 // Audit 2026-12-22 (classes path) — RN twin of aerobicClassTexts.test.tsx.
 import { fireEvent, render, screen } from '@testing-library/react-native';
+
+// TDEEStrip refreshes on screen focus.
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
 import { BothModeAerobicCard } from '../Antrenor/BothModeAerobicCard';
-import { ClassLogger, TodayClassList } from '../Antrenor/AerobicCoach';
+import { AerobicCoach, ClassLogger, TodayClassList } from '../Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../src/react/stores/aerobicStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { setLocale } from '../../../src/i18n/index.js';
@@ -31,5 +34,21 @@ describe('a class on a past day', () => {
     expect(screen.getByText('Clasele din ziua aleasa')).toBeTruthy();
     expect(screen.getByText('Ai logat deja o clasa in ziua aleasa')).toBeTruthy();
     expect(screen.queryByText('Clasele de azi')).toBeNull();
+  });
+});
+
+describe('a screen left open past midnight', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it.each([['aerobic-log-cta', AerobicCoach], ['both-aerobic-log-cta', BothModeAerobicCard]])('%s logs on the new day and drops yesterday from the list', (cta, Screen) => {
+    jest.useFakeTimers({ now: new Date(2026, 5, 9, 23, 30) });
+    useAerobicStore.setState({ sessions: [cls(Date.now())] });
+    render(<Screen />);
+    expect(screen.getByTestId('aerobic-today-list')).toBeTruthy();
+    jest.setSystemTime(new Date(2026, 5, 10, 9, 0));
+    fireEvent.press(screen.getByTestId(cta));
+    expect(screen.queryByTestId('aerobic-today-list')).toBeNull();
+    fireEvent.press(screen.getByTestId('aerobic-logger-save'));
+    expect(useAerobicStore.getState().sessions.map((s) => s.date)).toEqual(['2026-06-09', '2026-06-10']);
   });
 });

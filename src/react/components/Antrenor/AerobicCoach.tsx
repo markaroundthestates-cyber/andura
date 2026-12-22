@@ -107,7 +107,9 @@ export function AerobicCoach(): JSX.Element {
   // The day a class is being logged for — defaults to today, the picker can move
   // it back into the backlog window (backward logging, Daniel decision #45). The
   // "classes for this day" list mirrors it so the user sees the right day.
-  const [selectedDate, setSelectedDate] = useState<string>(todayISO);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // null = today: a screen left open past midnight follows the new day.
+  const dateISO = selectedDate ?? todayISO;
 
   const [loggerOpen, setLoggerOpen] = useState(false);
   // SC 2.4.3 — when the inline logger closes, return focus to the CTA that
@@ -171,7 +173,7 @@ export function AerobicCoach(): JSX.Element {
       {/* Log a class CTA + inline logger (with backward-date picker). */}
       {loggerOpen ? (
         <ClassLogger
-          dateISO={selectedDate}
+          dateISO={dateISO}
           onDateChange={setSelectedDate}
           onDone={() => setLoggerOpen(false)}
         />
@@ -182,7 +184,7 @@ export function AerobicCoach(): JSX.Element {
           onClick={() => {
             // Re-default to today each open — a stale backdate from a prior log
             // must not silently carry over to the next class.
-            setSelectedDate(todayISO);
+            setSelectedDate(null);
             setLoggerOpen(true);
           }}
           data-testid="aerobic-log-cta"
@@ -195,7 +197,7 @@ export function AerobicCoach(): JSX.Element {
 
       {/* Logged classes for the selected day — per-entry delete (mislogged-class
           removal). Mirrors the picker so a backdated log appears in its day. */}
-      <TodayClassList dateISO={selectedDate} />
+      <TodayClassList dateISO={dateISO} />
 
       {/* Simplified SUBJECTIVE readiness — pure self-report, NO engine. */}
       <div
@@ -214,7 +216,7 @@ export function AerobicCoach(): JSX.Element {
               <button
                 key={value}
                 type="button"
-                onClick={() => setSubjectiveReadiness(todayISO, value)}
+                onClick={() => setSubjectiveReadiness(todayIso(), value)}
                 data-testid={`aerobic-readiness-${value}`}
                 aria-pressed={selected}
                 className={`press-feedback py-3 px-2 rounded-xl border text-sm font-semibold text-ink transition-colors ${selected ? 'ob-row-selected option-selected-ring' : 'bg-paper2 border-lineStrong'}`}

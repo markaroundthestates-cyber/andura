@@ -1,8 +1,8 @@
 // Audit 2026-12-22 (classes path) — what the class card and the class list say.
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
-import { ClassLogger, TodayClassList } from '../../../components/Antrenor/AerobicCoach';
+import { AerobicCoach, ClassLogger, TodayClassList } from '../../../components/Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../stores/aerobicStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
 import { setLocale } from '../../../../i18n/index.js';
@@ -37,5 +37,21 @@ describe('a class on a past day', () => {
     expect(screen.getByText('Clasele din ziua aleasa')).toBeTruthy();
     expect(screen.getByText('Ai logat deja o clasa in ziua aleasa')).toBeTruthy();
     expect(screen.queryByText('Clasele de azi')).toBeNull();
+  });
+});
+
+describe('a screen left open past midnight', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([['aerobic-log-cta', AerobicCoach], ['both-aerobic-log-cta', BothModeAerobicCard]])('%s logs on the new day and drops yesterday from the list', (cta, Screen) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 5, 9, 23, 30) });
+    useAerobicStore.setState({ sessions: [cls(Date.now())] });
+    render(<Screen />);
+    expect(screen.getByTestId('aerobic-today-list')).toBeTruthy();
+    vi.setSystemTime(new Date(2026, 5, 10, 9, 0));
+    fireEvent.click(screen.getByTestId(cta));
+    expect(screen.queryByTestId('aerobic-today-list')).toBeNull();
+    fireEvent.click(screen.getByTestId('aerobic-logger-save'));
+    expect(useAerobicStore.getState().sessions.map((s) => s.date)).toEqual(['2026-06-09', '2026-06-10']);
   });
 });

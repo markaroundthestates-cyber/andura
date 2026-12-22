@@ -23,7 +23,9 @@ export function BothModeAerobicCard(): JSX.Element {
   const [loggerOpen, setLoggerOpen] = useState(false);
   // Day a class is logged for — defaults to today, the picker can backdate it
   // (backward logging, decision #45). The day's list mirrors it.
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // null = today: a screen left open past midnight follows the new day.
+  const dateISO = selectedDate ?? todayIso();
   // SC 2.4.3 — restore focus to the trigger CTA when the inline logger closes
   // (the CTA unmounts while open, so re-focus it after it remounts). prevOpen
   // guards the initial render.
@@ -53,7 +55,7 @@ export function BothModeAerobicCard(): JSX.Element {
 
       {loggerOpen ? (
         <ClassLogger
-          dateISO={selectedDate}
+          dateISO={dateISO}
           onDateChange={setSelectedDate}
           onDone={() => setLoggerOpen(false)}
         />
@@ -63,7 +65,7 @@ export function BothModeAerobicCard(): JSX.Element {
           type="button"
           onClick={() => {
             // Re-default to today each open — no stale backdate carryover.
-            setSelectedDate(todayIso());
+            setSelectedDate(null);
             setLoggerOpen(true);
           }}
           data-testid="both-aerobic-log-cta"
@@ -77,7 +79,7 @@ export function BothModeAerobicCard(): JSX.Element {
       {/* Logged classes for the selected day — per-entry delete (shared with
           aerobic-only). Mirrors the picker so a backdated log shows in its day. */}
       <div className="mt-3">
-        <TodayClassList dateISO={selectedDate} />
+        <TodayClassList dateISO={dateISO} />
       </div>
     </div>
   );

@@ -25,7 +25,9 @@ export function BothModeAerobicCard(): React.JSX.Element {
   const { colors } = useTheme();
   const sessions = useAerobicStore((s) => s.sessions);
   const [loggerOpen, setLoggerOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string>(() => todayIso());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // null = today: a screen left open past midnight follows the new day.
+  const dateISO = selectedDate ?? todayIso();
 
   const classesThisWeek = countClassesThisWeek(sessions, new Date());
   // Count only: in this mode the onboarding frequency is the GYM days.
@@ -44,13 +46,13 @@ export function BothModeAerobicCard(): React.JSX.Element {
       </View>
 
       {loggerOpen ? (
-        <ClassLogger dateISO={selectedDate} onDateChange={setSelectedDate} onDone={() => setLoggerOpen(false)} />
+        <ClassLogger dateISO={dateISO} onDateChange={setSelectedDate} onDone={() => setLoggerOpen(false)} />
       ) : (
         <PressScale
           testID="both-aerobic-log-cta"
           onPress={() => {
             // Re-default to today each open — no stale backdate carry-over (PWA).
-            setSelectedDate(todayIso());
+            setSelectedDate(null);
             setLoggerOpen(true);
           }}
           style={{
@@ -75,7 +77,7 @@ export function BothModeAerobicCard(): React.JSX.Element {
       )}
 
       <View style={{ marginTop: 12 }}>
-        <TodayClassList dateISO={selectedDate} />
+        <TodayClassList dateISO={dateISO} />
       </View>
     </CoachSurface>
   );
