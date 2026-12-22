@@ -69,6 +69,16 @@ it('not with friends picked for today', async () => {
   expect(screen.queryByTestId('preview-proposal')).toBeNull();
 });
 
+it('waits when the lift it would replace is not in the list today, and is not counted as asked', async () => {
+  // The cable station is taken: the preview shows another triceps lift in its place.
+  await open({ equipmentContext: { busyCoarseTypes: ['cable'] } });
+  expect(screen.getByTestId('preview-exercise-list').textContent).not.toMatch(/^Overhead Triceps/);
+  expect(screen.queryByTestId('preview-proposal')).toBeNull();
+  fireEvent.click(screen.getByTestId('preview-start-cta'));
+  useWorkoutStore.getState().finishSession({ title: 'Push', meta: '', ts: Date.now(), exercises: [] });
+  expect(readProposals().lastAt).toBe(0);
+});
+
 it('not on a pain day', async () => {
   await open({ painContext: { region: 'umar', intensity: 2 } });
   expect(screen.queryByTestId('preview-proposal')).toBeNull();

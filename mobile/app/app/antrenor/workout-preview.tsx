@@ -252,7 +252,9 @@ export default function WorkoutPreview(): React.JSX.Element {
   // "Try X instead of Y?" — not in a session shared with friends or adjusted for pain.
   const sharedToday = useWorkoutStore((s) => s.sessionTrainWith.length > 0);
   const [answered, setAnswered] = useState<boolean>(false);
-  const proposal = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  const asked = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  // Only with that lift in the list below (a missing machine may have replaced it): else it waits.
+  const proposal = displayExercises?.some((ex) => (ex.engineName ?? ex.name) === asked?.from) ? asked : undefined;
   function handleProposal(answer: 'yes' | 'no'): void {
     if (!proposal) return;
     answerProposal(proposal, answer);
