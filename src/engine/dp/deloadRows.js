@@ -1,5 +1,6 @@
 // ══ DELOAD ROWS — a prescribed lighter week is not a new working level ═══════
 import { isEnabled } from '../../util/featureFlags.js';
+import { withoutShortRest } from './shortRest.js';
 
 /**
  * A set done as a deload asked: marked by the store (dl), not hard, and not heavier than
@@ -17,6 +18,7 @@ const isDeloadSet = (l) => l?.dl === true && (Number(l.rpe) || 7) < 8.5
  * @template T @param {T[]} rows newest-first @param {number} n @returns {T[]}
  */
 export function withoutDeload(rows, n) {
+  rows = withoutShortRest(rows);
   if (!isEnabled('dp_deload_rows_apart_v1')) return rows.slice(0, n);
   const out = [];
   for (const l of rows) {

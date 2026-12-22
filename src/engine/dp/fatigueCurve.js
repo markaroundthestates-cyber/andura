@@ -15,6 +15,7 @@
 // fatigueSetsAdjust returns 0 → byte-identical to today's distributeGroupSets.
 
 import { DB } from '../../db.js';
+import { withoutShortRest } from './shortRest.js';
 
 export const FATIGUE_CURVE_KEY = 'dp-fatigue-curve';
 
@@ -72,7 +73,7 @@ export function dropIndexForSession(setRows) {
 export function learnFatigueCurve(logs, prior) {
   /** @type {Record<string, Array<{ts:number, w:number, reps:number}>>} */
   const byEx = {};
-  for (const l of Array.isArray(logs) ? logs : []) {
+  for (const l of Array.isArray(logs) ? withoutShortRest([...logs]) : []) {
     if (!l || /** @type {any} */ (l).baseline || !l.ex) continue;
     const w = Number(l.w);
     const reps = typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps);

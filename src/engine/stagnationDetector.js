@@ -5,6 +5,7 @@
 import { brzycki1RM } from './weaknessDetector.js';
 import { isoWeek } from '../util/isoWeek.js';
 import { loggedNameMatchesCI } from './dp/logIdentity.js';
+import { withoutShortRest } from './dp/shortRest.js';
 
 /**
  * @typedef {Object} StagnationLog
@@ -67,7 +68,16 @@ export function weeklyProgression(exerciseName, logs) {
  * @returns {{ stagnationWeeks: number, progression: Array<{ week: string, avg1RM: number }> }}
  */
 export function detectStagnation(exerciseName, logs) {
-  const progression = weeklyProgression(exerciseName, logs);
+  const found = stagnationOf(weeklyProgression(exerciseName, logs));
+  // dp_short_rest_v1 — a week is not flat because he rushed a rest (dp/shortRest.js).
+  const rested = withoutShortRest(logs);
+  if (rested === logs || !found.stagnationWeeks) return found;
+  const calm = stagnationOf(weeklyProgression(exerciseName, rested));
+  return calm.stagnationWeeks < found.stagnationWeeks ? calm : found;
+}
+
+/** @param {Array<{ week: string, avg1RM: number }>} progression @returns {{ stagnationWeeks: number, progression: Array<{ week: string, avg1RM: number }> }} */
+function stagnationOf(progression) {
   if (progression.length < 2) return { stagnationWeeks: 0, progression };
 
   let consecutive = 0;

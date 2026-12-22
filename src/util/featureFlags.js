@@ -1149,6 +1149,11 @@ export const FLAGS = Object.freeze({
   //   try comes at once on a clearly lighter pin, and the load stays out of the next sessions
   //   until his sets since then say he can lift it. dp/zeroTry.js. Pinned OFF in fp + sims.
   dp_zero_reps_v1: { rollout: 1, default: true },
+  // dp_short_rest_v1 (founder 2026-12-22) — a set started well before the prescribed rest was over
+  //   (40 s instead of 2 min) that came out weaker than one he rested for is not lost strength: it
+  //   does not lower the next session's load or make the lift read as stalled. It never raises
+  //   anything and counts in full everywhere else. dp/shortRest.js. Pinned OFF in fp + sims.
+  dp_short_rest_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30
