@@ -27,7 +27,7 @@ function LocationProbe(): JSX.Element {
   );
 }
 
-function renderPainButton(initialState?: { from?: string }) {
+function renderPainButton(initialState?: { from?: string; activeExercise?: string }) {
   const initialEntry = initialState
     ? { pathname: '/app/antrenor/pain-button', state: initialState }
     : '/app/antrenor/pain-button';
@@ -250,6 +250,13 @@ describe('PainButton — pain CDL persistence (§43-H2)', () => {
     expect(entry.intensity).toBe(3);
     expect(typeof entry.ts).toBe('number');
     expect(entry.ts).toBeGreaterThan(0);
+  });
+
+  it('a pain told on an exercise carries it, so clearing that exercise closes the report', () => {
+    renderPainButton({ from: 'workout', activeExercise: 'Leg Press' });
+    fireEvent.click(screen.getByRole('button', { name: /^Lower back$/i }));
+    fireEvent.click(screen.getByTestId('pain-continue'));
+    expect(DB.get<PainCdlEntry[]>(PAIN_CDL_KEY)![0]!.ex).toBe('Leg Press');
   });
 
   it('does NOT persist when no region selected (Continue no-op)', () => {

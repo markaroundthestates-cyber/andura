@@ -1141,6 +1141,13 @@ export const FLAGS = Object.freeze({
   //   hid them, for 42 days. A report cleared since is dropped by every pain reader
   //   (injuredDayCap.js openPainEntries). Pinned OFF in fp + sims.
   dp_pain_cleared_lifts_v1: { rollout: 1, default: true },
+  // dp_pain_clear_full_v1 (founder 2026-12-22) — what still outlived "Nu ma mai doare": the
+  //   lift's older report in ANOTHER region (the pin keeps only the last one), its skip count
+  //   (dp-exercise-pain, a demotion for weeks), and a pin / count brought back by another
+  //   phone's old copy. The clearing now names the exercise and closes all of them; it no
+  //   longer closes another exercise's pain in the same region or an onboarding injury.
+  //   injuredDayCap.js. Pinned OFF in fp + sims.
+  dp_pain_clear_full_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

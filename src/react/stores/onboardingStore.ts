@@ -430,7 +430,7 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
         set({ completed: true, completedAt: Date.now() });
         // §D189 #1 — a declared injury becomes a pain-cdl report (same path as PainButton).
         if (data.injury && data.injury !== 'none') {
-          recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY);
+          recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY, Date.now(), 'onboarding');
         }
         // A lower back declared up front is usually a lasting condition (disc), while the
         // pain report expires after 42 days: it also turns on the "Spate / lombar" refusal,
