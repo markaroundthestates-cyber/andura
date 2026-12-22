@@ -1150,7 +1150,17 @@ export function getCoachTodayQuote(
       localized && localized !== i18nKey
         ? localized
         : (GROUP_LABELS_RO_BIG11[best.group] ?? best.group);
-    return { recoveredLabel: label, daysSince: best.days, elapsedHours: best.hours };
+    // "yesterday" / "N days ago" are calendar words: Tuesday 08:23 read Thursday 07:45 is
+    // 47h, floored to one day, and was called yesterday.
+    const now = Date.now();
+    const daysSince =
+      best.hours < 24
+        ? best.days
+        : Math.round(
+            (new Date(now).setHours(0, 0, 0, 0) -
+              new Date(now - best.hours * 3_600_000).setHours(0, 0, 0, 0)) / 86_400_000,
+          );
+    return { recoveredLabel: label, daysSince, elapsedHours: best.hours };
   } catch (e) {
     logger.warn('[engineWrappers] getCoachTodayQuote failed:', e);
     captureException(e, {

@@ -491,6 +491,26 @@ describe('engineWrappers — getCoachTodayQuote plan-gates the recovered pick', 
     expect(getCoachTodayQuote(new Set(['core']))).not.toBeNull();
   });
 
+  it('counts calendar days: Tuesday morning read on Thursday morning is 2 days ago', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 24, 7, 45));
+      const ts = new Date(2026, 11, 22, 8, 23).getTime();
+      useWorkoutStore.setState({
+        sessionsHistory: [{
+          title: 'T', meta: '', ts,
+          exercises: [{
+            exerciseId: 'cable-crunch', exerciseName: 'Cable Crunch Kneeling', engineName: 'Cable Crunch Kneeling',
+            totalVolume: 0, peakOneRM: 0, sets: [{ kg: 30, reps: 12, rating: 'usor', timestamp: ts }],
+          }],
+        }] as never,
+      });
+      expect(getCoachTodayQuote(new Set(['core']))?.daysSince).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('today plan INCLUDES the recovered group → still narrated', () => {
     seedRecoveredCore();
     const quote = getCoachTodayQuote(new Set(['core']));
