@@ -5,6 +5,7 @@ import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { gotoPath } from '../../../../lib/navigation';
 import {
   dedupQueueAfterSwap,
+  manualSwapRows,
   resolveSwapPickList,
   type SwapPickRow,
 } from '../../../../lib/substitution';
@@ -244,7 +245,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       // a refusal. handlePickRow reads this to gate incrementRefusal.
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
-      setPickSheet({ open: true, rows, muscleGroup, originalName, reason });
+      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], currentExercise.sets);
+      setPickSheet({ open: true, rows: [...rows, ...own], muscleGroup, originalName, reason });
     },
     [bumpActivity, currentExercise.engineName, currentExercise.sets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );

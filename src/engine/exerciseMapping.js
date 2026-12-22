@@ -42,6 +42,7 @@ export const SIMILAR_EXERCISES = {
   'DB Lateral Raise': ['Cable Lateral Raise', 'Machine Lateral Raise'],
   'Cable Lateral Raise': ['DB Lateral Raise', 'Machine Lateral Raise'],
   'Machine Lateral Raise': ['DB Lateral Raise', 'Cable Lateral Raise'],
+  'Egyptian Lateral Raise': ['Cable Lateral Raise', 'DB Lateral Raise', 'Machine Lateral Raise'],
   'Cable Rear Delt Fly': ['DB Rear Delt Fly', 'Reverse Pec Deck', 'Face Pull'],
   'DB Rear Delt Fly': ['Cable Rear Delt Fly', 'Reverse Pec Deck', 'Face Pull'],
   'Face Pull': ['Cable Rear Delt Fly', 'DB Rear Delt Fly'],
@@ -220,7 +221,7 @@ const UNILATERAL_SHARE = 0.55;
 // hands. On these each hand has its own handle and its own stack, so the pin and the
 // dumbbell are the same unit: the same-equipment default applies, both ways.
 const ONE_ARM_CABLE = new Set([
-  'Cable Lateral Raise', 'Lateral Raises (cable)', 'Behind-the-Back Cable Lateral',
+  'Cable Lateral Raise', 'Lateral Raises (cable)', 'Behind-the-Back Cable Lateral', 'Egyptian Lateral Raise',
   'Cable Rear Delt Fly', 'Rear Delt Cable', 'Standing Cable Rear Delt', 'Single-Arm Rear Delt',
   'Reverse Cable Crossover', 'Single-Arm Face Pull', 'Single-Arm Cable Fly',
   'Bayesian Curl', 'Cable Curl Single-Arm', 'Cable Curl Cross-Body Single', 'Cable Concentration Curl',

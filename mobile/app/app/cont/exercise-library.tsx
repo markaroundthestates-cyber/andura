@@ -37,7 +37,7 @@ const GROUP_ORDER: readonly string[] = [
 function buildGroups(): Array<{ key: string; items: LibEntry[] }> {
   const byGroup = new Map<string, LibEntry[]>();
   for (const [engineName, meta] of Object.entries(LIBRARY)) {
-    if (meta.status !== 'CORE_AUTO') continue;
+    if (meta.status !== 'CORE_AUTO' && meta.status !== 'MANUAL') continue;
     const primary = meta.muscle_target_primary;
     const list = byGroup.get(primary) ?? [];
     list.push({ engineName, primary });

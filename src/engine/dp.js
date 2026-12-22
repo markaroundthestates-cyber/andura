@@ -64,7 +64,7 @@ export const DP = {
     'Lat Pulldown':[8,12],'Cable Row':[8,12],'Chest-Supported Row':[10,12],
     'Romanian Deadlift':[8,12],'Leg Press':[8,12],
     // Umeri izolatie — lateral / rear delt (founder spec 2026-06-10: [12,20])
-    'DB Lateral Raise':[12,20],'Cable Lateral Raise':[12,20],
+    'DB Lateral Raise':[12,20],'Cable Lateral Raise':[12,20],'Egyptian Lateral Raise':[12,20],
     'Machine Lateral Raise':[12,20],'Leaning Lateral Raise':[12,20],
     'DB Rear Delt Fly':[12,20],'Cable Rear Delt Fly':[12,20],'Reverse Pec Deck':[12,20],
     'Face Pull':[12,15],
@@ -142,7 +142,7 @@ export const DP = {
   MAX_KG: {
     // Izolatie umeri — cap real ~16-18kg/gantera pentru lateral raises
     'DB Lateral Raise': 18,
-    'Cable Lateral Raise': 25, // cablu = greutate mai mare posibil
+    'Cable Lateral Raise': 25, 'Egyptian Lateral Raise': 25, // cablu = greutate mai mare posibil
     'Machine Lateral Raise': 30, 'Leaning Lateral Raise': 18,
     'DB Rear Delt Fly': 16, 'Cable Rear Delt Fly': 25, 'Reverse Pec Deck': 45,
     'Face Pull': 55, // cablu, poate creste mai mult
@@ -187,7 +187,7 @@ export const DP = {
   WEIGHT_CAP_STRATEGY: {
     // isolation: after cap → add reps first, then volume, NOT weight.
     // Keyed on real emitted CORE_AUTO names (legacy keys were dead — audit F-1).
-    'DB Lateral Raise': 'reps', 'Cable Lateral Raise': 'reps',
+    'DB Lateral Raise': 'reps', 'Cable Lateral Raise': 'reps', 'Egyptian Lateral Raise': 'reps',
     'Machine Lateral Raise': 'reps', 'Leaning Lateral Raise': 'reps',
     'DB Rear Delt Fly': 'reps', 'Cable Rear Delt Fly': 'reps',
     'Reverse Pec Deck': 'reps', 'Face Pull': 'reps',

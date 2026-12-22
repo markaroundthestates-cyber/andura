@@ -28,7 +28,7 @@ import {
   findRefusalPool,
   getFallbackCascade,
 } from '../../engine/alternativeFinder.js';
-import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey, needsNoStation } from '../../engine/sessionBuilder.js';
 import { useWorkoutStore } from '../stores/workoutStore';
 import {
@@ -354,6 +354,31 @@ export function resolveSwapPickList(
   }));
 
   return { rows, originalName, muscleGroup: muscleGroupLabel(muscleGroup) };
+}
+
+/**
+ * The rows only the user can choose: library exercises the coach never proposes (status
+ * MANUAL) with the same movement as `engineName`. Kept out of resolveSwapPickList because
+ * the automatic replacements read that list too.
+ */
+export function manualSwapRows(
+  engineName: string,
+  exIdx: number,
+  excludeNames: readonly string[] = [],
+  prescribedSets?: number,
+): SwapPickRow[] {
+  if (useWorkoutStore.getState().sessionBodyweightOnly) return [];
+  const key = movementKeyOf(engineName);
+  return Object.entries(EXERCISE_METADATA)
+    .filter(([name, m]) => m.status === 'MANUAL' && name !== engineName && !excludeNames.includes(name)
+      && movementKeyOf(name) === key && canDoExercise(name))
+    .map(([name]) => ({
+      exercise: buildSwappedExercise(name, exIdx, 'Schimbat la cerere', prescribedSets),
+      engineName: name,
+      displayName: toExerciseDisplay(name).name,
+      prePick: false,
+      isBodyweight: false,
+    }));
 }
 
 /**

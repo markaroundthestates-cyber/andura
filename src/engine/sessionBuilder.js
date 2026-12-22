@@ -1021,6 +1021,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
   for (const [name, meta] of libraryEntriesOf(group)) {
     if (meta.tier > maxTier) continue;
+    if (meta.status === 'MANUAL') continue; // the user's own pick, never the coach's (history included)
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
     if (!equipmentOk(meta, available, name)) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered

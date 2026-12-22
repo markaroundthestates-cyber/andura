@@ -24,6 +24,7 @@ describe('dumbbell and one-arm cable carry the same unit', () => {
   it.each([
     ['Cable Lateral Raise', 'DB Lateral Raise', 8, 18, 9],
     ['Behind-the-Back Cable Lateral', 'DB Lateral Raise', 8, 18, 9],
+    ['Egyptian Lateral Raise', 'DB Lateral Raise', 8, 18, 9],
     ['Cable Rear Delt Fly', 'DB Rear Delt Fly', 8, 18, 9],
     ['Standing Cable Rear Delt', 'DB Rear Delt Fly', 8, 18, 9],
     ['Reverse Cable Crossover', 'DB Rear Delt Fly', 8, 18, 9],

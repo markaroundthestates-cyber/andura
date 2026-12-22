@@ -32,7 +32,7 @@ export const SUBSTITUTION_CHAINS = Object.freeze({
   ],
   shoulders: [
     ['OHP', 'Seated DB Press', 'Machine Shoulder Press', 'Smith OHP', 'Landmine Shoulder Press', 'Pike Push-up'],
-    ['DB Lateral Raise', 'Cable Lateral Raise', 'Machine Lateral Raise', 'Leaning Lateral Raise'],
+    ['DB Lateral Raise', 'Cable Lateral Raise', 'Machine Lateral Raise', 'Leaning Lateral Raise', 'Egyptian Lateral Raise'],
     ['Reverse Pec Deck', 'Cable Rear Delt Fly', 'DB Rear Delt Fly', 'Face Pull', 'Band Pull-Apart'],
   ],
   biceps: [
