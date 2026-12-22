@@ -22,15 +22,15 @@ describe('weekSummary', () => {
     ...log('New lift', [['2026-12-17', 30, 10]]),
   ];
 
-  it('names a best of 4 weeks, a lift under its usual, and counts the rest', () => {
+  it('names a best of 4 weeks and counts the lifts that held; one under its usual is neither', () => {
     expect(weekSummary(rows, SUNDAY)).toEqual({
       from: '2026-12-14', to: SUNDAY, sessions: 2,
-      best: [{ ex: 'Row', kg: 50, reps: 10 }], under: [{ ex: 'Curl', kg: 17.5, reps: 10 }], held: 1,
+      best: [{ ex: 'Row', kg: 50, reps: 10 }], held: 1,
     });
   });
 
   it('a quiet week says nothing happened, a week off says nothing at all', () => {
-    expect(weekSummary(rows.filter((r) => r.ex === 'Press'), SUNDAY)).toMatchObject({ best: [], under: [], held: 1 });
+    expect(weekSummary(rows.filter((r) => r.ex === 'Press'), SUNDAY)).toMatchObject({ best: [], held: 1 });
     expect(weekSummary(rows, '2026-12-27')).toBeNull();
   });
 

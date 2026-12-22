@@ -19,12 +19,7 @@ export function WeekSummaryCard(): JSX.Element | null {
   useEffect(() => { setView(readWeekSummary()); }, [sessionsHistory]);
   if (!view) return null;
 
-  const quiet = view.best.length === 0 && view.under.length === 0;
   const Chevron = open ? ChevronUp : ChevronDown;
-  const lines = [
-    ...view.best.map((l) => ({ ...l, key: 'best' })),
-    ...view.under.map((l) => ({ ...l, key: view.cut ? 'underCut' : 'under' })),
-  ];
   return (
     <section data-testid="week-summary" className="pulse-card pulse-card-tight p-4 mb-4">
       <button
@@ -38,18 +33,16 @@ export function WeekSummaryCard(): JSX.Element | null {
         <span className="flex-1 min-w-0">
           <span className="block text-base font-semibold text-ink">{t('bodyComp.weekSummary.title')}</span>
           <span className="block text-sm text-ink2" data-testid="week-summary-line">
-            {quiet
-              ? t('bodyComp.weekSummary.quiet', { sessions: view.sessions })
-              : t('bodyComp.weekSummary.summary', { sessions: view.sessions, best: view.bestCount, held: view.held, under: view.underCount })}
+            {t(view.bestCount === 0 ? 'bodyComp.weekSummary.quiet' : 'bodyComp.weekSummary.summary', { sessions: view.sessions, best: view.bestCount, held: view.held })}
           </span>
         </span>
         <Chevron className="w-5 h-5 text-ink2 flex-shrink-0" aria-hidden="true" />
       </button>
       {open && (
         <div className="mt-3 space-y-2" data-testid="week-summary-detail">
-          {lines.map((l) => (
-            <p key={`${l.key}-${l.ex}`} className="text-sm text-ink" data-testid={`week-summary-${l.key}`}>
-              {t(`bodyComp.weekSummary.${l.key}`, { lift: l.name, kg: kg(l.kg), reps: l.reps })}
+          {view.best.map((l) => (
+            <p key={l.ex} className="text-sm text-ink" data-testid="week-summary-best">
+              {t('bodyComp.weekSummary.best', { lift: l.name, kg: kg(l.kg), reps: l.reps })}
             </p>
           ))}
           {view.held > 0 && (

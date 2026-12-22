@@ -1,6 +1,7 @@
 // ══ WEEK SUMMARY — what the finished week did (Intelligence stage B) ════════════
-// PURE. Past tense only: a lift that beat every session of the 4 weeks before it, a lift
-// clearly under its usual, and how many held. It forecasts nothing, because the 8-week
+// PURE. Past tense only: a lift that beat every session of the 4 weeks before it, and how
+// many held. A lift clearly under its usual is not listed nor counted as held (founder
+// 2026-12-22). It forecasts nothing, because the 8-week
 // verdicts do not predict the next 4 weeks (engine/trendTrack.ts).
 
 import { DOWN_PCT, sessionPoint } from './progressTrend';
@@ -19,9 +20,7 @@ export interface WeekSummary {
   sessions: number;
   /** Best session of the last 4 weeks, biggest gain first. */
   best: WeekLift[];
-  /** At least 3% under the usual of the last 4 weeks, biggest drop first. */
-  under: WeekLift[];
-  /** Compared lifts that did neither. */
+  /** Compared lifts at their usual level (less than 3% under it). */
   held: number;
 }
 
@@ -63,7 +62,6 @@ export function weekSummary(rows: readonly TrendSetRow[], todayIso: string): Wee
   if (trained.size === 0) return null;
 
   const best: Array<WeekLift & { by: number }> = [];
-  const under: Array<WeekLift & { by: number }> = [];
   let held = 0;
   for (const [ex, sessions] of byLift) {
     const pts = [...sessions.values()].map(sessionPoint).filter((p): p is SessionPoint => p !== null);
@@ -73,14 +71,12 @@ export function weekSummary(rows: readonly TrendSetRow[], todayIso: string): Wee
     const top = week.reduce((a, b) => (b.e1rm > a.e1rm ? b : a));
     const vsBest = (top.e1rm / Math.max(...before) - 1) * 100;
     const vsUsual = (top.e1rm / median(before) - 1) * 100;
-    const lift = { ex, kg: top.kg, reps: top.reps };
-    if (vsBest > 0.05) best.push({ ...lift, by: vsBest });
-    else if (vsUsual <= DOWN_PCT) under.push({ ...lift, by: -vsUsual });
-    else held++;
+    if (vsBest > 0.05) best.push({ ex, kg: top.kg, reps: top.reps, by: vsBest });
+    else if (vsUsual > DOWN_PCT) held++;
   }
   const list = (xs: Array<WeekLift & { by: number }>): WeekLift[] =>
     xs.sort((a, b) => b.by - a.by || a.ex.localeCompare(b.ex)).map(({ by: _by, ...l }) => l);
-  return { from, to, sessions: trained.size, best: list(best), under: list(under), held };
+  return { from, to, sessions: trained.size, best: list(best), held };
 }
 
 /** The lifts worth naming on a short card. */

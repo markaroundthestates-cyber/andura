@@ -20,6 +20,7 @@ import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
 import { ProjectionStrip } from '../../../components/Progres/ProjectionStrip';
 import { GoalForecastBlock } from '../../../components/Progres/GoalForecastBlock';
 import { LiftTrendCard } from '../../../components/Progres/LiftTrendCard';
+import { WeekSummaryCard } from '../../../components/Progres/WeekSummaryCard';
 import { BodyFatStrip } from '../../../components/Progres/BodyFatStrip';
 import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecoveryGrid';
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
@@ -173,6 +174,9 @@ export default function Progres(): React.JSX.Element {
           ))}
         </View>
       )}
+
+      {/* The finished week, folded (PWA: under the header; Signature: the Strength tab). */}
+      {(!signed || active === 'strength') && <WeekSummaryCard />}
 
       {/* ── ZONE 1: RECUPERARE — anatomical muscle recovery body map (PWA top). */}
       {showRecoveryZone && (!signed || active === 'recovery') && (

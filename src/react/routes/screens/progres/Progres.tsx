@@ -164,7 +164,7 @@ export function Progres(): JSX.Element {
       <h1 className="font-display text-3xl font-bold text-ink mb-0.5">{t('tabs.progres.title')}</h1>
       <p className="font-serif italic text-sm text-ink2 mb-2">{t('tabs.progres.subtitle')}</p>
 
-      {/* The finished week, folded (progres_week_summary_v1, OFF → nothing). */}
+      {/* The finished week, folded (progres_week_summary_v1; nothing to compare → no card). */}
       <WeekSummaryCard />
 
       {/* ── ZONE 2: RECUPERARE — anatomical muscle recovery body map. ────────

@@ -4,7 +4,7 @@ import { WeekSummaryCard } from '../../../components/Progres/WeekSummaryCard';
 import { DB } from '../../../../db.js';
 import { DEV_FLAGS_KEY } from '../../../../util/featureFlags.js';
 
-const on = () => localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ progres_week_summary_v1: true }));
+const off = () => localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ progres_week_summary_v1: false }));
 const set = (ex: string, date: string, w: number, reps: number, i: number) => ({ ex, w, reps, date, session: Date.parse(date), ts: Date.parse(date) + i });
 
 describe('WeekSummaryCard', () => {
@@ -18,23 +18,36 @@ describe('WeekSummaryCard', () => {
   });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('renders nothing while the flag is off (default)', () => {
+  it('renders nothing when the flag is off', () => {
+    off();
     const { container } = render(<WeekSummaryCard />);
     expect(container.innerHTML).toBe('');
   });
 
   it('one folded line, the lifts on tap', () => {
-    on();
     render(<WeekSummaryCard />);
     expect(screen.getByTestId('week-summary-line').textContent).toMatch(/1/);
     expect(screen.queryByTestId('week-summary-detail')).toBeNull();
     fireEvent.click(screen.getByTestId('week-summary-toggle'));
     expect(screen.getByTestId('week-summary-best').textContent).toMatch(/50 kg × 10/);
-    expect(screen.queryByTestId('week-summary-under')).toBeNull();
+  });
+
+  it('a lift under its usual is not mentioned', () => {
+    DB.set('logs', [...(DB.get('logs') as unknown[]), ...(['2026-12-01', '2026-12-08'] as const).flatMap((d) => [set('Chest Press', d, 60, 10, 5), set('Chest Press', d, 60, 10, 6)]),
+      set('Chest Press', '2026-12-15', 50, 10, 5), set('Chest Press', '2026-12-15', 50, 10, 6)]);
+    const { container } = render(<WeekSummaryCard />);
+    fireEvent.click(screen.getByTestId('week-summary-toggle'));
+    expect(screen.getAllByTestId('week-summary-best')).toHaveLength(1);
+    expect(container.textContent).not.toMatch(/Chest Press/);
+  });
+
+  it('a first week, with nothing before it to compare: no card', () => {
+    DB.set('logs', [set('Lat Pulldown', '2026-12-15', 50, 10, 1), set('Lat Pulldown', '2026-12-15', 50, 10, 2)]);
+    const { container } = render(<WeekSummaryCard />);
+    expect(container.innerHTML).toBe('');
   });
 
   it('a week without training shows nothing', () => {
-    on();
     DB.set('logs', []);
     const { container } = render(<WeekSummaryCard />);
     expect(container.innerHTML).toBe('');

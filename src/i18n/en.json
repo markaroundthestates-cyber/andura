@@ -1114,11 +1114,9 @@
     },
     "weekSummary": {
       "title": "The week you finished",
-      "summary": "Workouts: {sessions} · 4-week bests: {best} · same: {held} · under usual: {under}",
-      "quiet": "Workouts: {sessions} · nothing out of the ordinary",
+      "summary": "Workouts: {sessions} · 4-week bests: {best} · same: {held}",
+      "quiet": "Workouts: {sessions} · same: {held}",
       "best": "{lift}: {kg} kg × {reps}, your best in 4 weeks",
-      "under": "{lift}: {kg} kg × {reps}, under your usual",
-      "underCut": "{lift}: {kg} kg × {reps}, under your usual; it happens on a cut",
       "held": "Lifts at your usual level: {held}",
       "heldCut": "Lifts at your usual level: {held}. On a cut that is a win",
       "note": "Compares the week with the 4 before it. It does not say what comes next."
