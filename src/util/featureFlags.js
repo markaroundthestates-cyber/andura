@@ -1145,6 +1145,13 @@ export const FLAGS = Object.freeze({
   //   hid them, for 42 days. A report cleared since is dropped by every pain reader
   //   (injuredDayCap.js openPainEntries). Pinned OFF in fp + sims.
   dp_pain_cleared_lifts_v1: { rollout: 1, default: true },
+  // dp_pain_clear_full_v1 (founder 2026-12-22) — what still outlived "Nu ma mai doare": the
+  //   lift's older report in ANOTHER region (the pin keeps only the last one), its skip count
+  //   (dp-exercise-pain, a demotion for weeks), and a pin / count brought back by another
+  //   phone's old copy. The clearing now names the exercise and closes all of them; it no
+  //   longer closes another exercise's pain in the same region or an onboarding injury.
+  //   injuredDayCap.js. Pinned OFF in fp + sims.
+  dp_pain_clear_full_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep
@@ -2916,6 +2923,12 @@ export const FLAGS = Object.freeze({
   // frozen full-path hashes stay byte-for-byte. Proven on the muscleRecovery aerobic-cap
   // regression test.
   dp_aerobic_load_cap_v1: { rollout: 1, default: true },
+  // dp_aerobic_next_day_v1 (founder 2026-12-22) — the fade after an evening class ended in the
+  //   middle of the next day, so the same day's plan had lighter legs in the morning and full
+  //   legs later. A class from 16:00 on (or yesterday's, logged without its hour) now eases its
+  //   groups until the end of the next local day; an earlier class fades as before. Still at
+  //   most 'partial'. No class → same plan. muscleRecovery.js. Pinned OFF in fp + sims.
+  dp_aerobic_next_day_v1: { rollout: 1, default: true },
 
   // REFUSAL → PERMANENT-EXCLUDE prompt (founder Pendulum-Squat 2026-06-28). The
   // 3-refusal "permanent?" confirm (REFUSAL_COUNTER_THRESHOLD = 3, the long-defined

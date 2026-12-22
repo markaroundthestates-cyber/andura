@@ -26,7 +26,7 @@ import { getTransferSources } from '../exerciseMapping.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
 import { canonicalizeNameKeyedMap } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { recordPainCleared } from '../injuredDayCap.js';
+import { recordPainCleared, clearedLifts } from '../injuredDayCap.js';
 
 export const PAIN_MEMORY_KEY = 'dp-pain-memory';
 
@@ -35,7 +35,11 @@ export const PAIN_MEMORY_KEY = 'dp-pain-memory';
 /** @returns {Record<string, PainPin>} */
 function _getAll() {
   const raw = /** @type {any} */ (DB.get(PAIN_MEMORY_KEY));
-  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const all = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  // dp_pain_clear_full_v1 — a pin older than its lift's clearing is another phone's old copy.
+  const cleared = Object.keys(all).length ? clearedLifts() : null;
+  if (!cleared) return all;
+  return Object.fromEntries(Object.entries(all).filter(([ex, pin]) => !cleared(ex, pin?.pinnedTs)));
 }
 
 /**
@@ -114,7 +118,7 @@ export function clearPainPin(engineName) {
   if (!(engineName in all)) return { ok: true };
   // dp_injured_cap_severe_only_v1 — the pain is gone: its report stops capping the week
   // (and, with dp_pain_cleared_lifts_v1, stops excluding movements: openPainEntries).
-  if (isEnabled('dp_injured_cap_severe_only_v1')) recordPainCleared(all[engineName]?.region);
+  if (isEnabled('dp_injured_cap_severe_only_v1')) recordPainCleared(all[engineName]?.region, Date.now(), engineName);
   delete all[engineName];
   const res = DB.set(PAIN_MEMORY_KEY, all);
   return res && res.ok === false ? res : { ok: true };

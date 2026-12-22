@@ -105,6 +105,8 @@ export interface PainCdlEntry {
   region: BodyRegion;
   intensity: PainIntensity;
   ts: number;
+  /** The exercise it was told on: clearing that exercise closes this report. */
+  ex?: string;
 }
 
 /**
@@ -112,9 +114,9 @@ export interface PainCdlEntry {
  * at the I/O boundary (storage quota / SSR jsdom) preserving the zero-throw
  * render contract — mirrors workoutStore persistSessionLogs (commit 31f56293).
  */
-export function persistPainCdl(region: BodyRegion, intensity: PainIntensity): void {
+export function persistPainCdl(region: BodyRegion, intensity: PainIntensity, ex?: string | null): void {
   try {
-    const entry: PainCdlEntry = { type: 'pain', region, intensity, ts: Date.now() };
+    const entry: PainCdlEntry = { type: 'pain', region, intensity, ts: Date.now(), ...(ex ? { ex } : {}) };
     const existing = DB.get<PainCdlEntry[]>(PAIN_CDL_KEY) ?? [];
     DB.set(PAIN_CDL_KEY, [entry, ...existing].slice(0, PAIN_CDL_MAX));
   } catch {
@@ -161,7 +163,7 @@ export function PainButton(): JSX.Element {
     if (!region) return;
     // §43-H2: persist pain to append-only CDL so Recovery Engine adapts future
     // sessions (not just this one via location.state).
-    persistPainCdl(region, intensity);
+    persistPainCdl(region, intensity, activeExercise);
     // #64 PERSISTENT pain memory (dp_pain_memory_v1, default OFF → no-op): pin the
     // ACTIVE exercise as painful so it is PROACTIVELY substituted next session until
     // the user clears the pin. Quota-guarded inside pinPain (never throws). Only when

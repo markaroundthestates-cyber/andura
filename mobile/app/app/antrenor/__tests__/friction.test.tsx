@@ -125,6 +125,7 @@ describe('PainButton (W3c)', () => {
     fireEvent.press(screen.getByTestId('pain-region-umar-drept'));
     fireEvent.press(screen.getByTestId('pain-continue'));
     expect(isPinnedPainful('Barbell Bench Press')).toBe(true);
+    expect((DB.get('pain-cdl') as { ex?: string }[])[0]).toMatchObject({ type: 'pain', ex: 'Barbell Bench Press' });
     first.unmount();
 
     render(<PainButton />);
@@ -134,6 +135,7 @@ describe('PainButton (W3c)', () => {
 
   it('lists every exercise with pain recorded, each cleared on its own, then the empty state', () => {
     const cdl = DB.get('pain-cdl');
+    DB.set('pain-cdl', []); // the clearing above would close these older pins
     pinPain('Barbell Bench Press', { region: 'umar-drept', intensity: 2, nowMs: 1 });
     pinPain('Leg Press', { region: 'genunchi-stang', intensity: 1, nowMs: 2 });
     // Opened with no active exercise: both were replaced in the plan.

@@ -83,13 +83,15 @@ export interface PainCdlEntry {
   region: BodyRegion;
   intensity: PainIntensity;
   ts: number;
+  /** The exercise it was told on: clearing that exercise closes this report. */
+  ex?: string;
 }
 
 /** Append a pain report to the append-only CDL store (newest-first). Soft-fails
  *  at the I/O boundary preserving the zero-throw render contract. */
-export function persistPainCdl(region: BodyRegion, intensity: PainIntensity): void {
+export function persistPainCdl(region: BodyRegion, intensity: PainIntensity, ex?: string | null): void {
   try {
-    const entry: PainCdlEntry = { type: 'pain', region, intensity, ts: Date.now() };
+    const entry: PainCdlEntry = { type: 'pain', region, intensity, ts: Date.now(), ...(ex ? { ex } : {}) };
     const existing = DB.get<PainCdlEntry[]>(PAIN_CDL_KEY) ?? [];
     DB.set(PAIN_CDL_KEY, [entry, ...existing].slice(0, PAIN_CDL_MAX));
   } catch {
@@ -125,7 +127,7 @@ export default function PainButton(): React.JSX.Element {
     if (!region) return;
     // §43-H2: persist pain to append-only CDL so the Recovery Engine adapts
     // future sessions (not just this one via the in-session context).
-    persistPainCdl(region, intensity);
+    persistPainCdl(region, intensity, activeExercise);
     // #64 durable pain memory (web parity): pin the active exercise as painful so
     // it is proactively substituted next session until the user clears the pin.
     if (isEnabled('dp_pain_memory_v1') && activeExercise !== null) {

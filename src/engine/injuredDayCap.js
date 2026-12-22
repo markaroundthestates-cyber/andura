@@ -15,6 +15,7 @@
 import { DB } from '../db.js';
 import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
 import { isEnabled } from '../util/featureFlags.js';
+import { resolveExerciseName } from './exerciseLibrary.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
 const PAIN_CDL_MAX = 90; // PainButton's rolling cap
@@ -29,6 +30,36 @@ function entries() {
   return Array.isArray(raw) ? raw : [];
 }
 
+/** Same lift, whatever historical name each side was written under. @param {string} a @param {string} b */
+const _sameLift = (a, b) => a === b || (resolveExerciseName(a) ?? a) === (resolveExerciseName(b) ?? b);
+
+/**
+ * Was this report cleared? A clearing closes the earlier reports of its region.
+ * dp_pain_clear_full_v1: a report told on an exercise (`ex`) is closed by the clearing of
+ * THAT exercise, in any region, and by no other exercise's; an injury declared at
+ * onboarding is not closed by an exercise that stopped hurting.
+ * @param {any} e pain report @param {any[]} cleared the log's pain-cleared entries
+ */
+function _isCleared(e, cleared) {
+  const full = isEnabled('dp_pain_clear_full_v1');
+  if (full && e.source === 'onboarding') return false;
+  return cleared.some((c) => Number(c.ts) >= Number(e.ts)
+    && (full && c.ex && e.ex ? _sameLift(c.ex, e.ex) : c.region === e.region));
+}
+
+/**
+ * dp_pain_clear_full_v1 — the lifts he said no longer hurt, as (lift, ts) → "cleared at or
+ * after ts". The pain log is a union across phones, so a clearing always arrives: a pin or a
+ * skip count older than it is dead even when another phone's old copy brings it back.
+ * @returns {((ex: string, ts: unknown) => boolean)|null} null when nothing was cleared
+ */
+export function clearedLifts() {
+  if (!isEnabled('dp_pain_clear_full_v1')) return null;
+  const cleared = entries().filter((e) => e && e.type === PAIN_CLEARED_TYPE && typeof e.ex === 'string');
+  if (!cleared.length) return null;
+  return (ex, ts) => cleared.some((c) => Number(c.ts) >= (Number(ts) || 0) && _sameLift(c.ex, ex));
+}
+
 /**
  * dp_pain_cleared_lifts_v1 — the pain log without the reports he cleared since ("Nu ma mai
  * doare" on the same region). A report made after the clearing counts again. Flag off →
@@ -41,31 +72,32 @@ export function openPainEntries(list) {
   if (!Array.isArray(list) || !isEnabled('dp_pain_cleared_lifts_v1')) return list;
   const cleared = list.filter((e) => e && e.type === PAIN_CLEARED_TYPE);
   if (!cleared.length) return list;
-  return /** @type {any} */ (list.filter((e) => !e || e.type !== 'pain'
-    || !cleared.some((c) => c.region === e.region && Number(c.ts) >= Number(e.ts))));
+  return /** @type {any} */ (list.filter((e) => !e || e.type !== 'pain' || !_isCleared(e, cleared)));
 }
 
 /**
  * Record that the pain in `region` is gone (newest-first, same cap as PainButton).
- * @param {string|undefined} region @param {number} [nowMs]
+ * @param {string|undefined} region @param {number} [nowMs] @param {string} [ex] the exercise it was cleared on
  */
-export function recordPainCleared(region, nowMs = Date.now()) {
-  if (typeof region !== 'string' || !region) return;
+export function recordPainCleared(region, nowMs = Date.now(), ex = undefined) {
+  const lift = ex && isEnabled('dp_pain_clear_full_v1') ? { ex } : null;
+  if ((typeof region !== 'string' || !region) && !lift) return;
   try {
-    DB.set(PAIN_CDL_KEY, [{ type: PAIN_CLEARED_TYPE, region, ts: nowMs }, ...entries()].slice(0, PAIN_CDL_MAX));
+    DB.set(PAIN_CDL_KEY, [{ type: PAIN_CLEARED_TYPE, ...(region ? { region } : {}), ts: nowMs, ...lift }, ...entries()].slice(0, PAIN_CDL_MAX));
   } catch { /* soft-fail like persistPainCdl */ }
 }
 
 /**
  * Record a pain report — the same entry PainButton's persistPainCdl writes. The onboarding
  * injury step (§D189 #1) uses it so a declared injury reaches every pain-cdl reader
- * (exclusions, recovery, injury gates) from the first session.
- * @param {string|undefined} region @param {1|2|3} intensity @param {number} [nowMs]
+ * (exclusions, recovery, injury gates) from the first session; its `source` keeps it out of
+ * an exercise's "Nu ma mai doare" (dp_pain_clear_full_v1).
+ * @param {string|undefined} region @param {1|2|3} intensity @param {number} [nowMs] @param {'onboarding'} [source]
  */
-export function recordPainReport(region, intensity, nowMs = Date.now()) {
+export function recordPainReport(region, intensity, nowMs = Date.now(), source = undefined) {
   if (typeof region !== 'string' || !region) return;
   try {
-    DB.set(PAIN_CDL_KEY, [{ type: 'pain', region, intensity, ts: nowMs }, ...entries()].slice(0, PAIN_CDL_MAX));
+    DB.set(PAIN_CDL_KEY, [{ type: 'pain', region, intensity, ts: nowMs, ...(source ? { source } : {}) }, ...entries()].slice(0, PAIN_CDL_MAX));
   } catch { /* soft-fail like persistPainCdl */ }
 }
 
@@ -77,20 +109,14 @@ export function recordPainReport(region, intensity, nowMs = Date.now()) {
  */
 export function injuredCapApplies(now) {
   const list = entries();
-  /** @type {Map<string, number>} */
-  const clearedAt = new Map();
-  for (const e of list) {
-    if (e && e.type === PAIN_CLEARED_TYPE && typeof e.region === 'string') {
-      clearedAt.set(e.region, Math.max(clearedAt.get(e.region) ?? 0, Number(e.ts) || 0));
-    }
-  }
+  const cleared = list.filter((e) => e && e.type === PAIN_CLEARED_TYPE);
   return list.some((e) => {
     if (!e || e.type !== 'pain' || typeof e.region !== 'string' || Number(e.intensity) < SEVERE) return false;
     const ts = Number(e.ts);
     if (!Number.isFinite(ts)) return false;
     const daysAgo = Math.floor((now - ts) / MS_DAY);
     if (daysAgo < 0 || daysAgo > LOOKBACK_DAYS) return false;
-    if ((clearedAt.get(e.region) ?? -1) >= ts) return false;
+    if (_isCleared(e, cleared)) return false;
     return (PAIN_REGION_GROUP_MAP[e.region] ?? []).length > 0;
   });
 }

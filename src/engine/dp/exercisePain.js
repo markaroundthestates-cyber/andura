@@ -18,7 +18,7 @@
 import { DB } from '../../db.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
-import { openPainEntries } from '../injuredDayCap.js';
+import { openPainEntries, clearedLifts } from '../injuredDayCap.js';
 
 export const EXERCISE_PAIN_KEY = 'dp-exercise-pain';
 const PAIN_CDL_KEY = 'pain-cdl';
@@ -38,7 +38,12 @@ const MS_DAY = 86400000;
 /** @returns {Record<string, {skips:number, lastSkipTs:number}>} */
 function _getAll() {
   const raw = /** @type {any} */ (DB.get(EXERCISE_PAIN_KEY));
-  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const all = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  // dp_pain_clear_full_v1 — skips from before "Nu ma mai doare" no longer demote the lift. Read
+  // as 0 (not deleted): the counter merges across phones, a deleted one would come back.
+  const cleared = Object.keys(all).length ? clearedLifts() : null;
+  if (!cleared) return all;
+  return Object.fromEntries(Object.entries(all).map(([ex, rec]) => [ex, cleared(ex, rec?.lastSkipTs) ? { ...rec, skips: 0 } : rec]));
 }
 
 /**
