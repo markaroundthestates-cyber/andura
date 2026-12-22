@@ -156,8 +156,8 @@ export function Calendar7Day(): React.JSX.Element {
             const isToday = idx === todayIdx;
             if (signature) {
               const date = dates[idx];
-              // Gym look: only today is filled, the other planned days carry the accent outline.
-              const filled = trainingDay && (sig.shape !== 'gym' || isToday);
+              // Gym look: only one day is filled, the open one, else today; the other planned days carry the accent outline.
+              const filled = sig.shape === 'gym' && previewDay !== null ? idx === previewDay : trainingDay && (sig.shape !== 'gym' || isToday);
               return (
                 <PressScale
                   key={idx}
@@ -262,7 +262,6 @@ export function Calendar7Day(): React.JSX.Element {
         open={previewDay !== null}
         dayIdx={previewDay}
         dayKind={previewDay !== null ? days[previewDay] ?? 'rest' : 'rest'}
-        dayLabel={previewDay !== null ? dayLabel(previewDay) : ''}
         onClose={() => setPreviewDay(null)}
       />
     </>

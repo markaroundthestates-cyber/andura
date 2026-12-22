@@ -63,7 +63,7 @@ it('calendar: the message sits above the open sheet and its Anuleaza recomputes 
     exercises: [{ id: 'a', name: 'Impins', engineName: 'Flat DB Press', sets: 3, targetReps: 10, targetKg: 20, restSec: 90 }],
   });
   const today = (new Date().getDay() + 6) % 7;
-  render(<><ScheduleDayPreviewSheet open dayIdx={today} dayKind="training" dayLabel="Luni" onClose={() => {}} /><OverlayHost /><ToastViewport /></>);
+  render(<><ScheduleDayPreviewSheet open dayIdx={today} dayKind="training" onClose={() => {}} /><OverlayHost /><ToastViewport /></>);
   fireEvent.press(await screen.findByTestId('schedule-day-preview-exercise-toggle-0'));
   fireEvent.press(await screen.findByTestId('schedule-day-preview-cantdo-0'));
   expect(getExclusionInfo()['Flat DB Press']!.src).toBe('calendar');

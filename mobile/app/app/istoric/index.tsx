@@ -112,7 +112,7 @@ export default function Istoric() {
         } : undefined} />
       </Animated.View>
 
-      {(!skinned || signature.shape === 'gym') && (<>
+      {!skinned && (<>
       <Animated.View entering={FadeInUp.duration(460).delay(380)}>
         <RatingsStrip90Day />
       </Animated.View>
