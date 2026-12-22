@@ -1482,16 +1482,19 @@ export function getGoalPivotProposal(now: number = Date.now()): GoalPivotProposa
       }
     }
 
+    const mainOnly = isEnabled('dp_pivot_main_lifts_v1');
+    const isMain = (engineName: string): boolean => getExerciseMetadata(engineName)?.tier === 1;
     const lifts = Array.from(muByLift.entries()).map(([name, mu]) => ({
       ex: engineKeyByLift.get(name) || name,
       mu,
       ceiling: ceilingE1RM(engineKeyByLift.get(name) || name, bwKg, sex, trainingAge),
-    }));
+    })).filter((l) => !mainOnly || isMain(l.ex));
     if (lifts.length === 0) return null;
 
     // Sustained global stagnation gate — the SAME detector the per-exercise
     // stagnation banner uses (engine logs flattened EN-canonical).
-    const logs = flattenSessionsToEngineLogs(sessions);
+    const logs = flattenSessionsToEngineLogs(sessions)
+      .filter((l) => !mainOnly || (l.ts >= cutoff && l.ts <= now && isMain(l.ex)));
     const { maxStagnationWeeks } = detectGlobalStagnation(logs);
 
     // Anti-spam bookkeeping — the persisted goal-shift anchor + cooldowns. The
@@ -1521,7 +1524,10 @@ export function getGoalPivotProposal(now: number = Date.now()): GoalPivotProposa
     // a UI-only action (no goal change) handled by the consumer. Filter out the
     // user's current onboarding goal so we never re-offer what they're already on.
     const currentOnboardingGoal = typeof data.goal === 'string' ? data.goal : 'auto';
-    const targets = (['masa', 'mentenanta'] as const).filter((g) => g !== currentOnboardingGoal);
+    // Goal Auto already follows a direction: that one is no change either.
+    const phase = mainOnly && currentOnboardingGoal === 'auto' ? resolveActivePhase() : null;
+    const followed = phase === 'BULK' ? 'masa' : phase === 'MAINTENANCE' ? 'mentenanta' : null;
+    const targets = (['masa', 'mentenanta'] as const).filter((g) => g !== currentOnboardingGoal && g !== followed);
     if (targets.length === 0) return null;
 
     return {

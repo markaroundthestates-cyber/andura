@@ -1406,6 +1406,12 @@ export const FLAGS = Object.freeze({
   // PROPOSALS (spec §7) — Daniel's product/UX call before flip. The live render-
   // surface wiring (the banner/modal consumer) is a UX moment DEFERRED for Daniel.
   dp_auto_pivot_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
+  // dp_pivot_main_lifts_v1 (audit R5-161/166) — "3 main lifts near the ceiling" counted every
+  //   lift, so a curl, a raise and a leg extension proposed a new goal, on a stagnation from
+  //   any lift of any year. Only main lifts of the window count, for both, and on goal Auto
+  //   the direction it already follows is not offered as a change. react/lib/
+  //   engineWrappers.ts. Pinned OFF in fp + sims.
+  dp_pivot_main_lifts_v1: { rollout: 1, default: true },
 
   // V5 #27 trajectory planner (RISK LOW-MED — read-only narration; the module never
   // alters a prescription). goalForecast.projectLiftStrength already projects a per-

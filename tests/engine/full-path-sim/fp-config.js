@@ -152,6 +152,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_shoulder_incline_v1',
   // Audit R5 2026-12-22 — what is learned from skips, ratings, probes and refused rungs.
   'dp_skip_decay_v1',
+  'dp_pivot_main_lifts_v1',
   'dp_refused_same_visit_v1',
   'dp_rating_evidence_v1',
   'dp_probe_cap_v1',
