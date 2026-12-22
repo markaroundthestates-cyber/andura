@@ -760,15 +760,17 @@ function _acwrLoads(logs, now) {
   let acute = 0;
   let chronic = 0;
   let earliest = Infinity;
+  const loadOnly = isEnabled('dp_acwr_real_span_v1'); // an unknown lift adds no load, so no history
   for (const l of Array.isArray(logs) ? logs : []) {
     if (!l || l.baseline || !l.ex) continue;
     const w = Number(l.w);
     if (!Number.isFinite(w) || w <= 0) continue;
     const ts = Number(l.ts) || (l.date ? new Date(l.date).getTime() : 0);
     if (!Number.isFinite(ts) || ts < chronicCutoff || ts > now) continue;
-    if (ts < earliest) earliest = ts;
+    if (!loadOnly && ts < earliest) earliest = ts;
     const ms = musclesForExercise(l.ex); // QA-F8: curated OR metadata-derived
     if (!ms) continue;
+    if (ts < earliest) earliest = ts;
     const rpeContrib = l.rpe ? Math.min(Number(l.rpe) / 10, 1) : 0.7;
     const primary = (ms.primary?.length || 0) * ACWR_PRIMARY_W * rpeContrib;
     const secondary = (ms.secondary?.length || 0) * ACWR_SECONDARY_W * rpeContrib;
@@ -813,7 +815,10 @@ export function computeACWR(logs, now = Date.now()) {
     if (!(preAcute > 0)) return null;
     if (!Number.isFinite(earliest) || now - earliest < 2 * ACWR_ACUTE_DAYS * MS_PER_DAY) return null;
     // Scale the pre-acute (21-day) load to a 7-day window so acute/chronic is dimensionless.
-    const chronicPerWindow = preAcute * (ACWR_ACUTE_DAYS / (ACWR_CHRONIC_DAYS - ACWR_ACUTE_DAYS));
+    // dp_acwr_real_span_v1: over the days he really has there, 7 (the guard above) to 21.
+    const fullSpan = ACWR_CHRONIC_DAYS - ACWR_ACUTE_DAYS;
+    const span = isEnabled('dp_acwr_real_span_v1') ? Math.min(fullSpan, (now - earliest) / MS_PER_DAY - ACWR_ACUTE_DAYS) : fullSpan;
+    const chronicPerWindow = preAcute * (ACWR_ACUTE_DAYS / span);
     if (!(chronicPerWindow > 0)) return null;
     const acwr = acute / chronicPerWindow;
     return { acwr: Math.round(acwr * 1000) / 1000, acute: Math.round(acute), chronic: Math.round(chronicTotal) };

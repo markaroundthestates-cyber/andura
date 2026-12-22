@@ -586,6 +586,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   // week-1 users no longer pinned to 4.0, steady 2-3wk users no false spike) is proven
   // on the acwrReadiness cluster-9 regression suite, NOT in this determinism stream.
   'dp_acwr_uncoupled_v1',
+  'dp_acwr_real_span_v1',
   // THE FLIP 2026-06-16 (learned-volume inversion fix) — dp_learned_volume_fix_v1
   // defaults ON. It corrects three coupled defects INSIDE the dp_learned_volume_v1
   // response curve (LV-3 deload exclusion, LV-1 low-dose-only MEV, LV-2 true-plateau

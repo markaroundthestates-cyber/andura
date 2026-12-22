@@ -1442,6 +1442,11 @@ export const FLAGS = Object.freeze({
   // OFF → the original coupled 28-day / 7-28 math (byte-identical). Pinned OFF in
   // fp-config FLIPPED_FLAGS so the frozen full-path hashes (the fp ACWR personas) hold.
   dp_acwr_uncoupled_v1: { rollout: 1, default: true },
+  // dp_acwr_real_span_v1 (audit R5-021/022/023) — the load before the last 7 days was always
+  //   divided by three weeks: a steady user in his third week read as a spike and lost sets.
+  //   Now by the days he really has there (7 to 21), counted from work that carries load.
+  //   Pinned OFF in fp + sims.
+  dp_acwr_real_span_v1: { rollout: 1, default: true },
 
   // #30 weekly volume distribution by recovery (RISK MED — changes WHICH DAY a
   // group is trained, path A scheduling; never kg). When ON,
