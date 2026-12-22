@@ -2217,9 +2217,7 @@
       "comingSoonTitle": "Coming soon",
       "comingSoonBody": "We're working on clear subscription plans. Until then, everything is free for Beta users.",
       "freeBetaTitle": "Free Beta",
-      "freeBetaSubtitle": "Full access - no card needed",
-      "notifyCta": "Notify me when it's ready",
-      "notifiedCta": "We'll let you know when it's ready"
+      "freeBetaSubtitle": "Full access - no card needed"
     },
     "support": {
       "title": "Support",

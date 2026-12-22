@@ -45,13 +45,10 @@ describe('W6b Cont rest — content screens', () => {
     mockReplace.mockClear();
   });
 
-  it('SettingsSubscription renders + notify toggles to "notified"', () => {
+  it('SettingsSubscription renders', () => {
     render(<SettingsSubscription />);
     expect(screen.getByTestId('settings-subscription')).toBeTruthy();
     expect(screen.getByTestId('subscription-beta-card')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('subscription-notify-cta'));
-    // After press the CTA is disabled (notified) — still in the tree.
-    expect(screen.getByTestId('subscription-notify-cta')).toBeTruthy();
   });
 
   it('SettingsPrivacy toggles write the settings store', () => {
