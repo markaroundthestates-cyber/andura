@@ -22,7 +22,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Clock, Layers, TrendingUp, Flame, Check, Zap } from 'lucide-react';
 import { gotoPath } from '../../../lib/navigation';
-import { isPerHandLoad } from '../../../lib/exerciseDisplay';
+import { isPerHandLoad, toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { answerProposal, startedWith } from '../../../../engine/liftProposalStorage.js';
 import { coachPick } from '../../../lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedWorkoutOutput } from '../../../lib/engineWrappers';
@@ -287,6 +288,7 @@ export function WorkoutPreview(): JSX.Element {
     // aplica modifierul la target-uri ca adaptarea afisata aici sa fie reala.
     setSessionContext({ intensityMod, painContext: painContext ?? null, ...(userIntensity ? { userIntensity } : {}) });
     setSessionPlanOptions(planOptions);
+    startedWith(proposal);
     // Training together: a joined friend's session reports into the host's live
     // session; a host with friends picked for today publishes his.
     // Back here from the workout under way (missing machines): the same session goes on.
@@ -303,6 +305,16 @@ export function WorkoutPreview(): JSX.Element {
   // A3 honest-fallback actions. hasNoPlan = engine settled (not loading) with
   // zero exercises to show — the only case the old fake demo list rendered.
   const hasNoPlan = !loading && (!displayExercises || displayExercises.length === 0);
+  // "Try X instead of Y?" — not in a session shared with friends or adjusted for pain.
+  const sharedToday = useWorkoutStore((s) => s.sessionTrainWith.length > 0);
+  const [answered, setAnswered] = useState<boolean>(false);
+  const proposal = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  function handleProposal(answer: 'yes' | 'no'): void {
+    if (!proposal) return;
+    answerProposal(proposal, answer);
+    setAnswered(true);
+    if (answer === 'yes') setReloadKey((k) => k + 1);
+  }
   function handleRetry(): void {
     setReloadKey((k) => k + 1);
   }
@@ -386,6 +398,25 @@ export function WorkoutPreview(): JSX.Element {
           <p className="text-sm text-ink2 mt-2" data-testid="preview-budget-honest">
             {t('workout.preview.budgetHonest', { budget: timeBudgetMin, n: duration })}
           </p>
+        )}
+        {proposal && (
+          <div className="flex items-center gap-2 mt-2" data-testid="preview-proposal">
+            <p className="flex-1 text-sm text-ink2">
+              {t('workout.preview.proposal.ask', { to: toExerciseDisplay(proposal.to).name, from: toExerciseDisplay(proposal.from).name })}{' '}
+              {t(`workout.preview.proposal.${proposal.reason}`)}
+            </p>
+            {(['yes', 'no'] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => handleProposal(a)}
+                data-testid={`preview-proposal-${a}`}
+                className="min-h-[44px] min-w-[44px] px-3 rounded-full border border-line text-sm font-semibold text-ink"
+              >
+                {t(`workout.preview.proposal.${a}`)}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       {/* Intensity banner — Pulse tinted card with a Zap glyph (mockup

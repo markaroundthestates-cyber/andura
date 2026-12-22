@@ -157,6 +157,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_lift_scores_v1',
   'dp_known_lifts_v1',
   'dp_return_sets_v1',
+  'dp_lift_proposal_v1',
   'dp_deload_no_chain_v1',
   'dp_bottom_rung_swap_v1',
   'dp_glute_squat_credit_v1',

@@ -21,7 +21,7 @@ const OTHER_MUSCLE = new Set(['Adduction Machine', 'Copenhagen Plank', 'Tibialis
 const OTHER_MUSCLE_MALUS = 60;
 
 /** @type {Readonly<Record<string, number>>} */
-export const CONSENSUS_SCORE = Object.freeze({
+const REVIEWED = {
   // antebrate
   'Wrist Curl DB Seated Palms-Up': 85.7,
   'Reverse Curl EZ-bar': 80.9,
@@ -186,6 +186,11 @@ export const CONSENSUS_SCORE = Object.freeze({
   'Pike Push-up': 60.9,
   'Band Pull-Apart': 51.2,
 
+};
+
+/** Every score by lift. */
+export const CONSENSUS_SCORE = Object.freeze({
+  ...REVIEWED,
   // Not reviewed: the mean of the reviewed lifts of the same movement and old band (of the
   // same muscle and band when the movement has none), so each keeps its place.
   '45-Degree Leg Press': 89.9,
@@ -243,6 +248,9 @@ export function consensusScore(nameEn, advanced = false) {
     + (advanced && ADVANCED_LIFTS.has(nameEn) ? ADVANCED_BONUS : 0)
     - (OTHER_MUSCLE.has(nameEn) ? OTHER_MUSCLE_MALUS : 0);
 }
+
+/** Scored by the reviews themselves, not filled in. @param {string} nameEn */
+export const isReviewed = (nameEn) => Object.hasOwn(REVIEWED, nameEn);
 
 /** Is score `a` clearly better than `b`? @param {number} a @param {number} b */
 export const clearlyBetter = (a, b) => a - b >= SCORE_TIE - 1e-9;

@@ -92,6 +92,8 @@ import { gluteShare } from '../gluteCredit.js';
 import { easeReturns, lastDoneByLift } from '../returnSets.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
 import { regularLifts } from '../../regularLifts.js';
+import { withAcceptedSwaps } from '../../liftProposal.js';
+import { readProposals } from '../../liftProposalStorage.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1713,7 +1715,10 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       ? {
         advanced: userState?.profileTier === 'T2',
         regular: isEnabled('dp_known_lifts_v1')
-          ? regularLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary)
+          ? withAcceptedSwaps(
+            regularLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary),
+            userState?.recentSessions, isEnabled('dp_lift_proposal_v1') ? readProposals().swaps : [], date.getTime(),
+          )
           : null,
       }
       : null,

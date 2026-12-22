@@ -3199,6 +3199,10 @@ export const FLAGS = Object.freeze({
   //   gets 2-3 sets on its first session back; the group's other sets go to lifts done
   //   recently. schedule/returnSets.js. Pinned OFF in fp + sims.
   dp_return_sets_v1: { rollout: 1, default: true },
+  // dp_lift_proposal_v1 (founder 2026-12-22) — about every seven weeks the workout preview asks
+  //   "try X instead of Y?" for one regular accessory, with the reason. engine/liftProposal.js.
+  //   Needs dp_known_lifts_v1. Pinned OFF in fp + sims.
+  dp_lift_proposal_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
+import { answerProposal } from '../../../engine/liftProposalStorage.js';
 import type { LastSessionSummary } from '../../stores/workoutStore';
 
 const MONDAY = new Date('2026-11-02T18:00:00');
@@ -66,5 +67,38 @@ describe('the week keeps the lifts he trains', () => {
 
   it('his squat comes back on the leg day', async () => {
     expect(await week([45, 31, 17].map((d) => done(d, [[SQUAT, 80, 8], ['Leg Curl', 45, 12]])))).toContain(SQUAT);
+  });
+});
+
+describe('the proposal (dp_lift_proposal_v1)', () => {
+  const his = [46, 39, 32, 25, 18, 11, 4].map((d) => done(d, [['Flat DB Press', 30, 9], ['DB Lateral Raise', 8, 14]]));
+  async function asked(sessions: LastSessionSummary[], flags: Record<string, boolean> = {}) {
+    for (const d of [0, 1, 2, 4, 5]) {
+      const at = new Date(MONDAY.getTime() + d * 86400000);
+      await plan(sessions, flags, at).catch(() => []);
+      const w = await composePlannedWorkoutToday(at);
+      if (w?.liftProposal) return { w, at };
+    }
+    return null;
+  }
+
+  it('asks about an accessory of the day; after a yes the new lift has the slot', async () => {
+    const got = (await asked(his))!;
+    const { from, to } = got.w.liftProposal!;
+    expect(got.w.exercises.map((e) => e.engineName)).toContain(from);
+    // Marked missing at his gym: never that one.
+    localStorage.setItem('wv2-equipment-missing-exercises', JSON.stringify([to]));
+    expect((await composePlannedWorkoutToday(got.at))!.liftProposal?.to).not.toBe(to);
+    localStorage.removeItem('wv2-equipment-missing-exercises');
+    answerProposal(got.w.liftProposal!, 'yes', got.at.getTime());
+    const after = (await composePlannedWorkoutToday(got.at))!;
+    expect(after.exercises.map((e) => e.engineName)).toContain(to);
+    expect(after.exercises.map((e) => e.engineName)).not.toContain(from);
+    expect(after.liftProposal).toBeUndefined();
+  });
+
+  it('five weeks of history, or the flag off: nothing', async () => {
+    expect(await asked(his.slice(3))).toBeNull();
+    expect(await asked(his, { dp_lift_proposal_v1: false })).toBeNull();
   });
 });

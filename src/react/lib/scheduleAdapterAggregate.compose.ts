@@ -27,7 +27,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
-import { isSharedSession } from '../../engine/regularLifts.js';
+import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
@@ -39,6 +39,13 @@ import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweigh
 import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
+import { findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
+import { readProposals } from '../../engine/liftProposalStorage.js';
+import type { LiftProposal } from '../../engine/liftProposalStorage.js';
+import { lastDoneByLift } from '../../engine/schedule/returnSets.js';
+import { detectStagnation } from '../../engine/stagnationDetector.js';
+import { exercisePenaltyMap } from '../../engine/dp/exercisePain.js';
+import { getRefusalPenalties } from '../../engine/schedule/scheduleAdapter/refusalFlowStorage.js';
 import { cachedPlan } from './planCache';
 import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
 import type { ComposeRun } from '../../engine/composeSteps.js';
@@ -1565,6 +1572,35 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
+/** Today's lift proposal: his regular lifts, and only what he may do at his gym. */
+function proposalFor(
+  names: string[],
+  userState: { recentSessions: ReadonlyArray<unknown> },
+  nowMs: number,
+  refused: ReturnType<typeof swapExclusions>,
+  equipmentOk: (name: string) => boolean,
+): LiftProposal | null {
+  const sessions = userState.recentSessions as ReadonlyArray<{ ts?: number }>;
+  const groupOf = (n: string) => (getExerciseMetadata(n) as { muscle_target_primary?: string } | null)?.muscle_target_primary;
+  const state = readProposals();
+  const refusals = getRefusalPenalties(nowMs) as Record<string, number>;
+  const pains = exercisePenaltyMap(nowMs) as Record<string, number>;
+  const logs = (DB.get('logs') ?? []) as Parameters<typeof detectStagnation>[1];
+  // Holding the load is the goal of a cut, not a plateau.
+  const cut = resolveActivePhase() === 'CUT';
+  return findProposal(names, {
+    nowMs,
+    firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
+    state,
+    regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
+    lastDone: lastDoneByLift(sessions, nowMs),
+    advanced: (userState as { profileTier?: string }).profileTier === 'T2',
+    allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n) && !(refusals[n] || pains[n])
+      && !(refused !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refused)),
+    stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
+  });
+}
+
 /**
  * Phase 6 task_02 real wire. Async pipeline consumer — caller (5 consumers
  * React) handles loading state via useState + useEffect pattern. Returns
@@ -2204,7 +2240,12 @@ export async function composePlannedWorkoutToday(
       const r = displayRestSec(e.engineName ?? e.name, displayRestRange);
       return r === e.restSec ? e : { ...e, restSec: r };
     });
+    // dp_lift_proposal_v1 — the one accessory swap worth asking about (WorkoutPreview shows it).
+    const liftProposal = isEnabled('dp_lift_proposal_v1') && isEnabled('dp_known_lifts_v1') && isEnabled('dp_lift_scores_v1') && !hasActiveDeload
+      ? proposalFor(outExercises.map((e) => e.engineName ?? e.name), userState, now.getTime(), refusedNow, equipmentOk)
+      : null;
     return {
+      ...(liftProposal ? { liftProposal } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries
       // can show a real per-day title (PUSH/PULL/...) instead of a hardcoded

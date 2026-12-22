@@ -138,12 +138,13 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'app-locale', // app-locale — the language the user picked ('en' | 'ro'); i18n reads its own copy, sf.locale
   'andura-skin', // andura-skin — character theme {id, mode}; a build without that pack shows the classic look and keeps the id
   'wv2-partner-myname', // wv2-partner-myname — the name friends see
+  'dp-lift-proposals', // dp-lift-proposals — answers to "try X instead of Y?" (engine/liftProposalStorage.js)
   'wv2-missing-equipment', // wv2-missing-equipment — equipment types the user has no access to (Aparate lipsa picker)
 ];
 
 // Last-write-wins keys kept in the account ONLY as their `_lww_` mirror. No older version
 // knows them, so a plain copy would serve nobody.
-const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname', 'wv2-missing-equipment']);
+const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname', 'wv2-missing-equipment', 'dp-lift-proposals']);
 
 /** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag; the activity log
  *  only while its switch is on. @param {string} k */
