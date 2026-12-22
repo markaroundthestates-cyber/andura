@@ -1,8 +1,9 @@
 // ══ FAILED LOAD — what follows a set he could not lift ═══════════════════════════
 // Pure; dp.js feeds the ladder and the strength helpers.
 
-import { recentSessionRows } from './baseLookback.js';
+import { recentSessionRows, loneTopSet } from './baseLookback.js';
 import { repsReachedAt } from './followRecent.js';
+import { scopedGymId } from './gymProfile.js';
 
 const repsOf = (/** @type {any} */ l) => parseInt(String(l?.reps), 10) || 0;
 
@@ -74,5 +75,63 @@ export function holdFailedPin(result, rows, o) {
   Object.assign(result, {
     kg: hold.kg, repsTarget: hold.reps, status: 'CONSOLIDATE', statusColor: 'var(--accent)', statusLabel: '🟡 Consolidam',
     progressionNote: `${hold.failedKg} kg a fost prea greu · ramanem la ${hold.kg} kg si tintim ${hold.reps} reps.`,
+  });
+}
+
+/** Sessions the shortfall is remembered for: as long as the capacity floors look back. */
+const SHORT_SESSIONS = 3;
+
+/**
+ * dp_hard_load_follow_v1 (founder 2026-12-22) — his last session was hard and under what was
+ * asked (a lighter load, or too few reps), yet the best of his last three sessions lifted the
+ * next load above it again: asked 80, he did 72.5 x 8 hard, next time 80. The load he really
+ * worked with: the heaviest one of the session that did not simply fail. It stays the limit
+ * while the sessions since the shortfall are hard too; one that was not hard ends it.
+ * @param {Array<any>} rows newest-first SET rows of the lift @param {number} rMin
+ * @returns {number} 0 = no limit
+ */
+export function workedAfterHard(rows, rMin) {
+  const gym = scopedGymId();
+  const lone = loneTopSet(rows);
+  /** @type {Map<unknown, any[]>} */
+  const sessions = new Map();
+  for (const l of rows) {
+    if (l === lone || l.calibration === true || !(repsOf(l) > 0) || (gym && l.g && l.g !== gym)) continue;
+    const key = l.session ?? l.date ?? Math.floor(Number(l.ts) / 86400000);
+    sessions.set(key, [...(sessions.get(key) ?? []), l]);
+  }
+  const hard = (/** @type {any} */ l) => Number(l.rpe) >= 8.5;
+  let limit = 0;
+  for (const sets of [...sessions.values()].slice(0, SHORT_SESSIONS)) {
+    if (sets.length < 2) return 0; // one set may be a warm-up
+    const real = sets.filter((l) => !hard(l) || repsOf(l) > FAILED_SHARE * Math.min(rMin, 8));
+    const worked = Math.max(...(real.length ? real : sets).map((l) => Number(l.w)));
+    // A heavier try of his own that failed says nothing about the load that was asked.
+    const top = sets.filter((l) => Number(l.w) >= worked - 0.25 && Number(l.w) <= Math.max(worked, Number(l.rk) || 0) + 0.25);
+    if (!top.some(hard) || top.some((l) => Number(l.rpe) <= 6.5)) return 0;
+    limit = limit || worked;
+    if (sets.some((l) => Number(l.rk) > worked + 0.25) || top.some((l) => hard(l) && repsOf(l) < rMin)) return limit;
+  }
+  return 0;
+}
+
+/**
+ * workedAfterHard onto the recommendation: down to the lightest pin that is not under it.
+ * @param {any} result @param {Array<any>} rows
+ * @param {{ rMin: number, rMax: number, prev: (kg: number) => number }} o
+ */
+export function holdWorkedLoad(result, rows, { rMin, rMax, prev }) {
+  const worked = workedAfterHard(rows, rMin);
+  if (!worked) return;
+  let to = result.kg;
+  let above = to;
+  for (let down = prev(to); down < to && down >= worked - 0.01; down = prev(to)) { above = to; to = down; }
+  if (!(to < result.kg)) return;
+  // The range filled at that load earns its next pin, hard or not.
+  if (result.status === 'INCREASE') { result.kg = above; return; }
+  const reps = Math.min(rMax, Math.max(rMin, repsReachedAt(rows, to)));
+  Object.assign(result, {
+    kg: to, repsTarget: reps, status: 'CONSOLIDATE', statusColor: 'var(--accent)', statusLabel: '🟡 Consolidam',
+    progressionNote: `Ultima sesiune a fost grea · ramanem la ${to} kg si tintim ${reps} reps.`,
   });
 }

@@ -36,11 +36,17 @@ describe('readiness — getReadinessVerdict', () => {
     expect(v.volumeMultiplier).toBe(1.0);
   });
 
-  it('score=85 non-CUT → Zi de PR, canPR=true, volumeMultiplier=1.1', () => {
+  it('score=85 non-CUT → Zi de PR, canPR=true, seturile din plan', () => {
     const v = getReadinessVerdict(85, { isInCut: false });
     expect(v.label).toBe('Zi de PR');
     expect(v.canPR).toBe(true);
-    expect(v.volumeMultiplier).toBe(1.1);
+    expect(v.volumeMultiplier).toBe(1.0);
+  });
+
+  it('dp_pr_day_normal_sets_v1 off → vechiul 1.1', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_pr_day_normal_sets_v1: false }));
+    expect(getReadinessVerdict(85, { isInCut: false }).volumeMultiplier).toBe(1.1);
+    localStorage.removeItem('_devFlags');
   });
 
   it('score=85 non-CUT FARA istoric → Sesiune normala, canPR=false (cold-start honesty)', () => {

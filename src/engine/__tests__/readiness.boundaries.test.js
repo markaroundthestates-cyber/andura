@@ -12,10 +12,10 @@ import {
 } from '../readiness.js';
 
 describe('readiness — getReadinessVerdict non-CUT bands (exact boundaries)', () => {
-  it('PR threshold (85) → Zi de PR, mult 1.1, canPR true (with history)', () => {
+  it('PR threshold (85) → Zi de PR, mult 1.0, canPR true (with history)', () => {
     const v = getReadinessVerdict(READINESS_PR, { isInCut: false, hasHistory: true });
     expect(v.label).toBe('Zi de PR');
-    expect(v.volumeMultiplier).toBe(1.1);
+    expect(v.volumeMultiplier).toBe(1.0);
     expect(v.canPR).toBe(true);
   });
 

@@ -1398,7 +1398,7 @@ function readinessSetMultiplier(
 /**
  * F2 #1 — apply the readiness verdict's GRADED volumeMultiplier to the session
  * set counts. readiness.js getReadinessVerdict() emits a per-band multiplier
- * (PR_DAY 1.1 / NORMAL·SOLID 1.0 / MODERATE 0.85 / LIGHT 0.7 / REST 0) that was
+ * (PR_DAY 1.0, 1.1 with dp_pr_day_normal_sets_v1 off / NORMAL·SOLID 1.0 / MODERATE 0.85 / LIGHT 0.7 / REST 0) that was
  * COMPUTED but never consumed — the only live readiness effect was the binary
  * dp.js < 60 weight-HOLD cliff, so MODERATE vs LIGHT produced zero plan
  * difference. This scales SETS (Path A — dimensionally safe), NOT weight: the
@@ -1844,7 +1844,7 @@ export async function composePlannedWorkoutToday(
       (userTimeMin as number) <= personaFatigueCap &&
       isEnabled('dp_hard_time_cap_v1');
     // F2 #1 — scale set counts by the readiness verdict's graded volumeMultiplier
-    // (LIGHT 0.7 / MODERATE 0.85 / NORMAL 1.0 / PR 1.1), floored at MIN_SETS_PER_EX.
+    // (LIGHT 0.7 / MODERATE 0.85 / NORMAL and PR 1.0), floored at MIN_SETS_PER_EX.
     // This consumes the dropped readiness ramp (Path A — sets, not weight); the
     // dp.js < 60 HOLD cliff still owns the load. Applied BEFORE the trim so the
     // time budget measures the readiness-scaled session. 1.0 → byte-identical.
