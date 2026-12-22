@@ -118,9 +118,9 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
     const r = await rest(`liveSessions/${f.uid}`);
     const d = (r.ok ? r.data : null) as {
       hostName?: string; title?: string; sessionType?: string; startedAt?: number; endedAt?: number;
-      members?: Record<string, boolean>; plan?: Array<{ engineName: string; sets: number }>;
+      members?: Record<string, boolean>; plan?: Array<{ engineName: string; sets: number }>; beats?: Record<string, Beat>;
     } | null;
-    if (!d || d.endedAt || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
+    if (!d || d.endedAt || d.beats?.[f.uid]?.done || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
     if (Date.now() - d.startedAt > INVITE_TTL_MS || seen.includes(`${f.uid}:${d.startedAt}`)) continue;
     // A plan row without a string name is not a plan the app wrote (Codex fix-review 12-16 auth #2).
     if (!d.plan.every((e) => typeof e?.engineName === 'string')) continue;
@@ -165,7 +165,9 @@ export async function readLive(live: { host: string; startedAt?: number }): Prom
   return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats };
 }
 
-/** Saved or discarded: the host closes the session; a friend marks himself done. */
+/** Saved or discarded: a friend marks himself done; the host closes the session, unless
+ *  two friends are still in it (the rules take no beats after endedAt, so they would stop
+ *  seeing each other): then he only marks himself done. */
 export async function endLive(live: { host: string; startedAt?: number }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
   const uid = myUid();
   if (!uid) return;
@@ -175,6 +177,10 @@ export async function endLive(live: { host: string; startedAt?: number }, last?:
       if (!now.ok) return false;
       // Another device of mine started a newer one: not this one's to close.
       if (live.startedAt !== undefined && (now.data as { startedAt?: number } | null)?.startedAt !== live.startedAt) return true;
+      const beats = (now.data as { beats?: Record<string, Beat> } | null)?.beats ?? {};
+      const training = Object.entries(beats).filter(([u, b]) => u !== uid && !b.done && Date.now() - Number(b.ts) <= STALE_BEAT_MS
+        && (b.session === undefined || live.startedAt === undefined || b.session === live.startedAt));
+      if (last && training.length > 1) return writeBeat(live, { ...last, done: true, restEndsAt: null });
       return (await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now())).ok;
     }
     return !last || writeBeat(live, { ...last, done: true, restEndsAt: null });

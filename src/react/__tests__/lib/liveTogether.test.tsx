@@ -134,6 +134,28 @@ describe('three people, the whole way', () => {
 });
 
 describe('the host leaves first', () => {
+  it('with two friends still training, they keep seeing each other', async () => {
+    await befriend('ana', 'bob');
+    await befriend('ana', 'cip');
+    await host('ana', ['bob', 'cip']);
+    await lift('Leg Press', 0);
+    await join('bob');
+    await lift('Leg Press', 0);
+    await join('cip');
+    await lift('Leg Press', 0);
+    on('ana');
+    await live.endLive(useWorkoutStore.getState().liveSession!, BYE);
+    on('bob');
+    await lift('Leg Press', 2);
+    expect(beat('ana', 'bob')).toMatchObject({ setIdx: 2 });
+    on('cip');
+    const cip = renderHook(() => useLiveTraining(at('Leg Press', 1)));
+    await poll();
+    expect(cip.result.current.others.find((o) => o.uid === 'bob')!.beat.setIdx).toBe(2);
+    expect(cip.result.current.others.find((o) => o.uid === 'ana')!.beat.done).toBe(true);
+    cip.unmount();
+  });
+
   it('a friend who has not answered yet is not invited into a session the host has left', async () => {
     await befriend('ana', 'bob');
     await befriend('ana', 'cip');
