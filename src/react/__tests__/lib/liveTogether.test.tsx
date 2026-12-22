@@ -3,7 +3,8 @@
 // database.rules.json (fakeRtdb.ts). One phone is awake at a time; the others are
 // moved by switching to them.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { FakeRtdb, type Tree } from './fakeRtdb';
 
 const EMAIL: Record<string, string> = { ana: 'ana.host@example.com', bob: 'Bob@example.com', cip: 'cip.x.y@example.com' };
@@ -308,7 +309,40 @@ describe('an older session does not leak into a newer one', () => {
   });
 });
 
-describe('invites', () => {});
+describe('invites', () => {
+  it('joined on the phone: the tablet does not ask again', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    phones['bob-tablet'] = { ls: { ...localStorage } as Record<string, string>, store: IDLE };
+    await join('bob');
+    await lift('Leg Press', 0);
+    on('bob', 'bob-tablet');
+    expect(await live.findLiveInvites()).toEqual([]);
+  });
+
+  it('the question goes away when the host ends before the answer', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    expect(await screen.findByTestId('live-invite')).toBeInTheDocument();
+    db.put('liveSessions/ana/endedAt', Date.now());
+    document.dispatchEvent(new Event('visibilitychange'));
+    await waitFor(() => expect(screen.queryByTestId('live-invite')).toBeNull());
+  });
+
+  it('"Train with" then the app dies before Start: the invite is still there', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    on('bob');
+    render(<MemoryRouter><PartnerInbox /></MemoryRouter>);
+    fireEvent.click(await screen.findByTestId('live-invite-join'));
+    expect(localStorage.getItem('wv2-live-answered')).toBeNull();
+    expect(await live.findLiveInvites()).toEqual([]); // not asked again over the preview
+  });
+});
+
 describe('the app is killed, or left open', () => {
   it('killed mid-session: reopened, he is in the same live session, at the same place in the turns', async () => {
     await befriend('ana', 'bob');

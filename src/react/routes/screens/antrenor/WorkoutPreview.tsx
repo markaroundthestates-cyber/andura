@@ -33,7 +33,7 @@ import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useScheduleStore } from '../../../stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../stores/workoutStore';
-import { startLiveSession } from '../../../lib/liveSession';
+import { holdInvite, markInviteAnswered, startLiveSession } from '../../../lib/liveSession';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { t } from '../../../../i18n/index.js';
 import type { IntensityMod } from './EnergyCheck';
@@ -278,7 +278,11 @@ export function WorkoutPreview(): JSX.Element {
       (computePlannedVolumeKg(listed ?? []) ?? 0),
   );
 
+  // Left without Start: the invite asks again.
+  useEffect(() => (livePlan ? holdInvite(livePlan) : undefined), [livePlan]);
+
   function handleStart(): void {
+    if (livePlan) markInviteAnswered({ host: livePlan.host, plan: livePlan });
     // U-03 (HIGH) — persist session intensity/pain in store inainte de navigate
     // (location.state se pierde la navigate fara state + la refresh). Workout.tsx
     // aplica modifierul la target-uri ca adaptarea afisata aici sa fie reala.

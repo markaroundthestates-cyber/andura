@@ -79,6 +79,22 @@ async function untilSent(send: () => Promise<boolean>, still: () => boolean, tri
   return false;
 }
 
+// "Hai" tapped, Start not yet: not asked again over the preview, but only in memory — an
+// app that dies there (or a tap on Back) must find the invite again.
+const held = new Set<string>();
+const keyOf = (host: string, plan: { startedAt: number }): string => `${host}:${plan.startedAt}`;
+
+export function holdInvite(plan: LivePlan): () => void {
+  held.add(keyOf(plan.host, plan));
+  return () => { held.delete(keyOf(plan.host, plan)); };
+}
+
+/** Neither answered nor being joined (an answer can land while a check is under way). */
+export function inviteOpen(i: LiveInvite): boolean {
+  const k = keyOf(i.host, i.plan);
+  return !held.has(k) && !answered().includes(k);
+}
+
 /** Host: publish today's session for the friends picked on the TimeBudget step. Without
  *  signal it keeps trying while this workout (its picks) is still the one going on. */
 export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids: readonly string[]): Promise<boolean> {
@@ -112,7 +128,6 @@ export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids
 export async function findLiveInvites(): Promise<LiveInvite[]> {
   const uid = myUid();
   if (!uid) return [];
-  const seen = answered();
   const out: LiveInvite[] = [];
   for (const f of cachedFriends()) {
     const r = await rest(`liveSessions/${f.uid}`);
@@ -121,7 +136,10 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
       members?: Record<string, boolean>; plan?: Array<{ engineName: string; sets: number }>; beats?: Record<string, Beat>;
     } | null;
     if (!d || d.endedAt || d.beats?.[f.uid]?.done || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
-    if (Date.now() - d.startedAt > INVITE_TTL_MS || seen.includes(`${f.uid}:${d.startedAt}`)) continue;
+    if (Date.now() - d.startedAt > INVITE_TTL_MS) continue;
+    // Already in it on another device of mine.
+    const own = d.beats?.[uid];
+    if (own && (own.session === undefined || own.session === d.startedAt)) continue;
     // A plan row without a string name is not a plan the app wrote (Codex fix-review 12-16 auth #2).
     if (!d.plan.every((e) => typeof e?.engineName === 'string')) continue;
     out.push({
@@ -138,12 +156,12 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
       },
     });
   }
-  return out;
+  return out.filter(inviteOpen);
 }
 
-/** "Hai" or "Nu azi" — either way, don't ask again for this session. */
+/** Started with him, or "Nu azi" — either way, don't ask again for this session. */
 export function markInviteAnswered(invite: LiveInvite): void {
-  try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), `${invite.host}:${invite.plan.startedAt}`].slice(-20))); } catch { /* private mode */ }
+  try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), keyOf(invite.host, invite.plan)].slice(-20))); } catch { /* private mode */ }
 }
 
 /** False = it did not leave the phone, send it again (a refused one never will: settled). */

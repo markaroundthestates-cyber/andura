@@ -28,7 +28,7 @@ import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../../src/react/stores/workoutStore';
-import { startLiveSession } from '../../../../src/react/lib/liveSession';
+import { holdInvite, markInviteAnswered, startLiveSession } from '../../../../src/react/lib/liveSession';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
@@ -215,7 +215,11 @@ export default function WorkoutPreview(): React.JSX.Element {
       (computePlannedVolumeKg(listed ?? []) ?? 0),
   );
 
+  // Left without Start: the invite asks again.
+  useEffect(() => (livePlan ? holdInvite(livePlan) : undefined), [livePlan]);
+
   function handleStart(): void {
+    if (livePlan) markInviteAnswered({ host: livePlan.host, plan: livePlan });
     setSessionContext({
       intensityMod,
       painContext: painContext ?? null,
