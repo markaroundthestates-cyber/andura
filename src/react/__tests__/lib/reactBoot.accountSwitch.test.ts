@@ -112,3 +112,29 @@ describe('another tab signs out or in as someone else (Codex audit 12-15)', () =
     expect(reload).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('runPostAuthSync — the previous account is still syncing', () => {
+  it('its data goes at once, and what the new user logs meanwhile stays', async () => {
+    let release: (v: unknown) => void = () => {};
+    const hung = new Promise((r) => { release = r; });
+    let asked = false;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes(UID_A)) { asked = true; await hung; }
+      return { ok: true, json: async () => null } as Response;
+    }));
+    localStorage.setItem(DATA_OWNER_UID_KEY, UID_A);
+    seedAuthAs(UID_A);
+    useWorkoutStore.setState({ sessionsHistory: [A_SESSION] as never });
+    const first = runPostAuthSync();
+    await vi.waitFor(() => expect(asked).toBe(true));
+    seedAuthAs(UID_B);
+    const second = runPostAuthSync();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(useWorkoutStore.getState().sessionsHistory).toEqual([]);
+    expect(localStorage.getItem(DATA_OWNER_UID_KEY)).toBe(UID_B);
+    useWorkoutStore.setState({ sessionsHistory: [B_CLOUD_SESSION] as never });
+    release(null);
+    await Promise.all([first, second]);
+    expect(useWorkoutStore.getState().sessionsHistory.map((x) => x.ts)).toEqual([B_CLOUD_SESSION.ts]);
+  });
+});
