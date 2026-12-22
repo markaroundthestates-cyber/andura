@@ -12,7 +12,7 @@
 //      mirroring the avatarId convention.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import { CoachMarks } from '../../../components/Tutorial/CoachMarks';
 import { TutorialGate } from '../../../components/Tutorial/TutorialGate';
 import { TUTORIAL_STEPS, type TutorialStep } from '../../../components/Tutorial/steps';
@@ -38,6 +38,7 @@ function mockRects(presentAnchors: readonly string[]): void {
 beforeEach(() => {
   localStorage.clear();
   useSettingsStore.getState().reset();
+  useSettingsStore.setState({ acceptedDisclaimer: true });
   // Reset the workout store's trained-before signal to a clean (untrained) slate.
   useWorkoutStore.setState({ sessionsHistory: [] });
 });
@@ -184,6 +185,14 @@ describe('CoachMarks — spotlight vs centered fallback', () => {
 describe('TutorialGate — trigger', () => {
   it('shows the coach-marks for a never-trained, unseen user', () => {
     render(<TutorialGate />);
+    expect(screen.getByTestId('tutorial-overlay')).toBeInTheDocument();
+  });
+
+  it('waits for the medical disclaimer, then shows', () => {
+    useSettingsStore.setState({ acceptedDisclaimer: false });
+    render(<TutorialGate />);
+    expect(screen.queryByTestId('tutorial-overlay')).toBeNull();
+    act(() => { useSettingsStore.getState().acceptDisclaimer(); });
     expect(screen.getByTestId('tutorial-overlay')).toBeInTheDocument();
   });
 

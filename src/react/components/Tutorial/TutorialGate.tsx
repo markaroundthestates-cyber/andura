@@ -24,6 +24,7 @@ import { TUTORIAL_STEPS } from './steps';
 export function TutorialGate(): JSX.Element | null {
   const tutorialSeen = useSettingsStore((s) => s.tutorialSeen);
   const setTutorialSeen = useSettingsStore((s) => s.setTutorialSeen);
+  const acceptedDisclaimer = useSettingsStore((s) => s.acceptedDisclaimer);
   const hasTrainedBefore = useWorkoutStore((s) => s.sessionsHistory.length > 0);
 
   // Snapshot the eligibility ONCE (mount). A fresh, never-trained user who has
@@ -34,7 +35,8 @@ export function TutorialGate(): JSX.Element | null {
   const eligibleRef = useRef<boolean>(!tutorialSeen && !hasTrainedBefore);
   const [open, setOpen] = useState<boolean>(eligibleRef.current);
 
-  if (!open) return null;
+  // The medical disclaimer comes first: the overlay used to cover it.
+  if (!open || !acceptedDisclaimer) return null;
 
   const finish = (): void => {
     setTutorialSeen(true);
