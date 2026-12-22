@@ -241,9 +241,10 @@ describe('Auth — U-09 legal docs accessible pre-auth (inline modal)', () => {
 });
 
 describe('Auth — Daniel-directed login/signup modes', () => {
-  it('default view is LOGIN: heading "Bine ai revenit" + send CTA "Trimite link de intrare"', () => {
+  // This is also the first screen a new user sees, so it must not say "welcome back".
+  it('default view is LOGIN: heading "Bun venit" + send CTA "Trimite link de intrare"', () => {
     renderAuth();
-    expect(screen.getByRole('heading', { name: /Bine ai revenit/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bun venit/i })).toBeInTheDocument();
     expect(screen.getByTestId('auth-send').textContent).toMatch(/Trimite link de intrare/i);
   });
 
@@ -270,7 +271,7 @@ describe('Auth — Daniel-directed login/signup modes', () => {
     expect(toLogin).toBeInTheDocument();
     expect(toLogin.textContent).toMatch(/Ai deja cont/i);
     fireEvent.click(toLogin);
-    expect(screen.getByRole('heading', { name: /Bine ai revenit/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bun venit/i })).toBeInTheDocument();
   });
 
   it('signup HIDES skip-auth + implicit-consent footer (login-only paths)', () => {
@@ -299,7 +300,7 @@ describe('Auth — Daniel-directed login/signup modes', () => {
   it('defaults to LOGIN mode when navigated to /auth without state', () => {
     // Splash "Log In" + direct /auth visit carry no state → login default.
     renderAuth();
-    expect(screen.getByRole('heading', { name: /Bine ai revenit/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bun venit/i })).toBeInTheDocument();
   });
 });
 

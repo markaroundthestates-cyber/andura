@@ -2563,7 +2563,7 @@
     "syncing": "Getting your account data...",
     "errorVerify": "That sign-in link didn't work. It may have expired or already been used. Send a new one.",
     "backAriaLabel": "Back",
-    "loginTitle": "Welcome back",
+    "loginTitle": "Welcome",
     "signupTitle": "Create account",
     "loginSubtitle": "We'll send you a sign-in link by email. No password.",
     "signupSubtitle": "We'll send you a link to create your account. No password.",
