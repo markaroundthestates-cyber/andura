@@ -864,6 +864,12 @@ export const FLAGS = Object.freeze({
   //   after a hard 50, he set 41), never set in 90 days, leaves that lift's ladder; the rec
   //   shown is stored with each set (`rk`). Pinned OFF in fp + sims.
   dp_refused_rungs_v1: { rollout: 1, default: true },
+  // dp_refused_same_visit_v1 (audit R5-121..124) — a rung was also "refused" by a lower load
+  //   at another gym, a week later, or in a light week, and then left even a stack he had
+  //   entered. Now both sets are from one visit at the active gym, not a light week, and a
+  //   stack entered for the lift's own station keeps all its rungs. dp/loggedRungs.js +
+  //   config/weights.js. Pinned OFF in fp + sims.
+  dp_refused_same_visit_v1: { rollout: 1, default: true },
   // dp_prefatigue_relative_v1 (2026-11-17, founder: after rows + pulldowns + curls the
   //   Reverse Pec Deck still asked 50x10, "nu cred ca ia in calcul fatigue") — the rec
   //   compares the work done before the lift TODAY with the work before it in the session
