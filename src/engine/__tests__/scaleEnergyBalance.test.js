@@ -54,6 +54,17 @@ describe('scaleEnergyBalance', () => {
     expect(r.kcalPerDay).toBeLessThan(-200);
   });
 
+  it('ten daily weigh-ins do not outvote the month (dp_scale_week_pairs_v1, audit R5-017)', () => {
+    // 82 → 80.5 in 30 days (0.35 kg a week); the last ten days, weighed daily, drop faster.
+    const day = (ago) => new Date(Date.parse('2026-12-14') - ago * 86400000).toISOString().slice(0, 10);
+    const log = [[30, 82], [23, 81.8], [16, 81.5], ...Array.from({ length: 10 }, (_, i) => [9 - i, 81.4 - i * 0.1])]
+      .map(([ago, kg]) => ({ date: day(ago), kg }));
+    const perWeek = (weekPairs) => (scaleEnergyBalance(log, { nowMs: DEC14, weekPairs }).kcalPerDay * 7) / 7700;
+    expect(perWeek(false)).toBeCloseTo(0.7, 1);
+    expect(perWeek(true)).toBeGreaterThan(0.25);
+    expect(perWeek(true)).toBeLessThan(0.45);
+  });
+
   it('an implausible rate (> 1.5% bodyweight/week) is not trusted', () => {
     const crash = [0, 7, 14, 21, 28].map((d, i) => ({
       date: new Date(Date.parse('2026-11-12') + d * 86400000).toISOString().slice(0, 10),
