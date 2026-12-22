@@ -328,6 +328,16 @@ const SYNCED: SyncedStore[] = [
       const localAt = local.completed ? (local.completedAt ?? Date.now()) : 0;
       const remoteAt = d.completed ? (d.completedAt ?? remote?.updatedAt ?? 0) : 0;
       let data = mergeLastWriteWins(local.data, d.data, localAt, remoteAt);
+      // Onboarding done again on a phone that could not read the account (audit 12-22): what it
+      // does not ask (focus, refusals, equipment) was never answered here, the account's stays.
+      if (data === local.data && d.completed && d.data && !Object.keys(local.fieldTs ?? {}).length && !_read.has(`${getUserPath()}/onboarding`)) {
+        const asked = Object.entries(local.data).filter(([, v]) => v !== null && v !== undefined);
+        data = { ...d.data, ...Object.fromEntries(asked) };
+        if (local.data.focusPreset === 'balanced' && d.data.focusPreset) {
+          data.focusPreset = d.data.focusPreset;
+          data.focusPresetPickedAt = d.data.focusPresetPickedAt ?? null;
+        }
+      }
       // Field by field where both sides stamped their edits (sync_onboarding_fields_v1, audit
       // 12-21): the newer profile whole dropped the other device's newer field (goal on the
       // phone, weight on the PC). Unstamped fields keep the newer profile's value.
