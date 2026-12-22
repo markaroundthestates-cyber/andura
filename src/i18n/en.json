@@ -1614,13 +1614,13 @@
   },
   "perSetSafety": {
     "title": "Hold up",
-    "body": "You picked up the pace beyond usual. Check your form and recover before the next set.",
+    "body": "This set is more aggressive than the plan. Check your form and recover before the next set.",
     "pauseCta": "Pause 30 sec",
     "continueCta": "Continue anyway",
     "reasons": {
       "fast_sets": "Sets too fast",
       "kg_jump": "Weight jumped suddenly",
-      "rep_spike": "Reps above usual",
+      "rep_spike": "Many more reps than your last set",
       "over_recommendation": "Way above the recommended load"
     }
   },

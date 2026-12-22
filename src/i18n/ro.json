@@ -1614,13 +1614,13 @@
   },
   "perSetSafety": {
     "title": "Stai un pic",
-    "body": "Ai marit ritmul peste obisnuit. Verifica forma si recupereaza inainte de set urmator.",
+    "body": "Setul asta e mai agresiv decat planul. Verifica forma si recupereaza inainte de setul urmator.",
     "pauseCta": "Pauza 30 sec",
     "continueCta": "Continui oricum",
     "reasons": {
       "fast_sets": "Set-uri prea rapide",
       "kg_jump": "Greutate marita brusc",
-      "rep_spike": "Repetari peste obisnuit",
+      "rep_spike": "Mult mai multe repetari decat la setul trecut",
       "over_recommendation": "Mult peste greutatea recomandata"
     }
   },
