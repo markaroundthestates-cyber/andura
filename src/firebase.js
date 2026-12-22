@@ -298,12 +298,12 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 // wins makes a clear stick; a device's map that predates the sync is unioned on the first
 // adopt (like the exclusions), so neither side's pins are lost in the switch.
 const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine']);
-export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
+export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', 'bf-override', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
 // Choices made before they were synced carry no write time. They get this one at the first
 // start of a version that syncs them (_claimChoices): sent to an account that has none, beaten
 // by any real change. Two such choices tie: each device keeps its own, the account keeps the
 // first one sent, and the next real change on any device wins everywhere.
-const CLAIMED_KEYS = Object.freeze([...MIRROR_ONLY_KEYS]);
+const CLAIMED_KEYS = Object.freeze([...MIRROR_ONLY_KEYS, 'bf-override']);
 const BEFORE_SYNC_TS = 1;
 // Except the missing equipment: two such lists are joined, so neither phone starts offering what
 // its user said is missing. The joined list counts up from BEFORE_SYNC_TS, one per phone, so any

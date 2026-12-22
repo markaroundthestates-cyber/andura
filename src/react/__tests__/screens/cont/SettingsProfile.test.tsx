@@ -543,6 +543,18 @@ describe('SettingsProfile — Compozitie corporala (§F-pass2-settings-profile-0
     expect(DB.get('bf-override')).toBeNull();
   });
 
+  it('salvarea altui camp nu scrie peste un BF% sosit de pe alt telefon intre timp', async () => {
+    const { DB } = await import('../../../../db.js');
+    DB.set('bf-override', 22);
+    renderScreen();
+    DB.set('bf-override', 15.8); // adus de sync cu ecranul deschis
+    fireEvent.click(screen.getByTestId('settings-profile-save'));
+    expect(DB.get('bf-override')).toBe(15.8);
+    fireEvent.click(screen.getByTestId('profile-bf-manual'));
+    fireEvent.click(screen.getByTestId('settings-profile-save'));
+    expect(DB.get('bf-override')).toBeNull();
+  });
+
   it('BF% override invalid (peste banda) cu bifa ON NU scrie un override stricat', async () => {
     const { DB } = await import('../../../../db.js');
     renderScreen();

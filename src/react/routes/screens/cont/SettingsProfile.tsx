@@ -140,6 +140,9 @@ export function SettingsProfile(): JSX.Element {
     return v != null ? String(v) : '';
   });
 
+  // Ce era salvat cand s-a deschis ecranul (sau la ultima salvare de aici).
+  const bfSaved = useRef<number | null>(bfOverride === '' ? null : Number(bfOverride));
+
   // Build engine arg omitting empty fields (exactOptionalPropertyTypes — NU
   // pasa undefined explicit). Engine returns null daca lipseste vreun camp.
   // Inaltimea vine din draft.height (single source, P-02) — nu din stare locala.
@@ -402,15 +405,13 @@ export function SettingsProfile(): JSX.Element {
     // peste orice calcul + de BodyFatStrip). Cand bifa e OFF, sterge override-ul
     // (revine la auto US-Navy/Deurenberg). Valoare invalida cu bifa ON →
     // pastreaza auto (NU scrie un override stricat). NU blocheaza save-ul.
-    if (bfManual) {
-      const ov = Number(bfOverride);
-      if (Number.isFinite(ov) && ov >= 3 && ov <= 60) {
-        DB.set('bf-override', ov);
-      } else {
-        DB.set('bf-override', null);
-      }
-    } else {
-      DB.set('bf-override', null);
+    // Scris doar cand userul l-a schimbat aici: salvarea altui camp ar trimite valoarea
+    // de la deschiderea ecranului peste una mai noua, de pe alt telefon.
+    const ov = Number(bfOverride);
+    const bfNext = bfManual && Number.isFinite(ov) && ov >= 3 && ov <= 60 ? ov : null;
+    if (bfNext !== bfSaved.current) {
+      DB.set('bf-override', bfNext);
+      bfSaved.current = bfNext;
     }
     // §obiectiv-tinta 2026-05-28 — targetWeight + targetDate sunt persistate
     // direct in ObiectivCard (Progres tab) prin progresStore.setTargetObiectiv.
