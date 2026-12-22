@@ -164,11 +164,15 @@ export function markInviteAnswered(invite: LiveInvite): void {
   try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), keyOf(invite.host, invite.plan)].slice(-20))); } catch { /* private mode */ }
 }
 
+let beatOnTheWay: Promise<unknown> = Promise.resolve();
+
 /** False = it did not leave the phone, send it again (a refused one never will: settled). */
 export async function writeBeat(live: { host: string; startedAt?: number }, beat: Omit<Beat, 'name' | 'ts'>): Promise<boolean> {
   const uid = myUid();
   if (!uid) return true;
-  const r = await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, ...(live.startedAt === undefined ? {} : { session: live.startedAt }), name: myPartnerName(), ts: Date.now() });
+  const sent = rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, ...(live.startedAt === undefined ? {} : { session: live.startedAt }), name: myPartnerName(), ts: Date.now() });
+  beatOnTheWay = sent;
+  const r = await sent;
   return r.ok || r.denied === true;
 }
 
@@ -189,6 +193,7 @@ export async function readLive(live: { host: string; startedAt?: number }): Prom
 export async function endLive(live: { host: string; startedAt?: number }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
   const uid = myUid();
   if (!uid) return;
+  await beatOnTheWay; // landing after the goodbye, it would put me back in
   await untilSent(async () => {
     if (live.host === uid) {
       const now = await rest(`liveSessions/${uid}`);
