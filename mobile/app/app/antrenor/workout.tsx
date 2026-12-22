@@ -126,6 +126,7 @@ import {
 } from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
 import { isAssisted, loadOf } from '../../../../src/engine/dp/assistedLift.js';
+import { withdrawBusy } from '../../../../src/engine/crowdedStations.js';
 import { markAthleteWidgetActive, scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 const INACTIVITY_THRESHOLD_MIN = 7;
@@ -1213,6 +1214,7 @@ function WorkoutScreen(): React.JSX.Element {
       bumpActivity();
       const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
       const pulled = exercises?.[slotIdx];
+      if (pulled) withdrawBusy(pulled.engineName ?? pulled.name, { soon: true });
       if (pulled && isEnabled('live_order_sync_v1')) {
         const { engineName: en, of } = markNamesFor(pulled);
         setNowMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), ownMark(en, { of })]);

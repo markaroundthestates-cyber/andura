@@ -17,6 +17,8 @@ export const WINDOW_DAYS = 42;
 export const MIN_DAYS = 3;
 const KEEP = 10;
 const NO_GYM = '-';
+// Back on the lift this soon after "Ocupat": it was a mistake, not a queue.
+const MISTAKE_MS = 3 * 60000;
 
 // The two load ladders of pulley lifts: raises and flyes step finer on the same tower.
 const PULLEY = new Set(['matrix_cable', 'light_iso_cable']);
@@ -46,6 +48,20 @@ function readPending() {
 /** "Ocupat" pressed on this lift. @param {string} name @param {number} [now] */
 export function noteBusy(name, now = Date.now()) {
   DB.set(PENDING_KEY, [...readPending(), { gym: activeGym()?.id ?? NO_GYM, station: stationOf(name), ts: now }]);
+}
+
+/**
+ * He took "Ocupat" back in the same workout: its last mark does not count (dp_busy_undo_v1).
+ * @param {string} name @param {{soon?: boolean, now?: number}} [o] soon = only a mark just made
+ */
+export function withdrawBusy(name, { soon = false, now = Date.now() } = {}) {
+  if (!isEnabled('dp_busy_undo_v1')) return;
+  const pending = readPending();
+  const gym = activeGym()?.id ?? NO_GYM;
+  const station = stationOf(name);
+  const i = pending.map((p) => p.gym === gym && p.station === station).lastIndexOf(true);
+  if (i < 0 || (soon && now - pending[i].ts > MISTAKE_MS)) return;
+  DB.set(PENDING_KEY, pending.filter((_, k) => k !== i));
 }
 
 /** Keep what was marked during the session: one time per station and day. */

@@ -3311,6 +3311,10 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
+  //   toward a crowded station. Back on the lift within three minutes, the list closed or the
+  //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.
+  dp_busy_undo_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

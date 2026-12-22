@@ -29,7 +29,7 @@ import { keepLiveSlots } from '../../../../lib/liveLeader';
 import { plannedSets } from '../../../../lib/timeCut';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
-import { noteBusy } from '../../../../../engine/crowdedStations.js';
+import { noteBusy, withdrawBusy } from '../../../../../engine/crowdedStations.js';
 import { t } from '../../../../../i18n/index.js';
 
 // ── Busy-defer muscle-safety helper (founder 2026-06-12) ─────────────────────
@@ -213,7 +213,9 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // pick-list substitute remembers the exercise the slot STARTED as (a chain A → B → C
   // still leads back to A) and whether leaving A counted as a refusal. Keyed by the
   // substitute's id, which is unique per slot, so a later defer / reorder can't misalign it.
-  const [origins, setOrigins] = useState<Record<string, { original: PlannedExercise; refused: boolean }>>({});
+  const [origins, setOrigins] = useState<Record<string, { original: PlannedExercise; refused: boolean; busy: boolean }>>({});
+  // The open list came from "Ocupat", so its mark goes if he takes the press back.
+  const busyPick = useRef<boolean>(false);
 
   // Names already present in / pending elsewhere in the session — never offered
   // as a swap (no duplicate-in-session). Built fresh per open.
@@ -404,6 +406,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     bumpActivity();
     if (currentExercise.engineName) noteBusy(currentExercise.engineName);
     if (!deferCurrent(t('workout.swap.deferred', { name: currentExercise.name }))) {
+      busyPick.current = true;
       openPickList('equipment-swap');
       return;
     }
@@ -423,16 +426,22 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   );
 
   const handleNuVreau = useCallback((): void => {
+    busyPick.current = false;
     openPickList('ceva-nu-merge');
   }, [openPickList]);
 
   // 0 reps on the lightest load (dp_zero_reps_v1): the same list, easier lifts first. Not a
   // refusal: the lift itself stays in his plans.
-  const handleEasier = useCallback((): void => openPickList('equipment-swap', true), [openPickList]);
+  const handleEasier = useCallback((): void => {
+    busyPick.current = false;
+    openPickList('equipment-swap', true);
+  }, [openPickList]);
 
   const handleClosePick = useCallback((): void => {
+    if (busyPick.current && currentExercise.engineName) withdrawBusy(currentExercise.engineName);
+    busyPick.current = false;
     setPickSheet(CLOSED_PICK);
-  }, []);
+  }, [currentExercise.engineName]);
 
   // Apply the user's manual pick — swap the current exercise in-place (real DP
   // prescription, restart at set 1) + record the original + the chosen
@@ -467,9 +476,11 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         markRefusalTried(safeExIdx, engineName);
       }
       const swapped = row.exercise;
+      const busy = busyPick.current;
+      busyPick.current = false;
       setOrigins((o) => ({
         ...o,
-        [swapped.id]: o[currentExercise.id] ?? { original: currentExercise, refused: pickSheet.reason === 'refusal' },
+        [swapped.id]: o[currentExercise.id] ?? { original: currentExercise, refused: pickSheet.reason === 'refusal', busy },
       }));
       setExercises((prev) => {
         if (prev === null) return prev;
@@ -529,6 +540,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     bumpActivity();
     const original = origin.original;
     if (origin.refused && typeof original.engineName === 'string') undoRefusal(original.engineName);
+    if (origin.busy && original.engineName) withdrawBusy(original.engineName);
     setExercises((prev) => {
       if (prev === null) return prev;
       const next = prev.slice();

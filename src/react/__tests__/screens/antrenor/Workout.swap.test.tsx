@@ -434,6 +434,42 @@ describe('Workout swap — back to a deferred / swapped exercise', () => {
     expect(counter['Incline Barbell Bench']).toBeUndefined();
   });
 
+  /** The stations counted as busy once the session ends. */
+  const countedBusy = (): string[] => {
+    useWorkoutStore.getState().finishSession({ ts: Date.now(), exercises: [] } as unknown as Parameters<ReturnType<typeof useWorkoutStore.getState>['finishSession']>[0]);
+    const kept = JSON.parse(localStorage.getItem('dp-busy-stations') ?? '{}') as Record<string, Record<string, number[]>>;
+    return Object.values(kept).flatMap((s) => Object.keys(s));
+  };
+
+  it('"Ocupat" then "Fa-l acum" straight away: the machine does not count as busy', async () => {
+    mockPush();
+    await renderAndWait();
+    fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
+    await screen.findByTestId('deferred-strip');
+    const slot = Number(Object.keys(useWorkoutStore.getState().deferredExercises)[0]);
+    fireEvent.click(screen.getByTestId(`deferred-now-${slot}`));
+    expect(countedBusy()).toEqual([]);
+  });
+
+  it('"Ocupat" and the list closed, or the swap undone: does not count; the swap kept: counts', async () => {
+    const one = { ...SWAP_FIXTURE, exerciseCount: 1, exercises: [SWAP_FIXTURE.exercises[0]!] };
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(one);
+    await renderAndWait();
+    fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
+    fireEvent.click(await screen.findByTestId('swap-pick-cancel'));
+    expect(localStorage.getItem('dp-busy-pending')).toBe('[]');
+
+    fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
+    fireEvent.click(await screen.findByTestId('swap-pick-row-0'));
+    fireEvent.click(await screen.findByTestId('swap-back-to-original'));
+    expect(localStorage.getItem('dp-busy-pending')).toBe('[]');
+
+    fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
+    fireEvent.click(await screen.findByTestId('swap-pick-row-0'));
+    await screen.findByTestId('swap-back-to-original');
+    expect(countedBusy()).toEqual(['Incline Barbell Bench']);
+  });
+
   it('no way back once a set is logged on the substitute', async () => {
     await renderAndWait();
     fireEvent.click(screen.getByTestId('wv2-ex-action-nuvreau'));

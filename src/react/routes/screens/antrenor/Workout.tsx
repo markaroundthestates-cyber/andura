@@ -93,6 +93,7 @@ import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggre
 import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
 import { isAssisted, loadOf } from '../../../../engine/dp/assistedLift.js';
+import { withdrawBusy } from '../../../../engine/crowdedStations.js';
 import { useWakeLock } from './workout/useWakeLock';
 import { useWhyModalA11y } from './workout/useWhyModalA11y';
 import { useInactivityWatch } from './workout/useInactivityWatch';
@@ -1748,6 +1749,7 @@ export function Workout(): JSX.Element {
       bumpActivity();
       const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
       const pulled = exercises?.[slotIdx];
+      if (pulled) withdrawBusy(pulled.engineName ?? pulled.name, { soon: true });
       if (pulled && isEnabled('live_order_sync_v1')) {
         const { engineName: en, of } = markNamesFor(pulled);
         setNowMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), ownMark(en, { of })]);

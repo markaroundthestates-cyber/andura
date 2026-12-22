@@ -172,6 +172,16 @@ describe('"Ocupat" on a cable station (founder 2026-12-22)', () => {
     expect(Object.values(useWorkoutStore.getState().deferredExercises).map((e) => e.engineName).sort()).toEqual([OVERHEAD, KICKBACK].sort());
   });
 
+  it('"Fa-l acum" straight away: pressed by mistake, the station does not count as busy', async () => {
+    DB.set('dp-busy-pending', []);
+    await busyOn([OVERHEAD, 'Pec Deck / Cable Fly', 'Leg Extension']);
+    expect(DB.get('dp-busy-pending')).toMatchObject([{ station: 'pulley' }]);
+    const slot = Object.keys(useWorkoutStore.getState().deferredExercises)[0];
+    fireEvent.press(screen.getByTestId(`deferred-now-${slot}`));
+    await act(async () => {});
+    expect(DB.get('dp-busy-pending')).toEqual([]);
+  });
+
   it('only busy-station work left: opens the replacements', async () => {
     await busyOn([OVERHEAD, KICKBACK]);
     expect(await screen.findByTestId('swap-pick-sheet')).toBeTruthy();
