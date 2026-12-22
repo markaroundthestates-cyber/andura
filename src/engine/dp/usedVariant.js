@@ -21,6 +21,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 
 const WINDOW_DAYS = 60;
 const MIN_SESSIONS = 2;
+const SESSION_MAX_MS = 5 * 3600000;
 
 const norm = (s) => String(s).toLowerCase().replace(/[/()]/g, ' ').replace(/\s+/g, ' ').trim();
 const isStation = (t) => t === 'cable' || t === 'machine';
@@ -86,8 +87,12 @@ export function usedVariantEquipmentGate(user) {
   return (name) => equipmentAllowsLift(name, equipment);
 }
 
-/** Distinct session days per logged name in the window. @returns {Map<string, number>} */
-export function recentSessionsByName() {
+/**
+ * Distinct session days per logged name in the window.
+ * @param {number[]} [sharedEnds] when his sessions with a friend ended: their sets do not count
+ * @returns {Map<string, number>}
+ */
+export function recentSessionsByName(sharedEnds = []) {
   const logs = /** @type {Array<{ex?: string, ts?: number, date?: string}>|null} */ (DB.getShared ? DB.getShared('logs') : DB.get('logs'));
   /** @type {Map<string, Set<string>>} */
   const days = new Map();
@@ -97,6 +102,7 @@ export function recentSessionsByName() {
   const since = newest - WINDOW_DAYS * 86400000;
   for (const l of logs) {
     if (!l || typeof l.ex !== 'string' || !(Number(l.ts) >= since)) continue;
+    if (sharedEnds.some((end) => Number(l.ts) <= end && end - Number(l.ts) < SESSION_MAX_MS)) continue;
     const day = typeof l.date === 'string' ? l.date : String(Math.floor(Number(l.ts) / 86400000));
     (days.get(l.ex) ?? days.set(l.ex, new Set()).get(l.ex))?.add(day);
   }
@@ -111,11 +117,12 @@ export function recentSessionsByName() {
  * @param {(name: string) => boolean} [allowed] dp_used_variant_equipment_v1 — the composer's
  *   equipment gate: a twin or hinge he cannot load here is never the rename (DB-only profile
  *   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40)
+ * @param {number[]} [sharedEnds] see recentSessionsByName
  * @returns {ReadonlyArray<T>}
  */
-export function onUsedVariants(exercises, excluded, allowed) {
+export function onUsedVariants(exercises, excluded, allowed, sharedEnds) {
   if (!Array.isArray(exercises) || !exercises.length) return exercises;
-  const used = recentSessionsByName();
+  const used = recentSessionsByName(sharedEnds);
   if (!used.size) return exercises;
   const names = new Set(exercises.map((e) => e && e.name));
   // dp_used_variant_missing_v1 (Codex audit 12-15, program #10) — a twin he marked

@@ -27,6 +27,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { isSharedSession } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
@@ -1739,6 +1740,8 @@ export async function composePlannedWorkoutToday(
         (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow),
         // dp_used_variant_equipment_v1 — only a lift his equipment allows (the composer's gate).
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
+        // dp_known_lifts_v1 — what he did with a friend is no preference.
+        isEnabled('dp_known_lifts_v1') ? (userState.recentSessions as Array<{ ts: number }>).filter(isSharedSession).map((s) => s.ts) : undefined,
       )
       : stationed;
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.

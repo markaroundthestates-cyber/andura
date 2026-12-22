@@ -25,6 +25,15 @@ describe('onUsedVariants — the plan names the twin he trains', () => {
     expect(out.map((e) => e.name)).toEqual(['Pec Deck / Cable Fly', 'Lat Pulldown', 'Machine Shoulder Press']);
   });
 
+  it('sessions trained with a friend do not make a habit (dp_known_lifts_v1)', () => {
+    const own = [1, 9].map((d) => ({ ex: 'Wide-Grip Lat Pulldown', w: 50, reps: 9, ts: T0 - d * DAY }));
+    const shared = [3, 6, 13, 16].map((d) => ({ ex: 'Lat Pulldown', w: 50, reps: 9, ts: T0 - d * DAY }));
+    localStorage.setItem('logs', JSON.stringify([...own, ...shared]));
+    const plan = [{ name: 'Wide-Grip Lat Pulldown' }];
+    expect(onUsedVariants(plan)[0].name).toBe('Lat Pulldown');
+    expect(onUsedVariants(plan, undefined, undefined, shared.map((r) => r.ts + 35 * 60000))[0].name).toBe('Wide-Grip Lat Pulldown');
+  });
+
   it('never repeats a lift already in the session', () => {
     const out = onUsedVariants([{ name: 'Lat Pulldown' }, { name: 'Wide-Grip Lat Pulldown' }]);
     expect(out.map((e) => e.name)).toEqual(['Lat Pulldown', 'Wide-Grip Lat Pulldown']);

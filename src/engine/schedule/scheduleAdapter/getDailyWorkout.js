@@ -89,7 +89,8 @@ import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
 import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
 import { gluteShare } from '../gluteCredit.js';
-import { getExerciseMetadata } from '../../exerciseLibrary.js';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
+import { regularLifts } from '../../regularLifts.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1705,9 +1706,15 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // the S/A/B/C/D selection band (exerciseTierRank.js) as the PRIMARY quality key +
     // hard-excludes D-band anti-patterns (last-option guarded). PR-history continuity (band 0) + squat-primacy + all gates intact.
     danielTierSelect: isEnabled('dp_daniel_tier_select_v1'),
-    // dp_lift_scores_v1 — the consensus score orders the pools, near-equal lifts tie.
+    // dp_lift_scores_v1 — the consensus score orders the pools, near-equal lifts tie;
+    // dp_known_lifts_v1 — the lifts he trains regularly now come first.
     liftPick: isEnabled('dp_lift_scores_v1')
-      ? { advanced: userState?.profileTier === 'T2', regular: null }
+      ? {
+        advanced: userState?.profileTier === 'T2',
+        regular: isEnabled('dp_known_lifts_v1')
+          ? regularLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary)
+          : null,
+      }
       : null,
     // FINER sub-family selection dedup (dp_selection_dedup_v1, default ON →
     // SWAP-not-add). When ON, the in-session movement dedup keys with deepFamily=true

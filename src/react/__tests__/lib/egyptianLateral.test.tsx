@@ -55,7 +55,7 @@ describe('the entry', () => {
 });
 
 describe('never the coach', () => {
-  it('no plan contains it, not even once he has logged it', () => {
+  it('the composer never proposes it on its own (his own: regularLifts.test.js)', () => {
     expect(isActiveExercise(NAME)).toBe(false);
     for (const cluster of ['push', 'pull', 'upper', 'full']) {
       for (let s = 0; s < 25; s++) {

@@ -3191,6 +3191,10 @@ export const FLAGS = Object.freeze({
   //   a movement instead of the S/A/B/C bands; under 4 points apart = equally good.
   //   exerciseConsensus.js + liftOrder.js. Pinned OFF in fp + sims.
   dp_lift_scores_v1: { rollout: 1, default: true },
+  // dp_known_lifts_v1 (founder 2026-12-22) — the lifts he trains regularly now come before any
+  //   other; sessions shared with a friend do not count. regularLifts.js. Needs
+  //   dp_lift_scores_v1. Pinned OFF in fp + sims.
+  dp_known_lifts_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

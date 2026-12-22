@@ -260,6 +260,18 @@ describe('training friends — a session travels', () => {
     expect(sessions[0]!.name).toBe('Daniel');
   });
 
+  it('a session sent to a friend is marked as trained together, once, for every device', async () => {
+    await befriend();
+    useWorkoutStore.setState({ sessionsHistory: [LEGS, { ...LEGS, ts: LEGS.ts + 3 * 864e5 }] });
+    await sendSessionToFriend(LEGS, 'friend');
+    const [sent, other] = useWorkoutStore.getState().sessionsHistory;
+    expect(sent).toMatchObject({ ts: LEGS.ts, withFriends: true });
+    expect(sent!.editedAt).toBeGreaterThan(0);
+    expect(other!.withFriends).toBeUndefined();
+    await sendSessionToFriend(LEGS, 'friend');
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.editedAt).toBe(sent!.editedAt);
+  });
+
   it('the friend gets exactly what he can do — weights as logged, his own PRs, streak', async () => {
     await befriend();
     await sendSessionToFriend(LEGS, 'friend');

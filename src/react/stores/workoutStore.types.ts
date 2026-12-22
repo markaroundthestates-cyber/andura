@@ -238,6 +238,9 @@ export interface LastSessionSummary {
   // Friends (uids) who were in the live session this one was trained in: each saved his
   // own, so it is not offered to them ("Trimite si lui").
   liveWith?: string[];
+  // Trained with a friend, however it was shared (since 2026-12-22): its lifts do not say
+  // what he prefers (regularLifts.js).
+  withFriends?: boolean;
 }
 
 // ── Logs writeback shim (CRIT #2 shape-check audit chat 5) ─────────────────
