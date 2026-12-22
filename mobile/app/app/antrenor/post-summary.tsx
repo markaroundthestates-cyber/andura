@@ -9,6 +9,7 @@ import { Trophy, Check, Flame } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { DB } from '../../../../src/db.js';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
@@ -86,6 +87,7 @@ export default function PostSummary(): React.JSX.Element {
   // finish left a one-shot record; read it once, clear it, show it here only.
   const [nof1Line] = useState<string | null>(() => {
     try {
+      if (!isEnabled('dp_nof1_v1')) return null;
       const rec = DB.get('dp-nof1-narration') as { exercise?: string; arm?: string } | null;
       if (!rec || typeof rec.exercise !== 'string' || !rec.exercise) return null;
       if (rec.arm !== 'volume' && rec.arm !== 'intensity') return null;

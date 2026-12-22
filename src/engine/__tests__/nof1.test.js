@@ -18,6 +18,8 @@ import {
   NOF1_MIN_TRAINING_AGE,
   NOF1_SET_BIAS,
   NOF1_ARMS,
+  NOF1_NARRATION_KEY,
+  retireNof1,
 } from '../dp/nof1.js';
 import { DP } from '../dp.js';
 
@@ -161,6 +163,36 @@ describe('advanceExperiment — pure arm stepper', () => {
       { exercise: EX, arm: NOF1_ARMS[1], sessionsInArm: NOF1_BLOCK_SESSIONS - 1, slopeArmA: 5 }, 4, 2,
     );
     expect(decided?.arm).toBeNull(); // diff 1 < band 2 → no winner
+  });
+});
+
+// ── Off since audit R5-151 ────────────────────────────────────────────────────
+describe('experiment off by default — a stored winner has no effect and is cleared', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('Leg Extension with a stored winner: the sets are not moved', () => {
+    localStorage.setItem('logs', JSON.stringify(Array.from({ length: 4 }, (_, i) => ({ ex: EX, w: 40, reps: 12, rpe: 7.5, ts: BASE + i * DAY }))));
+    const smart = () => DP.getSmartRecommendation(EX, null, null, BASE + 10 * DAY, null, []);
+    const plain = smart();
+    for (const arm of ['volume', 'intensity']) {
+      savePreference(EX, { arm, decidedTs: 1, slopeA: 9, slopeB: 1 });
+      expect(smart()).toEqual(plain);
+    }
+  });
+
+  it('retireNof1 clears the winner and the waiting message; with the flag on it keeps them', () => {
+    const seed = () => {
+      savePreference(EX, { arm: 'volume', decidedTs: 1, slopeA: 9, slopeB: 1 });
+      localStorage.setItem(NOF1_NARRATION_KEY, JSON.stringify({ exercise: EX, arm: 'volume', ts: 1 }));
+    };
+    seed();
+    ON();
+    retireNof1();
+    expect(loadPreference(EX)?.arm).toBe('volume');
+    localStorage.removeItem('_devFlags');
+    retireNof1();
+    expect(loadPreference(EX)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(NOF1_NARRATION_KEY))).toBeNull();
   });
 });
 

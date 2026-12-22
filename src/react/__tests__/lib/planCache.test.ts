@@ -1,6 +1,7 @@
 // plan_cache_v1 (founder 2026-10-10: "cache... dar si un mecanism de refresh ca sa nu
 // arate date eronate dupa o modificare"). The plan is reused only while NOTHING it
 // reads changed; any stored write, a session hint, a new day or 15 min recompose.
+import { noteBusy } from '../../../engine/crowdedStations.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cachedPlan, invalidatePlanCache, planFingerprint, PLAN_CACHE_TTL_MS } from '../../lib/planCache';
 import { setMachineNote } from '../../../engine/dp/machineNotes.js';
@@ -66,6 +67,14 @@ describe('planCache', () => {
     await cachedPlan('today|{"differentMuscleCluster":"legs"}', compose);
     await cachedPlan('day|3', compose);
     expect(compose).toHaveBeenCalledTimes(3);
+  });
+
+  it('"Ocupat" pressed mid-workout does not compose the plan again', async () => {
+    await cachedPlan('today|{}', compose);
+    noteBusy('Bayesian Curl');
+    expect(localStorage.getItem('dp-busy-pending')).toContain('pulley');
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(1);
   });
 
   it('flag OFF → every read recomposes', async () => {

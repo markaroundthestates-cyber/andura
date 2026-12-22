@@ -287,7 +287,7 @@ export function ownLoadsForGuard(ex) {
 
 /**
  * Rungs he stepped past, ascending. PURE given the rows.
- * @param {Array<{ex?: string, w?: number, ts?: number, rpe?: number, rk?: number, session?: number}>} rows
+ * @param {Array<{ex?: string, w?: number, ts?: number, rpe?: number, rk?: number, session?: number, dl?: boolean}>} rows
  * @param {string} ex
  * @param {(w: number) => number} [easeStep] the station's raw one-step-down from w
  * @param {RowScan} [scan] internal: the stored log's index
@@ -302,11 +302,14 @@ export function refusedRungsFromRows(rows, ex, easeStep, scan = _scanRows) {
     .sort((a, b) => Number(a.ts) - Number(b.ts));
   const logged = new Set(mine.map((l) => round05(Number(l.w))));
   const refused = new Set();
+  const sameVisit = isEnabled('dp_refused_same_visit_v1');
   for (let i = 1; i < mine.length; i++) {
     const r = mine[i];
     const prev = mine[i - 1];
     const rk = Number(r.rk);
     const sameSession = r.session != null && r.session === prev.session;
+    // A new visit may start lower and a light week goes lower on purpose (`dl`).
+    if (sameVisit && (!sameSession || r.dl === true || prev.dl === true)) continue;
     const offered = Number.isFinite(rk) && rk > 0 ? rk
       : (sameSession && Number(prev.rpe) >= 8.5 && typeof easeStep === 'function' ? easeStep(Number(prev.w)) : NaN);
     if (!(offered > 0)) continue;
@@ -330,15 +333,22 @@ let _refusedCache = new Map();
 
 /**
  * Memoized refusedRungsFromRows over the live logs (empty with the flag off).
- * @param {string} ex @param {(w: number) => number} [easeStep] @returns {number[]}
+ * @param {string} ex @param {(w: number) => number} [easeStep]
+ * @param {string|null} [gid] only the rows logged at that gym @param {boolean} [untagged] plus
+ *   the rows with no gym @returns {number[]}
  */
-export function refusedRungs(ex, easeStep) {
+export function refusedRungs(ex, easeStep, gid, untagged) {
   if (!isEnabled('dp_refused_rungs_v1') || typeof ex !== 'string' || !ex) return [];
   const rows = _rows();
   if (_refusedRaw !== _rawCache) _refusedCache = new Map();
   _refusedRaw = _rawCache;
-  if (!_refusedCache.has(ex)) _refusedCache.set(ex, refusedRungsFromRows(rows, ex, easeStep, _scanStored));
-  return /** @type {number[]} */ (_refusedCache.get(ex));
+  const key = gid ? `${gid}${untagged ? '+' : ''}|${ex}` : ex;
+  if (!_refusedCache.has(key)) {
+    _refusedCache.set(key, gid
+      ? refusedRungsFromRows(rows.filter((l) => l && (l.g === gid || (untagged && !l.g))), ex, easeStep)
+      : refusedRungsFromRows(rows, ex, easeStep, _scanStored));
+  }
+  return /** @type {number[]} */ (_refusedCache.get(key));
 }
 
 /**

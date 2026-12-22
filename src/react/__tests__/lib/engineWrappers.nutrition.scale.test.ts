@@ -76,6 +76,20 @@ describe('resolveEnergyMagnitude — scale-read deficit', () => {
     expect(out!.severity).toBeGreaterThan(0);
   });
 
+  it('ten daily weigh-ins do not outvote the month (dp_scale_week_pairs_v1, audit R5-017)', () => {
+    seed('slabire', 0);
+    establishedCut();
+    const day = (ago: number): string => new Date(NOW - ago * DAY).toISOString().slice(0, 10);
+    const daily = Array.from({ length: 10 }, (_, i): [number, number] => [9 - i, 81.4 - i * 0.1]);
+    const pts: Array<[number, number]> = [[30, 82], [23, 81.8], [16, 81.5], ...daily];
+    useProgresStore.setState({ weightLog: pts.map(([ago, kg]) => ({ date: day(ago), kg, ts: NOW - ago * DAY })) } as never);
+    const on = resolveEnergyMagnitude(NOW)!;
+    expect(on.source).toBe('scale');
+    expect(on.kcalPerDay).toBeLessThan(500);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_scale_week_pairs_v1: false }));
+    expect(resolveEnergyMagnitude(NOW)!.kcalPerDay).toBeGreaterThan(700);
+  });
+
   it('flag OFF → the planned severity, no source (byte-identical shape)', () => {
     seed('slabire', 0);
     localStorage.setItem('_devFlags', JSON.stringify({ dp_energy_scale_v1: false }));

@@ -50,6 +50,9 @@ import { SignatureButton, primaryFill } from '../signature/SignatureButton';
 import { SignatureReadinessRing } from '../signature/ReadinessRing';
 import { RatingsStrip90Day } from '../Istoric/RatingsStrip90Day';
 import Istoric from '../../app/app/istoric';
+import { Calendar7Day } from '../Calendar7Day';
+import { OverlayHost } from '../OverlayModal';
+import { useScheduleStore } from '../../../src/react/stores/scheduleStore';
 import LogWeight from '../../app/app/progres/log-weight';
 import { useSignature, type Signature } from '../signature';
 import { GYM_SCROLL_COVER, GymBackdrop, GymScene, gymScroll } from '../skins/GymScene';
@@ -312,9 +315,40 @@ it('the 90-day strip draws a right-on session in its own colour, not a grey line
   act(() => useWorkoutStore.setState({ sessionsHistory: [] }));
 });
 
-it('History keeps the 90-day strip in the gym look', () => {
+it('History has no 90-day strip in the gym look', () => {
   render(<Istoric />);
-  expect(screen.getByTestId('ratings-strip-90day')).toBeTruthy();
+  expect(screen.getByTestId('calendar-heatmap')).toBeTruthy();
+  expect(screen.queryByTestId('ratings-strip-90day')).toBeNull();
+});
+
+describe('which day is open', () => {
+  afterEach(() => { jest.useRealTimers(); act(() => useWorkoutStore.setState({ sessionsHistory: [] })); });
+
+  it.each(MODES)('%s: a day picked in History is filled, unlike today and the trained days', (mode) => {
+    act(() => useSettingsStore.setState({ theme: mode }));
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 12), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    const day = (d: number) => ({ ts: new Date(2026, 11, d, 10).getTime(), exercises: [{ sets: [{ rating: 'potrivit' }] }] });
+    act(() => useWorkoutStore.setState({ sessionsHistory: [day(20), day(21), day(22)] } as never));
+    render(<><Probe /><Istoric /></>);
+    fireEvent.press(screen.getByTestId('cal-cell-21'));
+    const bg = (d: number) => css(screen.getByTestId(`cal-cell-${d}`)).backgroundColor;
+    expect(bg(21)).toBe(seen.sig.accent);
+    expect(bg(20)).not.toBe(bg(21));
+    expect(bg(22)).not.toBe(bg(21));
+    expect(contrast(seen.colors.onAccent, seen.sig.accent)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the day sheet names its day in full, and the strip fills that day instead of today', () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 12), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    act(() => useScheduleStore.setState({ days: ['training', 'training', 'rest', 'training', 'training', 'training', 'rest'], weekStartISO: '2026-12-21', editMode: false }));
+    render(<><Probe /><Calendar7Day /><OverlayHost /></>);
+    const bg = (i: number) => css(screen.getByTestId(`calendar-day-${i}`)).backgroundColor;
+    expect(bg(1)).toBe(seen.sig.accent);
+    fireEvent.press(screen.getByTestId('calendar-day-2'));
+    expect(bg(2)).toBe(seen.sig.accent);
+    expect(bg(1)).not.toBe(seen.sig.accent);
+    expect(screen.getByTestId('schedule-day-preview-day').props.children).toBe(`${t('weekdays.full.3')}, 23 ${t('months.fullGenitive.11')}`);
+  });
 });
 
 describe('workout pieces', () => {

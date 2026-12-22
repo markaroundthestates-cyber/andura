@@ -306,10 +306,13 @@ export function WorkoutPreview(): JSX.Element {
   // A3 honest-fallback actions. hasNoPlan = engine settled (not loading) with
   // zero exercises to show — the only case the old fake demo list rendered.
   const hasNoPlan = !loading && (!displayExercises || displayExercises.length === 0);
+  const byExclusions = hasNoPlan && workout?.emptiedByExclusions === true;
   // "Try X instead of Y?" — not in a session shared with friends or adjusted for pain.
   const sharedToday = useWorkoutStore((s) => s.sessionTrainWith.length > 0);
   const [answered, setAnswered] = useState<boolean>(false);
-  const proposal = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  const asked = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  // Only with that lift in the list below (a missing machine may have replaced it): else it waits.
+  const proposal = displayExercises?.some((ex) => (ex.engineName ?? ex.name) === asked?.from) ? asked : undefined;
   function handleProposal(answer: 'yes' | 'no'): void {
     if (!proposal) return;
     answerProposal(proposal, answer);
@@ -503,17 +506,29 @@ export function WorkoutPreview(): JSX.Element {
           aria-live="polite"
         >
           <h2 className="font-display text-lg font-bold text-ink tracking-tight">
-            {t('workout.preview.emptyPlan.heading')}
+            {t(byExclusions ? 'workout.preview.emptyPlan.excludedHeading' : 'workout.preview.emptyPlan.heading')}
           </h2>
           <p className="text-sm text-ink2 leading-relaxed mt-2 mb-4">
-            {t('workout.preview.emptyPlan.body')}
+            {t(byExclusions ? 'workout.preview.emptyPlan.excludedBody' : 'workout.preview.emptyPlan.body')}
           </p>
           <div className="flex flex-col gap-2.5">
+            {byExclusions && (
+              <button
+                type="button"
+                onClick={() => navigate(gotoPath('aparate-lipsa'))}
+                data-testid="preview-empty-exclusions"
+                className="btn-primary-lift pulse-grad-bg w-full py-3.5 text-paper rounded-full text-base font-semibold"
+              >
+                {t('workout.preview.emptyPlan.excludedCta')}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleRetry}
               data-testid="preview-empty-retry"
-              className="btn-primary-lift pulse-grad-bg w-full py-3.5 text-paper rounded-full text-base font-semibold"
+              className={byExclusions
+                ? 'w-full py-3.5 rounded-full text-base font-semibold border border-line text-ink'
+                : 'btn-primary-lift pulse-grad-bg w-full py-3.5 text-paper rounded-full text-base font-semibold'}
             >
               {t('workout.preview.emptyPlan.retry')}
             </button>

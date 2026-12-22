@@ -169,7 +169,7 @@ describe('computeACWR reads the log in one pass (perf 2026-12-19)', () => {
   }
   for (const flag of [true, false]) {
     it(`matches the three-pass sums (dp_acwr_uncoupled_v1 ${flag ? 'ON' : 'OFF'})`, () => {
-      localStorage.setItem('_devFlags', JSON.stringify({ dp_acwr_uncoupled_v1: flag }));
+      localStorage.setItem('_devFlags', JSON.stringify({ dp_acwr_uncoupled_v1: flag, dp_acwr_real_span_v1: false }));
       for (const now of [NOW, NOW - 3 * DAY, NOW - 20 * DAY]) {
         const acute = loadUnits(logs, now, 7);
         const chronic = loadUnits(logs, now, 28);

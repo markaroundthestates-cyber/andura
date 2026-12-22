@@ -32,6 +32,7 @@ import { t } from '../../../../../src/i18n/index.js';
 const SESSION = { title: 'Workout', meta: '', ts: 1_766_000_000_000, sets: 4, durationMin: 32, volumeKg: 2400, exercises: [] };
 
 beforeEach(() => {
+  DB.set('_devFlags', {});
   (sendSessionToFriend as jest.Mock).mockClear();
   useCoachStore.setState({ persona: 'gigica' });
   act(() => {
@@ -54,7 +55,14 @@ it('kcal come from the duration and the bodyweight, not from the tonnage', () =>
   expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/149/);
 });
 
-it('shows the n-of-1 narration once and clears it', () => {
+it('a leftover n-of-1 winner is not shown (experiment off, audit R5-151)', () => {
+  DB.set('dp-nof1-narration', { exercise: 'Leg Press', arm: 'volume' });
+  render(<PostSummary />);
+  expect(screen.queryByTestId('summary-nof1-line')).toBeNull();
+});
+
+it('shows the n-of-1 narration once and clears it (flag on)', () => {
+  DB.set('_devFlags', { dp_nof1_v1: true });
   DB.set('dp-nof1-narration', { exercise: 'Leg Press', arm: 'volume' });
   const first = render(<PostSummary />);
   expect(screen.getByTestId('summary-nof1-line')).toBeTruthy();

@@ -43,8 +43,6 @@ interface ScheduleDayPreviewSheetProps {
   dayIdx: number | null;
   /** Live schedule kind for that day — drives rest vs training routing. */
   dayKind: DayKind;
-  /** Localized day label (e.g. "Mon" / "L") for the sheet title. */
-  dayLabel: string;
   onClose: () => void;
 }
 
@@ -156,7 +154,6 @@ export function ScheduleDayPreviewSheet({
   open,
   dayIdx,
   dayKind,
-  dayLabel,
   onClose,
 }: ScheduleDayPreviewSheetProps): React.JSX.Element | null {
   const { colors } = useTheme();
@@ -233,6 +230,7 @@ export function ScheduleDayPreviewSheet({
   if (!open || dayIdx === null) return null;
 
   const isRest = dayKind === 'rest';
+  const date = dateForWeekdayIndex(dayIdx);
   const kindLabel = isRest
     ? t('calendar.dayPreview.restKind')
     : t('calendar.dayPreview.trainingKind');
@@ -272,9 +270,16 @@ export function ScheduleDayPreviewSheet({
           }}
         >
           <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
-            <Kicker color={colors.olive}>
-              {t('calendar.dayPreview.title', { day: dayLabel, kind: kindLabel })}
-            </Kicker>
+            {/* The sheet covers the week strip: this line alone says which day is open. */}
+            <Text
+              testID="schedule-day-preview-day"
+              accessibilityRole="header"
+              className="font-display"
+              style={{ fontSize: 22, fontWeight: '700', color: colors.brick, marginBottom: 4 }}
+            >
+              {`${t(`weekdays.full.${date.getDay()}`)}, ${date.getDate()} ${t(`months.fullGenitive.${date.getMonth()}`)}`}
+            </Text>
+            <Kicker color={colors.olive}>{kindLabel}</Kicker>
 
             {hasSession && (
               <Text testID="schedule-day-preview-title" className="font-display" style={titleText}>

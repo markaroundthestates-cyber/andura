@@ -9,7 +9,7 @@ import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
-import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
+import { subfloorDemoW } from './dp/demoFloorSubfloor.js'; import { floorAfterHard } from './dp/hardFloor.js';
 import { now as clockNow } from './clock.js';
 import { suggestStartWeight } from './coldStartGuidelines.js';
 import { isEnabled } from '../util/featureFlags.js';
@@ -37,13 +37,13 @@ import { failedSetTarget, holdFailedPin, holdWorkedLoad } from './dp/failedLoad.
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
-import { behaviorRirOffset } from './dp/behaviorDistill.js';
-import { shouldProbe, probeSet } from './dp/activeProbing.js';
+import { behaviorRirOffset, oneCorrection } from './dp/behaviorDistill.js';
+import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
-import { easyHit, easyHitRun, easyRunGrowth, limitClimb } from './dp/easyRun.js';
+import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -562,6 +562,7 @@ export const DP = {
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
   _demoLogs(ex) { const l = withoutDeload(readOnlyLogs(ex, 60) ?? this.getLogs(ex, 60, true), 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _climbNote(/** @type {string} */ ex, /** @type {number} */ kg) { return liftedBefore(this.getLogs(ex, 60, true), kg) ? `Revenim la ${kg} kg, greutate pe care ai mai ridicat-o.` : `Te descurci usor → urcam la ${kg} kg, catre nivelul tau real.`; },
 
   /**
    * @param {string} ex
@@ -631,7 +632,7 @@ export const DP = {
     // even without `ex`). Both flags OFF → `base` unchanged → byte-identical.
     let corr = 0;
     if (ex && isEnabled('dp_temperament_v1')) corr += temperamentBias(ex);
-    if (isEnabled('dp_behavior_distill_v1')) corr += behaviorRirOffset();
+    if (isEnabled('dp_behavior_distill_v1')) corr = oneCorrection(corr, behaviorRirOffset());
     if (corr !== 0) return Math.max(0, base + corr);
     return base;
   },
@@ -833,17 +834,17 @@ export const DP = {
     const globalObs = [];
     const learned = /** @type {Array<[string, {bias:number, n:number}]>} */ ([]); // one write after the loop (saveTemperaments)
     for (const ex of Object.keys(byEx)) {
-      const rMin = this.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
+      const [rMin = 8, repMax] = this.getPhaseAwareRepRange(ex, isInCut);
       const demoKg = this._demonstratedWorkingW_e1rm(ex, rMin) || this._demonstratedWorkingW(ex, rMin);
       const sets = byEx[ex]
         .slice()
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)) // oldest-first
-        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
+        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, repMax, rk: l.rk, demoKg, ts: Number(l.ts) || 0 }));
       const perEx = temperamentBiasFromLogs(sets);
       if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);
     }
-    const g = globalObs.length ? temperamentBiasFromLogs(globalObs) : null;
+    const g = temperamentBiasFromLogs(isEnabled('dp_rating_evidence_v1') ? globalObs.sort((a, b) => a.ts - b.ts) : globalObs); // the last sets weigh most: by date, not lift by lift (R5-147)
     if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
     if (learned.length) saveTemperaments(learned); // quota-guarded; never throws
   },
@@ -1498,14 +1499,14 @@ export const DP = {
           // note from the resolved kg.
           const snappedFloor = this.roundToStep(floorW, ex);
           const equipType = getEquipmentType(ex);
-          result.kg = isEnabled('dp_ladder_snap_reconcile_v1')
+          result.kg = floorAfterHard(this, ex, isEnabled('dp_ladder_snap_reconcile_v1')
             ? reconcileFloorUp({
               snappedFloor,
               rawDemoW: this._demonstratedWorkingW(ex, rng[0] ?? 8),
               plateLoaded: equipType === 'barbell_heavy' || equipType === 'barbell_plates',
               ex, roundToStep: (k, e) => this.roundToStep(k, e), getNextWeight,
             })
-            : snappedFloor;
+            : snappedFloor, result, rng, { next: getNextWeight, prev: getPrevWeight }); // dp_hard_no_raise_v1
           // Re-tag a down-ratchet status as a floor HOLD so the note matches the kg
           // (EASE BACK / SCALE BACK can no longer claim to lighten below proven kg).
           if (result.status === 'EASE BACK' || result.status === 'SCALE BACK') {
@@ -1514,9 +1515,8 @@ export const DP = {
             result.statusLabel = '🟢 La nivelul tau';
             result.progressionNote = `Ramanem la ${result.kg} kg · nivelul pe care l-ai demonstrat deja.`;
           } else if (result.status === 'CATCH UP') {
-            // The floor lifted the catch-up step straight to the demonstrated load —
-            // keep the note's kg aligned with the final prescribed kg.
-            result.progressionNote = `Te descurci usor → urcam la ${result.kg} kg, catre nivelul tau real.`;
+            // The floor lifted the catch-up step to the demonstrated load: the note names the final kg.
+            result.progressionNote = this._climbNote(ex, result.kg);
           } else if (
             isEnabled('dp_cap_after_calib_v1')
             && cappedAtKg > 0
@@ -1573,7 +1573,7 @@ export const DP = {
             } else if (dec.noteKind === 'ease-hold-trim') {
               result.progressionNote = `A fost greu · ramanem la ${result.kg} kg dar tintim ${result.repsTarget} reps.`;
             } else if (dec.noteKind === 'climb-catchup') {
-              result.progressionNote = `Te descurci usor → urcam la ${result.kg} kg, catre nivelul tau real.`;
+              result.progressionNote = this._climbNote(ex, result.kg);
             } else if (dec.noteKind === 'climb-up') {
               result.progressionNote = `Ai progresat → urcam la ${result.kg} kg.`;
             }
@@ -1934,7 +1934,7 @@ export const DP = {
             status: 'CATCH UP',
             statusColor: 'var(--green)',
             statusLabel: '🟢 Urcam la nivelul tau',
-            progressionNote: `Te descurci usor → urcam la ${climbKg} kg, catre nivelul tau real.`,
+            progressionNote: this._climbNote(ex, climbKg),
             progressionStage: 2
           };
         }
@@ -2446,7 +2446,7 @@ export const DP = {
     // legacy. Reasons off the JUST-LOGGED load (not dpState.lastW, empty all
     // session on a cold-start lift) so an override is honored on the first session.
     const override = manualOverrideTarget(
-      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1'), followReps: isEnabled('dp_insession_override_follow_v1') },
+      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1'), followReps: isEnabled('dp_insession_override_follow_v1'), upReps: isEnabled('dp_override_up_reps_v1'), strictBelow: isEnabled('dp_override_bottom_rung_v1') },
       { getPrevWeight: getPrevWeightGym, getNextWeight: getNextWeightGym, roundToStep: (kg, e) => this.roundToStep(kg, e), e1RMForSet: (w, reps, rpe, e) => this.e1RMForSet(w, reps, rpe, e), t },
     );
     if (override) return override;
@@ -2881,7 +2881,7 @@ export const DP = {
         const probeKg = this.roundToStep(probeSet(result.kg, ceilKg, nextStep), ex);
         // Only surface a probe that is a REAL step above the working load (on a
         // coarse stack the bounded overload can round back to the same rung → skip).
-        if (probeKg > result.kg) {
+        if (probeFits(probeKg, result.kg)) {
           // noteKind = structured token; UI resolves the i18n copy (workout.activeProbe.*).
           result.activeProbe = { kg: probeKg, reps: rTarget, sigma, noteKind: 'calibration' };
         }

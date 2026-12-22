@@ -150,6 +150,18 @@ describe('"Ocupat" with nothing left after this exercise', () => {
   });
 });
 
+describe('an assisted lift in the workout', () => {
+  it('its kg reads as help; the lift after it keeps plain kg', async () => {
+    const ex = (engineName: string) => ({ id: engineName, name: engineName, engineName, sub: '', sets: 2, targetKg: 40, targetReps: 8, restSec: 60 });
+    planForCall = () => ({ ...PLAN, exerciseCount: 2, exercises: [ex('Assisted Dip Machine'), ex('Leg Extension')] });
+    render(<Workout />);
+    expect((await screen.findByTestId('setlog-tinta-kg-input')).props.accessibilityLabel).toBe(t('setLog.kgHelp'));
+    fireEvent.press(screen.getByTestId('wv2-ex-action-ocupat'));
+    await act(async () => {});
+    expect(screen.getByTestId('setlog-tinta-kg-input').props.accessibilityLabel).toBe('kg');
+  });
+});
+
 describe('"Ocupat" on a cable station (founder 2026-12-22)', () => {
   const ex = (engineName: string) => ({ id: engineName, name: engineName, engineName, sub: '', sets: 2, targetKg: 20, targetReps: 10, restSec: 60 });
   const OVERHEAD = 'Cable Overhead Triceps Extension Rope';
@@ -170,6 +182,16 @@ describe('"Ocupat" on a cable station (founder 2026-12-22)', () => {
     expect(o[0]).toBe('Pec Deck / Cable Fly');
     expect(o.indexOf(KICKBACK)).toBe(o.indexOf(OVERHEAD) + 1);
     expect(Object.values(useWorkoutStore.getState().deferredExercises).map((e) => e.engineName).sort()).toEqual([OVERHEAD, KICKBACK].sort());
+  });
+
+  it('"Fa-l acum" straight away: pressed by mistake, the station does not count as busy', async () => {
+    DB.set('dp-busy-pending', []);
+    await busyOn([OVERHEAD, 'Pec Deck / Cable Fly', 'Leg Extension']);
+    expect(DB.get('dp-busy-pending')).toMatchObject([{ station: 'pulley' }]);
+    const slot = Object.keys(useWorkoutStore.getState().deferredExercises)[0];
+    fireEvent.press(screen.getByTestId(`deferred-now-${slot}`));
+    await act(async () => {});
+    expect(DB.get('dp-busy-pending')).toEqual([]);
   });
 
   it('only busy-station work left: opens the replacements', async () => {
@@ -244,6 +266,26 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     expect(second!.recKg).toBeLessThan(60);
     // The field used to stay on 60 under a "dropping to X kg" note.
     expect(second!.kg).toBe(second!.recKg);
+  });
+
+  it('a load changed and put back is untouched: the next set opens on the announced load (audit R5-067)', async () => {
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(screen.getByTestId('setlog-postlog-edit'));
+    fireEvent.changeText(screen.getByTestId('kg-input'), '65');
+    fireEvent.changeText(screen.getByTestId('kg-input'), '60');
+    fireEvent.press(await screen.findByTestId('setrating-greu'));
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    await screen.findByTestId('setlog-tinta-log-btn');
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    const second = useWorkoutStore.getState().history[0]![1]!;
+    expect(second.recKg).toBeLessThan(60);
+    expect(second.kg).toBe(second.recKg);
   });
 
   it('a cold-start set is a calibration level-set (stamped, no PR wall entry)', async () => {

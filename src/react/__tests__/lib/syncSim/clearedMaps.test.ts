@@ -25,6 +25,21 @@ it('a pain pin cleared on A does not come back from B', async () => {
   }
 });
 
+it('the winners of the retired A/B experiment, cleared to null on A, do not come back from B or on a new phone', async () => {
+  sim = new Sim(1, T0); sim.install();
+  const a = await sim.addDevice('a');
+  await sim.on(a, (m) => m.db.set('dp-nof1-preference', { 'Leg Press': { arm: 'volume', decidedTs: 1, slopeA: 2, slopeB: 1 } }));
+  await sim.advance(60_000);
+  const b = await sim.addDevice('b');
+  await sim.advance(60_000);
+  expect((await sim.on(b, (m) => m.db.get('dp-nof1-preference')))?.['Leg Press']?.arm).toBe('volume');
+  await sim.on(a, (m) => m.db.set('dp-nof1-preference', null));
+  await sim.advance(10 * 60_000);
+  const c = await sim.addDevice('c');
+  await sim.advance(60_000);
+  for (const d of [a, b, c]) expect(await sim.on(d, (m) => m.db.get('dp-nof1-preference'))).toBeNull();
+});
+
 it('a deleted readiness score stays deleted on both', async () => {
   sim = new Sim(1, T0); sim.install();
   const a = await sim.addDevice('a');

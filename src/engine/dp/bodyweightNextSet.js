@@ -27,6 +27,8 @@ export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps }, t) {
     }
     const newReps = Math.max(1, reps - 1);
     if (newReps === recReps) return { adjust: false };
+    // 12 of 8, hard: 11 next is still more than the 8 asked, not a drop.
+    if (newReps > recReps) return { adjust: true, dir: 'up', newReps, msg: t('workout.adjust.overPerformReps', { reps: newReps }) };
     return { adjust: true, dir: 'down', newReps, msg: t('workout.adjust.greuReps', { reps: newReps }) };
   }
   if (rpe <= 6.5) {

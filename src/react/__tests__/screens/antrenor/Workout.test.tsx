@@ -2487,6 +2487,18 @@ describe('Workout — shared current-recommended-load (autoreg + AaFriction)', (
     expect(Number((screen.getByTestId('setlog-tinta-kg-input') as HTMLInputElement).value)).toBe(target);
   });
 
+  it('a load changed and put back is untouched: the next set opens on the announced load (audit R5-067)', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(STRENGTH_REC_50_FIXTURE);
+    await renderWorkoutAndWait();
+    for (const value of ['55', '50']) fireEvent.change(screen.getByTestId('setlog-tinta-kg-input'), { target: { value } });
+    fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.click(screen.getByRole('button', { name: EN_RATING_LABEL.Greu }));
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    const target = parseFloat(screen.getByTestId('setlog-tinta-kg').textContent ?? '');
+    expect(target).toBeLessThan(50);
+    expect(Number((screen.getByTestId('setlog-tinta-kg-input') as HTMLInputElement).value)).toBe(target);
+  });
+
   it('TARGET decouples from ENTRY: editing the logged kg does not change the prescribed target on the SAME set', async () => {
     vi.mocked(getTodayWorkout).mockResolvedValueOnce(STRENGTH_REC_50_FIXTURE);
     await renderWorkoutAndWait();

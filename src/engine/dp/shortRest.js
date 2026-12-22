@@ -5,6 +5,7 @@
 // set after a short rest counts in full.
 
 import { isEnabled } from '../../util/featureFlags.js';
+import { withoutDeload } from './deloadRows.js';
 
 /** Seconds one rep takes. */
 const REP_SEC = 3;
@@ -64,7 +65,8 @@ export function lastWasRushed(raw) {
 
 /**
  * Only a protection: leaving the weak sets out never gives less than they would have, and never
- * asks for more than the best set he rested for.
+ * asks for more than the best set he rested for. A deload week's load is not that set: the one
+ * from the last session before it is.
  * @param {any} result the recommendation without the weak sets
  * @param {any[]} raw every row of the lift, newest first
  * @param {() => any} asBefore the recommendation again
@@ -78,7 +80,8 @@ export function onlyProtect(result, raw, asBefore) {
   _asBefore = true;
   let before;
   try { before = asBefore(); } finally { _asBefore = false; }
-  const top = kept.reduce((a, b) => (Number(b.w) - Number(a.w) || repsOf(b) - repsOf(a)) > 0 ? b : a);
+  const real = withoutDeload(raw, raw.length);
+  const top = real.filter((l) => l.session === real[0].session).reduce((a, b) => (Number(b.w) - Number(a.w) || repsOf(b) - repsOf(a)) > 0 ? b : a);
   if (before.kg >= Math.min(result.kg, Number(top.w)) - 0.01 && before.repsTarget >= Math.min(result.repsTarget, repsOf(top))) return before;
   const kg = Math.max(before.kg, Math.min(result.kg, Number(top.w)));
   const same = before.kg === kg ? Number(before.repsTarget) || 0 : 0;

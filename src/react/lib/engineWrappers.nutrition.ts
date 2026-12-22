@@ -283,7 +283,7 @@ export function resolveEnergyMagnitude(nowMs: number = Date.now()): EnergyMagnit
   // magnitude is |delta|/maintenance, clamped [0,1].
   const severity = Math.min(1, Math.max(0, Math.abs(tdee - coherent.kcal) / tdee));
   if (!isEnabled('dp_energy_scale_v1')) return { phase, severity };
-  const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate: phaseSince });
+  const scale = scaleEnergyBalance(useProgresStore.getState().weightLog, { nowMs, phaseChangeDate: phaseSince, weekPairs: isEnabled('dp_scale_week_pairs_v1') });
   if (scale === null) return { phase, severity, source: 'plan', kcalPerDay: Math.round(tdee - coherent.kcal) };
   const shown = phase === 'CUT' ? scale.kcalPerDay : -scale.kcalPerDay;
   return {

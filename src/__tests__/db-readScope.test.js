@@ -56,6 +56,17 @@ describe('DB.readScope', () => {
   });
 });
 
+describe('DB.readScope with seeded values', () => {
+  it('serves the seed inside, storage outside, also within an open scope', () => {
+    DB.set('logs', [1, 2]);
+    const inScope = () => DB.readScope(() => { const seen = DB.get('logs'); DB.set('other', seen.length); return seen; }, [['logs', '[1]']]);
+    expect(inScope()).toEqual([1]);
+    const [before, seeded, after, other] = DB.readScope(() => { DB.get('other'); return [DB.get('logs'), inScope(), DB.get('logs'), DB.get('other')]; });
+    expect([before, seeded, after, other]).toEqual([[1, 2], [1], [1, 2], 1]);
+    expect(localStorage.getItem('logs')).toBe('[1,2]');
+  });
+});
+
 describe('DB.scopeGen', () => {
   it('is 0 outside a scope and moves when a scope opens and on every DB.set inside it', () => {
     expect(DB.scopeGen()).toBe(0);

@@ -111,6 +111,11 @@ describe('dataRegistry — key list integrity', () => {
   // next user inherits the prior user's learned engine state until a cloud restore
   // overwrites it (cross-user data bleed). This caught dp-strength-posterior /
   // -recovery-constants / -exercise-pain / -equipment-ladder + tombstones.
+  it('the busy marks of a workout under way stay on this device and go with a reset', () => {
+    expect(USER_DATA_KEYS).toContain('dp-busy-pending');
+    expect(SYNC_KEYS).not.toContain('dp-busy-pending');
+  });
+
   it('every SYNC_KEY is covered by the local reset registry (SYNC_KEYS ⊆ RESET set)', () => {
     // ACCOUNT_CHOICE_KEYS survive a reset by the same user only: dataReset.accountChoices.test.js
     // holds the sign-out and the account switch to clearing them.

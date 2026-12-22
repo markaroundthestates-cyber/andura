@@ -163,6 +163,19 @@ describe('WorkoutPreview (W3a)', () => {
     spy.mockRestore();
   });
 
+  it('a day emptied by his own exclusions says so and leads to the list', async () => {
+    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce({
+      workoutTitle: 'Push', sessionType: 'PUSH', estimatedDuration: 50, exerciseCount: 0, volumeKg: 0, intensityMod: 'normal',
+      exercises: [], emptiedByExclusions: true,
+    } as never);
+    render(<WorkoutPreview />);
+    await screen.findByText(t('workout.preview.emptyPlan.excludedHeading'));
+    expect(screen.queryByText(t('workout.preview.emptyPlan.heading'))).toBeNull();
+    fireEvent.press(screen.getByTestId('preview-empty-exclusions'));
+    expect(pushMock).toHaveBeenCalledWith('/app/antrenor/aparate-lipsa');
+    spy.mockRestore();
+  });
+
   it('renders real exercises + starts the session (sets context + routes to workout)', async () => {
     const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce({
       workoutTitle: 'Pull',

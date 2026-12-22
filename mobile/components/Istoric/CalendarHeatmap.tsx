@@ -28,6 +28,7 @@ import {
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { Card } from '../cont/fields';
+import { useSignature } from '../signature';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
 import { ratingHue, useTheme, type ThemeColors } from '../../lib/theme';
@@ -98,6 +99,7 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
   selected?: string;
 } = {}) {
   const { colors } = useTheme();
+  const gym = useSignature().shape === 'gym';
   const today = new Date();
   const [calY, setCalY] = useState(today.getFullYear());
   const [calM, setCalM] = useState(today.getMonth());
@@ -253,7 +255,11 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
               const dotColor = tierDotColor(tier, colors);
               const isToday = cell.key === todayKey;
               const isFuture = cell.key !== null && cell.key > todayKey;
-              const numColor = isFuture
+              // Gym look: the picked day is filled, so it stands apart from the trained ones and from today's ring.
+              const picked = gym && !!accent && selected === cell.key;
+              const numColor = picked
+                ? colors.onAccent
+                : isFuture
                 ? colors.ink3
                 : isToday
                   ? colors.brick
@@ -294,7 +300,7 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: accent && hasSession
-                      ? withAlpha(accent, selected === cell.key ? 0.38 : 0.20)
+                      ? picked ? accent : withAlpha(accent, selected === cell.key ? 0.38 : 0.20)
                       : isFuture ? 'transparent' : colors.surface.tile,
                     borderWidth: isToday || selected === cell.key ? 2 : 0,
                     borderColor: accent && selected === cell.key ? colors.ink : isToday ? (accent ?? colors.brick) : 'transparent',
@@ -307,7 +313,7 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
                       lineHeight: 12,
                       color: numColor,
                       opacity: isFuture ? 0.5 : 1,
-                      fontWeight: isToday ? '700' : '400',
+                      fontWeight: isToday || picked ? '700' : '400',
                     }}
                   >
                     {cell.day}

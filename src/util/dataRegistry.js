@@ -26,6 +26,8 @@ export const USER_DATA_KEYS = [
   'dp-lift-proposals',
   // dp_crowded_station_v1 — when "Ocupat" was pressed, per gym and station, last-write-wins.
   'dp-busy-stations',
+  // the ones pressed in the workout under way, moved there when it ends (device-local).
+  'dp-busy-pending',
   // the user's machine settings per gym and exercise, synced last-write-wins.
   'dp-machine-notes',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).

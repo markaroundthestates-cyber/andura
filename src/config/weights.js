@@ -619,7 +619,15 @@ function _refused(ex) {
   if (_readingRefused || typeof ex !== 'string') return [];
   _readingRefused = true;
   try {
-    return refusedRungs(ex, (w) => _prevWeightGym(w, ex));
+    const ease = (/** @type {number} */ w) => _prevWeightGym(w, ex);
+    if (!isEnabled('dp_refused_same_visit_v1')) return refusedRungs(ex, ease);
+    // Only this gym's visits; the stack he entered for this lift's own station is a fact.
+    const gid = scopedGymId();
+    const refused = refusedRungs(ex, ease, gid ?? soleGymId(), !gid);
+    if (!refused.length) return refused;
+    const type = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP)[ex];
+    const entered = _legStationSteps(ex) ?? (type ? activeGymStepsForType(type) : null);
+    return entered ? refused.filter((r) => !entered.some((s) => Math.abs(s - r) <= 0.5)) : refused;
   } finally {
     _readingRefused = false;
   }

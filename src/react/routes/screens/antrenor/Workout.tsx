@@ -93,6 +93,7 @@ import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggre
 import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
 import { isAssisted, loadOf } from '../../../../engine/dp/assistedLift.js';
+import { withdrawBusy } from '../../../../engine/crowdedStations.js';
 import { useWakeLock } from './workout/useWakeLock';
 import { useWhyModalA11y } from './workout/useWhyModalA11y';
 import { useInactivityWatch } from './workout/useInactivityWatch';
@@ -453,7 +454,8 @@ export function Workout(): JSX.Element {
       const edit = readSetEdit(editSetKg, editSetReps, {
         exercise: currentExercise.engineName ?? currentExercise.name,
         loggedKg: logged.kg,
-      });
+        loggedReps: logged.reps,
+      }, editSetError);
       if (edit.error !== undefined) {
         setEditSetError(edit.error);
         return;
@@ -1748,6 +1750,7 @@ export function Workout(): JSX.Element {
       bumpActivity();
       const to = currentSetIdx === 0 ? safeExIdx : safeExIdx + 1;
       const pulled = exercises?.[slotIdx];
+      if (pulled) withdrawBusy(pulled.engineName ?? pulled.name, { soon: true });
       if (pulled && isEnabled('live_order_sync_v1')) {
         const { engineName: en, of } = markNamesFor(pulled);
         setNowMarks((m) => [...m.filter((b) => Date.now() - b.at < BUSY_SYNC_MS), ownMark(en, { of })]);
@@ -2655,6 +2658,7 @@ export function Workout(): JSX.Element {
             targetKg={recKg}
             targetReps={recReps}
             perHandLoad={perHandLoad}
+            assisted={isAssisted(currentExercise.engineName ?? currentExercise.name)}
             isBodyweight={currentExercise.isBodyweight ?? false}
             plateHint={plateHint}
             // #7 metric-type rendering — a time/carry exercise shows a seconds
@@ -2682,7 +2686,7 @@ export function Workout(): JSX.Element {
             onKgChange={(n) => {
               bumpActivity();
               setInputDirty(true);
-              setKgDirty(true);
+              setKgDirty(n !== recKg); // back on the shown load = untouched
               setKgInput(n);
             }}
             onRepsChange={(n) => {

@@ -391,6 +391,14 @@ export const FLAGS = Object.freeze({
   // extensible (a sibling field in distillBehavior). Daniel-flag.
   dp_behavior_distill_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
 
+  // dp_rating_evidence_v1 (audit R5-141/142/145/146/147/150) — a set done exactly as asked
+  //   and rated easy was learned as "his easy is really hard", by both learners above, and
+  //   both corrections were added up. Now only a set that departs from what was asked counts,
+  //   and only in the direction it can prove; one correction applies, the stronger; what was
+  //   learned the old way is ignored (no version mark), also when an account brings it back.
+  //   dp/behaviorDistill.js + dp/temperament.js. Pinned OFF in fp + sims.
+  dp_rating_evidence_v1: { rollout: 1, default: true },
+
   // #1/H active probing when uncertain (RISK MED-HIGH — deliberately prescribes a
   // single set ABOVE the smoothed mu to gather a high-information observation, so it
   // is bounded by the ceiling + ego-cap and gated to ONE set when FRESH only). When
@@ -408,6 +416,10 @@ export const FLAGS = Object.freeze({
   // on/off (descriptor-only) → flag-OFF is byte-identical AND the activeProbe
   // descriptor never leaks into the composed prescription → the fp hashes hold.
   dp_active_probing_v1: { rollout: 1, default: true }, // ON 2026-06-17 (opt-in calibration-set UX built)
+  // dp_probe_cap_v1 (audit R5-131) — the calibration set was capped at 125% of the working
+  //   load, then rounded to a rung above the cap (15 kg → 20, +33%). No probe when the next
+  //   rung is past the cap. dp/activeProbing.js. Pinned OFF in fp + sims.
+  dp_probe_cap_v1: { rollout: 1, default: true },
 
   // #4/I MPC — model-predictive progression (RISK HIGH — changes how the next load
   // is CHOSEN, path B). When ON, a small bounded set of candidate next-loads is
@@ -852,6 +864,12 @@ export const FLAGS = Object.freeze({
   //   after a hard 50, he set 41), never set in 90 days, leaves that lift's ladder; the rec
   //   shown is stored with each set (`rk`). Pinned OFF in fp + sims.
   dp_refused_rungs_v1: { rollout: 1, default: true },
+  // dp_refused_same_visit_v1 (audit R5-121..124) — a rung was also "refused" by a lower load
+  //   at another gym, a week later, or in a light week, and then left even a stack he had
+  //   entered. Now both sets are from one visit at the active gym, not a light week, and a
+  //   stack entered for the lift's own station keeps all its rungs. dp/loggedRungs.js +
+  //   config/weights.js. Pinned OFF in fp + sims.
+  dp_refused_same_visit_v1: { rollout: 1, default: true },
   // dp_prefatigue_relative_v1 (2026-11-17, founder: after rows + pulldowns + curls the
   //   Reverse Pec Deck still asked 50x10, "nu cred ca ia in calcul fatigue") — the rec
   //   compares the work done before the lift TODAY with the work before it in the session
@@ -889,6 +907,15 @@ export const FLAGS = Object.freeze({
   //   every set after the opener: Lat 52 → 59 → 66, CS Row 70 → 80 → 70. Straight-set
   //   lifts unchanged. Pinned OFF in fp + sims.
   dp_set_shape_v1: { rollout: 1, default: true },
+  // dp_shape_keeps_top_v1 (audit R5-041/044) — his 60/80/65 on two sets came out 60/65: the
+  //   resample skipped the top, and three sessions with the top in three places had none at all.
+  //   One set is always today's target, where he usually does it, never over a lighter opener.
+  //   dp/opener.js + react/lib/sessionLoad.ts. Pinned OFF in fp + sims.
+  dp_shape_keeps_top_v1: { rollout: 1, default: true },
+  // dp_shape_reps_at_load_v1 (audit R5-043) — opened 50 x 15 one day and 70 x 6 the next, he was
+  //   asked for 70 x 15. The reps come from the set done at the load nearest the one offered.
+  //   dp/opener.js. Pinned OFF in fp + sims.
+  dp_shape_reps_at_load_v1: { rollout: 1, default: true },
   // dp_week_tail_spacing_v1 (2026-11-21, founder: "daca maine am pull, luni Andura pune push,
   //   marti pune pull iar") — the week's day order reads last week's REAL final days
   //   (carryoverBalance.detectWeekTail) instead of assuming the week wraps onto itself; a
@@ -911,6 +938,10 @@ export const FLAGS = Object.freeze({
   // the one he trains ("eu fac rdl si ea recomanda glute ham raise"). Pinned OFF in fp + sims.
   dp_readiness_food_v1: { rollout: 1, default: true },
   dp_used_compound_v1: { rollout: 1, default: true },
+  // dp_usual_food_recent_v1 (audit R5-004) — back to the food log after months, "what he usually
+  //   eats" was the median of days from another phase. Only the last four weeks count; without a
+  //   week of them, maintenance is the reference. react/lib/fuel.ts. Pinned OFF in fp + sims.
+  dp_usual_food_recent_v1: { rollout: 1, default: true },
   // dp_used_variant_equipment_v1 (2026-12-21, probe midweek1221) — the used-variant rename
   //   swapped in the hinge he trains most without the equipment check: a dumbbell-only profile
   //   got the barbell Romanian Deadlift 4x100 back over DB Romanian Deadlift 4x40. Twins and
@@ -931,11 +962,23 @@ export const FLAGS = Object.freeze({
   //   at the load he chose, an easy heavier load climbs one rung, "potrivit" is not called easy.
   //   Pinned OFF in fp + sims.
   dp_insession_override_follow_v1: { rollout: 1, default: true },
+  // dp_override_up_reps_v1 (audit R5-066) — a heavier load he chose raised the next set but kept
+  //   the reps of the lighter one: 14 x 9 on a 9 x 11 target asked for 14 x 11. On his load the
+  //   reps are his; one rung past it, never more than he did. Pinned OFF in fp + sims.
+  dp_override_up_reps_v1: { rollout: 1, default: true },
+  // dp_override_bottom_rung_v1 (audit R5-063) — on the lightest load nothing is one step below, so
+  //   the prescribed load itself read as a lighter choice: 8 of 12 there asked for 12 again. Only a
+  //   load under the prescribed one is a lighter choice. Pinned OFF in fp + sims.
+  dp_override_bottom_rung_v1: { rollout: 1, default: true },
   // dp_energy_scale_v1 (founder 2026-12-14: "andura nu stie sa isi dea seama in ce deficit
   // sunt mereu?") — the energy magnitude behind the cut volume/RIR/deload reads the deficit
   // the scale shows (6-week Theil-Sen trend, 14-day settle after a phase change, stale/
   // implausible → the planned deficit). Engine: src/engine/scaleEnergyBalance.js.
   dp_energy_scale_v1: { rollout: 1, default: true },
+  // dp_scale_week_pairs_v1 (audit R5-017) — ten daily weigh-ins outvoted the month before them:
+  //   0.35 kg a week read as 0.7 and the easy week came early. Only weigh-ins at least a week
+  //   apart make the trend. scaleEnergyBalance.js. Pinned OFF in fp + sims.
+  dp_scale_week_pairs_v1: { rollout: 1, default: true },
   // dp_abs_direct_v1 (founder 2026-12-14: "abdomen direct de 2-3 ori pe saptamana... prin
   // inlocuire, nu prin adaugare"; "pe lose fat nu cred ca are rost") — one ab slot by swap on
   // 2-3 days/week when the deficit gate is open (auto) or the user chose 'always'.
@@ -1183,6 +1226,10 @@ export const FLAGS = Object.freeze({
   //   longer closes another exercise's pain in the same region or an onboarding injury.
   //   injuredDayCap.js. Pinned OFF in fp + sims.
   dp_pain_clear_full_v1: { rollout: 1, default: true },
+  // dp_skip_decay_v1 (audit R5-191) — a skip was added to the raw count and dated today, so
+  //   one skip now brought back in full the ones from months ago and the lift was demoted.
+  //   It is added to what is left of them. dp/exercisePain.js. Pinned OFF in fp + sims.
+  dp_skip_decay_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep
@@ -1446,6 +1493,11 @@ export const FLAGS = Object.freeze({
   // OFF → the original coupled 28-day / 7-28 math (byte-identical). Pinned OFF in
   // fp-config FLIPPED_FLAGS so the frozen full-path hashes (the fp ACWR personas) hold.
   dp_acwr_uncoupled_v1: { rollout: 1, default: true },
+  // dp_acwr_real_span_v1 (audit R5-021/022/023) — the load before the last 7 days was always
+  //   divided by three weeks: a steady user in his third week read as a spike and lost sets.
+  //   Now by the days he really has there (7 to 21), counted from work that carries load.
+  //   Pinned OFF in fp + sims.
+  dp_acwr_real_span_v1: { rollout: 1, default: true },
 
   // #30 weekly volume distribution by recovery (RISK MED — changes WHICH DAY a
   // group is trained, path A scheduling; never kg). When ON,
@@ -1753,7 +1805,10 @@ export const FLAGS = Object.freeze({
   // advanceExperiment is its core). New persistence: dp-nof1-preference (EN-name-
   // keyed sync) + dp-nof1-experiment (in-flight state, sync). Daniel-flag (the most
   // novel + moat-personalization item).
-  dp_nof1_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
+  // OFF 2026-12-22 (audit R5-151..159): nothing ever varied the sets between arm A and arm B,
+  // so the winner was noise, yet it changed that lift by a set for good. What it stored is
+  // cleared at boot (dp/nof1.js retireNof1).
+  dp_nof1_v1: { rollout: 0, default: false },
 
   // §B027/D-4 audit fix (D046 §3.4 REVERSE FIX+FLIP-ON pre-Beta) — Bayesian
   // Nutrition Kalman 1D enable. Daniel CEO directive verbatim 2026-05-21:
@@ -3315,6 +3370,16 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
+  //   toward a crowded station. Back on the lift within three minutes, the list closed or the
+  //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.
+  dp_busy_undo_v1: { rollout: 1, default: true },
+  // dp_hard_no_raise_v1 (2026-12-23) — after a hard 95 x 8 the hold at 95 became 100 x 9: the
+  //   proven-strength floor is read at the bottom of the rep range. After a hard session it
+  //   lifts no higher than his last load, or than what he proved at the reps asked for; the
+  //   top of the range done twice still takes the next pin, at the bottom of the range.
+  //   dp/hardFloor.js. Pinned OFF in fp + sims.
+  dp_hard_no_raise_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

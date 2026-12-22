@@ -9,6 +9,7 @@
 
 import { logger } from '../../util/logger.js';
 import { getDailyWorkout, isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
+import { crowdedLifts } from '../../engine/crowdedStations.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
@@ -55,6 +56,7 @@ import { detectStagnation } from '../../engine/stagnationDetector.js';
 import { exercisePenaltyMap } from '../../engine/dp/exercisePain.js';
 import { getRefusalPenalties } from '../../engine/schedule/scheduleAdapter/refusalFlowStorage.js';
 import { cachedPlan } from './planCache';
+import { restOfLift } from './restOfLift';
 import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
 import type { ComposeRun } from '../../engine/composeSteps.js';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
@@ -144,8 +146,9 @@ function readScoped<T>(fn: () => T): T {
 // readinessScoreForUser() idiom — this layer reads persisted store state directly
 // so the prescription consumes the post-session 'grea' signal (Daniel bug
 // 2026-05-31: rating was stored but never wired into the next weight).
-function readLastSessionRating(): 'usoara' | 'normala' | 'grea' | null {
+function readLastSessionRating(before?: number): 'usoara' | 'normala' | 'grea' | null {
   try {
+    if (before !== undefined) return useWorkoutStore.getState().sessionsHistory.filter((s) => s.ts < before).at(-1)?.rating ?? null;
     // dp_session_rating_on_summary_v1 (Codex audit 12-15, session #8) — lastRating lives
     // only in memory, and the next workout comes after an app restart: the "last
     // session was hard → hold the weight" gate never fired. The rating now rides on
@@ -308,6 +311,8 @@ function toPlannedExercise(
     // getSmartRecommendation opts; behind dp_intensity_corridor_v1 (default OFF) it
     // bounds the prescribed kg's implied %1RM. null/omitted → DP no-op.
     intensityCorridor?: { floor: number; ceiling: number } | null;
+    // As planned before this moment: today's own session is not the last one (restOfLift).
+    before?: number;
   } = {},
 ): PlannedExercise {
   const slug = engineEx.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -321,7 +326,7 @@ function toPlannedExercise(
   // into getSmartRecommendation, which demotes an INCREASE day to a HOLD on 'grea'
   // (per-set 'greu' already blocks the increase via logs.rpe; this closes the
   // post-session signal that was previously stored but never wired into load).
-  const sessionRating = readLastSessionRating();
+  const sessionRating = readLastSessionRating(goalModifiers.before);
   // F6c #37 — resolve the active energy phase (read-only) ONLY when the flag is on,
   // threaded into getSmartRecommendation opts so the dp.js climb can throttle a
   // NEW-max push in a deficit + reframe a CUT hold as success. dp.js never imports
@@ -495,7 +500,7 @@ function toPlannedExercise(
   const snapTo = (kg: number): number => roundToEquipmentWeight(kg, engineEx.name);
   const shapeLogs = shapeEligible ? DP.getLogs(engineEx.name, 40) : [];
   const setShape = shapeEligible && isEnabled('dp_set_shape_v1')
-    ? setShapeFrom(shapeLogs, targetKg, finalTargetReps, engineEx.sets, snapTo)
+    ? setShapeFrom(shapeLogs, targetKg, finalTargetReps, engineEx.sets, snapTo, { keepTop: isEnabled('dp_shape_keeps_top_v1'), repsAtLoad: isEnabled('dp_shape_reps_at_load_v1') })
     : null;
   const opener = !setShape && shapeEligible && isEnabled('dp_opener_set_v1')
     ? openerFrom(shapeLogs, targetKg, snapTo)
@@ -1636,6 +1641,8 @@ function proposalFor(
   const logs = (DB.get('logs') ?? []) as Parameters<typeof detectStagnation>[1];
   // Holding the load is the goal of a cut, not a plateau.
   const cut = resolveActivePhase() === 'CUT';
+  // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
+  const crowded = isEnabled('dp_crowded_station_v1') ? crowdedLifts(nowMs) : null;
   return findProposal(names, {
     nowMs,
     firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
@@ -1643,7 +1650,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && mayPlan(n, refused),
+    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
     stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
   });
 }
@@ -1838,28 +1845,32 @@ export async function composePlannedWorkoutToday(
         allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
       })
       : usedExercises;
+    // The evening half of a workout started in the morning: its sets are the ones still owed.
+    const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
+      .some((a) => a.kind === 'second-session' && a.cause === 'finish');
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
       const ex = planExercises[idx]!;
       const easierNote = ex.easierOf
         ? { swapReason: t('workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
-      const step = await composeStep(run, 'exercise', () =>
+      const step = await composeStep(run, 'exercise', () => {
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
       // pre-fatigue). idx 0 → [] → no discount (nothing precedes it).
-      toPlannedExercise(
-        ex,
+      const build = (sets: number, before?: number): PlannedExercise => toPlannedExercise(
+        { ...ex, sets },
         idx,
         experienceEn,
         readinessScore,
         restRange,
         coldStartProfile,
         planExercises.slice(0, idx),
-        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
-      ),
+        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, ...(before !== undefined ? { before } : {}) },
       );
+      return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
+      });
       mapped.push(easierNote ? { ...step, ...easierNote } : step);
     }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
@@ -1988,6 +1999,10 @@ export async function composePlannedWorkoutToday(
         ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups, returningIds)
         : readinessScaled;
     }
+    // The set minimums above are for a whole day: one owed set came back as three.
+    if (finishing) {
+      energyScaled = energyScaled.map((e, i) => ({ ...e, sets: Math.min(e.sets, planExercises[i]!.sets) }));
+    }
     // FOCUS-FLOOR DROP-GUARD (dp_split_rebalance_v1) — on a slot-limited FOCUS day the
     // BLIND tail-first time-trim dropped the sole maintained leg / sole biceps slot OR
     // the emphasized width work (slot-guarantee + focus-policy place them, but they sit
@@ -2105,7 +2120,8 @@ export async function composePlannedWorkoutToday(
     const { __mevNeeds: mevNeeds, __mevAdded: mevAdded, __sessionSetCap: sessionSetCap } =
       plan as { __mevNeeds?: Record<string, number>; __mevAdded?: string[]; __sessionSetCap?: number | null };
     let trimmedExercises = paceTrimmed;
-    if (mevNeeds && !(readinessVolMult > 0 && readinessVolMult < 1)) {
+    // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
+    if (mevNeeds && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1)) {
       const ownMin = (xs: ReadonlyArray<TrimmableExercise>): number =>
         (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
       const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
@@ -2292,6 +2308,7 @@ export async function composePlannedWorkoutToday(
       : null;
     return {
       ...(liftProposal ? { liftProposal } : {}),
+      ...((plan as { emptiedByExclusions?: boolean }).emptiedByExclusions ? { emptiedByExclusions: true } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries
       // can show a real per-day title (PUSH/PULL/...) instead of a hardcoded

@@ -82,17 +82,22 @@ it('the lift proposal: yes saves the swap, no only goes quiet, never with friend
   const liftProposal = { from: 'Overhead Triceps', to: 'Cable Overhead Triceps Extension Rope', reason: 'better' };
   DB.set('dp-lift-proposals', null);
   useWorkoutStore.setState({ sessionTrainWith: [] });
+  // The lift it would replace is not in today's list: it waits, and is not counted as asked.
   await show({}, { liftProposal });
+  expect(screen.queryByTestId('preview-proposal')).toBeNull();
+  screen.unmount();
+  const exercises = [{ id: 'ex-1', name: 'Overhead Triceps', engineName: 'Overhead Triceps', sets: 3, targetKg: 60, targetReps: 10, restSec: 90 }];
+  await show({}, { liftProposal, exercises });
   fireEvent.press(screen.getByTestId('preview-proposal-no'));
   expect(DB.get('dp-lift-proposals')).toMatchObject({ swaps: [], refusals: 1 });
   expect(screen.queryByTestId('preview-proposal')).toBeNull();
   screen.unmount();
-  await show({}, { liftProposal });
+  await show({}, { liftProposal, exercises });
   fireEvent.press(screen.getByTestId('preview-proposal-yes'));
   expect(DB.get('dp-lift-proposals')).toMatchObject({ swaps: [{ from: liftProposal.from, to: liftProposal.to }] });
   screen.unmount();
   useWorkoutStore.setState({ sessionTrainWith: ['uid-friend'] as never });
-  await show({}, { liftProposal });
+  await show({}, { liftProposal, exercises });
   expect(screen.queryByTestId('preview-proposal')).toBeNull();
   screen.unmount();
   useWorkoutStore.setState({ sessionTrainWith: [] });

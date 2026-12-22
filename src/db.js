@@ -63,12 +63,15 @@ export const DB = {
   /**
    * Run SYNCHRONOUS `fn` with storage reads served once per key (see _scope above).
    * Nested calls join the outer scope. Returns fn's result.
+   * With `seed` ([key, stored string] pairs) fn reads those values instead of storage, in a
+   * scope of its own; the outer one then reads storage afresh.
    */
-  readScope: fn => {
-    if (_scope !== null) return fn();
-    _scope = new Map();
+  readScope: (fn, seed) => {
+    if (_scope !== null && !seed) return fn();
+    const outer = _scope;
+    _scope = new Map(seed);
     _scopeGen++;
-    try { return fn(); } finally { _scope = null; }
+    try { return fn(); } finally { outer?.clear(); _scope = outer; _scopeGen++; }
   },
   /**
    * Identity of the current read-scope snapshot: 0 outside a scope, else a number that
