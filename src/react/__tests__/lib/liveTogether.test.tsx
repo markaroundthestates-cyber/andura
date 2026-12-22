@@ -250,6 +250,28 @@ describe('signal', () => {
     ana.unmount();
   });
 
+  it('a beat still on its way when he leaves does not put him back in', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await join('bob');
+    const bob = renderHook(({ s }) => useLiveTraining(at('Leg Press', s)), { initialProps: { s: 0 } });
+    await poll();
+    const send = globalThis.fetch;
+    let slow = true;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (slow && init?.method === 'PUT') { slow = false; await new Promise((r) => setTimeout(r, 4000)); }
+      return send(url, init);
+    });
+    bob.rerender({ s: 1 }); // slow to land
+    bob.rerender({ s: 2 }); // waits behind it
+    const session = useWorkoutStore.getState().liveSession!;
+    act(() => { useWorkoutStore.setState({ liveSession: null }); });
+    bob.unmount();
+    void live.endLive(session, BYE);
+    await poll(3);
+    expect(beat('ana', 'bob')).toMatchObject({ done: true });
+  });
+
   it('Start without signal: the invite goes out once it is back', async () => {
     await befriend('ana', 'bob');
     useWorkoutStore.setState({ sessionTrainWith: ['bob'], sessionStart: Date.now() });

@@ -68,6 +68,7 @@ export function rescueAbandonedSession(): void {
     durationMin: minutes,
     volumeKg: volume,
     exercises,
+    ...(abandoned.deload ? { deload: true as const } : {}),
   };
   useWorkoutStore.getState().importSession(summary);
   // Cleared only once saved — a failure above keeps the sets for the next boot.

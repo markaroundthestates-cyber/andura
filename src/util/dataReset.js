@@ -63,6 +63,7 @@ const EXTRA_DATA_KEYS = Object.freeze([
   'dp-nof1-narration',
   'session-bias',
   'andura-engine-signal', // signalBus traces of the sessions composed for this user
+  'andura-crash-pending', // native app errors not yet in the log: the next account must not get them
   'goalRealism-shown', // signature of the goal the note was shown for
 ]);
 

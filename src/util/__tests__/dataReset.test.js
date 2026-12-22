@@ -122,6 +122,13 @@ describe('clearUserDataKeys', () => {
     expect(localStorage.getItem('session-bias')).toBeNull();
   });
 
+  // Sent into the debug log at the next sign-in, so user A's app errors landed in user B's account.
+  it('clears the app errors waiting to be logged (cross-user leak on shared device)', () => {
+    localStorage.setItem('andura-crash-pending', JSON.stringify([{ t: 1, msg: 'TypeError: x', route: '/app/progres' }]));
+    clearUserDataKeys();
+    expect(localStorage.getItem('andura-crash-pending')).toBeNull();
+  });
+
   // PDL-04: id-migration backups (`<key>-backup-pre-id-migration-<ts>`) carry a
   // full snapshot of the pre-migration user data and matched no reset prefix, so
   // "Reseteaza toate datele" left the wiped data alive inside the backup.

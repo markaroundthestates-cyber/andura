@@ -161,6 +161,13 @@ export function isLiveSessionStale(now: number = Date.now()): boolean {
   return isStale(useWorkoutStore.getState(), now);
 }
 
+/** The session ran on deload loads. "Mai greu azi" replaces them, unless pain lightened it again. */
+function ranAsDeload(s: Pick<WorkoutState, 'sessionExercises' | 'sessionContext'>, start: number | null): boolean {
+  const load = s.sessionExercises?.sessionStart === start ? s.sessionExercises?.load : undefined;
+  if (load?.intensityMod !== 'minus' || !((load.deloadPctDecrement ?? 0) > 0)) return false;
+  return s.sessionContext?.userIntensity !== 'plus' || s.sessionContext.painContext != null;
+}
+
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
   persist(
     (set) => ({
@@ -200,7 +207,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // Sets logged before that pause are real training: boot's rescue saves them on
           // their own day. Throwing a pause away is what "discard" is for.
           ...(s.pausedSnapshot && Object.values(s.pausedSnapshot.history).some((sets) => sets.length > 0)
-            ? { abandonedSession: { sessionStart: s.pausedSnapshot.sessionStart, history: s.pausedSnapshot.history } }
+            ? { abandonedSession: { sessionStart: s.pausedSnapshot.sessionStart, history: s.pausedSnapshot.history, ...(ranAsDeload(s, s.pausedSnapshot.sessionStart) ? { deload: true as const } : {}) } }
             : {}),
           sessionStart,
           phase: 'logging',
@@ -315,8 +322,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
 
       finishSession: (finished) =>
         set((s) => {
-          const load = s.sessionExercises?.sessionStart === s.sessionStart ? s.sessionExercises?.load : undefined;
-          const summary = load?.intensityMod === 'minus' && (load.deloadPctDecrement ?? 0) > 0 ? { ...finished, deload: true as const } : finished;
+          const summary = ranAsDeload(s, s.sessionStart) ? { ...finished, deload: true as const } : finished;
           // CRIT #2 shape-check audit chat 5 — persist per-set logs to DB so
           // engine adapters (readiness/fatigue/adherence/MMI/stagnationDetector)
           // receive real session history from React production path. Pure
@@ -856,7 +862,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // The sets already logged are real training — keep them for boot to
           // save on their own day instead of dropping them with the ghost.
           if (Object.values(merged.history ?? {}).some((sets) => sets.length > 0)) {
-            merged.abandonedSession = { sessionStart: merged.sessionStart, history: merged.history };
+            merged.abandonedSession = { sessionStart: merged.sessionStart, history: merged.history, ...(ranAsDeload(merged, merged.sessionStart) ? { deload: true as const } : {}) };
           }
           merged.sessionStart = null;
           merged.exIdx = 0;

@@ -75,6 +75,7 @@ export function useLiveTraining(
     sending.current = true;
     while (unsent.current) {
       const b = unsent.current;
+      if (useWorkoutStore.getState().liveSession?.startedAt !== b.live.startedAt) break; // left it meanwhile
       if ((await writeBeat(b.live, b.beat)) === false) break;
       if (unsent.current === b) unsent.current = null;
     }
