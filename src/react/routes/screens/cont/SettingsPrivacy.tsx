@@ -63,7 +63,7 @@ export function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {
 
       <div className={embedded ? 'p-5' : 'flex-1 overflow-y-auto p-5'}>
         <div className="flex items-center gap-2.5 mb-4">
-          <ShieldCheck className="w-5 h-5 text-brick" aria-hidden="true" />
+          <ShieldCheck className="w-5 h-5 shrink-0 text-brick" aria-hidden="true" />
           <p className="text-sm text-ink2 leading-snug">
             {t('settings.privacy.headerSubtitle')}
           </p>
