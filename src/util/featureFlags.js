@@ -3317,6 +3317,11 @@ export const FLAGS = Object.freeze({
   //   top of the range done twice still takes the next pin, at the bottom of the range.
   //   dp/hardFloor.js. Pinned OFF in fp + sims.
   dp_hard_no_raise_v1: { rollout: 1, default: true },
+  // dp_deload_step_apart_v1 (2026-12-23) — base 60 kg, a deload week at 52, and the next pin up
+  //   read 68: the gap to a load picked by a percentage was taken for the machine's step. Loads
+  //   set only in a deload stay on the ladder but no longer set its step. dp/loggedRungs.js +
+  //   dp/stationLadder.js. Pinned OFF in fp + sims.
+  dp_deload_step_apart_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

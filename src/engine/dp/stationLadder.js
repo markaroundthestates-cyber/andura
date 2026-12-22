@@ -64,22 +64,26 @@ function trustedStep(gaps, min) {
 }
 
 /**
- * @param {{ own: number[], used: number[], stack: number[]|null, stackIsGuess: boolean, grid: number[], plates?: boolean }} p
+ * @param {{ own: number[], used: number[], deload?: number[], stack: number[]|null, stackIsGuess: boolean, grid: number[], plates?: boolean }} p
  *   own   distinct loads the user set recently, ascending
  *   used  the ones set at least twice
+ *   deload the ones set only in a deload week: real pins, but picked by a percentage, so the
+ *         gap to them says nothing about the machine's step
  *   stack the active gym's rungs for the station, or null; `stackIsGuess` when the lift
  *         is not mapped to that station by name
  *   grid  the generic grid of the station type
  *   plates a bar / Smith: any load on the grid can be built, whatever he logged
  * @returns {StationLadder|null} null → not enough evidence, the caller keeps its chain
  */
-export function buildStationLadder({ own: loads, used, stack, stackIsGuess, grid, plates }) {
+export function buildStationLadder({ own: loads, used, deload = [], stack, stackIsGuess, grid, plates }) {
   if (stack && stack.length >= 2 && (!stackIsGuess || loads.length < 2 || share(loads, stack) >= 0.5)) {
     return { rungs: asc([...stack, ...used]), own: [], minMove: 0.4 * median(gapsOf(stack)) };
   }
   if (loads.length < 2) return null;
-  const local = grid.filter((w) => w >= /** @type {number} */ (loads[0]) * 0.8
-    && w <= /** @type {number} */ (loads[loads.length - 1]) * 1.25);
+  const picked = (/** @type {number[]} */ a) => { const b = a.filter((w) => !deload.includes(w)); return b.length ? b : a; };
+  const base = picked(loads);
+  const local = grid.filter((w) => w >= /** @type {number} */ (base[0]) * 0.8
+    && w <= /** @type {number} */ (base[base.length - 1]) * 1.25);
   const gridGap = median(gapsOf(local.length >= 2 ? local : grid)) || 2.5;
   const minMove = 0.4 * gridGap;
   // A load set once, hardly off one he keeps using, is that rung misread (61 / 60).
@@ -88,21 +92,21 @@ export function buildStationLadder({ own: loads, used, stack, stackIsGuess, grid
   const lo = /** @type {number} */ (own[0]);
   const hi = /** @type {number} */ (own[own.length - 1]);
 
-  const gaps = gapsOf(own);
+  const gaps = gapsOf(picked(own));
   const step = trustedStep(gaps, 0.85 * gridGap);
   // How the ladder continues past an edge of his range.
   const edge = (/** @type {number} */ g) => {
     if (step && Math.abs(g / step - Math.round(g / step)) * step < 0.01) return step;
     return g >= 0.85 * gridGap && g <= Math.max(2 * gridGap, 10) ? g : gridGap;
   };
-  const up = edge(/** @type {number} */ (gaps[gaps.length - 1]));
-  const down = edge(/** @type {number} */ (gaps[0]));
+  const up = edge(gaps[gaps.length - 1] ?? gridGap);
+  const down = edge(gaps[0] ?? gridGap);
 
   const out = [...own];
   const clear = (/** @type {number} */ w) => own.every((r) => Math.abs(r - w) >= gridGap / 2 - 1e-9);
   const gridBetween = (/** @type {number} */ a, /** @type {number} */ b) => grid.filter((w) => w > a && w < b && clear(w));
 
-  if (plates || share(loads, grid) > 0.5) {
+  if (plates || share(base, grid) > 0.5) {
     out.push(...gridBetween(0, hi));
     const above = grid.filter((w) => w > hi && clear(w));
     if (above.length && /** @type {number} */ (above[0]) - hi <= up + gridGap / 2) out.push(...above);
