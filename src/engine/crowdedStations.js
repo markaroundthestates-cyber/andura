@@ -7,7 +7,8 @@
 import { DB } from '../db.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { getEquipmentType } from '../config/weights.js';
-import { activeGym } from './dp/gymProfile.js';
+import { activeGym, soleGymId } from './dp/gymProfile.js';
+import { isEnabled } from '../util/featureFlags.js';
 
 export const BUSY_STATIONS_KEY = 'dp-busy-stations';
 const DAY_MS = 86400000;
@@ -60,7 +61,12 @@ export function saveBusy() {
  * @param {number} nowMs @returns {((name: string) => boolean)|null} null = nothing is crowded
  */
 export function crowdedLifts(nowMs) {
-  const here = read()[activeGym()?.id ?? NO_GYM] ?? {};
+  const all = read();
+  const here = { ...(all[activeGym()?.id ?? NO_GYM] ?? {}) };
+  // Marked before his only gym was saved: the same gym (dp_crowded_first_gym_v1).
+  if (soleGymId() && isEnabled('dp_crowded_first_gym_v1')) {
+    for (const [station, times] of Object.entries(all[NO_GYM] ?? {})) here[station] = [...(here[station] ?? []), ...times];
+  }
   const crowded = new Set(Object.entries(here)
     .filter(([, times]) => Array.isArray(times)
       && new Set(times.filter((t) => t <= nowMs && nowMs - t <= WINDOW_DAYS * DAY_MS).map(dayOf)).size >= MIN_DAYS)

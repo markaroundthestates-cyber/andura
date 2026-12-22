@@ -3222,6 +3222,9 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_crowded_first_gym_v1 (audit R4-121) — "Ocupat" marks made before the first gym was
+  //   saved still count while there is exactly one gym. engine/crowdedStations.js. Pinned OFF.
+  dp_crowded_first_gym_v1: { rollout: 1, default: true },
   // dp_return_sets_order_v1 (audit R4-131/132) — two lifts of a group back on the same day: the
   //   third set was given back before the other one was cut, so the minimum depended on their
   //   order. All cuts first, then the third sets needed. schedule/returnSets.js. Pinned OFF.

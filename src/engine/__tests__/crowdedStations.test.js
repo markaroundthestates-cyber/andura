@@ -41,6 +41,15 @@ describe('when a station is crowded', () => {
     expect(crowdedLifts(NOW)).toBeNull();
   });
 
+  it('marks made before the only gym was saved still count, until there is a second gym', () => {
+    press('Bayesian Curl', 20, 9);
+    DB.set('dp-gyms', { activeId: 'a', gyms: { a: { id: 'a', name: 'A', stacks: {} } } });
+    press('Bayesian Curl', 2);
+    expect(crowdedLifts(NOW)?.('Bayesian Curl')).toBe(true);
+    DB.set('dp-gyms', { activeId: 'a', gyms: { a: { id: 'a', name: 'A', stacks: {} }, b: { id: 'b', name: 'B', stacks: {} } } });
+    expect(crowdedLifts(NOW)).toBeNull();
+  });
+
   it('nothing is written before the session ends', () => {
     noteBusy('Bayesian Curl', NOW);
     expect(DB.get(BUSY_STATIONS_KEY)).toBeNull();
