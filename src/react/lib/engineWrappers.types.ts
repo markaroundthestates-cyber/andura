@@ -212,6 +212,8 @@ export interface PlannedWorkoutOutput {
   deloadKind?: 'scheduled' | 'reactive' | null;
   // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
   liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' };
+  // No exercises today because he excluded every lift of the day.
+  emptiedByExclusions?: boolean;
   exercises: PlannedExercise[]; // Phase 4 task_10 — rich aggregate Workout/WorkoutPreview consume
   volumeKg: number; // Phase 4 task_10 — estimated total tonnage planned
   // F-workout-preview/T1 — Engine Warm-up §9.7 blueprint surface (duration_min +

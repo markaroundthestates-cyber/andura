@@ -109,6 +109,31 @@ describe('no excluded lift in any plan', () => {
   });
 });
 
+describe('a day emptied by his exclusions says so', () => {
+  const today = async (day: number) => {
+    vi.setSystemTime(MONDAY + day * DAY);
+    invalidatePlanCache();
+    return composePlannedWorkoutToday(new Date());
+  };
+
+  it('every lift of the day excluded: empty, and his exclusions are named as the cause', { timeout: 120_000 }, async () => {
+    user({ equipmentProfile: HOME });
+    setMissingEquipmentExercises(ofGroup('piept', 'spate', 'umeri', 'biceps', 'triceps', 'picioare-quads', 'picioare-hamstrings', 'fese', 'gambe', 'core', 'antebrate'));
+    const empty = await today(0);
+    expect(empty?.exercises).toEqual([]);
+    expect(empty?.emptiedByExclusions).toBe(true);
+  });
+
+  it('a few exclusions, or none: not said', async () => {
+    user();
+    expect(await today(0)).not.toHaveProperty('emptiedByExclusions');
+    setMissingEquipmentExercises(await plan(0));
+    const other = await today(0);
+    expect(other?.exercises.length).toBeGreaterThan(0);
+    expect(other).not.toHaveProperty('emptiedByExclusions');
+  });
+});
+
 describe('dumbbell home gym, both hinges excluded', () => {
   const HINGES = ['DB Romanian Deadlift', 'Hyperextension Bodyweight'];
 

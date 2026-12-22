@@ -743,7 +743,10 @@
         "heading": "Nu pot genera planul complet acum",
         "body": "Coach-ul nu a putut compune o sesiune acum. Incearca din nou sau porneste o sesiune manuala mai usoara.",
         "retry": "Reincearca",
-        "manual": "Sesiune manuala light"
+        "manual": "Sesiune manuala light",
+        "excludedHeading": "Exercitiile de azi sunt excluse de tine",
+        "excludedBody": "Dintre exercitiile potrivite pentru azi nu a mai ramas niciunul, pentru ca le-ai exclus. Pune inapoi cateva, apoi apasa Reincearca.",
+        "excludedCta": "Vezi ce ai exclus"
       },
       "warmupAriaLabel": "Incalzire azi",
       "tempoAriaLabel": "Indiciu de tempo azi",

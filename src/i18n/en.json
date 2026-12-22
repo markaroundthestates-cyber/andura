@@ -743,7 +743,10 @@
         "heading": "Can't build the full plan right now",
         "body": "The coach couldn't compose a session right now. Try again, or start a lighter manual session.",
         "retry": "Try again",
-        "manual": "Light manual session"
+        "manual": "Light manual session",
+        "excludedHeading": "You excluded today's exercises",
+        "excludedBody": "None of the exercises that fit today are left, because you excluded them. Put a few back, then tap Try again.",
+        "excludedCta": "See what you excluded"
       },
       "warmupAriaLabel": "Warm-up today",
       "tempoAriaLabel": "Tempo cue today",

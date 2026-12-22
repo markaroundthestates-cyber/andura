@@ -2292,6 +2292,7 @@ export async function composePlannedWorkoutToday(
       : null;
     return {
       ...(liftProposal ? { liftProposal } : {}),
+      ...((plan as { emptiedByExclusions?: boolean }).emptiedByExclusions ? { emptiedByExclusions: true } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries
       // can show a real per-day title (PUSH/PULL/...) instead of a hardcoded
