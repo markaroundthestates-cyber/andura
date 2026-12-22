@@ -118,6 +118,10 @@ export function mergeArrayNewest<T>(
   });
 }
 
+/** The stamp of a write that replaces one stamped `prev`: now, but always after it. On a phone
+ *  whose clock ran ahead and was set right, a plain Date.now() lost to the older value. */
+export const stampAfter = (prev: number | undefined | null): number => Math.max(Date.now(), (Number(prev) || 0) + 1);
+
 /** A nutrition day: kcal + protein, each with its own write time (`kcalTs` / `proteinTs`). */
 export interface DailyFieldsEntry {
   dateISO: string;

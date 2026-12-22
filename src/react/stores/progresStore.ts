@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { stampAfter } from '../lib/storeMerge';
 
 export interface WeightEntry {
   kg: number;
@@ -169,8 +170,9 @@ export const useProgresStore = create<ProgresState & ProgresActions>()(
       // rand duplicat (cantarire dimineata + seara → o singura valoare/zi).
       addWeightEntry: (entry) =>
         set((s) => {
-          const next = { ...entry, ts: Date.now() };
           const idx = s.weightLog.findIndex((e) => e.date === entry.date);
+          const prev = s.weightLog[idx];
+          const next = { ...entry, ts: stampAfter(prev?.editedAt ?? prev?.ts) };
           if (idx === -1) {
             return { weightLog: [...s.weightLog, next] };
           }
@@ -202,7 +204,7 @@ export const useProgresStore = create<ProgresState & ProgresActions>()(
           }
           // cyc23-rest-01 — stamp a real per-write timestamp so the cross-device
           // LWW in storeSync converges (the most recent setter wins).
-          return { targetObiectiv: next, targetObiectivUpdatedAt: Date.now() };
+          return { targetObiectiv: next, targetObiectivUpdatedAt: stampAfter(s.targetObiectivUpdatedAt) };
         }),
       // BUG #5 — seed o singura intrare din greutatea de onboarding cand
       // weightLog e gol. Idempotent (gol → seed; altfel no-op) ca sa NU

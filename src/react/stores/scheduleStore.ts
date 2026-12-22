@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { useOnboardingStore } from './onboardingStore';
 import { isEnabled } from '../../util/featureFlags.js';
+import { stampAfter } from '../lib/storeMerge';
 
 export type DayKind = 'training' | 'rest';
 
@@ -101,7 +102,7 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
             idx === 5 ? flip(d5) : d5,
             idx === 6 ? flip(d6) : d6,
           ];
-          return { days: nextDays, editedAt: Date.now() };
+          return { days: nextDays, editedAt: stampAfter(s.editedAt) };
         }),
       saveWeekly: () => {
         // Phase 5 task_08: dispatch Engine #2 Goal Adaptation via real
@@ -180,7 +181,7 @@ export const useScheduleStore = create<ScheduleState & ScheduleActions>()(
           weekStartISO: newWeekStartISO ?? weekStartIso(),
           days: defaultWeekForFrequency(useOnboardingStore.getState().data.frequency),
           editMode: false,
-          editedAt: asEdit && isEnabled('sync_schedule_reseed_edit_v1') ? Date.now() : 0,
+          editedAt: asEdit && isEnabled('sync_schedule_reseed_edit_v1') ? stampAfter(get().editedAt) : 0,
         }),
     }),
     {
