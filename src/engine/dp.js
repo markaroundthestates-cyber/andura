@@ -40,7 +40,7 @@ import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY 
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
 import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
-import { deriveLoadTransition } from './dp/loadTransition.js';
+import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb } from './dp/easyRun.js';
@@ -642,7 +642,7 @@ export const DP = {
   /** @param {string} ex @returns {boolean} */
   _e1rmEligible(ex) {
     const eq = getExerciseMetadata(ex)?.equipment_type;
-    return eq !== 'bodyweight' && eq !== 'band';
+    return eq !== 'bodyweight' && eq !== 'band' && !isAssisted(ex); // help is not strength (dp/assistedLift.js)
   },
 
   // ══ BUILD #3 — realistic ceiling source helpers (F3 spec §3) ════════════════
@@ -759,7 +759,7 @@ export const DP = {
   e1RMForSet(w, reps, rpe, ex) {
     const W = Number(w);
     const R = typeof reps === 'string' ? parseInt(reps, 10) : Number(reps);
-    if (!Number.isFinite(W) || W <= 0) return null;
+    if (!Number.isFinite(W) || W <= 0 || isAssisted(ex)) return null;
     if (!Number.isFinite(R) || R <= 0) return null;
     const rEff = Math.min(this.E1RM_R_CAP, R + this._rirFromRpe(rpe, ex));
     return W * (1 + rEff / 30);
@@ -1443,7 +1443,7 @@ export const DP = {
   // byte-identical. Absent/invalid → neutral cap (no extra throttle).
   /** @param {string} ex @param {number} [nowMs] @param {string|null} [energyPhase] @param {number} [ageYears] */
   recommend(ex, nowMs, energyPhase, ageYears) {
-    const result = this._recommendRaw(ex, nowMs, energyPhase, ageYears);
+    if (isAssisted(ex)) return /** @type {any} */ (assistedRec(this, ex, { nowMs, phase: energyPhase })); const result = this._recommendRaw(ex, nowMs, energyPhase, ageYears);
     if (result && result.kg) {
       // A cap-status raw return (CAP/CAP REPS/PEAK) set result.kg to the safety ceiling +
       // a "Revenim la {kg} kg" note → that raw kg is the cap the calibration must not exceed.
@@ -1688,7 +1688,7 @@ export const DP = {
     /** @type {ReturnType<typeof deriveLoadTransition>} */
     const loadTransition = ltOn
       ? deriveLoadTransition({
-          logs: state.logs,
+          logs: state.logs, ...(isEnabled('dp_transition_sessions_v1') ? { sessionRows: this.getLogs(ex, 24), rMin: state.rMin } : {}),
           e1RMForSet: (w, reps, rpe) => this.e1RMForSet(w, reps, rpe, ex),
           reasonSignals: {
             // pain (#64, real, available behind dp_pain_memory_v1): a durable pain
@@ -2259,7 +2259,7 @@ export const DP = {
     const range = this.getPhaseAwareRepRange(ex, inCut);
     const rMin = range[0] ?? 8;
     const rMax = range[1] ?? 12;
-
+    if (isAssisted(ex)) return assistedNextSet(ex, { kg: Number(ctx.loggedKg) || dpState.lastW, reps: Number(recentReps?.at(-1)), rpe: Number(recentRPEs?.at(-1)) || 7.5, recKg: ctx.recKg, recReps: ctx.recReps, range }, t);
     // Need >=1 rated set. Weight steps below use getPrev/NextWeightGym (dp_gym_ladder_steps_v1) → eased/override snaps to a REAL gym rung (Cable Row 79 greu → 73).
     if (!recentRPEs || !recentRPEs.length) return { adjust: false };
 
@@ -2576,7 +2576,7 @@ export const DP = {
     // logic for the tendon load-rate cap. Absent/invalid → neutral; behind
     // dp_tendon_cap_v1 (default OFF) → no-op.
     const ageYears = opts && Number.isFinite(Number(opts.ageYears)) ? Number(opts.ageYears) : undefined;
-    if (opts && (opts.sex === 'm' || opts.sex === 'f')) this._sex = opts.sex; // H1: real sex -> ceiling factor (absent -> ceilingE1RM male default = byte-identical)
+    if (isAssisted(ex)) return /** @type {any} */ (assistedRec(this, ex, { nowMs, phase: energyPhase, sex: opts?.sex, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea' })); if (opts && (opts.sex === 'm' || opts.sex === 'f')) this._sex = opts.sex; // H1: real sex -> ceiling factor (absent -> ceilingE1RM male default = byte-identical)
     const base = this.recommend(ex, nowMs, energyPhase, ageYears);
     /** @type {Record<string, any>} */
     let result = { ...base };

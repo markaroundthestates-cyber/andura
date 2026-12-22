@@ -39,6 +39,7 @@ import {
 } from '../../engine/muscleMemoryAdapter.js';
 import { DB, tod } from '../../db.js';
 import { DP } from '../../engine/dp.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import type { PlannedWorkoutOutput } from './engineWrappers.types';
 
 function extractSessionDatesLocal(logs: ReadonlyArray<{ date?: string }>): string[] {
@@ -114,7 +115,7 @@ function buildSilentMmiContext(): MmiSilentContext | null {
     if (!Array.isArray(prRecords) || prRecords.length === 0) return null;
     const peakPrePauseKgPerExercise: Record<string, number> = {};
     for (const r of prRecords) {
-      if (r && typeof r.ex === 'string' && typeof r.kg === 'number' && r.kg > 0) {
+      if (r && typeof r.ex === 'string' && typeof r.kg === 'number' && r.kg > 0 && !isAssisted(r.ex)) {
         // Keep max per exercise (defensive — pr-records may have multiple entries per ex).
         if (!peakPrePauseKgPerExercise[r.ex] || r.kg > peakPrePauseKgPerExercise[r.ex]!) {
           peakPrePauseKgPerExercise[r.ex] = r.kg;

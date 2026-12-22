@@ -33,7 +33,11 @@ import { DB } from '../../db.js';
 export const LOGGED_RUNGS_WINDOW = 24; // most recent sets of this exercise
 export const LOGGED_RUNGS_MIN_DISTINCT = 2;
 
-const round05 = (x) => Math.round(x * 2) / 2;
+const round05 = (x) => {
+  const half = Math.round(x * 2) / 2;
+  // dp_rungs_quarter_kg_v1 — a load on a 1.25 kg stack is a real rung, not a rounding error.
+  return half !== x && Number.isInteger(x * 4) && isEnabled('dp_rungs_quarter_kg_v1') ? x : half;
+};
 
 let _rawCache = /** @type {string|null|undefined} */ (undefined);
 let _rowsCache = /** @type {Array<any>} */ ([]);

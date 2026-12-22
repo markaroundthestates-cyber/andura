@@ -16,7 +16,9 @@ import {
   BIG11_GROUPS,
 } from '../muscleRecovery.js';
 
-const now = Date.now();
+// Fixed noon: on the real clock, 30h ago is an evening class once it is past 22:00, and an
+// evening class still counts the day after (dp_aerobic_next_day_v1).
+const now = new Date('2026-12-22T12:00:00').getTime();
 const hoursAgo = (h) => now - h * MS_PER_HOUR;
 const aero = (type, ts) => ({ type, ts });
 

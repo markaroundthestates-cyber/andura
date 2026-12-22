@@ -8,6 +8,7 @@ import { useWorkoutStore } from '../stores/workoutStore';
 import type { LastSessionSummary, LogEntry, SessionExerciseBreakdown } from '../stores/workoutStore.types';
 import { enrichExercisesWithPR, refreshPRRecordsFromLogs } from './prRecordsWriteback';
 import { DB } from '../../db.js';
+import { loadOf } from '../../engine/dp/assistedLift.js';
 import { t } from '../../i18n/index.js';
 
 export function rescueAbandonedSession(): void {
@@ -23,8 +24,8 @@ export function rescueAbandonedSession(): void {
       let totalVolume = 0;
       let peakOneRM = 0;
       const breakdownSets = sets.map((s) => {
-        totalVolume += s.kg * s.reps;
-        peakOneRM = Math.max(peakOneRM, s.kg * (1 + s.reps / 30));
+        totalVolume += loadOf(engineName, s.kg) * s.reps;
+        peakOneRM = Math.max(peakOneRM, loadOf(engineName, s.kg) * (1 + s.reps / 30));
         return {
           kg: s.kg,
           reps: s.reps,
@@ -53,7 +54,7 @@ export function rescueAbandonedSession(): void {
   const all = exercises.flatMap((e) => e.sets);
   // The session ends at its last logged set — that is the day it lands on.
   const endTs = Math.max(...all.map((s) => s.timestamp));
-  const volume = all.reduce((acc, s) => acc + s.kg * s.reps, 0);
+  const volume = exercises.reduce((acc, e) => acc + e.totalVolume, 0);
   const minutes = Math.max(1, Math.floor((endTs - abandoned.sessionStart) / 60000));
   const setsPart = all.length === 1 ? `1 ${t('common.set')}` : `${all.length} ${t('common.setsPlural')}`;
   const summary: LastSessionSummary = {

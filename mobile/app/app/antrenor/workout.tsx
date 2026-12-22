@@ -125,6 +125,7 @@ import {
   rescheduleRestFromStore,
 } from '../../../lib/restNotification';
 import { t } from '../../../../src/i18n/index.js';
+import { isAssisted, loadOf } from '../../../../src/engine/dp/assistedLift.js';
 import { markAthleteWidgetActive, scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
 const INACTIVITY_THRESHOLD_MIN = 7;
@@ -564,7 +565,7 @@ function WorkoutScreen(): React.JSX.Element {
   }, []);
 
   const liveVolumeKg = Object.values(history).reduce(
-    (acc, sets) => acc + sets.reduce((s, set) => s + set.kg * set.reps, 0),
+    (acc, sets) => acc + sets.reduce((s, set) => s + loadOf(set.engineName ?? set.exerciseName, set.kg) * set.reps, 0),
     0,
   );
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
@@ -944,7 +945,8 @@ function WorkoutScreen(): React.JSX.Element {
       performLogSet(rating, userConfirmed);
       return;
     }
-    if (!(isLastSetOfExercise && isLastExercise)) {
+    // On an assisted lift more kg is more help, so there is no overload to slow down.
+    if (!(isLastSetOfExercise && isLastExercise) && !isAssisted(currentExercise.engineName ?? currentExercise.name)) {
       const samples = (history[safeExIdx] ?? []).map((h) => ({
         kg: h.kg,
         reps: h.reps,

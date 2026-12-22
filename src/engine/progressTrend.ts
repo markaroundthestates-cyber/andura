@@ -33,6 +33,8 @@ export interface LiftTrend {
   sinceBestWeeks: number;
 }
 
+import { isAssisted } from './dp/assistedLift.js';
+
 export const TREND_WINDOW_DAYS = 56;
 const MIN_SESSIONS = 4;
 const MAX_LIFTS = 6;
@@ -49,7 +51,7 @@ export interface SessionPoint { date: string; at: number; kg: number; reps: numb
 export function sessionPoint(rows: TrendSetRow[]): SessionPoint | null {
   const sets = rows
     // A calibration probe (100 x 1 to find the load) is not a working set.
-    .filter((r) => !r.calibration && !r.baseline)
+    .filter((r) => !r.calibration && !r.baseline && !isAssisted(r.ex))
     .map((r) => ({ kg: Number(r.w), reps: typeof r.reps === 'string' ? parseInt(r.reps, 10) : Number(r.reps) }))
     .filter((s) => s.kg > 0 && s.reps > 0 && s.reps <= 30)
     .map((s) => ({ ...s, e1rm: e1rm(s.kg, s.reps) }))

@@ -9,6 +9,7 @@ import { movementKey } from './sessionBuilder.js';
 import { consensusScore, clearlyBetter, isReviewed, SCORE_TIE } from './exerciseConsensus.js';
 import { isSharedSession, WINDOW_DAYS } from './regularLifts.js';
 import { usedVariantTwins } from './dp/usedVariant.js';
+import { isEnabled } from '../util/featureFlags.js';
 
 const DAY_MS = 86400000;
 const HISTORY_DAYS = 42;
@@ -31,7 +32,9 @@ export function withAcceptedSwaps(regular, sessions, swaps, nowMs) {
   for (const { from, to, at } of live) {
     const back = (Array.isArray(sessions) ? sessions : []).filter((s) => Number(s?.ts) > at && !isSharedSession(s)
       && s.exercises?.some((/** @type {any} */ e) => (e?.engineName ?? e?.exerciseName) === from && e.sets?.length > 0));
-    if (back.length >= 2) continue;
+    // Two sessions in one day are one day (dp_proposal_back_days_v1, audit R4-111).
+    const times = isEnabled('dp_proposal_back_days_v1') ? new Set(back.map((s) => new Date(Number(s.ts)).toDateString())).size : back.length;
+    if (times >= 2) continue;
     out.set(to, Math.max(out.get(to) ?? 0, out.get(from) ?? 2));
     out.delete(from);
   }

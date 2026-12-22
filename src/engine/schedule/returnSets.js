@@ -38,11 +38,12 @@ export function lastDoneByLift(sessions, nowMs) {
  * @param {{
  *   lastDone: Map<string, number>, nowMs: number, needs?: Record<string, number>|null,
  *   groupOf: (name: string) => string|undefined, moveOf: (name: string) => string,
- *   isCompound: (name: string) => boolean,
- * }} o needs = sets each group still needs today for its weekly minimum
+ *   isCompound: (name: string) => boolean, cutFirst?: boolean,
+ * }} o needs = sets each group still needs today for its weekly minimum; cutFirst
+ *   (dp_return_sets_order_v1) = third sets come back only once every returning lift is cut
  * @returns {ReadonlyArray<T & {returning?: boolean}>} the same list when nothing returns
  */
-export function easeReturns(exercises, { lastDone, nowMs, needs, groupOf, moveOf, isCompound }) {
+export function easeReturns(exercises, { lastDone, nowMs, needs, groupOf, moveOf, isCompound, cutFirst = false }) {
   // The same movement counts, whatever the variant: a front squat last week is no return.
   /** @type {Map<string, number>} */
   const lastMove = new Map();
@@ -59,7 +60,11 @@ export function easeReturns(exercises, { lastDone, nowMs, needs, groupOf, moveOf
   const isBack = (/** @type {string} */ n) => isCompound(n) && (daysOff(n) ?? 0) >= RETURN_DAYS;
   const back = out.filter((e) => isBack(e.name));
   if (back.length === 0) return exercises;
+  /** @type {Array<{e: T & {returning?: boolean}, g: string, was: number}>} */
+  const short = [];
+  const totalOf = (/** @type {string} */ g) => out.reduce((a, x) => a + (groupOf(x.name) === g ? x.sets : 0), 0);
   for (const e of back) {
+    const was = e.sets;
     const cap = (daysOff(e.name) ?? 0) >= LONG_RETURN_DAYS ? LONG_RETURN_SETS : RETURN_MAX_SETS;
     let spare = e.sets - cap;
     if (spare <= 0) continue;
@@ -77,8 +82,13 @@ export function easeReturns(exercises, { lastDone, nowMs, needs, groupOf, moveOf
       }
     }
     // Short of the weekly minimum: the third set comes back.
-    const total = out.reduce((a, x) => a + (groupOf(x.name) === g ? x.sets : 0), 0);
-    if (spare > 0 && e.sets < RETURN_MAX_SETS && total < (needs?.[g] ?? 0)) e.sets += 1;
+    if (spare > 0 && e.sets < RETURN_MAX_SETS) {
+      if (cutFirst) short.push({ e, g, was });
+      else if (totalOf(g) < (needs?.[g] ?? 0)) e.sets += 1;
+    }
   }
+  // Same answer whichever of them comes first today: the one planned with more sets leads.
+  short.sort((a, b) => b.was - a.was || (a.e.name < b.e.name ? -1 : 1));
+  for (const { e, g } of short) if (totalOf(g) < (needs?.[g] ?? 0)) e.sets += 1;
   return out;
 }

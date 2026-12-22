@@ -13,6 +13,9 @@
 //   full      - a cluster the week missed and no day left can hold (secondSessionWeek.js);
 //   picked    - the group he picked himself, without the ones worked today;
 //   pickedDue - the same, with fewer sets for the groups tomorrow trains.
+// dp_second_session_rest_v1 (audit R4-163) — two chest sets in the morning took the whole chest
+// out of the evening. With the day's own plan at hand (built without today's sets), a group is
+// done only when its planned sets are done; what is left of the others is the evening.
 // PURE (rows, calendar and recovery state injected).
 
 import { CLUSTER_BIG6_TO_BIG11_WEIGHT } from '../../periodization/constants.js';
@@ -37,19 +40,66 @@ const weightsOf = (/** @type {string|null} */ c) => CLUSTER_BIG6_TO_BIG11_WEIGHT
  * Sets logged on the planned day before now.
  * @param {ReadonlyArray<{ex: string, ts: number}>} rows @param {Date} date
  * @param {(name: string) => string|undefined} groupOf
- * @returns {{sets: Record<string, number>, total: number, names: Set<string>, lastTs: number} | null} null = none
+ * @param {boolean} [knownOnly] total counts only the sets whose muscle group is known
+ * @returns {{sets: Record<string, number>, total: number, names: Set<string>, lastTs: number, firstTs: number, lifts: Record<string, number>} | null} null = none
  */
-export function loggedToday(rows, date, groupOf) {
+export function loggedToday(rows, date, groupOf, knownOnly = false) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), DAY_STARTS_AT).getTime();
   const today = (rows ?? []).filter((r) => r?.ts >= start && r.ts <= date.getTime());
   if (!today.length) return null;
   /** @type {Record<string, number>} */
   const sets = {};
+  /** @type {Record<string, number>} */
+  const lifts = {};
   for (const r of today) {
+    lifts[r.ex] = (lifts[r.ex] ?? 0) + 1;
     const g = groupOf(r.ex);
-    if (g) sets[g] = (sets[g] ?? 0) + 1;
+    if (g && !(knownOnly && g === 'unknown')) sets[g] = (sets[g] ?? 0) + 1;
   }
-  return { sets, total: today.length, names: new Set(today.map((r) => r.ex)), lastTs: Math.max(...today.map((r) => r.ts)) };
+  const times = today.map((r) => r.ts);
+  return {
+    sets,
+    total: knownOnly ? Object.values(sets).reduce((a, b) => a + b, 0) : today.length,
+    names: new Set(today.map((r) => r.ex)),
+    lastTs: Math.max(...times),
+    firstTs: Math.min(...times),
+    lifts,
+  };
+}
+
+/** Sets per muscle group. @param {ReadonlyArray<{name: string, sets: number}>} exercises @param {(name: string) => string|undefined} groupOf */
+function setsPerGroup(exercises, groupOf) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const e of exercises) { const g = groupOf(e.name) ?? ''; out[g] = (out[g] ?? 0) + e.sets; }
+  return out;
+}
+
+/**
+ * What is left of the day's plan: the sets done come off the same lift first, then off the
+ * group's last lifts. A single set left on a lift goes to another lift of its group.
+ * @template {{name: string, sets: number}} E
+ * @param {ReadonlyArray<E>} exercises the day's plan, built without today's sets
+ * @param {{sets: Record<string, number>, lifts: Record<string, number>}} done
+ * @param {(name: string) => string|undefined} groupOf
+ * @returns {E[]}
+ */
+export function restOfDay(exercises, done, groupOf) {
+  const left = exercises.map((e) => ({ ...e }));
+  const owed = { ...done.sets };
+  const take = (/** @type {E} */ e, /** @type {number} */ most) => {
+    const g = groupOf(e.name) ?? '';
+    const n = Math.min(e.sets, most, owed[g] ?? 0);
+    if (n > 0) { e.sets -= n; owed[g] -= n; }
+  };
+  for (const e of left) take(e, done.lifts[e.name] ?? 0);
+  for (const e of [...left].reverse()) take(e, Infinity);
+  for (const e of left) {
+    if (e.sets !== 1) continue;
+    const mate = left.find((x) => x !== e && x.sets > 0 && groupOf(x.name) === groupOf(e.name));
+    if (mate) { mate.sets += 1; e.sets = 0; }
+  }
+  return left.filter((e) => e.sets > 0);
 }
 
 /**
@@ -62,15 +112,25 @@ export function loggedToday(rows, date, groupOf) {
  * @param {string|null} [a.picked] the cluster he picked himself
  * @param {(blocked: string[]) => {cluster: string, skipGroups: string[]} | null} [a.owedFor] the
  *   missed cluster that needs tonight, given the groups worked today or due tomorrow
+ * @param {ReadonlyArray<{name: string, sets: number}>|null} [a.dayPlan] the day's plan built without today's sets
+ * @param {(name: string) => string|undefined} [a.groupOf] with dayPlan
  * @returns {{mode: 'finish'|'bonus'|'light'|'full'|'picked'|'pickedDue', cluster: string, skipGroups: string[], trimGroups?: string[]}}
  */
-export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, tired = [], picked = null, owedFor = () => null }) {
+export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, tired = [], picked = null, owedFor = () => null, dayPlan = null, groupOf = () => undefined }) {
   const worked = Object.keys(done.sets).filter((g) => done.sets[g] >= WORKED_SETS);
   const day = Object.entries(weightsOf(dayCluster));
   const left = day.filter(([g]) => !worked.includes(g)).reduce((s, [, w]) => s + w, 0);
-  const share = day.length ? left / day.reduce((s, [, w]) => s + w, 0) : 0;
+  let share = day.length ? left / day.reduce((s, [, w]) => s + w, 0) : 0;
+  let covered = worked;
+  if (dayPlan?.length) {
+    const planned = setsPerGroup(dayPlan, groupOf);
+    const all = Object.values(planned).reduce((s, n) => s + n, 0);
+    const rest = Object.entries(planned).reduce((s, [g, n]) => s + Math.max(0, n - (done.sets[g] ?? 0)), 0);
+    share = all > 0 ? rest / all : 0;
+    covered = Object.keys(planned).filter((g) => (done.sets[g] ?? 0) >= planned[g]);
+  }
   if (!picked && dayCluster && (share > 0.99 || (share >= UNTOUCHED_SHARE && done.total < SHORT_SESSION_SETS))) {
-    return { mode: 'finish', cluster: dayCluster, skipGroups: worked };
+    return { mode: 'finish', cluster: dayCluster, skipGroups: covered };
   }
   // A full-body day tomorrow works a little of everything: it rules nothing out.
   const due = tomorrowCluster === 'full' ? [] : Object.keys(weightsOf(tomorrowCluster));

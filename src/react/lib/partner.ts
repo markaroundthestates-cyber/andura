@@ -31,6 +31,7 @@ import { isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapte
 import { bodyweightFraction, effectiveLoadKg, isBodyweightExercise } from '../../engine/bodyweightLoad.js';
 import { getCurrentWeightKg } from './userProfile';
 import { isEnabled } from '../../util/featureFlags.js';
+import { loadOf } from '../../engine/dp/assistedLift.js';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useWorkoutStore } from '../stores/workoutStore';
@@ -520,7 +521,7 @@ export async function acceptPartnerSession(msg: PartnerSessionMessage): Promise<
     });
     const exercises = enrichExercisesWithPR(base, (DB.get<LogEntry[]>('logs') ?? []) as LogEntry[]);
     const sets = exercises.reduce((n, e) => n + e.sets.length, 0);
-    const volume = exercises.reduce((v, e) => v + e.sets.reduce((x, s) => x + s.kg * s.reps, 0), 0);
+    const volume = exercises.reduce((v, e) => v + e.sets.reduce((x, s) => x + loadOf(e.engineName ?? e.exerciseName, s.kg) * s.reps, 0), 0);
     const minutes = msg.session.durationMin ?? 0;
     useWorkoutStore.getState().importSession({
       title: msg.session.title,

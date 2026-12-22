@@ -38,3 +38,23 @@ export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps }, t) {
     ? { adjust: true, dir: 'down', newReps: reps, msg: t('workout.adjust.taperReps', { reps }) }
     : { adjust: true, dir: 'up', newReps: reps, msg: t('workout.adjust.overPerformReps', { reps }) };
 }
+
+/**
+ * dp_bodyweight_reps_progress_v1 — the rep target of the next WORKOUT on a lift logged at
+ * 0 kg, from the last one: the middle set, one rep more until the top of the range. A last
+ * set that was hard holds the reps (rested, he can do them again; taking one off every time
+ * would only walk him down). More than the range stays what he does. Pure.
+ * @param {ReadonlyArray<any>} rows newest-first SET rows of the lift
+ * @param {number} maxReps
+ * @returns {{ reps: number, last: number }|null} null = nothing usable logged
+ */
+export function bodyweightNextSession(rows, maxReps) {
+  const done = rows.filter((l) => l.dl !== true && parseInt(String(l.reps), 10) > 0);
+  if (!done.length) return null;
+  const key = (/** @type {any} */ l) => l.session ?? new Date(Number(l.ts)).toDateString();
+  const sets = done.filter((l) => key(l) === key(done[0]));
+  const reps = sets.map((l) => parseInt(String(l.reps), 10)).sort((a, b) => a - b);
+  const last = /** @type {number} */ (reps[Math.floor((reps.length - 1) / 2)]);
+  const hard = Number(done[0].rpe) >= 8.5;
+  return { reps: hard ? last : Math.max(last, Math.min(maxReps, last + 1)), last };
+}

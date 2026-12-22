@@ -76,6 +76,15 @@ describe('the answer', () => {
     expect(withAcceptedSwaps(regular, [did(12, p.from, { withFriends: true }), did(5, p.from)], swaps, NOW).has(p.to)).toBe(true);
   });
 
+  it('two sessions on the old one in ONE day are one day (dp_proposal_back_days_v1)', () => {
+    const swaps = [{ from: p.from, to: p.to, at: NOW - 20 * DAY }];
+    const twice = [did(5, p.from), did(5 + 8 / 24, p.from)];
+    const has = () => withAcceptedSwaps(new Map([[p.from, 7]]), twice, swaps, NOW).has(p.to);
+    expect(has()).toBe(true);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_proposal_back_days_v1: false }));
+    expect(has()).toBe(false);
+  });
+
   it('no counts up and is remembered, yes starts over', () => {
     answerProposal(p, 'no', NOW - 200 * DAY);
     answerProposal(p, 'no', NOW - 100 * DAY);

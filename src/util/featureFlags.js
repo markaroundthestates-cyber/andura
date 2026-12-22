@@ -3269,6 +3269,48 @@ export const FLAGS = Object.freeze({
   //   another name of the same lift, not through a rename, a swap or a shared session.
   //   sessionBuilder, dp/usedVariant, dp/gymProfile, substitution. Pinned OFF in fp + sims.
   dp_exclusion_firm_v1: { rollout: 1, default: true },
+  // dp_assisted_lifts_v1 (audit R4, 2026-12-22) — on an assisted dip or pull-up the logged kg
+  //   is HELP: easy sets asked for more of it, hard ones for less, and more help was a record.
+  //   Its own progression, and the kg stays out of strength and tonnage. dp/assistedLift.js.
+  //   Pinned OFF in fp + sims.
+  dp_assisted_lifts_v1: { rollout: 1, default: true },
+  // dp_bodyweight_reps_progress_v1 (audit R3-38) — a bodyweight core lift logs 0 kg, which the
+  //   engine's history skips: 3 x 25 easy for five sessions still asked for 12. Its rep target
+  //   now follows the last session. dp/bodyweightNextSet.js + compose. Pinned OFF in fp + sims.
+  dp_bodyweight_reps_progress_v1: { rollout: 1, default: true },
+  // dp_transition_sessions_v1 (audit R4-081) — the protection of a new, heavier load is meant
+  //   for three sessions but counted sets, so it ended with the first one. dp/loadTransition.js.
+  //   Pinned OFF in fp + sims.
+  dp_transition_sessions_v1: { rollout: 1, default: true },
+  // dp_rungs_quarter_kg_v1 (audit R4-096) — on a 1.25 kg stack the fill between his loads was
+  //   rounded to 0.5 and offered 11.5, a pin that does not exist. dp/loggedRungs.js. Pinned OFF.
+  dp_rungs_quarter_kg_v1: { rollout: 1, default: true },
+  // dp_crowded_first_gym_v1 (audit R4-121) — "Ocupat" marks made before the first gym was
+  //   saved still count while there is exactly one gym. engine/crowdedStations.js. Pinned OFF.
+  dp_crowded_first_gym_v1: { rollout: 1, default: true },
+  // dp_return_sets_order_v1 (audit R4-131/132) — two lifts of a group back on the same day: the
+  //   third set was given back before the other one was cut, so the minimum depended on their
+  //   order. All cuts first, then the third sets needed. schedule/returnSets.js. Pinned OFF.
+  dp_return_sets_order_v1: { rollout: 1, default: true },
+  // dp_second_session_rest_v1 (audit R4-161/162/163) — a session cut short: two sets done on a
+  //   group removed all of it from the evening. The evening is now the day's plan minus the
+  //   sets done, lift by lift, and only sets of a known group count toward "stopped early".
+  //   schedule/scheduleAdapter/secondSession.js. Pinned OFF in fp + sims.
+  dp_second_session_rest_v1: { rollout: 1, default: true },
+  // dp_learned_volume_steady_v1 (audit R4-025) — one light or partial week lowered the learned
+  //   weekly volume for good (chest 8 -> 6 sets, under its minimum). Only full normal weeks
+  //   teach, the median of the stalled ones counts, and nothing learned plans a group under
+  //   its weekly minimum. learnedVolume.js + volumeLandmarks.js. Pinned OFF in fp + sims.
+  dp_learned_volume_steady_v1: { rollout: 1, default: true },
+  // dp_proposal_back_days_v1 (audit R4-111) — back on the old lift for two DAYS undoes an
+  //   accepted swap; two sessions in one day counted as two. engine/liftProposal.js. Pinned
+  //   OFF in fp + sims.
+  dp_proposal_back_days_v1: { rollout: 1, default: true },
+  // dp_recovery_extra_work_v1 (audit R4-042) — one more set the next day made a big session
+  //   look recovered sooner: the stretch of the recovery window was read from the last day
+  //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
+  //   Pinned OFF in fp + sims.
+  dp_recovery_extra_work_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

@@ -16,6 +16,19 @@
 //   - F-NEW-2 progression matrix (does NOT block PR detection — both axes
 //     coexist per ADR 009)
 
+import { isAssisted } from './dp/assistedLift.js';
+
+/**
+ * An assisted lift: the kg is help, so more of it is never a record. The one record is more
+ * reps on a help he already used than on that help or less (dp_assisted_lifts_v1).
+ * @param {number} w @param {number} reps @param {Array<{ w?: number, reps?: number }>} prior
+ * @returns {{ type: 'reps', kg: number, reps: number, prevBest: object }|null}
+ */
+function assistedPR(w, reps, prior) {
+  const best = prior.filter((e) => Number(e.w) === w).sort((a, b) => Number(b.reps) - Number(a.reps))[0];
+  return best && prior.every((e) => Number(e.w) > w || Number(e.reps) < reps) ? { type: 'reps', kg: w, reps, prevBest: best } : null;
+}
+
 /**
  * Detect whether `set` represents a new PR for `exercise` against
  * `history`. Returns `null` when no PR.
@@ -44,6 +57,7 @@ export function detectPR(exercise, set, history) {
 
   // Empty history → first ever set isn't a PR (we want a non-trivial bar).
   if (prior.length === 0) return null;
+  if (isAssisted(exercise)) return assistedPR(w, reps, prior);
 
   const maxWeight = prior.reduce((m, e) => Math.max(m, Number(e.w)), 0);
   const maxVolume = prior.reduce((m, e) => Math.max(m, Number(e.w) * Number(e.reps)), 0);

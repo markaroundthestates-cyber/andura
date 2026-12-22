@@ -20,6 +20,7 @@ import { getMetricType } from '../../engine/metricType.js';
 import { loneTopSet } from '../../engine/dp/baseLookback.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import type {
   LogEntry,
   SessionExerciseBreakdown,
@@ -218,7 +219,8 @@ export function refreshPRRecordsFromLogs(
     if (merge || keep) {
       const prior = DB.get<PRRecordEntry[]>('pr-records') ?? [];
       for (const r of prior) {
-        if (!r || typeof r.ex !== 'string' || !r.kg || contradicted(r)) continue;
+        // On an assisted lift the kg is help: no kg record, and the one already there leaves.
+        if (!r || typeof r.ex !== 'string' || !r.kg || contradicted(r) || isAssisted(r.ex)) continue;
         // A record seeded from a calibration probe (100 x 1 to find the load) leaves too (audit 12-21).
         if (calibrationAt.has(`${r.ex}|${r.ts}`)) continue;
         if (!merge && !keep?.(r)) continue;
@@ -238,7 +240,7 @@ export function refreshPRRecordsFromLogs(
       // ENGLISH log key — the same signal the prescription + IstoricDetail honor), with
       // durationSec as a robust fallback for any row whose name doesn't resolve.
       if (getMetricType(l.ex) !== 'reps' || l.durationSec != null) continue;
-      if (lone.get(l.ex) === l) continue;
+      if (lone.get(l.ex) === l || isAssisted(l.ex)) continue;
       const reps = parseInt(l.reps, 10) || 1;
       const e1rm = epleyE1RM(l.w, reps);
       const existing = prMap[l.ex];
