@@ -95,6 +95,12 @@ export function inviteOpen(i: LiveInvite): boolean {
   return !held.has(k) && !answered().includes(k);
 }
 
+/** A paused workout with sets in it: Start over it saves those sets on their own day
+ *  (startSession + reactBoot's rescue), and the invite says so before the answer. */
+export function pausedSetsWaiting(): boolean {
+  return Object.values(useWorkoutStore.getState().pausedSnapshot?.history ?? {}).some((sets) => sets.length > 0);
+}
+
 /** Host: publish today's session for the friends picked on the TimeBudget step. Without
  *  signal it keeps trying while this workout (its picks) is still the one going on. */
 export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids: readonly string[]): Promise<boolean> {

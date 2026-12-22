@@ -3133,6 +3133,7 @@
     "invite": {
       "title": "{name} is starting {what}. Training with them?",
       "body": "You do the same {count} exercises, with your own weights. Each of you logs your own sets.",
+      "pausedNote": "You have a paused workout. When you start this one, the sets you did are saved to your history.",
       "joinCta": "Train with {name}",
       "skipCta": "Not today"
     }

@@ -3133,6 +3133,7 @@
     "invite": {
       "title": "{name} incepe {what}. Te antrenezi cu el?",
       "body": "Faci aceleasi {count} exercitii, cu greutatile tale. Fiecare isi logheaza seriile lui.",
+      "pausedNote": "Ai un antrenament in pauza. Cand il pornesti pe acesta, seriile facute se salveaza in istoric.",
       "joinCta": "Hai cu {name}",
       "skipCta": "Nu azi"
     }
