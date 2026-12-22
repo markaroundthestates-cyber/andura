@@ -144,22 +144,36 @@ export function ExerciseMedia({
     );
   }
 
+  if (isCard) {
+    // A single-picture card (static hold) shows the whole square on the pictures' own
+    // backdrop instead of cropping it to 16:9. The frame carries the card size: a bundled
+    // picture's own height (512) would otherwise win over the aspect ratio.
+    return (
+      <View
+        testID={testId}
+        accessibilityRole="image"
+        accessibilityLabel={alt}
+        style={[{ overflow: 'hidden', backgroundColor: EXERCISE_IMAGE_BACKDROP }, sizeStyle]}
+      >
+        <Image
+          testID={`${testId}-img`}
+          source={src1}
+          resizeMode="contain"
+          onError={() => setHadError(true)}
+          style={{ width: '100%', height: '100%' }}
+        />
+      </View>
+    );
+  }
+
   return (
     <Image
       testID={testId}
       accessibilityLabel={alt}
       source={src1}
-      // A single-picture card (static hold) shows the whole square on the pictures'
-      // own backdrop instead of cropping it to 16:9.
-      resizeMode={isCard ? 'contain' : 'cover'}
+      resizeMode="cover"
       onError={() => setHadError(true)}
-      style={[
-        {
-          overflow: 'hidden',
-          backgroundColor: isCard ? EXERCISE_IMAGE_BACKDROP : colors.paper2,
-        },
-        sizeStyle,
-      ]}
+      style={[{ overflow: 'hidden', backgroundColor: colors.paper2 }, sizeStyle]}
     />
   );
 }
