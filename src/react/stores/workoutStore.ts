@@ -197,6 +197,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       refusalTriedByEx: {},
       performedExercises: {},
       sessionExercises: null,
+      followedMarks: {},
       droppedExercises: {},
       deferredExercises: {},
       deletedSessionTs: [],
@@ -230,6 +231,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          followedMarks: {},
           // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
           liveRec: null,
       droppedExercises: {},
@@ -314,6 +316,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          followedMarks: {},
           // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
           liveRec: null,
       droppedExercises: {},
@@ -365,6 +368,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             refusalTriedByEx: {},
             performedExercises: {},
             sessionExercises: null,
+            followedMarks: {},
             // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
             liveRec: null,
       droppedExercises: {},
@@ -710,6 +714,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // train together"): the friends this session goes to when it is saved.
       setSessionTrainWith: (uids) => set({ sessionTrainWith: uids }),
       setLiveSession: (live) => set({ liveSession: live }),
+      addFollowedMark: (key, at, keepMs) =>
+        set((s) => ({
+          followedMarks: {
+            ...Object.fromEntries(Object.entries(s.followedMarks).filter(([, t]) => !(Date.now() - t >= keepMs))),
+            [key]: at,
+          },
+        })),
 
       // U-05 (HIGH) — day-boundary streak. Aceeasi zi calendaristica = no-op
       // (2 sesiuni/zi NU = 2 zile), ziua urmatoare = +1, gap > 1 zi = reset 1.
@@ -773,6 +784,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           refusalTriedByEx: {},
           performedExercises: {},
           sessionExercises: null,
+          followedMarks: {},
           // Codex fix-review 12-16 ww #5 — the in-session rec belongs to that session only.
           liveRec: null,
           droppedExercises: {},
@@ -846,6 +858,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         sessionBodyweightOnly: state.sessionBodyweightOnly,
         sessionTrainWith: state.sessionTrainWith,
         liveSession: state.liveSession,
+        followedMarks: state.followedMarks,
         sessionContext: state.sessionContext,
       }) as Partial<WorkoutState & WorkoutActions>,
       // APP-LIFECYCLE-01 — discard a STALE in-progress session on rehydrate so a

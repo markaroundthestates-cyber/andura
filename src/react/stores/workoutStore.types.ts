@@ -362,6 +362,10 @@ export interface WorkoutState {
   // The live session this workout belongs to (host = me when I started it with
   // friends, else the friend whose plan I joined) — beats go to liveSessions/<host>.
   liveSession: { host: string; startedAt: number } | null;
+  // Friends' order marks ("Ocupat" / "Fa-l acum") already followed on this session's list,
+  // key → the mark's time. Persisted: a mark stays fresh for minutes, so a workout reopened
+  // meanwhile would move the exercise again. Same lifecycle as sessionExercises.
+  followedMarks: Record<string, number>;
   // Tombstones — the `ts` of every logged session the user explicitly DELETED
   // from Istoric (mislogged workout, Daniel's wife). Plain removal from
   // sessionsHistory is not enough: the cloud sync merges by UNION (mergeArrayUnion
@@ -543,6 +547,8 @@ export interface WorkoutActions {
   setSessionBodyweightOnly: (on: boolean) => void;
   setSessionTrainWith: (uids: string[]) => void;
   setLiveSession: (live: { host: string; startedAt: number } | null) => void;
+  /** A friend's order mark was followed; `keepMs` = how long a mark can still be read. */
+  addFollowedMark: (key: string, at: number, keepMs: number) => void;
   // U-05 (HIGH) — day-boundary streak. `now` injectabil (default Date.now())
   // pentru determinism test. Aceeasi zi = no-op, ziua urmatoare = +1, gap > 1
   // zi (sau primul streak) = reset la 1.

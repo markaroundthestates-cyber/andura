@@ -49,8 +49,6 @@ export function useLiveTraining(
   const lastSeen = useRef<Record<string, Beat>>({});
   const cueUntil = useRef(0);
   const me = partnerUid();
-  // A friend's busy mark is followed once (uid|machine|at), whatever came of it.
-  const busyHandled = useRef<Set<string>>(new Set());
   const busyRef = useRef(liveBusy);
   busyRef.current = liveBusy;
   const myBusy = liveBusy.busy ?? [];
@@ -112,6 +110,9 @@ export function useLiveTraining(
         toast.show({ message: t('live.yourTurn'), variant: 'info' });
       }
       lastSeen.current = s.beats;
+      // A mark is followed once, whatever came of it — also when the workout is reopened.
+      const followed = (k: string): boolean => k in useWorkoutStore.getState().followedMarks;
+      const setFollowed = (k: string, at: number): void => useWorkoutStore.getState().addFollowedMark(k, at, BUSY_SYNC_MS);
       // live_order_sync_v1: a friend's fresh busy / "Fa-l acum" mark → the same order here,
       // on whichever of my exercises it is (the screen matches and moves), oldest first.
       // One move per poll: the next mark is matched against the list that move made.
@@ -127,9 +128,9 @@ export function useLiveTraining(
           ].sort((x, y) => x[1].at - y[1].at);
           for (const [kind, mark] of marks) {
             const k = `${uid}|${kind}|${mark.engineName}|${mark.at}`;
-            if (typeof mark.engineName !== 'string' || Date.now() - mark.at >= BUSY_SYNC_MS || busyHandled.current.has(k)) continue;
+            if (typeof mark.engineName !== 'string' || Date.now() - mark.at >= BUSY_SYNC_MS || followed(k)) continue;
             const r = follow(String(b.name ?? ''), kind, mark);
-            if (r !== null) busyHandled.current.add(k);
+            if (r !== null) setFollowed(k, mark.at);
             if (r === true) { moved = true; break; }
           }
         }
@@ -137,8 +138,8 @@ export function useLiveTraining(
         if (uid === me || !Array.isArray(b.busy)) continue;
         for (const mark of b.busy) {
           const k = `${uid}|${mark.engineName}|${mark.at}`;
-          if (mark.engineName !== engineName || Date.now() - mark.at >= BUSY_SYNC_MS || busyHandled.current.has(k)) continue;
-          busyHandled.current.add(k);
+          if (mark.engineName !== engineName || Date.now() - mark.at >= BUSY_SYNC_MS || followed(k)) continue;
+          setFollowed(k, mark.at);
           busyRef.current.onPartnerBusy?.(b.name, mark.engineName);
         }
       }
