@@ -1085,6 +1085,11 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_bodyweight_next_set_v1 (2026-12-22, probe follow1222) — a bodyweight move got no
+  //   adjustment between sets: Glute-Ham Raise asked for 8 after sets of 4 and 3. The next
+  //   target follows the reps he did and the rating; added weight comes off first after a hard
+  //   set. dp/bodyweightNextSet.js, both workout screens. Pinned OFF in fp + sims.
+  dp_bodyweight_next_set_v1: { rollout: 1, default: true },
   // dp_note_matches_reps_v1 (2026-12-22, probe edge1222) — the note kept the rep target it was
   //   written with: "ramanem la 2 kg dar tintim 12 reps" over a target of 4. Text only.
   //   dp/ladderReconcile.noteRepsStale. Pinned OFF in fp + sims.

@@ -63,6 +63,7 @@ import type { AggressiveReason } from '../../../../src/react/lib/aaFrictionDetec
 import { sanityCheckSet, ownLoadsForGuard } from '../../../../src/engine/dp/anomalyGuard.js';
 import type { SanityResult } from '../../../../src/engine/dp/anomalyGuard.js';
 import { recordExerciseSkip } from '../../../../src/engine/dp/exercisePain.js';
+import { bodyweightNextSet } from '../../../../src/engine/dp/bodyweightNextSet.js';
 import { getEngineSignals } from '../../../../src/react/lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
@@ -765,7 +766,9 @@ function WorkoutScreen(): React.JSX.Element {
 
     // In-session autoregulation (DP.checkInSessionAdjust) + the set shape — only
     // when a next set of the same exercise follows; loaded reps sets only.
-    if (!isLastSetOfExercise && !currentExercise.isBodyweight && !isMetricExercise) {
+    // A bodyweight move has no stack to step: its reps follow the set (dp_bodyweight_next_set_v1).
+    const isBw = currentExercise.isBodyweight === true;
+    if (!isLastSetOfExercise && !isMetricExercise && (!isBw || isEnabled('dp_bodyweight_next_set_v1'))) {
       const curSlot = slotAt(currentSetIdx);
       const nextSlot = slotAt(currentSetIdx + 1);
       // An opener he skipped is measured against the working set it leads to.
@@ -780,7 +783,10 @@ function WorkoutScreen(): React.JSX.Element {
       const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
       const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
       const recentReps = ratedSets.map((s) => s.reps);
-      const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
+      const adjust = (isBw ? bodyweightNextSet({
+        reps: repsInput, recReps, rpe: INSESSION_RATING_TO_RPE[rating], addedKg: kgInput,
+        maxReps: DP.getRepsRange(engineKey)[1] ?? 12,
+      }, t) : DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
         energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
         recKg: vsWorking ? nextSlot.kg : recKg,
         recReps: vsWorking ? nextSlot.reps : recReps,
@@ -788,7 +794,7 @@ function WorkoutScreen(): React.JSX.Element {
         wasManualOverride,
         setIdx: currentSetIdx + 1,
         userConfirmed,
-      }) as {
+      })) as {
         adjust: boolean;
         dir?: 'down' | 'up';
         newKg?: number;

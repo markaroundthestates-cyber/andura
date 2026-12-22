@@ -410,6 +410,7 @@
     "adjust": {
       "greuWeight": "That was hard - dropping to {kg} kg on the next set",
       "greuReps": "That was hard - dropping to {reps} reps on the next set",
+      "greuNoAdded": "That was hard - no added weight on the next set",
       "usorWeight": "That felt easy - moving up to {kg} kg on the next set",
       "usorReps": "That felt easy - moving up to {reps} reps on the next set",
       "taperReps": "Fatigue is building - aiming for {reps} reps on the next set",

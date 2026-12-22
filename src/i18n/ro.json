@@ -410,6 +410,7 @@
     "adjust": {
       "greuWeight": "Ai dat greu - coboram la {kg} kg pe setul urmator",
       "greuReps": "Ai dat greu - coboram la {reps} reps pe setul urmator",
+      "greuNoAdded": "A fost greu - urmatorul set fara greutate adaugata",
       "usorWeight": "Ti-a fost usor - urcam la {kg} kg pe setul urmator",
       "usorReps": "Ti-a fost usor - urcam la {reps} reps pe setul urmator",
       "taperReps": "Oboseala se aduna - tintim {reps} reps pe setul urmator",
