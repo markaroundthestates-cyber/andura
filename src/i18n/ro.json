@@ -1661,6 +1661,7 @@
     "kgPerHand": "{kg} kg/mana",
     "askDoneLabel": "Cate ai facut?",
     "kgLabel": "kg",
+    "kgHelp": "kg ajutor",
     "repsLabel": "Repetari",
     "kgLabelRequired": "kg *",
     "repsLabelRequired": "Repetari *",

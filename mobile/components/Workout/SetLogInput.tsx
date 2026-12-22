@@ -231,6 +231,8 @@ interface SetLogInputProps {
   onDurationChange?: (n: number) => void;
   targetSec?: number;
   perHandLoad?: boolean;
+  /** Assisted lift: the kg takes weight off him, so it is named as help. */
+  assisted?: boolean;
   kgStep?: (current: number, dir: 1 | -1) => number;
   /** 0 reps can be confirmed (a weighted lift he could not move once). */
   zeroOk?: boolean;
@@ -253,11 +255,13 @@ export function SetLogInput({
   onDurationChange,
   targetSec,
   perHandLoad = false,
+  assisted = false,
   kgStep,
   zeroOk = false,
 }: SetLogInputProps): React.JSX.Element {
   const { colors } = useTheme();
   const zeroTry = zeroOk && reps === 0 && kg > 0;
+  const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
 
   const stepKg = (dir: 1 | -1, min: number): number => {
     if (kgStep) {
@@ -389,7 +393,7 @@ export function SetLogInput({
   if (mode === 'tinta') {
     const kgLabelText = perHandLoad
       ? t('setLog.kgPerHand', { kg: displayTargetKg })
-      : `${displayTargetKg} kg`;
+      : `${displayTargetKg} ${kgUnit}`;
     return (
       <WorkoutCard testID="setlog-tinta" style={{ padding: 14, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
         <View
@@ -419,7 +423,7 @@ export function SetLogInput({
 
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: plateHint ? 6 : 12 }}>
           <DialTile
-            label={isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabel')}
+            label={isBodyweight ? t('setLog.addedWeightLabel') : assisted ? kgUnit : t('setLog.kgLabel')}
             value={kg}
             onChange={onKgChange}
             onMinus={() => onKgChange(stepKg(-1, 0))}
@@ -488,7 +492,7 @@ export function SetLogInput({
               <>
                 <Text style={{ fontSize: 13, color: colors.ink2 }}> {t('setLog.youDidRepsWith')} </Text>
                 <Text className="font-display" style={{ fontSize: 26, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
-                  {kg} kg
+                  {kg} {kgUnit}
                 </Text>
               </>
             )}
@@ -514,7 +518,7 @@ export function SetLogInput({
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <DialTile
-            label={isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabelRequired')}
+            label={isBodyweight ? t('setLog.addedWeightLabel') : assisted ? `${kgUnit} *` : t('setLog.kgLabelRequired')}
             value={kg}
             onChange={onKgChange}
             onMinus={() => onKgChange(stepKg(-1, isBodyweight ? 0 : 1))}

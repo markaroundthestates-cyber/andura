@@ -1661,6 +1661,7 @@
     "kgPerHand": "{kg} kg/hand",
     "askDoneLabel": "How many did you do?",
     "kgLabel": "kg",
+    "kgHelp": "kg help",
     "repsLabel": "Reps",
     "kgLabelRequired": "kg *",
     "repsLabelRequired": "Reps *",

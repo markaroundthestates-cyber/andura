@@ -731,3 +731,21 @@ describe('SetLogInput — kg +/- walk the machine ladder', () => {
     expect(onKgChange).toHaveBeenLastCalledWith(10.5);
   });
 });
+
+describe('SetLogInput — assisted lifts: the kg is help', () => {
+  it('says "kg help" on the field, the target and the logged set, and plain "kg" on other lifts', () => {
+    const { unmount } = renderInput({ mode: 'tinta', kg: 40, targetKg: 40, targetReps: 8, assisted: true });
+    expect(screen.getByLabelText('kg help')).toBe(screen.getByTestId('setlog-tinta-kg-input'));
+    expect(screen.getByTestId('setlog-tinta-kg').textContent).toBe('40 kg help');
+    unmount();
+    const edit = renderInput({ mode: 'editable', kg: 40, assisted: true });
+    expect(screen.getByLabelText('kg help *')).toBe(screen.getByTestId('kg-input'));
+    edit.unmount();
+    const done = renderInput({ mode: 'post-log', kg: 40, reps: 8, assisted: true });
+    expect(screen.getByTestId('setlog-postlog-text').textContent).toContain('40 kg help');
+    done.unmount();
+    renderInput({ mode: 'tinta', kg: 40, targetKg: 40, targetReps: 8 });
+    expect(screen.getByLabelText('kg')).toBe(screen.getByTestId('setlog-tinta-kg-input'));
+    expect(screen.getByTestId('setlog-tinta-kg').textContent).toBe('40 kg');
+  });
+});

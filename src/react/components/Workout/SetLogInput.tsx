@@ -170,6 +170,8 @@ interface SetLogInputProps {
   // True → the read-only target renders "X kg/mana" (i18n) so a DB target can
   // never read as the two-dumbbell total. Default false = legacy "X kg".
   perHandLoad?: boolean;
+  /** Assisted lift: the kg takes weight off him, so it is named as help. */
+  assisted?: boolean;
   // Founder 2026-11-14 ("daca apesi pe + sau pe - sa iti dea stackul inregistrat de
   // andura... momentan adauga 0.5kg"): the kg +/- step on THIS machine's ladder
   // (84 → 93 → 102). Absent → the 0.5 kg nudge (bodyweight added load, legacy callers).
@@ -195,10 +197,12 @@ export function SetLogInput({
   onDurationChange,
   targetSec,
   perHandLoad = false,
+  assisted = false,
   kgStep,
   zeroOk = false,
 }: SetLogInputProps): JSX.Element {
   const zeroTry = zeroOk && reps === 0 && kg > 0;
+  const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
   // kg +/-: the machine's next / previous rung when the parent knows it, else 0.5 kg.
   const stepKg = (dir: 1 | -1, min: number): number => {
     if (kgStep) {
@@ -439,7 +443,7 @@ export function SetLogInput({
           ) : (
             <>
               <span className="font-semibold" data-testid="setlog-tinta-kg">
-                {perHandLoad ? t('setLog.kgPerHand', { kg: displayTargetKg }) : `${displayTargetKg} kg`}
+                {perHandLoad ? t('setLog.kgPerHand', { kg: displayTargetKg }) : `${displayTargetKg} ${kgUnit}`}
               </span>
               <span>×</span>
               <span className="font-semibold" data-testid="setlog-tinta-reps">
@@ -473,7 +477,7 @@ export function SetLogInput({
               className="font-mono text-[10px] tracking-[0.16em] uppercase text-ink2 block"
               htmlFor="setlog-tinta-kg-input"
             >
-              {isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabel')}
+              {isBodyweight ? t('setLog.addedWeightLabel') : assisted ? kgUnit : t('setLog.kgLabel')}
             </label>
             <NumberField
               id="setlog-tinta-kg-input"
@@ -587,7 +591,7 @@ export function SetLogInput({
             ) : (
               <>
                 <span className="text-sm text-ink2 mx-2">{t('setLog.youDidRepsWith')}</span>
-                <span className="font-display text-3xl font-bold">{kg} kg</span>
+                <span className="font-display text-3xl font-bold">{kg} {kgUnit}</span>
               </>
             )}
           </p>
@@ -636,7 +640,7 @@ export function SetLogInput({
           style={{ background: 'var(--surface-2)', border: '1px solid var(--line)' }}
         >
           <label className="font-mono text-[10.5px] tracking-[0.18em] uppercase text-ink2 block" htmlFor="kg-input">
-            {isBodyweight ? t('setLog.addedWeightLabel') : t('setLog.kgLabelRequired')}
+            {isBodyweight ? t('setLog.addedWeightLabel') : assisted ? `${kgUnit} *` : t('setLog.kgLabelRequired')}
           </label>
           {/* Option B — number on its own full-tile row, ± below (never clips). */}
           <NumberField

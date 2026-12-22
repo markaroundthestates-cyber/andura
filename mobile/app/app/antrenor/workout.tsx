@@ -1987,6 +1987,7 @@ function WorkoutScreen(): React.JSX.Element {
                 targetKg={recKg}
                 targetReps={recReps}
                 perHandLoad={perHandLoad}
+                assisted={isAssisted(currentExercise.engineName ?? currentExercise.name)}
                 isBodyweight={currentExercise.isBodyweight ?? false}
                 plateHint={plateHint}
                 metricType={currentMetricType}

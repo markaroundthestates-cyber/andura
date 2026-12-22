@@ -150,6 +150,18 @@ describe('"Ocupat" with nothing left after this exercise', () => {
   });
 });
 
+describe('an assisted lift in the workout', () => {
+  it('its kg reads as help; the lift after it keeps plain kg', async () => {
+    const ex = (engineName: string) => ({ id: engineName, name: engineName, engineName, sub: '', sets: 2, targetKg: 40, targetReps: 8, restSec: 60 });
+    planForCall = () => ({ ...PLAN, exerciseCount: 2, exercises: [ex('Assisted Dip Machine'), ex('Leg Extension')] });
+    render(<Workout />);
+    expect((await screen.findByTestId('setlog-tinta-kg-input')).props.accessibilityLabel).toBe(t('setLog.kgHelp'));
+    fireEvent.press(screen.getByTestId('wv2-ex-action-ocupat'));
+    await act(async () => {});
+    expect(screen.getByTestId('setlog-tinta-kg-input').props.accessibilityLabel).toBe('kg');
+  });
+});
+
 describe('"Ocupat" on a cable station (founder 2026-12-22)', () => {
   const ex = (engineName: string) => ({ id: engineName, name: engineName, engineName, sub: '', sets: 2, targetKg: 20, targetReps: 10, restSec: 60 });
   const OVERHEAD = 'Cable Overhead Triceps Extension Rope';

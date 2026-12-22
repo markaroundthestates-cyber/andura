@@ -2657,6 +2657,7 @@ export function Workout(): JSX.Element {
             targetKg={recKg}
             targetReps={recReps}
             perHandLoad={perHandLoad}
+            assisted={isAssisted(currentExercise.engineName ?? currentExercise.name)}
             isBodyweight={currentExercise.isBodyweight ?? false}
             plateHint={plateHint}
             // #7 metric-type rendering — a time/carry exercise shows a seconds
