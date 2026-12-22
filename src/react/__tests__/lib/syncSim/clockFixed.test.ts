@@ -67,3 +67,17 @@ it('a weight, meal, target, set or training day corrected after the clock was se
     }))).toEqual({ kg: [82], target: 72, meal: [[2002, 102]], set: 52, row: [52], days });
   }
 });
+
+it('a declared change removed after the clock was set right stays removed', async () => {
+  sim = new Sim(1, Date.parse('2026-12-07T07:00:00Z'));
+  sim.install();
+  const a = await sim.addDevice('a', 3 * 3600_000);
+  await sim.on(a, (m) => m.n.getState().addMetabolicEvent('2026-12-07', 'illness'));
+  await sim.advance(60_000);
+  const b = await sim.addDevice('b');
+  await sim.advance(60_000);
+  a.skew = 0;
+  await sim.on(a, (m) => m.n.getState().removeMetabolicEvent(m.n.getState().metabolicEvents[0].id));
+  await sim.advance(600_000);
+  for (const d of [a, b]) expect(await sim.on(d, (m) => m.n.getState().metabolicEvents.filter((e: { deletedAt?: number }) => !e.deletedAt))).toEqual([]);
+});
