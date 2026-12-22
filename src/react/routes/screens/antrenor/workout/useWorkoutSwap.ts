@@ -19,6 +19,8 @@ import {
   addMissingEquipmentExercise,
 } from '../../../../../engine/schedule/scheduleAdapter.js';
 import { getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
+import { getEquipmentType } from '../../../../../config/weights.js';
+import { moveSlot } from '../../../../lib/liveOrder';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { t } from '../../../../../i18n/index.js';
@@ -49,6 +51,16 @@ function muscleSetFor(name: string | undefined): Set<string> {
   const m = name ? musclesForExercise(name) : null;
   if (!m) return new Set();
   return new Set([...(m.primary ?? []), ...(m.secondary ?? [])]);
+}
+
+/** Two exercises on the same cable tower: same muscle, both on the pulley stack (founder
+ *  2026-12-22: the pushdown is busy, so the overhead extension is too). Pulldown and row
+ *  share a stack type but are two machines, so they never match. */
+function sameCableStation(a: string, b: string): boolean {
+  const ma = getExerciseMetadata(a), mb = getExerciseMetadata(b);
+  return a !== b && ma?.equipment_type === 'cable' && mb?.equipment_type === 'cable'
+    && ma.muscle_target_primary === mb.muscle_target_primary
+    && getEquipmentType(a) === 'matrix_cable' && getEquipmentType(b) === 'matrix_cable';
 }
 
 /** True when `predecessor` pre-fatigues any prime mover / synergist of `busy`
@@ -269,9 +281,11 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // Defers the current, not-started exercise behind the best later slot; false when
   // there is nothing to defer (no list / mid-exercise / last slot) — the caller decides.
   const deferredAfter = useRef<string | undefined>(undefined);
+  const deferredMates = useRef<PlannedExercise[]>([]);
   const deferCurrent = useCallback((message: string): boolean => {
     const list = exercises;
     deferredAfter.current = undefined;
+    deferredMates.current = [];
     // No engineName fixture / no list → legacy pick-list (never strand the user).
     if (
       list === null ||
@@ -292,10 +306,14 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // Slots strictly AFTER the current one that still have work: behind a finished or
     // skipped one the exercise would come straight back.
     const { history, droppedExercises } = useWorkoutStore.getState();
+    // The ones waiting on the same busy station are no landing: they move along with it.
     const following: number[] = [];
+    const mates: number[] = [];
     for (let i = safeExIdx + 1; i < list.length; i++) {
       const ex = list[i];
-      if (ex && !droppedExercises[i] && (history[i]?.length ?? 0) < ex.sets) following.push(i);
+      if (!ex || droppedExercises[i] || (history[i]?.length ?? 0) >= ex.sets) continue;
+      if ((history[i]?.length ?? 0) === 0 && sameCableStation(currentExercise.engineName, ex.engineName ?? ex.name)) mates.push(i);
+      else following.push(i);
     }
     // Nothing to defer behind → swap pick-list (deferring is meaningless).
     if (following.length === 0) {
@@ -335,16 +353,14 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // `anchor` (its old neighbours having shifted down by one). Reorder the local
     // list to match, then remap the store's index-keyed maps the same way.
     deferredAfter.current = list[anchor]!.engineName ?? list[anchor]!.name;
-    setExercises((prev) => {
-      if (prev === null) return prev;
-      const next = prev.slice();
-      const [moved] = next.splice(safeExIdx, 1);
-      next.splice(anchor, 0, moved!); // moved lands at index `anchor`
-      return next;
-    });
-    deferExercise(safeExIdx, anchor, {
-      name: currentExercise.name,
-      ...(currentExercise.engineName ? { engineName: currentExercise.engineName } : {}),
+    // Station mates before the landing follow it, in their order: each earlier move has
+    // shifted the later ones down by one, and each lands right behind the previous.
+    const moving = [safeExIdx, ...mates.filter((i) => i < anchor)];
+    deferredMates.current = moving.slice(1).map((i) => list[i]!);
+    setExercises((prev) => (prev === null ? prev : moving.reduce((l, i, k) => moveSlot(l, i - k, anchor), prev as PlannedExercise[])));
+    moving.forEach((i, k) => {
+      const ex = list[i]!;
+      deferExercise(i - k, anchor, { name: ex.name, ...(ex.engineName ? { engineName: ex.engineName } : {}) });
     });
     // D107 — record the defer as a (recoverable) skip-style event; no-op when the
     // collect gate is OFF, never throws. The exercise is NOT dropped — it returns.
@@ -355,7 +371,12 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       undefined,
       currentExercise.engineName ?? undefined,
     );
-    toast.show({ message, variant: 'info' });
+    toast.show({
+      message: deferredMates.current.length > 0
+        ? t('workout.swap.deferredStation', { name: currentExercise.name, others: deferredMates.current.map((e) => e.name).join(', ') })
+        : message,
+      variant: 'info',
+    });
     return true;
   }, [
     exercises,
@@ -373,8 +394,14 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       openPickList('equipment-swap');
       return;
     }
-    if (currentExercise.engineName) onBusyDeferred?.(currentExercise.engineName, { after: deferredAfter.current, of: currentExercise.liveOf });
-  }, [bumpActivity, deferCurrent, currentExercise.name, currentExercise.engineName, currentExercise.liveOf, openPickList, onBusyDeferred]);
+    // A friend in the session gets one mark per moved exercise, each behind the one before.
+    let after = deferredAfter.current;
+    for (const ex of [currentExercise, ...deferredMates.current]) {
+      if (!ex.engineName) continue;
+      onBusyDeferred?.(ex.engineName, { after, of: ex.liveOf });
+      after = ex.engineName;
+    }
+  }, [bumpActivity, deferCurrent, currentExercise, openPickList, onBusyDeferred]);
 
   // Live session (founder 2026-11-22): a friend marked this machine busy → the same move.
   const deferCurrentForPartner = useCallback(

@@ -150,6 +150,40 @@ describe('"Ocupat" with nothing left after this exercise', () => {
   });
 });
 
+describe('"Ocupat" on a cable station (founder 2026-12-22)', () => {
+  const ex = (engineName: string) => ({ id: engineName, name: engineName, engineName, sub: '', sets: 2, targetKg: 20, targetReps: 10, restSec: 60 });
+  const OVERHEAD = 'Cable Overhead Triceps Extension Rope';
+  const KICKBACK = 'Cable Triceps Kickback Rope';
+  const order = () => useWorkoutStore.getState().sessionExercises!.list.map((e) => e.engineName);
+  async function busyOn(list: string[]): Promise<void> {
+    planForCall = () => ({ ...PLAN, exerciseCount: list.length, exercises: list.map(ex) });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('wv2-ex-action-ocupat'));
+    await act(async () => {});
+  }
+
+  it('the other triceps lift on the same pulley moves along, in order, and one tap is enough', async () => {
+    await busyOn([OVERHEAD, KICKBACK, 'Pec Deck / Cable Fly', 'Leg Extension']);
+    const o = order();
+    expect(o[0]).toBe('Pec Deck / Cable Fly');
+    expect(o.indexOf(KICKBACK)).toBe(o.indexOf(OVERHEAD) + 1);
+    expect(Object.values(useWorkoutStore.getState().deferredExercises).map((e) => e.engineName).sort()).toEqual([OVERHEAD, KICKBACK].sort());
+  });
+
+  it('only busy-station work left: opens the replacements', async () => {
+    await busyOn([OVERHEAD, KICKBACK]);
+    expect(await screen.findByTestId('swap-pick-sheet')).toBeTruthy();
+    expect(useWorkoutStore.getState().deferredExercises).toEqual({});
+  });
+
+  it('a pulldown and a cable row are two machines: the row stays next', async () => {
+    await busyOn(['Lat Pulldown', 'Cable Row', 'Leg Extension']);
+    expect(Object.values(useWorkoutStore.getState().deferredExercises).map((e) => e.engineName)).toEqual(['Lat Pulldown']);
+  });
+});
+
 describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => {
   it('2 sets + rating: sessionsHistory, lastSession.rating and engine logs keyed by engineName', async () => {
     const view = render(<Workout />);
