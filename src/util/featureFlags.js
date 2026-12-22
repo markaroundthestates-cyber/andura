@@ -3195,6 +3195,10 @@ export const FLAGS = Object.freeze({
   //   other; sessions shared with a friend do not count. regularLifts.js. Needs
   //   dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_known_lifts_v1: { rollout: 1, default: true },
+  // dp_return_sets_v1 (founder 2026-12-22) — a heavy compound not done for three weeks or more
+  //   gets 2-3 sets on its first session back; the group's other sets go to lifts done
+  //   recently. schedule/returnSets.js. Pinned OFF in fp + sims.
+  dp_return_sets_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

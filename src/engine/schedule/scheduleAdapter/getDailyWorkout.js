@@ -15,7 +15,7 @@ import {
   warmupAdapter,
   deloadAdapter,
 } from '../../../coach/orchestrator/adapters/index.js';
-import { buildSession } from '../../sessionBuilder.js';
+import { buildSession, movementKey } from '../../sessionBuilder.js';
 import { buildExclusionTokens, contraindicatedGroupsFromPainCdl } from '../../movementExclusion.js';
 import { isEnabled } from '../../../util/featureFlags.js';
 import { exercisePenaltyMap } from '../../dp/exercisePain.js';
@@ -89,6 +89,7 @@ import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
 import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
 import { gluteShare } from '../gluteCredit.js';
+import { easeReturns, lastDoneByLift } from '../returnSets.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
 import { regularLifts } from '../../regularLifts.js';
 import {
@@ -1876,7 +1877,18 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
   })();
   const session = buildSession(cluster, { ...sessionCtx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
-  const built = session && Array.isArray(session.exercises) ? session.exercises : [];
+  const composed = session && Array.isArray(session.exercises) ? session.exercises : [];
+  // dp_return_sets_v1 — a heavy lift not done for three weeks comes back with 2-3 sets.
+  const built = isEnabled('dp_return_sets_v1')
+    ? easeReturns(composed, {
+      lastDone: lastDoneByLift(userState?.recentSessions, date.getTime()),
+      nowMs: date.getTime(),
+      needs: session?.mevNeeds ?? null,
+      groupOf: groupOfLift,
+      moveOf: (n) => movementKey(n, getExerciseMetadata(n), true),
+      isCompound: (n) => getExerciseMetadata(n)?.tier === 1,
+    })
+    : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });
 
   return {

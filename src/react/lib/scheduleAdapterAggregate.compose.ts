@@ -1466,6 +1466,7 @@ export function scaleSetsByEnergy(
   exercises: ReadonlyArray<TrimmableExercise>,
   volumeFactor: number,
   emphasizedGroups?: ReadonlySet<string> | null,
+  returning?: ReadonlySet<string>,
 ): TrimmableExercise[] {
   // 1.0 / non-positive / non-finite guard → identity (byte-identical common case).
   if (!Number.isFinite(volumeFactor) || volumeFactor <= 0 || volumeFactor === 1) {
@@ -1500,7 +1501,8 @@ export function scaleSetsByEnergy(
     // #1 — a non-emphasized tier-1 COMPOUND floors at 3 (main lift keeps its dose in a
     // cut); an emphasized group floors at its pre-cut sets (priority muscle preserved);
     // everything else takes the full cut down to MIN_SETS_PER_EX. KEEP-LOAD intact.
-    const lo = isEmphasized(e) ? e.sets : compoundSetFloor(e);
+    // dp_return_sets_v1 — a compound that comes back with 2 sets is not raised to the floor.
+    const lo = isEmphasized(e) || returning?.has(e.id) ? e.sets : compoundSetFloor(e);
     const sets = Math.max(lo, Math.round(e.sets * volumeFactor));
     return {
       ...e,
@@ -1878,6 +1880,8 @@ export async function composePlannedWorkoutToday(
     // stressor governs, never their product). A SURPLUS (energyVol > 1) keeps the prior
     // sequential apply (a surplus must stay MRV-bounded + must NOT cancel a readiness
     // cut). OFF → the prior back-to-back multiply (byte-identical, pinned OFF in fp).
+    // dp_return_sets_v1 — a heavy lift on its first session back keeps its 2-3 sets below.
+    const returningIds = new Set(mapped.filter((_, i) => (planExercises[i] as { returning?: boolean }).returning).map((e) => e.id));
     const readinessVolMult = readinessSetMultiplier(readinessScore, {
       isInCut: readinessInCut, hasHistory: readinessHasHistory,
     });
@@ -1891,7 +1895,7 @@ export async function composePlannedWorkoutToday(
       // Both are cuts → apply the deeper one ONCE via scaleSetsByEnergy (which carries
       // the emphasis/compound floors), starting from the UNSCALED sets so the total cut
       // is MIN(readiness, energy), never their product.
-      energyScaled = scaleSetsByEnergy(mapped, Math.min(readinessVolMult, energyVolFactor), emphasizedRoGroups);
+      energyScaled = scaleSetsByEnergy(mapped, Math.min(readinessVolMult, energyVolFactor), emphasizedRoGroups, returningIds);
     } else {
       // #76 — energy → VOLUME modulation applied AFTER the readiness scale (surplus /
       // single-stressor / flag-OFF path) and BEFORE the time-budget trim. KEEP-LOAD:
@@ -1899,7 +1903,7 @@ export async function composePlannedWorkoutToday(
       // byte-identical to the readiness-scaled session.
       const readinessScaled = scaleSetsByReadiness(mapped, readinessScore, readinessInCut, readinessHasHistory);
       energyScaled = energyMod
-        ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups)
+        ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups, returningIds)
         : readinessScaled;
     }
     // FOCUS-FLOOR DROP-GUARD (dp_split_rebalance_v1) — on a slot-limited FOCUS day the
@@ -2033,10 +2037,10 @@ export async function composePlannedWorkoutToday(
         capMin,
         maxSets: sessionSetCap ?? null,
         setFloor: (e, i) => trimSetFloor(e, i, false),
-        // A lift on its comeback ramp (DP took a set off) keeps the lower count.
+        // A lift on its comeback ramp (DP took a set off, or returnSets did) keeps the lower count.
         isLocked: (e) => {
           const s = builtSets.get(e.id);
-          return s !== undefined && s.got < s.built;
+          return returningIds.has(e.id) || (s !== undefined && s.got < s.built);
         },
         keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
       });

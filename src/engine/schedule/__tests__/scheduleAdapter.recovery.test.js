@@ -70,6 +70,8 @@ beforeEach(() => {
   // Force them OFF here so the chassis recovery math stays isolated + exact.
   localStorage.setItem('_devFlags', JSON.stringify({
     dp_learned_volume_v1: false, dp_weekly_recovery_alloc_v1: false,
+    // A lift last done 30 days ago comes back with fewer sets by its own rule.
+    dp_return_sets_v1: false,
   }));
 });
 
