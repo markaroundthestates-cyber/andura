@@ -125,4 +125,14 @@ describe('live session — busy follows the friend', () => {
       expect(beats.some((b) => b.busy?.some((m) => m.engineName === 'Incline Barbell Bench'))).toBe(true);
     });
   });
+
+  it('"Ocupat" is remembered for the next plans, once the session ends (dp_crowded_station_v1)', async () => {
+    readLive.mockResolvedValue(friendBeat());
+    await renderAndWait();
+    fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
+    expect(localStorage.getItem('dp-busy-stations')).toBeNull();
+    useWorkoutStore.getState().finishSession({ ts: Date.now(), exercises: [] } as unknown as Parameters<ReturnType<typeof useWorkoutStore.getState>['finishSession']>[0]);
+    const kept = JSON.parse(localStorage.getItem('dp-busy-stations') ?? '{}') as Record<string, Record<string, number[]>>;
+    expect(Object.values(kept)[0]?.['Incline Barbell Bench']).toHaveLength(1);
+  });
 });

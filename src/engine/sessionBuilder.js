@@ -1009,7 +1009,7 @@ function libraryEntriesOf(group) {
  *   days before dayIdx), derived by buildSession's caller from the active-week split — NOT
  *   Date.now(). Drives which equal-ish unlogged variant leads so consecutive ordinals
  *   differ. Null/absent (flag off / pure-fn callers) → no intra-week rotation (defensive).
- * @param {{advanced: boolean, regular: Map<string, number>|null}|null} [liftPick] -
+ * @param {{advanced: boolean, regular: Map<string, number>|null, crowded?: ((name: string) => boolean)|null}|null} [liftPick] -
  *   dp_lift_scores_v1: order by the consensus score (liftOrder.js) instead of the bands;
  *   `regular` (dp_known_lifts_v1) = the lifts he trains regularly now, which come first.
  * @returns {Array<{name: string, meta: object, score?: number}>}
@@ -1187,6 +1187,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       logged: prNames,
       progressing: progressingNames,
       regular,
+      crowded: liftPick.crowded,
+      moveOf: (e) => movementKey(e.name, e.meta, true),
       // A straight-arm pulldown is lat isolation, not a second vertical pull.
       patternOf: group === 'spate' ? (e) => (/straight-arm/i.test(e.name) ? 'other' : backPullPattern(e.name, e.meta)) : null,
     });
@@ -1776,7 +1778,7 @@ function _movementKey(name, group, deepFamily) {
  *   armsChestFloor?: boolean,
  *   selectionDedup?: boolean,
  *   danielTierSelect?: boolean,
- *   liftPick?: {advanced: boolean, regular: Map<string, number>|null}|null,
+ *   liftPick?: {advanced: boolean, regular: Map<string, number>|null, crowded?: ((name: string) => boolean)|null}|null,
  *   focusPolicy?: boolean,
  *   focusId?: string,
  *   daysPerWeek?: number,

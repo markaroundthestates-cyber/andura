@@ -713,11 +713,11 @@
       "closingNote": "Coach-ul ajusteaza in timpul sesiunii daca apare ceva: durere, oboseala, set greu. Nu trebuie sa stii dinainte tot.",
       "confirmStartCta": "Confirma, incep",
       "fallbackExercises": {
-        "inclineDbPress": "Impins inclinat cu gantere",
-        "seatedMilitaryPress": "Impins militar sezand",
-        "lateralRaise": "Ridicari laterale",
-        "tricepCableExtension": "Extensii triceps la cablu",
-        "plank": "Plansa abdominala"
+        "inclineDbPress": "Incline DB Press",
+        "seatedMilitaryPress": "DB Shoulder Press",
+        "lateralRaise": "Lateral Raise",
+        "tricepCableExtension": "Triceps Pushdown",
+        "plank": "Plank"
       }
     },
     "aparatLipsaSheet": {
@@ -1711,8 +1711,8 @@
       "power-rack": "Power rack",
       "smith": "Aparat Smith",
       "leg-press": "Leg press",
-      "aparat-extensii": "Aparat extensii / curls picioare",
-      "aparat-tractiuni": "Aparat tractiuni / bara fixa",
+      "aparat-extensii": "Aparat leg extension / leg curl",
+      "aparat-tractiuni": "Aparat pull-up / bara fixa",
       "banda-elastica": "Banda elastica"
     }
   },
@@ -3061,12 +3061,12 @@
     "sameMachineAria": "Cu ce aparat este identic {exercise}",
     "stations": {
       "dumbbell": "Gantere",
-      "bailib_stack": "Scripete mare (ramat / helcometru)",
+      "bailib_stack": "Scripete mare (row / pulldown)",
       "matrix_cable": "Scripete fin (triceps / fly / biceps)",
-      "machine_plates": "Aparate cu discuri (impins / ramat)",
+      "machine_plates": "Aparate cu discuri (press / row)",
       "pec_deck": "Pec deck / rear delt",
-      "leg_extension": "Extensii picioare (leg extension)",
-      "leg_curl": "Flexii picioare (leg curl)",
+      "leg_extension": "Leg extension",
+      "leg_curl": "Leg curl",
       "leg_machine": "Leg extension / leg curl"
     }
   },
@@ -3076,11 +3076,11 @@
     "equipmentTitle": "Cu ce te antrenezi",
     "equipmentDesc": "Alege doar ce ai. Andura iti construieste planul din astea. Lasa gol pentru sala completa.",
     "refusal": {
-      "squat": "Genuflexiuni",
-      "deadlift": "Indreptari",
-      "lunge": "Fandari",
+      "squat": "Squat (genuflexiuni)",
+      "deadlift": "Deadlift (indreptari)",
+      "lunge": "Lunge (fandari)",
       "hipThrust": "Hip thrust",
-      "overheadPress": "Impins deasupra capului",
+      "overheadPress": "Overhead press (deasupra capului)",
       "lumbar": "Spate / lombar"
     },
     "equipment": {

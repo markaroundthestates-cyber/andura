@@ -94,6 +94,7 @@ import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js
 import { regularLifts } from '../../regularLifts.js';
 import { withAcceptedSwaps } from '../../liftProposal.js';
 import { readProposals } from '../../liftProposalStorage.js';
+import { crowdedLifts } from '../../crowdedStations.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1718,6 +1719,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     liftPick: isEnabled('dp_lift_scores_v1')
       ? {
         advanced: userState?.profileTier === 'T2',
+        crowded: isEnabled('dp_crowded_station_v1') ? crowdedLifts(date.getTime()) : null,
         regular: isEnabled('dp_known_lifts_v1')
           ? withAcceptedSwaps(
             regularLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary),

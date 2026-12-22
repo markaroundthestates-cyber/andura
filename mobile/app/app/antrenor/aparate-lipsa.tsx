@@ -31,7 +31,7 @@ import {
 } from '../../../../src/engine/schedule/scheduleAdapter.js';
 import { EXERCISE_METADATA } from '../../../../src/engine/exerciseLibrary.js';
 import { translateMissingToCoarse } from '../../../../src/engine/equipmentMap.js';
-import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { liftMatches, toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { excludeExercise, exclusionNotes } from '../../../../src/react/lib/excludeExercise';
 import { useTheme } from '../../../lib/theme';
 import { radius, withAlpha } from '../../../lib/tokens';
@@ -105,7 +105,7 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
     addOptionsRef.current ??= buildAddOptions();
     const already = new Set(missingExercises);
     return addOptionsRef.current
-      .filter((o) => !already.has(o.engineName) && o.display.toLowerCase().includes(q))
+      .filter((o) => !already.has(o.engineName) && liftMatches(o.engineName, q))
       .slice(0, 8);
   }, [addQuery, missingExercises]);
 

@@ -43,7 +43,7 @@ import {
 } from '../../../../engine/schedule/scheduleAdapter.js';
 import { EXERCISE_METADATA } from '../../../../engine/exerciseLibrary.js';
 import { translateMissingToCoarse } from '../../../../engine/equipmentMap.js';
-import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { liftMatches, toExerciseDisplay } from '../../../lib/exerciseDisplay';
 import { excludeExercise, exclusionNotes } from '../../../lib/excludeExercise';
 
 interface EquipmentItem {
@@ -125,7 +125,7 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
     if (q.length === 0) return [];
     const already = new Set(missingExercises);
     return addOptions
-      .filter((o) => !already.has(o.engineName) && o.display.toLowerCase().includes(q))
+      .filter((o) => !already.has(o.engineName) && liftMatches(o.engineName, q))
       .slice(0, 8);
   }, [addQuery, addOptions, missingExercises]);
 

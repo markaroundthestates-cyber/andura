@@ -45,7 +45,7 @@ import { whySummary } from '../../engine/whyEngine.js';
 import { evaluate as evaluateBN } from '../../engine/bayesianNutrition/index.js';
 import type { BayesianNutritionContext } from '../../engine/bayesianNutrition/index';
 import { detectGlobalStagnation, detectStagnation } from '../../engine/stagnationDetector.js';
-import { toExerciseDisplay } from './exerciseDisplay';
+import { savedLiftName, toExerciseDisplay } from './exerciseDisplay';
 import { proposeGoalPivot } from '../../engine/dp/autoPivot.js';
 import { ceilingE1RM } from '../../engine/dp/ceiling.js';
 import { resolveGoalId } from '../../engine/periodization/volumeLandmarks.js';
@@ -1440,8 +1440,8 @@ export function getGoalPivotProposal(now: number = Date.now()): GoalPivotProposa
     for (const session of sessions) {
       if (!session.exercises) continue;
       for (const ex of session.exercises) {
-        const name = ex.exerciseName;
-        if (typeof name !== 'string' || name.length === 0) continue;
+        if (typeof ex.exerciseName !== 'string' || ex.exerciseName.length === 0) continue;
+        const name = savedLiftName(ex.exerciseName, ex.engineName);
         if (!engineKeyByLift.has(name)) engineKeyByLift.set(name, ex.engineName || name);
         for (const set of ex.sets) {
           const ts = set.timestamp;

@@ -55,7 +55,7 @@ import { localKey } from '../../lib/useSessionsByDate';
 import { ExerciseMedia } from '../ExerciseMedia';
 import { Kicker } from '../pulse/Kicker';
 import { exercisesUnderLoad, plannedSet } from '../../lib/sessionLoad';
-import { isPerHandLoad } from '../../lib/exerciseDisplay';
+import { isPerHandLoad, savedLiftName } from '../../lib/exerciseDisplay';
 import { t } from '../../../i18n/index.js';
 
 // Temporal classification of the previewed weekday relative to TODAY. The app
@@ -560,7 +560,7 @@ export function ScheduleDayPreviewSheet({
                 >
                   <div className="relative flex-shrink-0">
                     <ExerciseMedia
-                      engineName={ex.exerciseName}
+                      engineName={ex.engineName ?? ex.exerciseName}
                       variant="thumbnail"
                       testId={`schedule-day-preview-logged-media-${i}`}
                     />
@@ -578,7 +578,7 @@ export function ScheduleDayPreviewSheet({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-ink truncate">
-                      {ex.exerciseName}
+                      {savedLiftName(ex.exerciseName, ex.engineName)}
                     </div>
                     <div className="text-xs text-ink3 font-mono mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                       {ex.sets.map((s, si) => (
