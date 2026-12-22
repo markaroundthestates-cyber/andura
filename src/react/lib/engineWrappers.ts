@@ -1282,8 +1282,10 @@ export function getReturnAfterMissSignal(now: number = Date.now()): CoachReturnS
     // Sessions logged THIS week (within [weekStart, now]).
     const loggedKeysThisWeek = new Set<string>();
     let mostRecentTs = -Infinity;
+    let firstTs = Infinity;
     for (const s of sessions) {
       if (!Number.isFinite(s.ts)) continue;
+      if (s.ts < firstTs) firstTs = s.ts;
       if (s.ts > mostRecentTs) mostRecentTs = s.ts;
       if (s.ts < weekStartMs || s.ts > now) continue;
       loggedKeysThisWeek.add(sessionDayKey(s.ts));
@@ -1300,9 +1302,11 @@ export function getReturnAfterMissSignal(now: number = Date.now()): CoachReturnS
     // Count scheduled training days EARLIER this week (idx < today) with no
     // logged session — the real misses the user is returning from. Today is
     // excluded (it is not yet "missed"); future days are not yet due.
+    // A day before the very first workout is not a miss: a new user joined mid-week.
+    const firstKey = sessionDayKey(firstTs);
     let missedDays = 0;
     for (let idx = 0; idx < todayIdx; idx++) {
-      if (days[idx] !== 'training') continue;
+      if (days[idx] !== 'training' || dayKeyFor(idx) < firstKey) continue;
       if (!loggedKeysThisWeek.has(dayKeyFor(idx))) missedDays++;
     }
     // A workout done on a rest day this week made one of them up: it was moved, not skipped.

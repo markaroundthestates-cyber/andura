@@ -21,6 +21,8 @@ const NOW = new Date('2026-06-03T12:00:00').getTime();
 const MON = new Date('2026-06-01T09:00:00').getTime();
 const TUE = new Date('2026-06-02T09:00:00').getTime();
 const WED = new Date('2026-06-03T09:00:00').getTime();
+// He trained before this week, so an empty earlier slot is a real miss.
+const LAST_WEEK = MON - 4 * DAY_MS;
 
 // A 7-day schedule with training on Mon, Tue, Wed (idx 0,1,2), rest after.
 const SCHED_MON_TUE_WED: WeekDays = [
@@ -40,14 +42,14 @@ describe('engineWrappers — getReturnAfterMissSignal (no-shame return)', () => 
   it('missed Mon, trained Wed (returned) → signal with the real missed count', () => {
     // Scheduled Mon+Tue+Wed. User trained only Wed (today) → Mon AND Tue earlier
     // training days were missed → returns after a same-week gap.
-    useWorkoutStore.setState({ sessionsHistory: [session(WED)] });
+    useWorkoutStore.setState({ sessionsHistory: [session(LAST_WEEK), session(WED)] });
     const sig = getReturnAfterMissSignal(NOW);
     expect(sig).not.toBeNull();
     expect(sig?.missedDays).toBe(2); // Mon + Tue both missed
   });
 
   it('counts a single missed day honestly (trained Tue + Wed, missed Mon)', () => {
-    useWorkoutStore.setState({ sessionsHistory: [session(TUE), session(WED)] });
+    useWorkoutStore.setState({ sessionsHistory: [session(LAST_WEEK), session(TUE), session(WED)] });
     const sig = getReturnAfterMissSignal(NOW);
     expect(sig?.missedDays).toBe(1); // only Mon missed
   });
@@ -69,7 +71,15 @@ describe('engineWrappers — getReturnAfterMissSignal (no-shame return)', () => 
 
   it('two missed, one of them made up on a rest day → one skipped', () => {
     useScheduleStore.setState({ days: ['training', 'training', 'rest', 'rest', 'training', 'rest', 'rest'] });
+    useWorkoutStore.setState({ sessionsHistory: [session(LAST_WEEK), session(WED)] });
+    expect(getReturnAfterMissSignal(NOW)?.missedDays).toBe(1);
+  });
+
+  it('a new user whose first workout is mid-week did not miss the days before it', () => {
     useWorkoutStore.setState({ sessionsHistory: [session(WED)] });
+    expect(getReturnAfterMissSignal(NOW)).toBeNull();
+    // First workout on Monday, Tuesday skipped: that one is a real miss.
+    useWorkoutStore.setState({ sessionsHistory: [session(MON), session(WED)] });
     expect(getReturnAfterMissSignal(NOW)?.missedDays).toBe(1);
   });
 
