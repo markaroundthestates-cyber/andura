@@ -8,7 +8,7 @@ import { DEFAULT_PARAMS } from './model';
 import { readMetabolic } from './reading';
 import type { DatedEvent } from './reading';
 import type { MetabolicRegime } from './regime';
-import type { MetabolicSeries } from './summary';
+import type { DatedValue, MetabolicSeries } from './summary';
 import { addDaysIso } from './summary';
 import { predictWeightV2, runFilterV2 } from './v2';
 import type { HorizonResult, TrackReport } from './validate';
@@ -135,21 +135,26 @@ export function makeForecast(series: MetabolicSeries, events: readonly DatedEven
   };
 }
 
-/** What really happened in a closed window. */
-export function scoreForecast(f: MetabolicForecast, series: MetabolicSeries, events: readonly DatedEvent[], createdAt: number): MetabolicScore {
-  const weighIns: Array<[number, number]> = [];
-  const intake: Array<[number, number]> = [];
-  const { active } = buildEventSchedule(series.days.length, indexed(series, events));
-  let adjusting = false;
-  series.dates.forEach((date, i) => {
-    const h = daysBetween(f.origin, date);
-    if (h < 0 || h > HORIZON) return;
-    const day = series.days[i]!;
-    if (h > 0 && day.weight !== null) weighIns.push([h, day.weight]);
-    if (h < HORIZON && day.intake !== null) intake.push([h, day.intake]);
-    if (h > 0 && active[i]) adjusting = true;
-  });
-  return { id: f.id, createdAt, weighIns, intake, adjusting };
+/**
+ * What really happened in a closed window. Read from the dated log, never from a model
+ * series: that one restarts after a long food pause and would lose the weigh-ins before it.
+ */
+export function scoreForecast(
+  f: MetabolicForecast,
+  log: { weights: readonly DatedValue[]; kcal: readonly DatedValue[] },
+  events: readonly DatedEvent[],
+  createdAt: number,
+): MetabolicScore {
+  const inWindow = (rows: readonly DatedValue[], from: number, to: number): Array<[number, number]> =>
+    rows.map(([date, v]): [number, number] => [daysBetween(f.origin, date), v]).filter(([h]) => h >= from && h <= to);
+  const { active } = buildEventSchedule(HORIZON + 1, events.map((e) => ({ dayIndex: daysBetween(f.origin, e.date), kind: e.kind })));
+  return {
+    id: f.id,
+    createdAt,
+    weighIns: inWindow(log.weights, 1, HORIZON),
+    intake: inWindow(log.kcal, 0, HORIZON - 1),
+    adjusting: active.some((on, h) => h > 0 && on),
+  };
 }
 
 export type LedgerWindowState =

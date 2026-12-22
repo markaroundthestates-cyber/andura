@@ -3,15 +3,47 @@ import type { DayInput } from './model';
 import { DEFAULT_PARAMS, Z80 } from './model';
 
 const WINDOW = 28;
+/**
+ * How much of today's water is still there tomorrow, for the width of the range only.
+ * An assumption, fixed on synthetic people (README "The 80% range of B2"), never on real data.
+ */
+const WATER_CARRY = 0.6;
 
 interface Fit {
   /** Regression weight at the origin day. */
   atOrigin: number;
   /** kg/day. */
   slope: number;
-  /** Standard error of the slope (kg/day); NaN with < 3 weigh-ins. */
-  slopeSe: number;
+  /** Half-width of the slope's 80% range (kg/day); NaN with < 3 weigh-ins. */
+  slopeHalf80: number;
   weighIns: number;
+}
+
+/** Student t for a central 80% interval (series in 1/df; df need not be whole). */
+function t80(df: number): number {
+  const z = Z80;
+  return z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2);
+}
+
+/**
+ * 80% half-width of an OLS slope when the errors are not independent: water carries over
+ * from day to day, so close weigh-ins repeat each other. The plain formula takes each of
+ * them as new evidence and comes out far too narrow.
+ */
+function slopeHalf80(xs: readonly number[], mx: number, sxx: number, sse: number): number {
+  const n = xs.length;
+  let explained = 0;
+  let spread = 0;
+  for (const a of xs) {
+    for (const b of xs) {
+      const r = WATER_CARRY ** Math.abs(a - b);
+      const dd = (a - mx) * (b - mx);
+      explained += (1 / n + dd / sxx) * r;
+      spread += dd * r;
+    }
+  }
+  const df = n - explained;
+  return (t80(df) * Math.sqrt((sse / df) * spread)) / sxx;
 }
 
 /** OLS over the weigh-ins in days [origin-27, origin]. Null with < 2 weigh-ins. */
@@ -42,8 +74,8 @@ function fitWindow(days: readonly DayInput[], origin: number): Fit | null {
     const r = (ys[i] ?? 0) - (my + slope * ((xs[i] ?? 0) - mx));
     sse += r * r;
   }
-  const slopeSe = n > 2 && sxx > 0 ? Math.sqrt(sse / (n - 2) / sxx) : Number.NaN;
-  return { atOrigin: my + slope * (origin - mx), slope, slopeSe, weighIns: n };
+  const half = n > 2 && sxx > 0 ? slopeHalf80(xs, mx, sxx, sse) : Number.NaN;
+  return { atOrigin: my + slope * (origin - mx), slope, slopeHalf80: half, weighIns: n };
 }
 
 function lastWeight(days: readonly DayInput[], origin: number): number {
@@ -98,7 +130,7 @@ export function predictB2(
 export interface B2Fit {
   /** Fixed maintenance M, logged kcal/day. */
   maintenance: number;
-  /** 80% range of M from the slope's standard error (NaN with < 3 weigh-ins). */
+  /** 80% range of M from the slope's 80% range (NaN with < 3 weigh-ins). */
   lo80: number;
   hi80: number;
   /** Trend slope, kg/day. */
@@ -124,7 +156,7 @@ export function fitB2(days: readonly DayInput[], origin: number, rho = DEFAULT_P
   }
   if (logged.length === 0) return null;
   const maintenance = logged.reduce((a, b) => a + b, 0) / logged.length - rho * fit.slope;
-  const half = Z80 * rho * fit.slopeSe;
+  const half = rho * fit.slopeHalf80;
   return {
     maintenance,
     lo80: maintenance - half,

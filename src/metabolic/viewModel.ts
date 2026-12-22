@@ -1,14 +1,13 @@
 // ══ METABOLIC DASHBOARD — view model (pure) ══════════════════════════════
 // feed.metabolic (public feed, D178) → the numbers the page shows. B2 is the
-// official maintenance, the Kalman engine is shown in shadow, the backtest
-// verdict as measured (D180). TDEE/maintenance are in logged kcal.
+// official maintenance and the only model on the page (D188); its replayed error
+// stands apart from the range (D177). Maintenance is in logged kcal.
 
 import type { DatedValue, EnergyBand, FoodLogState, MetabolicSummary, PlanPrediction } from '../engine/metabolic/summary';
-import { MIN_LOGGED_DAYS, addDaysIso, buildSeries, energyBand, predictPlan, summarize, todayFigures } from '../engine/metabolic/summary';
+import { B2_WINDOW, MIN_LOGGED_DAYS, addDaysIso, buildSeries, energyBand, predictPlan, summarize, todayFigures } from '../engine/metabolic/summary';
 import type { MetabolicStatus } from '../engine/metabolic/status';
 import { STATUS_RULES } from '../engine/metabolic/status';
-import { HORIZON, MIN_HISTORY, WIN_REL } from '../engine/metabolic/validate';
-import type { Verdict } from '../engine/metabolic/validate';
+import { HORIZON, MIN_HISTORY } from '../engine/metabolic/validate';
 
 export const TIMELINE_DAYS = 120;
 export const LAB_HORIZONS = [7, 14, 28, 30, 56] as const;
@@ -94,23 +93,8 @@ export function localIso(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export interface Range { value: number; lo: number; hi: number }
 /** lo/hi null when the range is unknown (never a fake zero-width range). */
 export interface MaintenanceRange { value: number; lo: number | null; hi: number | null }
-
-export interface ValidationVM {
-  horizons: number;
-  maeB1: number;
-  maeB2: number;
-  maeEngine: number;
-  coverage80: number;
-  best: 'B1' | 'B2';
-  meanDiff: number;
-  ci90: [number, number] | null;
-  /** The pre-declared win rule (README "Validation protocol"). */
-  ruleMet: boolean;
-  verdict: Verdict;
-}
 
 export interface DashboardVM {
   todayIso: string;
@@ -124,8 +108,6 @@ export interface DashboardVM {
   hold: OfficialReading['hold'];
   /** Official estimate B2 (null while calibrating). */
   maintenance: MaintenanceRange | null;
-  /** Kalman engine in shadow. */
-  engine: Range | null;
   todayKcal: number | null;
   lastFood: string | null;
   lastWeight: DatedValue | null;
@@ -134,8 +116,10 @@ export interface DashboardVM {
   yesterday: { kcal: number; energy: EnergyBand } | null;
   trendKgWeek: number | null;
   phase: string | null;
+  /** trend = the B2 line over its own `B2_WINDOW` days, null before them. */
   timeline: { dates: string[]; weights: (number | null)[]; trend: (number | null)[]; kcal: (number | null)[] };
-  validation: ValidationVM | null;
+  /** B2 replayed on past two-week windows: mean weight error, kg. */
+  accuracy: { windows: number; mae: number } | null;
   /** First horizon needs this many days of history. */
   backtestNeedsDays: number;
   defaultPlanKcal: number;
@@ -144,8 +128,9 @@ export interface DashboardVM {
 
 /** The app's reading wins over the page's own: same status, same number, same hold. */
 function applyOfficial(s: MetabolicSummary, o: OfficialReading | undefined): MetabolicSummary {
-  if (!o) return s;
-  if (o.hold || !o.maintenance) return { ...s, status: o.status, b2: null, engine: o.hold ? null : s.engine };
+  // The page's own 'Validat' would come from the replay of the old engine, which is not shown.
+  if (!o) return { ...s, status: s.status === 'Validat' ? 'Provizoriu' : s.status };
+  if (o.hold || !o.maintenance) return { ...s, status: o.status, b2: null };
   const b2 = s.b2 && {
     ...s.b2,
     maintenance: o.maintenance.value,
@@ -158,13 +143,10 @@ function applyOfficial(s: MetabolicSummary, o: OfficialReading | undefined): Met
 
 export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
   const todayIso = m.refDate ?? localIso(ts);
-  const summary = applyOfficial(summarize(buildSeries(m.weights, m.kcal, todayIso)), m.official);
+  const summary = { ...applyOfficial(summarize(buildSeries(m.weights, m.kcal, todayIso)), m.official), engine: null };
   const calibrating = summary.status === 'Calibrare';
   const figures = todayFigures(summary);
   const maintenance: MaintenanceRange | null = figures.maintenance;
-  const engine: Range | null = figures.engine
-    ? { value: figures.engine.tdee, lo: figures.engine.lo80, hi: figures.engine.hi80 }
-    : null;
   const kcalByDate = new Map(m.kcal);
   const weightByDate = new Map(m.weights);
   const todayKcal = kcalByDate.get(todayIso) ?? null;
@@ -174,25 +156,9 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
   const { dates } = summary.series;
   const start = Math.max(0, dates.length - TIMELINE_DAYS);
   const tlDates = dates.slice(start);
-  const trend = summary.engine?.trend.slice(start) ?? [];
+  const line = calibrating ? null : summary.b2;
 
   const v = summary.validation;
-  let validation: ValidationVM | null = null;
-  if (v && v.horizons.length > 0) {
-    const maeBest = Math.min(v.maeB1, v.maeB2);
-    validation = {
-      horizons: v.horizons.length,
-      maeB1: v.maeB1,
-      maeB2: v.maeB2,
-      maeEngine: v.maeEngine,
-      coverage80: v.coverage80,
-      best: v.bestBaseline,
-      meanDiff: v.meanDiff,
-      ci90: v.ci90,
-      ruleMet: v.ci90 !== null && v.maeEngine <= WIN_REL * maeBest && v.ci90[1] < 0,
-      verdict: v.verdict,
-    };
-  }
 
   const recentKcal = m.kcal.filter(([d]) => d < todayIso).slice(-14).map(([, k]) => k);
   const base = maintenance?.value ?? (recentKcal.length ? recentKcal.reduce((a, b) => a + b, 0) / recentKcal.length : 2000);
@@ -210,7 +176,6 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
     foodLog: summary.foodLog,
     hold: m.official?.hold ?? null,
     maintenance,
-    engine,
     todayKcal,
     yesterdayKcal,
     lastFood: [...kcalByDate.keys()].filter((d) => d <= todayIso).sort().pop() ?? null,
@@ -221,10 +186,13 @@ export function buildDashboard(ts: number, m: FeedMetabolicIn): DashboardVM {
     timeline: {
       dates: tlDates,
       weights: tlDates.map((d) => weightByDate.get(d) ?? null),
-      trend: tlDates.map((_, i) => trend[i] ?? null),
+      trend: tlDates.map((_, i) => {
+        const back = tlDates.length - 1 - i;
+        return line && back < B2_WINDOW ? line.atOrigin - line.slope * back : null;
+      }),
       kcal: tlDates.map((d) => kcalByDate.get(d) ?? null),
     },
-    validation,
+    accuracy: v && v.horizons.length > 0 ? { windows: v.horizons.length, mae: v.maeB2 } : null,
     backtestNeedsDays: MIN_HISTORY + HORIZON + 1,
     defaultPlanKcal: Math.round(base / 50) * 50,
     summary,
@@ -283,10 +251,4 @@ export const ENERGY_LABELS: Record<EnergyBand, string> = {
   deficit: 'deficit',
   mentenanta: 'maintenance',
   surplus: 'surplus',
-};
-
-export const VERDICT_TEXT: Record<Verdict, string> = {
-  'engine better': 'The engine beats the simple model on your data.',
-  'ship the simple model': 'The simple model stays: the engine did not clearly beat it.',
-  'insufficient data': 'Too few horizons for a verdict.',
 };
