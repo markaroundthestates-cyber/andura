@@ -18,6 +18,10 @@ jest.mock('expo-router', () => ({
 }));
 
 import Progres from '../index';
+import { kv } from '../../../../../src/storage/kv';
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 it('scrolls to the calorie zone once, not again when the layout above settles', () => {
   const scrollTo = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;

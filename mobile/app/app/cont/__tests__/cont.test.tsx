@@ -25,6 +25,10 @@ import SettingsPrefs from '../settings-prefs';
 import SettingsNotifications from '../settings-notifications';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useSettingsStore } from '../../../../../src/react/stores/settingsStore';
+import { kv } from '../../../../../src/storage/kv';
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 describe('W6a Cont core (store-connected)', () => {
   beforeEach(() => {

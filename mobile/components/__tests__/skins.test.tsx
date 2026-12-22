@@ -54,7 +54,7 @@ import { PrFlash } from '../Workout/PrFlash';
 import { SkinStrip } from '../skins/SkinLoop';
 import { UserAvatar } from '../Avatar/UserAvatar';
 
-const flag = (on: boolean): void => kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: on }));
+const flag = (on: boolean): void => kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: on, classic_gym_look_v1: false }));
 const hidden = { includeHiddenElements: true };
 const pictures = (slot: SkinSlot) => screen.getByTestId(`skin-scene-${slot}`, hidden).findAllByType('Image' as never);
 const loadAll = (slot: SkinSlot): void => {

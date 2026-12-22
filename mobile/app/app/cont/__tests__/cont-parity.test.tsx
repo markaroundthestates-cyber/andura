@@ -30,6 +30,10 @@ import { getGymsState, upsertGym, setActiveGym, removeGym } from '../../../../..
 import { ANNOUNCEMENTS_CACHE_KEY, ANNOUNCEMENTS_LAST_SEEN_KEY } from '../../../../../src/react/lib/announcements';
 import { DB } from '../../../../../src/db.js';
 import { t } from '../../../../../src/i18n/index.js';
+import { kv } from '../../../../../src/storage/kv';
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 describe('SettingsProfile parity', () => {
   beforeEach(() => {

@@ -59,7 +59,7 @@ const mockPush = router.push as jest.Mock;
 const hidden = { includeHiddenElements: true };
 
 function useSkin(on: boolean): void {
-  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true }));
+  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true, classic_gym_look_v1: false }));
   act(() => {
     useSkinStore.setState({ id: null, mode: 'full' });
     if (on) useSkinStore.getState().pick('sig');

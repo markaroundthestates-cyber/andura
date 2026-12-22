@@ -36,6 +36,7 @@ import { useProgresStore } from '../../../../../src/react/stores/progresStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { todDate } from '../../../../../src/db.js';
+import { kv } from '../../../../../src/storage/kv';
 
 function seedEmpty(): void {
   act(() => {
@@ -61,6 +62,9 @@ function seedWeights(): void {
     });
   });
 }
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 describe('Progres tab root', () => {
   beforeEach(() => {
