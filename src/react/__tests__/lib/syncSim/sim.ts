@@ -95,7 +95,7 @@ export const CLEAN_NET: Net = { latency: [40, 200], loseRequest: 0, loseResponse
 export const BAD_NET: Net = { latency: [50, 9000], loseRequest: 0.1, loseResponse: 0.1, timeout: 0.05 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr' | 'i18n' | 'friends' | 'rs' | 'auth' | 'gear', any>;
+type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr' | 'i18n' | 'friends' | 'rs' | 'auth' | 'gear' | 'sw', any>;
 
 export interface Device {
   id: string;
@@ -293,6 +293,9 @@ export class Sim {
       const ls = await import('../../../lib/liveSync');
       const { DB } = await import('../../../../db.js');
       await import('../../../../util/tombstones.js');
+      // Fetched later by runPostAuthSync: still loading when a test kills the app, it left the
+      // next start with stores that had not read this device's storage.
+      await import('../../../lib/desktopFeed');
       dev.mods = {
         fb, ss, ls, db: DB,
         w: (await import('../../../stores/workoutStore')).useWorkoutStore,
@@ -309,6 +312,7 @@ export class Sim {
         rs: await import('../../../lib/resetStores'),
         auth: await import('../../../../auth.js'),
         gear: await import('../../../../engine/schedule/scheduleAdapter.js'),
+        sw: await import('../../../lib/accountSwitch'),
       };
     });
   }

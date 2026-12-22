@@ -184,7 +184,8 @@ describe('AuthCallback — Magic Link success path', () => {
     });
     expect(authModule.verifyMagicLink).toHaveBeenCalledWith(
       'maria65@example.com',
-      'valid-code'
+      'valid-code',
+      expect.anything()
     );
   });
 });
@@ -238,7 +239,7 @@ describe('AuthCallback — Magic Link error paths', () => {
     stubLocation('?oobCode=attacker-code&email=attacker%40example.com');
     renderCallback();
     await waitFor(() => expect(authModule.verifyMagicLink).toHaveBeenCalled());
-    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('gigel@example.com', 'attacker-code');
+    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('gigel@example.com', 'attacker-code', expect.anything());
   });
 
   it('opened where it was not requested -> asks for the email, then signs in with it', async () => {
@@ -254,7 +255,7 @@ describe('AuthCallback — Magic Link error paths', () => {
     await waitFor(() => {
       expect(screen.getByTestId('location-sentinel')).toHaveAttribute('data-pathname', '/app/antrenor');
     });
-    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('maria65@example.com', 'valid-code');
+    expect(authModule.verifyMagicLink).toHaveBeenCalledWith('maria65@example.com', 'valid-code', expect.anything());
   });
 
   it('missing oobCode + missing pendingEmail -> navigate /auth?error=missing_params', async () => {
@@ -424,5 +425,42 @@ describe('AuthCallback — Romanian no-diacritics', () => {
     stubLocation('?oobCode=x&email=test%40x.com');
     const { container } = renderCallback();
     expect(/[ăâîșțĂÂÎȘȚ]/.test(container.textContent ?? '')).toBe(false);
+  });
+});
+
+describe('AuthCallback — another account left unsent data on this device', () => {
+  // As src/auth.js does: the session is stored only after a yes.
+  beforeEach(async () => {
+    localStorage.setItem('data-owner-uid', 'uid-a');
+    localStorage.setItem('andura-unsent', JSON.stringify({ path: 'users/uid-a', entries: ['flat#old.1'] }));
+    const auth = await import('../../../auth.js');
+    vi.mocked(auth.verifyMagicLink).mockImplementationOnce(async (_e, _c, opts) =>
+      (await opts!.confirmSwitch!('uid-b')) ? { ok: true, uid: 'uid-b' } : { ok: false, error: 'switch_cancelled' });
+    stubLocation('?oobCode=abc');
+  });
+
+  it('cancel: to the sign-in page without an error, not signed in', async () => {
+    renderCallback();
+    expect(await screen.findByRole('alert')).toHaveTextContent('nu au ajuns inca in el');
+    expect(useAppStore.getState().isAuthenticated).toBe(false);
+    fireEvent.click(screen.getByTestId('switch-account-cancel'));
+    const at = await screen.findByTestId('location-sentinel');
+    expect([at.dataset.pathname, at.dataset.search]).toEqual(['/auth', '']);
+    expect(useAppStore.getState().isAuthenticated).toBe(false);
+  });
+
+  it('cancel with the first account still signed in: back into the app', async () => {
+    renderCallback();
+    await screen.findByTestId('switch-account');
+    localStorage.setItem('firebase-uid', 'uid-a');
+    localStorage.setItem('firebase-id-token', 'tok-a');
+    fireEvent.click(screen.getByTestId('switch-account-cancel'));
+    expect((await screen.findByTestId('location-sentinel')).dataset.pathname).toBe('/app/antrenor');
+  });
+
+  it('accept: signed in', async () => {
+    renderCallback();
+    fireEvent.click(await screen.findByTestId('switch-account-accept'));
+    await waitFor(() => expect(useAppStore.getState().isAuthenticated).toBe(true));
   });
 });

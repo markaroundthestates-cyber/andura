@@ -87,6 +87,9 @@ function _authFetch(url, init) {
   return fetch(url, { ...(init || {}), signal });
 }
 
+/** The sign-in was called off to keep the account already on this device. */
+export const SWITCH_CANCELLED = 'switch_cancelled';
+
 // ── Magic Link flow ─────────────────────────────────────────────────────
 
 /**
@@ -166,15 +169,37 @@ export async function sendMagicLink(email, continueUrl) {
 }
 
 /**
+ * Store the session Firebase returned, unless `confirmSwitch` says no: then nothing of it is
+ * kept and whoever was signed in stays so (react/lib/accountSwitch.ts).
+ *
+ * @param {any} data
+ * @param {((uid: string) => Promise<boolean>) | undefined} confirmSwitch
+ * @returns {Promise<boolean>}
+ */
+async function _startSession(data, confirmSwitch) {
+  if (confirmSwitch) {
+    const asked = Date.now();
+    if (!(await confirmSwitch(data.localId))) return false;
+    // The token aged while the question was open.
+    const waited = Math.round((Date.now() - asked) / 1000);
+    if (waited > 0 && Number(data.expiresIn) > 0) data = { ...data, expiresIn: Math.max(1, Number(data.expiresIn) - waited) };
+  }
+  _persistAuth(data);
+  _syncOnForNewSession();
+  return true;
+}
+
+/**
  * Complete the magic-link sign-in. Call on `auth-callback` route with the
  * `oobCode` from the URL and the `email` either from the URL or the
  * pending-email cache (set by `sendMagicLink`).
  *
  * @param {string} email
  * @param {string} oobCode
+ * @param {{ confirmSwitch?: (uid: string) => Promise<boolean> }} [opts]
  * @returns {Promise<{ ok: boolean, uid?: string, error?: string }>}
  */
-export async function verifyMagicLink(email, oobCode) {
+export async function verifyMagicLink(email, oobCode, opts) {
   if (!email || !oobCode) return { ok: false, error: 'missing_input' };
   const url = `${AUTH_BASE}/accounts:signInWithEmailLink?key=${FIREBASE_API_KEY}`;
   try {
@@ -187,10 +212,10 @@ export async function verifyMagicLink(email, oobCode) {
     if (!r.ok || !data.idToken) {
       return { ok: false, error: data?.error?.message || `http_${r.status}` };
     }
-    _persistAuth(data);
-    _syncOnForNewSession();
+    const started = await _startSession(data, opts?.confirmSwitch);
     _removeItem(AUTH_STORAGE_KEYS.pendingEmail);
     _removeItem(AUTH_STORAGE_KEYS.pendingEmailExpiry); // §4-H2 audit fix
+    if (!started) return { ok: false, error: SWITCH_CANCELLED };
     return { ok: true, uid: data.localId };
   } catch (err) {
     return { ok: false, error: (err instanceof Error ? err.message : null) || 'network_error' };
@@ -272,7 +297,7 @@ export function buildGoogleSignInUrl(googleClientId, continueUrl) {
  * Auth credentials via the `accounts:signInWithIdp` REST endpoint.
  *
  * @param {string} googleIdToken
- * @param {{ skipNonceCheck?: boolean }} [opts]
+ * @param {{ skipNonceCheck?: boolean, confirmSwitch?: (uid: string) => Promise<boolean> }} [opts]
  * @returns {Promise<{ ok: boolean, uid?: string, error?: string }>}
  */
 export async function signInWithGoogleIdToken(googleIdToken, opts) {
@@ -303,8 +328,7 @@ export async function signInWithGoogleIdToken(googleIdToken, opts) {
     if (!r.ok || !data.idToken) {
       return { ok: false, error: data?.error?.message || `http_${r.status}` };
     }
-    _persistAuth(data);
-    _syncOnForNewSession();
+    if (!(await _startSession(data, opts?.confirmSwitch))) return { ok: false, error: SWITCH_CANCELLED };
     return { ok: true, uid: data.localId };
   } catch (err) {
     return { ok: false, error: (err instanceof Error ? err.message : null) || 'network_error' };

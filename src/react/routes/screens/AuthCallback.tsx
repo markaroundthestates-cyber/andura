@@ -8,11 +8,12 @@
 // /auth?error=<reason>. Loading spinner during fetch.
 
 import type { JSX } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../stores/appStore';
-import { verifyMagicLink, parseMagicLinkUrl, getPendingEmail, signInWithGoogleIdToken, AUTH_STORAGE_KEYS } from '../../../auth.js';
+import { verifyMagicLink, parseMagicLinkUrl, getPendingEmail, signInWithGoogleIdToken, getAuthState, AUTH_STORAGE_KEYS, SWITCH_CANCELLED } from '../../../auth.js';
 import { runPostAuthSync } from '../../lib/reactBoot';
+import { confirmAccountSwitch } from '../../lib/accountSwitch';
 import { POST_AUTH_RETURN_KEY, POST_AUTH_RETURN_DELETE } from '../../lib/accountDeletion';
 import { t } from '../../../i18n/index.js';
 
@@ -66,12 +67,20 @@ type MagicLinkDeps = {
   navigate: (to: string, opts: { replace: boolean }) => void;
   setAuthenticated: (v: boolean) => void;
   setError: (e: string) => void;
+  confirmSwitch: (uid: string) => Promise<boolean>;
   isCancelled: () => boolean;
 };
 
+/** Called off: back to the account that stayed signed in, or to the sign-in page. */
+const keptAccountLanding = (): string => (getAuthState() ? APP_HOME : '/auth');
+
 async function completeMagicLink(email: string, oobCode: string, d: MagicLinkDeps): Promise<void> {
-  const result = await verifyMagicLink(email, oobCode);
+  const result = await verifyMagicLink(email, oobCode, { confirmSwitch: d.confirmSwitch });
   if (d.isCancelled()) return;
+  if (result.error === SWITCH_CANCELLED) {
+    d.navigate(keptAccountLanding(), { replace: true });
+    return;
+  }
   if (result.ok) {
     // Strip the auth query params (oobCode/mode/apiKey/continueUrl) from the
     // URL pre-navigate — parity cu Google path above (avoid token leak via
@@ -118,6 +127,11 @@ export function AuthCallback(): JSX.Element {
   // Link opened where it was not requested: the oobCode waits for the typed email.
   const [askEmailFor, setAskEmailFor] = useState<string | null>(null);
   const [typedEmail, setTypedEmail] = useState('');
+  // Another account's unsent data is on this device: the sign-in waits for the user's answer.
+  const [answerSwitch, setAnswerSwitch] = useState<((go: boolean) => void) | null>(null);
+  const confirmSwitch = useCallback((uid: string) => confirmAccountSwitch(uid, () => new Promise<boolean>((resolve) => {
+    setAnswerSwitch(() => (go: boolean) => { setAnswerSwitch(null); resolve(go); });
+  })), []);
   // StrictMode (dev) runs the effect twice: the second exchange found the nonce already
   // consumed and landed on google_nonce_mismatch while signed in. Both runs share ONE
   // exchange per id_token (Codex fix-review 12-16 auth #7).
@@ -133,7 +147,7 @@ export function AuthCallback(): JSX.Element {
       const googleIdToken = parseGoogleIdToken(window.location.hash);
       if (googleIdToken) {
         if (googleExchange.current?.idToken !== googleIdToken) {
-          googleExchange.current = { idToken: googleIdToken, result: signInWithGoogleIdToken(googleIdToken) };
+          googleExchange.current = { idToken: googleIdToken, result: signInWithGoogleIdToken(googleIdToken, { confirmSwitch }) };
         }
         const result = await googleExchange.current.result;
         if (cancelled) return;
@@ -149,6 +163,10 @@ export function AuthCallback(): JSX.Element {
           await awaitRestoreOrTimeout();
           if (cancelled) return;
           navigate(postAuthLanding(), { replace: true });
+          return;
+        }
+        if (result.error === SWITCH_CANCELLED) {
+          navigate(keptAccountLanding(), { replace: true });
           return;
         }
         setError(result.error || 'google_verify_failed');
@@ -171,14 +189,50 @@ export function AuthCallback(): JSX.Element {
         if (!cancelled) setAskEmailFor(oobCode);
         return;
       }
-      await completeMagicLink(email, oobCode, { navigate, setAuthenticated, setError, isCancelled: () => cancelled });
+      await completeMagicLink(email, oobCode, { navigate, setAuthenticated, setError, confirmSwitch, isCancelled: () => cancelled });
     }
 
     void run();
     return () => {
       cancelled = true;
     };
-  }, [navigate, setAuthenticated]);
+  }, [navigate, setAuthenticated, confirmSwitch]);
+
+  if (answerSwitch !== null) {
+    return (
+      <section
+        className="min-h-screen bg-paper text-ink flex flex-col items-center justify-center p-6 text-center"
+        data-testid="switch-account"
+      >
+        <div className="pulse-card pulse-card-glow w-full max-w-sm p-6 flex flex-col items-center">
+          <h1 className="font-display text-2xl font-semibold text-ink mb-3">{t('confirm.switchAccount.heading')}</h1>
+          <p className="text-sm text-ink2 leading-relaxed mb-2">{t('confirm.switchAccount.body')}</p>
+          <p className="text-sm text-danger font-semibold leading-relaxed mb-2" role="alert">
+            {t('confirm.switchAccount.unsynced')}
+          </p>
+          <div className="w-full mt-8 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => answerSwitch(true)}
+              data-testid="switch-account-accept"
+              className="press-feedback w-full py-4 bg-danger text-white rounded-full text-base font-semibold"
+            >
+              {t('confirm.switchAccount.acceptCta')}
+            </button>
+            <button
+              type="button"
+              onClick={() => answerSwitch(false)}
+              data-testid="switch-account-cancel"
+              className="press-feedback w-full py-4 border border-line rounded-full text-base font-medium text-ink"
+              style={{ background: 'var(--surface-2)' }}
+            >
+              {t('confirm.logout.cancelCta')}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (askEmailFor !== null) {
     const submitEmail = (e: { preventDefault: () => void }): void => {
@@ -187,7 +241,7 @@ export function AuthCallback(): JSX.Element {
       if (!email) return;
       const oobCode = askEmailFor;
       setAskEmailFor(null);
-      void completeMagicLink(email, oobCode, { navigate, setAuthenticated, setError, isCancelled: () => false });
+      void completeMagicLink(email, oobCode, { navigate, setAuthenticated, setError, confirmSwitch, isCancelled: () => false });
     };
     return (
       <section

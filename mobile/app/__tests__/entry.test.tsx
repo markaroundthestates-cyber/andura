@@ -34,6 +34,8 @@ jest.mock('../../../src/auth.js', () => ({
   getPendingEmail: jest.fn(() => null),
   buildGoogleSignInUrl: jest.fn(() => 'https://accounts.google.com/o/oauth2/v2/auth'),
   signInWithGoogleIdToken: jest.fn(() => Promise.resolve({ ok: true })),
+  getAuthState: jest.fn(() => null),
+  SWITCH_CANCELLED: 'switch_cancelled',
   AUTH_STORAGE_KEYS: { pendingEmail: 'pe', pendingEmailExpiry: 'pex' },
 }));
 
@@ -148,7 +150,7 @@ describe('Auth', () => {
       fireEvent.press(screen.getByTestId('auth-google'));
     });
     await waitFor(() =>
-      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', { skipNonceCheck: true }),
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', expect.objectContaining({ skipNonceCheck: true })),
     );
     expect(useAppStore.getState().isAuthenticated).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
@@ -195,8 +197,51 @@ describe('Auth', () => {
       fireEvent.press(screen.getByTestId('auth-google'));
     });
     await waitFor(() =>
-      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', { skipNonceCheck: true }),
+      expect(authMod.signInWithGoogleIdToken).toHaveBeenCalledWith('mock-google-id-token', expect.objectContaining({ skipNonceCheck: true })),
     );
+  });
+
+  describe('another account left unsent data on the phone', () => {
+    // As src/auth.js does: the session is stored only after a yes.
+    const signIn = async (_t: string, opts: { confirmSwitch: (uid: string) => Promise<boolean> }) =>
+      (await opts.confirmSwitch('uid-b')) ? { ok: true, uid: 'uid-b' } : { ok: false, error: 'switch_cancelled' };
+    beforeEach(() => {
+      localStorage.setItem('data-owner-uid', 'uid-a');
+      localStorage.setItem('andura-unsent', JSON.stringify({ path: 'users/uid-a', entries: ['flat#old.1'] }));
+      (authMod.signInWithGoogleIdToken as jest.Mock).mockImplementationOnce(signIn);
+      useAppStore.setState({ isAuthenticated: false });
+      replaceMock.mockClear();
+    });
+    afterEach(() => { localStorage.removeItem('data-owner-uid'); localStorage.removeItem('andura-unsent'); });
+    const ask = async (): Promise<void> => {
+      render(<Auth />);
+      await act(async () => { fireEvent.press(screen.getByTestId('auth-google')); });
+      expect(await screen.findByText(t('confirm.switchAccount.unsynced'))).toBeTruthy();
+    };
+
+    it('cancel: back on the sign-in page, nobody signed in, no error', async () => {
+      await ask();
+      await act(async () => { fireEvent.press(screen.getByTestId('switch-account-cancel')); });
+      expect(screen.getByTestId('auth-google')).toBeTruthy();
+      expect(screen.queryByTestId('auth-error')).toBeNull();
+      expect(useAppStore.getState().isAuthenticated).toBe(false);
+      expect(replaceMock).not.toHaveBeenCalled();
+    });
+
+    it('cancel with the first account still signed in: back into the app', async () => {
+      (authMod.getAuthState as jest.Mock).mockReturnValue({ uid: 'uid-c' });
+      await ask();
+      await act(async () => { fireEvent.press(screen.getByTestId('switch-account-cancel')); });
+      expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
+      (authMod.getAuthState as jest.Mock).mockReturnValue(null);
+    });
+
+    it('accept: signed in', async () => {
+      await ask();
+      await act(async () => { fireEvent.press(screen.getByTestId('switch-account-accept')); });
+      await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/app/antrenor'));
+      expect(useAppStore.getState().isAuthenticated).toBe(true);
+    });
   });
 });
 
@@ -221,7 +266,7 @@ describe('AuthCallback', () => {
     useURLMock.mockReturnValue('andura://auth-callback?oobCode=oob1&email=a%40b.ro');
     (authMod.parseMagicLinkUrl as jest.Mock).mockReturnValue({ oobCode: 'oob1', email: 'a@b.ro' });
     render(<AuthCallback />);
-    await waitFor(() => expect(authMod.verifyMagicLink).toHaveBeenCalledWith('a@b.ro', 'oob1'));
+    await waitFor(() => expect(authMod.verifyMagicLink).toHaveBeenCalledWith('a@b.ro', 'oob1', expect.anything()));
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/app/antrenor'));
   });
 });

@@ -21,9 +21,10 @@ import Svg, { Path } from 'react-native-svg';
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAppStore } from '../../../src/react/stores/appStore';
-import { signInWithGoogleIdToken } from '../../../src/auth.js';
+import { signInWithGoogleIdToken, getAuthState, SWITCH_CANCELLED } from '../../../src/auth.js';
 import { runPostAuthSync } from '../../../src/react/lib/reactBoot';
-import { signInWithNativeGoogle } from '../../lib/googleAuth';
+import { signInWithNativeGoogle, signOutNativeGoogle } from '../../lib/googleAuth';
+import { useSwitchConfirm } from '../../components/cont/SwitchAccountConfirm';
 import { PulseMark } from '../../components/pulse/PulseMark';
 import { useTheme } from '../../lib/theme';
 import { t, tArray } from '../../../src/i18n/index.js';
@@ -53,6 +54,7 @@ export default function Auth(): React.JSX.Element {
   // Sent here by "delete account" (it needs a recent sign-in): say so, then go back there.
   const reauthForDelete = params.reason === 'delete';
   const [signingIn, setSigningIn] = useState(false);
+  const { confirmSwitch, question } = useSwitchConfirm();
   const [error, setError] = useState<string | null>(null);
   const [showVerifyError, setShowVerifyError] = useState(params.error != null);
   const initialMode = params.mode === 'signup' ? 'signup' : 'login';
@@ -83,9 +85,14 @@ export default function Auth(): React.JSX.Element {
       return;
     }
 
-    const fbRes = await signInWithGoogleIdToken(nativeRes.idToken, { skipNonceCheck: true });
+    const fbRes = await signInWithGoogleIdToken(nativeRes.idToken, { skipNonceCheck: true, confirmSwitch });
     if (!fbRes.ok) {
       setSigningIn(false);
+      if (fbRes.error === SWITCH_CANCELLED) {
+        void signOutNativeGoogle(); // the next tap must offer the accounts again
+        if (getAuthState()) router.replace(APP_HOME as never);
+        return;
+      }
       setError(fbRes.error || 'google_verify_failed');
       return;
     }
@@ -111,6 +118,8 @@ export default function Auth(): React.JSX.Element {
   }
 
   const showMockLogin = __DEV__;
+
+  if (question) return question;
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: colors.paper }} testID="auth">

@@ -2326,6 +2326,13 @@
       "noAccount1": "Nu ai cont: antrenamentele si recordurile sunt doar pe acest telefon.",
       "noAccount2": "Daca iesi acum, se sterg definitiv. Ca sa le pastrezi, descarca-le intai din Cont > Descarca datele tale."
     },
+    "switchAccount": {
+      "title": "Alt cont",
+      "heading": "Schimbi contul?",
+      "body": "Pe acest telefon sunt inca datele altui cont. Daca intri cu acesta, se sterg de pe telefon.",
+      "unsynced": "Ultimele modificari din acel cont nu au ajuns inca in el. Daca schimbi acum, se pierd. Ca sa le pastrezi, anuleaza, intra in acel cont si conecteaza-te la internet.",
+      "acceptCta": "Schimba oricum"
+    },
     "deleteAccount": {
       "title": "Sterge contul",
       "heading": "Atentie",
