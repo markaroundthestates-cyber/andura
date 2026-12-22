@@ -8,7 +8,7 @@ import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from '
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, plateauExtraSets } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
-import { reconcileFloorUp, reconcileLadderStep, noteKgStale } from './dp/ladderReconcile.js';
+import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
 import { now as clockNow } from './clock.js';
 import { suggestStartWeight } from './coldStartGuidelines.js';
@@ -33,6 +33,7 @@ import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
+import { failedSetTarget, holdFailedPin } from './dp/failedLoad.js';
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -2379,6 +2380,7 @@ export const DP = {
     const recKg = Number(ctx.recKg);
     const recReps = Number(ctx.recReps);
     const haveRec = Number.isFinite(recKg) && recKg > 0 && Number.isFinite(recReps) && recReps > 0;
+    const failed = haveRec && !isStrength && isEnabled('dp_failed_set_lighten_v1') ? failedSetTarget({ kg: loggedKg, recKg, reps: loggedReps, recReps, rpe: lastRPE }, { prev: (kg) => getPrevWeightGym(kg, ex), ableKg: (kg, reps) => this.roundToStep(this._kgFromE1RM(this.e1RMForSet(kg, reps, lastRPE, ex) ?? 0, recReps) || kg, ex), t }) : null; if (failed) return failed;
     if (haveRec && loggedReps != null && loggedReps > 0 && !(isEnabled('dp_insession_override_follow_v1') && overrideReadsLoad({ ...ctx, loggedKg, recKg, isStrength }))) {
       const recVol = recKg * recReps;
       const loggedVol = loggedKg * loggedReps;
@@ -2793,6 +2795,7 @@ export const DP = {
         }
       }
     }
+    if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) });
     // dp_reps_follow_recent_v1: reps capped at what he did at this load recently + 1 (dp/followRecent.js).
     if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget);
     if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); // dp_prefatigue_relative_v1, after the goal band
@@ -2903,6 +2906,7 @@ export const DP = {
       }
     }
     if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
+    if (isEnabled('dp_note_matches_reps_v1') && noteRepsStale(result.progressionNote, result.repsTarget)) result.progressionNote = result.progressionNote.replace(/tintim \d+/, `tintim ${result.repsTarget}`);
     return result;
   }
 };

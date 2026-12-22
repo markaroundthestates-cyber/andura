@@ -87,9 +87,11 @@ function _modalLoad(kgs) {
  *   the e1RM-for-set fn (DP.e1RMForSet); null/omitted → rating-drift only (#1 OFF)
  * @param {number} [now] wall-clock ms; enables the session-mode age window
  *   (dp_drift_session_window_v1) — omitted → no age cutoff (legacy/test path)
+ * @param {((w:number, reps:number|string, rpe?:number, ex?:string)=>number|null)|null} [heldFn]
+ *   dp_drift_held_on_cut_v1 — on a cut (no e1rmFn) only to clear a rating drift whose strength held
  * @returns {{drift:boolean, ratingDrift:boolean, e1rmDrift:boolean, groups:string[], slope:number}}
  */
-export function detectExerciseDrift(logs, ex, e1rmFn, now) {
+export function detectExerciseDrift(logs, ex, e1rmFn, now, heldFn) {
   const sessionMode = isEnabled('dp_drift_session_window_v1');
   const blank = { drift: false, ratingDrift: false, e1rmDrift: false, groups: [], slope: 0 };
   let rows = (Array.isArray(logs) ? logs : [])
@@ -173,6 +175,12 @@ export function detectExerciseDrift(logs, ex, e1rmFn, now) {
     }
   }
 
+  if (ratingDrift && sessions && typeof heldFn === 'function' && typeof e1rmFn !== 'function') {
+    const best = (/** @type {any[]} */ ls) => Math.max(0, ...ls.map((l) => Number(heldFn(Number(l.w), l.reps, l.rpe, ex)) || 0));
+    const first = best(sessions[0]);
+    if (first > 0 && best(sessions[sessions.length - 1]) >= first) ratingDrift = false;
+  }
+
   const drift = ratingDrift || e1rmDrift;
   const ms = musclesForExercise(ex); // QA-F8: curated OR metadata-derived
   const groups = drift && ms ? [...ms.primary] : [];
@@ -190,15 +198,16 @@ export function detectExerciseDrift(logs, ex, e1rmFn, now) {
  * @param {Record<string, ReadonlyArray<{w?:number, reps?:number|string, rpe?:number, ts?:number}>>} logsByEx
  * @param {number} [now]
  * @param {((w:number, reps:number|string, rpe?:number, ex?:string)=>number|null)|null} [e1rmFn]
+ * @param {((w:number, reps:number|string, rpe?:number, ex?:string)=>number|null)|null} [heldFn]
  * @returns {{systemic:boolean, groups:string[], exercises:string[], severity:number}}
  */
-export function detectSubRecoveryDrift(logsByEx, now, e1rmFn) {
+export function detectSubRecoveryDrift(logsByEx, now, e1rmFn, heldFn) {
   const driftingEx = [];
   const groupSet = new Set();
   if (logsByEx && typeof logsByEx === 'object') {
     for (const ex of Object.keys(logsByEx)) {
       // `now` forwarded → session mode's age window (stale eras can't vote).
-      const v = detectExerciseDrift(logsByEx[ex], ex, e1rmFn, now);
+      const v = detectExerciseDrift(logsByEx[ex], ex, e1rmFn, now, heldFn);
       if (v.drift) {
         driftingEx.push(ex);
         for (const g of v.groups) groupSet.add(g);

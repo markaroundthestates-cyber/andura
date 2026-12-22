@@ -31,6 +31,7 @@
 import { DB } from '../db.js';
 import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
 import { isEnabled } from '../util/featureFlags.js';
+import { openPainEntries } from './injuredDayCap.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
@@ -130,7 +131,7 @@ const INJURY_LOOKBACK_DAYS = 42;
  * @returns {string[]} deduped Big-11 RO groups (the injury exclusion keys)
  */
 export function contraindicatedGroupsFromPainCdl(now) {
-  const raw = /** @type {any} */ (DB.get(PAIN_CDL_KEY));
+  const raw = openPainEntries(/** @type {any} */ (DB.get(PAIN_CDL_KEY)));
   const entries = Array.isArray(raw) ? raw : [];
   const groups = new Set();
   for (const e of entries) {

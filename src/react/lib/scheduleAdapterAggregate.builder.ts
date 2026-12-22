@@ -365,14 +365,17 @@ function buildDeloadTriggerTelemetry(
   // under-recovery — ratings only (founder 2026-12-03, reactive deload re-armed).
   const mag = isEnabled('dp_drift_cut_rating_only_v1') ? resolveEnergyMagnitude() : null;
   const onRealCut = mag !== null && mag.phase === 'CUT' && mag.severity >= 0.1;
-  const e1rmFn = isEnabled('dp_e1rm_v1') && !onRealCut
+  const strengthFn = isEnabled('dp_e1rm_v1')
     ? (w: number, reps: number | string, rpe?: number, ex?: string): number | null =>
         (DP as unknown as { e1RMForSet: (w: number, reps: number | string, rpe?: number, ex?: string) => number | null })
           .e1RMForSet(w, reps, rpe, ex)
     : null;
+  const e1rmFn = onRealCut ? null : strengthFn;
+  // dp_drift_held_on_cut_v1: strength cannot vote a deload on a cut, but held strength still clears one.
+  const heldFn = onRealCut && isEnabled('dp_drift_held_on_cut_v1') && isEnabled('dp_drift_strength_held_v1') ? strengthFn : null;
 
   const drift = (driftOn || dipOn)
-    ? detectSubRecoveryDrift(byEx, now, e1rmFn as Parameters<typeof detectSubRecoveryDrift>[2])
+    ? detectSubRecoveryDrift(byEx, now, e1rmFn as Parameters<typeof detectSubRecoveryDrift>[2], heldFn as Parameters<typeof detectSubRecoveryDrift>[3])
     : { systemic: false };
 
   const out: { aaMarkerDirectActive?: boolean; suppressReactiveDeload?: boolean } = {};
