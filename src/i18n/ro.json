@@ -1186,7 +1186,7 @@
     "atTarget": "Esti deja la tinta.",
     "subhealthyWarning": "Tinta e sub greutatea sanatoasa (~{minKg} kg minim la inaltimea ta). Alege o tinta sanatoasa.",
     "targetClampedWarning": "Tinta de {entered} kg e periculoasa la inaltimea ta — am ridicat-o la {floor} kg (minimul sigur). Alege o tinta sanatoasa.",
-    "unsafeRateWarning": "Tinta nerealista — ar necesita {rate} kg/saptamana ({direction}), maxim sigur ~{cap} kg/saptamana. Deadline realist: {safeDate}.",
+    "unsafeRateWarning": "Tinta nerealista — ar necesita {rate} kg/saptamana ({direction}), maxim sigur ~{cap} kg/saptamana. Cel mai devreme, in siguranta: {safeDate}.",
     "unsafeDirectionLoss": "pierdere",
     "unsafeDirectionGain": "castig",
     "weeks_one": "~{n} saptamana",
