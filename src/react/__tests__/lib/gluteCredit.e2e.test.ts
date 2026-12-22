@@ -1,6 +1,7 @@
 // dp_glute_squat_credit_v1 (founder 2026-12-22) — the leg day's squats and hinges count half
 // toward the glute minimum, so the direct glute lifts stop short of the full six sets.
-// Quads, hamstrings and every other group keep their sets. Real plan path.
+// Quads and hamstrings keep their sets. 50 minutes picked: the credit shows when time is
+// short (with no limit nothing has to give). Real plan path.
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
@@ -14,7 +15,7 @@ const day = (offset: number) => new Date(MONDAY.getTime() + offset * 86400000);
 async function plan(on: boolean, now: Date, focusPreset: string) {
   localStorage.clear();
   localStorage.setItem('_devFlags', JSON.stringify({ dp_glute_squat_credit_v1: on }));
-  useWorkoutStore.setState({ history: {}, sessionsHistory: [], lastSession: null, sessionTimeBudgetMin: null });
+  useWorkoutStore.setState({ history: {}, sessionsHistory: [], lastSession: null, sessionTimeBudgetMin: 50 });
   useOnboardingStore.setState({
     data: { age: 30, sex: 'm', goal: 'masa', frequency: '5', experience: 'avansat', weight: 85, height: 180,
       trainingType: 'gym', focusPreset, focusPresetPickedAt: null } as never,
@@ -28,13 +29,14 @@ const setsOf = (rows: { name: string; sets: number }[], group: string) => rows
 describe('dp_glute_squat_credit_v1 — the plan', () => {
   beforeEach(() => localStorage.clear());
 
-  it('the leg day drops the glute set its squats already cover, nothing else', async () => {
+  it('the glute set the squats already cover goes to the calves, quads and hams stay', async () => {
     const off = await plan(false, day(0), 'balanced');
     const on = await plan(true, day(0), 'balanced');
     expect(setsOf(on, 'fese')).toBeLessThan(setsOf(off, 'fese'));
     expect(setsOf(on, 'fese')).toBeGreaterThanOrEqual(2); // Friday's legs bring the rest
-    const others = (rows: { name: string; sets: number }[]) => rows.filter((e) => getExerciseMetadata(e.name)?.muscle_target_primary !== 'fese');
-    expect(others(on)).toEqual(others(off));
+    for (const g of ['picioare-quads', 'picioare-hamstrings']) expect(setsOf(on, g), g).toBe(setsOf(off, g));
+    expect(setsOf(on, 'gambe')).toBeGreaterThan(setsOf(off, 'gambe'));
+    expect(on.map((e) => e.name)).toEqual(off.map((e) => e.name));
   });
 
   it('an upper day, or a glute focus → identical', async () => {

@@ -1828,6 +1828,9 @@ export async function composePlannedWorkoutToday(
         ? Math.min(userTimeMin as number, ABSOLUTE_SESSION_CAP_MIN)
         : Math.min(personaFatigueCap, userTimeMin as number)
       : personaFatigueCap;
+    // dp_no_limit_full_session_v1 — no minutes picked = the whole planned session: none of
+    // the time trims below runs. The set caps that are not about time stay.
+    const noTimeLimit = !hasUserTimeCap && isEnabled('dp_no_limit_full_session_v1');
     // HARD USER TIME-CAP fit (dp_hard_time_cap_v1) — the persona-derived floor (>=4 ex /
     // per-position sets / >=25min) stops the trim short of a tight USER budget (4 heavy
     // compounds at 3 sets, 180s rests ≈ 52min never reaches a stated 35-min cap — the
@@ -1972,7 +1975,7 @@ export async function composePlannedWorkoutToday(
     const trimCapMin = isEnabled('dp_user_cap_own_pace_v1') && hasUserTimeCap && timeCapMin === userTimeMin && pace > 1
       ? timeCapMin / pace
       : timeCapMin;
-    const fatigueTrimmed = trimSessionToTimeBudget(
+    const fatigueTrimmed = noTimeLimit ? energyScaled : trimSessionToTimeBudget(
       energyScaled,
       warmup?.durationMin ?? 0,
       trimCapMin,
@@ -1987,7 +1990,7 @@ export async function composePlannedWorkoutToday(
     const planFloors = (plan as { __dayFloors?: Record<string, number> }).__dayFloors;
     const gluteFloor = { fese: planFloors?.fese ?? ISRAETEL_BASELINES.glutes!.MEV };
     const creditedFloor = gluteFocus ? gluteFloor : withGluteCredit(gluteFloor, energyScaled);
-    const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap
+    const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap && !noTimeLimit
       ? mevSafeTrim(
         energyScaled,
         fatigueTrimmed,
@@ -2005,7 +2008,7 @@ export async function composePlannedWorkoutToday(
     // When the day is still over the cap in HIS minutes, exercises of groups with NO weekly
     // minimum (MEV 0: abs, forearms) go first, last one first. A full pace-scaled trim cut
     // his Friday legs to 2 calf sets — groups with a minimum are never touched here.
-    const paceTrimmed = isEnabled('dp_pace_trim_v1')
+    const paceTrimmed = isEnabled('dp_pace_trim_v1') && !noTimeLimit
       ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin, absHeld ?? undefined)
       : timeTrimmed;
     // dp_weekly_mev_floor_v1 — the sets each group needs today, inside his minutes. A low
@@ -2019,7 +2022,7 @@ export async function composePlannedWorkoutToday(
       const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
       // An exercise the floor added on top goes first when the day does not fit.
       const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
-      const fitted = ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
+      const fitted = !noTimeLimit && ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
       const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
       trimmedExercises = mevTopUp(energyScaled, fitted, {
         needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, fitted),

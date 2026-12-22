@@ -56,7 +56,13 @@ function resetStores(): void {
     lastSession: null,
     sessionsHistory: [],
     streak: 0,
+    sessionTimeBudgetMin: null,
   });
+}
+
+/** No minutes picked = the whole plan since dp_no_limit_full_session_v1; off, the persona cap. */
+function withPersonaCap(): void {
+  localStorage.setItem('_devFlags', JSON.stringify({ dp_no_limit_full_session_v1: false }));
 }
 
 beforeEach(() => {
@@ -400,7 +406,9 @@ describe('clusterFatigueFactor — fatigue-aware cap scaling', () => {
   });
 });
 
-describe('composePlannedWorkoutToday — fatigue-aware time cap', () => {
+describe('composePlannedWorkoutToday — fatigue-aware time cap (no-limit flag off)', () => {
+  beforeEach(withPersonaCap);
+
   const STUB_BASE = {
     type: 'training' as const,
     warmup: null,
@@ -484,7 +492,9 @@ describe('composePlannedWorkoutToday — fatigue-aware time cap', () => {
   });
 });
 
-describe('composePlannedWorkoutToday — persona time budget integration', () => {
+describe('composePlannedWorkoutToday — persona time budget integration (no-limit flag off)', () => {
+  beforeEach(withPersonaCap);
+
   // A synthetic high-volume plan (8 compounds x 5 sets) routed through the real
   // composer proves the trim engages end-to-end and the output duration lands
   // under the persona cap. restTimeRange max 180s drives the rest-inclusive cost.
@@ -648,7 +658,21 @@ describe('composePlannedWorkoutToday — user pre-session TIME budget', () => {
     expect(limited.estimatedDuration!).toBeGreaterThanOrEqual(20);
   });
 
-  it('skip / no time budget (null) → BYTE-IDENTICAL to the current persona-derived plan', async () => {
+  it('no time budget (null) → the whole plan, every lift and set (founder 2026-12-22)', async () => {
+    const out = await composeWith(null);
+    expect(out.exercises.map((e) => [e.engineName, e.sets])).toEqual(EIGHT_COMPOUNDS.map((n) => [n, 5]));
+    expect(out.estimatedDuration!).toBeGreaterThan(120); // shown as it is, no ceiling
+  });
+
+  it.each([30, 45, 60, 75, 100, 180])('picked %i min → the same plan as before the no-limit change', async (minutes) => {
+    const now = await composeWith(minutes);
+    withPersonaCap();
+    expect(now).toEqual(await composeWith(minutes));
+    expect(now.estimatedDuration!).toBeLessThanOrEqual(Math.min(minutes, 120));
+  });
+
+  it('flag off, no time budget (null) → the persona-capped plan, same twice', async () => {
+    withPersonaCap();
     // Establish the persona-only baseline (no user budget).
     setMarius();
     useWorkoutStore.setState({ sessionTimeBudgetMin: null });
@@ -670,6 +694,7 @@ describe('composePlannedWorkoutToday — user pre-session TIME budget', () => {
     const again = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
 
     expect(again).toEqual(baseline);
+    expect(baseline!.estimatedDuration!).toBeLessThanOrEqual(90);
   });
 
   // REWRITTEN 2026-08-28 (dp_user_time_budget_extends_v1). This spec used to assert
@@ -678,9 +703,10 @@ describe('composePlannedWorkoutToday — user pre-session TIME budget', () => {
   // above the persona ceiling. An EXPLICIT budget now governs both directions; only
   // the 120-min sanity ceiling still bounds it.
   it('user time LONGER than the persona cap → the STATED budget governs (bounded at 120)', async () => {
-    const noLimit = await composeWith(null);            // marius cap 90
     const generous = await composeWith(180);            // user "I have 3h"
-    expect(generous.estimatedDuration).toBeGreaterThan(noLimit.estimatedDuration);
+    withPersonaCap();
+    const capped = await composeWith(null);             // marius cap 90
+    expect(generous.estimatedDuration).toBeGreaterThan(capped.estimatedDuration);
     expect(generous.estimatedDuration).toBeLessThanOrEqual(120); // sanity ceiling holds
   });
 
@@ -783,6 +809,8 @@ describe('trimSessionToTimeBudget — HARD user time-cap floor pierce (dp_hard_t
 // now holds the last leg-curl slot when a spate injury is active. These integration
 // tests stub getDailyWorkout so they isolate the COMPOSER trim + drop-guard wiring.
 describe('composePlannedWorkoutToday — spate leg-curl drop-guard (#R6b)', () => {
+  beforeEach(withPersonaCap); // the guard only matters when the trim runs
+
   const STUB_BASE = {
     type: 'training' as const,
     sessionType: 'LOWER', // a leg day — fatigue factor 0.80 → tight cap forces a trim
@@ -907,8 +935,9 @@ describe('user time budget EXTENDS the cap, not only shrinks it', () => {
   }
 
   it('stating 100 min yields a LONGER session than the persona default', async () => {
-    const persona = await composeWithBudget(null);
     const stated = await composeWithBudget(100);
+    withPersonaCap();
+    const persona = await composeWithBudget(null);
     expect(stated.estimatedDuration).toBeGreaterThan(persona.estimatedDuration);
     expect(stated.exercises.length).toBeGreaterThanOrEqual(persona.exercises.length);
   });
@@ -931,11 +960,13 @@ describe('user time budget EXTENDS the cap, not only shrinks it', () => {
     expect(tight.estimatedDuration).toBeLessThan(persona.estimatedDuration);
   });
 
-  it('NO budget → the persona cap governs (byte-identical path)', async () => {
+  it('flag off, NO budget → the persona cap governs (byte-identical path)', async () => {
+    withPersonaCap();
     const a = await composeWithBudget(null);
     const b = await composeWithBudget(null);
     expect(a.estimatedDuration).toBe(b.estimatedDuration);
     expect(a.exercises.length).toBe(b.exercises.length);
+    expect(a.estimatedDuration).toBeLessThanOrEqual(75);
   });
 });
 
@@ -985,7 +1016,9 @@ describe('a picked time budget fits in the pace of the user (Codex audit 12-15)'
   }));
 
   async function compose(budget: number | null, flagOn: boolean) {
-    localStorage.setItem('_devFlags', JSON.stringify({ dp_user_cap_own_pace_v1: flagOn }));
+    localStorage.setItem('_devFlags', JSON.stringify({
+      dp_user_cap_own_pace_v1: flagOn, ...(budget === null ? { dp_no_limit_full_session_v1: false } : {}),
+    }));
     useOnboardingStore.setState({
       data: { age: 25, sex: 'm', goal: 'masa', frequency: '5', experience: 'avansat', weight: 90, height: 185 },
       completed: true,
@@ -1012,7 +1045,7 @@ describe('a picked time budget fits in the pace of the user (Codex audit 12-15)'
     expect(totalSets(after.exercises)).toBeLessThan(totalSets(before.exercises));
   });
 
-  it('no pick -> the persona cap keeps the standard estimate (unchanged)', async () => {
+  it('no pick, no-limit flag off -> the persona cap keeps the standard estimate (unchanged)', async () => {
     const on = await compose(null, true);
     const off = await compose(null, false);
     expect(on.estimatedDuration).toBe(off.estimatedDuration);
