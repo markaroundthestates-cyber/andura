@@ -34,9 +34,9 @@ describe('read memo follows every change', () => {
   });
 
   it('a learned temperament update is read at once', () => {
-    localStorage.setItem('dp-temperament', JSON.stringify({ 'Cable Row': { bias: 1, n: 20 } }));
+    localStorage.setItem('dp-temperament', JSON.stringify({ 'Cable Row': { bias: 1, n: 20, v: 2 } }));
     expect(temperamentBias('Cable Row')).toBe(1);
-    localStorage.setItem('dp-temperament', JSON.stringify({ 'Cable Row': { bias: -0.5, n: 21 } }));
+    localStorage.setItem('dp-temperament', JSON.stringify({ 'Cable Row': { bias: -0.5, n: 21, v: 2 } }));
     expect(temperamentBias('Cable Row')).toBe(-0.5);
   });
 

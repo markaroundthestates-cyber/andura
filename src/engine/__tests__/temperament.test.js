@@ -160,12 +160,12 @@ describe('DP.learnTemperament — one write, same state as per lift', () => {
     }
     const globalObs = [];
     for (const ex of Object.keys(byEx)) {
-      const rMin = DP.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
+      const [rMin = 8, repMax] = DP.getPhaseAwareRepRange(ex, isInCut);
       const demoKg = DP._demonstratedWorkingW_e1rm(ex, rMin) || DP._demonstratedWorkingW(ex, rMin);
       const sets = byEx[ex]
         .slice()
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0))
-        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
+        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, repMax, rk: l.rk, demoKg }));
       const perEx = temperamentBiasFromLogs(sets);
       if (perEx) saveTemperament(ex, perEx);
       for (const s of sets) globalObs.push(s);

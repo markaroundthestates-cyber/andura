@@ -37,7 +37,7 @@ import { failedSetTarget, holdFailedPin, holdWorkedLoad } from './dp/failedLoad.
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
-import { behaviorRirOffset } from './dp/behaviorDistill.js';
+import { behaviorRirOffset, oneCorrection } from './dp/behaviorDistill.js';
 import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
@@ -631,7 +631,7 @@ export const DP = {
     // even without `ex`). Both flags OFF → `base` unchanged → byte-identical.
     let corr = 0;
     if (ex && isEnabled('dp_temperament_v1')) corr += temperamentBias(ex);
-    if (isEnabled('dp_behavior_distill_v1')) corr += behaviorRirOffset();
+    if (isEnabled('dp_behavior_distill_v1')) corr = oneCorrection(corr, behaviorRirOffset());
     if (corr !== 0) return Math.max(0, base + corr);
     return base;
   },
@@ -833,12 +833,12 @@ export const DP = {
     const globalObs = [];
     const learned = /** @type {Array<[string, {bias:number, n:number}]>} */ ([]); // one write after the loop (saveTemperaments)
     for (const ex of Object.keys(byEx)) {
-      const rMin = this.getPhaseAwareRepRange(ex, isInCut)[0] ?? 8;
+      const [rMin = 8, repMax] = this.getPhaseAwareRepRange(ex, isInCut);
       const demoKg = this._demonstratedWorkingW_e1rm(ex, rMin) || this._demonstratedWorkingW(ex, rMin);
       const sets = byEx[ex]
         .slice()
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)) // oldest-first
-        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, demoKg }));
+        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, repMax, rk: l.rk, demoKg }));
       const perEx = temperamentBiasFromLogs(sets);
       if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);

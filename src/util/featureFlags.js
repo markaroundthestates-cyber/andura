@@ -391,6 +391,14 @@ export const FLAGS = Object.freeze({
   // extensible (a sibling field in distillBehavior). Daniel-flag.
   dp_behavior_distill_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
 
+  // dp_rating_evidence_v1 (audit R5-141/142/145/146/147/150) — a set done exactly as asked
+  //   and rated easy was learned as "his easy is really hard", by both learners above, and
+  //   both corrections were added up. Now only a set that departs from what was asked counts,
+  //   and only in the direction it can prove; one correction applies, the stronger; what was
+  //   learned the old way is ignored (no version mark), also when an account brings it back.
+  //   dp/behaviorDistill.js + dp/temperament.js. Pinned OFF in fp + sims.
+  dp_rating_evidence_v1: { rollout: 1, default: true },
+
   // #1/H active probing when uncertain (RISK MED-HIGH — deliberately prescribes a
   // single set ABOVE the smoothed mu to gather a high-information observation, so it
   // is bounded by the ceiling + ego-cap and gated to ONE set when FRESH only). When
