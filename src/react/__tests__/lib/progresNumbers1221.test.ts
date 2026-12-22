@@ -12,7 +12,7 @@ vi.mock('../../lib/engineWrappers.nutrition', async (importOriginal) => ({
 
 import { resolveEnergyMagnitude } from '../../lib/engineWrappers.nutrition';
 import { readStrengthForecasts } from '../../lib/goalForecast';
-import { getCutStrengthDecline } from '../../lib/engineWrappers';
+import { getCutStrengthDecline, getPatternsBanner } from '../../lib/engineWrappers';
 import { DB } from '../../../db.js';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
@@ -72,6 +72,47 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('Home line "strength has not gone up" (audit R5-171..175)', () => {
+  /** One set of 10 a week for each load, the last one `ago` days before NOW. */
+  const weekly = (ex: string, loads: number[], ago = 2, gap = 7): Row[] =>
+    loads.map((w, i) => ({ ex, w, reps: 10, ts: NOW - (ago + gap * (loads.length - 1 - i)) * DAY }));
+  const line = (rows: Row[], on = true): string | undefined => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    seed(rows);
+    DB.set('_devFlags', { patterns_stagnation_recent_v1: on });
+    return getPatternsBanner()[0]?.text;
+  };
+  const press = weekly('Leg Press', [180, 185, 190, 195], 4); // `seed` keeps one lift per day
+
+  it('an accessory dropped six months ago, flat for its last weeks, says nothing today', () => {
+    const rows = [...weekly('Cable Lateral Raise', [14, 14, 14, 14], 180), ...press];
+    expect(line(rows, false)).toBeTruthy();
+    expect(line(rows)).toBeUndefined();
+  });
+
+  it('three appearances a month apart are not weeks in a row', () => {
+    const rows = [...weekly('Cable Row', [50, 50, 50], 2, 30), ...press];
+    expect(line(rows, false)).toBeTruthy();
+    expect(line(rows)).toBeUndefined();
+  });
+
+  it('two lighter weeks after a break (-15% each) are no plateau', () => {
+    const rows = weekly('Cable Row', [68, 58, 49]);
+    expect(line(rows, false)).toBeTruthy();
+    expect(line(rows)).toBeUndefined();
+  });
+
+  it('+0.9% a week adds up: 111 to 117 kg in six weeks is progress', () => {
+    const rows = weekly('Leg Press', [111, 112, 113, 114, 115, 116, 117]);
+    expect(line(rows, false)).toBeTruthy();
+    expect(line(rows)).toBeUndefined();
+  });
+
+  it('a lift he trains now, flat for three weeks, is still named', () => {
+    expect(line([...weekly('Cable Row', [50, 50, 50, 50]), ...press])).toMatch(/3/);
+  });
 });
 
 describe('strength forecast — the active phase decides the cut', () => {

@@ -498,6 +498,12 @@ export const FLAGS = Object.freeze({
   // named with the number; the held copy only when it held. Banner-only (no engine
   // path) → no sim pin needed.
   patterns_cut_honest_decline_v1: { rollout: 1, default: true },
+  // patterns_stagnation_recent_v1 (audit R5-171/172/174/175) — the Home line "strength has
+  //   not gone up for N weeks" read the whole history (an accessory dropped in June), and
+  //   counted +0.9% a week and a 15% drop as standing still. It reads the window of
+  //   getCutStrengthDecline, without probes, and only a lift that really stayed in place.
+  //   Banner-only (no engine path) → no sim pin needed.
+  patterns_stagnation_recent_v1: { rollout: 1, default: true },
   // dp_energy_perf_aware_v1 (2026-08-28) — the energy modulation read ONLY the kcal
   // deficit, so a deep cut pinned every knob at MAXIMUM (−30% volume, +2 RIR,
   // deloadBias 1.0 → deload pulled forward every mesocycle) regardless of how the

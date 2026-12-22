@@ -261,7 +261,7 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
   it('text wording NO_DIACRITICS_RULE compliance', () => {
     vi.mocked(detectGlobalStagnation).mockReturnValue({
       maxStagnationWeeks: 5,
-      byExercise: {},
+      byExercise: { 'Bench Press': 5 },
     });
     useWorkoutStore.setState({ sessionsHistory: oldSessions(3) });
     const banners = getPatternsBanner();
@@ -276,14 +276,14 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
         {
           title: 'Push',
           meta: '4 seturi · 50 min · 12000 kg',
-          ts: 1234567890,
+          ts: RECENT,
           exercises: [
             {
               exerciseId: 'bench-press',
               exerciseName: 'Bench Press',
               sets: [
-                { kg: 100, reps: 5, rating: 'potrivit', timestamp: 1234567000 },
-                { kg: 100, reps: 5, rating: 'potrivit', timestamp: 1234567100 },
+                { kg: 100, reps: 5, rating: 'potrivit', timestamp: RECENT },
+                { kg: 100, reps: 5, rating: 'potrivit', timestamp: RECENT + 100 },
               ],
               totalVolume: 1000,
               peakOneRM: 116.7,
@@ -298,7 +298,7 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
     expect(passedLogs).toHaveLength(2);
     expect(passedLogs?.[0]).toEqual({
       ex: 'Bench Press',
-      ts: 1234567000,
+      ts: RECENT,
       w: 100,
       reps: 5,
     });
@@ -315,7 +315,7 @@ describe('engineWrappers — getPatternsBanner Option B composer', () => {
     // Boundary: maxStagnationWeeks === THRESHOLD → banner fires
     vi.mocked(detectGlobalStagnation).mockReturnValue({
       maxStagnationWeeks: STAGNATION_WEEKS_THRESHOLD,
-      byExercise: {},
+      byExercise: { 'Bench Press': STAGNATION_WEEKS_THRESHOLD },
     });
     expect(getPatternsBanner().find((b) => b.id === 'STAGNATION')).toBeDefined();
 
