@@ -1085,6 +1085,45 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_note_matches_reps_v1 (2026-12-22, probe edge1222) — the note kept the rep target it was
+  //   written with: "ramanem la 2 kg dar tintim 12 reps" over a target of 4. Text only.
+  //   dp/ladderReconcile.noteRepsStale. Pinned OFF in fp + sims.
+  dp_note_matches_reps_v1: { rollout: 1, default: true },
+  // dp_swap_heavy_rest_v1 (2026-12-22, probe edge1222) — a squat, leg press or RDL that came in by
+  //   swap (or in a friend's live session) rested 90 s, the same lift in the plan 150 s: the
+  //   swap path never reached the heavy-lift floor of dp_rest_heavy_compound_v1. compose
+  //   buildSwappedExercise. Pinned OFF in fp + sims.
+  dp_swap_heavy_rest_v1: { rollout: 1, default: true },
+  // dp_drift_held_on_cut_v1 (2026-12-22, probe edge1222) — on a cut the drift reads ratings only,
+  //   so dp_drift_strength_held_v1 never ran there: 60x8 -> 60x9 -> 60x10, harder each time
+  //   because he adds reps, sent a lifter into a full-body deload in week 3 of the cut. Strength
+  //   that held clears the drift on a cut too; strength lost still does not vote (D168).
+  //   dp/subRecoveryDrift.js + builder. Pinned OFF in fp + sims.
+  dp_drift_held_on_cut_v1: { rollout: 1, default: true },
+  // dp_failed_load_hold_v1 (2026-12-22, probe edge1222) — on a machine with far-apart pins the
+  //   easy sets at 9 kg kept sending a light lifter back to 16 kg, which she could lift once:
+  //   "16 kg x 2" opened the exercise 60 times in 26 weeks. A pin failed in the last 45 days
+  //   returns when the recent sets say it is there; meanwhile the lighter pin gets more reps.
+  //   dp/failedLoad.js. Pinned OFF in fp + sims.
+  dp_failed_load_hold_v1: { rollout: 1, default: true },
+  // dp_failed_set_lighten_v1 (2026-12-22, probe edge1222) — 72 kg x 3 of 8, greu: the next set
+  //   was 72 x 6 ("too heavy, drop to 6 reps") and failed again, while a set that only felt
+  //   hard was lightened. A failed set now drops to the load it says he can do. On the lightest
+  //   pin (nothing to drop to) the next set asks for the reps he did, not the full target again.
+  //   dp/failedLoad.failedSetTarget. Pinned OFF in fp + sims.
+  dp_failed_set_lighten_v1: { rollout: 1, default: true },
+  // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
+  //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
+  //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30
+  //   got 23 and 18.5, and back home the hotel's loads gave 7 on a 5 / 9.5 / 14 stack. Only
+  //   the loads set at the active gym judge it. config/weights.js. Pinned OFF in fp + sims.
+  dp_gym_own_loads_v1: { rollout: 1, default: true },
+  // dp_pain_cleared_lifts_v1 (2026-12-22, probe edge1222) — "Nu ma mai doare - readu acest
+  //   exercitiu" removed the pin but not the report behind it: two weeks after a lumbar
+  //   report was cleared the plan still had no RDL, squat or hip thrust, and the swap list
+  //   hid them, for 42 days. A report cleared since is dropped by every pain reader
+  //   (injuredDayCap.js openPainEntries). Pinned OFF in fp + sims.
+  dp_pain_cleared_lifts_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

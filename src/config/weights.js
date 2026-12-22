@@ -508,7 +508,10 @@ function _inferredGymStack(ex) {
     const eq = getExerciseMetadata(ex)?.equipment_type;
     if ((eq !== 'machine' && eq !== 'cable') || /smith|plate-loaded/i.test(ex)) return null;
   }
-  const used = usedLoads(ex);
+  // dp_gym_own_loads_v1 — a second gym's loads do not name the station here.
+  const ownOnly = isEnabled('dp_gym_own_loads_v1');
+  const gid = ownOnly ? scopedGymId() : null;
+  const used = gid ? recentLoads(ex, gid).used : usedLoads(ex);
   // dp_station_two_loads_v1 (2026-11-14): two loads that sit on exactly ONE stack name
   // the station too — his Reverse Pec Deck kept only 41 / 50 in the window and the next
   // step after 50 read 55 (his Matrix pin is 54).
@@ -516,6 +519,7 @@ function _inferredGymStack(ex) {
   const hits = [];
   for (const type of Object.keys(g.stacks)) {
     if (type === 'leg_extension' || type === 'leg_curl') continue; // one lift's machine, never a shared tower
+    if (ownOnly && type === 'dumbbell') continue; // a cable or a pin machine is not the dumbbell rack
     const steps = activeGymStepsForType(type);
     if (steps && used.every((w) => steps.some((r) => Math.abs(r - w) <= 0.25))) hits.push(steps);
   }
@@ -638,10 +642,12 @@ function _stationLadder(ex) {
   const gid = stack && isEnabled('dp_gym_scoped_rungs_v1') ? scopedGymId() : null;
   // dp_gym_deleted_rows_v1 (Codex fix-review 12-16 ww #7) — one gym left: not a deleted gym's loads.
   const sole = stack && !gid ? soleGymId() : null;
+  // dp_gym_own_loads_v1 — and whether the stack is his station is judged on them too.
+  const here = (/** @type {{own: number[], used: number[]}} */ r) => (isEnabled('dp_gym_own_loads_v1') ? r : { used: r.used });
   const l = buildStationLadder({
     ...recentLoads(ex),
-    ...(gid ? { used: recentLoads(ex, gid).used } : {}),
-    ...(sole ? { used: recentLoads(ex, sole, true).used } : {}),
+    ...(gid ? here(recentLoads(ex, gid)) : {}),
+    ...(sole ? here(recentLoads(ex, sole, true)) : {}),
     stack,
     stackIsGuess: !(_legStationSteps(ex) || (exMap[ex] && activeGymStepsForType(exMap[ex]))),
     // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.

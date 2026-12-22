@@ -7,6 +7,7 @@
 
 import { MS_PER_DAY } from '../../constants.js';
 import { PAIN_REGION_GROUP_MAP } from '../../engine/muscleRecoveryConstants.js';
+import { openPainEntries } from '../../engine/injuredDayCap.js';
 
 // ── Injury safety signal wire (SAFETY-adjacent — oracle-concern #2) ────────
 // A known injury did NOTHING in the live path: buildUserStateForPipeline passed
@@ -63,7 +64,7 @@ export function deriveInjurySignal(
   painCdl: ReadonlyArray<PainCdlEntryRead> | null | undefined,
   now: number = Date.now(),
 ): InjurySignal {
-  const entries = Array.isArray(painCdl) ? painCdl : [];
+  const entries = openPainEntries(Array.isArray(painCdl) ? painCdl : []);
   const groups = new Set<string>();
   let active = false;
   const regionMap = PAIN_REGION_GROUP_MAP as Record<string, string[] | undefined>;

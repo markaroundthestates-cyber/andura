@@ -18,6 +18,7 @@
 import { DB } from '../../db.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
+import { openPainEntries } from '../injuredDayCap.js';
 
 export const EXERCISE_PAIN_KEY = 'dp-exercise-pain';
 const PAIN_CDL_KEY = 'pain-cdl';
@@ -125,7 +126,7 @@ export function exercisePenalty(engineName, primaryMuscle, painCdl, regionGroupM
  */
 export function exercisePenaltyMap(nowMs) {
   const now = Number(nowMs) || Date.now();
-  const painCdl = /** @type {any} */ (DB.get(PAIN_CDL_KEY)) || [];
+  const painCdl = openPainEntries(/** @type {any} */ (DB.get(PAIN_CDL_KEY)) || []);
   const map = /** @type {Record<string, number>} */ ({});
   // Exercises with a durable skip counter — the per-exercise discriminating signal.
   for (const engineName of Object.keys(_getAll())) {

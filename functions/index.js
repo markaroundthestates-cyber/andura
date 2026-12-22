@@ -24,7 +24,7 @@ const {
   SESSION_MISSED,
 } = require('./scheduler');
 
-const { selectExpiredUids, purgeUpdates } = require('./deletionGrace');
+const { runDeletionPurge } = require('./accountPurge');
 
 admin.initializeApp();
 
@@ -148,43 +148,18 @@ exports.scheduledPushNotifications = onSchedule(
 
 // ── §56.5.2 account-deletion 30-day grace purge ──────────────────────────────
 // Daily backstop for the client soft-delete. Scans users/*/account/
-// deletionRequestedAt and HARD-deletes any user whose marker is >= 30 days old:
-//   1. DELETE the RTDB node users/{uid} (the retained backup), together with the
-//      user's public feed + claim, partner inbox and live session (purgeUpdates).
-//   2. admin.auth().deleteUser(uid) (the Firebase Auth account).
-// Idempotent, logged, defensive: selectExpiredUids skips any user without an
-// aged, well-formed marker, so a user is NEVER purged without one. Per-uid
-// errors are isolated (Promise.allSettled) so one failure never blocks the rest;
-// a still-present marker is simply retried on the next daily run.
+// deletionRequestedAt and HARD-deletes any user whose marker is >= 30 days old
+// (steps in ./accountPurge.js, what is deleted in ./deletionGrace.js):
+//   1. what the user left outside users/{uid}, friends' nodes included;
+//   2. the Firebase Auth account;
+//   3. users/{uid} (the retained backup, with the marker) - last, so a failure in
+//      1 or 2 leaves the marker and the next daily run finishes the job.
+// A user is NEVER purged without an aged, well-formed marker, read again right
+// before the purge.
 
 // FCM-style: cron at 03:15 Europe/Bucharest daily (off-peak; the schedule
 // string accepts App Engine cron syntax). Single Cloud Scheduler job.
 const DELETION_PURGE_SCHEDULE = 'every day 03:15';
-
-/**
- * Hard-delete one user (RTDB node + Auth account). Auth deletion tolerates an
- * already-removed account (user-not-found) so a partially-completed prior run
- * re-converges cleanly. Returns true on full success.
- * @param {string} uid
- * @returns {Promise<boolean>}
- */
-async function purgeUser(uid) {
-  // The feed token lives inside users/{uid}: read it before that node goes.
-  const feedToken = (await admin.database().ref(`users/${uid}/feedToken`).once('value')).val();
-  await admin.database().ref().update(purgeUpdates(uid, feedToken));
-  try {
-    await admin.auth().deleteUser(uid);
-  } catch (err) {
-    // Idempotent: a prior run (or a manual delete) may have already removed the
-    // Auth record. Anything else re-throws so the marker survives for a retry.
-    if (err && err.code === 'auth/user-not-found') {
-      logger.info('deletion-grace: auth user already gone', { uid });
-    } else {
-      throw err;
-    }
-  }
-  return true;
-}
 
 exports.scheduledAccountDeletionPurge = onSchedule(
   {
@@ -193,33 +168,5 @@ exports.scheduledAccountDeletionPurge = onSchedule(
     region: 'europe-west1',
     retryCount: 0,
   },
-  async () => {
-    const now = Date.now();
-    const snap = await admin.database().ref('users').once('value');
-    const users = snap.val();
-    const expired = selectExpiredUids(users, now);
-    if (!expired.length) {
-      logger.info('deletion-grace: nothing due', {
-        scanned: users ? Object.keys(users).length : 0,
-      });
-      return;
-    }
-
-    const results = await Promise.allSettled(expired.map((uid) => purgeUser(uid)));
-    let purged = 0;
-    let failed = 0;
-    results.forEach((r, i) => {
-      if (r.status === 'fulfilled') {
-        purged++;
-        logger.info('deletion-grace: purged', { uid: expired[i] });
-      } else {
-        failed++;
-        logger.error('deletion-grace: purge failed (will retry next run)', {
-          uid: expired[i],
-          error: r.reason && r.reason.message ? r.reason.message : String(r.reason),
-        });
-      }
-    });
-    logger.info('deletion-grace tick done', { due: expired.length, purged, failed });
-  }
+  () => runDeletionPurge({ db: admin.database(), auth: admin.auth(), logger, now: Date.now() })
 );

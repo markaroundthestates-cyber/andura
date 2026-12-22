@@ -604,7 +604,9 @@ export function buildSwappedExercise(
     null,
     coldStartProfile,
   );
-  return { ...planned, swapReason };
+  // dp_swap_heavy_rest_v1 — a squat or leg press swapped in keeps the heavy-lift rest.
+  const restSec = isEnabled('dp_swap_heavy_rest_v1') ? displayRestSec(engineName, [planned.restSec, planned.restSec]) : planned.restSec;
+  return { ...planned, restSec, swapReason };
 }
 
 // Secunde estimate per set de lucru (timp sub tensiune + re-rack/cretat/micro-

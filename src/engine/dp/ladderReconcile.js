@@ -143,3 +143,14 @@ export function noteKgStale(note, kg) {
   const named = typeof note === 'string' ? [...note.matchAll(/(\d+(?:\.\d+)?) kg/g)].pop() : undefined;
   return Boolean(named) && Number(kg) > 0 && Number(named?.[1]) !== Number(kg);
 }
+
+/**
+ * dp_note_matches_reps_v1 — the same for the rep target: "tintim 12 reps" over a target of 4
+ * (the reps follow what he did, after the note is written).
+ * @param {unknown} note @param {number} reps
+ * @returns {boolean}
+ */
+export function noteRepsStale(note, reps) {
+  const named = typeof note === 'string' ? /tintim (\d+)/.exec(note) : null;
+  return named !== null && reps > 0 && Number(named[1]) !== Number(reps);
+}
