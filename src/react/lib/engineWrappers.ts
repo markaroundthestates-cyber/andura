@@ -206,7 +206,12 @@ export function getReadiness(opts: { isInCut?: boolean } = {}): ReadinessOutput 
     // antrenament. Un user fresh care a dat doar energy-check (readiness=3 →
     // score 85) NU vede 'Zi de PR' — n-are nimic de batut. Mirror fatigue.js
     // 'DATE INSUFICIENTE' gate. sessionsHistory.length === 0 → hasHistory=false.
-    const hasHistory = useWorkoutStore.getState().sessionsHistory.length > 0;
+    // One or two workouts are not a base either (same floor as calibration.js
+    // COLD_START), and today's own workout is not history to beat today.
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const hasHistory =
+      useWorkoutStore.getState().sessionsHistory.filter((s) => s.ts < midnight).length >=
+      CALIBRATION_LEVELS.INITIAL.minSessions;
     // On a cut the card never says 'PR day'; the plan already resolves the phase itself.
     const isInCut = opts.isInCut ?? resolveActivePhase() === 'CUT';
     const verdict = getReadinessVerdict(score, { isInCut, hasHistory });

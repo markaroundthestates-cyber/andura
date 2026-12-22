@@ -73,6 +73,22 @@ describe('engineWrappers — getReadiness', () => {
     expect(getReadinessVerdict).toHaveBeenCalledWith(75, { isInCut: true, hasHistory: false });
   });
 
+  it('no PR claim until three workouts on earlier days', () => {
+    vi.mocked(getComputedReadinessScore).mockReturnValue(95);
+    const DAY = 86_400_000;
+    const passed = (daysAgo: number[]): boolean | undefined => {
+      useWorkoutStore.setState({
+        sessionsHistory: daysAgo.map((d) => ({ title: 'T', meta: '', ts: Date.now() - d * DAY })),
+      });
+      getReadiness({ isInCut: false });
+      return vi.mocked(getReadinessVerdict).mock.lastCall?.[1]?.hasHistory;
+    };
+    expect(passed([0])).toBe(false);
+    expect(passed([4, 2, 0])).toBe(false);
+    expect(passed([6, 4, 2])).toBe(true);
+    useWorkoutStore.setState({ sessionsHistory: [] });
+  });
+
   it.each([['CUT', true], ['MAINTENANCE', false]])('faza activa %s ajunge la verdict fara opts', (phase, isInCut) => {
     localStorage.setItem('phase-override', JSON.stringify(phase));
     vi.mocked(getComputedReadinessScore).mockReturnValue(85);
