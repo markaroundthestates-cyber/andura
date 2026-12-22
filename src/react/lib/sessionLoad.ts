@@ -5,6 +5,7 @@
 
 import { DP } from '../../engine/dp.js';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
+import { topSlot } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { resolveIntensityFactors } from './scheduleAdapterAggregate';
@@ -75,12 +76,20 @@ export function warmupUnderLoad<T extends { kg: number; reps: number; pct: numbe
 
 /**
  * Set k of sets on the shape (resampled onto the set count). One rule for the live
- * target, the rest preview of the next lift and the day sheet.
+ * target, the rest preview of the next lift and the day sheet. Fewer sets than the shape
+ * may skip its top (60/80/65 on two): one of them still does it (dp_shape_keeps_top_v1).
  */
-export function shapeSlot<T>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
+export function shapeSlot<T extends { kg: number }>(shape: ReadonlyArray<T>, sets: number, k: number): T | undefined {
   const n = Math.max(1, sets);
   const last = shape.length - 1;
-  return shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((k * last) / (n - 1))))];
+  const at = (i: number): T | undefined => shape[n <= 1 ? last : Math.min(last, Math.max(0, Math.round((i * last) / (n - 1))))];
+  if (n <= last && isEnabled('dp_shape_keeps_top_v1')) {
+    const top = Math.max(...shape.map((s) => s.kg));
+    const skipped = !Array.from({ length: n }, (_, i) => at(i)).some((s) => s?.kg === top);
+    const topIdx = shape.findIndex((s) => s.kg === top);
+    if (skipped && k === topSlot(topIdx / last, n)) return shape[topIdx];
+  }
+  return at(k);
 }
 
 /**

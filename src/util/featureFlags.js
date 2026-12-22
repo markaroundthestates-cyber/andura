@@ -889,6 +889,11 @@ export const FLAGS = Object.freeze({
   //   every set after the opener: Lat 52 → 59 → 66, CS Row 70 → 80 → 70. Straight-set
   //   lifts unchanged. Pinned OFF in fp + sims.
   dp_set_shape_v1: { rollout: 1, default: true },
+  // dp_shape_keeps_top_v1 (audit R5-041/044) — his 60/80/65 on two sets came out 60/65: the
+  //   resample skipped the top, and three sessions with the top in three places had none at all.
+  //   One set is always today's target, where he usually does it, never over a lighter opener.
+  //   dp/opener.js + react/lib/sessionLoad.ts. Pinned OFF in fp + sims.
+  dp_shape_keeps_top_v1: { rollout: 1, default: true },
   // dp_week_tail_spacing_v1 (2026-11-21, founder: "daca maine am pull, luni Andura pune push,
   //   marti pune pull iar") — the week's day order reads last week's REAL final days
   //   (carryoverBalance.detectWeekTail) instead of assuming the week wraps onto itself; a

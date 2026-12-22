@@ -478,7 +478,7 @@ function toPlannedExercise(
   const snapTo = (kg: number): number => roundToEquipmentWeight(kg, engineEx.name);
   const shapeLogs = shapeEligible ? DP.getLogs(engineEx.name, 40) : [];
   const setShape = shapeEligible && isEnabled('dp_set_shape_v1')
-    ? setShapeFrom(shapeLogs, targetKg, finalTargetReps, engineEx.sets, snapTo)
+    ? setShapeFrom(shapeLogs, targetKg, finalTargetReps, engineEx.sets, snapTo, { keepTop: isEnabled('dp_shape_keeps_top_v1') })
     : null;
   const opener = !setShape && shapeEligible && isEnabled('dp_opener_set_v1')
     ? openerFrom(shapeLogs, targetKg, snapTo)

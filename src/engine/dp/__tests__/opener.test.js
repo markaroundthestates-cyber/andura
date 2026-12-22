@@ -67,6 +67,33 @@ describe('setShapeFrom', () => {
     expect(setShapeFrom(row, 80, 8, 3, s)).toEqual([{ kg: 70, reps: 11 }, { kg: 80, reps: 8 }, { kg: 70, reps: 9 }]);
   });
 
+  // dp_shape_keeps_top_v1 (audit R5-041/044)
+  describe('one set is always the target', () => {
+    const R = [50, 55, 60, 65, 70, 75, 80, 85, 90];
+    const s = (kg) => R.reduce((b, r) => (Math.abs(r - kg) < Math.abs(b - kg) ? r : b), R[0]);
+    const kgs = (hist, n, keepTop) => setShapeFrom(rows(hist), 80, 8, n, s, { keepTop }).map((x) => x.kg);
+
+    it('60/80/65 on two sets: 60 then 80 (was 60 then 65)', () => {
+      const hist = [[[60, 12], [80, 8], [65, 10]], [[60, 12], [80, 8], [65, 10]]];
+      expect(kgs(hist, 2, false)).toEqual([60, 65]);
+      expect(kgs(hist, 2, true)).toEqual([60, 80]);
+      expect(kgs(hist, 3, true)).toEqual([60, 80, 65]);
+    });
+
+    it('50/80/70/70 on two or three sets keeps the opener and the top', () => {
+      const hist = [[[50, 12], [80, 8], [70, 9], [70, 8]], [[50, 12], [80, 8], [70, 9], [70, 8]]];
+      expect(kgs(hist, 3, false)).toEqual([50, 70, 70]);
+      expect(kgs(hist, 3, true)).toEqual([50, 80, 70]);
+      expect(kgs(hist, 2, true)).toEqual([50, 80]);
+    });
+
+    it('the top first, second and last in three sessions: still one set of it', () => {
+      const hist = [[[80, 8], [70, 9], [70, 8]], [[70, 9], [80, 8], [70, 8]], [[70, 9], [70, 8], [80, 8]]];
+      expect(kgs(hist, 3, false)).toEqual([70, 70, 70]);
+      expect(kgs(hist, 3, true)).toEqual([70, 80, 70]);
+    });
+  });
+
   it('straight sets → null (the founder\'s 52 x 4)', () => {
     const lat = rows([[[45, 8], [45, 9]], [[52, 8], [52, 9]], [[52, 8], [52, 8], [52, 8], [52, 7]]]);
     expect(setShapeFrom(lat, 52, 9, 4, snap)).toBeNull();

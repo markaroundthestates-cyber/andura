@@ -80,15 +80,27 @@ function upperMedian(xs) {
 }
 
 /**
+ * dp_shape_keeps_top_v1 — the slot of `n` that takes the top when the resample skipped it.
+ * `pos` = where it falls in the shape, 0 (first set) to 1 (last). A top that is not his
+ * first set never replaces the lighter opener.
+ * @param {number} pos
+ * @param {number} n
+ */
+export function topSlot(pos, n) {
+  return pos > 0 ? Math.min(n - 1, Math.max(1, Math.round(pos * (n - 1)))) : 0;
+}
+
+/**
  * Per-set {kg, reps} for today's target in his usual shape, or null for straight sets.
  * @param {ReadonlyArray<{w?: number, reps?: number|string, ts?: number, session?: number, date?: string}>} rows
  * @param {number} targetKg today's working target (the top)
  * @param {number} targetReps
  * @param {number} nSets planned sets
  * @param {(kg: number) => number} snap
+ * @param {{ keepTop?: boolean }} [opts] keepTop = dp_shape_keeps_top_v1
  * @returns {Array<{kg: number, reps: number}>|null}
  */
-export function setShapeFrom(rows, targetKg, targetReps, nSets, snap) {
+export function setShapeFrom(rows, targetKg, targetReps, nSets, snap, { keepTop = false } = {}) {
   if (!(targetKg > 0) || !(nSets >= 2) || !Array.isArray(rows) || typeof snap !== 'function') return null;
   /** @type {Map<string, Array<any>>} */
   const bySession = new Map();
@@ -120,6 +132,13 @@ export function setShapeFrom(rows, targetKg, targetReps, nSets, snap) {
     const kg = ratio >= SHAPE_FLAT_RATIO ? targetKg : snap(targetKg * ratio);
     const slotReps = Math.round(upperMedian(reps.filter((x) => Number.isFinite(x) && x > 0)) || 0);
     slots.push(kg > 0 && kg < targetKg ? { kg, reps: slotReps > 0 ? slotReps : targetReps } : { kg: targetKg, reps: targetReps });
+  }
+  if (keepTop && slots.every((s) => s.kg < targetKg)) {
+    const at = upperMedian(sessions.map((s) => {
+      const kgs = s.map((r) => Number(r.w));
+      return kgs.indexOf(Math.max(...kgs)) / (s.length - 1);
+    }));
+    slots[topSlot(at, nSets)] = { kg: targetKg, reps: targetReps };
   }
   return slots.some((s) => s.kg < targetKg) ? slots : null;
 }
