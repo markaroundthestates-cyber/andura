@@ -65,7 +65,7 @@ export function useLiveTraining(
 
   // The last beat, until it is delivered: one request at a time (an older one must not
   // land after a newer one), and the poll below sends it again after a lost signal.
-  const unsent = useRef<{ live: { host: string }; beat: Parameters<typeof writeBeat>[1] } | null>(null);
+  const unsent = useRef<{ live: { host: string; startedAt: number }; beat: Parameters<typeof writeBeat>[1] } | null>(null);
   const sending = useRef(false);
   const flush = useRef(async (): Promise<void> => {
     if (sending.current) return;

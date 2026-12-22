@@ -217,7 +217,84 @@ describe('signal', () => {
   });
 });
 
-describe('an older session does not leak into a newer one', () => {});
+describe('an older session does not leak into a newer one', () => {
+  it('a friend still in the previous session is not in the new one', async () => {
+    await befriend('ana', 'bob');
+    await befriend('ana', 'cip');
+    await host('ana', ['bob']);
+    await join('bob');
+    await vi.advanceTimersByTimeAsync(1000);
+    await host('ana', ['bob', 'cip']);
+    on('bob');
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 2)));
+    await poll();
+    expect(bob.result.current.others).toEqual([]);
+    bob.unmount();
+    on('ana');
+    const ana = renderHook(() => useLiveTraining(at('Leg Press', 0)));
+    await poll();
+    expect(ana.result.current.others).toEqual([]);
+    ana.unmount();
+    on('bob');
+    expect(await live.findLiveInvites()).toHaveLength(1); // the new one still asks
+  });
+
+  it('two devices, one host: finishing the old session leaves the new one open', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    const old = useWorkoutStore.getState().liveSession!;
+    await vi.advanceTimersByTimeAsync(1000);
+    await host('ana', ['bob']);
+    await live.endLive(old, BYE);
+    expect(db.get('liveSessions/ana/endedAt')).toBeUndefined();
+  });
+});
+
 describe('invites', () => {});
-describe('friends and accounts change mid-session', () => {});
+describe('the app is killed, or left open', () => {
+  it('killed mid-session: reopened, he is in the same live session, at the same place in the turns', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await join('bob');
+    await lift('Leg Press', 1);
+    const before = beat('ana', 'bob')!;
+    const saved = localStorage.getItem('wv2-workout-store')!;
+    useWorkoutStore.setState(IDLE);
+    localStorage.setItem('wv2-workout-store', saved);
+    await useWorkoutStore.persist.rehydrate();
+    await vi.advanceTimersByTimeAsync(5000);
+    await lift('Leg Press', 2);
+    expect(beat('ana', 'bob')).toMatchObject({ setIdx: 2, joinedAt: before.joinedAt });
+  });
+
+  it('left open for a day: his sets are kept for their own day, and nobody is asked to join', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    const start = useWorkoutStore.getState().sessionStart!;
+    useWorkoutStore.setState({ history: { 0: [{ kg: 90, reps: 8, rating: 'potrivit', timestamp: start }] } as never });
+    vi.setSystemTime(Date.now() + 25 * 3600e3);
+    await useWorkoutStore.persist.rehydrate();
+    expect(useWorkoutStore.getState()).toMatchObject({ liveSession: null, sessionStart: null, abandonedSession: { sessionStart: start } });
+    useWorkoutStore.setState({ history: {}, abandonedSession: null });
+    on('bob');
+    expect(await live.findLiveInvites()).toEqual([]);
+  });
+});
+
+describe('friends and accounts change mid-session', () => {
+  it('removed by the host, the friend stops seeing them', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await lift('Leg Press', 1);
+    await join('bob');
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 0)));
+    await poll();
+    expect(bob.result.current.others).toHaveLength(1);
+    db.put('liveSessions/ana/members/bob', null);
+    await poll();
+    expect(bob.result.current.others).toEqual([]);
+    bob.unmount();
+  });
+});
+
 describe('"Delete now"', () => {});

@@ -30,6 +30,8 @@ export interface Beat {
   joinedAt: number;
   ts: number;
   done?: boolean;
+  /** startedAt of the session it was sent for: the host's next one lives at the same path. */
+  session?: number;
   /** Machines I marked busy ("Ocupat") in the last BUSY_SYNC_MS (founder 2026-11-22). */
   busy?: OrderMark[];
   /** Exercises I pulled forward ("Fa-l acum") in the last BUSY_SYNC_MS (founder 2026-12-21).
@@ -99,7 +101,7 @@ export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids
   if (!(await untilSent(async () => (await rest(`liveSessions/${uid}`, 'PUT', body)).ok, still, PUBLISH_TRIES))) return false;
   // Dropped while the invite was on its way: close it, and keep it off the next workout.
   if (!still()) {
-    if (no === publishNo) await endLive({ host: uid });
+    if (no === publishNo) await endLive({ host: uid, startedAt });
     return false;
   }
   useWorkoutStore.getState().setLiveSession({ host: uid, startedAt });
@@ -145,26 +147,36 @@ export function markInviteAnswered(invite: LiveInvite): void {
 }
 
 /** False = it did not leave the phone, send it again (a refused one never will: settled). */
-export async function writeBeat(live: { host: string }, beat: Omit<Beat, 'name' | 'ts'>): Promise<boolean> {
+export async function writeBeat(live: { host: string; startedAt?: number }, beat: Omit<Beat, 'name' | 'ts'>): Promise<boolean> {
   const uid = myUid();
   if (!uid) return true;
-  const r = await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, name: myPartnerName(), ts: Date.now() });
+  const r = await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, ...(live.startedAt === undefined ? {} : { session: live.startedAt }), name: myPartnerName(), ts: Date.now() });
   return r.ok || r.denied === true;
 }
 
-export async function readLive(live: { host: string }): Promise<LiveState | null> {
+/** null = no signal, keep what is on screen. */
+export async function readLive(live: { host: string; startedAt?: number }): Promise<LiveState | null> {
   const r = await rest(`liveSessions/${live.host}`);
-  const d = (r.ok ? r.data : null) as { hostName?: string; endedAt?: number; beats?: Record<string, Beat> } | null;
-  if (!d) return null;
-  return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats: d.beats ?? {} };
+  if (!r.ok && !r.denied) return null;
+  const d = r.data as { hostName?: string; startedAt?: number; endedAt?: number; beats?: Record<string, Beat> } | null;
+  // I was removed from it, it was taken down, or the host started another: nobody here.
+  if (!d || (live.startedAt !== undefined && d.startedAt !== live.startedAt)) return { hostName: '', endedAt: Date.now(), beats: {} };
+  const beats = Object.fromEntries(Object.entries(d.beats ?? {}).filter(([, b]) => b.session === undefined || b.session === d.startedAt));
+  return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats };
 }
 
 /** Saved or discarded: the host closes the session; a friend marks himself done. */
-export async function endLive(live: { host: string }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
+export async function endLive(live: { host: string; startedAt?: number }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
   const uid = myUid();
   if (!uid) return;
   await untilSent(async () => {
-    if (live.host === uid) return (await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now())).ok;
+    if (live.host === uid) {
+      const now = await rest(`liveSessions/${uid}`);
+      if (!now.ok) return false;
+      // Another device of mine started a newer one: not this one's to close.
+      if (live.startedAt !== undefined && (now.data as { startedAt?: number } | null)?.startedAt !== live.startedAt) return true;
+      return (await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now())).ok;
+    }
     return !last || writeBeat(live, { ...last, done: true, restEndsAt: null });
   }, () => myUid() === uid, END_TRIES);
 }
