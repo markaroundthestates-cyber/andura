@@ -10,7 +10,7 @@
 
 import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
-import { isolationBeforeArms } from './schedule/bigMuscleIsoOrder.js';
+import { calvesCloseLegs, chestIsoAfterPress, isolationBeforeArms, rearDeltBeforeCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
 import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
@@ -5267,7 +5267,10 @@ export function buildSession(cluster, ctx) {
 
   const armsLast = (/** @type {typeof exercises} */ list) => {
     const back = ctx?.latIsoFirst === true ? isolationBeforeArms(list, 'spate', surfaceSet) : list;
-    return ctx?.chestIsoFirst === true ? isolationBeforeArms(back, 'piept', surfaceSet) : back;
+    const rear = ctx?.rearDeltFirst === true ? rearDeltBeforeCurls(back, surfaceSet) : back;
+    const chest = ctx?.chestIsoFirst === true ? isolationBeforeArms(rear, 'piept', surfaceSet) : rear;
+    const press = ctx?.chestIsoAfterPress === true ? chestIsoAfterPress(chest, surfaceSet) : chest;
+    return ctx?.calvesCloseLegs === true ? calvesCloseLegs(press, surfaceSet) : press;
   };
   exercises = armsLast(exercises);
 

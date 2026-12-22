@@ -1656,6 +1656,12 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     latIsoFirst: isEnabled('dp_lat_iso_before_curls_v1'),
     // dp_chest_iso_before_triceps_v1 — the chest fly before the triceps isolations.
     chestIsoFirst: isEnabled('dp_chest_iso_before_triceps_v1'),
+    // dp_chest_iso_after_press_v1 — the chest fly right after the chest presses.
+    chestIsoAfterPress: isEnabled('dp_chest_iso_after_press_v1'),
+    // dp_rear_delt_before_curls_v1 — the rear delts before the curls on a back day.
+    rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
+    // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
+    calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).

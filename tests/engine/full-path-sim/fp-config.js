@@ -153,6 +153,9 @@ export const FLIPPED_FLAGS = Object.freeze([
   // Founder 2026-12-22 — lat isolation before the curls (order only).
   'dp_lat_iso_before_curls_v1',
   'dp_chest_iso_before_triceps_v1',
+  'dp_chest_iso_after_press_v1',
+  'dp_rear_delt_before_curls_v1',
+  'dp_calves_close_legs_v1',
   'dp_no_limit_full_session_v1',
   'dp_pr_day_normal_sets_v1', 'dp_lift_scores_v1', 'dp_known_lifts_v1', 'dp_return_sets_v1', 'dp_lift_proposal_v1', 'dp_crowded_station_v1',
   'dp_deload_no_chain_v1',

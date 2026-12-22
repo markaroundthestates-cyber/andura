@@ -2263,6 +2263,16 @@ export const FLAGS = Object.freeze({
   // dp_chest_iso_before_triceps_v1 (founder 2026-12-22) — the same for the push day: the
   // chest fly comes before the first triceps isolation. Order only. OFF → pick order.
   dp_chest_iso_before_triceps_v1: { rollout: 1, default: true },
+  // dp_chest_iso_after_press_v1 (founder 2026-12-22) — the chest fly comes right after the
+  // last chest press, before the shoulder work; a shoulder focus keeps its place. Order only.
+  // OFF → the fly only stays ahead of the triceps. Pinned OFF in fp.
+  dp_chest_iso_after_press_v1: { rollout: 1, default: true },
+  // dp_rear_delt_before_curls_v1 (founder 2026-12-22) — on a back day the rear delts come before
+  // the curls, so a failing grip only costs the curls. Order only. OFF → pick order. Pinned OFF in fp.
+  dp_rear_delt_before_curls_v1: { rollout: 1, default: true },
+  // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
+  // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
+  dp_calves_close_legs_v1: { rollout: 1, default: true },
 
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /
