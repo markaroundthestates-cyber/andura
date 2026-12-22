@@ -17,6 +17,7 @@
 // the workout flow uses), so the user-facing name matches the rest of the app.
 
 import { DB, todTs } from '../../db.js';
+import { listOf } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
 import {
   diffCalendarDays,
@@ -25,6 +26,7 @@ import {
 } from '../stores/workoutStore.logic';
 import { toExerciseDisplay } from './exerciseDisplay';
 import type { PRRecordEntry } from './prRecordsWriteback';
+import type { LogEntry } from '../stores/workoutStore.types';
 
 export interface PRRecord {
   exerciseId: string;
@@ -77,13 +79,31 @@ function dedupByExerciseMaxE1RM(records: PRRecordEntry[]): PRRecordEntry[] {
   return [...byEx.values()];
 }
 
+/**
+ * The first session is all calibration sets, which never become records. So the second
+ * session's best was listed as a personal record even when the first one did the same or
+ * more (140 x 11 after 140 x 12). Such an entry is not a record: it is not shown.
+ */
+function matchedByCalibration(): (r: PRRecordEntry) => boolean {
+  const byEx = new Map<string, Array<{ kg: number; reps: number }>>();
+  for (const l of listOf(DB.get<LogEntry[]>('logs'))) {
+    if (!(l as { calibration?: boolean } | null)?.calibration || !(l.w > 0)) continue;
+    const row = { kg: l.w, reps: Number(l.reps) || 0 };
+    const rows = byEx.get(l.ex);
+    if (rows) rows.push(row); else byEx.set(l.ex, [row]);
+  }
+  return (r) => byEx.get(r.ex)?.some((c) => c.kg >= r.kg && c.reps >= r.reps) ?? false;
+}
+
 /** Read the curated `pr-records` store (SSOT), deduped by exercise (higher e1RM
  * wins) so a cross-device sync that duplicated a record never double-shows.
  * Soft-fail to [] on any DB error. */
 function readPrRecords(): PRRecordEntry[] {
   try {
     const raw = DB.get<PRRecordEntry[]>('pr-records');
-    return Array.isArray(raw) ? dedupByExerciseMaxE1RM(raw) : [];
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    const beaten = matchedByCalibration();
+    return dedupByExerciseMaxE1RM(raw).filter((r) => !beaten(r));
   } catch {
     return [];
   }

@@ -65,6 +65,21 @@ describe('getPRHistoryAll — reads pr-records SSOT', () => {
     expect(incline.reps).toBe(7);
   });
 
+  it('does not list a set the first (calibration) session already matched or beat', () => {
+    DB.set('logs', [
+      { ex: 'Leg Press', w: 150, reps: '8', ts: 100, calibration: true },
+      { ex: 'Leg Curl', w: 54, reps: '15', ts: 100, calibration: true },
+      { ex: 'Leg Press Calf Raise', w: 140, reps: '12', ts: 100, calibration: true },
+    ]);
+    seedPrRecords([
+      { ex: 'Leg Press', kg: 150, reps: 9, date: '2026-12-26', ts: 900, score: 1350 },
+      { ex: 'Leg Curl', kg: 54, reps: 15, date: '2026-12-26', ts: 900, score: 810 },
+      { ex: 'Leg Press Calf Raise', kg: 140, reps: 11, date: '2026-12-26', ts: 900, score: 1540 },
+    ]);
+    expect(getPRHistoryAll().map((p) => p.exerciseId)).toEqual(['Leg Press']);
+    expect(getStreakStats().prCount).toBe(1);
+  });
+
   it('resolves the English canonical key to a locale display name', () => {
     seedPrRecords([{ ex: 'Cable Row', kg: 45, reps: 8, date: '2026-06-01', ts: 2000, score: 360 }]);
     const prs = getPRHistoryAll();
