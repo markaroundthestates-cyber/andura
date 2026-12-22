@@ -19,6 +19,7 @@ import { ArrowLeft, History, Trash2 } from 'lucide-react';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { pluralRo } from '../../../lib/pluralRo';
 import { sessionDisplayTitle } from '../../../lib/sessionTitle';
+import { savedLiftName } from '../../../lib/exerciseDisplay';
 import { readSetEdit } from '../../../lib/setEdit';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -269,7 +270,7 @@ export function IstoricDetail(): JSX.Element {
               className="pulse-card p-4 mb-3"
             >
               <div className="flex items-center justify-between mb-2">
-                <h3 className="font-semibold text-ink text-sm">{ex.exerciseName}</h3>
+                <h3 className="font-semibold text-ink text-sm">{savedLiftName(ex.exerciseName, ex.engineName)}</h3>
                 {!isMetric && (
                   <span className="text-xs text-ink2 font-mono" data-testid="detail-ex-1rm">
                     {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}

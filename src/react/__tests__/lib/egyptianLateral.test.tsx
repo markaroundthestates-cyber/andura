@@ -30,7 +30,7 @@ beforeEach(() => { localStorage.clear(); _resetI18nCache(); setLocale('ro'); });
 describe('the entry', () => {
   it('is its own lift: id, names, pattern, side delt, reps, cap, ladder, picture', () => {
     expect(getExerciseMetadata(NAME)).toMatchObject({ id: 'egyptian-lateral-raise', status: 'MANUAL', equipment_type: 'cable' });
-    expect(libraryDisplay(NAME).name).toBe('Ridicari laterale egiptene la cablu');
+    expect(libraryDisplay(NAME).name).toBe('Egyptian Lateral Raise');
     expect(canonicalLoggedName(NAME)).toBe(NAME);
     expect(movementKey(NAME, getExerciseMetadata(NAME))).toBe('umeri::lateral-raise');
     expect(musclesForExercise(NAME)!.primary).toEqual(['delt_mid']);
@@ -82,7 +82,7 @@ describe('his to pick', () => {
   it('the library shows it under shoulders', () => {
     render(<MemoryRouter><ExerciseLibrary /></MemoryRouter>);
     fireEvent.click(screen.getByTestId('exercise-library-group-umeri'));
-    expect(screen.getByTestId(`exercise-library-item-${NAME}`)).toHaveTextContent('Ridicari laterale egiptene la cablu');
+    expect(screen.getByTestId(`exercise-library-item-${NAME}`)).toHaveTextContent('Egyptian Lateral Raise');
   });
 
   it('"Nu vreau" on a lateral offers it last, after the same rows as before; the pick lands in the slot', () => {

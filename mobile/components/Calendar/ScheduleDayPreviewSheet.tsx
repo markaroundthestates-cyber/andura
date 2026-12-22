@@ -33,7 +33,7 @@ import { Kicker } from '../pulse/Kicker';
 import { radius, withAlpha } from '../../lib/tokens';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { exercisesUnderLoad, plannedSet } from '../../../src/react/lib/sessionLoad';
-import { isPerHandLoad } from '../../../src/react/lib/exerciseDisplay';
+import { isPerHandLoad, savedLiftName } from '../../../src/react/lib/exerciseDisplay';
 import { t } from '../../../src/i18n/index.js';
 
 interface ScheduleDayPreviewSheetProps {
@@ -476,7 +476,7 @@ export function ScheduleDayPreviewSheet({
                     >
                       <View style={{ position: 'relative' }}>
                         <ExerciseMedia
-                          engineName={ex.exerciseName}
+                          engineName={ex.engineName ?? ex.exerciseName}
                           variant="thumbnail"
                           testId={`schedule-day-preview-logged-media-${i}`}
                         />
@@ -484,7 +484,7 @@ export function ScheduleDayPreviewSheet({
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
-                          {ex.exerciseName}
+                          {savedLiftName(ex.exerciseName, ex.engineName)}
                         </Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 2, marginTop: 2 }}>
                           {ex.sets.map((s, si) => (

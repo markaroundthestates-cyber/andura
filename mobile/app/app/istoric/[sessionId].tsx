@@ -28,6 +28,7 @@ import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
 import { readSetEdit } from '../../../../src/react/lib/setEdit';
+import { savedLiftName } from '../../../../src/react/lib/exerciseDisplay';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
@@ -268,7 +269,7 @@ export default function IstoricDetail() {
               style={{ padding: 16, marginBottom: 12 }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, flexShrink: 1 }}>{ex.exerciseName}</Text>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, flexShrink: 1 }}>{savedLiftName(ex.exerciseName, ex.engineName)}</Text>
                 {!isMetric && (
                   <Text testID="detail-ex-1rm" className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                     {t('istoric.detail.exerciseOneRm', { kg: formatKg(ex.peakOneRM) })}
@@ -533,6 +534,7 @@ export default function IstoricDetail() {
 
 type RecordSource = ReadonlyArray<{
   exerciseName: string;
+  engineName?: string | undefined;
   sets: ReadonlyArray<{ kg: number; reps: number; durationSec?: number | null; isPR?: boolean }>;
 }>;
 
@@ -541,7 +543,7 @@ function heaviestRecord(exercises: RecordSource | undefined): { name: string; va
   let best: { name: string; kg: number; reps: number; durationSec?: number | null } | null = null;
   for (const ex of exercises ?? []) {
     for (const s of ex.sets) {
-      if (s.isPR === true && (!best || s.kg > best.kg)) best = { name: ex.exerciseName, kg: s.kg, reps: s.reps, durationSec: s.durationSec };
+      if (s.isPR === true && (!best || s.kg > best.kg)) best = { name: savedLiftName(ex.exerciseName, ex.engineName), kg: s.kg, reps: s.reps, durationSec: s.durationSec };
     }
   }
   if (!best) return null;

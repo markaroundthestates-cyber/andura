@@ -1,36 +1,13 @@
 // ══ EXERCISE DISPLAY — English engine key → user-facing display name + subtitle ═
-// Display names follow the Maria/Gigel persona rule: movements whose conventional
-// RO gym name IS English stay English (Face Pull, Lat Pulldown, Pec Deck, Romanian
-// Deadlift); accessory moves with a natural RO term get good Romanian (Ridicari
-// laterale, Ramat la cablu, Presa de picioare). Literal translations that confuse
-// a normal user are banned (ex: "Trageri la fata" read as a facial → "Face Pull").
-// CRIT parity fix (workout-flow): active Workout + WorkoutPreview rendered raw
-// English engine keys ("Incline DB Press", "Pec Deck", "Lateral Raises", ...)
-// in a Romanian-first app. The engine uses English names as CANONICAL IDs
-// (PR records keyed by name, alternativeEngine maps, weight tables) — they are
-// identity, NOT display strings. Translating at the engine source would break
-// every keyed lookup, so the RO display name is applied at the React adapter
-// boundary (scheduleAdapterAggregate.toPlannedExercise) instead. `id` keeps the
-// English-derived slug so engine identity stays intact downstream.
-//
-// Coverage: the WHOLE engine exercise vocabulary, not just the strictly
-// display-reachable subset. Only EXERCISES_BY_TYPE (sessionBuilder.js) names
-// actually surface in a planned session today — buildSession FILTERS by
-// equipment + prioritizeWeakGroups only REORDERS (no named-alternative swap;
-// the old alternativeEngine is archived/dead, 99-archive/). The remaining names
-// (MUSCLE_GROUP_EXERCISES, config tables in muscleMap.js/dp.js/config/weights.js,
-// legacy constants.js PROG) are dormant config keys — covered defensively so the
-// raw-key fallback can never embarrass us if any path ever surfaces them.
-// There is NO nameRo field in the 657-exercise library; these are curated
-// translations of the bounded engine vocabulary, not 657 fabricated strings.
-//
-// RO display names + subtitles for the default Push demo verbatim from mockup
-// andura-clasic.html#L3970-3974 (Impins inclinat / Impins militar sezand /
-// Ridicari laterale / Extensii triceps cablu). Remaining names use standard RO
-// gym terminology; subtitles describe equipment/setup per src/engine/
-// sessionBuilder.js EQUIP_MAP. NO_DIACRITICS_RULE (D-LEGACY-064).
+// Exercise names are English in every language (founder 2026-12-22): what the machines and
+// the gym say. The rest of the app stays Romanian, the setup line under the name included.
+// The Romanian names live on for two things only: rows saved while the app showed them
+// (savedLiftName) and search (liftMatches).
+// The engine uses English names as CANONICAL IDs (PR records, alternatives, weight tables):
+// the display name is applied at the React boundary and never written back as a key.
+// NO_DIACRITICS_RULE (D-LEGACY-064).
 
-import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { getCurrentLocale } from '../../i18n/index.js';
 import { gymLabelFor } from '../../engine/dp/gymProfile.js';
 
@@ -39,8 +16,8 @@ export interface ExerciseDisplay {
   sub?: string;
 }
 
-// ── EN display map (Wave C2 i18n) ─────────────────────────────────────────
-// Under EN locale, the engine canonical key IS the EN name (Bench Press,
+// ── Display map (Wave C2 i18n) ─────────────────────────────────────────
+// The engine canonical key IS the EN name (Bench Press,
 // Lat Pulldown, Romanian Deadlift, etc.) — so for most exercises we just
 // echo the engine name. The few entries below carry an EN subtitle so the
 // row stays visually consistent with the RO display (which had `sub` for
@@ -88,77 +65,82 @@ const EXERCISE_DISPLAY_EN: Readonly<Record<string, ExerciseDisplay>> = {
   'Calf Raises': { name: 'Calf Raise', sub: 'Machine' },
 };
 
-// English engine key → user-facing display name + optional equipment/setup sub.
-const EXERCISE_DISPLAY: Readonly<Record<string, ExerciseDisplay>> = {
-  // ── Push ────────────────────────────────────────────────────────────────
-  'Incline DB Press': { name: 'Impins inclinat', sub: 'Cu gantere · banc 30°' },
-  'Flat DB Press': { name: 'Impins din piept', sub: 'Cu gantere · banc plat' },
-  'DB Shoulder Press': { name: 'Impins militar sezand', sub: 'Cu gantere' },
-  'Lateral Raises': { name: 'Ridicari laterale', sub: 'Cu gantere' },
-  'Lateral Raises (cable)': { name: 'Ridicari laterale', sub: 'La cablu' },
-  'Incline DB Press pump': { name: 'Impins inclinat', sub: 'Cu gantere · serii pump' },
-  'Flat Barbell Bench': { name: 'Impins din piept', sub: 'Cu bara' },
-  'Pec Deck': { name: 'Pec Deck', sub: 'Aparat fluturari' },
-  'Pec Deck / Cable Fly': { name: 'Fluturari', sub: 'Pec deck / cablu' },
-  'Cable Fly': { name: 'Fluturari la cablu', sub: 'Cablu' },
-  'Overhead Triceps': { name: 'Extensii triceps peste cap', sub: 'Cablu' },
-  'Pushdown': { name: 'Extensii triceps la cablu', sub: 'Cablu, prindere strans' },
+/** The setup line in Romanian; the name above it is the English one. */
+const SUB_RO: Readonly<Record<string, string>> = {
+  'Incline DB Press': 'Cu gantere · banca 30°',
+  'Flat DB Press': 'Cu gantere · banca plana',
+  'DB Shoulder Press': 'Cu gantere',
+  'Lateral Raises': 'Cu gantere',
+  'Lateral Raises (cable)': 'La cablu',
+  'Incline DB Press pump': 'Cu gantere · serii pump',
+  'Flat Barbell Bench': 'Cu bara',
+  'Pec Deck': 'Aparat pec deck',
+  'Pec Deck / Cable Fly': 'Pec deck / cablu',
+  'Cable Fly': 'Cablu',
+  'Overhead Triceps': 'Cablu',
+  'Pushdown': 'Cablu, priza ingusta',
+  'Lat Pulldown': 'Aparat cu cablu',
+  'Cable Row': 'Aparat cu cablu',
+  'Chest-Supported Row': 'Aparat',
+  'Face Pulls': 'Cablu',
+  'Bayesian Curl': 'Cablu · spate',
+  'Incline DB Curl': 'Banca inclinata',
+  'Cable Curl': 'Cablu',
+  'Preacher Curl': 'Banca Scott',
+  'EZ-bar Preacher Curl': 'Banca Scott',
+  'DB Preacher Curl': 'Banca Scott',
+  'Machine Preacher Curl': 'Aparat',
+  'Cable Preacher Curl': 'Cablu · banca Scott',
+  'Cheat Curl Barbell': 'Cu bara · momentum permis',
+  'Hammer Curl': 'Cu gantere · priza neutra',
+  'Rear Delt Fly': 'Aparat pec deck',
+  'Rear Delt Cable': 'Cablu',
+  'Leg Press': 'Aparat',
+  'Leg Extension': 'Aparat picioare',
+  'Leg Curl': 'Aparat picioare',
+  'Romanian Deadlift': 'Cu bara',
+  'Calf Raise': 'Aparat gambe',
+  'Calf Raises': 'Aparat gambe',
+};
 
-  // ── Pull ────────────────────────────────────────────────────────────────
-  'Lat Pulldown': { name: 'Lat Pulldown', sub: 'Aparat helcometru' },
-  'Cable Row': { name: 'Ramat la cablu', sub: 'Aparat helcometru' },
-  'Chest-Supported Row': { name: 'Ramat cu piept sprijinit', sub: 'Aparat' },
-  'Face Pulls': { name: 'Face Pull', sub: 'Cablu' },
-  // RO naming reglaj smoke 2026-05-28 — "Flexii biceps la X" cringe (Daniel
-  // "buseste rasul" on "la pupitru"). Match how lifters actually call them in
-  // sala: "Curl la cablu" / "Curl inclinat cu gantere". Single coherent
-  // vocabulary across the curl family.
-  'Bayesian Curl': { name: 'Curl la cablu', sub: 'Cablu · spate' },
-  'Incline DB Curl': { name: 'Curl inclinat cu gantere', sub: 'Banc inclinat' },
-  'Cable Curl': { name: 'Curl la cablu', sub: 'Cablu' },
-  // Daniel feedback smoke 2026-05-28 "Flexii biceps la pupitru ma si buseste rasul"
-  // → renamed to clean modern RO gym term. Curl la pupitru = how lifters actually
-  // say it in sala; "Flexii biceps" was the awkward dictionary calque. Variants
-  // ("Preacher Curl" family) follow the same vocabulary so a "Nu vreau" swap
-  // surfaces consistent naming (overrides library `nameRo` which still spells
-  // them "Flexii la pupitru ..." — not touched here, single SoT here).
-  'Preacher Curl': { name: 'Curl la pupitru', sub: 'Banc preacher' },
-  'EZ-bar Preacher Curl': { name: 'Curl la pupitru cu bara EZ', sub: 'Banc preacher' },
-  'DB Preacher Curl': { name: 'Curl la pupitru cu gantere', sub: 'Banc preacher' },
-  'Machine Preacher Curl': { name: 'Curl la pupitru la aparat', sub: 'Aparat preacher' },
-  'Cable Preacher Curl': { name: 'Curl la pupitru la cablu', sub: 'Cablu · banc preacher' },
-  // Cheat Curl Barbell library nameRo "Flexii cu avant cu bara" - awkward calque.
-  // Lifters say "Cheat curl cu bara" (English root + RO equipment). Same family
-  // override pattern as Preacher Curl.
-  'Cheat Curl Barbell': { name: 'Cheat curl cu bara', sub: 'Cu bara · momentum permis' },
-  'Hammer Curl': { name: 'Hammer Curl', sub: 'Cu gantere · priza neutra' },
-  'Rear Delt Fly': { name: 'Fluturari deltoid posterior', sub: 'Aparat fluturari' },
-  'Rear Delt Cable': { name: 'Fluturari deltoid posterior', sub: 'Cablu' },
-
-  // ── Legs ──────────────────────────────────────────────────────────────────
-  'Leg Press': { name: 'Presa de picioare', sub: 'Aparat presa' },
-  'Leg Extension': { name: 'Extensii cvadriceps', sub: 'Aparat picioare' },
-  'Leg Curl': { name: 'Flexii femurale', sub: 'Aparat picioare' },
-  'Romanian Deadlift': { name: 'Romanian Deadlift', sub: 'Cu bara' },
-  'Calf Raise': { name: 'Ridicari pe varfuri', sub: 'Aparat gambe' },
-  'Calf Raises': { name: 'Ridicari pe varfuri', sub: 'Aparat gambe' },
+/** Hand-tuned Romanian names the app showed until 2026-12-22, beside the library's `nameRo`. */
+const PAST_RO_NAMES: Readonly<Record<string, string>> = {
+  'Incline DB Press': 'Impins inclinat',
+  'Flat DB Press': 'Impins din piept',
+  'DB Shoulder Press': 'Impins militar sezand',
+  'Lateral Raises': 'Ridicari laterale',
+  'Lateral Raises (cable)': 'Ridicari laterale',
+  'Incline DB Press pump': 'Impins inclinat',
+  'Flat Barbell Bench': 'Impins din piept',
+  'Pec Deck / Cable Fly': 'Fluturari',
+  'Cable Fly': 'Fluturari la cablu',
+  'Overhead Triceps': 'Extensii triceps peste cap',
+  'Pushdown': 'Extensii triceps la cablu',
+  'Cable Row': 'Ramat la cablu',
+  'Chest-Supported Row': 'Ramat cu piept sprijinit',
+  'Bayesian Curl': 'Curl la cablu',
+  'Incline DB Curl': 'Curl inclinat cu gantere',
+  'Cable Curl': 'Curl la cablu',
+  'Preacher Curl': 'Curl la pupitru',
+  'EZ-bar Preacher Curl': 'Curl la pupitru cu bara EZ',
+  'DB Preacher Curl': 'Curl la pupitru cu gantere',
+  'Machine Preacher Curl': 'Curl la pupitru la aparat',
+  'Cable Preacher Curl': 'Curl la pupitru la cablu',
+  'Cheat Curl Barbell': 'Cheat curl cu bara',
+  'Rear Delt Fly': 'Fluturari deltoid posterior',
+  'Rear Delt Cable': 'Fluturari deltoid posterior',
+  'Leg Press': 'Presa de picioare',
+  'Leg Extension': 'Extensii cvadriceps',
+  'Leg Curl': 'Flexii femurale',
+  'Calf Raise': 'Ridicari pe varfuri',
+  'Calf Raises': 'Ridicari pe varfuri',
 };
 
 /**
- * Map an engine exercise name (English canonical key) to its locale-appropriate
- * display form. Precedence (WP-6 + Wave C2 i18n):
- *
- * EN locale (default post 2026-05-28 paradigm flip):
- *   1. EXERCISE_DISPLAY_EN — ~30 curated EN names with industry-standard
- *      fitness vocabulary (Fitbod/Strong/Hevy) + equipment subtitles.
- *   2. library `nameEn` field — echoes the canonical engine key.
- *   3. Engine name itself — already English (canonical), safe to render raw.
- *
- * RO locale (opt-in from Cont > Setari > Limba):
- *   1. EXERCISE_DISPLAY — the ~30 mockup-tuned curated RO names (verbatim from
- *      andura-clasic.html DESIGN MASTER; carries equipment/setup `sub`).
- *   2. library `nameRo` — the 657-exercise compositional RO names (WP-6).
- *   3. EN fallback — original string with NO subtitle when truly unknown.
+ * Map an engine exercise name (English canonical key) to its display form:
+ *   1. EXERCISE_DISPLAY_EN — ~30 curated names with a setup line (Romanian under RO);
+ *   2. library `nameEn`;
+ *   3. the engine name itself — already English, safe to render raw.
  */
 export function toExerciseDisplay(engineName: string): ExerciseDisplay {
   const base = libraryDisplay(engineName);
@@ -169,20 +151,38 @@ export function toExerciseDisplay(engineName: string): ExerciseDisplay {
 
 /** The library's name, whatever the gym calls the machine. */
 export function libraryDisplay(engineName: string): ExerciseDisplay {
-  const locale = getCurrentLocale();
-  if (locale === 'en') {
-    const enCurated = EXERCISE_DISPLAY_EN[engineName];
-    if (enCurated) return enCurated;
-    const nameEn = getExerciseMetadata(engineName).nameEn;
-    if (nameEn) return { name: nameEn };
-    return { name: engineName };
+  const curated = EXERCISE_DISPLAY_EN[engineName];
+  if (curated) return getCurrentLocale() === 'ro' ? { ...curated, sub: SUB_RO[engineName]! } : curated;
+  return { name: getExerciseMetadata(engineName).nameEn || engineName };
+}
+
+let pastNames: Map<string, string> | null = null;
+/** Romanian name → engine key, for every name the app ever showed. */
+function pastRomanianNames(): Map<string, string> {
+  if (!pastNames) {
+    pastNames = new Map();
+    for (const [key, meta] of Object.entries(EXERCISE_METADATA)) {
+      const ro = (meta as { nameRo?: string }).nameRo;
+      if (ro && ro !== key && !(ro in EXERCISE_METADATA) && !pastNames.has(ro)) pastNames.set(ro, key);
+    }
+    for (const [key, ro] of Object.entries(PAST_RO_NAMES)) if (!pastNames.has(ro)) pastNames.set(ro, key);
   }
-  // RO locale (opt-in)
-  const mockup = EXERCISE_DISPLAY[engineName];
-  if (mockup) return mockup;
-  const nameRo = getExerciseMetadata(engineName).nameRo;
-  if (nameRo) return { name: nameRo };
-  return { name: engineName };
+  return pastNames;
+}
+
+/** The name on a saved session's exercise: a Romanian one, saved before 2026-12-22, comes
+ *  back in English; anything else (the gym's own name for the machine included) stays. */
+export function savedLiftName(saved: string, engineName?: string | null): string {
+  const key = pastRomanianNames().get(saved);
+  if (!key) return saved;
+  return libraryDisplay(engineName && engineName !== saved ? engineName : key).name;
+}
+
+/** Search: by the shown name, the engine name or the Romanian one ("flexii" finds the curls). */
+export function liftMatches(engineName: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return [toExerciseDisplay(engineName).name, engineName, PAST_RO_NAMES[engineName], getExerciseMetadata(engineName).nameRo]
+    .some((n) => typeof n === 'string' && n.toLowerCase().includes(q));
 }
 
 // ── Per-hand load labeling (Daniel 2026-06-12, din auditul extern) ──────────

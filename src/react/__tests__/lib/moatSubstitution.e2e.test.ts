@@ -270,42 +270,21 @@ describe('MOAT B5 — React substitution seam is honest when no alternative exis
 });
 
 // ── Behaviour 6 — names are Romanian end-to-end through the REAL pipeline ──────
-describe('MOAT B6 — exercises surfaced through real selection render in Romanian', () => {
-  it('every exercise in a real composed session renders a non-empty, non-raw-key RO display', async () => {
+describe('MOAT B6 — exercises surfaced through real selection keep their English names', () => {
+  it('every exercise in a real composed session shows its curated English name', async () => {
     const out = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
     expect(out).not.toBeNull();
     expect(out!.exercises.length).toBeGreaterThan(0);
     for (const ex of out!.exercises) {
-      // The aggregate already applied toExerciseDisplay → ex.name is the display.
-      expect(typeof ex.name).toBe('string');
       expect(ex.name.length).toBeGreaterThan(0);
-      // No diacritics (D-LEGACY-064).
-      expect(/[ăâîșțĂÂÎȘȚ]/.test(ex.name)).toBe(false);
-      // FACADE GUARD: toExerciseDisplay must have APPLIED an RO display. The
-      // raw-key fallback returns the engineName verbatim with NO `sub`; every
-      // genuine display either differs from the engine key OR is an accepted
-      // English-standard gym term (Bench Press, Deadlift, Face Pull, ...). A bare
-      // engine key passthrough that is NOT an accepted term = the facade.
-      if (typeof ex.engineName === 'string') {
-        // A name === engine key with no sub is the facade UNLESS it is an
-        // accepted English-standard term (Hip Thrust, Plank, Face Pull, ...) —
-        // those legitimately render as the English key in a Romanian-first app.
-        const isFacadePassthrough =
-          ex.name === ex.engineName && ex.sub === undefined && !ACCEPTED_EN.includes(ex.name);
-        expect(
-          isFacadePassthrough,
-          `exercise "${ex.engineName}" rendered as a raw English key "${ex.name}" (facade: no RO display applied)`,
-        ).toBe(false);
-      }
+      expect(ex.name).toBe(toExerciseDisplay(ex.engineName ?? ex.name).name);
+      expect(ex.name).not.toMatch(/[ăâîșț]|impins|ramat|ridicari|genuflexiuni|flexii|tractiuni/i);
     }
   });
 
-  it('curated anchor names render the exact Daniel-tuned Romanian (no regression)', () => {
-    // The mockup-tuned curated names are the source of truth and must stay.
-    expect(toExerciseDisplay('Incline DB Press').name).toBe('Impins inclinat');
-    expect(toExerciseDisplay('Lateral Raises').name).toBe('Ridicari laterale');
-    expect(toExerciseDisplay('Leg Press').name).toBe('Presa de picioare');
-    // English-IS-the-RO-term names stay English on purpose (Maria/Gigel rule).
+  it('curated anchor names are the gym names, also in Romanian', () => {
+    expect(toExerciseDisplay('Incline DB Press').name).toBe('Incline DB Press');
+    expect(toExerciseDisplay('Leg Press').name).toBe('Leg Press');
     expect(toExerciseDisplay('Face Pulls').name).toBe('Face Pull');
     expect(toExerciseDisplay('Romanian Deadlift').name).toBe('Romanian Deadlift');
   });

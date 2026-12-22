@@ -136,7 +136,7 @@ describe('Signature History', () => {
     render(<IstoricDetail />);
     expect(screen.getByTestId('detail-sets')).toHaveTextContent(/9/);
     expect(screen.getByTestId('detail-volume')).toBeTruthy();
-    expect(screen.getByTestId('istoric-detail-pr')).toHaveTextContent(/Impins din piept/);
+    expect(screen.getByTestId('istoric-detail-pr')).toHaveTextContent(/Flat DB Press/);
     expect(screen.getByTestId('istoric-detail-pr')).toHaveTextContent(/80 kg × 8/);
     // Seals are decoration: hidden from screen readers.
     expect(screen.queryAllByTestId('signature-seal')).toHaveLength(0);

@@ -65,14 +65,14 @@ describe('ExerciseLibrary — group list (level 1)', () => {
 });
 
 describe('ExerciseLibrary — drill into a group (level 2)', () => {
-  it('tapping "piept" shows its CORE_AUTO exercises (Flat Barbell Bench RO name)', () => {
+  it('tapping "piept" shows its CORE_AUTO exercises (names stay English in Romanian)', () => {
     renderScreen();
     fireEvent.click(screen.getByTestId('exercise-library-group-piept'));
     const list = screen.getByTestId('exercise-library-list-piept');
     expect(list).toBeInTheDocument();
-    // Flat Barbell Bench is CORE_AUTO under piept; RO display "Impins din piept".
+    // Flat Barbell Bench is CORE_AUTO under piept; lift names are English in every language.
     const item = screen.getByTestId('exercise-library-item-Flat Barbell Bench');
-    expect(within(item).getByText(/Impins din piept/)).toBeInTheDocument();
+    expect(within(item).getByText(/Bench/)).toBeInTheDocument();
   });
 
   it('does NOT list a non-CORE_AUTO exercise (Single-Arm DB Press)', () => {

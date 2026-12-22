@@ -137,10 +137,7 @@ describe('WP-6 nameRo QA-gate (657 entries)', () => {
   });
 });
 
-describe('toExerciseDisplay RO precedence (mockup > library nameRo > EN) — locale=ro opt-in', () => {
-  // Wave C2 i18n: toExerciseDisplay is now locale-aware. Default locale is EN
-  // post 2026-05-28 paradigm flip; these tests force RO opt-in to verify the
-  // RO precedence chain still works for users who switch from Cont > Setari.
+describe('toExerciseDisplay under Romanian: English names, Romanian setup line', () => {
   beforeEach(() => {
     setLocale('ro');
   });
@@ -149,17 +146,17 @@ describe('toExerciseDisplay RO precedence (mockup > library nameRo > EN) — loc
     _resetI18nCache();
   });
 
-  it('mockup-tuned curated name wins over library nameRo', () => {
-    // "Incline DB Press" is curated in EXERCISE_DISPLAY ("Impins inclinat" + sub).
+  it('a curated lift keeps its English name and its Romanian setup line', () => {
+    // Founder 2026-12-22: lift names are English in every language.
     const d = toExerciseDisplay('Incline DB Press');
-    expect(d.name).toBe('Impins inclinat');
-    expect(d.sub).toBe('Cu gantere · banc 30°');
+    expect(d.name).toBe('Incline DB Press');
+    expect(d.sub).toBe('Cu gantere · banca 30°');
   });
 
-  it('library nameRo is used for names absent from the mockup map', () => {
-    // "Scaption" is NOT in EXERCISE_DISPLAY, so the library nameRo surfaces.
+  it('the library Romanian name is never shown', () => {
+    // nameRo is kept for search and for rows saved before.
     const d = toExerciseDisplay('Scaption');
-    expect(d.name).toBe('Ridicari frontale-laterale 45 grade');
+    expect(d.name).toBe('Scaption');
     expect(d.sub).toBeUndefined();
   });
 
