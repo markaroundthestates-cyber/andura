@@ -8,6 +8,7 @@ import { OverlayModal } from '../OverlayModal';
 import Animated from 'react-native-reanimated';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 export type ExitAction = 'continue' | 'pause' | 'discard' | 'finish-early';
@@ -26,12 +27,14 @@ export function ExitConfirmSheet({
   onChoose,
 }: ExitConfirmSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
+  const shapes = useSignatureShapes();
   if (!open) return null;
   return (
     <OverlayModal onRequestClose={() => onChoose('continue')}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="exit-sheet-backdrop"
+          accessible={false}
           onPress={() => onChoose('continue')}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
@@ -45,6 +48,7 @@ export function ExitConfirmSheet({
               borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderColor: colors.line,
+              ...shapes.sheet,
               paddingTop: 18,
               paddingHorizontal: 24,
               paddingBottom: 28,
@@ -71,7 +75,7 @@ export function ExitConfirmSheet({
               testID="exit-continue"
               accessibilityRole="button"
               onPress={() => onChoose('continue')}
-              style={{ paddingVertical: 13, backgroundColor: colors.brick, borderRadius: 14, marginBottom: 10 }}
+              style={{ paddingVertical: 13, backgroundColor: colors.brick, borderRadius: 14, marginBottom: 10, ...shapes.button }}
             >
               <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
                 {t('exitSheet.continueCta')}
@@ -88,6 +92,7 @@ export function ExitConfirmSheet({
                 borderColor: colors.lineStrong,
                 borderRadius: 14,
                 marginBottom: 10,
+                ...shapes.button,
               }}
             >
               <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.ink }}>
@@ -105,6 +110,7 @@ export function ExitConfirmSheet({
                 borderColor: colors.lineStrong,
                 borderRadius: 14,
                 marginBottom: 10,
+                ...shapes.button,
               }}
             >
               <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.ink }}>
@@ -113,9 +119,10 @@ export function ExitConfirmSheet({
             </PressScale>
             <PressScale
               testID="exit-discard"
+              hitSlop={{ top: 5, bottom: 5 }}
               accessibilityRole="button"
               onPress={() => onChoose('discard')}
-              style={{ paddingVertical: 10 }}
+              style={{ paddingVertical: 10, ...shapes.button }}
             >
               <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.brickDark }}>
                 {t('exitSheet.discardCta')}

@@ -18,5 +18,7 @@ export function pulseFontMap(): Record<string, number> {
     'Manrope-Bold': require('@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf'),
     SpaceMono: require('@expo-google-fonts/space-mono/400Regular/SpaceMono_400Regular.ttf'),
     'SpaceMono-Bold': require('@expo-google-fonts/space-mono/700Bold/SpaceMono_700Bold.ttf'),
+    // Signature display face: day titles, exercise names, big numbers (condensed packs).
+    Anton: require('@expo-google-fonts/anton/400Regular/Anton_400Regular.ttf'),
   };
 }

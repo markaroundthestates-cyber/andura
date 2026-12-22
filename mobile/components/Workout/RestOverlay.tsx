@@ -10,6 +10,7 @@ import { SVGCountdownRing } from './SVGCountdownRing';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
+import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 interface RestOverlayProps {
@@ -37,6 +38,8 @@ export function RestOverlay({
 }: RestOverlayProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
 
   const hasNextSet =
     Number.isFinite(nextSetKg) && Number.isFinite(nextSetReps) && (nextSetReps as number) > 0;
@@ -52,6 +55,8 @@ export function RestOverlay({
     : null;
 
   const textInk = isDark ? colors.ink : '#f3f5fc';
+  // The card stays dark in Light: the deep accent does not read on it, its bright pair does.
+  const accentInk = isDark ? colors.brick : colors.ctaPair[0];
 
   return (
     <Animated.View
@@ -68,7 +73,7 @@ export function RestOverlay({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 18,
-        borderRadius: 24,
+        borderRadius: signed ? Math.max(sig.radius, 2) : 24,
         paddingHorizontal: 18,
         paddingVertical: 20,
         // Opaque: Android elevation on a translucent fill paints a dark frame.
@@ -91,8 +96,12 @@ export function RestOverlay({
       />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
-          className="font-mono uppercase"
-          style={{ fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: colors.brick }}
+          className={signed ? undefined : 'font-mono uppercase'}
+          style={
+            signed
+              ? { fontFamily: SIGNATURE_FONTS.label, fontSize: SIGNATURE_METRICS.label, letterSpacing: 1.4, textTransform: 'uppercase', color: sig.accent }
+              : { fontSize: 11, fontWeight: '700', letterSpacing: 1.4, color: accentInk }
+          }
         >
           {t('restOverlay.kicker')}
         </Text>
@@ -124,6 +133,7 @@ export function RestOverlay({
         ) : null}
         <PressScale
           testID="rest-skip"
+          hitSlop={{ top: 7, bottom: 7 }}
           accessibilityRole="button"
           onPress={onSkip}
           style={{
@@ -132,9 +142,10 @@ export function RestOverlay({
             alignItems: 'center',
             gap: 7,
             marginTop: 12,
-            borderRadius: 12,
+            borderRadius: signed ? Math.min(Math.max(sig.radius, 2), 24) : 12,
             paddingHorizontal: 14,
             paddingVertical: 9,
+            minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined,
             backgroundColor: 'rgba(255,255,255,0.12)',
             borderWidth: 1,
             borderColor: 'rgba(255,255,255,0.35)',

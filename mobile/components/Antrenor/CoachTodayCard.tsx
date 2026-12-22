@@ -23,25 +23,43 @@ import { tod, todTs } from '../../../src/db.js';
 import type { PlannedWorkoutOutput } from '../../../src/react/lib/engineWrappers';
 import * as engineWrappers from '../../../src/react/lib/engineWrappers';
 import { coachPick } from '../../../src/react/lib/coachVoice';
-import { composeCoachInsight, getPlanAllocationByGroup } from '../../../src/react/lib/coachInsight';
+import { composeCoachInsight, getPlanAllocationByGroup, leadCoachInsight } from '../../../src/react/lib/coachInsight';
 import { BIG11_EN_TO_RO_MAP } from '../../../src/engine/periodization/constants.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { haptic } from '../../lib/motion';
 import { PressScale } from '../Press';
 import { Ripple } from '../Ripple';
-import { Kicker } from '../pulse/Kicker';
-import { PulseCard } from '../pulse/PulseCard';
 import { PulseButton } from '../pulse/PulseButton';
+import { SignatureButton } from '../signature';
+import { CoachKicker, CoachSurface, useSignatureOn } from './CoachSurface';
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { gotoPath } from '../../lib/nav';
 import { useTutorialAnchor } from '../Tutorial/anchors';
-import { t } from '../../../src/i18n/index.js';
+import { sessionShortTitle } from '../../lib/sessionShortTitle';
+import { getCurrentLocale, t } from '../../../src/i18n/index.js';
 
 interface Props {
   onStart: () => void;
   workout?: PlannedWorkoutOutput | null;
+  /** Signature: the day title is the Coach hero's, not repeated in the card. */
+  titleInHero?: boolean;
+}
+
+/** Title of today's session: the engine's, or the session type's, or the generic one. */
+export function coachTodayTitle(workout: PlannedWorkoutOutput | null | undefined): string {
+  const rawWorkoutTitle = workout?.workoutTitle;
+  const isEngineFallback =
+    rawWorkoutTitle === ENGINE_WORKOUT_TITLE_FALLBACK ||
+    rawWorkoutTitle === 'Antrenament azi' ||
+    rawWorkoutTitle === t('coachToday.engineFallbackTitle');
+  const sessionType = workout?.sessionType;
+  return rawWorkoutTitle && !isEngineFallback
+    ? rawWorkoutTitle
+    : sessionType
+      ? engineWrappers.resolveSessionTitle?.(sessionType) ?? t('coachToday.fallbackTitle')
+      : t('coachToday.fallbackTitle');
 }
 
 function formatDaysSince(hours: number, days: number): string {
@@ -51,21 +69,12 @@ function formatDaysSince(hours: number, days: number): string {
   return t('coachToday.daysSince.lastWeek');
 }
 
-export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
+export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props): React.JSX.Element {
   const { colors } = useTheme();
+  const signature = useSignatureOn();
   const startCtaAnchor = useTutorialAnchor('coach-today-start-cta');
-  const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
-  const rawWorkoutTitle = workout?.workoutTitle;
-  const isEngineFallback =
-    rawWorkoutTitle === ENGINE_WORKOUT_TITLE_FALLBACK ||
-    rawWorkoutTitle === 'Antrenament azi' ||
-    rawWorkoutTitle === engineFallbackSentinel;
   const sessionType = workout?.sessionType;
-  const title = rawWorkoutTitle && !isEngineFallback
-    ? rawWorkoutTitle
-    : sessionType
-      ? engineWrappers.resolveSessionTitle?.(sessionType) ?? t('coachToday.fallbackTitle')
-      : t('coachToday.fallbackTitle');
+  const title = coachTodayTitle(workout);
   const duration = workout?.estimatedDuration ?? 48;
   const exerciseCount = workout?.exerciseCount ?? 5;
   const intensityMod = workout?.intensityMod ?? 'normal';
@@ -122,6 +131,14 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
         allocation: planAllocation,
         calibrationImmature,
       });
+    } catch {
+      return null;
+    }
+  }, [workout?.coachAdaptations, planAllocation, calibrationImmature]);
+
+  const leadInsight = useMemo(() => {
+    try {
+      return leadCoachInsight(workout?.coachAdaptations, { allocation: planAllocation, calibrationImmature });
     } catch {
       return null;
     }
@@ -192,9 +209,19 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     [sessionsHistory],
   );
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
+  const completed = signature && todaySession;
+  const dayName = completed ? sessionShortTitle(completed) : '';
+  const ro = signature && getCurrentLocale() === 'ro';
   const [traceOpen, setTraceOpen] = useState(false);
   const trace = Array.isArray(workout?.decisionTrace) ? workout.decisionTrace : [];
   const [revealOptions, setRevealOptions] = useState(false);
+  // Signature shows one line, the one that matters most (a lighter day first), and keeps
+  // the rest behind "Why today's plan". The standard theme lists every note.
+  const eases = leadInsight?.kind === 'deload' || leadInsight?.kind === 'recovery-cut';
+  const leadLine = (eases ? leadInsight.line : null)
+    ?? (returnLine ? t('coachReturn.short') : null)
+    ?? leadInsight?.line ?? laggingSignal ?? weekMakeupNote ?? coachQuote;
+  const hasNotes = Boolean(coachWhyLine || laggingSignal || calibrationLine || returnLine || weekMakeupNote);
 
   const handleDeleteToday = (): void => {
     if (todaySession) deleteSession(todaySession.ts);
@@ -234,51 +261,46 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
     </View>
   );
 
-  return (
-    <PulseCard
-      glow="volt"
-      style={{ padding: 18, marginBottom: 10 }}
-      accessibilityLabel={t('coachToday.ariaLabel')}
+  const stat = (value: string, label: string, testID: string): React.JSX.Element => (
+    <View testID={testID} accessible accessibilityLabel={`${value} ${label}`} style={{ flex: 1 }}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 20, lineHeight: 26, color: colors.ink }}>{value}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'Manrope', fontSize: 12, lineHeight: 17, color: colors.ink2 }}>{label}</Text>
+    </View>
+  );
+  const divider = <View style={{ width: 1, marginVertical: 4, backgroundColor: colors.lineStrong }} />;
+  const exercisesLabel = t(exerciseCount === 1 ? 'coachToday.exercisesCount_one' : 'coachToday.exercisesCount_other', { n: exerciseCount })
+    .replace(String(exerciseCount), '').trim();
+  const statRow = (
+    <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
+      {stat(`${minLow}-${minHigh}`, t('coachToday.stats.minutes'), 'coach-today-duration')}
+      {divider}
+      {stat(String(exerciseCount), exercisesLabel, 'coach-today-exercises')}
+      {divider}
+      {stat(t(`coachToday.stats.${intensityMod}`), t('coachToday.stats.intensity'), 'coach-today-intensity')}
+    </View>
+  );
+
+  const lagging = laggingSignal && (
+    <Text
+      testID="coach-today-lagging"
+      className="font-serif"
+      style={{
+        fontFamily: 'SpaceGrotesk-Medium',
+        fontStyle: 'italic',
+        marginTop: 8,
+        paddingTop: 8,
+        borderTopWidth: 1,
+        borderTopColor: withAlpha(colors.accent.ember, 0.35),
+        fontSize: 12,
+        lineHeight: 17,
+        color: colors.quoteWarn,
+      }}
     >
-      <Kicker color={colors.olive}>{t('coachToday.kicker')}</Kicker>
-      <Text className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
-        {title}
-      </Text>
-      <Text
-        testID="coach-today-quote"
-        className="font-serif"
-        style={{
-          fontFamily: 'SpaceGrotesk-Medium',
-          fontStyle: 'italic',
-          marginTop: 8,
-          lineHeight: 23,
-          letterSpacing: -0.1,
-          fontSize: 15,
-          color: colors.quote,
-        }}
-      >
-        {`“${coachQuote}”`}
-      </Text>
-      {laggingSignal && (
-        <Text
-          testID="coach-today-lagging"
-          className="font-serif"
-          style={{
-            fontFamily: 'SpaceGrotesk-Medium',
-            fontStyle: 'italic',
-            marginTop: 8,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: withAlpha(colors.accent.ember, 0.35),
-            fontSize: 12,
-            lineHeight: 17,
-            color: colors.quoteWarn,
-          }}
-        >
-          {`“${laggingSignal}”`}
-        </Text>
-      )}
-      {metaRow}
+      {`“${laggingSignal}”`}
+    </Text>
+  );
+  const notes = (
+    <>
       {coachWhyLine && (
         <View testID="coach-why-line" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 14 }}>
           <Sparkles size={16} color={colors.olive} style={{ marginTop: 2 }} />
@@ -302,15 +324,77 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
           <Text style={{ flex: 1, fontFamily: 'Manrope', fontSize: 14, lineHeight: 21, color: colors.ink2 }}>{weekMakeupNote}</Text>
         </View>
       )}
-      {trace.length > 0 && (
-        <View testID="coach-today-trace" style={{ marginTop: 14 }}>
+    </>
+  );
+
+  return (
+    <CoachSurface
+      glow="volt"
+      seal
+      style={{ marginBottom: 10 }}
+      inner={{ padding: 18 }}
+      accessibilityLabel={t('coachToday.ariaLabel')}
+    >
+      {completed && (
+        <View>
+          <CoachKicker color={colors.olive}>{ro ? 'Antrenament finalizat' : 'Workout complete'}</CoachKicker>
+          <Text style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 19, marginVertical: 10 }}>
+            {dayName}
+          </Text>
+          <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 14 }}>{completed.meta}</Text>
+          <SignatureButton testID="focus-summary" label={ro ? 'Vezi rezumatul' : 'View summary'}
+            onPress={() => router.push(`/app/istoric/${completed.ts}?from=antrenor` as never)} />
+        </View>
+      )}
+      {!completed && (<>
+      <CoachKicker color={colors.olive}>{t('coachToday.kicker')}</CoachKicker>
+      {!(signature && titleInHero) && (
+        <Text testID="coach-today-title" className="font-display" style={{ fontSize: 22, fontFamily: 'SpaceGrotesk-Bold', lineHeight: 28, marginTop: 6, color: colors.ink }}>
+          {title}
+        </Text>
+      )}
+      {signature ? (
+        <>
+          {statRow}
+          <Text testID="coach-today-lead" style={{ fontFamily: 'Manrope-Medium', fontSize: 14, lineHeight: 20, marginTop: 12, color: colors.ink }}>
+            {leadLine}
+          </Text>
+        </>
+      ) : (
+      <Text
+        testID="coach-today-quote"
+        className="font-serif"
+        style={{
+          fontFamily: 'SpaceGrotesk-Medium',
+          fontStyle: 'italic',
+          marginTop: 8,
+          lineHeight: 23,
+          letterSpacing: -0.1,
+          fontSize: 15,
+          color: colors.quote,
+        }}
+      >
+        {`“${coachQuote}”`}
+      </Text>
+      )}
+      </>)}
+      {/* After a logged session (Focus) the plan's quote and meta give way to the real numbers
+          above; the coach's warnings and notes below stay in both states. */}
+      {!signature && lagging}
+      {!completed && !signature && metaRow}
+      {!signature && notes}
+      {(trace.length > 0 || (signature && hasNotes)) && (
+        <View testID="coach-today-trace" style={{ marginTop: signature ? 2 : 14 }}>
           <PressScale accessibilityRole="button" accessibilityState={{ expanded: traceOpen }}
             accessibilityLabel={t('coachToday.decisionTrace.ariaLabel')}
-            onPress={() => setTraceOpen((open) => !open)}>
+            onPress={() => setTraceOpen((open) => !open)}
+            style={signature ? { minHeight: 48, justifyContent: 'center' } : undefined}>
             <Text style={{ fontFamily: 'Manrope-Medium', fontSize: 12, color: colors.ink3 }}>
               {t('coachToday.decisionTrace.toggle')}
             </Text>
           </PressScale>
+          {signature && traceOpen && lagging}
+          {signature && traceOpen && notes}
           {traceOpen && trace.map((entry, i) => {
             const key = 'coachToday.decisionTrace.factor.' + entry.factor;
             const label = t(key);
@@ -346,13 +430,14 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
           >
             <CheckCircle2 size={18} color={colors.olive} />
             <Text style={{ fontSize: 16, fontFamily: 'Manrope-SemiBold', color: colors.olive, lineHeight: 24 }}>
-              {t('coachToday.sessionLogged')}
+              {signature ? (ro ? 'Optiuni sesiune' : 'Session options') : t('coachToday.sessionLogged')}
             </Text>
           </PressScale>
           {revealOptions && (
             <Animated.View entering={FadeInDown.duration(180)} style={{ gap: 10, marginTop: 10 }}>
               <PressScale
                 testID="coach-session-delete"
+                hitSlop={{ top: 3, bottom: 3 }}
                 onPress={handleDeleteToday}
                 style={{
                   borderWidth: 1,
@@ -372,6 +457,7 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
               </PressScale>
               <PressScale
                 testID="coach-session-add-second"
+                hitSlop={{ top: 3, bottom: 3 }}
                 onPress={() => {
                   haptic(12);
                   onStart();
@@ -398,24 +484,39 @@ export function CoachTodayCard({ onStart, workout }: Props): React.JSX.Element {
       ) : (
         <>
           <View ref={startCtaAnchor} collapsable={false} style={{ marginTop: 16 }}>
-            <PulseButton
-              testID="coach-today-start-cta"
-              label={t('coachToday.startCta')}
-              trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
-              onPress={() => {
-                haptic(12);
-                onStart();
-              }}
-              style={{ borderRadius: 999 }}
-            />
+            {signature ? (
+              <SignatureButton
+                testID="coach-today-start-cta"
+                label={t('coachToday.startCta')}
+                onPress={() => {
+                  haptic(12);
+                  onStart();
+                }}
+              />
+            ) : (
+              <PulseButton
+                testID="coach-today-start-cta"
+                label={t('coachToday.startCta')}
+                trailingIcon={<ArrowRight size={18} color={colors.onAccent} />}
+                onPress={() => {
+                  haptic(12);
+                  onStart();
+                }}
+                style={{ borderRadius: 999 }}
+              />
+            )}
           </View>
-          <PressScale testID="coach-today-override" onPress={handleOverride} style={{ marginTop: 10, alignItems: 'center' }}>
+          <PressScale
+            testID="coach-today-override"
+            onPress={handleOverride}
+            style={signature ? { marginTop: 4, minHeight: 48, alignItems: 'center', justifyContent: 'center' } : { marginTop: 10, alignItems: 'center' }}
+          >
             <Text style={{ fontFamily: 'Manrope', fontSize: 14, color: colors.ink3, textDecorationLine: 'underline' }}>
               {t('coachToday.overrideCta')}
             </Text>
           </PressScale>
         </>
       )}
-    </PulseCard>
+    </CoachSurface>
   );
 }

@@ -20,7 +20,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pulseFontMap } from '../lib/fonts';
 import { ToastViewport } from '../components/Toast';
-import { OverlayHost } from '../components/OverlayModal';
+import { OverlayHost, UnderOverlay } from '../components/OverlayModal';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { runLaunchUpdateCheck } from '../lib/updates';
 import { useTheme, useThemeColorSchemeSync } from '../lib/theme';
@@ -31,7 +31,13 @@ import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 import { installMetabolicLedger } from '../lib/metabolicLedger';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
+import { installRestAlertCleanup } from '../lib/restNotification';
 import { closeStaleSession } from '../lib/staleSession';
+import { setCrashRoute } from '../lib/crashLog';
+import { installComposeYield } from '../lib/composeYield';
+
+// Before any screen composes a plan.
+installComposeYield();
 
 export default function RootLayout() {
   // Empty map (fonts flagged missing) resolves instantly → never blocks render.
@@ -42,6 +48,7 @@ export default function RootLayout() {
   useThemeColorSchemeSync();
   const { colors, isDark } = useTheme();
   const pathname = usePathname();
+  useEffect(() => { setCrashRoute(pathname); }, [pathname]);
 
   // Launch-time OTA auto-check (§D102) + idempotent Andura boot orchestration
   // (migrations, tier rotation, storeSync push subs, liveSync pull, session
@@ -76,6 +83,7 @@ export default function RootLayout() {
       });
       // Native push: keep this device's FCM token registered, route notification taps.
       step('push', installNativePush);
+      step('restAlert', installRestAlertCleanup);
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -100,14 +108,16 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <ErrorBoundary resetKey={pathname}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: 'fade_from_bottom',
-          animationDuration: 220,
-          contentStyle: { backgroundColor: colors.paper },
-        }}
-      />
+      <UnderOverlay>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: 'fade_from_bottom',
+            animationDuration: 220,
+            contentStyle: { backgroundColor: colors.paper },
+          }}
+        />
+      </UnderOverlay>
       </ErrorBoundary>
       <OverlayHost />
       <ToastViewport />

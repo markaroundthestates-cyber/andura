@@ -46,12 +46,13 @@ export function isEgoJump({ recKg, loggedKg, loggedReps, rMin, shownReps = null,
 
 /**
  * The capped next prescription for an ego jump: never follow the ego load up —
- * hold at rec × EGO_JUMP_RATIO (the most we let a single jump pull the rec). The
- * caller snaps it to a real equipment step and the PR-floor bounds it below, so it
- * can only ever LOWER a too-aggressive load toward the proven working weight.
+ * go back to the ORIGINAL recommendation. The jump was too hard / short on reps, so
+ * it proved nothing above the rec (2026-12-21: the old rec × EGO_JUMP_RATIO handed
+ * back MORE than the rec — RDL 90 → 120x3 → 110). The caller snaps it to a real
+ * equipment step and the PR-floor bounds it below.
  * @param {number} recKg
  * @returns {number}
  */
 export function egoCappedKg(recKg) {
-  return Number(recKg) * EGO_JUMP_RATIO;
+  return Number(recKg);
 }

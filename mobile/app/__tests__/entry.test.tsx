@@ -100,6 +100,26 @@ describe('Splash', () => {
     fireEvent.press(screen.getByTestId('splash'));
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
   });
+
+  it('a signed-in user goes to Coach almost at once; a new one sees the whole intro', () => {
+    jest.useFakeTimers();
+    try {
+      isAuthenticated.mockReturnValue(true);
+      const signed = render(<Splash />);
+      act(() => { jest.advanceTimersByTime(500); });
+      expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
+      signed.unmount();
+      replaceMock.mockClear();
+      isAuthenticated.mockReturnValue(false);
+      render(<Splash />);
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(replaceMock).not.toHaveBeenCalled();
+      act(() => { jest.advanceTimersByTime(700); });
+      expect(replaceMock).toHaveBeenCalledWith('/auth');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('Auth', () => {
@@ -132,6 +152,25 @@ describe('Auth', () => {
     );
     expect(useAppStore.getState().isAuthenticated).toBe(true);
     expect(replaceMock).toHaveBeenCalledWith('/app/antrenor');
+  });
+
+  it('a failed Google sign-in speaks the app language', async () => {
+    (authMod.signInWithGoogleIdToken as jest.Mock).mockResolvedValueOnce({ ok: false, error: 'boom' });
+    render(<Auth />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    expect(await screen.findByText(t('auth.errorGoogle', { error: 'boom' }))).toBeTruthy();
+  });
+
+  it('sent here to delete the account: says why and returns to the delete screen', async () => {
+    useParamsMock.mockReturnValue({ reason: 'delete' });
+    render(<Auth />);
+    expect(screen.getByText(t('auth.reauthDelete'))).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('auth-google'));
+    });
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith('/app/cont/delete-account-confirm'));
   });
 
   it('skip-auth test drive sets the flag + routes to onboarding', () => {
@@ -269,7 +308,9 @@ describe('Legal + NotFound', () => {
   it('renders the scrollable Privacy page', () => {
     render(<Privacy />);
     expect(screen.getByTestId('privacy-page')).toBeTruthy();
-    expect(screen.getByTestId('privacy-back')).toBeTruthy();
+    // Opened straight from Health Connect there is no history: the splash decides where to go.
+    fireEvent.press(screen.getByTestId('privacy-back'));
+    expect(replaceMock).toHaveBeenCalledWith('/');
   });
 
   it('renders NotFound with a home link', () => {

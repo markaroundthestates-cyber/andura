@@ -70,6 +70,25 @@ describe('mevSafeTrim (dp_lone_day_mev_time_v1)', () => {
     expect(mevSafeTrim(SUNDAY_LEGS, fatigue, dur, floor, 60, 75, PACE, [])).toBe(fatigue);
   });
 
+  // dp_rotation_day_floor_v1: a 3-day FULL week (probe sim12w), groups on 2-3 days each.
+  const FULL_DAY = [
+    row('Lat Pulldown', 6, 120), row('Incline Chest Press Machine', 6, 120), row('Leg Press', 4, 150),
+    row('Leg Curl', 3, 60), row('Cable Lateral Raise', 4, 60), row('Seated Calf Raise Machine', 4, 60),
+  ];
+  const ROTATED = ['spate', 'piept', 'picioare-quads', 'picioare-hamstrings', 'umeri', 'gambe'];
+  const NEED = { spate: 4, piept: 4, 'picioare-quads': 4, 'picioare-hamstrings': 3, umeri: 4, gambe: 4 };
+
+  it('a rotated week: trims back and chest to what they need today, no further', () => {
+    const cap = Math.floor(dur(FULL_DAY)) - 8;
+    const fatigue = trimSessionToTimeBudget(FULL_DAY, WARMUP_MIN, cap - 10, undefined, false);
+    const run = (need?: Record<string, number>) => mevSafeTrim(FULL_DAY, fatigue, dur, floor, cap - 10, cap, 1, ROTATED, need);
+    expect(dur(run())).toBeGreaterThan(cap);
+    const out = run(NEED);
+    expect(dur(out)).toBeLessThanOrEqual(cap);
+    expect(out).toHaveLength(FULL_DAY.length);
+    for (const [g, n] of Object.entries(NEED)) expect(setsOf(out, g)).toBeGreaterThanOrEqual(n);
+  });
+
   it('a day not capped below the persona cap (upper, factor 1.0) is untouched', () => {
     const fatigue = trim(75);
     expect(mevSafeTrim(SUNDAY_LEGS, fatigue, dur, floor, 75, 75, PACE, LONE)).toBe(fatigue);

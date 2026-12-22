@@ -158,7 +158,7 @@ const skinCache = new Map<string, ThemeColors>();
 function colorsOf(skin: SkinPack): ThemeColors {
   const hit = skinCache.get(skin.id);
   if (hit) return hit;
-  const made = skinColors(skin.palette);
+  const made = skinColors(skin.palette, skin.signature);
   skinCache.set(skin.id, made);
   return made;
 }

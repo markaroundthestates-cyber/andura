@@ -20,9 +20,10 @@
 //     click listener). Default-OFF: taps are debug-grade noise, opt-in only. The
 //     engine-grade semantic events above do NOT depend on this flag.
 //
-// PRIVACY: kept OUT of firebase.js SYNC_KEYS and the storeSync wv2 channel — it
-// is local-only by construction (the IDB tier is a local archive). No PII / free
-// text is captured (only the numeric kg/reps + coarse rating already present).
+// PRIVACY: the archive itself stays on the device (the IDB tier). Its last 3 workouts
+// are ALSO copied into the account, as the synced 'debug-recent' key (below); turning
+// the switch off stops that and deletes the copy, for every device of the account. No
+// PII / free text is captured (only the numeric kg/reps + coarse rating already present).
 //
 // Safety: EVERY public method is wrapped so it NEVER throws — capture must not
 // be able to break the app. The IDB write is async + best-effort (fire-and-forget
@@ -35,6 +36,8 @@
 const idb = (): Promise<typeof import('../../storage/behaviorStore')> => import('../../storage/behaviorStore');
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { COLLECT_KEY, activityLogOn } from '../../util/activityLog.js';
+import { useSettingsStore } from '../stores/settingsStore';
 
 // Cross-device RECENT slice (flag debug_recent_sync_v1). The durable IDB archive
 // is per-device local-only (a PC you never train on has an empty log), so the
@@ -57,7 +60,7 @@ export const FLAG_KEY = 'andura-debug';
 // D107 collection gate — durable semantic-event capture. Distinct from the
 // founder's debug verbosity (FLAG_KEY) so we can collect engine-grade signal
 // without the noisy universal-tap capture.
-export const COLLECT_KEY = 'andura-behavior-collect';
+export { COLLECT_KEY };
 
 // Rolling retention window (D107 §2 / P-2): keep the last N days on-device.
 // 180 → 45 (Daniel 2026-06-11, disk hygiene): the engine consumers are safe with
@@ -67,6 +70,8 @@ export const COLLECT_KEY = 'andura-behavior-collect';
 // by SCOPE SLICING (exportJson scope), not by retention.
 export const RETENTION_DAYS = 45;
 const PRUNE_MIN_MS = 60_000;
+// App crashes kept in the synced slice beyond the last-3-session window.
+export const CRASH_KEEP = 20;
 const DAY_MS = 86_400_000;
 
 /**
@@ -88,7 +93,7 @@ export interface DebugSnapshot {
 /** Discrete things worth recording. `tap` = universal click capture (debug-grade,
  *  gated by FLAG_KEY); the rest are engine-grade semantic events (gated by
  *  COLLECT_KEY). `adjust` = the engine's post-input re-recommendation. */
-export type DebugEventKind = 'tap' | 'rec' | 'log' | 'adjust' | 'swap' | 'skip';
+export type DebugEventKind = 'tap' | 'rec' | 'log' | 'adjust' | 'swap' | 'skip' | 'crash';
 
 /**
  * BehaviorEvent — the durable row shape (D107 §4), a superset of the legacy
@@ -147,29 +152,71 @@ export function setDebugEnabled(on: boolean): void {
 
 /**
  * Durable semantic-event collection gate. DEFAULT-ON (Daniel decision 2026-06-07,
- * D107 P-1): on-device only, never synced; the user opts OUT via Settings. Absent/
+ * D107 P-1): the user opts OUT via Settings. Absent/
  * unset = enabled; only an explicit 'false' disables — so setCollectEnabled(false)
  * PERSISTS 'false' (does NOT clear the key, else it would revert to the ON default).
  */
 export function isCollectEnabled(): boolean {
-  try {
-    if (!hasLocalStorage()) return false;
-    return localStorage.getItem(COLLECT_KEY) !== 'false';
-  } catch {
-    return false;
-  }
+  return activityLogOn();
 }
 
-/** Persist the collection gate (Settings toggle). Explicit 'true'/'false' both
- *  ways so the stored value is unambiguous regardless of the default. */
-export function setCollectEnabled(on: boolean): void {
+/** The switch on THIS device. Explicit 'true'/'false' both ways so the stored value is
+ *  unambiguous regardless of the default. Off also drops the copy waiting to be synced. */
+function applyCollect(on: boolean): void {
   try {
     if (!hasLocalStorage()) return;
     localStorage.setItem(COLLECT_KEY, on ? 'true' : 'false');
+    if (on) return;
+    if (_mirrorTimer) clearTimeout(_mirrorTimer);
+    _mirrorTimer = null;
+    _mirrorPending = false;
+    localStorage.removeItem(RECENT_SYNC_KEY);
   } catch {
     /* never throw from capture controls */
   }
 }
+
+/** The Settings switch: this device now, the account's other devices with the synced
+ *  preference. Off also deletes the copy already in the account; a delete that does not
+ *  land is repeated by the next pull (firebase.js). */
+export function setCollectEnabled(on: boolean): void {
+  applyCollect(on);
+  useSettingsStore.getState().setActivityLog(on);
+  if (!on) void deleteCloudCopy();
+}
+
+async function deleteCloudCopy(): Promise<void> {
+  try {
+    const { clearFirebaseKeys, writesSettled } = await import('../../firebase.js');
+    await writesSettled(); // a push already on its way still carries the log
+    await clearFirebaseKeys([RECENT_SYNC_KEY]);
+  } catch {
+    /* offline: the next pull deletes it */
+  }
+}
+
+/** Crash reporting turned off: the crash rows leave the synced copy too. */
+function dropSyncedCrashes(): void {
+  try {
+    const all = readSyncedRecent();
+    const kept = all.filter((e) => e.kind !== 'crash');
+    if (kept.length === all.length) return;
+    if (kept.length > 0) {
+      DB.set(RECENT_SYNC_KEY, Object.fromEntries(kept.map((e) => [e.id, e])));
+    } else {
+      localStorage.removeItem(RECENT_SYNC_KEY);
+      void deleteCloudCopy();
+    }
+  } catch {
+    /* never throw from capture controls */
+  }
+}
+
+// A switch flipped on another device arrives with the synced preferences.
+useSettingsStore.subscribe((s, prev) => {
+  if (s.activityLog !== prev.activityLog && s.activityLog !== null && s.activityLog !== activityLogOn()) applyCollect(s.activityLog);
+  if (prev.telemetryOptIn && !s.telemetryOptIn) dropSyncedCrashes();
+});
 
 // ── Durable IDB backend (best-effort, never blocks render) ───────────────────
 
@@ -246,6 +293,26 @@ function event(
   }
 }
 
+/** Store one app-crash row (native app, mobile/lib/crashLog.ts) at the time it
+ *  happened and wait for the write, so the caller can mirror right after. Needs the
+ *  "Crash reporting" switch and, as part of this log, the collection gate. False when
+ *  not stored. */
+async function recordCrash(
+  t: number,
+  payload: Record<string, unknown>,
+  snap?: DebugSnapshot,
+): Promise<boolean> {
+  try {
+    if (!isCollectEnabled() || !useSettingsStore.getState().telemetryOptIn) return false;
+    const e: BehaviorEvent = { id: `${nextId(t)}-crash`, t, kind: 'crash', payload };
+    if (snap && Object.keys(snap).length > 0) e.snap = snap;
+    await appendDurable(e);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** THIS device's durable rows oldest → newest (raw IDB, no cross-device merge).
  *  The mirror reads THIS (never the merged snapshot) so it never re-writes another
  *  device's events back. Empty array on any failure. Async (IDB). */
@@ -310,6 +377,11 @@ function sliceRecent(all: BehaviorEvent[], n: number): { events: BehaviorEvent[]
     const semantic = all.filter((e) => e.kind !== 'tap');
     if (semantic.length > 0) events = semantic;
   }
+  // App crashes (native app only) carry no session: keep the last CRASH_KEEP of them
+  // even when they fall before the kept workouts, so the founder still sees them.
+  const kept = new Set(events.map((e) => e.id));
+  const older = all.filter((e) => e.kind === 'crash' && !kept.has(e.id)).slice(-CRASH_KEEP);
+  if (older.length > 0) events = [...older, ...events].sort((a, b) => (a.t ?? 0) - (b.t ?? 0));
   return { events, sessions };
 }
 
@@ -319,7 +391,10 @@ function sliceRecent(all: BehaviorEvent[], n: number): { events: BehaviorEvent[]
 export async function mirrorRecent(): Promise<void> {
   try {
     if (!isEnabled('debug_recent_sync_v1')) return;
-    const { events } = sliceRecent(await localSnapshot(), 3);
+    const rows = await localSnapshot();
+    if (!isCollectEnabled()) return; // switched off, also while the store was being read
+    const crashes = useSettingsStore.getState().telemetryOptIn;
+    const { events } = sliceRecent(crashes ? rows : rows.filter((e) => e.kind !== 'crash'), 3);
     // Never clobber the shared slice with an empty write: a device with no local
     // debug (e.g. a PC you never train on) must NOT overwrite the phone's synced
     // slice — it only READS it. Contribute only when this device has its own slice.
@@ -421,6 +496,7 @@ async function clear(): Promise<void> {
 
 export const debugLog = {
   event,
+  recordCrash,
   snapshot,
   exportJson,
   mirrorRecent,

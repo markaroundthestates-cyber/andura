@@ -2,7 +2,8 @@
 // RN twin of src/react/routes/screens/Privacy.tsx. Pair to /terms: the Auth
 // consent gate links to both. Scrollable long-form GDPR copy (memory: site legal
 // links must be scrollable plain text). Back = history-back when possible, else
-// /auth. Same testIDs (privacy-page / privacy-back) + i18n keys.
+// the splash, which knows whether there is a session (Health Connect opens this page
+// directly, signed in or not). Same testIDs (privacy-page / privacy-back) + i18n keys.
 
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,7 +36,7 @@ export default function Privacy(): React.JSX.Element {
   const { colors } = useTheme();
   function handleBack(): void {
     if (router.canGoBack()) router.back();
-    else router.replace('/auth');
+    else router.replace('/');
   }
 
   const sections: Section[] = SECTION_KEYS.map((s) => ({
@@ -51,6 +52,7 @@ export default function Privacy(): React.JSX.Element {
           accessibilityRole="button"
           accessibilityLabel={t('legalPage.back')}
           testID="privacy-back"
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 }}
         >
           <ArrowLeft size={20} color={colors.ink2} />

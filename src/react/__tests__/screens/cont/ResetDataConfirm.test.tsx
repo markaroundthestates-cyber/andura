@@ -5,9 +5,12 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ResetDataConfirm } from '../../../routes/screens/cont/ResetDataConfirm';
+import { useMetabolicStore } from '../../../stores/metabolicStore';
+import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { toast } from '../../../lib/toast';
+import * as partner from '../../../lib/partner';
 import * as dataReset from '../../../../util/dataReset.js';
 
 // Wave E4 i18n locale pin — these specs were written against RO copy;
@@ -53,6 +56,16 @@ describe('ResetDataConfirm — D047 drill-down', () => {
     expect(screen.getByText(/Contul ramane activ/i)).toBeInTheDocument();
   });
 
+  it('takes back friend requests and live traces before the phone forgets whom it asked', () => {
+    localStorage.setItem('wv2-partner-asked', '["x@y.ro"]');
+    let asked: string[] = [];
+    const spy = vi.spyOn(partner, 'withdrawShared').mockImplementation(async () => { asked = partner.askedEmails(); });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('reset-confirm-accept'));
+    expect(asked).toEqual(['x@y.ro']);
+    spy.mockRestore();
+  });
+
   it('confirm wipes wv2-* localStorage + navigates /', () => {
     localStorage.setItem('wv2-workout-store', 'data');
     localStorage.setItem('wv2-onboarding-store', 'data');
@@ -63,6 +76,16 @@ describe('ResetDataConfirm — D047 drill-down', () => {
     expect(localStorage.getItem('wv2-onboarding-store')).toBeNull();
     expect(localStorage.getItem('wv2-nutrition-store')).toBeNull();
     expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/');
+  });
+
+  it('confirm empties the forecast ledger and the deleted-workout list too', () => {
+    useMetabolicStore.setState({ forecasts: [{ id: 'a' } as never], scores: [{ id: 'a' } as never] });
+    useWorkoutStore.setState({ deletedSessionTs: [111] });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('reset-confirm-accept'));
+    expect(useMetabolicStore.getState().forecasts).toEqual([]);
+    expect(useMetabolicStore.getState().scores).toEqual([]);
+    expect(useWorkoutStore.getState().deletedSessionTs).toEqual([]);
   });
 
   // A2 H-1 audit fix — the "Toate ... vor fi sterse ... nu poate fi anulata"

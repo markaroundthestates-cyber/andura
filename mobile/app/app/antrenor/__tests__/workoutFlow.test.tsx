@@ -25,6 +25,7 @@ import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
 import { DB } from '../../../../../src/db.js';
+import { t } from '../../../../../src/i18n/index.js';
 
 const pushMock = router.push as jest.Mock;
 
@@ -126,6 +127,27 @@ beforeEach(() => {
 
 afterEach(() => {
   planSpy.mockRestore();
+});
+
+describe('"Ocupat" with nothing left after this exercise', () => {
+  it('opens the replacements instead of moving it behind finished work and straight back', async () => {
+    const ex = (id: string, engineName: string) => ({ id, name: engineName, engineName, sub: '', sets: 1, targetKg: 40, targetReps: 10, restSec: 60 });
+    planForCall = () => ({ ...PLAN, exerciseCount: 2, exercises: [ex('a', ENGINE), ex('b', 'Leg Extension')] });
+    const start = Date.now() - 60_000;
+    // The first exercise was skipped, the second is done, then the first was restored.
+    useWorkoutStore.setState({
+      phase: 'logging',
+      sessionStart: start,
+      exIdx: 0,
+      history: { 1: [{ kg: 40, reps: 10, rating: 'potrivit', timestamp: start, engineName: 'Leg Extension' }] } as never,
+    });
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('wv2-ex-action-ocupat'));
+    expect(await screen.findByTestId('swap-pick-sheet')).toBeTruthy();
+    expect(useWorkoutStore.getState().deferredExercises).toEqual({});
+  });
 });
 
 describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => {
@@ -235,6 +257,23 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     parse.mockRestore();
     expect(useWorkoutStore.getState().history[0]).toHaveLength(2);
     expect(logParses).toBe(0);
+  });
+});
+
+describe('Workout flow — fixing a set already logged', () => {
+  it('empty reps: says why and stays open; nothing changes until it is valid', async () => {
+    render(<Workout />);
+    await logOneSet('potrivit');
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    fireEvent.press(screen.getByTestId('set-history-0'));
+    fireEvent.changeText(screen.getByTestId('edit-logged-set-reps'), '');
+    fireEvent.press(screen.getByTestId('edit-logged-set-save'));
+    expect(screen.getByTestId('edit-logged-set-error')).toHaveTextContent(t('setLog.repsError'));
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 10 });
+    fireEvent.changeText(screen.getByTestId('edit-logged-set-reps'), '9');
+    fireEvent.press(screen.getByTestId('edit-logged-set-save'));
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 9 });
+    expect(screen.queryByTestId('edit-logged-set')).toBeNull();
   });
 });
 

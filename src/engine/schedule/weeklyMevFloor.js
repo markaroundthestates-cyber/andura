@@ -1,0 +1,260 @@
+// ══ WEEKLY MINIMUM FLOOR (dp_weekly_mev_floor_v1, 2026-12-22, probe sim12w) ══
+// Founder rule: no group ends the week under its MEV. The budget was already floored at MEV,
+// the DELIVERY was not: slots, per-session rounding, the recovery / energy / time cuts each
+// took their share (65-year-old beginner, 3 days: glutes and calves 0 sets all week; 6 days
+// advanced: glutes 4-5 of 6). Three pure steps:
+//   weekDayNeeds      - the sets each group needs TODAY so the week adds up to its minimum;
+//   fullbodySlotPlan  - on an all-full-body week with too few slots, which groups train today;
+//   seatNeeds         - a group that needs sets today and has no slot gets one, by swap.
+// The set counts are raised in react/lib/mevTopUp.ts, where the minutes are known.
+
+import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from '../periodization/constants.js';
+
+/** Weekly direct sets that MAINTAIN a group (same value as sessionBuilder LOWCAP_MAINT_FLOOR). */
+export const MAINTENANCE_WEEKLY_SETS = 4;
+/** Fewer sets than this on a day are not worth a slot: the group's other days carry them. */
+const MIN_DAY_SETS = 2;
+/** Sets one exercise carries in the plan. */
+const SETS_PER_SLOT = 3;
+/** Most sets a full-body day asks of one group. */
+const MAX_DAY_SETS = 5;
+/** §D189 #2 — a beginner on 3+ full-body days may work these only indirectly. */
+const BEGINNER_INDIRECT_GROUPS = ['gambe', 'biceps', 'triceps'];
+
+/** @param {string} g RO group @returns {number} */
+const mevOf = (g) => ISRAETEL_BASELINES[BIG11_RO_TO_EN_MAP[g] ?? g]?.MEV ?? 0;
+
+/**
+ * Weekly minimum per RO group. A beginner or a 60+ trainee whose goal is maintenance gets the
+ * maintenance dose (the MEV table is written for intermediate-advanced lifters who grow).
+ * @param {{maintenanceDose?: boolean}} [opts]
+ * @returns {Record<string, number>}
+ */
+export function weeklyMinimums({ maintenanceDose = false } = {}) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const g of Object.values(CLUSTER_BIG6_TO_BIG11_WEIGHT).flatMap((w) => Object.keys(w))) {
+    const mev = mevOf(g);
+    if (mev > 0) out[g] = maintenanceDose ? Math.min(mev, MAINTENANCE_WEEKLY_SETS) : mev;
+  }
+  return out;
+}
+
+/**
+ * Direct sets logged per calendar day of this week, before today.
+ * @param {ReadonlyArray<{ex: string, ts: number}>} rows - one row per set
+ * @param {Date} date - the planned day
+ * @param {number} dayIdx - its index, Monday = 0
+ * @param {(name: string) => string|undefined} groupOf
+ * @returns {Record<number, Record<string, number>>}
+ */
+export function setsByWeekday(rows, date, dayIdx, groupOf) {
+  const at = (/** @type {number} */ d) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - dayIdx + d).getTime();
+  const starts = Array.from({ length: dayIdx + 1 }, (_, d) => at(d));
+  /** @type {Record<number, Record<string, number>>} */
+  const out = {};
+  for (const r of rows ?? []) {
+    if (!(r?.ts >= starts[0]) || r.ts >= starts[dayIdx]) continue;
+    let d = 0;
+    while (r.ts >= starts[d + 1]) d += 1;
+    const g = groupOf(r.ex);
+    out[d] = out[d] ?? {};
+    if (g) out[d][g] = (out[d][g] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** Split `total` over days by weight, whole sets, days under MIN_DAY_SETS dropped. */
+function shares(total, days) {
+  let list = days;
+  const sum = () => list.reduce((s, d) => s + d.w, 0);
+  while (list.length > 1) {
+    const all = sum();
+    const thin = list.reduce((a, b) => (b.w < a.w ? b : a));
+    if ((total * thin.w) / all >= MIN_DAY_SETS) break;
+    list = list.filter((d) => d !== thin);
+  }
+  const all = sum();
+  /** @type {Record<number, number>} */
+  const out = {};
+  let cum = 0;
+  let given = 0;
+  for (const d of list) {
+    cum += d.w;
+    const upTo = Math.ceil((total * cum) / all - 1e-9);
+    out[d.day] = upTo - given;
+    given = upTo;
+  }
+  return out;
+}
+
+/**
+ * Sets each group needs today. Past days count what was logged; a past day with nothing logged
+ * (skipped, or a preview of a later day) counts as planned, so a missed day is never crammed.
+ * @param {object} a
+ * @param {Array<{day: number, cluster: string}>} a.week - training days in order, today included
+ * @param {number} a.today
+ * @param {Record<string, number>} a.minimums
+ * @param {Record<number, Record<string, number>>} a.logged
+ * @returns {Record<string, number>}
+ */
+export function weekDayNeeds({ week, today, minimums, logged }) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const [g, min] of Object.entries(minimums)) {
+    const days = week
+      .map(({ day, cluster }) => ({ day, w: CLUSTER_BIG6_TO_BIG11_WEIGHT[cluster]?.[g] ?? 0 }))
+      .filter((d) => d.w > 0);
+    if (!days.some((d) => d.day === today)) continue;
+    const planned = shares(min, days);
+    let done = 0;
+    for (let d = 0; d < today; d++) done += logged[d] ? (logged[d][g] ?? 0) : (planned[d] ?? 0);
+    const left = min - done;
+    if (left <= 0) continue;
+    const need = shares(left, days.filter((d) => d.day >= today))[today];
+    if (need > 0) out[g] = need;
+  }
+  return out;
+}
+
+/**
+ * Slots of an all-full-body week whose days cannot seat every group at its minimum. Priority:
+ * one day for every group, then more days for the group furthest from its minimum. A
+ * beginner's arms and calves on 3+ days wait until the others have their minimum (§D189 #2).
+ * @param {object} a
+ * @param {Array<{g: string, min: number}>} a.groups - trainable groups, priority order
+ * @param {number} a.slots - exercises per day
+ * @param {number} a.n - days
+ * @param {number} a.maxDaySets - most sets of a whole session (0 = no such limit)
+ * @param {boolean} a.beginner
+ * @param {boolean} a.maintenanceDose
+ * @param {Set<string>} a.emphasized
+ * @returns {{days: Record<string, number[]>, perDay: Record<string, number>, weekly: Record<string, number>}}
+ *   per group: the days it trains, its sets on each, its weekly target
+ */
+export function fullbodySlotPlan({ groups: input, slots, n, maxDaySets, beginner, maintenanceDose, emphasized }) {
+  // A beginner's focus: the region's lead group gets one more day, and a single-group focus
+  // keeps its 2nd exercise a day, so one slot is spoken for. With 8 slots the other groups do
+  // their minimum on fewer days (4 sets each) and the focus takes what is left. A beginner's
+  // 3+ days count 4 sets a slot too when his session has the sets for it (60+ has not),
+  // which leaves a slot for calves and an arm.
+  const lead = beginner ? [...emphasized].find((g) => input.some((x) => x.g === g)) : undefined;
+  const perSlot = (/** @type {string} */ g) =>
+    ((beginner ? n >= 3 && !maintenanceDose && maxDaySets > SETS_PER_SLOT * slots : emphasized.size > 0 && !emphasized.has(g))
+      ? SETS_PER_SLOT + 1 : SETS_PER_SLOT);
+  const groups = input.map((x) => (x.g === lead ? { ...x, min: x.min + SETS_PER_SLOT } : x));
+  const perDay = Math.max(1, slots - (emphasized.size === 1 && lead ? 1 : 0));
+  let left = perDay * n;
+  /** @type {Record<string, number>} */
+  const appear = {};
+  const give = (/** @type {string} */ g) => { appear[g] = (appear[g] ?? 0) + 1; left -= 1; };
+  const late = new Set(beginner && n >= 3 ? BEGINNER_INDIRECT_GROUPS.filter((g) => !emphasized.has(g)) : []);
+  const first = groups.filter(({ g }) => !late.has(g));
+  // Calves first: the arms also work in every press and pull, calves in nothing else.
+  const second = groups.filter(({ g }) => late.has(g))
+    .sort((a, b) => BEGINNER_INDIRECT_GROUPS.indexOf(a.g) - BEGINNER_INDIRECT_GROUPS.indexOf(b.g));
+  const seat = (/** @type {typeof groups} */ list) => {
+    for (const { g } of list) if (!appear[g] && left > 0) give(g);
+  };
+  const fill = (/** @type {typeof groups} */ list) => {
+    while (left > 0) {
+      let best = null;
+      let gap = 0;
+      for (const { g, min } of list) {
+        const short = min - perSlot(g) * (appear[g] ?? 0);
+        if ((appear[g] ?? 0) < n && short > gap) { best = g; gap = short; }
+      }
+      if (!best) return;
+      give(best);
+    }
+  };
+  seat(first); fill(first); seat(second); fill(groups);
+  for (const { g } of groups) while (emphasized.has(g) && appear[g] < n && left > 0) give(g);
+
+  // Days: the group with most days first, each on the least loaded days.
+  const load = Array(n).fill(0);
+  /** @type {Record<string, number[]>} */
+  const days = {};
+  const order = groups.map((x, i) => ({ g: x.g, i })).filter((x) => appear[x.g])
+    .sort((x, y) => appear[y.g] - appear[x.g] || x.i - y.i);
+  for (const { g } of order) {
+    days[g] = load.map((l, d) => ({ l, d })).sort((x, y) => x.l - y.l || x.d - y.d).slice(0, appear[g]).map((x) => x.d);
+    for (const d of days[g]) load[d] += 1;
+  }
+  /** @type {Record<string, number>} */
+  const sets = {};
+  /** @type {Record<string, number>} */
+  const weekly = {};
+  for (const { g, min } of groups) {
+    if (!appear[g]) continue;
+    // Maintenance: the two sets a day the group had on every day, on fewer days.
+    const want = maintenanceDose ? Math.max(min, MIN_DAY_SETS * n) : min;
+    sets[g] = Math.min(late.has(g) ? SETS_PER_SLOT : MAX_DAY_SETS, Math.ceil(want / appear[g]));
+    weekly[g] = Math.min(want, sets[g] * appear[g]);
+  }
+  return { days, perDay: sets, weekly };
+}
+
+/**
+ * Today's sets per group on a planned full-body week, from what the earlier days delivered.
+ * A day with nothing logged counts as planned (same rule as weekDayNeeds).
+ * @param {object} a
+ * @param {Record<string, number[]>} a.days - days (0-based positions) each group trains
+ * @param {Record<string, number>} a.perDay
+ * @param {Record<string, number>} a.weekly
+ * @param {number} a.k - today's position
+ * @param {Array<Record<string, number>|null>} a.logged - logged sets per position, null = none
+ * @returns {Record<string, number>}
+ */
+export function fullbodyDayNeeds({ days, perDay, weekly, k, logged }) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  for (const [g, on] of Object.entries(days)) {
+    if (!on.includes(k)) continue;
+    let left = weekly[g];
+    for (let d = 0; d < k; d++) left -= logged[d] ? (logged[d][g] ?? 0) : (on.includes(d) ? perDay[g] : 0);
+    if (left > 0) out[g] = Math.min(MAX_DAY_SETS, Math.ceil(left / on.filter((d) => d >= k).length));
+  }
+  return out;
+}
+
+/**
+ * Seat every group that needs sets today and has no exercise: in place of a group with no
+ * need, or of a 2nd exercise its group can spare; else as one more exercise under `cap`.
+ * @param {object} a
+ * @param {Array<{name: string, sets: number}>} a.exercises
+ * @param {Record<string, number>} a.needs
+ * @param {number} a.cap
+ * @param {(name: string) => string|undefined} a.groupOf
+ * @param {(name: string) => boolean} a.isIsolation
+ * @param {(name: string) => boolean} a.isHeld - never given away
+ * @param {(g: string, taken: Set<string>) => string|null} a.pickFor
+ * @returns {{exercises: Array<{name: string, sets: number}>, added: string[]}}
+ */
+export function seatNeeds({ exercises, needs, cap, groupOf, isIsolation, isHeld, pickFor }) {
+  const out = [...exercises];
+  /** @type {string[]} */
+  const added = [];
+  const placed = new Set();
+  for (const [g, need] of Object.entries(needs)) {
+    if (out.some((e) => groupOf(e.name) === g)) continue;
+    const name = pickFor(g, new Set(out.map((e) => e.name)));
+    if (!name) continue;
+    const row = { name, sets: Math.max(MIN_DAY_SETS, Math.min(SETS_PER_SLOT, need)) };
+    let victim = -1;
+    for (let i = out.length - 1; i >= 0 && victim < 0; i--) {
+      const e = out[i];
+      const vg = groupOf(e.name) ?? '';
+      if (!isIsolation(e.name) || isHeld(e.name) || placed.has(e.name)) continue;
+      const rest = out.filter((x, j) => j !== i && groupOf(x.name) === vg);
+      // What stays must still be able to carry the group's need (4 sets an exercise).
+      if (rest.length > 0 || !needs[vg]) {
+        if (rest.length * 4 >= (needs[vg] ?? 0)) victim = i;
+      }
+    }
+    if (victim >= 0) out[victim] = row;
+    else if (out.length < cap) { out.push(row); added.push(name); } else continue;
+    placed.add(name);
+  }
+  return { exercises: out, added };
+}

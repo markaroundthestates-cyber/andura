@@ -12,9 +12,10 @@ jest.mock('expo-router', () => ({
 }));
 
 const mockSignOut = jest.fn();
+let mockFresh = true;
 jest.mock('../../../../../src/auth.js', () => ({
   ...jest.requireActual('../../../../../src/auth.js'),
-  isAuthFresh: () => true,
+  isAuthFresh: () => mockFresh,
   getAuthState: () => ({ uid: 'u1' }),
   signOut: () => mockSignOut(),
 }));
@@ -31,6 +32,12 @@ const mockFeedOff = jest.fn(async () => true);
 jest.mock('../../../../../src/react/lib/desktopFeed', () => ({
   ...jest.requireActual('../../../../../src/react/lib/desktopFeed'),
   disableDesktopFeed: () => mockFeedOff(),
+}));
+
+const mockWithdraw = jest.fn(async () => undefined);
+jest.mock('../../../../../src/react/lib/partner', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/partner'),
+  withdrawShared: () => mockWithdraw(),
 }));
 
 import { router } from 'expo-router';
@@ -56,6 +63,7 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
     mockReplace.mockClear();
     mockSignOut.mockClear();
     mockFeedOff.mockClear();
+    mockMark.mockClear();
     mockMark.mockImplementation(async () => true);
     mockFeedOff.mockImplementation(async () => true);
     useAppStore.getState().setAuthenticated(true);
@@ -96,10 +104,37 @@ describe('DeleteAccountConfirm — cloud first, then the local wipe', () => {
 
     expect(screen.queryByTestId('delete-confirm-error')).toBeNull();
     expect(mockFeedOff).toHaveBeenCalled();
+    expect(mockWithdraw).toHaveBeenCalledTimes(1);
     expect(useProgresStore.getState().weightLog).toEqual([]);
     expect(mockSignOut).toHaveBeenCalled();
     expect(useAppStore.getState().isAuthenticated).toBe(false);
     expect(mockReplace).toHaveBeenCalledWith('/auth');
+  });
+
+  it('an old sign-in goes to the sign-in screen with the reason, so it can come back here', async () => {
+    mockFresh = false;
+    render(<DeleteAccountConfirm />);
+    await pressDelete();
+    mockFresh = true;
+    expect(mockMark).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/auth?reason=delete');
+  });
+
+  it('while it runs: it says so, a second tap does nothing and there is no way out', async () => {
+    mockMark.mockClear();
+    let done: (v: boolean) => void = () => {};
+    mockMark.mockImplementation(() => new Promise<boolean>((r) => { done = r; }));
+    render(<DeleteAccountConfirm />);
+    await pressDelete();
+    expect(screen.getByText(t('confirm.deleteAccount.busyCta'))).toBeTruthy();
+    await pressDelete();
+    fireEvent.press(screen.getByTestId('delete-confirm-cancel'));
+    fireEvent.press(screen.getByTestId('delete-confirm-back'));
+    expect(mockMark).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    await act(async () => { done(false); });
+    expect(screen.queryByText(t('confirm.deleteAccount.busyCta'))).toBeNull();
+    expect(screen.getByTestId('delete-confirm-error')).toBeTruthy();
   });
 });
 
@@ -124,6 +159,20 @@ describe('RestoreAccount "delete now" — the desktop feed goes down first', () 
       fireEvent.press(screen.getByTestId('restore-account-delete-now'));
     });
   }
+
+  it('while it deletes: a second tap or Back does nothing', async () => {
+    mockFeedOff.mockClear();
+    mockFeedOff.mockImplementation(() => new Promise<boolean>(() => {}));
+    render(<RestoreAccount />);
+    await pressDeleteNow();
+    expect(screen.getByText(t('confirm.deleteAccount.busyCta'))).toBeTruthy();
+    await pressDeleteNow();
+    fireEvent.press(screen.getByTestId('restore-account-restore'));
+    fireEvent.press(screen.getByTestId('restore-account-back'));
+    expect(mockFeedOff).toHaveBeenCalledTimes(1);
+    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
 
   it('feed not taken down → retry error, no purge, still signed in', async () => {
     mockFeedOff.mockImplementation(async () => false);

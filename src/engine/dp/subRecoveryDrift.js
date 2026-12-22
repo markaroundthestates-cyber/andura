@@ -146,7 +146,7 @@ export function detectExerciseDrift(logs, ex, e1rmFn, now) {
   const firstReps = repVals.find((r) => Number.isFinite(r)) ?? 0;
   const lastReps = [...repVals].reverse().find((r) => Number.isFinite(r)) ?? firstReps;
   const repsHeld = !(Number.isFinite(firstReps) && Number.isFinite(lastReps) && lastReps < firstReps * 0.85);
-  const ratingDrift = slope >= DRIFT_GREU_SLOPE_MIN && repsHeld;
+  let ratingDrift = slope >= DRIFT_GREU_SLOPE_MIN && repsHeld;
 
   // e1RM-suppression (rep-scheme-safe): e1RM trending DOWN at flat load. Only when
   // the e1RM fn is supplied (dp_e1rm_v1 ON) — otherwise degrade to rating-drift.
@@ -166,6 +166,10 @@ export function detectExerciseDrift(logs, ex, e1rmFn, now) {
       const first = e1[0];
       const last = e1[e1.length - 1];
       if (first > 0 && (first - last) / first >= DRIFT_E1RM_DROP_MIN) e1rmDrift = true;
+      // dp_drift_strength_held_v1: double progression adds reps at a load until it is hard
+      // (RDL 130x8 easy -> 130x10 -> 130x11 hard), so a rising greu share with e1RM held is
+      // progress, not under-recovery. (On a cut no e1rmFn is passed: ratings alone, as before.)
+      if (sessions && last >= first && isEnabled('dp_drift_strength_held_v1')) ratingDrift = false;
     }
   }
 

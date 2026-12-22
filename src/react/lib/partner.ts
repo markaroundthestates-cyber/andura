@@ -28,10 +28,11 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey } from '../../engine/sessionBuilder.js';
 import { buildExclusionTokens, isExcludedMovement } from '../../engine/movementExclusion.js';
 import { isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
-import { effectiveLoadKg, isBodyweightExercise } from '../../engine/bodyweightLoad.js';
+import { bodyweightFraction, effectiveLoadKg, isBodyweightExercise } from '../../engine/bodyweightLoad.js';
 import { getCurrentWeightKg } from './userProfile';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useOnboardingStore } from '../stores/onboardingStore';
+import { useProgresStore } from '../stores/progresStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { LastSessionSummary, LogEntry, SessionExerciseBreakdown } from '../stores/workoutStore';
 import { enrichExercisesWithPR, refreshPRRecordsFromLogs } from './prRecordsWriteback';
@@ -208,6 +209,7 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   // An ex-friend kept reading my live session and posting beats in it until my next
   // Start (Codex fix-review 12-16 auth #3). Best effort: no session → a no-op DELETE.
   await rest(`liveSessions/${uid}/members/${friendUid}`, 'DELETE');
+  await rest(`liveSessions/${uid}/beats/${friendUid}`, 'DELETE');
   const r = await rest(`users/${uid}/partners/${friendUid}`, 'DELETE');
   if (r.ok) {
     write(FRIENDS_KEY, cachedFriends().filter((f) => f.uid !== friendUid));
@@ -216,15 +218,61 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   return r.ok;
 }
 
+const WITHDRAW_TIMEOUT_MS = 8000;
+
+/** Data reset / account deletion: take back what waits with other people, before this
+ *  device forgets whom it asked — my unanswered requests, my live session, my place in a
+ *  friend's. The friends themselves stay (an account restored within 30 days comes back
+ *  whole). Best effort: never holds the reset or the deletion for longer than 8 s. */
+export async function withdrawShared(): Promise<void> {
+  const uid = myUid();
+  if (!uid) return;
+  await Promise.race([
+    Promise.all([
+      ...askedEmails().map((e) => rest(`friendRequests/${emailKey(e)}/${uid}`, 'DELETE')),
+      rest(`liveSessions/${uid}`, 'DELETE'),
+      // The rules allow it only while that session is open and I am in it.
+      ...cachedFriends().map((f) => rest(`liveSessions/${f.uid}/beats/${uid}`, 'DELETE')),
+    ]),
+    new Promise<void>((resolve) => { setTimeout(resolve, WITHDRAW_TIMEOUT_MS); }),
+  ]);
+}
+
+/** "Delete now", with the account node already gone: every friend drops me at the next
+ *  check (the same message as "remove friend"), and the requests waiting for me go. */
+export async function leaveFriendsForGood(friendUids: readonly string[]): Promise<void> {
+  const uid = myUid();
+  if (!uid) return;
+  const now = Date.now();
+  const email = myEmail();
+  const incoming = email ? await rest(`friendRequests/${emailKey(email)}`) : { ok: false, data: null };
+  await Promise.all([
+    ...friendUids.map((f) => rest(`partnerInbox/${f}/u_${uid}_${now}`, 'PUT', { type: 'unpair', from: uid, ts: now })),
+    ...friendUids.map((f) => rest(`liveSessions/${f}/beats/${uid}`, 'DELETE')),
+    ...Object.keys((incoming.data ?? {}) as object).map((from) => rest(`friendRequests/${emailKey(email!)}/${from}`, 'DELETE')),
+  ]);
+}
+
 // A bodyweight set is stored as bodyweight + belt, so his pull-ups read 110 kg on a
-// 60 kg friend's records. Only the belt weight means the same on both phones: it
-// travels next to the kg, and the receiver puts it on his own bodyweight.
+// 60 kg friend's records, and the friend could work out his weight. Only the belt
+// weight leaves the phone: as `addedKg`, which the receiver puts on his own bodyweight,
+// and as `kg`, which every version requires (an older app reads addedKg the same way).
 type SharedSet = SessionExerciseBreakdown['sets'][number] & { addedKg?: number };
 
-function beltKg(name: string, s: { kg: number; durationSec?: number }): { addedKg?: number } {
-  const mine = Number(getCurrentWeightKg());
-  if (!isBodyweightExercise(name) || s.durationSec || !(mine > 0)) return {};
-  return { addedKg: s.kg - effectiveLoadKg(name, 0, mine) };
+/** The body weight a session was logged on: a weigh-in saved later did not count in it. */
+function weightWhen(ts: number): number {
+  const known = useProgresStore.getState().weightLog.filter((e) => (e.editedAt ?? e.ts) <= ts);
+  return Number(known.length > 0
+    ? known.reduce((m, e) => (e.date > m.date ? e : m)).kg
+    : useOnboardingStore.getState().data.weight ?? getCurrentWeightKg());
+}
+
+/** The added load alone. Never below 0: the app has no assisted entry, so a lower total
+ *  is a set logged before the weight was known. Weight unknown now: the total may still
+ *  hold it (its entry was deleted since), so nothing is claimed. */
+function beltKg(name: string, kg: number, bodyKg: number): number {
+  if (!(bodyKg > 0) && bodyweightFraction(name) > 0) return 0;
+  return Math.max(0, kg - effectiveLoadKg(name, 0, bodyKg));
 }
 
 function onMyBodyweight(name: string, s: SharedSet): SessionExerciseBreakdown['sets'][number] {
@@ -235,26 +283,42 @@ function onMyBodyweight(name: string, s: SharedSet): SessionExerciseBreakdown['s
     : set;
 }
 
+function volumeAndPeak(sets: ReadonlyArray<{ kg: number; reps: number }>): { totalVolume: number; peakOneRM: number } {
+  return {
+    totalVolume: sets.reduce((v, s) => v + s.kg * s.reps, 0),
+    peakOneRM: Math.round(Math.max(0, ...sets.map((s) => s.kg * (1 + s.reps / 30))) * 10) / 10,
+  };
+}
+
 function toShared(summary: LastSessionSummary): SharedSession {
+  const bodyKg = weightWhen(summary.ts);
   return {
     title: summary.title,
     ts: summary.ts,
     ...(typeof summary.durationMin === 'number' ? { durationMin: summary.durationMin } : {}),
-    exercises: (summary.exercises ?? []).map((e) => ({
-      exerciseId: e.exerciseId,
-      exerciseName: e.exerciseName,
-      ...(e.engineName ? { engineName: e.engineName } : {}),
-      sets: e.sets.map((s) => ({
-        kg: s.kg,
-        reps: s.reps,
-        rating: s.rating,
-        timestamp: s.timestamp,
-        ...(s.durationSec ? { durationSec: s.durationSec } : {}),
-        ...beltKg(e.engineName ?? e.exerciseName, s),
-      })),
-      totalVolume: e.totalVolume,
-      peakOneRM: e.peakOneRM,
-    })),
+    exercises: (summary.exercises ?? []).map((e) => {
+      const name = e.engineName ?? e.exerciseName;
+      const onBody = isBodyweightExercise(name);
+      const sets: SharedSet[] = e.sets.map((s) => {
+        const kg = onBody ? beltKg(name, s.kg, bodyKg) : s.kg;
+        return {
+          kg,
+          reps: s.reps,
+          rating: s.rating,
+          timestamp: s.timestamp,
+          ...(s.durationSec ? { durationSec: s.durationSec } : {}),
+          ...(onBody ? { addedKg: kg } : {}),
+        };
+      });
+      return {
+        exerciseId: e.exerciseId,
+        exerciseName: e.exerciseName,
+        ...(e.engineName ? { engineName: e.engineName } : {}),
+        sets,
+        // Both totals carry the body weight too.
+        ...(onBody ? volumeAndPeak(sets) : { totalVolume: e.totalVolume, peakOneRM: e.peakOneRM }),
+      };
+    }),
   };
 }
 
@@ -345,6 +409,7 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
       await rest(`users/${uid}/partners/${from}`, 'DELETE');
       // Both ways: the one who left no longer reads or posts in my live session either.
       await rest(`liveSessions/${uid}/members/${from}`, 'DELETE');
+      await rest(`liveSessions/${uid}/beats/${from}`, 'DELETE');
       friends = friends.filter((f) => f.uid !== from);
       write(FRIENDS_KEY, friends);
       await rest(`partnerInbox/${uid}/${id}`, 'DELETE');
@@ -397,7 +462,8 @@ export function planPartnerImport(session: SharedSession): { exercises: SessionE
     if (isEquipmentMissingExercise(name) || (excl && isExcludedMovement(name, token, excl))) {
       skipped.push(toExerciseDisplay(name).name);
     } else if (e.sets.length > 0) {
-      exercises.push(e);
+      // What the sheet shows is what gets saved: bodyweight lifts on my own weight.
+      exercises.push(isBodyweightExercise(name) ? { ...e, sets: e.sets.map((x) => onMyBodyweight(name, x)) } : e);
     }
   }
   return { exercises, skipped };
@@ -409,15 +475,12 @@ export async function acceptPartnerSession(msg: PartnerSessionMessage): Promise<
   if (kept.length > 0) {
     const base = kept.map((e) => {
       const name = e.engineName ?? e.exerciseName;
-      const sets = e.sets.map(({ isPR: _p, prType: _t, ...s }) => onMyBodyweight(name, s));
+      const sets = e.sets.map(({ isPR: _p, prType: _t, ...s }) => s);
       return {
         ...e,
         exerciseName: toExerciseDisplay(name).name,
         sets,
-        ...(isBodyweightExercise(name) ? {
-          totalVolume: sets.reduce((v, s) => v + s.kg * s.reps, 0),
-          peakOneRM: Math.round(Math.max(0, ...sets.map((s) => s.kg * (1 + s.reps / 30))) * 10) / 10,
-        } : {}),
+        ...(isBodyweightExercise(name) ? volumeAndPeak(sets) : {}),
       };
     });
     const exercises = enrichExercisesWithPR(base, (DB.get<LogEntry[]>('logs') ?? []) as LogEntry[]);

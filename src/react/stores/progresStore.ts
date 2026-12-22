@@ -105,6 +105,14 @@ const BODY_FIELDS = [
 ] as const;
 type BodyField = (typeof BODY_FIELDS)[number];
 
+// Two YYYY-MM-DD days order by code point exactly as by localeCompare, which on Android
+// Hermes is a JNI collator call per comparison; anything else keeps localeCompare.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+function isoDayCompare(a: string, b: string): number {
+  if (ISO_DAY.test(a) && ISO_DAY.test(b)) return a < b ? -1 : a > b ? 1 : 0;
+  return a.localeCompare(b);
+}
+
 export function latestBodyMeasurements(
   entries: readonly BodyDataEntry[]
 ): LatestBodyMeasurements {
@@ -112,7 +120,7 @@ export function latestBodyMeasurements(
   // Sortare pe date (ISO YYYY-MM-DD, sortabil lex) cu fallback ts. Stabil:
   // cand date egale, intrarea cu ts mai mare castiga (cantarire mai noua azi).
   const sorted = [...entries].sort((a, b) => {
-    const dateCmp = (a.date ?? '').localeCompare(b.date ?? '');
+    const dateCmp = isoDayCompare(a.date ?? '', b.date ?? '');
     if (dateCmp !== 0) return dateCmp;
     return (a.ts ?? 0) - (b.ts ?? 0);
   });

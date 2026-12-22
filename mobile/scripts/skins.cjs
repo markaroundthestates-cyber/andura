@@ -18,6 +18,11 @@ const CLIP = 'pr.mp4';
 const MAX_CLIP_BYTES = 2.5 * 1024 * 1024;
 /** A living clip runs up to 10 s (ready). */
 const MAX_LIVE_BYTES = 4 * 1024 * 1024;
+/** Optional Signature look of a pack (signature.json) and its readiness ring art. */
+const SHAPES = ['cut', 'steel', 'edge', 'offset', 'filigree', 'arc'];
+const TITLES = ['condensed', 'serif'];
+const RING_FILES = ['ring.webp', 'ring.png'];
+const MAX_RING_BYTES = 512 * 1024;
 
 const luminance = (hex) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -69,6 +74,44 @@ function problems(theme, motion, exists) {
   return bad;
 }
 
+/** Problems of an optional signature.json. */
+function signatureProblems(sig) {
+  const bad = [];
+  for (const k of ['accent', 'background', 'surface', 'onAccent']) if (!HEX.test(sig[k] ?? '')) bad.push(`signature.${k}`);
+  if (!(sig.radius >= 0 && sig.radius <= 40)) bad.push('signature.radius');
+  if (!SHAPES.includes(sig.shape)) bad.push('signature.shape');
+  if (!TITLES.includes(sig.title)) bad.push('signature.title');
+  if (sig.recovery !== undefined) {
+    for (const k of ['fresh', 'easing', 'loaded']) if (!HEX.test(sig.recovery?.[k] ?? '')) bad.push(`signature.recovery.${k}`);
+  }
+  if (!bad.length && contrast(sig.onAccent, sig.accent) < 4.5) bad.push('signature.onAccent is hard to read on accent');
+  return bad;
+}
+
+/** Problems of ring.json; `size` is the side of the square ring picture in px. */
+function ringProblems(ring, size) {
+  const bad = [];
+  if (!(size > 0)) bad.push('ring: picture size');
+  const [cx, cy] = Array.isArray(ring.center) ? ring.center : [];
+  if (![cx, cy].every(Number.isFinite)) bad.push('ring.center');
+  if (!(ring.radius > 0) || !(ring.bandWidth > 0)) bad.push('ring.radius / bandWidth');
+  else if (size > 0 && (cx - ring.radius < 0 || cx + ring.radius > size || cy - ring.radius < 0 || cy + ring.radius > size)) bad.push('ring: band outside the picture');
+  for (const k of ['neutralColor', 'progressColor']) if (!HEX.test(ring[k] ?? '')) bad.push(`ring.${k}`);
+  return bad;
+}
+
+/** Width of a square PNG (IHDR) or WebP (VP8 / VP8L / VP8X) picture; 0 if unknown. */
+function pictureSize(buf) {
+  if (buf.length > 24 && buf.toString('ascii', 1, 4) === 'PNG') return buf.readUInt32BE(16);
+  if (buf.length > 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+    const kind = buf.toString('ascii', 12, 16);
+    if (kind === 'VP8X') return 1 + buf.readUIntLE(24, 3);
+    if (kind === 'VP8L') return 1 + (buf.readUInt32LE(21) & 0x3fff);
+    if (kind === 'VP8 ') return buf.readUInt16LE(26) & 0x3fff;
+  }
+  return 0;
+}
+
 /** Living clips: where each one lies in a theme folder. */
 const LIVE = {
   home: 'live/home_loop.mp4',
@@ -81,7 +124,7 @@ const LIVE = {
   progress: 'live/journey/progress.mp4',
 };
 
-function packSource(theme, motion, clip = false, live = []) {
+function packSource(theme, motion, clip = false, live = [], signature = null, ring = null) {
   const used = [...new Set(SLOTS.flatMap((s) => theme.layers[s]))];
   const images = used.map((name) => {
     const im = theme.images[name];
@@ -99,6 +142,8 @@ function packSource(theme, motion, clip = false, live = []) {
     `    decor: ${JSON.stringify(used.filter((n) => DECOR.test(n)))},`,
     `    pr: { ...${JSON.stringify({ title: motion.pr.title, tracks: motion.pr.tracks })}${clip ? `, video: require('./${theme.id}/${CLIP}')` : ''} },`,
     ...(live.length ? [`    live: { ${live.map((k) => `${k}: require('./${theme.id}/live_${k}.mp4')`).join(', ')} },`] : []),
+    ...(signature ? [`    signature: ${JSON.stringify(signature)},`] : []),
+    ...(ring ? [`    ring: { src: require('./${theme.id}/${ring.file}'), ...${JSON.stringify({ size: ring.size, center: ring.center, radius: ring.radius, band: ring.bandWidth, neutral: ring.neutralColor, progress: ring.progressColor })} },`] : []),
     '  },',
   ].join('\n');
 }
@@ -120,12 +165,23 @@ function main([from, ...only]) {
     if (clip && fs.statSync(clipFile).size > MAX_CLIP_BYTES) bad.push(`${CLIP} is too big`);
     const live = Object.keys(LIVE).filter((k) => fs.existsSync(path.join(from, d, LIVE[k])));
     for (const k of live) if (fs.statSync(path.join(from, d, LIVE[k])).size > MAX_LIVE_BYTES) bad.push(`${LIVE[k]} is too big`);
+    // Signature and ring are optional: a pack without them keeps its palette and a plain arc.
+    const signature = fs.existsSync(path.join(from, d, 'signature.json')) ? read('signature.json') : null;
+    if (signature) bad.push(...signatureProblems(signature));
+    const ringFile = RING_FILES.find((f) => fs.existsSync(path.join(from, d, f)));
+    let ring = null;
+    if (ringFile && fs.existsSync(path.join(from, d, 'ring.json'))) {
+      const pic = fs.readFileSync(path.join(from, d, ringFile));
+      ring = { ...read('ring.json'), file: ringFile, size: pictureSize(pic) };
+      if (pic.length > MAX_RING_BYTES) bad.push(`${ringFile} is too big`);
+      bad.push(...ringProblems(ring, ring.size));
+    }
     if (bad.length) throw new Error(`${d}:\n  ${bad.join('\n  ')}`);
-    return { dir: d, theme, motion, clip, live };
+    return { dir: d, theme, motion, clip, live, signature, ring };
   });
   if (!packs.length) throw new Error('no pack with a motion.json found');
   fs.rmSync(out, { recursive: true, force: true });
-  for (const { dir, theme, clip, live } of packs) {
+  for (const { dir, theme, clip, live, ring } of packs) {
     fs.mkdirSync(path.join(out, dir), { recursive: true });
     for (const name of new Set(SLOTS.flatMap((s) => theme.layers[s]))) {
       const f = theme.images[name].file;
@@ -133,13 +189,14 @@ function main([from, ...only]) {
     }
     if (clip) fs.copyFileSync(path.join(from, dir, CLIP), path.join(out, dir, CLIP));
     for (const k of live) fs.copyFileSync(path.join(from, dir, LIVE[k]), path.join(out, dir, `live_${k}.mp4`));
+    if (ring) fs.copyFileSync(path.join(from, dir, ring.file), path.join(out, dir, ring.file));
   }
-  const body = packs.map((p) => packSource(p.theme, p.motion, p.clip, p.live)).join('\n');
+  const body = packs.map((p) => packSource(p.theme, p.motion, p.clip, p.live, p.signature, p.ring)).join('\n');
   fs.writeFileSync(path.join(out, 'packs.js'), `// Generated by scripts/skins.cjs\nexport const PACKS = {\n${body}\n};\n`);
   console.log(`packs: ${packs.map((p) => p.dir).join(', ')}`);
   const skipped = ids.filter((d) => !ready.includes(d));
   if (skipped.length) console.log(`no motion.json yet: ${skipped.join(', ')}`);
 }
 
-module.exports = { problems, packSource };
+module.exports = { problems, packSource, signatureProblems, ringProblems, pictureSize };
 if (require.main === module) main(process.argv.slice(2));

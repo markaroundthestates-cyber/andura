@@ -101,6 +101,23 @@ describe('#2 progress bar after a mid-exercise swap', () => {
   });
 });
 
+describe('fixing a set already logged', () => {
+  it('0 reps: says why and stays open; nothing changes until it is valid', async () => {
+    renderWorkout();
+    await waitLoaded();
+    act(() => { useWorkoutStore.setState({ history: { 0: [set(60)] } }); });
+    fireEvent.click(await screen.findByTestId('set-history-0'));
+    fireEvent.change(screen.getByTestId('edit-logged-set-reps'), { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('edit-logged-set-save'));
+    expect(screen.getByTestId('edit-logged-set-error').textContent).toBe('Repetari intre 1 si 100.');
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 8 });
+    fireEvent.change(screen.getByTestId('edit-logged-set-reps'), { target: { value: '7' } });
+    fireEvent.click(screen.getByTestId('edit-logged-set-save'));
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 7 });
+    expect(screen.queryByTestId('edit-logged-set')).toBeNull();
+  });
+});
+
 describe('#3 rest preview of the next lift', () => {
   it('a lift already started previews the slot it resumes on (24), not its opener (16)', async () => {
     vi.mocked(getTodayWorkout).mockResolvedValue({

@@ -39,7 +39,8 @@ export { DATA_OWNER_UID_KEY, ownedByAnother } from './dataOwner.js';
 // by clearUserIndexedDB() (whole-namespace DB delete) — but keep the legacy key
 // here so a reset also clears any residual ring from a pre-migration build.
 // `andura-debug` (debug verbosity) + `andura-behavior-collect` (collection gate)
-// are the flag keys — wiped so reset = fresh start. None are cloud-synced.
+// are the flag keys — wiped so reset = fresh start. Neither key is cloud-synced (the
+// collection choice itself travels as settingsStore.activityLog).
 //
 // `dp-nof1-narration` = the one-shot N-of-1 winner record (written
 // workoutStore.logic.ts on a concluded experiment, read+cleared by the PostSummary

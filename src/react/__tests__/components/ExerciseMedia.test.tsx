@@ -97,4 +97,13 @@ describe('ExerciseMedia — loading skeleton', () => {
     expect(screen.queryByTestId('em-skeleton')).not.toBeInTheDocument();
     expect(screen.getByTestId('em-placeholder')).toBeInTheDocument();
   });
+
+  it('a single-picture card (static hold) shows the whole square, a thumbnail still crops', () => {
+    getExerciseMedia.mockReturnValue({ url: '/exercise-media/plank.webp', type: 'image' });
+    const { unmount } = render(<ExerciseMedia engineName="Plank" variant="card" testId="em" />);
+    expect(screen.getByTestId('em')).toHaveClass('object-contain');
+    unmount();
+    render(<ExerciseMedia engineName="Plank" variant="thumbnail" testId="em" />);
+    expect(screen.getByTestId('em')).toHaveClass('object-cover');
+  });
 });

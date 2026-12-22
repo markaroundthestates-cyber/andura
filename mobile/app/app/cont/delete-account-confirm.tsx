@@ -11,8 +11,9 @@
 // (localStorage.clear() on web, MMKV clearAll() on native — CR-03), so no
 // Tier-0 data lingers on the device after an account delete (GDPR Art. 17).
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
+import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
@@ -21,6 +22,7 @@ import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
 import { markAccountForDeletion, readDeletionMarker } from '../../../../src/react/lib/accountDeletion';
 import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
+import { withdrawShared } from '../../../../src/react/lib/partner';
 import { t } from '../../../../src/i18n/index.js';
 import { useTheme } from '../../../lib/theme';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -63,18 +65,31 @@ async function wipeLocalDeviceDB(uid: string): Promise<void> {
 export default function DeleteAccountConfirm() {
   const { colors } = useTheme();
   const setAuthenticated = useAppStore((s) => s.setAuthenticated);
-  // RN has no URL query (web navigate('/auth?reason=...')); the reason is a
-  // diagnostic hint only — the auth screen behavior is identical. We keep the
-  // happy path 1:1 and drop the query on the re-auth branch (still routes /auth).
   const [error, setError] = useState<string | null>(null);
 
+  // The cloud steps take seconds: one run at a time, shown on the button.
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+
   async function handleConfirm(): Promise<void> {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await deleteAccount();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function deleteAccount(): Promise<void> {
     setError(null);
     // §A016 — destructive action gate: require recent re-auth.
     if (!isAuthFresh()) {
       authSignOut();
       setAuthenticated(false);
-      gotoReplace('auth');
+      router.replace('/auth?reason=delete' as never);
       return;
     }
     // §56.5.2 — AWAIT the marker write (still-valid token) BEFORE authSignOut();
@@ -105,6 +120,7 @@ export default function DeleteAccountConfirm() {
         setError(t('confirm.deleteAccount.errorRetry'));
         return;
       }
+      await withdrawShared();
       // This phone stops getting the account's notifications now (a restore registers it again).
       await disableNativePush();
       await wipeLocalDeviceDB(authState.uid);
@@ -137,12 +153,13 @@ export default function DeleteAccountConfirm() {
       dangerDisc
       heading={t('confirm.deleteAccount.heading')}
       body={[t('confirm.deleteAccount.body1'), t('confirm.deleteAccount.body2')]}
-      acceptLabel={t('confirm.deleteAccount.acceptCta')}
+      acceptLabel={busy ? t('confirm.deleteAccount.busyCta') : t('confirm.deleteAccount.acceptCta')}
       acceptTestID="delete-confirm-accept"
       acceptVariant="danger"
       onAccept={() => { void handleConfirm(); }}
       cancelLabel={t('confirm.deleteAccount.cancelCta')}
       cancelTestID="delete-confirm-cancel"
+      busy={busy}
     >
       {error && (
         <Text

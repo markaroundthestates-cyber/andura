@@ -146,17 +146,19 @@ function moveKeptSlot(s: WorkoutState, fromIdx: number, toIdx: number): WorkoutS
 // reload resumes it; but a session abandoned hours ago (closed tab overnight,
 // PWA OS-killed mid-set) rehydrates a ghost "live session" pill that getCurrentMode
 // reads as 'active'. Discard the in-progress fields (KEEP sessionsHistory/streak/
-// lastSession) when the rehydrated sessionStart is older than this window.
+// lastSession) when the rehydrated session's last set is older than this window.
 const MAX_LIVE_SESSION_MS = 6 * 60 * 60 * 1000; // 6h
 
 // The same window for an app the OS kept in memory: rehydrate never runs there, so a
 // session left open on Monday was still "live" on Wednesday. Counted from the last set,
 // so a long session still being logged is never cut.
-export function isLiveSessionStale(now: number = Date.now()): boolean {
-  const { sessionStart, history } = useWorkoutStore.getState();
+function isStale({ sessionStart, history }: Pick<WorkoutState, 'sessionStart' | 'history'>, now: number): boolean {
   if (sessionStart === null) return false;
-  const last = Math.max(sessionStart, ...Object.values(history).flat().map((s) => s.timestamp ?? 0));
+  const last = Math.max(sessionStart, ...Object.values(history ?? {}).flat().map((s) => s.timestamp ?? 0));
   return now - last > MAX_LIVE_SESSION_MS;
+}
+export function isLiveSessionStale(now: number = Date.now()): boolean {
+  return isStale(useWorkoutStore.getState(), now);
 }
 
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
@@ -311,8 +313,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       deferredExercises: {},
         }),
 
-      finishSession: (summary) =>
+      finishSession: (finished) =>
         set((s) => {
+          const load = s.sessionExercises?.sessionStart === s.sessionStart ? s.sessionExercises?.load : undefined;
+          const summary = load?.intensityMod === 'minus' && (load.deloadPctDecrement ?? 0) > 0 ? { ...finished, deload: true as const } : finished;
           // CRIT #2 shape-check audit chat 5 — persist per-set logs to DB so
           // engine adapters (readiness/fatigue/adherence/MMI/stagnationDetector)
           // receive real session history from React production path. Pure
@@ -841,17 +845,14 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // APP-LIFECYCLE-01 — discard a STALE in-progress session on rehydrate so a
       // workout abandoned hours ago doesn't resurrect a ghost "live session" pill.
       // The 08.063 persist resumes an in-progress session across reload; that is
-      // correct for an accidental refresh, but a session whose sessionStart is
+      // correct for an accidental refresh, but a session whose last set is
       // older than MAX_LIVE_SESSION_MS (tab closed overnight, PWA OS-killed) must
       // reset to idle. Only the in-progress fields are cleared — sessionsHistory /
       // streak / lastStreakDate / lastSession / pausedSnapshot / deletedSessionTs
       // survive untouched (idle defaults match the create(...) initial state).
       merge: (persisted, current) => {
         const merged = { ...current, ...(persisted as Partial<WorkoutState>) };
-        if (
-          merged.sessionStart !== null
-          && Date.now() - merged.sessionStart > MAX_LIVE_SESSION_MS
-        ) {
+        if (merged.sessionStart !== null && isStale(merged, Date.now())) {
           // The sets already logged are real training — keep them for boot to
           // save on their own day instead of dropping them with the ghost.
           if (Object.values(merged.history ?? {}).some((sets) => sets.length > 0)) {

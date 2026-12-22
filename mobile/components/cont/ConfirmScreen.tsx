@@ -12,8 +12,8 @@
 // faza) vs `bg-danger text-white` (the warm danger fill — for Logout / Delete /
 // Reset). Cancel is always the neutral hairline pill.
 
-import type { ReactNode } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { BackHandler, View, Text, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SubHeader } from '../SubHeader';
 import { Card } from './fields';
@@ -21,6 +21,7 @@ import { Entrance } from '../motion/Entrance';
 import { PressableScale } from '../motion/PressableScale';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { contrast } from '../../lib/skins/skinColors';
 
 export type ConfirmAccentVariant = 'gradient' | 'danger';
 
@@ -50,6 +51,8 @@ interface ConfirmScreenProps {
   onAccept: () => void;
   cancelLabel: string;
   cancelTestID: string;
+  /** The action is running and cannot be called off: every way out waits for it. */
+  busy?: boolean;
 }
 
 export function ConfirmScreen({
@@ -69,11 +72,17 @@ export function ConfirmScreen({
   onAccept,
   cancelLabel,
   cancelTestID,
+  busy = false,
 }: ConfirmScreenProps) {
   const { colors } = useTheme();
+  useEffect(() => {
+    if (!busy) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [busy]);
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.paper }}>
-      <SubHeader title={title} onBack={onCancel} testIdBack={backTestID} danger={dangerHeader} />
+      <SubHeader title={title} onBack={busy ? () => {} : onCancel} testIdBack={backTestID} danger={dangerHeader} />
 
       <ScrollView
         style={{ flex: 1 }}
@@ -121,6 +130,8 @@ export function ConfirmScreen({
             <PressableScale
               testID={acceptTestID}
               accessibilityRole="button"
+              accessibilityState={{ disabled: busy, busy }}
+              disabled={busy}
               onPress={onAccept}
               style={{ borderRadius: 999, overflow: 'hidden' }}
             >
@@ -135,7 +146,7 @@ export function ConfirmScreen({
                 </LinearGradient>
               ) : (
                 <View style={{ paddingVertical: 16, alignItems: 'center', backgroundColor: colors.brickDark }}>
-                  <Text style={{ fontSize: 16, fontWeight: '600', color: '#ffffff' }}>{acceptLabel}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: '600', color: contrast('#ffffff', colors.brickDark) >= 4.5 ? '#ffffff' : colors.paper }}>{acceptLabel}</Text>
                 </View>
               )}
             </PressableScale>
@@ -143,6 +154,8 @@ export function ConfirmScreen({
             <PressableScale
               testID={cancelTestID}
               accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
               onPress={onCancel}
               style={{
                 paddingVertical: 16,
@@ -151,6 +164,7 @@ export function ConfirmScreen({
                 borderWidth: 1,
                 borderColor: colors.line,
                 backgroundColor: colors.paper2,
+                opacity: busy ? 0.5 : 1,
               }}
             >
               <Text style={{ fontSize: 16, fontWeight: '500', color: colors.ink }}>{cancelLabel}</Text>

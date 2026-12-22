@@ -32,6 +32,9 @@ interface SettingsState {
   unitSystem: 'kg' | 'lb';
   weekStart: WeekStart;
   telemetryOptIn: boolean;
+  /** The activity log switch, for every device of the account (debugLog.ts keeps each
+   *  device's own copy). null = never touched: the log is on. */
+  activityLog: boolean | null;
   dataExportConsent: boolean;
   bottomNavStyle: 'compact' | 'comfortable';
   acceptedDisclaimer: boolean;
@@ -52,6 +55,7 @@ interface SettingsActions {
   setUnitSystem: (u: 'kg' | 'lb') => void;
   setWeekStart: (w: WeekStart) => void;
   setTelemetryOptIn: (v: boolean) => void;
+  setActivityLog: (v: boolean) => void;
   setDataExportConsent: (v: boolean) => void;
   setBottomNavStyle: (s: 'compact' | 'comfortable') => void;
   acceptDisclaimer: () => void;
@@ -81,6 +85,7 @@ const DEFAULTS: SettingsState = {
   // (sentry.js beforeSend). Field name kept (`telemetryOptIn`) to avoid a
   // store/sync migration; the user-facing label is "Crash reporting".
   telemetryOptIn: true,
+  activityLog: null,
   dataExportConsent: true,
   bottomNavStyle: 'comfortable',
   acceptedDisclaimer: false,
@@ -121,6 +126,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
       setUnitSystem: (unitSystem) => set({ unitSystem }),
       setWeekStart: (weekStart) => set({ weekStart }),
       setTelemetryOptIn: (telemetryOptIn) => set({ telemetryOptIn }),
+      setActivityLog: (activityLog) => set({ activityLog }),
       setDataExportConsent: (dataExportConsent) => set({ dataExportConsent }),
       setBottomNavStyle: (bottomNavStyle) => set({ bottomNavStyle }),
       acceptDisclaimer: () =>
@@ -147,6 +153,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         unitSystem: state.unitSystem,
         weekStart: state.weekStart,
         telemetryOptIn: state.telemetryOptIn,
+        activityLog: state.activityLog,
         dataExportConsent: state.dataExportConsent,
         bottomNavStyle: state.bottomNavStyle,
         acceptedDisclaimer: state.acceptedDisclaimer,

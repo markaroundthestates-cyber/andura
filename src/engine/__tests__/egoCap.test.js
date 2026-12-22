@@ -41,8 +41,9 @@ describe('isEgoJump / egoCappedKg — pure', () => {
     expect(isEgoJump({ recKg: 60, loggedKg: 70, loggedReps: 5, rMin: 8, wasHard: false, wasEasy: false })).toBe(false);
   });
 
-  it('egoCappedKg = rec × ratio', () => {
-    expect(egoCappedKg(60)).toBeCloseTo(60 * EGO_JUMP_RATIO, 6);
+  it('egoCappedKg = the original rec (never above it)', () => {
+    expect(egoCappedKg(60)).toBe(60);
+    expect(egoCappedKg(60)).toBeLessThan(60 * EGO_JUMP_RATIO);
   });
 });
 
@@ -136,4 +137,53 @@ describe('ego-jump cap — missed reps measured against the shown target', () =>
     expect(r.dir).toBe('down');
     expect(r.newKg).toBeLessThan(150);
   });
+});
+
+// Founder sessions 2026-12-04 / 12-07 / 12-21: a jump far above the rec, short on
+// reps (rated 8.5), then the next set was shown at rec x 1.25 — ABOVE the rec he had
+// just failed to justify (RDL 110, shoulder press 70, pec deck 64). He went back to
+// the rec every time. The next set now returns to the original rec, never below the
+// PR floor (RDL: 110x5 / 100x8 in November → 100). Logs = the real sets logged before
+// the jump; flags = shipped defaults.
+describe('ego-jump cap — real cases return to the original rec', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const day = (/** @type {string} */ d, /** @type {number} */ i) => Date.parse(`${d}T07:00:00Z`) + i * 60000;
+  const CASES = [
+    {
+      ex: 'Romanian Deadlift', recKg: 90, recReps: 8, loggedKg: 120, reps: 3, expectKg: 100, nowMs: day('2026-12-04', 9),
+      logs: [
+        ['2026-11-08', 90, 8], ['2026-11-08', 90, 8], ['2026-11-08', 110, 5],
+        ['2026-11-18', 100, 8], ['2026-11-18', 100, 5], ['2026-11-18', 60, 8],
+        ['2026-12-04', 90, 12],
+      ],
+    },
+    {
+      ex: 'Machine Shoulder Press', recKg: 60, recReps: 8, loggedKg: 80, reps: 3, nowMs: day('2026-12-07', 9),
+      logs: [
+        ['2026-11-30', 50, 9], ['2026-12-03', 50, 9], ['2026-12-03', 50, 9], ['2026-12-03', 50, 8],
+        ['2026-12-07', 60, 8],
+      ],
+    },
+    {
+      ex: 'Reverse Pec Deck', recKg: 50, recReps: 12, loggedKg: 77, reps: 5, nowMs: day('2026-12-21', 9),
+      logs: [
+        ['2026-12-05', 41, 12], ['2026-12-05', 50, 9], ['2026-12-08', 50, 10], ['2026-12-08', 50, 9],
+        ['2026-12-14', 50, 9], ['2026-12-14', 50, 10], ['2026-12-17', 50, 12], ['2026-12-17', 50, 11],
+      ],
+    },
+  ];
+  for (const c of CASES) {
+    it(`${c.ex}: rec ${c.recKg} → ${c.loggedKg}x${c.reps} hard → next set ${c.expectKg ?? c.recKg} (was rec x 1.25)`, () => {
+      localStorage.clear();
+      DB.set('logs', c.logs.map(([d, w, reps], i) => ({ ex: c.ex, w, kg: w, reps: String(reps), rpe: 7.5, ts: day(/** @type {string} */ (d), i) })));
+      const r = DP.checkInSessionAdjust(c.ex, [8.5], [c.reps], {
+        recKg: c.recKg, recReps: c.recReps, loggedKg: c.loggedKg, setIdx: 1, nowMs: c.nowMs,
+      });
+      expect(r.adjust).toBe(true);
+      expect(r.dir).toBe('down');
+      expect(r.newKg).toBe(c.expectKg ?? c.recKg);
+      expect(r.newKg).toBeLessThan(c.recKg * EGO_JUMP_RATIO);
+      expect(r.msg).toContain(String(r.newKg));
+    });
+  }
 });

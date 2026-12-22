@@ -7,20 +7,14 @@
 
 import { RotateCcw } from 'lucide-react-native';
 import { logger } from '../../../../src/util/logger.js';
-import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { useNutritionStore } from '../../../../src/react/stores/nutritionStore';
-import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
-import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
-import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
-import { useProgresStore } from '../../../../src/react/stores/progresStore';
-import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
-import { useCoachStore } from '../../../../src/react/stores/coachStore';
+import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
 import {
   clearUserDataKeys,
   clearUserIndexedDB,
   clearUserCloudData,
 } from '../../../../src/util/dataReset.js';
 import { forgetStaleReads } from '../../../../src/react/lib/storeSync';
+import { withdrawShared } from '../../../../src/react/lib/partner';
 import { toast } from '../../../../src/react/lib/toast';
 import { t } from '../../../../src/i18n/index.js';
 import { ConfirmScreen } from '../../../components/cont/ConfirmScreen';
@@ -33,16 +27,7 @@ import { useTheme } from '../../../lib/theme';
 function wipeAllLocalData(): void {
   try {
     forgetStaleReads();
-    useWorkoutStore.getState().reset();
-    useWorkoutStore.getState().resetStreak();
-    useWorkoutStore.setState({ lastSession: null, sessionsHistory: [], abandonedSession: null });
-    useNutritionStore.getState().reset();
-    useOnboardingStore.getState().reset();
-    useSettingsStore.getState().reset();
-    useScheduleStore.getState().resetWeekly();
-    useProgresStore.getState().reset();
-    useAerobicStore.getState().reset();
-    useCoachStore.setState({ schedContext: 'workout', persona: 'gigica', reactivateDismissed: false });
+    resetInMemoryStores();
     clearUserDataKeys();
     void clearUserIndexedDB();
   } catch (e) {
@@ -53,6 +38,8 @@ function wipeAllLocalData(): void {
 export default function ResetDataConfirm() {
   const { colors } = useTheme();
   function handleConfirm(): void {
+    // Reads whom I asked before the wipe forgets it; the session stays, so it can finish after.
+    void withdrawShared();
     wipeAllLocalData();
     // Tier 2 cloud DELETE — surface a toast on failure (so a silent cloud-wipe
     // failure that would resurrect on next boot is reported). Verbatim from web.

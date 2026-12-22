@@ -13,7 +13,7 @@
 // a CSS-var transform with no RN equivalent yet — design-polish wave).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { AppState, ScrollView, View, Text, Pressable, Image, InteractionManager } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
@@ -26,6 +26,8 @@ import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
 import { planFingerprint } from '../../../../src/react/lib/planCache';
+import { newComposeRun, ComposeSuperseded } from '../../../../src/engine/composeSteps.js';
+import type { ComposeRun } from '../../../../src/engine/composeSteps.js';
 import { getTodayReadiness } from '../../../../src/engine/readiness.js';
 import { kv } from '../../../../src/storage/kv';
 import { t } from '../../../../src/i18n/index.js';
@@ -38,7 +40,9 @@ import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCard';
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
-import { CoachTodayCard } from '../../../components/Antrenor/CoachTodayCard';
+import { CoachTodayCard, coachTodayTitle } from '../../../components/Antrenor/CoachTodayCard';
+import { SignatureCoachHero } from '../../../components/Antrenor/SignatureCoachHero';
+import { Decor, SIGNATURE_METRICS, useSignature } from '../../../components/signature';
 import { CoachRestCard } from '../../../components/Antrenor/CoachRestCard';
 import { DeloadWeekNotice } from '../../../components/Antrenor/DeloadWeekNotice';
 import { ReadinessVerdict } from '../../../components/Antrenor/ReadinessVerdict';
@@ -103,18 +107,24 @@ function readPersistedCoachSnapshot(): CoachTodayOutput | null {
   return null;
 }
 
-function writePersistedCoachSnapshot(data: CoachTodayOutput): void {
-  let fp: string | null = null;
+// What a compose started from. Taken BEFORE it runs: the compose yields, so a set, an
+// energy check or a sync can land in the middle, and a stamp read at the end would mark
+// the older plan valid for the newer state.
+type SnapshotStamp = { day: string; fp: string | null };
+function snapshotStamp(): SnapshotStamp {
   try {
-    fp = planFingerprint();
+    return { day: todayLocalKey(), fp: planFingerprint() };
   } catch {
-    fp = null;
+    return { day: todayLocalKey(), fp: null };
   }
+}
+
+function writePersistedCoachSnapshot(data: CoachTodayOutput, { day, fp }: SnapshotStamp): void {
   if (fp === null) {
     _cachedCoach = null;
     return;
   }
-  const snap: CoachSnapshot = { day: todayLocalKey(), fp, data };
+  const snap: CoachSnapshot = { day, fp, data };
   _cachedCoach = snap;
   if (IS_JEST) return;
   try {
@@ -137,6 +147,8 @@ function formatHeaderDate(now: Date): string {
 
 export default function Antrenor(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signature = sig.shape !== 'plain';
   const trainingType = useOnboardingStore((s) => s.data.trainingType ?? 'gym');
   const phase = useWorkoutStore((s) => s.phase);
   const exIdx = useWorkoutStore((s) => s.exIdx);
@@ -170,32 +182,46 @@ export default function Antrenor(): React.JSX.Element {
   const profileInitial = getUserProfileDisplay().initial;
 
   const [coach, setCoach] = useState<CoachTodayOutput | null>(() => readMemoryCoachSnapshot());
+  // Cold start: the compose waits until the persisted snapshot was read AND committed.
+  // Started on its own timer it could run first: the snapshot's render then queued
+  // behind seconds of synchronous compose and the hero appeared only with the fresh plan.
+  const [coldReadDone, setColdReadDone] = useState<boolean>(() => _cachedCoach !== null || IS_JEST);
   useEffect(() => {
-    if (_cachedCoach || IS_JEST) return undefined;
+    if (coldReadDone) return undefined;
     const timer = setTimeout(() => {
       const snap = readPersistedCoachSnapshot();
       if (snap) setCoach((prev) => prev ?? snap);
+      setColdReadDone(true);
     }, 0);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [coachError, setCoachError] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
+  // The refresh still composing. A newer trigger (focus, cloud sync, schedule) supersedes
+  // it: the compose yields between steps now, so the sync callback lands mid-compose and
+  // the old run stops at its next step instead of finishing a plan nobody will show.
+  const coachRunRef = useRef<ComposeRun | null>(null);
   const refreshCoach = useCallback(() => {
-    if (scheduleEditMode) return () => {};
+    if (scheduleEditMode || !coldReadDone) return () => {};
     let cancelled = false;
     const run = () => {
-      getCoachToday()
+      if (coachRunRef.current) coachRunRef.current.superseded = true;
+      const coachRun = newComposeRun();
+      coachRunRef.current = coachRun;
+      const stamp = snapshotStamp();
+      getCoachToday({ run: coachRun })
         .then((c) => {
-          if (!cancelled) {
-            writePersistedCoachSnapshot(c);
+          if (!cancelled && !coachRun.superseded) {
+            writePersistedCoachSnapshot(c, stamp);
             setCoach(c);
             setCoachError(false);
             setReadinessTick((n) => n + 1);
           }
         })
-        .catch(() => {
-          if (!cancelled) setCoachError(true);
+        .catch((e: unknown) => {
+          if (!cancelled && !(e instanceof ComposeSuperseded)) setCoachError(true);
         });
     };
     if (IS_JEST) {
@@ -204,12 +230,18 @@ export default function Antrenor(): React.JSX.Element {
         cancelled = true;
       };
     }
-    const timer = setTimeout(run, _cachedCoach ? 32 : 16);
+    // After the running interactions (tab switch, entrance animations); the compose
+    // itself yields between steps (composeSteps), so taps get through while it runs.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(run, _cachedCoach ? 32 : 16);
+    });
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      task.cancel();
+      if (timer !== null) clearTimeout(timer);
     };
-  }, [scheduleEditMode]);
+  }, [scheduleEditMode, coldReadDone]);
 
   // Re-evaluate readiness + plan whenever Antrenor regains focus (e.g. returning
   // from energy-check) so ReadinessOrb updates immediately.
@@ -234,10 +266,26 @@ export default function Antrenor(): React.JSX.Element {
     };
   }, [refreshCoach]);
 
+  // Left open overnight and brought back: another day, another plan. The sync above would
+  // redo it, but only with signal.
+  const shownDay = useRef(todayLocalKey());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' || shownDay.current === todayLocalKey()) return;
+      shownDay.current = todayLocalKey();
+      setReadinessTick((n) => n + 1);
+      refreshCoach();
+    });
+    return () => sub.remove();
+  }, [refreshCoach]);
+
   const readiness = coach?.readiness ?? null;
   // readinessTick guarantees fresh DB.get('readiness') read after focus / cloud sync.
   void readinessTick;
   const energyCheckDoneToday = getTodayReadiness() != null;
+  // Today's check exists but the plan (and its readiness read) is still composing:
+  // a neutral loading line, never the "run today's energy check" prompt.
+  const readinessLoading = coach === null && !coachError && energyCheckDoneToday;
   const hasTrainedBefore = sessionsHistoryLen > 0;
 
   const enterHeader = useEntrance(0);
@@ -259,6 +307,10 @@ export default function Antrenor(): React.JSX.Element {
       : coach !== null
         ? !coach.isRestDay
         : schedContext === 'workout';
+
+  // Signature hero title: today's session once the plan is in (never a provisional one),
+  // the recovery title on a rest day.
+  const heroTitle = showWorkoutCard ? (coach ? coachTodayTitle(coach.plannedWorkout) : null) : t('coachRest.title');
 
   const handleStart = (): void => {
     goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
@@ -285,46 +337,9 @@ export default function Antrenor(): React.JSX.Element {
     );
   }
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      testID="antrenor-home"
-      accessibilityLabel={t('antrenor.ariaLabel')}
-      style={{ flex: 1, backgroundColor: 'transparent' }}
-      contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
-    >
-      {/* Pulse header — mono date eyebrow, display title + PulseMark, serif subtitle. */}
-      <Animated.View entering={enterHeader} style={{ marginBottom: 16 }}>
-        <Text
-          testID="antrenor-header-date"
-          className="font-mono"
-          style={{ fontSize: 11, letterSpacing: 0.6, color: colors.ink3 }}
-        >
-          {formatHeaderDate(new Date())}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
-          <Text className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
-            {t('tabs.antrenor.title')}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <PulseMark size={34} />
-            <Pressable
-              onPress={() => goto('cont')}
-              testID="antrenor-header-avatar"
-              accessibilityRole="button"
-              accessibilityLabel={t('cont.avatar.headerLabel')}
-            >
-              <UserAvatar own avatarId={avatarId} initial={profileInitial} size={34} />
-            </Pressable>
-          </View>
-        </View>
-        <Text className="font-serif" style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 2 }}>
-          {t('antrenor.subtitle')}
-        </Text>
-      </Animated.View>
-
-      <SkinWindow height={150} />
-
+  // Error / resume / reactivate outrank everything below the header (Signature renders them inside the hero, above the ring).
+  const priorityCards = (
+    <>
       {coachError && (
         <View
           testID="antrenor-error-banner"
@@ -354,11 +369,78 @@ export default function Antrenor(): React.JSX.Element {
           onDismiss={dismissReactivate}
         />
       )}
+    </>
+  );
+
+  return (
+    <ScrollView
+      ref={scrollRef}
+      testID="antrenor-home"
+      accessibilityLabel={t('antrenor.ariaLabel')}
+      style={{ flex: 1, backgroundColor: 'transparent' }}
+      contentContainerStyle={{ paddingTop: signature ? 4 : 16, paddingHorizontal: signature ? SIGNATURE_METRICS.gutter : 20, paddingBottom: 24 }}
+    >
+      {signature ? (
+        <Animated.View entering={enterHeader}>
+          <SignatureCoachHero
+            dateLabel={formatHeaderDate(new Date())}
+            title={heroTitle}
+            subtitle={t('antrenor.subtitle')}
+            readiness={readiness}
+            energyCheckDoneToday={energyCheckDoneToday}
+            readinessLoading={readinessLoading}
+            hasTrainedBefore={hasTrainedBefore}
+            energyCtaAnchor={energyCtaAnchor}
+            avatarId={avatarId}
+            profileInitial={profileInitial}
+            priority={priorityCards}
+          />
+        </Animated.View>
+      ) : (
+      <>
+      {/* Pulse header — mono date eyebrow, display title + PulseMark, serif subtitle. */}
+      <Animated.View entering={enterHeader} style={{ marginBottom: 16 }}>
+        <Text
+          testID="antrenor-header-date"
+          className="font-mono"
+          style={{ fontSize: 11, letterSpacing: 0.6, color: colors.ink3 }}
+        >
+          {formatHeaderDate(new Date())}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+          <Text className="font-display" style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
+            {t('tabs.antrenor.title')}
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <PulseMark size={34} />
+            <Pressable
+              onPress={() => goto('cont')}
+              testID="antrenor-header-avatar"
+              hitSlop={7}
+              accessibilityRole="button"
+              accessibilityLabel={t('cont.avatar.headerLabel')}
+            >
+              <UserAvatar own avatarId={avatarId} initial={profileInitial} size={34} />
+            </Pressable>
+          </View>
+        </View>
+        <Text className="font-serif" style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 2 }}>
+          {t('antrenor.subtitle')}
+        </Text>
+      </Animated.View>
+
+      <SkinWindow height={150} />
+      </>
+      )}
+
+      {!signature && priorityCards}
 
       <PatternsBanner banners={coach?.patternsBanner ?? []} />
       <AlertsBanner alerts={coach?.alerts ?? []} />
 
-      {/* Pulse readiness HERO — translucent glass card + aqua wash + tappable orb + energy-check CTA. */}
+      {/* Pulse readiness HERO — translucent glass card + aqua wash + tappable orb + energy-check CTA.
+          Signature: the readiness ring lives in the hero above. */}
+      {!signature && (
       <Animated.View entering={enterHero}>
         <PulseCard
           glow="aqua"
@@ -415,6 +497,14 @@ export default function Antrenor(): React.JSX.Element {
                   </View>
                 )}
               </>
+            ) : readinessLoading ? (
+              <Text
+                testID="readiness-loading"
+                className="font-serif"
+                style={{ fontFamily: 'SpaceGrotesk', fontStyle: 'italic', fontSize: 14, color: colors.ink2, marginTop: 6 }}
+              >
+                {t('common.loading')}
+              </Text>
             ) : (
               <Text
                 testID="readiness-empty-microcopy"
@@ -438,13 +528,14 @@ export default function Antrenor(): React.JSX.Element {
           </View>
         </PulseCard>
       </Animated.View>
+      )}
 
       <PRNotificationBanner prHit={prHit} />
 
       <Animated.View entering={enterCoach}>
         {showWorkoutCard ? (
           <>
-            <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} />
+            <CoachTodayCard onStart={handleStart} workout={coach?.plannedWorkout ?? null} titleInHero={heroTitle !== null} />
             {coach?.plannedWorkout?.intensityMod === 'minus' && (
               <DeloadWeekNotice workout={coach.plannedWorkout} />
             )}
@@ -454,6 +545,7 @@ export default function Antrenor(): React.JSX.Element {
             onLightSession={handleStart}
             onOverride={handleOverrideToCalendar}
             restReason={coach?.restReason ?? null}
+            titleInHero
           />
         )}
       </Animated.View>
@@ -469,6 +561,15 @@ export default function Antrenor(): React.JSX.Element {
       </Animated.View>
 
       {trainingType === 'both' && <BothModeAerobicCard />}
+
+      {/* Signature: the pack's crest between two hairlines closes the page (ornament only). */}
+      {signature && sig.emblem ? (
+        <Decor testID="antrenor-signature-crest" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8, opacity: 0.8 }}>
+          <View style={{ width: 56, height: 1, backgroundColor: sig.accent, opacity: 0.5 }} />
+          <Image source={sig.emblem} style={{ width: 18, height: 18 }} resizeMode="contain" />
+          <View style={{ width: 56, height: 1, backgroundColor: sig.accent, opacity: 0.5 }} />
+        </Decor>
+      ) : null}
 
       {/* First-session coach-marks (web parity): once for a never-trained user who
           has not seen them; renders in the app-root overlay layer. */}

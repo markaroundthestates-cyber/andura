@@ -44,6 +44,7 @@ import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
 import { keptSessionList } from '../../../lib/sessionLimits';
+import { readSetEdit } from '../../../lib/setEdit';
 import { gotoPath } from '../../../lib/navigation';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -197,6 +198,7 @@ export function Workout(): JSX.Element {
   const [editingSet, setEditingSet] = useState<number | null>(null);
   const [editSetKg, setEditSetKg] = useState<string>('');
   const [editSetReps, setEditSetReps] = useState<string>('');
+  const [editSetError, setEditSetError] = useState<string | null>(null);
   // WARM-UP RAMP (in-workout, gym-log arc follow-up 2026-06-12). The engine's
   // primer ladder (warmup.warmupSets, behind dp_warmup_ramp_v1) was preview-only
   // text; WarmupRampCard below walks it set-by-set with SHORT own rests. Empty
@@ -236,9 +238,13 @@ export function Workout(): JSX.Element {
   useEffect(() => {
     const start = useWorkoutStore.getState().sessionStart;
     if (exercises !== null && exercises.length > 0 && start !== null) {
-      useWorkoutStore.getState().setSessionExercises(start, exercises);
+      useWorkoutStore.getState().setSessionExercises(start, exercises, {
+        intensityMod: engineIntensityMod,
+        energyAdjustment: energyAdjustment ?? null,
+        deloadPctDecrement,
+      });
     }
-  }, [exercises, sessionStart]);
+  }, [exercises, sessionStart, engineIntensityMod, energyAdjustment, deloadPctDecrement]);
 
   // Bound exIdx în caz session state contamination (NU index past array).
   // 3-state guard: exercises===null → loading state; [] → empty state branch;
@@ -427,13 +433,21 @@ export function Workout(): JSX.Element {
     setEditingSet(setIdx);
     setEditSetKg(String(logged.kg));
     setEditSetReps(String(logged.reps));
+    setEditSetError(null);
   }
   function saveEditLoggedSet(): void {
     if (editingSet === null) return;
-    const kg = Number(editSetKg);
-    const reps = Number(editSetReps);
-    if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
-      editSessionSet(safeExIdx, editingSet, { kg, reps });
+    const logged = (history[safeExIdx] ?? [])[editingSet];
+    if (logged) {
+      const edit = readSetEdit(editSetKg, editSetReps, {
+        exercise: currentExercise.engineName ?? currentExercise.name,
+        loggedKg: logged.kg,
+      });
+      if (edit.error !== undefined) {
+        setEditSetError(edit.error);
+        return;
+      }
+      editSessionSet(safeExIdx, editingSet, edit);
     }
     setEditingSet(null);
   }
@@ -2389,7 +2403,7 @@ export function Workout(): JSX.Element {
               logs row is written at finish from the corrected history). */}
           {editingSet !== null && (
             <div
-              className="pulse-card pulse-card-tight p-3 mb-4 flex items-center gap-2"
+              className="pulse-card pulse-card-tight p-3 mb-4 flex flex-wrap items-center gap-2"
               data-testid="edit-logged-set"
             >
               <span className="text-xs text-ink2 font-mono whitespace-nowrap">
@@ -2398,7 +2412,7 @@ export function Workout(): JSX.Element {
               <input
                 type="number" inputMode="decimal" min={0} step="0.5"
                 value={editSetKg}
-                onChange={(e) => setEditSetKg(e.target.value)}
+                onChange={(e) => { setEditSetKg(e.target.value); setEditSetError(null); }}
                 aria-label={t('workout.editSet.kgAria')}
                 data-testid="edit-logged-set-kg"
                 className="w-16 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
@@ -2407,7 +2421,7 @@ export function Workout(): JSX.Element {
               <input
                 type="number" inputMode="numeric" min={1} step="1"
                 value={editSetReps}
-                onChange={(e) => setEditSetReps(e.target.value)}
+                onChange={(e) => { setEditSetReps(e.target.value); setEditSetError(null); }}
                 aria-label={t('workout.editSet.repsAria')}
                 data-testid="edit-logged-set-reps"
                 className="w-14 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
@@ -2429,6 +2443,11 @@ export function Workout(): JSX.Element {
               >
                 {t('workout.editSet.cancel')}
               </button>
+              {editSetError !== null && (
+                <p role="alert" data-testid="edit-logged-set-error" className="w-full text-xs text-danger">
+                  {editSetError}
+                </p>
+              )}
             </div>
           )}
 

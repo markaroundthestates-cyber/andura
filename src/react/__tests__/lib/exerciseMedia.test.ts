@@ -46,8 +46,13 @@ describe('exerciseMedia — interim public-domain images', () => {
   // Antagonist-only / alias gaps the family graph can't reach are hand-mapped to
   // the closest covered sibling (Daniel-approved interim "varianta cealalta").
   it('hand-aliased gaps resolve to the closest covered sibling', () => {
-    expect(getExerciseMedia('Tibialis Raise')!.url).toBe('/exercise-media/standing-calf-raise-machine.webp');
+    // Not the calf raise: a tibialis raise is the opposite movement.
+    expect(getExerciseMedia('DB Tibialis Raise')!.url).toBe('/exercise-media/tibialis-raise.webp');
     expect(getExerciseMedia('Face Pulls')!.url).toBe('/exercise-media/face-pull.webp');
+    // The automatic sibling walk lands on a different movement for these.
+    expect(getExerciseMedia('Bodyweight Donkey Calf Raise')!.url).toBe('/exercise-media/standing-calf-raise-machine.webp');
+    expect(getExerciseMedia('Seated Good Morning')!.url).toBe('/exercise-media/romanian-deadlift.webp');
+    expect(getExerciseMedia('Kettlebell Front Rack Carry')!.url).toBe('/exercise-media/farmer-s-walk-db.webp');
   });
 
   it('alt text is the RO demonstration label', () => {
@@ -58,6 +63,7 @@ describe('exerciseMedia — interim public-domain images', () => {
   // ship orphan webp files that nothing references. Guards against drift between
   // the generator (scripts/_fetch_exercise_media.cjs) and the committed assets.
   it('manifest <-> public/exercise-media files stay in sync (both frames)', () => {
+    expect(getExerciseMedia('plank')?.url2).toBeUndefined();
     expect(existsSync(MEDIA_DIR)).toBe(true);
     const all = readdirSync(MEDIA_DIR).filter((f) => f.endsWith('.webp'));
     // Primary frames (start of movement) = *.webp without the -2 suffix.
@@ -67,9 +73,10 @@ describe('exerciseMedia — interim public-domain images', () => {
       const m = getExerciseMedia(slug);
       expect(m, `orphan image not in manifest: ${slug}.webp`).not.toBeNull();
       expect(m!.url).toBe(`/exercise-media/${slug}.webp`);
-      // The second frame (end of movement) must exist + be wired.
-      expect(existsSync(join(MEDIA_DIR, `${slug}-2.webp`)), `missing 2nd frame: ${slug}-2.webp`).toBe(true);
-      expect(m!.url2).toBe(`/exercise-media/${slug}-2.webp`);
+      // The second frame (end of movement) must exist + be wired — or, for a static
+      // hold, be absent on disk AND unasked for (one picture).
+      const hasEnd = existsSync(join(MEDIA_DIR, `${slug}-2.webp`));
+      expect(m!.url2, `frame 2 wiring vs disk: ${slug}`).toBe(hasEnd ? `/exercise-media/${slug}-2.webp` : undefined);
     }
   });
 });

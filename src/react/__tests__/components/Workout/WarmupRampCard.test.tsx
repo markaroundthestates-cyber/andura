@@ -51,6 +51,18 @@ describe('WarmupRampCard', () => {
     expect(screen.getByTestId('warmup-rest')).toHaveTextContent('45');
   });
 
+  it('the rest follows the clock, not the ticks: back from a background tab it is over', () => {
+    render(<WarmupRampCard steps={STEPS} sessionKey={SESSION} />);
+    fireEvent.click(screen.getByTestId('warmup-step-done'));
+    // Timers held for 20 s, then the tab is visible again.
+    vi.setSystemTime(Date.now() + 20_000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(screen.getByTestId('warmup-rest')).toHaveTextContent('10');
+    vi.setSystemTime(Date.now() + 60_000);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(screen.getByTestId('warmup-step-done')).toHaveTextContent('70');
+  });
+
   it('skip-rest jumps straight to the next primer', () => {
     render(<WarmupRampCard steps={STEPS} sessionKey={SESSION} />);
     fireEvent.click(screen.getByTestId('warmup-step-done'));

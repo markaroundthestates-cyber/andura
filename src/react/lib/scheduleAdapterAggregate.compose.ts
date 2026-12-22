@@ -12,6 +12,8 @@ import { getDailyWorkout } from '../../engine/schedule/scheduleAdapter.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
+import { buildRecTrace, watchRec } from '../../engine/recTrace';
+import type { RecLike } from '../../engine/recTrace';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { COMPOUND_EX } from '../../constants.js';
@@ -35,6 +37,8 @@ import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
 import { cachedPlan } from './planCache';
+import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
+import type { ComposeRun } from '../../engine/composeSteps.js';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import {
   emphasizedGroups as resolveEmphasizedGroups,
@@ -53,6 +57,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
+import { mevTopUp } from './mevTopUp';
 import {
   personaMrvCeilings,
   recomputeWeeklyDelivered,
@@ -312,7 +317,9 @@ function toPlannedExercise(
   // male default. Always passed (the ceiling runs under dp_ceiling_v1, already ON);
   // absent/invalid → omitted → ceilingE1RM falls back to male = byte-identical legacy.
   const sexRaw = useOnboardingStore.getState().data.sex;
-  const rec = DP.getSmartRecommendation(
+  // dp_rec_trace_v1 (idea #6, default OFF) — same single call, with its inner stages noted.
+  const traceOn = isEnabled('dp_rec_trace_v1');
+  const recommendWith = (dp: typeof DP): DpRecommendation | null => dp.getSmartRecommendation(
     engineEx.name,
     readinessScore,
     null,
@@ -328,6 +335,8 @@ function toPlannedExercise(
       ...(sexRaw === 'm' || sexRaw === 'f' ? { sex: sexRaw } : {}),
     },
   ) as DpRecommendation | null;
+  const watched = traceOn ? watchRec(DP, recommendWith) : null;
+  const rec = watched ? watched.rec : recommendWith(DP);
   const hasHistory = DP.getLogs(engineEx.name, 1).length > 0;
   const targetReps =
     rec && typeof rec.repsTarget === 'number' ? rec.repsTarget : 10;
@@ -457,6 +466,16 @@ function toPlannedExercise(
     ? openerFrom(shapeLogs, targetKg, snapTo)
     : null;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
+  // Only on a lift with history: a cold start has no steps, its load is a seed.
+  const recTrace = watched && rec && hasHistory
+    ? buildRecTrace({
+        raw: watched.raw,
+        base: watched.base,
+        final: rec as RecLike,
+        plan: { kg: targetKg, reps: finalTargetReps },
+        readinessScore,
+      })
+    : null;
   return {
     id: `${slug}-${idx}`,
     name: display.name,
@@ -508,6 +527,7 @@ function toPlannedExercise(
           },
         }
       : {}),
+    ...(recTrace && recTrace.length > 0 ? { recTrace } : {}),
     // F5-W0 — carry the strength-posterior UNCERTAINTY (sigma) + observation count.
     // DP._posteriorConfidence is a pure recompute from the e1RM log stream (no DB
     // write, driver-flag-independent), returning { sigma:null, n:0 } for a
@@ -763,6 +783,7 @@ const DEFAULT_PERSONA_TIME_CAP_MIN = PERSONA_TIME_CAP_MIN.gigica ?? 75;
 // Fallback set count for a swap whose caller cannot quote the replaced slot (the
 // legacy hardcode — kept only as the honest unknown case, see buildSwappedExercise).
 const SWAP_FALLBACK_SETS = 3;
+const MEV_TOPUP_MAX_MIN = 75;  // founder: no day over ~75 min in his own pace
 const MIN_EXERCISES_FLOOR = 4; // never below ~4 exercises
 const MIN_SETS_PER_EX = 2;     // never below MIN_SETS (matches chassis clamp)
 const MIN_SESSION_MIN = 25;    // never trim below a ~25min session
@@ -1550,15 +1571,19 @@ export async function composePlannedWorkoutToday(
     /** Today is a rest day in the calendar but the user started a session anyway. */
     trainOnRestDay?: boolean;
     _mrvRecompute?: boolean;
+    /** The compose run (composeSteps): yields between steps, stops when superseded. */
+    _run?: ComposeRun | null;
   } = {},
 ): Promise<PlannedWorkoutOutput | null> {
+  const run = options._run ?? null;
   try {
-    const userState = readScoped(buildUserStateForPipeline);
+    const userState = await composeStep(run, 'userState', buildUserStateForPipeline);
     // "Different group" ephemeral override threaded into the engine (the engine
     // swaps today's scheduled cluster for the most-recovered alternative, in-memory
     // only). Default {} → byte-identical to the prior single-arg behavior.
     const plan = await getDailyWorkout(userState, now, options);
     if (plan === null) return null;
+    await composeYield(run);
     // Signal-bus sink (dev-gated, default OFF → no-op). The engine attaches the
     // PURE computed-vs-applied trace as an additive `__signalTrace` field; only
     // this React boundary persists it (engine stays React-free).
@@ -1711,7 +1736,11 @@ export async function composePlannedWorkoutToday(
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
       )
       : stationed;
-    const mapped = readScoped(() => planExercises.map((ex, idx) =>
+    // One step per exercise (each a full DP recommendation): the UI breathes in between.
+    const mapped: PlannedExercise[] = [];
+    for (let idx = 0; idx < planExercises.length; idx++) {
+      const ex = planExercises[idx]!;
+      mapped.push(await composeStep(run, 'exercise', () =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1726,7 +1755,8 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-    ));
+      ));
+    }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
     // userState slice the pipeline + specialization Gate 1 consume); null/unknown
@@ -1944,6 +1974,7 @@ export async function composePlannedWorkoutToday(
         personaTimeCapMin(personaId),
         pace,
         (plan as { __loneDayGroups?: string[] }).__loneDayGroups,
+        (plan as { __dayFloors?: Record<string, number> }).__dayFloors,
       )
       : fatigueTrimmed;
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim
@@ -1951,9 +1982,36 @@ export async function composePlannedWorkoutToday(
     // When the day is still over the cap in HIS minutes, exercises of groups with NO weekly
     // minimum (MEV 0: abs, forearms) go first, last one first. A full pace-scaled trim cut
     // his Friday legs to 2 calf sets — groups with a minimum are never touched here.
-    const trimmedExercises = isEnabled('dp_pace_trim_v1')
+    const paceTrimmed = isEnabled('dp_pace_trim_v1')
       ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin, absHeld ?? undefined)
       : timeTrimmed;
+    // dp_weekly_mev_floor_v1 — the sets each group needs today, inside his minutes. A low
+    // readiness day keeps its cut (0 = the REST verdict, which cuts nothing).
+    const { __mevNeeds: mevNeeds, __mevAdded: mevAdded, __sessionSetCap: sessionSetCap } =
+      plan as { __mevNeeds?: Record<string, number>; __mevAdded?: string[]; __sessionSetCap?: number | null };
+    let trimmedExercises = paceTrimmed;
+    if (mevNeeds && !(readinessVolMult > 0 && readinessVolMult < 1)) {
+      const ownMin = (xs: ReadonlyArray<TrimmableExercise>): number =>
+        (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
+      const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
+      // An exercise the floor added on top goes first when the day does not fit.
+      const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
+      const fitted = ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
+      const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
+      trimmedExercises = mevTopUp(energyScaled, fitted, {
+        needs: mevNeeds,
+        duration: ownMin,
+        capMin,
+        maxSets: sessionSetCap ?? null,
+        setFloor: (e, i) => trimSetFloor(e, i, false),
+        // A lift on its comeback ramp (DP took a set off) keeps the lower count.
+        isLocked: (e) => {
+          const s = builtSets.get(e.id);
+          return s !== undefined && s.got < s.built;
+        },
+        keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
+      });
+    }
     // ══ PERSONA-AWARE MRV CEILING (dp_mrv_ceiling_v1, 2026-06-15) ══════════════════════
     // No muscle's TRUE DELIVERED weekly hard-set total may exceed its persona MRV. The
     // budget is already MRV-clamped, but an OVER-TRAINED group DELIVERS ~1.3-1.8× its
@@ -1996,21 +2054,25 @@ export async function composePlannedWorkoutToday(
         const {
           differentMuscle: _omitToday,
           differentMuscleCluster: _omitTodayPick,
+          _run: _omitRun,
           ...baseOpts
         } = options;
         const composeDay = async (dIdx: number) => {
           // A sibling day == today → reuse the already-built final plan (no recompose).
           if (dIdx === planDayIdx) return { exercises: trimmedExercises };
+          // Superseded: no more siblings for a plan nobody will get.
+          if (run && run.superseded) throw new ComposeSuperseded();
           const d = new Date(monday);
           d.setDate(monday.getDate() + dIdx);
           // Siblings are the same for every caller this week (today's card, each
           // day preview, the workout screen): share them through the plan cache,
           // which recomposes on any stored change, a new day or after 15 min.
           const sibKey = `mrvsib|${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}|${JSON.stringify(baseOpts)}`;
-          const sib = await cachedPlan(sibKey, () =>
+          const sib = await cachedPlan(sibKey, (sibRun) =>
             composePlannedWorkoutToday(d, {
               ...baseOpts,
               _mrvRecompute: true,
+              _run: sibRun,
             }),
           );
           return sib ? { exercises: sib.exercises } : null;
@@ -2019,6 +2081,7 @@ export async function composePlannedWorkoutToday(
           activeWeek: planActiveWeek,
           composeDay,
         });
+        await composeYield(run);
         const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
       }
@@ -2163,6 +2226,7 @@ export async function composePlannedWorkoutToday(
       ...(decisionTrace !== null ? { decisionTrace } : {}),
     };
   } catch (e) {
+    if (e instanceof ComposeSuperseded) throw e;
     logger.warn('[scheduleAdapterAggregate] composePlannedWorkoutToday failed:', e);
     return null;
   }

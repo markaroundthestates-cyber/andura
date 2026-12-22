@@ -5,7 +5,7 @@ import { ScrollView, View, Text, TextInput } from 'react-native';
 import { Users, UserPlus, Clock } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { PressScale } from '../../../components/Press';
 import {
@@ -114,10 +114,11 @@ export default function Prieteni(): React.JSX.Element {
           {t('partner.intro')}
         </Text>
 
-        <PulseCard style={{ padding: 16, gap: 8 }}>
+        <Card style={{ padding: 16, gap: 8 }}>
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.nameLabel')}</Text>
           <TextInput
             testID="prieteni-name"
+            accessibilityLabel={t('partner.nameLabel')}
             value={name}
             maxLength={40}
             onChangeText={setName}
@@ -128,16 +129,17 @@ export default function Prieteni(): React.JSX.Element {
             placeholderTextColor={colors.ink3}
             style={inputStyle}
           />
-        </PulseCard>
+        </Card>
 
         {requests.length > 0 && (
-          <PulseCard testID="prieteni-requests" style={{ padding: 16, gap: 12 }}>
+          <Card testID="prieteni-requests" style={{ padding: 16, gap: 12 }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.requestsTitle')}</Text>
             {requests.map((r) => (
               <View key={r.from} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: colors.ink }}>{r.name}</Text>
                 <PressScale
                   testID={`prieteni-accept-${r.from}`}
+                  hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                   disabled={busy || !nameOk}
                   onPress={() => void handleAnswer(r, true)}
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.brick, opacity: busy || !nameOk ? 0.5 : 1 }}
@@ -153,10 +155,10 @@ export default function Prieteni(): React.JSX.Element {
                 </PressScale>
               </View>
             ))}
-          </PulseCard>
+          </Card>
         )}
 
-        <PulseCard testID="prieteni-list" style={{ overflow: 'hidden' }}>
+        <Card testID="prieteni-list" style={{ overflow: 'hidden' }}>
           {friends.length === 0 ? (
             <Text style={{ padding: 16, fontSize: 14, color: colors.ink3, textAlign: 'center' }}>
               {t('partner.noFriends')}
@@ -187,22 +189,22 @@ export default function Prieteni(): React.JSX.Element {
                     <PressScale onPress={() => setConfirmRemove(null)}>
                       <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('partner.unpairCancel')}</Text>
                     </PressScale>
-                    <PressScale testID={`prieteni-remove-accept-${f.uid}`} disabled={busy} onPress={() => void handleRemove(f.uid)}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.accent.ember }}>{t('partner.unpairAccept')}</Text>
+                    <PressScale testID={`prieteni-remove-accept-${f.uid}`} hitSlop={{ top: 15, bottom: 15, left: 5, right: 5 }} disabled={busy} onPress={() => void handleRemove(f.uid)}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.emberInk }}>{t('partner.unpairAccept')}</Text>
                     </PressScale>
                   </View>
                 ) : (
-                  <PressScale testID={`prieteni-remove-${f.uid}`} onPress={() => setConfirmRemove(f.uid)}>
+                  <PressScale testID={`prieteni-remove-${f.uid}`} hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }} onPress={() => setConfirmRemove(f.uid)}>
                     <Text style={{ fontSize: 13, color: colors.brick }}>{t('partner.unpairCta')}</Text>
                   </PressScale>
                 )}
               </View>
             ))
           )}
-        </PulseCard>
+        </Card>
 
         {asked.length > 0 && (
-          <PulseCard testID="prieteni-asked" style={{ padding: 16, gap: 10 }}>
+          <Card testID="prieteni-asked" style={{ padding: 16, gap: 10 }}>
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.askedTitle')}</Text>
             {asked.map((e) => (
               <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -213,16 +215,17 @@ export default function Prieteni(): React.JSX.Element {
                 </PressScale>
               </View>
             ))}
-          </PulseCard>
+          </Card>
         )}
 
-        <PulseCard style={{ padding: 16, gap: 10 }}>
+        <Card style={{ padding: 16, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <UserPlus size={16} color={colors.ink} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t('partner.addTitle')}</Text>
           </View>
           <TextInput
             testID="prieteni-email"
+            accessibilityLabel={t('partner.emailPlaceholder')}
             keyboardType="email-address"
             autoCapitalize="none"
             value={email}
@@ -236,7 +239,7 @@ export default function Prieteni(): React.JSX.Element {
           />
           <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('partner.emailHint')}</Text>
           {result && (
-            <Text testID="prieteni-result" style={{ fontSize: 13, color: result === 'ok' ? colors.ink2 : colors.accent.ember }}>
+            <Text testID="prieteni-result" style={{ fontSize: 13, color: result === 'ok' ? colors.ink2 : colors.emberInk }}>
               {t(`partner.requestResult.${result}`)}
             </Text>
           )}
@@ -246,7 +249,7 @@ export default function Prieteni(): React.JSX.Element {
             disabled={!nameOk || email.trim() === '' || busy}
             onPress={() => void handleSend()}
           />
-        </PulseCard>
+        </Card>
       </ScrollView>
     </View>
   );

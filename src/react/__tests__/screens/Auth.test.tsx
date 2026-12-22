@@ -196,7 +196,7 @@ describe('Auth — U-09 legal docs accessible pre-auth (inline modal)', () => {
     renderAuth();
     fireEvent.click(screen.getByTestId('auth-privacy-link'));
     const modal = screen.getByTestId('auth-legal-modal');
-    expect(modal.textContent).toMatch(/Datele tale raman pe telefon/i);
+    expect(modal.textContent).toMatch(/Fara cont, datele tale de antrenament raman pe telefon/i);
     expect(modal.textContent).toMatch(/ZERO publicitate/i);
   });
 

@@ -14,7 +14,7 @@ import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PressScale } from '../../../components/Press';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
@@ -106,7 +106,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                 {t('exerciseLibrary.empty')}
               </Text>
             ) : (
-              <PulseCard style={{ overflow: 'hidden' }}>
+              <Card style={{ overflow: 'hidden' }}>
                 {groups.map((g, idx) => {
                   const isLast = idx === groups.length - 1;
                   return (
@@ -140,7 +140,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                     </PressScale>
                   );
                 })}
-              </PulseCard>
+              </Card>
             )}
           </>
         ) : (
@@ -152,7 +152,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
               const isExcluded = missingList.includes(item.engineName);
               const secondary = (meta?.muscle_target_secondary ?? []).map((m) => muscleLabel(m)).join(', ');
               return (
-                <PulseCard key={item.engineName} style={{ padding: 14 }}>
+                <Card key={item.engineName} style={{ padding: 14 }}>
                   <PressScale
                     testID={`exercise-library-item-${item.engineName}`}
                     accessibilityRole="button"
@@ -165,7 +165,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       <Text style={{ fontSize: 14, fontWeight: '600', color: isExcluded ? colors.ink3 : colors.ink }}>
                         {display.name}
                       </Text>
-                      <Text style={{ fontSize: 12, color: isExcluded ? colors.accent.ember : colors.ink3 }}>
+                      <Text style={{ fontSize: 12, color: isExcluded ? colors.emberInk : colors.ink3 }}>
                         {isExcluded ? t('exerciseLibrary.detail.excludedTag') : (display.sub ?? equipmentLabel(meta?.equipment_type))}
                       </Text>
                     </View>
@@ -199,6 +199,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                       </View>
                       <PressScale
                         testID={`exercise-library-cantdo-${item.engineName}`}
+                        hitSlop={{ top: 6, bottom: 6 }}
                         accessibilityRole="button"
                         onPress={() => {
                           if (isExcluded) {
@@ -226,13 +227,13 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                         ) : (
                           <Ban size={14} color={colors.accent.ember} />
                         )}
-                        <Text style={{ fontSize: 13, fontWeight: '600', color: isExcluded ? colors.brick : colors.accent.ember }}>
+                        <Text style={{ fontSize: 13, fontWeight: '600', color: isExcluded ? colors.brick : colors.emberInk }}>
                           {t(isExcluded ? 'exerciseLibrary.detail.canDoAgain' : 'exerciseLibrary.detail.cantDo')}
                         </Text>
                       </PressScale>
                     </View>
                   )}
-                </PulseCard>
+                </Card>
               );
             })}
           </View>

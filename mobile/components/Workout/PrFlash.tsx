@@ -21,6 +21,7 @@ import { SkinScene, useClipPack } from '../skins/SkinScene';
 import { SkinClip } from '../skins/SkinClip';
 import { SCENE_H, SCENE_W } from '../../lib/skins/types';
 import { haptic } from '../../lib/motion';
+import { displayTitleStyle, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
 /** Clips stay calm and dark from here down (scene units): the text goes there. */
@@ -48,6 +49,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
   // A real record plays the skin's scene. The text never waits for it: until the pictures
   // are in (or if they miss the deadline) this is the usual flash in the skin's colours.
   const skin = useSkin();
+  const sig = useSignature();
   const scene = skin && !isCalibration ? skin : null;
   const clip = useClipPack();
   const [sceneOn, setSceneOn] = useState(false);
@@ -115,7 +117,14 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
         >
           {isCalibration ? <Target size={48} color={tone} /> : <Trophy size={48} color={tone} />}
         </View>}
-        <Text className="font-display" style={{ fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }}>
+        <Text
+          className="font-display"
+          style={
+            sig.shape !== 'plain'
+              ? [displayTitleStyle('name', sig.title, tone), { marginTop: 16, textAlign: 'center' }]
+              : { fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }
+          }
+        >
           {isCalibration ? t('workout.calibrationFlash.title') : t('workout.prFlash.title')}
         </Text>
         {staged && scene && (

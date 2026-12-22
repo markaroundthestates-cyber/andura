@@ -22,7 +22,7 @@ import { evaluateGoalRealism } from '../../../src/engine/goalRealism.js';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { sanitizeNum } from '../../../src/react/components/ui/NumberField';
 import { kv } from '../../../src/storage/kv';
-import { PulseCard } from '../pulse/PulseCard';
+import { ProgresCard } from './ProgresCard';
 import { useTheme } from '../../lib/theme';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
@@ -183,7 +183,7 @@ export function ObiectivCard(): React.JSX.Element {
 
   return (
     <View testID="obiectiv-card" style={{ marginBottom: 20 }} accessibilityLabel={t('obiectiv.heading')}>
-      <PulseCard>
+      <ProgresCard>
         <View
           style={{
             flexDirection: 'row',
@@ -208,6 +208,7 @@ export function ObiectivCard(): React.JSX.Element {
             }}
             onChangeText={handleWeightChange}
             testID="obiectiv-target-weight-input"
+            accessibilityLabel={t('obiectiv.targetWeightLabel')}
             placeholder="—"
             placeholderTextColor={colors.ink3}
             style={{
@@ -246,6 +247,7 @@ export function ObiectivCard(): React.JSX.Element {
             onBlur={() => setDeadlineFocused(false)}
             onChangeText={handleDeadlineChange}
             testID="obiectiv-target-month-input"
+            accessibilityLabel={t('obiectiv.targetMonthLabel')}
             placeholder="DD/MM/YYYY"
             placeholderTextColor={colors.ink3}
             style={{
@@ -263,7 +265,7 @@ export function ObiectivCard(): React.JSX.Element {
             }}
           />
         </View>
-      </PulseCard>
+      </ProgresCard>
       {clampedFromKg !== null && (
         <Text
           testID="obiectiv-clamped-warning"

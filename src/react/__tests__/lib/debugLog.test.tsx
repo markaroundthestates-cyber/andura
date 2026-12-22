@@ -28,8 +28,12 @@ import {
   __resetPruneThrottleForTest,
   mirrorRecent,
   __resetMirrorForTest,
+  CRASH_KEEP,
 } from '../../lib/debugLog';
 import { DB } from '../../../db.js';
+import { AUTH_STORAGE_KEYS } from '../../../auth.js';
+import { syncFromFirebase, syncToFirebase } from '../../../firebase.js';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { useDebugCapture } from '../../lib/debugCapture';
 import Dexie from 'dexie';
 import { closeDb, _resetNamespaceCache, getDb, getNamespace, DB_NAME_PREFIX, STORES } from '../../../storage/db.js';
@@ -350,6 +354,105 @@ describe('debugLog — cross-device recent slice', () => {
     // snapshot merges local IDB + synced slice, deduped by id → still one row.
     const seen = await debugLog.snapshot();
     expect(seen).toHaveLength(1);
+  });
+
+  it('keeps the last CRASH_KEEP app crashes even when they predate the last 3 workouts', async () => {
+    setCollectEnabled(true);
+    const base = 1783245600000;
+    for (let i = 0; i < CRASH_KEEP + 3; i += 1) {
+      expect(await debugLog.recordCrash(base + i, { type: 'error', msg: `m${i}` })).toBe(true);
+    }
+    for (let s = 1; s <= 4; s += 1) debugLog.event('log', { kg: 80 }, undefined, base + s * DAY_MS, 'Squat');
+    await flush();
+    await mirrorRecent();
+    const rows = Object.values(DB.get('debug-recent') as Record<string, { kind: string; payload?: { msg?: string } }>);
+    const crashes = rows.filter((e) => e.kind === 'crash').map((e) => e.payload?.msg);
+    expect(crashes).toHaveLength(CRASH_KEEP);
+    expect(crashes).not.toContain('m0');
+    expect(crashes).toContain(`m${CRASH_KEEP + 2}`);
+  });
+
+  it('stores no crash row when collection is switched off', async () => {
+    setCollectEnabled(false);
+    expect(await debugLog.recordCrash(1, { msg: 'x' })).toBe(false);
+    expect(await debugLog.snapshot()).toHaveLength(0);
+  });
+});
+
+// 2026-12-22: the switch only stopped new rows; the copy already in the account stayed there
+// and every push sent it again.
+describe('debugLog — switching off removes the copy in the account', () => {
+  let cloud: Record<string, unknown>;
+  const row = { '1-a': { id: '1-a', t: 1, kind: 'log', session: 1 } };
+
+  beforeEach(() => {
+    useSettingsStore.getState().reset();
+    localStorage.setItem(AUTH_STORAGE_KEYS.uid, 'uid-log');
+    localStorage.setItem(AUTH_STORAGE_KEYS.idToken, 'tok');
+    localStorage.setItem(AUTH_STORAGE_KEYS.expiry, String(Date.now() + 3_600_000));
+    cloud = { logs: [{ ex: 'Squat', w: 80, reps: 8, ts: 1 }], 'debug-recent': row };
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        delete cloud[/\/([^/]+)\.json/.exec(url)![1]!];
+        return new Response('null', { status: 200 });
+      }
+      if (init?.method === 'PATCH') {
+        for (const [k, v] of Object.entries(JSON.parse(String(init.body)) as Record<string, unknown>)) {
+          if (v === null) delete cloud[k]; else cloud[k] = v;
+        }
+        return new Response('{}', { status: 200 });
+      }
+      return new Response(JSON.stringify(cloud), { status: 200 });
+    }) as unknown as typeof fetch;
+  });
+  afterEach(() => { useSettingsStore.getState().reset(); vi.restoreAllMocks(); });
+
+  it('off: nothing is sent any more and the cloud copy goes, the rest of the account stays', async () => {
+    setCollectEnabled(true);
+    DB.set('debug-recent', row);
+    setCollectEnabled(false);
+    await vi.waitFor(() => expect(cloud['debug-recent']).toBeUndefined());
+    expect(localStorage.getItem('debug-recent')).toBeNull();
+    DB.set('debug-recent', row); // a leftover must not travel
+    await syncToFirebase();
+    await mirrorRecent();
+    expect(cloud['debug-recent']).toBeUndefined();
+    expect(cloud.logs).toBeDefined();
+  });
+
+  it('off while offline: the next sync deletes the copy and does not bring it back', async () => {
+    const online = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => { throw new TypeError('offline'); }) as unknown as typeof fetch;
+    setCollectEnabled(false);
+    await flush();
+    expect(cloud['debug-recent']).toBeDefined();
+    globalThis.fetch = online;
+    await syncFromFirebase();
+    await vi.waitFor(() => expect(cloud['debug-recent']).toBeUndefined());
+    expect(localStorage.getItem('debug-recent')).toBeNull();
+  });
+
+  it('a switch flipped on another device is followed here, both ways', () => {
+    setCollectEnabled(true);
+    useSettingsStore.setState({ activityLog: false });
+    expect(isCollectEnabled()).toBe(false);
+    useSettingsStore.setState({ activityLog: true });
+    expect(isCollectEnabled()).toBe(true);
+  });
+
+  it('crash reporting off: no crash row is stored and the ones in the synced copy go', async () => {
+    setCollectEnabled(true);
+    await debugLog.recordCrash(5, { msg: 'boom' });
+    debugLog.event('log', { kg: 80 }, undefined, 10, 'Squat');
+    await flush();
+    await mirrorRecent();
+    const kinds = (): string[] => Object.values(DB.get('debug-recent') as Record<string, { kind: string }>).map((e) => e.kind).sort();
+    expect(kinds()).toEqual(['crash', 'log']);
+    useSettingsStore.getState().setTelemetryOptIn(false);
+    expect(kinds()).toEqual(['log']);
+    await mirrorRecent();
+    expect(kinds()).toEqual(['log']);
+    expect(await debugLog.recordCrash(6, { msg: 'boom 2' })).toBe(false);
   });
 });
 

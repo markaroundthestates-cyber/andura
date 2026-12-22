@@ -19,6 +19,7 @@ import { ArrowLeft, History, Trash2 } from 'lucide-react';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { pluralRo } from '../../../lib/pluralRo';
 import { sessionDisplayTitle } from '../../../lib/sessionTitle';
+import { readSetEdit } from '../../../lib/setEdit';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { t, getCurrentLocale } from '../../../../i18n/index.js';
@@ -102,22 +103,28 @@ export function IstoricDetail(): JSX.Element {
   const [editReps, setEditReps] = useState<string>('');
   // The rating is fixable too (founder 2026-11-22: "să repar și Just right").
   const [editRating, setEditRating] = useState<string>('');
+  const [editError, setEditError] = useState<string | null>(null);
 
   function startEdit(exerciseId: string, setIdx: number, kg: number, reps: number, rating: string): void {
     setEditing({ exerciseId, setIdx });
     setEditKg(String(kg));
     setEditReps(String(reps));
     setEditRating(rating);
+    setEditError(null);
   }
 
   function saveEdit(sessionTs: number): void {
     if (!editing) return;
-    const kg = Number(editKg);
-    const reps = Number(editReps);
-    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
-    if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
-      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps, ...(rating ? { rating } : {}) });
+    const ex = session?.exercises?.find((e) => e.exerciseId === editing.exerciseId);
+    const logged = ex?.sets[editing.setIdx];
+    if (!ex || !logged) return;
+    const edit = readSetEdit(editKg, editReps, { exercise: ex.engineName ?? ex.exerciseName, loggedKg: logged.kg });
+    if (edit.error !== undefined) {
+      setEditError(edit.error);
+      return;
     }
+    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
+    editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { ...edit, ...(rating ? { rating } : {}) });
     setEditing(null);
   }
 
@@ -296,7 +303,7 @@ export function IstoricDetail(): JSX.Element {
                             <input
                               type="number" inputMode="decimal" min={0} step="0.5"
                               value={editKg}
-                              onChange={(e) => setEditKg(e.target.value)}
+                              onChange={(e) => { setEditKg(e.target.value); setEditError(null); }}
                               aria-label={t('istoric.detail.edit.kgAria')}
                               data-testid="detail-set-edit-kg"
                               className="w-16 px-1.5 py-0.5 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
@@ -306,7 +313,7 @@ export function IstoricDetail(): JSX.Element {
                             <input
                               type="number" inputMode="numeric" min={1} step="1"
                               value={editReps}
-                              onChange={(e) => setEditReps(e.target.value)}
+                              onChange={(e) => { setEditReps(e.target.value); setEditError(null); }}
                               aria-label={t('istoric.detail.edit.repsAria')}
                               data-testid="detail-set-edit-reps"
                               className="w-14 px-1.5 py-0.5 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
@@ -342,6 +349,11 @@ export function IstoricDetail(): JSX.Element {
                               {t('istoric.detail.edit.cancel')}
                             </button>
                             </div>
+                            {editError !== null && (
+                              <p role="alert" data-testid="detail-set-edit-error" className="mt-1 text-xs text-danger">
+                                {editError}
+                              </p>
+                            )}
                           </td>
                         </tr>
                       );

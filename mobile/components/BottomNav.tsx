@@ -13,6 +13,7 @@ import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import { useTheme } from '../lib/theme';
 import { withAlpha } from '../lib/tokens';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { SIGNATURE_FONTS, useSignature } from './signature';
 import { t } from '../../src/i18n/index.js';
 
 type Tab = 'antrenor' | 'progres' | 'istoric' | 'cont';
@@ -30,6 +31,8 @@ export function BottomNav() {
   const pathname = usePathname();
   const navStyle = useSettingsStore((s) => s.bottomNavStyle ?? 'standard');
   const compact = navStyle === 'compact';
+  // Signature: a short accent bar over the active tab, no glow tile, sentence-case labels.
+  const signature = useSignature().shape !== 'plain';
   const [barWidth, setBarWidth] = useState(0);
 
   const isActive = (tab: Tab): boolean =>
@@ -39,7 +42,7 @@ export function BottomNav() {
   const pillX = useSharedValue(0);
   const tabWidth = barWidth > 0 ? (barWidth - 16) / TABS.length : 0;
   const tileW = tabWidth > 0 ? Math.min(compact ? 64 : 84, tabWidth - 6) : 0;
-  const barW = compact ? 32 : 40;
+  const barW = signature ? 24 : compact ? 32 : 40;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
@@ -111,7 +114,7 @@ export function BottomNav() {
               backgroundColor: colors.brick,
             }}
           />
-          <LinearGradient
+          {!signature && <LinearGradient
             colors={[
               withAlpha(colors.brick, 0.22),
               withAlpha(colors.brick, 0.12),
@@ -125,7 +128,7 @@ export function BottomNav() {
               flex: 1,
               borderRadius: 12,
             }}
-          />
+          />}
         </Animated.View>
 
         {TABS.map(({ id, Icon }) => {
@@ -135,6 +138,7 @@ export function BottomNav() {
               key={id}
               testID={`bottom-nav-${id}`}
               accessibilityRole="tab"
+              accessibilityLabel={t(`nav.tabs.${id}`)}
               accessibilityState={{ selected: active }}
               onPress={() => {
                 if (!active) {
@@ -168,12 +172,12 @@ export function BottomNav() {
               </View>
               {!compact && (
                 <Text
-                  className="font-mono uppercase"
-                  style={{
-                    fontSize: 9,
-                    letterSpacing: 1,
-                    color: active ? colors.brick : colors.ink2,
-                  }}
+                  className={signature ? undefined : 'font-mono uppercase'}
+                  style={
+                    signature
+                      ? { fontFamily: active ? SIGNATURE_FONTS.bodyStrong : SIGNATURE_FONTS.body, fontSize: 12, color: active ? colors.brick : colors.ink2 }
+                      : { fontSize: 9, letterSpacing: 1, color: active ? colors.brick : colors.ink2 }
+                  }
                 >
                   {t(`nav.tabs.${id}`)}
                 </Text>

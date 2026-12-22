@@ -16,8 +16,9 @@
 //    is kept (graceful no-op on native — the SW virtual module is absent); the
 //    row stays for parity and gets the expo-updates wire at W-Final.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput, Share } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, HeartPulse, Bug, Monitor, Share2 } from 'lucide-react-native';
 import { Toggle } from '../../../components/Toggle';
@@ -46,7 +47,8 @@ import { goto, goBack } from '../../../lib/nav';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { checkAndMaybeApply } from '../../../lib/updates';
-import { syncHealthConnect } from '../../../lib/healthConnect';
+import { healthPermissionMissing, syncHealthConnect } from '../../../lib/healthConnect';
+import { OverlayModal } from '../../../components/OverlayModal';
 import { shareTextFile } from '../../../lib/nativeFiles';
 
 // CHECK-UPDATE handler — expo-updates twin of the web's checkForUpdatesAndApply
@@ -155,6 +157,19 @@ export default function SettingsPrefs() {
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.ts - a.ts));
   const eventLabel = (k: MetabolicEventKind) => t(`settings.prefs.advanced.metabolicEventKind_${k}`);
 
+  // "Something changed?" on the Metabolic screen lands on the events (?section=events), not on
+  // the units at the top. Once per arrival, like Progres ?zone=azi.
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const scrollRef = useRef<ScrollView>(null);
+  const [advancedY, setAdvancedY] = useState<number | null>(null);
+  const [eventsY, setEventsY] = useState<number | null>(null);
+  const scrolledToEvents = useRef(false);
+  useEffect(() => {
+    if (section !== 'events' || advancedY === null || eventsY === null || scrolledToEvents.current) return;
+    scrolledToEvents.current = true;
+    scrollRef.current?.scrollTo({ y: Math.max(0, advancedY + eventsY - 12), animated: true });
+  }, [section, advancedY, eventsY]);
+
   const [locale, setLocaleState] = useState<Locale>(() => getCurrentLocale() as Locale);
   const [hcBusy, setHcBusy] = useState(false);
 
@@ -217,11 +232,22 @@ export default function SettingsPrefs() {
     }
   }
 
+  const [hcAsk, setHcAsk] = useState(false);
   async function handleHealthConnectSync(): Promise<void> {
     if (hcBusy) return;
     setHcBusy(true);
-    const res = await syncHealthConnect({ requestIfMissing: true });
+    const missing = await healthPermissionMissing();
     setHcBusy(false);
+    if (missing) setHcAsk(true);
+    else await runHealthConnectSync(true);
+  }
+  // "Not now" still imports what was allowed earlier (only the background access may be missing).
+  async function runHealthConnectSync(ask: boolean): Promise<void> {
+    setHcAsk(false);
+    setHcBusy(true);
+    const res = await syncHealthConnect({ requestIfMissing: ask });
+    setHcBusy(false);
+    if (!ask && !res.ok) return;
     if (res.ok) {
       const msg =
         res.addedWeight > 0 || res.addedKcal > 0
@@ -258,7 +284,7 @@ export default function SettingsPrefs() {
     <View testID="settings-prefs" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <SubHeader title={t('settings.prefs.title')} onBack={goBack} testIdBack="settings-prefs-back" />
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled">
         {/* UNITS */}
         <Heading>{t('settings.prefs.units.heading')}</Heading>
         <View style={{ flexDirection: 'row', gap: 6, borderRadius: 14, padding: 4, backgroundColor: colors.surface.glass2 }}>
@@ -298,7 +324,7 @@ export default function SettingsPrefs() {
 
         {/* ADVANCED */}
         <Heading>{t('settings.prefs.advanced.heading')}</Heading>
-        <View style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden' }}>
+        <View testID="advanced-card" onLayout={(e) => setAdvancedY(e.nativeEvent.layout.y)} style={{ backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: 'hidden' }}>
           {advancedRows.map((row) => {
             const Icon = row.Icon;
             return (
@@ -404,6 +430,7 @@ export default function SettingsPrefs() {
               </Text>
               <Pressable
                 testID="advanced-desktop-feed-copy"
+                hitSlop={{ top: 8, bottom: 8 }}
                 accessibilityRole="button"
                 onPress={() => void handleCopyFeedUrl()}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}
@@ -435,7 +462,7 @@ export default function SettingsPrefs() {
           )}
 
           {/* Private Metabolic Events — synced privately in wv2/nutrition, never published to public feed. */}
-          <View testID="advanced-metabolic-events" style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
+          <View testID="advanced-metabolic-events" onLayout={(e) => setEventsY(e.nativeEvent.layout.y)} style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
             <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
               {t('settings.prefs.advanced.metabolicEventsTitle')}
             </Text>
@@ -465,6 +492,7 @@ export default function SettingsPrefs() {
               />
               <Pressable
                 testID="metabolic-event-add"
+                hitSlop={{ top: 6, bottom: 6 }}
                 accessibilityRole="button"
                 onPress={() => {
                   if (/^\d{4}-\d{2}-\d{2}$/.test(evDate.trim())) {
@@ -491,6 +519,7 @@ export default function SettingsPrefs() {
                   <Pressable
                     key={k}
                     testID={`metabolic-event-kind-${k}`}
+                    hitSlop={{ top: 3, bottom: 3, left: 3, right: 3 }}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => setEvKind(k)}
@@ -536,6 +565,7 @@ export default function SettingsPrefs() {
                     </Text>
                     <Pressable
                       testID={`metabolic-event-del-${ev.id}`}
+                      hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
                       accessibilityRole="button"
                       onPress={() => removeMetabolicEvent(ev.id)}
                       style={{ paddingHorizontal: 6, paddingVertical: 2 }}
@@ -559,6 +589,7 @@ export default function SettingsPrefs() {
               <Pressable
                 key={b.scope}
                 testID={b.testID}
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 onPress={() => void handleExportDebugLog(b.scope)}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8 }}
@@ -570,6 +601,40 @@ export default function SettingsPrefs() {
           </View>
         </View>
       </ScrollView>
+      {hcAsk && (
+        <OverlayModal onRequestClose={() => { void runHealthConnectSync(false); }}>
+          <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(5, 7, 14, 0.68)' }}>
+            <View
+              testID="health-connect-ask"
+              accessibilityViewIsModal
+              style={{ backgroundColor: colors.surface.sheet, borderRadius: 22, borderWidth: 1, borderColor: colors.line, padding: 22, gap: 12 }}
+            >
+              <Text accessibilityRole="header" style={{ fontSize: 18, fontWeight: '600', color: colors.ink }}>
+                {t('settings.prefs.advanced.healthConnectAskTitle')}
+              </Text>
+              <Text style={{ fontSize: 14, lineHeight: 21, color: colors.ink2 }}>
+                {t('settings.prefs.advanced.healthConnectAskBody')}
+              </Text>
+              <Pressable
+                testID="health-connect-ask-continue"
+                accessibilityRole="button"
+                onPress={() => { void runHealthConnectSync(true); }}
+                style={{ alignItems: 'center', borderRadius: 999, paddingVertical: 14, backgroundColor: colors.accent.volt }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onAccent }}>{t('settings.prefs.advanced.healthConnectAskContinue')}</Text>
+              </Pressable>
+              <Pressable
+                testID="health-connect-ask-later"
+                accessibilityRole="button"
+                onPress={() => { void runHealthConnectSync(false); }}
+                style={{ alignItems: 'center', borderRadius: 999, paddingVertical: 14, borderWidth: 1, borderColor: colors.line }}
+              >
+                <Text style={{ fontSize: 16, color: colors.ink }}>{t('settings.prefs.advanced.healthConnectAskLater')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </OverlayModal>
+      )}
     </View>
   );
 }

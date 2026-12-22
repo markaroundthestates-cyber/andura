@@ -4,21 +4,29 @@
 
 import { useCallback, useState } from 'react';
 import { InteractionManager, Pressable, ScrollView, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react-native';
 import { readMetabolicView } from '../../../../src/react/lib/metabolicScreen';
 import { ledgerProgress } from '../../../../src/react/lib/metabolicLedger';
 import type { MetabolicView } from '../../../../src/react/lib/metabolicScreen';
 import { formatDateDMY } from '../../../../src/react/lib/format';
 import { SubHeader } from '../../../components/SubHeader';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { ProgresCard } from '../../../components/Progres/ProgresCard';
+import { SIGNATURE_METRICS, SignatureButton, useSignature } from '../../../components/signature';
 import { PressScale } from '../../../components/Press';
-import { goBack, goto } from '../../../lib/nav';
+import { goBack, gotoPath } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
+/** Straight to the private events, far down the preferences. */
+function openEvents(): void {
+  router.push({ pathname: gotoPath('settings-prefs'), params: { section: 'events' } } as never);
+}
+
 export default function Metabolic(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const [view, setView] = useState<MetabolicView | null>(null);
   const [testing, setTesting] = useState<ReturnType<typeof ledgerProgress>>(null);
   const [open, setOpen] = useState(false);
@@ -38,17 +46,17 @@ export default function Metabolic(): React.JSX.Element {
   return (
     <View style={{ flex: 1 }}>
       <SubHeader title={t('progres.metabolic.title')} onBack={goBack} testIdBack="metabolic-back" />
-      <ScrollView testID="metabolic-screen" contentContainerStyle={{ padding: 24, paddingBottom: 48 }}>
-        <PulseCard glow style={{ padding: 20, marginBottom: 16 }} testID={view ? `metabolic-${view.kind}` : 'metabolic-loading'}>
+      <ScrollView testID="metabolic-screen" contentContainerStyle={{ padding: signed ? SIGNATURE_METRICS.gutter : 24, paddingBottom: 48 }}>
+        <ProgresCard glow seal style={{ padding: 20, marginBottom: 16 }} testID={view ? `metabolic-${view.kind}` : 'metabolic-loading'}>
           {view ? <Message view={view} /> : <Body>{t('progres.metabolic.loading')}</Body>}
-        </PulseCard>
+        </ProgresCard>
         {view?.heldDate && (
           <Body testID="metabolic-held" style={{ marginBottom: 16 }}>
             {t('progres.metabolic.held', { date: formatDateDMY(view.heldDate) })}
           </Body>
         )}
         {view?.kind === 'estimate' && (
-          <PulseCard style={{ marginBottom: 16 }}>
+          <ProgresCard style={{ marginBottom: 16 }}>
             <Pressable
               testID="metabolic-sure"
               accessibilityRole="button"
@@ -63,19 +71,27 @@ export default function Metabolic(): React.JSX.Element {
             {open && testing && (
               <Body testID="metabolic-testing" style={{ marginTop: 0, paddingHorizontal: 16, paddingBottom: 16 }}>{t('progres.metabolic.testing', testing)}</Body>
             )}
-          </PulseCard>
+          </ProgresCard>
         )}
-        {view && (
+        {view && (signed ? (
+          <SignatureButton
+            testID="metabolic-changed"
+            variant="secondary"
+            label={t('progres.metabolic.changed')}
+            onPress={openEvents}
+            trailingIcon={<ChevronRight size={18} color={sig.accent} />}
+          />
+        ) : (
           <PressScale
             testID="metabolic-changed"
             accessibilityRole="button"
-            onPress={() => goto('settings-prefs')}
+            onPress={openEvents}
             style={{ flexDirection: 'row', alignItems: 'center', padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong }}
           >
             <Text style={{ flex: 1, fontFamily: 'Manrope-SemiBold', fontSize: 15, color: colors.ink }}>{t('progres.metabolic.changed')}</Text>
             <ChevronRight size={18} color={colors.ink2} />
           </PressScale>
-        )}
+        ))}
       </ScrollView>
     </View>
   );

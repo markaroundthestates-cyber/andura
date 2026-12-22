@@ -782,6 +782,23 @@ export const FLAGS = Object.freeze({
   //   only, never an added exercise; a lift he already logged keeps its place; non-beginners
   //   unchanged. getDailyWorkout → sessionBuilder.buildSession. Pinned OFF in fp + sims.
   dp_beginner_machines_first_v1: { rollout: 1, default: true },
+  // dp_cut_floor_e1rm_v1 (2026-12-21, founder replay replay1221) — on a cut the PR-floor was
+  //   the RAW load done at >= the cut range floor; Leg Curl / Leg Extension read [15,20] while
+  //   he trains them at 8-12, so the floor was 0 (Leg Extension rec 84 after 93x11). It is now
+  //   his best e1RM at that floor, capped at his last session top. dp/followRecent.cutFloorW.
+  //   Pinned OFF in fp + sims.
+  dp_cut_floor_e1rm_v1: { rollout: 1, default: true },
+  // dp_session_top_anchor_v1 (2026-12-21, founder replay replay1221) — DP.getState anchored on
+  //   the LAST logged set: RDL 90x7 after 120x3 greu, Machine Shoulder Press 50x8 after 60x8. It
+  //   now anchors on the newest session's top working set (no failed set, no lone typo set,
+  //   dp/baseLookback.sessionTopSet); the cut calibration cap uses the same set (Reverse Pec
+  //   Deck 77x5 greu no longer lifts 50 to 54). Pinned OFF in fp + sims.
+  dp_session_top_anchor_v1: { rollout: 1, default: true },
+  // dp_note_matches_kg_v1 (2026-12-21, founder replay replay1221) — the RO note was composed
+  //   before calibration / the PR-floor / the gates moved the kg: RDL 100 under "Ultima data:
+  //   90 kg × 7". A note whose last load is not the final kg is rewritten at the end of
+  //   getSmartRecommendation (dp/ladderReconcile.noteKgStale). Text only. Pinned OFF in fp + sims.
+  dp_note_matches_kg_v1: { rollout: 1, default: true },
   // dp_rear_delt_pull_day_v1 (2026-11-16, founder "luni si asa e antrenament lung... ce
   //   solutie ai sa nu facem antrenament de 2 ore?") — in a week with a pull day the
   //   rear-delt isolation rides the PULL day (his Monday push ~72 min, Tuesday pull ~33).
@@ -1027,6 +1044,47 @@ export const FLAGS = Object.freeze({
   //   lift. Founder replay: 0 of 294 recs change (his demonstrated loads beat the ceiling).
   //   Pinned OFF in fp + sims.
   dp_training_age_all_v1: { rollout: 1, default: true },
+  // dp_easy_hit_reserve_v1 (2026-12-22, probe sim12w) — a pre-fatigued slot is shown fewer reps
+  //   than the lift's range (Triceps Press Machine 10-15 shown as 8), so easy sets done as asked
+  //   never counted as "hit" and the load froze (20 kg for 12 weeks at a capacity of ~74). An
+  //   usor set now counts its reserve (never on a cut). dp/easyRun.js. Pinned OFF in fp + sims.
+  dp_easy_hit_reserve_v1: { rollout: 1, default: true },
+  // dp_easy_run_by_session_v1 (2026-12-22, probe sim12w) — the find-your-weight step grows with
+  //   the easy run, but the run counted SETS: one easy session of 4-5 sets took the maximum
+  //   +50% (Seated Calf Raise 80 -> 120, then 1 rep, back to 80, again two weeks later). It now
+  //   grows per whole easy session. dp/easyRun.js. Pinned OFF in fp + sims.
+  dp_easy_run_by_session_v1: { rollout: 1, default: true },
+  // dp_drift_strength_held_v1 (2026-12-22, probe sim12w) — the reactive deload read a rising
+  //   share of hard sets at one load as under-recovery, but double progression makes every load
+  //   end hard: RDL 130x8 easy -> 130x10 -> 130x11 hard is strength going UP. Two such lifts put
+  //   the whole body on -12.5% (26 of 72 sessions for a recovered 5-day lifter). A lift whose
+  //   e1RM held no longer votes. dp/subRecoveryDrift.js. Pinned OFF in fp + sims.
+  dp_drift_strength_held_v1: { rollout: 1, default: true },
+  // dp_deload_rows_apart_v1 (2026-12-22, probe sim12w) — the week after a deload started from
+  //   the deload's own loads (Machine Shrug 70 -> 60, Close-Grip Bench 35 -> 32.5): easy sets at
+  //   -12.5% became the working level, and older hard sets left the window, so the load then
+  //   jumped past them. Sets of a deload session are marked (dl) and left out of DP's reads
+  //   unless hard or heavier than shown. dp/deloadRows.js. Pinned OFF in fp + sims.
+  dp_deload_rows_apart_v1: { rollout: 1, default: true },
+  // dp_rotation_day_floor_v1 (2026-12-22, probe sim12w) — the time trim held every set of a
+  //   group whose day dose is under its WEEKLY MEV. On a rotated full-body week that is every
+  //   group, every day, so nothing could be trimmed: Lat Pulldown 6 sets (back 14 a week, MEV 10)
+  //   on an 81 min day. A rotated group is held at what it needs that day (MEV / its days).
+  //   mevSafeTrim.ts. Pinned OFF in fp + sims.
+  dp_rotation_day_floor_v1: { rollout: 1, default: true },
+  // dp_weekly_mev_floor_v1 (2026-12-22, probe sim12w, founder "nicio grupa sub MEV") — the
+  //   weekly budget was floored at MEV but the sessions did not deliver it (65-year-old
+  //   beginner on 3 days: glutes and calves 0; 6 days: glutes 4-5 of 6; 2 days: triceps 0).
+  //   Each day gets the sets every group needs for the week to add up: a swap when the group
+  //   has no exercise, sets while the day fits 75 min in his pace, else sets moved from a group
+  //   above its need. 60+ / beginner on maintenance: 4 sets a week, not MEV.
+  //   schedule/weeklyMevFloor.js + react/lib/mevTopUp.ts. Pinned OFF in fp + sims.
+  dp_weekly_mev_floor_v1: { rollout: 1, default: true },
+  // dp_close_grip_ceiling_v1 (2026-12-22, probe sim12w) — Close-Grip Bench Press took the
+  //   strength ceiling of a triceps pushdown (1.0 x bodyweight, less with a short history), so
+  //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
+  //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
+  dp_close_grip_ceiling_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep
@@ -3002,6 +3060,14 @@ export const FLAGS = Object.freeze({
   //   streak, break. PR day / kcal / water / peak hours stay out; Home shows one alert.
   //   Does not touch training.
   proactive_connected_v1: { rollout: 1, default: true },
+  // dp_rec_trace_v1 (2026-12-22, Intelligence idea #6) — each planned lift carries the
+  //   rules that moved its load, in order (engine/recTrace.ts). Observation only: OFF = no
+  //   field; ON = the same plan plus the field. Default OFF until Daniel decides.
+  dp_rec_trace_v1: { rollout: 0, default: false },
+  // progres_week_summary_v1 (2026-12-22, Intelligence stage B) — the finished week on
+  //   Progres, folded: bests of 4 weeks, lifts under their usual, how many held. Reads
+  //   the log only; does not touch training. Default OFF until Daniel decides.
+  progres_week_summary_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */

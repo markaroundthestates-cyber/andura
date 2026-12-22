@@ -33,7 +33,8 @@ import {
 import { getPRHistoryAll } from './prHistoryAggregate';
 import { proactiveContext } from './proactiveContext';
 import type { PRRecord } from './prHistoryAggregate';
-import { DB } from '../../db.js';
+import { composeStep } from '../../engine/composeSteps.js';
+import type { ComposeRun } from '../../engine/composeSteps.js';
 
 const PR_WALL_RECENT_LIMIT = 3; // top 3 most recent PRs per Antrenor home
 
@@ -60,19 +61,21 @@ export interface CoachTodayOutput {
  * 'baseline' cand all composers empty (T0 fresh user pre-data).
  */
 export async function getCoachToday(
-  opts: { isInCut?: boolean } = {},
+  opts: { isInCut?: boolean; run?: ComposeRun | null } = {},
 ): Promise<CoachTodayOutput> {
-  // The synchronous composers run in storage read scopes (each stored key fetched
-  // once per scope, see DB.readScope) — same calls, same order.
-  const readScoped = <T,>(fn: () => T): T => (DB.readScope ? DB.readScope(fn) : fn());
-  const { readiness, fatigue } = readScoped(() => {
-    const readiness = getReadiness(opts);
+  // The synchronous composers run as compose steps (composeSteps: a yield point, then
+  // one storage read scope each) — same calls, same order. opts.run superseded → the
+  // next step throws ComposeSuperseded (the plan itself is shared through planCache).
+  const { run: runOpt, ...readinessOpts } = opts;
+  const run = runOpt ?? null;
+  const { readiness, fatigue } = await composeStep(run, 'readiness', () => {
+    const readiness = getReadiness(readinessOpts);
     const fatigue = getFatigue();
     return { readiness, fatigue };
   });
   const plannedWorkout = await getTodayWorkout();
   const isRestDay = plannedWorkout === null;
-  const { patternsBanner, prWallRecent, alerts, restReason } = readScoped(() => {
+  const { patternsBanner, prWallRecent, alerts, restReason } = await composeStep(run, 'coachExtras', () => {
     const patternsBanner = getPatternsBanner();
     const allPRs = getPRHistoryAll();
     // getPRHistoryAll already sorts reverse-chrono — defensive re-sort + slice

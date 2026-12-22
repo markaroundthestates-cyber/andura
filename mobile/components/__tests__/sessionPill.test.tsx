@@ -69,6 +69,24 @@ describe('SessionPill (store-connected)', () => {
     expect(labelNode).toBeTruthy();
   });
 
+  it('names the exercise of the running session, not the one a fresh plan has in that slot', () => {
+    const start = Date.now() - 60_000;
+    act(() => {
+      useWorkoutStore.setState({
+        phase: 'logging',
+        sessionStart: start,
+        exIdx: 1,
+        sessionExercises: {
+          sessionStart: start,
+          list: [{ name: 'Leg Press' }, { name: 'Hack Squat ales de el' }] as never,
+        },
+      });
+    });
+    render(<SessionPill />);
+    expect(screen.getByText(/^Hack Squat ales de el/)).toBeTruthy();
+    act(() => { useWorkoutStore.setState({ sessionExercises: null }); });
+  });
+
   it('renders nothing when the session is idle', () => {
     render(<SessionPill />);
     expect(screen.queryByTestId('session-pill')).toBeNull();

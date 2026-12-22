@@ -6,7 +6,7 @@ import { View, Text, Pressable } from 'react-native';
 import { PlayCircle } from 'lucide-react-native';
 import type { PausedSession } from '../../../src/react/stores/workoutStore';
 import { PAUSED_SESSION_UNTITLED } from '../../../src/react/stores/workoutStore';
-import { PulseCard } from '../pulse/PulseCard';
+import { CoachSurface } from './CoachSurface';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
@@ -23,9 +23,11 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
   const displayTitle =
     snapshot.title === PAUSED_SESSION_UNTITLED ? t('resumeSession.untitledMarker') : snapshot.title;
   return (
-    <PulseCard
+    <CoachSurface
       testID="resume-session-card"
-      style={{ padding: 16, marginBottom: 16, borderWidth: 1.5, borderColor: colors.brick }}
+      style={{ marginBottom: 16 }}
+      inner={{ padding: 16 }}
+      plainStyle={{ borderWidth: 1.5, borderColor: colors.brick }}
     >
       <Pressable
         onPress={onResume}
@@ -61,6 +63,7 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
       >
         <PressScale
           testID="resume-session-resume"
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           onPress={onResume}
           style={{
@@ -78,6 +81,7 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
         </PressScale>
         <PressScale
           testID="resume-session-discard"
+          hitSlop={{ top: 6, bottom: 6 }}
           accessibilityRole="button"
           onPress={onDiscard}
           style={{
@@ -94,6 +98,6 @@ export function ResumeSessionCard({ snapshot, onResume, onDiscard }: Props): Rea
           </Text>
         </PressScale>
       </View>
-    </PulseCard>
+    </CoachSurface>
   );
 }

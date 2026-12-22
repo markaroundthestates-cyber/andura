@@ -18,9 +18,11 @@ import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
 import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
-import { PulseCard, type PulseGlowVariant } from '../../../components/pulse/PulseCard';
+import type { PulseGlowVariant } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
+import { DisplayTitle, SectionLabel, SignatureSegmented, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
-import { t } from '../../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
 // §F-istoric-08 — weekday + month labels via i18n. Guard NaN/Invalid → em-dash.
 function formatDate(ts: number): string {
@@ -55,6 +57,14 @@ export default function Istoric() {
   const [expanded, setExpanded] = useState(false);
   const count = tab === 'sessions' ? sorted.length : prHistory.length;
   const preview = 3;
+  const signature = useSignature();
+  const skinned = signature.shape !== 'plain';
+  const [day, setDay] = useState<{ key: string; timestamps: number[] } | null>(null);
+  const filterDay = skinned && day && tab === 'sessions' ? day : null;
+  const pickTab = (key: 'sessions' | 'records'): void => {
+    if (key !== tab) setExpanded(false);
+    setTab(key);
+  };
 
   return (
     <ScrollView
@@ -62,13 +72,20 @@ export default function Istoric() {
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ padding: 22 }}
     >
-      <Animated.Text
-        entering={FadeInUp.duration(420)}
-        className="font-display"
-        style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}
-      >
-        {t('tabs.istoric.title')}
-      </Animated.Text>
+      {skinned ? (
+        <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 16 }}>
+          <SectionLabel header={false}>Andura</SectionLabel>
+          <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.istoric.title')}</DisplayTitle>
+        </Animated.View>
+      ) : (
+        <Animated.Text
+          entering={FadeInUp.duration(420)}
+          className="font-display"
+          style={{ fontSize: 30, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}
+        >
+          {t('tabs.istoric.title')}
+        </Animated.Text>
+      )}
 
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
@@ -78,16 +95,38 @@ export default function Istoric() {
       </View>
 
       <Animated.View entering={FadeInUp.duration(460).delay(300)}>
-        <CalendarHeatmap />
+        <CalendarHeatmap accent={skinned ? signature.accent : undefined} selected={filterDay?.key} onDay={skinned ? value => {
+          setDay(value);
+          // Picking a day shows its sessions; clearing (second tap, month change) leaves the tab alone.
+          if (value) {
+            setTab('sessions');
+            setExpanded(false);
+          }
+        } : undefined} />
       </Animated.View>
 
+      {!skinned && (<>
       <Animated.View entering={FadeInUp.duration(460).delay(380)}>
         <RatingsStrip90Day />
       </Animated.View>
+      </>)}
 
+      {skinned ? (
+        <SignatureSegmented
+          accessibilityLabel={t('istoric.landing.segAriaLabel')}
+          style={{ marginBottom: 8 }}
+          value={tab}
+          onChange={pickTab}
+          options={(['sessions', 'records'] as const).map((key) => ({
+            key,
+            label: t(key === 'sessions' ? 'istoric.landing.segSessions' : 'istoric.landing.segRecords'),
+            testID: `istoric-tab-${key}`,
+          }))}
+        />
+      ) : (
       <View role="tablist" accessibilityLabel={t('istoric.landing.segAriaLabel')} style={{ flexDirection: 'row', backgroundColor: colors.surface.glass2, borderRadius: 28, padding: 4, marginBottom: 16 }}>
         {(['sessions', 'records'] as const).map((key) => (
-          <Pressable key={key} testID={`istoric-tab-${key}`} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
+          <Pressable key={key} testID={`istoric-tab-${key}`} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
             onPress={() => {
               if (key !== tab) setExpanded(false);
               setTab(key);
@@ -99,6 +138,7 @@ export default function Istoric() {
           </Pressable>
         ))}
       </View>
+      )}
 
       {tab === 'records' && prHistory.length === 0 && (
         <Animated.View
@@ -139,9 +179,9 @@ export default function Istoric() {
           </View>
           <View style={{ gap: 8 }}>
             {(expanded ? prHistory : prHistory.slice(0, preview)).map((pr, idx) => (
-              <PulseCard tight key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}>
+              <Card tight key={`${pr.exerciseId}-${pr.sessionTs}-${idx}`}>
                 <Pressable testID={`pr-row-${idx}`} accessibilityRole="button" accessibilityState={{ expanded: openRecord === idx }}
-                  onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
+                  hitSlop={4} onPress={() => setOpenRecord((prev) => prev === idx ? null : idx)}
                   style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }}>
                   <Text numberOfLines={1} style={{ flex: 1, fontFamily: 'Manrope-Medium', color: colors.ink }}>{pr.exerciseName}</Text>
                   <ChevronDown size={16} color={colors.ink3} style={{ transform: [{ rotate: openRecord === idx ? '180deg' : '0deg' }] }} />
@@ -151,7 +191,7 @@ export default function Istoric() {
                     {t('istoric.landing.recordSummary', { kg: pr.kg, reps: pr.reps, oneRM: pr.oneRMEstimate })}
                   </Text>
                 )}
-              </PulseCard>
+              </Card>
             ))}
           </View>
         </Animated.View>
@@ -182,13 +222,18 @@ export default function Istoric() {
       ) : (
         <View testID="istoric-sessions">
           <VirtualSessionList
-            sorted={expanded ? sorted : sorted.slice(0, preview)}
+            sorted={filterDay ? sorted.filter(s => filterDay.timestamps.includes(s.ts)) : expanded ? sorted : sorted.slice(0, preview)}
             formatDate={formatDate}
             onSelect={(ts) => router.push(`/app/istoric/${ts}` as never)}
           />
         </View>
       ))}
-      {count > preview && (
+      {filterDay && (
+        <Pressable onPress={() => setDay(null)} accessibilityRole="button" style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: colors.ink }}>{filterDay.key}   ·   {getCurrentLocale() === 'ro' ? 'Toate sesiunile' : 'All sessions'}  ×</Text>
+        </Pressable>
+      )}
+      {!filterDay && count > preview && (
         <Pressable testID="istoric-expand" accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)}
           style={{ padding: 14, flexDirection: 'row', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ fontFamily: 'Manrope-SemiBold', color: colors.brickDark }}>
@@ -223,9 +268,17 @@ function HistStat({
 }) {
   const { colors } = useTheme();
   const display = useCountUp(value);
+  if (useSignature().shape !== 'plain') {
+    return (
+      <View style={{ flex: 1, paddingVertical: 8 }}>
+        <Text testID={testId} style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 22 }}>{display}</Text>
+        <Text style={{ color: colors.ink2, fontSize: 12 }}>{label}</Text>
+      </View>
+    );
+  }
   return (
     <Animated.View entering={FadeInUp.duration(440).delay(delayMs)} style={{ flex: 1 }}>
-      <PulseCard
+      <Card
         tight
         glow={glow}
         style={{
@@ -239,7 +292,7 @@ function HistStat({
           {display}
         </Text>
         <Text style={{ fontSize: 11, color: colors.ink2, marginTop: 2, textAlign: 'center' }}>{label}</Text>
-      </PulseCard>
+      </Card>
     </Animated.View>
   );
 }

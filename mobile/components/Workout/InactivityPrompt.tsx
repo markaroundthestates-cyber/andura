@@ -7,6 +7,7 @@ import { Clock } from 'lucide-react-native';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 interface InactivityPromptProps {
@@ -17,6 +18,7 @@ interface InactivityPromptProps {
 
 export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPromptProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
+  const shapes = useSignatureShapes();
   const reduced = useReducedMotion();
   if (!open) return null;
   return (
@@ -54,9 +56,10 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <PressScale
           testID="inactivity-continue"
+          hitSlop={{ top: 5, bottom: 5 }}
           accessibilityRole="button"
           onPress={onContinue}
-          style={{ flex: 1, backgroundColor: colors.brick, borderRadius: 10, paddingVertical: 10 }}
+          style={{ flex: 1, backgroundColor: colors.brick, borderRadius: 10, paddingVertical: 10, ...shapes.button }}
         >
           <Text style={{ textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.onBrick }}>
             {t('inactivity.continueCta')}
@@ -64,9 +67,10 @@ export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPro
         </PressScale>
         <PressScale
           testID="inactivity-save-exit"
+          hitSlop={{ top: 5, bottom: 5 }}
           accessibilityRole="button"
           onPress={onSaveExit}
-          style={{ borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 }}
+          style={{ borderWidth: 1, borderColor: colors.lineStrong, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, ...shapes.button }}
         >
           <Text style={{ fontSize: 14, fontWeight: '500', color: colors.ink2 }}>{t('inactivity.saveExitCta')}</Text>
         </PressScale>

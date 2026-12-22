@@ -202,7 +202,10 @@ export function transferCompatibleLifts(target, src) {
 export function ceilingE1RM(ex, bwKg, sex, trainingAge) {
   const bw = Number(bwKg);
   if (!Number.isFinite(bw) || bw <= 0) return 0;
-  const ratio = STRENGTH_STANDARD_RATIO[classifyPattern(ex)] ?? STRENGTH_STANDARD_RATIO.generic;
+  // dp_close_grip_ceiling_v1: a close-grip bench is a bench press done for the triceps, not a
+  // pushdown (1.0 x bodyweight). Ceiling only: the transfer families stay as they are.
+  const pattern = /close-grip bench/i.test(ex) && isEnabled('dp_close_grip_ceiling_v1') ? 'benchpress' : classifyPattern(ex);
+  const ratio = STRENGTH_STANDARD_RATIO[pattern] ?? STRENGTH_STANDARD_RATIO.generic;
   const sexF = CEILING_SEX_FACTOR[String(sex).toLowerCase()] ?? CEILING_SEX_FACTOR.m;
   return ratio * bw * sexF * ageFraction(trainingAge);
 }

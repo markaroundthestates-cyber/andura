@@ -67,6 +67,7 @@ export function MedicalDisclaimerModal({
 
           <Pressable
             testID="disclaimer-acknowledge"
+            hitSlop={{ top: 2, bottom: 2 }}
             accessibilityRole="button"
             onPress={onAcknowledge}
             style={{ paddingVertical: 12, borderRadius: 14, alignItems: 'center', marginBottom: 8, backgroundColor: colors.brick }}
@@ -78,6 +79,7 @@ export function MedicalDisclaimerModal({
           {onCancel && (
             <Pressable
               testID="disclaimer-cancel"
+              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
               onPress={onCancel}
               style={{ paddingVertical: 8, alignItems: 'center' }}

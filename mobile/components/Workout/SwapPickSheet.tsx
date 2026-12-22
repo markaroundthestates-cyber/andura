@@ -12,6 +12,7 @@ import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 interface SwapPickSheetProps {
@@ -34,6 +35,7 @@ export function SwapPickSheet({
   onClose,
 }: SwapPickSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
+  const shapes = useSignatureShapes();
   if (!open) return null;
 
   return (
@@ -41,6 +43,7 @@ export function SwapPickSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="swap-pick-sheet-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
@@ -56,6 +59,7 @@ export function SwapPickSheet({
               borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderColor: colors.line,
+              ...shapes.sheet,
               paddingTop: 18,
               paddingHorizontal: 20,
               paddingBottom: 26,
@@ -147,7 +151,7 @@ export function SwapPickSheet({
                 testID="swap-pick-drop"
                 accessibilityRole="button"
                 onPress={onDrop}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12 }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, ...shapes.button }}
               >
                 <Trash2 size={18} color={colors.brickDark} />
                 <View style={{ flex: 1 }}>
@@ -161,9 +165,10 @@ export function SwapPickSheet({
               </PressScale>
               <PressScale
                 testID="swap-pick-cancel"
+                hitSlop={{ top: 4, bottom: 4 }}
                 accessibilityRole="button"
                 onPress={onClose}
-                style={{ paddingVertical: 10, alignItems: 'center', marginTop: 4 }}
+                style={{ paddingVertical: 10, alignItems: 'center', marginTop: 4, ...shapes.button }}
               >
                 <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('workout.swap.pickCancel')}</Text>
               </PressScale>

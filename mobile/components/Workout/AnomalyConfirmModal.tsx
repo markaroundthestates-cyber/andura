@@ -8,6 +8,7 @@ import type { SanityResult } from '../../../src/engine/dp/anomalyGuard.js';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 interface AnomalyConfirmModalProps {
@@ -26,6 +27,7 @@ export function AnomalyConfirmModal({
   onFix,
 }: AnomalyConfirmModalProps): React.JSX.Element | null {
   const { colors } = useTheme();
+  const shapes = useSignatureShapes();
   if (!open || !result) return null;
 
   const isReps = result.field === 'reps';
@@ -77,15 +79,17 @@ export function AnomalyConfirmModal({
               backgroundColor: colors.brick,
               alignItems: 'center',
               marginBottom: 10,
+              ...shapes.button,
             }}
           >
             <Text style={{ fontSize: 16, fontWeight: '600', color: colors.onBrick }}>{fixLabel}</Text>
           </PressScale>
           <PressScale
             testID="anomaly-confirm-confirm"
+            hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="button"
             onPress={onConfirm}
-            style={{ paddingVertical: 8, alignItems: 'center' }}
+            style={{ paddingVertical: 8, alignItems: 'center', ...shapes.button }}
           >
             <Text style={{ fontSize: 14, color: colors.brick }}>{t('anomalyGuard.confirmCta')}</Text>
           </PressScale>

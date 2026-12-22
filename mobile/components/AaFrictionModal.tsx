@@ -77,6 +77,7 @@ export function AaFrictionModal({
           )}
           <Pressable
             testID="aa-friction-pause"
+            hitSlop={{ top: 3, bottom: 3 }}
             accessibilityRole="button"
             onPress={onAcknowledge}
             style={{ paddingVertical: 12, borderRadius: 12, alignItems: 'center', marginBottom: 8, backgroundColor: colors.brick }}
@@ -87,6 +88,7 @@ export function AaFrictionModal({
           </Pressable>
           <Pressable
             testID="aa-friction-continue"
+            hitSlop={{ top: 6, bottom: 6 }}
             accessibilityRole="button"
             onPress={onForceContinue}
             style={{ paddingVertical: 8, alignItems: 'center' }}

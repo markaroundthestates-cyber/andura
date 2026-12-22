@@ -5,7 +5,7 @@ import { buildEngineContext } from '../../../coach/orchestrator/contextBuilder.j
 import { runPipeline } from '../../../coach/orchestrator/index.js';
 import { logger } from '../../../util/logger.js';
 import { captureException } from '../../../util/sentry.js';
-import { DB } from '../../../db.js';
+import { composeYield, composeStep, ComposeSuperseded } from '../../composeSteps.js';
 import {
   periodizationAdapter,
   goalAdaptationAdapter,
@@ -84,6 +84,8 @@ import { deriveCoachAdaptations } from './coachAdaptations.js';
 import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
+import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
+import { getExerciseMetadata } from '../../exerciseLibrary.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -104,11 +106,12 @@ import {
  *
  * @param {object} [userState] - { user, recentSessions, weights, profileTier, flags, meta }
  * @param {Date} [now=new Date()] - injected for deterministic testing
- * @param {{differentMuscle?: boolean, differentMuscleCluster?: string, trainOnRestDay?: boolean, _mrvRecompute?: boolean}} [options]
+ * @param {{differentMuscle?: boolean, differentMuscleCluster?: string, trainOnRestDay?: boolean, _mrvRecompute?: boolean, _run?: import('../../composeSteps.js').ComposeRun|null}} [options]
  *   differentMuscle = swap today's cluster for an alternative (today only, never
  *   persisted); differentMuscleCluster = the user's OWN pick among the ranked
  *   alternatives (ignored unless differentMuscle is set and it names a real,
  *   non-scheduled Big-6 cluster → engine picks the freshest, as before)
+ *   _run = the compose run (composeSteps): yields between engines, stops when superseded
  * @returns {Promise<{
  *   type: 'training',
  *   sessionType: string,
@@ -176,9 +179,13 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     deloadAdapter,
   ];
 
+  // A yield point before each engine (composeSteps: none unless installed).
+  const run = options?._run ?? null;
+  const stepped = adapters.map((a) => ({ ...a, invoke: async (/** @type {any} */ c) => { await composeYield(run); return a.invoke(c); } }));
+
   let results;
   try {
-    results = await runPipeline(ctx, adapters);
+    results = await runPipeline(ctx, stepped);
   } catch (err) {
     // M-1 audit 2026-06-10: a crashed pipeline used to be swallowed silently and
     // rendered as a rest day — indistinguishable from a real rest day for both
@@ -188,12 +195,13 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
     return null;
   }
 
+  // Superseded mid-pipeline: the halted pipeline is not a rest day.
+  if (run && run.superseded) throw new ComposeSuperseded();
+
   // Everything after the pipeline is synchronous: run it in one storage read scope
   // (each stored key fetched once instead of thousands of times on native).
   const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse };
-  return DB.readScope
-    ? DB.readScope(() => planFromPipeline(userState, options, results, pre))
-    : planFromPipeline(userState, options, results, pre);
+  return composeStep(run, 'plan', () => planFromPipeline(userState, options, results, pre));
 }
 
 /**
@@ -1778,7 +1786,23 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       isEnabled('dp_beginner_machines_first_v1') && resolveExperienceId(userState?.user) === 'incepator',
   };
 
-  const session = buildSession(cluster, sessionCtx);
+  // dp_weekly_mev_floor_v1 — what each group needs today for the week to reach its minimum.
+  // Not on a bonus day, when he picked another group, or on a one-day week. A deload keeps the
+  // week's layout (which groups train today) and asks for no sets.
+  const mevFloor = (() => {
+    if (!isEnabled('dp_weekly_mev_floor_v1') || extraCluster || wantDifferentMuscle || !activeWeek[dayIdx]) return null;
+    const week = activeIdxsForOrdinal.map((day) => ({
+      day, cluster: day === dayIdx ? cluster : clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail),
+    }));
+    if (week.length < 2) return null;
+    const maintenanceDose = userState?.user?.goal === 'mentenanta'
+      && (userState.user.age >= 60 || resolveExperienceId(userState.user) === 'incepator');
+    const minimums = weeklyMinimums({ maintenanceDose });
+    const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary);
+    const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
+    return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
+  })();
+  const session = buildSession(cluster, mevFloor ? { ...sessionCtx, mevFloor } : sessionCtx);
 
   return {
     type: 'training',
@@ -1891,5 +1915,10 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
         ...(session?.rotationGroups ?? []),
       ] }
       : {}),
+    // dp_rotation_day_floor_v1 — the sets a rotated group needs TODAY (MEV / its days).
+    ...(session?.mevNeeds
+      ? { __mevNeeds: session.mevNeeds, __mevAdded: session.mevAdded, __sessionSetCap: sessionCtx.seniorSessionCap }
+      : {}),
+    ...(session?.rotationFloors && isEnabled('dp_rotation_day_floor_v1') ? { __dayFloors: session.rotationFloors } : {}),
   };
 }

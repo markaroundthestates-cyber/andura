@@ -27,7 +27,7 @@ import {
 } from '../../../src/react/lib/useSessionsByDate';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
-import { PulseCard } from '../pulse/PulseCard';
+import { Card } from '../cont/fields';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme, type ThemeColors } from '../../lib/theme';
@@ -92,7 +92,11 @@ function glowDot(color: string, hollow = false) {
   } as const;
 }
 
-export function CalendarHeatmap() {
+export function CalendarHeatmap({ onDay, selected, accent }: {
+  accent?: string;
+  onDay?: (day: { key: string; timestamps: number[] } | null) => void;
+  selected?: string;
+} = {}) {
   const { colors } = useTheme();
   const today = new Date();
   const [calY, setCalY] = useState(today.getFullYear());
@@ -102,6 +106,7 @@ export function CalendarHeatmap() {
   const todayKey = localKey(today.getTime());
 
   const navMonth = (delta: -1 | 1): void => {
+    onDay?.(null);
     let m = calM + delta;
     let y = calY;
     if (m < 0) { m = 11; y--; }
@@ -140,7 +145,7 @@ export function CalendarHeatmap() {
   const monthLabel = monthFull(calM);
 
   return (
-    <PulseCard
+    <Card
       testID="calendar-heatmap"
       accessibilityLabel={t('calendar.heatmap.ariaLabel')}
       style={{
@@ -168,6 +173,7 @@ export function CalendarHeatmap() {
             testID="cal-prev"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.prevMonth')}
+            hitSlop={9}
             onPress={() => navMonth(-1)}
             style={{
               width: 30,
@@ -186,6 +192,7 @@ export function CalendarHeatmap() {
             testID="cal-next"
             accessibilityRole="button"
             accessibilityLabel={t('calendar.heatmap.nextMonth')}
+            hitSlop={9}
             onPress={() => navMonth(1)}
             style={{
               width: 30,
@@ -258,8 +265,22 @@ export function CalendarHeatmap() {
                   : '';
               const aerobicWord = hasAerobic ? `, ${t('calendar.heatmap.cell.aerobic')}` : '';
               const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${ratingWord(cell.rating, hasSession)}${aerobicWord}${labelSuffix}`;
+              // Only a day with sessions, on a calendar that filters, is a button (Focus); every
+              // other cell stays the plain labelled View it always was (no "disabled" announced).
+              const tappable = !!onDay && hasSession && !!cell.key;
+              const Cell = tappable ? Pressable : View;
+              const press = tappable ? {
+                accessibilityRole: 'button' as const,
+                accessibilityState: { selected: selected === cell.key },
+                onPress: () => {
+                  if (cell.key) onDay?.(selected === cell.key ? null : {
+                    key: cell.key, timestamps: (sessionsByDate.get(cell.key) ?? []).map(s => s.ts),
+                  });
+                },
+              } : {};
               return (
-                <View
+                <Cell
+                  {...press}
                   key={`day-${cell.day}`}
                   testID={`cal-cell-${cell.day}`}
                   accessibilityLabel={ariaLabel}
@@ -270,9 +291,11 @@ export function CalendarHeatmap() {
                     borderRadius: 10,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: isFuture ? 'transparent' : colors.surface.tile,
-                    borderWidth: isToday ? 2 : 0,
-                    borderColor: isToday ? colors.brick : 'transparent',
+                    backgroundColor: accent && hasSession
+                      ? withAlpha(accent, selected === cell.key ? 0.38 : 0.20)
+                      : isFuture ? 'transparent' : colors.surface.tile,
+                    borderWidth: isToday || selected === cell.key ? 2 : 0,
+                    borderColor: accent && selected === cell.key ? colors.ink : isToday ? (accent ?? colors.brick) : 'transparent',
                   }}
                 >
                   <Text
@@ -316,7 +339,7 @@ export function CalendarHeatmap() {
                       }}
                     />
                   ) : null}
-                </View>
+                </Cell>
               );
             })}
           </View>
@@ -352,7 +375,7 @@ export function CalendarHeatmap() {
         <LegendItem testID="cal-legend-aerobic" color={colors.accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={colors.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={colors.lineStrong} />
       </View>
-    </PulseCard>
+    </Card>
   );
 }
 

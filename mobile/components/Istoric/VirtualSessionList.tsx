@@ -17,7 +17,9 @@
 
 import { useState } from 'react';
 import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
-import { PulseCard } from '../pulse/PulseCard';
+import { sessionShortTitle } from '../../lib/sessionShortTitle';
+import { useSignature } from '../signature';
+import { Card } from '../cont/fields';
 import { FlatList, View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { Trophy, ChevronDown, ChevronRight } from 'lucide-react-native';
@@ -73,6 +75,7 @@ function SessionCard({
   onSelect: (ts: number) => void;
 }) {
   const { colors } = useTheme();
+  const signed = useSignature().shape !== 'plain';
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
   const chip = rating ? ratingChip(rating, colors) : null;
   const hasPR = sessionHasPR(session);
@@ -87,7 +90,7 @@ function SessionCard({
 
   return (
     <Animated.View entering={FadeInUp.duration(380).delay(enterDelay)}>
-      <PulseCard tight>
+      <Card tight>
         <PressScale
           testID={`istoric-session-${idx}`}
           accessibilityRole="button"
@@ -103,7 +106,7 @@ function SessionCard({
                   className="font-display"
                   style={{ fontSize: 15.5, fontWeight: '600', color: colors.ink, flexShrink: 1 }}
                 >
-                  {sessionDisplayTitle(session)}
+                  {signed ? sessionShortTitle(session) : sessionDisplayTitle(session)}
                 </Text>
                 {hasPR && (
                   <View
@@ -148,14 +151,14 @@ function SessionCard({
             ) : (
               <Text style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>{session.meta}</Text>
             )}
-            <PressScale testID={`istoric-session-${idx}-details`} onPress={() => onSelect(session.ts)}
+            <PressScale testID={`istoric-session-${idx}-details`} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14 }} onPress={() => onSelect(session.ts)}
               style={{ flexDirection: 'row', gap: 4, marginTop: 12, alignItems: 'center' }}>
               <Text style={{ color: colors.brickDark, fontFamily: 'Manrope-SemiBold' }}>{t('istoric.landing.seeDetails')}</Text>
               <ChevronRight size={16} color={colors.brickDark} />
             </PressScale>
           </View>
         )}
-      </PulseCard>
+      </Card>
     </Animated.View>
   );
 }

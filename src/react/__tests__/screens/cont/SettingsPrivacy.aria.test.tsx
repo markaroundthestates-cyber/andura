@@ -57,11 +57,11 @@ describe('SettingsPrivacy — §28-H6 Art. 9 medical-data boundary section', () 
     expect(article.textContent).toMatch(/NU.*dispozitiv medical/i);
   });
 
-  it('body declares pain/measurements as sportive (not medical)', () => {
+  it('body calls weight, pain and medication changes health data under the GDPR', () => {
     renderScreen();
     const article = screen.getByTestId('privacy-policy-content');
-    expect(article.textContent).toMatch(/sportiv/i);
-    expect(article.textContent).toMatch(/NU medical/i);
+    expect(article.textContent).toMatch(/durerea.*schimbarile de medicatie sunt date privind sanatatea conform GDPR/i);
+    expect(article.textContent).toMatch(/Nu trebuie sa scrii un diagnostic/i);
   });
 
   it('body references medical disclaimer reference (T&C link mention)', () => {
@@ -92,12 +92,12 @@ describe('SettingsPrivacy — sub-processor disclosure (Art. 28)', () => {
     expect(article.textContent).toMatch(/Sentry/i);
   });
 
-  it('explicitly denies third-party analytics + advertising + data brokers', () => {
+  it('explicitly denies advertising + ad trackers + data brokers', () => {
     renderScreen();
     const article = screen.getByTestId('privacy-policy-content');
-    expect(article.textContent).toMatch(/ZERO terti analytics/i);
-    expect(article.textContent).toMatch(/ZERO advertising/i);
-    expect(article.textContent).toMatch(/ZERO data brokers/i);
+    expect(article.textContent).toMatch(/ZERO trackere de publicitate/i);
+    expect(article.textContent).toMatch(/ZERO publicitate/i);
+    expect(article.textContent).toMatch(/ZERO brokeri de date/i);
   });
 });
 

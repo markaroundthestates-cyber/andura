@@ -277,3 +277,14 @@ export function composeCoachInsight(
   if (!secondary) return primary;
   return t('coachInsight.combine', { primary, secondary });
 }
+
+/** The single most important clause on its own, for surfaces with room for one line. */
+export function leadCoachInsight(
+  adaptations: readonly CoachAdaptation[] | null | undefined,
+  ctx: CoachInsightContext = {},
+): { kind: CoachAdaptation['kind']; line: string } | null {
+  if (!Array.isArray(adaptations) || adaptations.length === 0) return null;
+  const first = selectSalient(adaptations, ctx)[0];
+  const line = first ? clauseFor(first) : null;
+  return first && line ? { kind: first.kind, line } : null;
+}

@@ -6,6 +6,9 @@
 // workout-preview (web passed react-router location.state → RN passes an
 // expo-router param). testIDs kept (ceva-nu-merge / -back + data-problem-kind →
 // per-option testID).
+// Opened by the shared useWorkoutSwap hook (src/react/routes/screens/antrenor/
+// workout/useWorkoutSwap.ts,
+// openPickList fallback when the current exercise has no engineName).
 
 import { View, Text } from 'react-native';
 import Animated from 'react-native-reanimated';

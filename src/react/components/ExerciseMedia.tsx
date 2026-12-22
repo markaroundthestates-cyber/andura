@@ -205,7 +205,9 @@ export function ExerciseMedia({
     <div className={`relative overflow-hidden ${sizeClass} ${className}`} data-variant={variant}>
       {skeleton}
       <img
-        className="w-full h-full object-cover"
+        // A single-picture card (static hold) shows the whole square on its own
+        // backdrop colour instead of cropping it to 16:9.
+        className={isCard ? 'w-full h-full object-contain bg-[#11141c]' : 'w-full h-full object-cover'}
         data-testid={testId}
         data-variant={variant}
         src={media.url}

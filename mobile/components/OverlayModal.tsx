@@ -29,6 +29,17 @@ function remove(key: string): void {
   emit();
 }
 
+/** The screens. While a sheet is up they leave the TalkBack order (accessibilityViewIsModal
+ *  does this on iOS only). */
+export function UnderOverlay({ children }: { children: ReactNode }): React.JSX.Element {
+  const open = useSyncExternalStore(subscribe, () => entries.length > 0, () => false);
+  return (
+    <View testID="under-overlay" style={{ flex: 1 }} importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}>
+      {children}
+    </View>
+  );
+}
+
 export function OverlayHost(): React.JSX.Element {
   const list = useSyncExternalStore(subscribe, snapshot, snapshot);
   useEffect(() => {

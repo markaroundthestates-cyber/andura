@@ -117,6 +117,7 @@ export function BodyCompSection({
             />
             <NumberField
               testID="profile-bf-override"
+              label={t('settings.profile.bfManual')}
               decimal
               disabled={!bfManual}
               placeholder="—"

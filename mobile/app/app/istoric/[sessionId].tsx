@@ -11,20 +11,22 @@
 // §F-istoric-08 — Romanian no-diacritics weekday/month via the i18n bundle,
 // cross-screen consistency with the Istoric list.
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, History, Trash2, Pencil, Check, X } from 'lucide-react-native';
+import { ArrowLeft, History, Trash2, Pencil, Check, X, Timer, Activity, type LucideIcon } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { pluralRo } from '../../../../src/react/lib/pluralRo';
 import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
-import { Kicker } from '../../../components/pulse/Kicker';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Eyebrow } from '../../../components/Istoric/Eyebrow';
+import { DisplayTitle, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
+import { Card } from '../../../components/cont/fields';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
+import { readSetEdit } from '../../../../src/react/lib/setEdit';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { t, getCurrentLocale } from '../../../../src/i18n/index.js';
 
@@ -74,7 +76,10 @@ function formatKg(kg: number): string {
 
 export default function IstoricDetail() {
   const { colors } = useTheme();
-  const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
+  const skinned = useSignature().shape !== 'plain';
+  const { sessionId, from } = useLocalSearchParams<{ sessionId: string; from?: string }>();
+  // Opened from Coach's "View summary": back returns to Coach, not to History.
+  const backTo = from === 'antrenor' ? '/app/antrenor' : '/app/istoric';
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
   const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
@@ -88,6 +93,7 @@ export default function IstoricDetail() {
   const [editKg, setEditKg] = useState<string>('');
   const [editReps, setEditReps] = useState<string>('');
   const [editRating, setEditRating] = useState<string>('');
+  const [editError, setEditError] = useState<string | null>(null);
 
   const paramNum = sessionId !== undefined ? Number(sessionId) : -1;
   // Support both timestamp deep-links (/app/istoric/1797336000000, PWA 1:1) and
@@ -102,26 +108,31 @@ export default function IstoricDetail() {
     setEditKg(String(kg));
     setEditReps(String(reps));
     setEditRating(rating);
+    setEditError(null);
   }
 
   function saveEdit(sessionTs: number): void {
     if (!editing) return;
-    const kg = Number(editKg.replace(',', '.'));
-    const reps = Number(editReps);
-    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
-    if (Number.isFinite(kg) && kg >= 0 && Number.isInteger(reps) && reps > 0) {
-      editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { kg, reps, ...(rating ? { rating } : {}) });
+    const ex = session?.exercises?.find((e) => e.exerciseId === editing.exerciseId);
+    const logged = ex?.sets[editing.setIdx];
+    if (!ex || !logged) return;
+    const edit = readSetEdit(editKg, editReps, { exercise: ex.engineName ?? ex.exerciseName, loggedKg: logged.kg });
+    if (edit.error !== undefined) {
+      setEditError(edit.error);
+      return;
     }
+    const rating = editRating === 'usor' || editRating === 'potrivit' || editRating === 'greu' ? editRating : undefined;
+    editHistorySet(sessionTs, editing.exerciseId, editing.setIdx, { ...edit, ...(rating ? { rating } : {}) });
     setEditing(null);
   }
 
   function handleBack(): void {
-    router.replace('/app/istoric');
+    router.replace(backTo);
   }
 
   function handleDelete(): void {
     if (session) deleteSession(session.ts);
-    router.replace('/app/istoric');
+    router.replace(backTo);
   }
 
   if (!session) {
@@ -136,6 +147,7 @@ export default function IstoricDetail() {
         <Pressable
           testID="istoric-detail-back-missing"
           accessibilityRole="button"
+          hitSlop={6}
           onPress={handleBack}
           style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.brick, borderRadius: 14 }}
         >
@@ -149,6 +161,7 @@ export default function IstoricDetail() {
 
   const hasStats =
     session.sets !== undefined || session.durationMin !== undefined || session.volumeKg !== undefined;
+  const prSet = skinned ? heaviestRecord(session.exercises) : null;
 
   return (
     <ScrollView
@@ -168,6 +181,7 @@ export default function IstoricDetail() {
           testID="istoric-detail-back"
           accessibilityRole="button"
           accessibilityLabel={t('istoric.detail.backAria')}
+          hitSlop={6}
           onPress={handleBack}
           style={{ padding: 8, marginLeft: -8 }}
         >
@@ -179,10 +193,10 @@ export default function IstoricDetail() {
       </View>
 
       <Animated.View entering={FadeInUp.duration(440)}>
-      <PulseCard style={{ padding: 16, marginBottom: 16 }}>
+      <Card seal style={{ padding: 16, marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
           <History size={16} color={colors.aquaInk} />
-          <Kicker color={colors.aquaInk}>{t('istoric.detail.sessionKicker')}</Kicker>
+          <Eyebrow color={colors.aquaInk}>{t('istoric.detail.sessionKicker')}</Eyebrow>
         </View>
         <Text testID="istoric-detail-date" style={{ fontSize: 16, color: colors.ink }}>
           {formatDate(session.ts)} · {formatTime(session.ts)}
@@ -195,27 +209,40 @@ export default function IstoricDetail() {
             {t('partner.history.with', { name: session.fromPartner })}
           </Text>
         )}
-      </PulseCard>
+      </Card>
       </Animated.View>
 
       {hasStats && (
-        <Animated.View entering={FadeInUp.duration(440).delay(80)} testID="istoric-detail-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-          {session.sets !== undefined && (
-            <DetailStat testId="detail-sets" label={t('istoric.detail.stats.sets')} value={String(session.sets)} />
-          )}
-          {session.durationMin !== undefined && (
-            <DetailStat testId="detail-duration" label={t('istoric.detail.stats.minutes')} value={String(session.durationMin)} />
-          )}
-          {session.volumeKg !== undefined && (
-            <DetailStat testId="detail-volume" label={t('istoric.detail.stats.tonnage')} value={formatKg(session.volumeKg)} />
-          )}
+        <Animated.View entering={FadeInUp.duration(440).delay(80)} testID="istoric-detail-stats-grid" style={skinned ? { marginBottom: 16 } : { flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+          <StatsFrame skinned={skinned}>
+            {session.sets !== undefined && (
+              <DetailStat testId="detail-sets" label={t('istoric.detail.stats.sets')} value={String(session.sets)} row={skinned} Icon={Check} first />
+            )}
+            {session.durationMin !== undefined && (
+              <DetailStat testId="detail-duration" label={t('istoric.detail.stats.minutes')} value={String(session.durationMin)} row={skinned} Icon={Timer} first={session.sets === undefined} />
+            )}
+            {session.volumeKg !== undefined && (
+              <DetailStat testId="detail-volume" label={t('istoric.detail.stats.tonnage')} value={formatKg(session.volumeKg)} row={skinned} Icon={Activity} first={session.sets === undefined && session.durationMin === undefined} />
+            )}
+          </StatsFrame>
+        </Animated.View>
+      )}
+
+      {/* Signature: the session's heaviest record as the summary's headline (read-only). */}
+      {prSet && (
+        <Animated.View entering={FadeInUp.duration(440).delay(120)}>
+          <Card seal testID="istoric-detail-pr" style={{ padding: 16, marginBottom: 16 }}>
+            <SectionLabel header={false}>{t('istoric.landing.prBadgeAria')}</SectionLabel>
+            <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 20, color: colors.ink, marginTop: 10 }}>{prSet.name}</Text>
+            <DisplayTitle size="value" accessibilityRole="text" style={{ marginTop: 4 }}>{prSet.value}</DisplayTitle>
+          </Card>
         </Animated.View>
       )}
 
       {session.exercises && session.exercises.length > 0 ? (
         <View testID="istoric-detail-breakdown">
           <View style={{ marginBottom: 10 }}>
-            <Kicker>{t('istoric.detail.exercisesHeading')}</Kicker>
+            <Eyebrow>{t('istoric.detail.exercisesHeading')}</Eyebrow>
           </View>
           {session.exercises.map((ex) => {
             // Time / carry exercise (every set has durationSec): no 1RM, a
@@ -224,7 +251,7 @@ export default function IstoricDetail() {
             const maxSeconds = isMetric ? Math.max(...ex.sets.map((s) => Number(s.durationSec) || 0)) : 0;
             const maxLoad = isMetric ? Math.max(...ex.sets.map((s) => Number(s.kg) || 0)) : 0;
             return (
-            <PulseCard
+            <Card
               key={ex.exerciseId}
               testID={`detail-ex-${ex.exerciseId}`}
               style={{ padding: 16, marginBottom: 12 }}
@@ -277,7 +304,7 @@ export default function IstoricDetail() {
                           accessibilityLabel={t('istoric.detail.edit.kgAria')}
                           keyboardType="decimal-pad"
                           value={editKg}
-                          onChangeText={(v) => setEditKg(sanitizeNum(v.replace(',', '.'), true))}
+                          onChangeText={(v) => { setEditKg(sanitizeNum(v.replace(',', '.'), true)); setEditError(null); }}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <TextInput
@@ -285,13 +312,14 @@ export default function IstoricDetail() {
                           accessibilityLabel={t('istoric.detail.edit.repsAria')}
                           keyboardType="number-pad"
                           value={editReps}
-                          onChangeText={(v) => setEditReps(sanitizeNum(v, false))}
+                          onChangeText={(v) => { setEditReps(sanitizeNum(v, false)); setEditError(null); }}
                           style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface.well, color: colors.ink, fontSize: 13 }}
                         />
                         <Pressable
                           testID={`detail-edit-save-${ex.exerciseId}-${setIdx}`}
                           accessibilityRole="button"
                           accessibilityLabel={t('istoric.detail.edit.save')}
+                          hitSlop={9}
                           onPress={() => saveEdit(session.ts)}
                           style={{ padding: 8, borderRadius: 8, backgroundColor: colors.brick }}
                         >
@@ -301,12 +329,18 @@ export default function IstoricDetail() {
                           testID={`detail-edit-cancel-${ex.exerciseId}-${setIdx}`}
                           accessibilityRole="button"
                           accessibilityLabel={t('istoric.detail.edit.cancel')}
+                          hitSlop={9}
                           onPress={() => setEditing(null)}
                           style={{ padding: 8 }}
                         >
                           <X size={14} color={colors.ink3} />
                         </Pressable>
                       </View>
+                      {editError !== null && (
+                        <Text testID="detail-set-edit-error" accessibilityRole="alert" style={{ fontSize: 12, color: colors.brickDark }}>
+                          {editError}
+                        </Text>
+                      )}
                       <View style={{ flexDirection: 'row', gap: 6 }}>
                         {(['usor', 'potrivit', 'greu'] as const).map((rKey) => {
                           const active = editRating === rKey;
@@ -316,6 +350,7 @@ export default function IstoricDetail() {
                               accessibilityRole="radio"
                               accessibilityLabel={`${t('istoric.detail.edit.ratingAria')}: ${ratingLabel(rKey)}`}
                               accessibilityState={{ selected: active }}
+                              hitSlop={{ top: 11, bottom: 11 }}
                               onPress={() => setEditRating(rKey)}
                               style={{
                                 flex: 1,
@@ -361,7 +396,7 @@ export default function IstoricDetail() {
                         accessibilityRole="button"
                         accessibilityLabel={t('istoric.detail.edit.editAria', { n: setIdx + 1 })}
                         onPress={() => startEdit(ex.exerciseId, setIdx, s.kg, s.reps, s.rating)}
-                        hitSlop={8}
+                        hitSlop={12}
                         style={{ paddingHorizontal: 6, paddingVertical: 2 }}
                       >
                         <Pencil size={13} color={colors.brick} />
@@ -372,7 +407,7 @@ export default function IstoricDetail() {
                   </View>
                 );
               })}
-            </PulseCard>
+            </Card>
             );
           })}
         </View>
@@ -464,8 +499,52 @@ export default function IstoricDetail() {
   );
 }
 
-function DetailStat({ value, label, testId }: { value: string; label: string; testId: string }) {
+type RecordSource = ReadonlyArray<{
+  exerciseName: string;
+  sets: ReadonlyArray<{ kg: number; reps: number; durationSec?: number | null; isPR?: boolean }>;
+}>;
+
+/** The heaviest set marked PR in the session (as saved; nothing re-derived), or null. */
+function heaviestRecord(exercises: RecordSource | undefined): { name: string; value: string } | null {
+  let best: { name: string; kg: number; reps: number; durationSec?: number | null } | null = null;
+  for (const ex of exercises ?? []) {
+    for (const s of ex.sets) {
+      if (s.isPR === true && (!best || s.kg > best.kg)) best = { name: ex.exerciseName, kg: s.kg, reps: s.reps, durationSec: s.durationSec };
+    }
+  }
+  if (!best) return null;
+  const amount = best.durationSec ? t('istoric.detail.table.secondsCell', { seconds: best.durationSec }) : String(best.reps);
+  return { name: best.name, value: `${formatKg(best.kg)} kg × ${amount}` };
+}
+
+/** Signature: the stats sit as rows in one card; standard: the tiles side by side. */
+function StatsFrame({ skinned, children }: { skinned: boolean; children: ReactNode }) {
+  if (!skinned) return <>{children}</>;
+  return <Card style={{ paddingHorizontal: 16, paddingVertical: 4 }}>{children}</Card>;
+}
+
+function DetailStat({ value, label, testId, row = false, Icon, first = false }: {
+  value: string;
+  label: string;
+  testId: string;
+  /** Signature row: icon, label, value in the accent. */
+  row?: boolean;
+  Icon?: LucideIcon;
+  first?: boolean;
+}) {
   const { colors } = useTheme();
+  if (row) {
+    return (
+      <View
+        testID={testId}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}
+      >
+        {Icon ? <Icon size={20} color={colors.brick} /> : null}
+        <Text style={{ flex: 1, fontFamily: SIGNATURE_FONTS.body, fontSize: 15, color: colors.ink }}>{label}</Text>
+        <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 15, color: colors.brick, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      </View>
+    );
+  }
   return (
     <View
       testID={testId}

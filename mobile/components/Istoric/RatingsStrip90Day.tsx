@@ -19,8 +19,8 @@ import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { pluralRo } from '../../../src/react/lib/pluralRo';
 import { useCountUp } from '../../lib/useCountUp';
-import { Kicker } from '../pulse/Kicker';
-import { PulseCard } from '../pulse/PulseCard';
+import { Eyebrow } from './Eyebrow';
+import { Card } from '../cont/fields';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
@@ -135,9 +135,9 @@ export function RatingsStrip90Day() {
         accessibilityLabel={t('istoric.ratingsStrip.ariaLabel')}
         style={{ marginBottom: 16 }}
       >
-        <PulseCard testID="ratings-empty" style={{ padding: 18 }}>
+        <Card testID="ratings-empty" style={{ padding: 18 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-            <Kicker color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Kicker>
+            <Eyebrow color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Eyebrow>
             <Text className="font-mono" style={{ fontSize: 10, color: colors.ink3 }}>
               {t('istoric.ratingsStrip.window')}
             </Text>
@@ -148,7 +148,7 @@ export function RatingsStrip90Day() {
           <Text style={{ fontSize: 12.5, color: colors.ink2, marginTop: 4, lineHeight: 18 }}>
             {t('istoric.ratingsStrip.emptyHint')}
           </Text>
-        </PulseCard>
+        </Card>
       </View>
     );
   }
@@ -159,9 +159,9 @@ export function RatingsStrip90Day() {
       accessibilityLabel={t('istoric.ratingsStrip.ariaLabel')}
       style={{ marginBottom: 16 }}
     >
-      <PulseCard style={{ padding: 18 }}>
+      <Card style={{ padding: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-          <Kicker color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Kicker>
+          <Eyebrow color={colors.aquaInk}>{t('istoric.ratingsStrip.heading')}</Eyebrow>
           <Text className="font-mono" style={{ fontSize: 10, color: colors.ink3 }}>
             {t('istoric.ratingsStrip.window')}
           </Text>
@@ -224,7 +224,7 @@ export function RatingsStrip90Day() {
           <Text style={{ color: colors.ink2, fontWeight: '700' }}>{formatSessionsCount(counts.total)}</Text>{' '}
           {t('istoric.ratingsStrip.footerCountSuffix')}
         </Text>
-      </PulseCard>
+      </Card>
     </View>
   );
 }

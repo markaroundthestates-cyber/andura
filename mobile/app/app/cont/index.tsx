@@ -15,7 +15,7 @@
 import { useEffect, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useReducedMotion } from '../../../lib/useReducedMotion';
-import { ScrollView, View, Text, Pressable } from 'react-native';
+import { ScrollView, View, Text, Pressable, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Entrance } from '../../../components/motion/Entrance';
 import { PressableScale } from '../../../components/motion/PressableScale';
@@ -49,8 +49,9 @@ import { useSkin } from '../../../lib/skins/skinStore';
 import { AvatarPicker } from '../../../components/Avatar/AvatarPicker';
 import { Card, ZoneHeading } from '../../../components/cont/fields';
 import { withAlpha } from '../../../lib/tokens';
+import { Decor, SIGNATURE_FONTS, useSignature } from '../../../components/signature';
 import { useTheme } from '../../../lib/theme';
-import { t } from '../../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../../src/i18n/index.js';
 
 interface ContRow {
   id: string;
@@ -157,6 +158,19 @@ export default function Cont() {
   const [pickerOpen, setPickerOpen] = useState(false);
   // With a character theme the picture is the theme's, so changing it means changing the theme.
   const skinned = useSkin() !== null;
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
+  const GroupPanel = signed ? View : Card;
+  const [opened, setOpened] = useState('');
+  const ro = signed && getCurrentLocale() === 'ro';
+  const groups = signed ? SECTIONS.filter(s => !s.danger).map(s => {
+    const rows = [...s.rows];
+    if (s.id === 'cont') return { ...s, rows: rows.filter(r => !r.unseenBadge) };
+    if (s.id === 'aplicatie') rows.push(...SECTIONS.flatMap(x => x.rows.filter(r => r.unseenBadge)));
+    if (s.id === 'ajutor') rows.push(...SECTIONS.flatMap(x => x.rows.filter(r => r.danger)));
+    return { ...s, rows };
+  }) : SECTIONS;
+  // Signature look (a pack with a signature); older packs keep the standard layout.
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
   const unseenAnnouncements = getUnseenCount();
 
@@ -166,14 +180,27 @@ export default function Cont() {
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ paddingTop: 16, paddingHorizontal: 20, paddingBottom: 24 }}
     >
-      {/* Pulse header — display wordmark (tabs.cont.title). */}
+      {/* Pulse header — display wordmark (tabs.cont.title); Signature: emblem + spaced label. */}
+      {signed ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          {sig.emblem ? (
+            <Decor>
+              <Image source={sig.emblem} style={{ width: 26, height: 26 }} resizeMode="contain" />
+            </Decor>
+          ) : null}
+          <Text accessibilityRole="header" style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 13, letterSpacing: 2.6, textTransform: 'uppercase', color: sig.text }}>
+            {t('tabs.cont.title')}
+          </Text>
+        </View>
+      ) : (
       <Text className="font-display" style={{ fontSize: 24, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink, marginBottom: 16 }}>
         {t('tabs.cont.title')}
       </Text>
+      )}
 
       {/* Account card — tappable illustrated UserAvatar + aqua halo + pencil badge + Flame streak. */}
       <Entrance delay={0}>
-      <Card style={{ marginBottom: pickerOpen ? 4 : 0 }}>
+      <Card seal style={{ marginBottom: pickerOpen ? 4 : 0 }}>
         <View onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18 }}>
           <Pressable
             onPress={() => (skinned ? goto('settings-appearance') : setPickerOpen((v) => !v))}
@@ -182,7 +209,7 @@ export default function Cont() {
             accessibilityLabel={t('cont.avatar.change')}
             style={{ position: 'relative' }}
           >
-            <UserAvatar own avatarId={avatarId} initial={profile.initial} size={54} halo />
+            <UserAvatar own avatarId={avatarId} initial={profile.initial} size={signed ? 62 : 54} halo />
             <LinearGradient
               colors={colors.ctaPair}
               start={{ x: 0, y: 0 }}
@@ -247,15 +274,33 @@ export default function Cont() {
       )}
       </Entrance>
 
-      {SECTIONS.map((section, sIdx) => (
+      {groups.map((section, sIdx) => (
         <Entrance key={section.id} delay={60 + sIdx * 55}>
         <View testID={`cont-section-${section.id}`}>
-          <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>
-          <Card>
-            {section.rows.map((row, idx) => {
+          {signed ? null : <ZoneHeading danger={section.danger ?? false}>{t(section.titleKey)}</ZoneHeading>}
+          <GroupPanel style={signed ? { borderBottomWidth: 1, borderBottomColor: colors.lineStrong } : undefined}>
+            {signed && (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: opened === section.id }}
+                testID={`focus-group-${section.id}`} onPress={() => setOpened(opened === section.id ? '' : section.id)}
+                style={{ minHeight: 76, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: 'Manrope-Bold', fontSize: 16, color: colors.ink }}>
+                    {(ro ? ['Profil si abonament','Antrenament','Aplicatie','Date si confidentialitate','Ajutor si acces']
+                      : ['Profile & plan','Training','App','Data & privacy','Help & access'])[sIdx]}
+                    {section.id === 'aplicatie' && unseenAnnouncements > 0 ? '  (' + unseenAnnouncements + ')' : ''}
+                  </Text>
+                  <Text style={{ color: colors.ink2, fontSize: 12, marginTop: 3 }}>
+                    {section.rows.map(r => t(r.labelKey)).join('  ·  ')}
+                  </Text>
+                </View>
+                <ChevronRight color={sig.accent} size={19} style={{ transform: [{ rotate: opened === section.id ? '90deg' : '0deg' }] }} />
+              </Pressable>
+            )}
+            {(!signed || opened === section.id) && section.rows.map((row, idx) => {
               const Icon = row.Icon;
               const isLast = idx === section.rows.length - 1;
               const color = row.danger ? colors.brickDark : colors.ink;
+              const iconColor = signed && !row.danger ? sig.accent : color;
               return (
                 <PressableScale
                   key={row.id}
@@ -281,10 +326,10 @@ export default function Cont() {
                       borderRadius: 11,
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: colors.paper,
+                      backgroundColor: signed ? 'transparent' : colors.paper,
                     }}
                   >
-                    <Icon size={20} color={color} />
+                    <Icon size={20} color={iconColor} />
                     {/* PWA: unseen-count badge on the icon chip (gradient pill + count). */}
                     {row.unseenBadge && unseenAnnouncements > 0 ? (
                       <LinearGradient
@@ -314,11 +359,11 @@ export default function Cont() {
                     ) : null}
                   </View>
                   <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Manrope-SemiBold', color }}>{t(row.labelKey)}</Text>
-                  <ChevronRight size={20} color={colors.ink3} strokeWidth={1.6} />
+                  <ChevronRight size={20} color={signed ? sig.accent : colors.ink3} strokeWidth={1.6} />
                 </PressableScale>
               );
             })}
-          </Card>
+          </GroupPanel>
         </View>
         </Entrance>
       ))}

@@ -241,6 +241,7 @@ export function CoachMarks({ steps, onComplete, onSkip }: CoachMarksProps): Reac
             </View>
             <PressScale
               testID="tutorial-next"
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
               accessibilityRole="button"
               onPress={next}
               style={{ backgroundColor: volt, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999 }}
@@ -256,6 +257,7 @@ export function CoachMarks({ steps, onComplete, onSkip }: CoachMarksProps): Reac
           {!isLast && (
             <PressScale
               testID="tutorial-skip"
+              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
               accessibilityRole="button"
               onPress={onSkip}
               style={{ alignSelf: 'center', marginTop: 8, paddingVertical: 4, paddingHorizontal: 8 }}

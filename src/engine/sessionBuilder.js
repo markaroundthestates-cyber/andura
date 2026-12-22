@@ -20,6 +20,7 @@ import { isoWeek } from '../util/isoWeek.js';
 import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
+import { fullbodySlotPlan, fullbodyDayNeeds, seatNeeds } from './schedule/weeklyMevFloor.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
 // lower/full) — the target muscle groups + their session-slot bias come from the
@@ -4387,14 +4388,32 @@ export function buildSession(cluster, ctx) {
   const mevOfRo = (g) => ISRAETEL_BASELINES[BIG11_RO_TO_EN_MAP[g] ?? g]?.MEV ?? 0;
   const rotationOrder = cluster === 'full' && ctx?.fullbodyRotation
     ? targets.filter((g) => mevOfRo(g) > 0) : [];
-  const rotationPlan = rotationOrder.length
+  const mevFloor = ctx?.mevFloor ?? null;
+  const rotationPlan = rotationOrder.length && !(mevFloor && emphSet.size > 0)
     ? fullbodyRotationPlan(rotationOrder.map((g) => ({ g, mev: mevOfRo(g) })), effectiveCap, ctx.fullbodyRotation.n)
     : null;
-  if (rotationPlan) {
+  // dp_weekly_mev_floor_v1 — no such plan (a beginner's 5 slots, a 2-day week), or a focus whose
+  // 2nd exercises kept other groups out all week: the slots are shared out over the week
+  // instead (schedule/weeklyMevFloor.js).
+  const slotPlan = mevFloor && !rotationPlan && rotationOrder.length
+    ? fullbodySlotPlan({
+      groups: rotationOrder.filter((g) => (pools.find((p) => p.group === g)?.pool ?? []).length > 0)
+        .map((g) => ({ g, min: mevFloor.minimums[g] ?? 0 })),
+      slots: effectiveCap, n: ctx.fullbodyRotation.n, maxDaySets: ctx.seniorSessionCap ?? 0,
+      beginner: beginnerCap !== null, maintenanceDose: mevFloor.maintenanceDose, emphasized: emphSet,
+    })
+    : null;
+  const restsToday = (g) => (slotPlan ? !slotPlan.days[g]?.includes(ctx.fullbodyRotation.k) : false);
+  if (rotationPlan || slotPlan) {
+    const k = ctx.fullbodyRotation.k;
     applyRotationSwaps({
-      chosen, order: rotationOrder, skipDay: rotationPlan.skipDay, k: ctx.fullbodyRotation.k, groupOf,
+      chosen,
+      order: rotationOrder,
+      skipDay: slotPlan ? Object.fromEntries(rotationOrder.filter(restsToday).map((g) => [g, k])) : rotationPlan.skipDay,
+      k, groupOf,
       isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
-      isProtected: (g) => emphSet.has(g) || recoveryState[g] === 'fatigued',
+      isProtected: (g) => !restsToday(g) && (recoveryState[g] === 'fatigued'
+        || (emphSet.has(g) && !(slotPlan && chosen.filter((e) => groupOf(e.name) === g).length > 1))),
       pickFor: (g) => (pools.find((p) => p.group === g)?.pool ?? []).find((e) => !isTaken(e)) ?? null,
       replace: (i, ex) => {
         chosenNames.delete(chosen[i].name);
@@ -5206,7 +5225,36 @@ export function buildSession(cluster, ctx) {
     }
   }
 
-  return rotationPlan ? { type: cluster, exercises, rotationGroups: rotationOrder } : { type: cluster, exercises };
+  const rotation = rotationPlan
+    ? { rotationGroups: rotationOrder, rotationFloors: rotationPlan.perAppearance } : {};
+  if (mevFloor && !mevFloor.deload) {
+    // dp_weekly_mev_floor_v1 — a group that needs sets today and has no exercise gets one.
+    const weekPlan = slotPlan ?? (rotationPlan ? {
+      days: Object.fromEntries(rotationOrder.map((g) => [g,
+        Array.from({ length: ctx.fullbodyRotation.n }, (_, d) => d).filter((d) => rotationPlan.skipDay[g] !== d)])),
+      perDay: rotationPlan.perAppearance,
+      weekly: mevFloor.minimums,
+    } : null);
+    const mevNeeds = weekPlan
+      ? fullbodyDayNeeds({ ...weekPlan, k: ctx.fullbodyRotation.k, logged: mevFloor.loggedByPosition })
+      : mevFloor.needs;
+    const seated = seatNeeds({
+      exercises,
+      needs: mevNeeds,
+      cap: effectiveCap,
+      groupOf,
+      isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
+      isHeld: (name) => emphSet.has(groupOf(name)) || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
+      pickFor: (g, taken) => {
+        const moves = new Set([...taken].map((n) => dedupKey(n, metaOf(n))));
+        return (pools.find((p) => p.group === g)?.pool ?? [])
+          .find((e) => !taken.has(e.name) && !moves.has(dedupKey(e.name, e.meta)))?.name ?? null;
+      },
+    });
+    return { type: cluster, exercises: seated.exercises, ...rotation, mevNeeds, mevAdded: seated.added };
+  }
+
+  return rotationPlan ? { type: cluster, exercises, ...rotation } : { type: cluster, exercises };
 }
 
 /**

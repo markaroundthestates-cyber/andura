@@ -26,7 +26,7 @@ import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { t } from '../../../src/i18n/index.js';
 import { Kicker } from '../pulse/Kicker';
-import { PulseCard } from '../pulse/PulseCard';
+import { ProgresCard } from './ProgresCard';
 import { PulseButton } from '../pulse/PulseButton';
 import { PressScale } from '../Press';
 
@@ -101,7 +101,7 @@ export function GoalPivotBanner(): React.JSX.Element | null {
   };
 
   return (
-    <PulseCard
+    <ProgresCard
       glow="ember"
       testID="goal-pivot-banner"
       accessibilityLabel={t('coachPivot.ariaLabel')}
@@ -124,6 +124,7 @@ export function GoalPivotBanner(): React.JSX.Element | null {
               <PressScale
                 key={g}
                 testID={`goal-pivot-option-${g}`}
+                hitSlop={{ top: 3, bottom: 3 }}
                 accessibilityRole="button"
                 onPress={() => {
                   haptic(8);
@@ -143,6 +144,7 @@ export function GoalPivotBanner(): React.JSX.Element | null {
             ))}
             <PressScale
               testID="goal-pivot-decline"
+              hitSlop={{ top: 3, bottom: 3 }}
               accessibilityRole="button"
               onPress={handleDecline}
               style={{ ...outlineBtn, borderColor: colors.lineStrong }}
@@ -154,6 +156,7 @@ export function GoalPivotBanner(): React.JSX.Element | null {
           </View>
           <PressScale
             testID="goal-pivot-why-cta"
+            hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
             accessibilityRole="button"
             accessibilityState={{ expanded: showWhy }}
             onPress={() => setShowWhy((v) => !v)}
@@ -190,6 +193,7 @@ export function GoalPivotBanner(): React.JSX.Element | null {
             />
             <PressScale
               testID="goal-pivot-confirm-cancel"
+              hitSlop={{ top: 3, bottom: 3 }}
               accessibilityRole="button"
               onPress={() => {
                 haptic(8);
@@ -204,6 +208,6 @@ export function GoalPivotBanner(): React.JSX.Element | null {
           </View>
         </>
       )}
-    </PulseCard>
+    </ProgresCard>
   );
 }

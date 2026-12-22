@@ -22,6 +22,8 @@
 
 import { useMemo, useState } from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
+import { withAlpha } from '../../lib/tokens';
+import { SIGNATURE_FONTS, SIGNATURE_METRICS, SignatureCard, SignatureSegmented, useSignature } from '../signature';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
@@ -54,6 +56,11 @@ function fatigueWord(scoreOutOfTen: number): RecoveryState {
 // 138×207 gives generous right-column width on 360dp phones (Galaxy A13).
 const BOX_W = 150;
 const BOX_H = 225;
+// Signature figure (concept: a 144 dp column next to the group list).
+const SIG_W = 144;
+const SIG_H = 216;
+// Opacity of the other groups while one is isolated.
+const DIMMED = 0.1;
 
 export function MuscleBodyMap(): React.JSX.Element | null {
   const { colors } = useTheme();
@@ -66,6 +73,9 @@ export function MuscleBodyMap(): React.JSX.Element | null {
 
   // Fata / Spate — UI-local only. Default front.
   const [view, setView] = useState<BodyView>('front');
+  // Signature: the group isolated on the map by a tap on its row (null = all groups).
+  const [pick, setPick] = useState<string | null>(null);
+  const sig = useSignature();
 
   // Cold state: no real session data → render neutral silhouette.
   // Once the user has logged sessions, all recovered muscles glow green (1:1 PWA).
@@ -96,6 +106,57 @@ export function MuscleBodyMap(): React.JSX.Element | null {
   const imageSrc = getBodyImage(sex, view);
   const paintedGroups = new Set(glows.map((g) => g.group));
 
+  // Colored recovery glow per Big-11 group as an Svg RadialGradient overlay (RN has no
+  // mix-blend-mode: screen — visual-fidelity flag). `isolated` dims every other group.
+  const glowLayer = (w: number, h: number, isolated: string | null): React.JSX.Element => (
+    <Svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      style={{ position: 'absolute' }}
+      pointerEvents="none"
+    >
+      <Defs>
+        {glows.map((glow, i) => {
+          const state = stateByGroup[glow.group];
+          const drawCold = isCold || state === undefined;
+          const color = drawCold ? colors.lineStrong : stateColors[state];
+          const gid = `bodymap-glow-${i}`;
+          return (
+            <RadialGradient key={gid} id={gid} cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={color} stopOpacity={drawCold ? 0.30 : 0.68} />
+              <Stop offset="52%" stopColor={color} stopOpacity={drawCold ? 0.14 : 0.34} />
+              <Stop offset="100%" stopColor={color} stopOpacity={0} />
+            </RadialGradient>
+          );
+        })}
+      </Defs>
+      {glows.map((glow, i) => {
+        const state = stateByGroup[glow.group];
+        const drawCold = isCold || state === undefined;
+        // r is a fraction of WIDTH → radius in px off w; centers
+        // mapped from normalized 0-1 to the box.
+        const cx = glow.cx * w;
+        const cy = glow.cy * h;
+        const r = glow.r * w * 1.21;
+        return (
+          <Circle
+            key={`${glow.group}-${i}`}
+            testID={`body-region-${glow.group}`}
+            cx={cx}
+            cy={cy}
+            r={r}
+            fill={`url(#bodymap-glow-${i})`}
+            opacity={isolated === null || isolated === glow.group ? undefined : DIMMED}
+            accessibilityLabel={
+              drawCold ? labelFor(glow.group) : regionAria(labelFor(glow.group), state)
+            }
+          />
+        );
+      })}
+    </Svg>
+  );
+
   // Overall fatigue line — render ONLY with REAL fatigue data (key !==
   // INSUFFICIENT_DATA). Reuses the recovery legend vocabulary.
   const fatigue = getFatigue();
@@ -106,6 +167,128 @@ export function MuscleBodyMap(): React.JSX.Element | null {
           word: t(`progres.recovery.state.${fatigueWord(Math.round(fatigue.score / 10))}`),
         }
       : null;
+
+  if (sig.shape !== 'plain') {
+    // Tap a group to isolate it on the map: off the current view → the map turns to the
+    // view that shows it; the other groups dim; a second tap clears. Changing the view
+    // by hand clears the pick.
+    const selectGroup = (group: string): void => {
+      if (pick === group) {
+        setPick(null);
+        return;
+      }
+      setPick(group);
+      const other: BodyView = view === 'front' ? 'back' : 'front';
+      if (!paintedGroups.has(group) && getGlowRegions(sex, other).some((g) => g.group === group)) setView(other);
+    };
+    const turn = (v: BodyView): void => {
+      setView(v);
+      setPick(null);
+    };
+    const picked = pick ? groups.find((g) => g.group === pick) : undefined;
+    return (
+      <SignatureCard testID="muscle-body-map" padding={14} seal style={{ marginBottom: 16 }}>
+        <View accessibilityLabel={t('progres.recovery.bodyMap.ariaLabel')}>
+          {/* Header: title + overall fatigue in the accent. */}
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            <Text style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 17, color: sig.text }}>
+              {t('progres.recovery.bodyMap.legendTitle')}
+            </Text>
+            {fatigueLine && (
+              <Text
+                testID="recovery-fatigue-line"
+                style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: SIGNATURE_METRICS.label, letterSpacing: 1.4, textTransform: 'uppercase', color: sig.accent, flexShrink: 1, textAlign: 'right' }}
+              >
+                {t('progres.recovery.fatigueLine', { score: String(fatigueLine.score), word: fatigueLine.word })}
+              </Text>
+            )}
+          </View>
+          {/* Legend: the same colour on the legend, the body and the list, with the word. */}
+          <View testID="body-map-legend" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
+            {(['recovered', 'partial', 'fatigued'] as const).map((state) => (
+              <View key={state} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stateColors[state] }} />
+                <Text style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 13, color: stateColors[state] }}>{stateLabel(state)}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <View style={{ width: SIG_W, gap: 8 }}>
+              <SignatureSegmented
+                testID="body-map-view-toggle"
+                accessibilityLabel={t('progres.recovery.bodyMap.viewToggleAriaLabel')}
+                value={view}
+                onChange={turn}
+                options={[
+                  { key: 'front', label: t('progres.recovery.bodyMap.viewFront'), testID: 'body-map-view-front' },
+                  { key: 'back', label: t('progres.recovery.bodyMap.viewBack'), testID: 'body-map-view-back' },
+                ]}
+              />
+              <View
+                testID="body-map-figure"
+                accessibilityRole="image"
+                accessibilityLabel={figureAlt}
+                style={{ width: SIG_W, height: SIG_H, borderRadius: Math.min(sig.radius, 14), overflow: 'hidden', borderWidth: 1, borderColor: sig.edge, backgroundColor: 'rgba(8, 10, 18, 0.6)' }}
+              >
+                <Image
+                  testID="body-map-image"
+                  source={imageSrc}
+                  accessibilityIgnoresInvertColors
+                  style={{ position: 'absolute', width: SIG_W, height: SIG_H, opacity: isCold ? 0.55 : 1 }}
+                  resizeMode="contain"
+                />
+                {glowLayer(SIG_W, SIG_H, pick)}
+              </View>
+              <Text testID="body-map-hint" style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 13, lineHeight: 18, color: sig.textMuted }}>
+                {picked
+                  ? t('progres.recovery.bodyMap.selectedHint', { group: picked.label, state: stateLabel(picked.state) })
+                  : t('progres.recovery.bodyMap.locateHint')}
+              </Text>
+            </View>
+            {/* Every group, whatever the view: a compact row each (design density, the list fits beside the map), tap to isolate it. */}
+            <View testID="body-map-readout" style={{ flex: 1, minWidth: 0 }}>
+              {groups.map(({ group, label, state }) => {
+                const on = pick === group;
+                return (
+                  <Pressable
+                    key={group}
+                    testID={`body-readout-${group}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={regionAria(label, state)}
+                    accessibilityHint={on ? undefined : t('progres.recovery.bodyMap.locateHint')}
+                    onPress={() => selectGroup(group)}
+                    style={{
+                      minHeight: 30,
+                      paddingVertical: 3,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      columnGap: 6,
+                      paddingHorizontal: 6,
+                      borderBottomWidth: 1,
+                      borderBottomColor: withAlpha(sig.text, 0.07),
+                      borderRadius: on ? 6 : 0,
+                      backgroundColor: on ? withAlpha(sig.accent, 0.16) : 'transparent',
+                    }}
+                  >
+                    <Text style={{ fontFamily: on ? SIGNATURE_FONTS.bodyStrong : SIGNATURE_FONTS.body, fontSize: 13, color: sig.text, flexShrink: 1 }}>{label}</Text>
+                    <Text style={{ fontFamily: SIGNATURE_FONTS.body, fontSize: 12, color: isCold ? sig.textMuted : stateColors[state] }}>{stateLabel(state)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+          {isCold && (
+            <Text testID="body-map-empty" style={{ fontFamily: SIGNATURE_FONTS.body, color: sig.textMuted, fontSize: 13, marginTop: 10, lineHeight: 18 }}>
+              {t('progres.recovery.bodyMap.empty')}
+            </Text>
+          )}
+        </View>
+      </SignatureCard>
+    );
+  }
 
   return (
     <PulseCard
@@ -137,6 +320,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                 <PressScale
                   key={v}
                   testID={v === 'front' ? 'body-map-view-front' : 'body-map-view-back'}
+                  hitSlop={{ top: 11, bottom: 11 }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => setView(v)}
@@ -193,51 +377,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
             />
             {/* Colored recovery glow per Big-11 group as an Svg RadialGradient
                 overlay (RN has no mix-blend-mode: screen — visual-fidelity flag). */}
-            <Svg
-              width={BOX_W}
-              height={BOX_H}
-              viewBox={`0 0 ${BOX_W} ${BOX_H}`}
-              style={{ position: 'absolute' }}
-              pointerEvents="none"
-            >
-              <Defs>
-                {glows.map((glow, i) => {
-                  const state = stateByGroup[glow.group];
-                  const drawCold = isCold || state === undefined;
-                  const color = drawCold ? colors.lineStrong : stateColors[state];
-                  const gid = `bodymap-glow-${i}`;
-                  return (
-                    <RadialGradient key={gid} id={gid} cx="50%" cy="50%" r="50%">
-                      <Stop offset="0%" stopColor={color} stopOpacity={drawCold ? 0.30 : 0.68} />
-                      <Stop offset="52%" stopColor={color} stopOpacity={drawCold ? 0.14 : 0.34} />
-                      <Stop offset="100%" stopColor={color} stopOpacity={0} />
-                    </RadialGradient>
-                  );
-                })}
-              </Defs>
-              {glows.map((glow, i) => {
-                const state = stateByGroup[glow.group];
-                const drawCold = isCold || state === undefined;
-                // r is a fraction of WIDTH → radius in px off BOX_W; centers
-                // mapped from normalized 0-1 to the box.
-                const cx = glow.cx * BOX_W;
-                const cy = glow.cy * BOX_H;
-                const r = glow.r * BOX_W * 1.21;
-                return (
-                  <Circle
-                    key={`${glow.group}-${i}`}
-                    testID={`body-region-${glow.group}`}
-                    cx={cx}
-                    cy={cy}
-                    r={r}
-                    fill={`url(#bodymap-glow-${i})`}
-                    accessibilityLabel={
-                      drawCold ? labelFor(glow.group) : regionAria(labelFor(glow.group), state)
-                    }
-                  />
-                );
-              })}
-            </Svg>
+            {glowLayer(BOX_W, BOX_H, null)}
           </View>
         </View>
 

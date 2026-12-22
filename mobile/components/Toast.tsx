@@ -70,6 +70,7 @@ function ToastCard({ item }: { item: ToastItem }) {
       {item.dismissible && (
         <Pressable
           testID={`toast-${item.id}-dismiss`}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel={t('toast.dismissAria')}
           onPress={() => toast.dismiss(item.id)}

@@ -5,7 +5,7 @@ import { ScrollView, View, Text } from 'react-native';
 import { Megaphone, Pin, RefreshCw, WifiOff } from 'lucide-react-native';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
-import { PulseCard } from '../../../components/pulse/PulseCard';
+import { Card } from '../../../components/cont/fields';
 import { PressScale } from '../../../components/Press';
 import {
   fetchAnnouncements,
@@ -77,18 +77,18 @@ export default function Noutati(): React.JSX.Element {
             style={{ gap: 12 }}
           >
             {[0, 1, 2].map((i) => (
-              <PulseCard key={i} style={{ padding: 16 }}>
+              <Card key={i} style={{ padding: 16 }}>
                 <View style={{ height: 12, width: 80, borderRadius: 4, backgroundColor: colors.line, marginBottom: 12 }} />
                 <View style={{ height: 16, width: '75%', borderRadius: 4, backgroundColor: colors.line, marginBottom: 8 }} />
                 <View style={{ height: 12, width: '100%', borderRadius: 4, backgroundColor: colors.line, marginBottom: 6 }} />
                 <View style={{ height: 12, width: '83%', borderRadius: 4, backgroundColor: colors.line }} />
-              </PulseCard>
+              </Card>
             ))}
           </View>
         )}
 
         {showError && (
-          <PulseCard testID="announcements-error" style={{ padding: 16, flexDirection: 'row', gap: 12 }}>
+          <Card testID="announcements-error" style={{ padding: 16, flexDirection: 'row', gap: 12 }}>
             <WifiOff size={20} color={colors.ink3} style={{ marginTop: 2 }} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, marginBottom: 2 }}>
@@ -99,6 +99,7 @@ export default function Noutati(): React.JSX.Element {
               </Text>
               <PressScale
                 testID="announcements-retry"
+                hitSlop={{ top: 15, bottom: 15, left: 8, right: 8 }}
                 accessibilityRole="button"
                 onPress={() => void load()}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }}
@@ -109,11 +110,11 @@ export default function Noutati(): React.JSX.Element {
                 </Text>
               </PressScale>
             </View>
-          </PulseCard>
+          </Card>
         )}
 
         {isEmpty && (
-          <PulseCard testID="announcements-empty" style={{ padding: 24, alignItems: 'center', gap: 8 }}>
+          <Card testID="announcements-empty" style={{ padding: 24, alignItems: 'center', gap: 8 }}>
             <Megaphone size={24} color={colors.ink3} />
             <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
               {t('announcements.emptyTitle')}
@@ -121,14 +122,14 @@ export default function Noutati(): React.JSX.Element {
             <Text style={{ fontSize: 12, color: colors.ink2, textAlign: 'center' }}>
               {t('announcements.emptyBody')}
             </Text>
-          </PulseCard>
+          </Card>
         )}
 
         {list.map((item) => {
           const date = formatDate(item.date);
           const paragraphs = item.body.split('\n').map((s) => s.trim()).filter(Boolean);
           return (
-            <PulseCard key={item.id} testID={`announcement-card-${item.id}`} style={{ padding: 16 }}>
+            <Card key={item.id} testID={`announcement-card-${item.id}`} style={{ padding: 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                 {item.pinned ? (
                   <View testID={`announcement-pinned-${item.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -154,7 +155,7 @@ export default function Noutati(): React.JSX.Element {
                   {p}
                 </Text>
               ))}
-            </PulseCard>
+            </Card>
           );
         })}
       </ScrollView>

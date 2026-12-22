@@ -17,8 +17,8 @@ import { ArrowLeft } from 'lucide-react-native';
 import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
 import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
-import { PulseCard } from '../../../components/pulse/PulseCard';
-import { PulseButton } from '../../../components/pulse/PulseButton';
+import { ProgresCard } from '../../../components/Progres/ProgresCard';
+import { SIGNATURE_METRICS, SignatureButton, useSignature } from '../../../components/signature';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -34,6 +34,8 @@ function todayIso(): string {
 
 export default function LogWeight(): React.JSX.Element {
   const { colors } = useTheme();
+  const sig = useSignature();
+  const signed = sig.shape !== 'plain';
   const addWeightEntry = useProgresStore((s) => s.addWeightEntry);
 
   const [kg, setKg] = useState<string>('');
@@ -75,13 +77,14 @@ export default function LogWeight(): React.JSX.Element {
   }
 
   return (
-    <View testID="log-weight" style={{ flex: 1, padding: 24, backgroundColor: 'transparent' }}>
+    <View testID="log-weight" style={{ flex: 1, padding: signed ? SIGNATURE_METRICS.gutter : 24, backgroundColor: 'transparent' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 }}>
         <Pressable
           onPress={handleCancel}
           accessibilityRole="button"
           accessibilityLabel={t('progres.logWeight.backAriaLabel')}
           testID="log-weight-back"
+          hitSlop={6}
           style={{ padding: 8 }}
         >
           <ArrowLeft size={20} color={colors.ink2} />
@@ -97,7 +100,7 @@ export default function LogWeight(): React.JSX.Element {
             {t('progres.logWeight.kgLabel')}
           </Text>
           {/* Pulse hero input — big display weight value on translucent glass surface. */}
-          <PulseCard style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
+          <ProgresCard style={{ paddingHorizontal: 16, paddingVertical: 20, alignItems: 'center' }}>
             <TextInput
               value={kg}
               onChangeText={(v) => setKg(sanitizeNum(v.replace(',', '.'), true))}
@@ -112,9 +115,9 @@ export default function LogWeight(): React.JSX.Element {
             <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 2, marginTop: 6, color: colors.ink2 }}>
               kg
             </Text>
-          </PulseCard>
+          </ProgresCard>
           {kgError && (
-            <Text testID="weight-kg-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
+            <Text testID="weight-kg-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.emberInk }}>
               {kgError}
             </Text>
           )}
@@ -133,16 +136,16 @@ export default function LogWeight(): React.JSX.Element {
             accessibilityLabel={t('progres.logWeight.dateLabel')}
             style={{
               padding: 12,
-              borderRadius: 14,
+              borderRadius: signed ? Math.min(sig.radius, 14) : 14,
               fontSize: 16,
               color: colors.ink,
               backgroundColor: colors.surface.panel,
               borderWidth: 1,
-              borderColor: colors.line,
+              borderColor: signed ? sig.edge : colors.line,
             }}
           />
           {dateError && (
-            <Text testID="weight-date-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.accent.ember }}>
+            <Text testID="weight-date-error" accessibilityRole="alert" style={{ fontSize: 14, marginTop: 8, color: colors.emberInk }}>
               {dateError}
             </Text>
           )}
@@ -154,14 +157,14 @@ export default function LogWeight(): React.JSX.Element {
 
         <View style={{ flex: 1 }} />
 
-        <PulseButton
+        <SignatureButton
           testID="weight-save"
           label={t('progres.logWeight.saveCta')}
           disabled={!valid}
           onPress={handleSave}
           style={{ width: '100%' }}
         />
-        <Pressable onPress={handleCancel} testID="weight-cancel" style={{ width: '100%', paddingVertical: 12, alignItems: 'center' }}>
+        <Pressable onPress={handleCancel} testID="weight-cancel" hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" style={{ width: '100%', paddingVertical: 12, alignItems: 'center', minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined, justifyContent: 'center' }}>
           <Text style={{ fontSize: 14, color: colors.ink3 }}>
             {t('progres.logWeight.cancelCta')}
           </Text>

@@ -63,6 +63,7 @@ export function SkinPicker(): React.JSX.Element | null {
               <Pressable
                 key={m.value}
                 testID={`skin-mode-${m.value}`}
+                hitSlop={{ top: 2, bottom: 2 }}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: mode === m.value }}
                 onPress={() => setMode(m.value)}
@@ -74,7 +75,7 @@ export function SkinPicker(): React.JSX.Element | null {
           </View>
           <Text style={{ fontSize: 12, lineHeight: 17, color: colors.ink3, marginTop: 10 }}>{t('cont.appearance.skinNote')}</Text>
           {isDebugEnabled() && (
-            <Pressable testID="skin-lab-open" accessibilityRole="button" onPress={() => router.push('/app/cont/theme-lab' as never)} style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Pressable testID="skin-lab-open" hitSlop={{ top: 2, bottom: 2 }} accessibilityRole="button" onPress={() => router.push('/app/cont/theme-lab' as never)} style={{ minHeight: 44, justifyContent: 'center' }}>
               <Text style={{ fontSize: 13, fontWeight: '600', color: colors.brick }}>Theme lab</Text>
             </Pressable>
           )}

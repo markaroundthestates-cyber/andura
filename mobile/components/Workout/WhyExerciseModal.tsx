@@ -6,6 +6,7 @@ import { OverlayModal } from '../OverlayModal';
 import Animated from 'react-native-reanimated';
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
 import { t } from '../../../src/i18n/index.js';
 
 interface WhyExerciseModalProps {
@@ -16,11 +17,13 @@ interface WhyExerciseModalProps {
 
 export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExerciseModalProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  const shapes = useSignatureShapes();
   return (
     <OverlayModal onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           testID="why-modal-backdrop"
+          accessible={false}
           onPress={onClose}
           style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
         />
@@ -35,6 +38,7 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
               borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderColor: colors.line,
+              ...shapes.sheet,
               paddingTop: 18,
               paddingHorizontal: 24,
               paddingBottom: 28,
@@ -59,9 +63,10 @@ export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExercise
             </Text>
             <PressScale
               testID="why-modal-dismiss"
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               onPress={onClose}
-              style={{ padding: 13, backgroundColor: colors.brick, borderRadius: 14, minHeight: 44, justifyContent: 'center' }}
+              style={{ padding: 13, backgroundColor: colors.brick, borderRadius: 14, minHeight: 44, justifyContent: 'center', ...shapes.button }}
             >
               <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.onBrick }}>
                 {t('workout.whyDismiss')}
