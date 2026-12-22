@@ -24,6 +24,7 @@ jest.mock('../../../../../src/react/lib/partner', () => ({
 import PostSummary from '../post-summary';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useCoachStore } from '../../../../../src/react/stores/coachStore';
+import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import { sendSessionToFriend } from '../../../../../src/react/lib/partner';
 import { DB } from '../../../../../src/db.js';
 import { t } from '../../../../../src/i18n/index.js';
@@ -44,6 +45,13 @@ it('sends the finished session to a friend only on tap, then reads "Trimis"', ()
   fireEvent.press(screen.getByTestId('send-to-friend-f1'));
   expect(sendSessionToFriend).toHaveBeenCalledWith(SESSION, 'f1');
   expect(screen.getByText(t('partner.send.sent', { name: 'Sade' }))).toBeTruthy();
+});
+
+it('kcal come from the duration and the bodyweight, not from the tonnage', () => {
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 80 } }));
+  render(<PostSummary />);
+  // 3.5 MET * 80 kg * 32/60 h (2400 kg x 0.03 showed 72)
+  expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/149/);
 });
 
 it('shows the n-of-1 narration once and clears it', () => {

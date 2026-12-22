@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { OnboardingData } from '../../../stores/onboardingStore';
 import { goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../lib/phaseResolution';
 import { PreferencesPickers } from '../../../components/PreferencesPickers';
 import { t } from '../../../../i18n/index.js';
 
@@ -34,6 +35,7 @@ export function Step8Summary({ data, onRefusedChange, onEquipmentChange }: Step8
   // affordance + a clean two-column hierarchy (icon+label left, value right).
   // i18n DEEP (A1) — all field labels + values resolve via t(); locale switch
   // is live (no re-mount required) since t() is called at render time.
+  const gym = data.trainingType !== 'aerobic';
   const empty = t('onboarding.confirm.empty');
   const sexValue =
     data.sex === 'm' ? t('onboarding.confirm.values.sexM')
@@ -62,7 +64,8 @@ export function Step8Summary({ data, onRefusedChange, onEquipmentChange }: Step8
     { Icon: HeartPulse, label: t('onboarding.confirm.fields.trainingType'), value: trainingTypeValue },
     { Icon: Target, label: t('onboarding.confirm.fields.goal'), value: goalValue },
     { Icon: Activity, label: t('onboarding.confirm.fields.frequency'), value: frequencyValue },
-    { Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue },
+    // Classes only is never asked the experience.
+    ...(gym ? [{ Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue }] : []),
     { Icon: Scale, label: t('onboarding.confirm.fields.weight'), value: weightValue },
     { Icon: Ruler, label: t('onboarding.confirm.fields.height'), value: heightValue },
   ];
@@ -88,10 +91,15 @@ export function Step8Summary({ data, onRefusedChange, onEquipmentChange }: Step8
         ))}
       </div>
 
+      {/* The goal step comes before weight and height: only here is Auto's phase known. */}
+      {data.goal === 'auto' && resolveAutoPhase() === 'CUT' && (
+        <p className="text-sm text-ink2 mt-4" data-testid="onb-auto-deficit">{t('obiectiv.options.autoDeficit')}</p>
+      )}
+
       {/* #81/#82 optional preferences — refused movements + equipment profile.
           Activates the already-wired engine exclusion/filter. Skippable: empty
           = today's behavior. Rendered only when the parent supplies handlers. */}
-      {onRefusedChange && onEquipmentChange && (
+      {gym && onRefusedChange && onEquipmentChange && (
         <div className="mt-6 animate-fade-in-up delay-600">
           <PreferencesPickers
             refusedPatterns={data.refusedPatterns ?? []}

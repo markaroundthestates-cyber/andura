@@ -63,7 +63,11 @@ export function TrainingSection({ draft, update }: TrainingSectionProps) {
           <SegmentedField<TrainingType>
             testID="profile-training-type-select"
             value={draft.trainingType ?? 'gym'}
-            onChange={(v) => update('trainingType', v)}
+            onChange={(v) => {
+              update('trainingType', v);
+              // Classes only was never asked the experience (PWA).
+              if (v !== 'aerobic' && draft.experience === null) update('experience', 'incepator');
+            }}
             options={[
               { value: 'gym', label: t('onboarding.options.trainingType.gym') },
               { value: 'aerobic', label: t('onboarding.options.trainingType.aerobic') },

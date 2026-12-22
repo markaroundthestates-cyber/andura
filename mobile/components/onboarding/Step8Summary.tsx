@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 import type { OnboardingData } from '../../../src/react/stores/onboardingStore';
 import { goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../src/react/lib/phaseResolution';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -56,7 +57,8 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
     { Icon: HeartPulse, label: t('onboarding.confirm.fields.trainingType'), value: trainingTypeValue },
     { Icon: Target, label: t('onboarding.confirm.fields.goal'), value: goalValue },
     { Icon: Activity, label: t('onboarding.confirm.fields.frequency'), value: frequencyValue },
-    { Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue },
+    // Classes only is never asked the experience.
+    ...(data.trainingType === 'aerobic' ? [] : [{ Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue }]),
     { Icon: Scale, label: t('onboarding.confirm.fields.weight'), value: weightValue },
     { Icon: Ruler, label: t('onboarding.confirm.fields.height'), value: heightValue },
   ];
@@ -89,6 +91,10 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
           </View>
         ))}
       </View>
+      {/* The goal step comes before weight and height: only here is Auto's phase known. */}
+      {data.goal === 'auto' && resolveAutoPhase() === 'CUT' && (
+        <Text testID="onb-auto-deficit" style={{ color: colors.ink2, fontSize: 14, lineHeight: 20, marginTop: 16 }}>{t('obiectiv.options.autoDeficit')}</Text>
+      )}
     </View>
   );
 }

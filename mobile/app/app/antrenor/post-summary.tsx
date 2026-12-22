@@ -14,6 +14,9 @@ import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
 import { leaveSessionToHub } from '../../../lib/nav';
 import { sessionMuscles } from '../../../../src/react/lib/sessionTitle';
+import { getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
+import { sessionKcal } from '../../../../src/react/lib/sessionKcal';
+import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
 import { t } from '../../../../src/i18n/index.js';
 import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
@@ -72,7 +75,8 @@ export default function PostSummary(): React.JSX.Element {
   const signed = sig.shape !== 'plain';
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const lastRating = useWorkoutStore((s) => s.lastRating);
-  const streak = useWorkoutStore((s) => s.streak);
+  useWorkoutStore((s) => s.streak);
+  const streak = getStreakStats().currentStreak; // the number History shows (classes counted in)
   const prHit = useWorkoutStore((s) => s.prHit);
   const prData = useWorkoutStore((s) => s.prData);
   const reset = useWorkoutStore((s) => s.reset);
@@ -96,11 +100,11 @@ export default function PostSummary(): React.JSX.Element {
   const sets = lastSession?.sets ?? parsed.sets;
   const dur = lastSession?.durationMin ?? parsed.dur;
   const volume = lastSession?.volumeKg ?? parsed.volume;
-  const kcal = Math.round(volume * 0.03);
+  const kcal = sessionKcal(dur, getCurrentWeightKg());
 
   const setsDisplay = useCountUp(sets);
   const volumeDisplay = useCountUp(volume);
-  const kcalDisplay = useCountUp(kcal);
+  const kcalDisplay = useCountUp(kcal ?? 0);
 
   const coachKey = lastRating ? mapRatingToCoachKey(lastRating as SessionRating) : null;
   const coachLine = coachKey ? coachPick('endSession', coachKey, 0) : '';
@@ -243,7 +247,7 @@ export default function PostSummary(): React.JSX.Element {
           </View>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <StatCell label={t('postSummary.statsLabels.totalVolume')} value={`${formatKg(volumeDisplay)} kg`} testID="summary-volume" />
-            <StatCell label={t('postSummary.statsLabels.kcalEstimate')} value={kcalDisplay.toString()} testID="summary-kcal" />
+            <StatCell label={t('postSummary.statsLabels.kcalEstimate')} value={kcal === null ? '-' : kcalDisplay.toString()} testID="summary-kcal" />
           </View>
         </Animated.View>
 

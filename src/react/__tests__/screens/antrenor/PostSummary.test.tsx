@@ -8,6 +8,8 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { PostSummary } from '../../../routes/screens/antrenor/PostSummary';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useCoachStore } from '../../../stores/coachStore';
+import { useOnboardingStore } from '../../../stores/onboardingStore';
+import { useProgresStore } from '../../../stores/progresStore';
 
 function LocationProbe(): JSX.Element {
   const loc = useLocation();
@@ -25,7 +27,13 @@ function renderSummary() {
   );
 }
 
+const weigh = (kg: number | null) => {
+  useProgresStore.setState({ weightLog: [] });
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: kg } }));
+};
+
 function seedNormalSession(): void {
+  weigh(80);
   useWorkoutStore.setState({
     exIdx: 0,
     setIdx: 0,
@@ -137,10 +145,24 @@ describe('PostSummary — stats parsing', () => {
     expect(screen.getByTestId('summary-volume')).toHaveTextContent('12 450 kg');
   });
 
-  it('computes kcal estimate (volume * 0.03)', () => {
+  it('kcal = 3.5 MET x kg x hours, whatever the tonnage', () => {
     renderSummary();
-    // 12450 * 0.03 = 373.5 → round → 374
-    expect(screen.getByTestId('summary-kcal')).toHaveTextContent('374');
+    // 3.5 * 80 * 52/60 = 242.7 (12 450 kg x 0.03 showed 374)
+    expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/kcal243$/);
+  });
+
+  // Founder 2026-12-22: 27 minutes of legs, 17 170 kg, showed 515 kcal.
+  it('27 minutes of heavy legs at 85 kg is 134 kcal', () => {
+    weigh(85);
+    useWorkoutStore.setState({ lastSession: { title: 'Picioare', meta: '', ts: Date.now(), sets: 14, durationMin: 27, volumeKg: 17170 } });
+    renderSummary();
+    expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/kcal134$/);
+  });
+
+  it('no weight known: no made-up number', () => {
+    weigh(null);
+    renderSummary();
+    expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/kcal-$/);
   });
 
   it('handles missing meta gracefully (zero stats)', () => {
@@ -151,7 +173,7 @@ describe('PostSummary — stats parsing', () => {
     expect(screen.getByTestId('summary-sets')).toHaveTextContent('0');
     expect(screen.getByTestId('summary-duration')).toHaveTextContent('0 min');
     expect(screen.getByTestId('summary-volume')).toHaveTextContent('0 kg');
-    expect(screen.getByTestId('summary-kcal')).toHaveTextContent('0');
+    expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/kcal-$/);
   });
 });
 
@@ -174,7 +196,7 @@ describe('PostSummary — numeric fields direct consumption (task_10 §D)', () =
     expect(screen.getByTestId('summary-sets')).toHaveTextContent('7');
     expect(screen.getByTestId('summary-duration')).toHaveTextContent('45 min');
     expect(screen.getByTestId('summary-volume')).toHaveTextContent('11 000 kg');
-    expect(screen.getByTestId('summary-kcal')).toHaveTextContent('330'); // 11000*0.03=330
+    expect(screen.getByTestId('summary-kcal')).toHaveTextContent(/kcal210$/); // 3.5 * 80 * 45/60
   });
 
   it('falls back la parseMeta cand numeric fields absent (legacy persisted)', () => {

@@ -41,6 +41,7 @@ const _sameLift = (a, b) => a === b || (resolveExerciseName(a) ?? a) === (resolv
  * @param {any} e pain report @param {any[]} cleared the log's pain-cleared entries
  */
 function _isCleared(e, cleared) {
+  if (cleared.some((c) => c.all === true && Number(c.ts) >= Number(e.ts))) return true;
   const full = isEnabled('dp_pain_clear_full_v1');
   if (full && e.source === 'onboarding') return false;
   return cleared.some((c) => Number(c.ts) >= Number(e.ts)
@@ -85,6 +86,31 @@ export function recordPainCleared(region, nowMs = Date.now(), ex = undefined) {
   try {
     DB.set(PAIN_CDL_KEY, [{ type: PAIN_CLEARED_TYPE, ...(region ? { region } : {}), ts: nowMs, ...lift }, ...entries()].slice(0, PAIN_CDL_MAX));
   } catch { /* soft-fail like persistPainCdl */ }
+}
+
+/**
+ * Every pain told so far is gone: the user redid the onboarding, said nothing hurts and chose
+ * to delete the old pain. One marker closes them all, on his other phones too.
+ * @param {number} [nowMs]
+ */
+export function recordAllPainCleared(nowMs = Date.now()) {
+  DB.set(PAIN_CDL_KEY, [{ type: PAIN_CLEARED_TYPE, all: true, ts: nowMs }, ...entries()].slice(0, PAIN_CDL_MAX));
+}
+
+/** When all pain was last deleted (recordAllPainCleared), 0 = never. @returns {number} */
+export function allPainClearedAt() {
+  return entries().reduce((max, e) => (e?.type === PAIN_CLEARED_TYPE && e.all === true ? Math.max(max, Number(e.ts) || 0) : max), 0);
+}
+
+/**
+ * The pain reports that still shape the plan: the open ones of the last 42 days, and a lower
+ * back told at onboarding at any age (it also turned on the lasting "Spate / lombar" refusal).
+ * @param {number} [now]
+ * @returns {Array<{region: string, source?: string}>}
+ */
+export function storedPainReports(now = Date.now()) {
+  return openPainEntries(entries()).filter((e) => e?.type === 'pain' && typeof e.region === 'string'
+    && (now - Number(e.ts) <= LOOKBACK_DAYS * MS_DAY || (e.source === 'onboarding' && e.region === 'lombar')));
 }
 
 /**

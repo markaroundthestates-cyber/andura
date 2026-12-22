@@ -963,3 +963,12 @@ describe('SettingsProfile — Romanian no-diacritics rule (D-LEGACY-064)', () =>
     expect(/[ăâîșțĂÂÎȘȚ]/.test(container.textContent ?? '')).toBe(false);
   });
 });
+
+describe('SettingsProfile - adding the gym after classes only', () => {
+  it('starts as a beginner, visible, when the experience was never asked', () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic', experience: null } }));
+    renderScreen();
+    fireEvent.change(screen.getByTestId('profile-training-type-select'), { target: { value: 'both' } });
+    expect(screen.getByTestId('profile-experience-select')).toHaveValue('incepator');
+  });
+});

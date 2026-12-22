@@ -36,6 +36,34 @@ function preloadTextFonts() {
   };
 }
 
+// The web downloads only the language shown (src/i18n/bundles.lazy.js); the native app and the
+// tests keep both in (bundles.js). index.html preloads the right one next to main.js, with the
+// same choice as i18n getCurrentLocale, so the first screen does not wait an extra round trip.
+function oneLanguage() {
+  return {
+    name: 'andura-one-language',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      return source === './bundles.js' && importer?.replace(/\\/g, '/').endsWith('/src/i18n/index.js')
+        ? this.resolve('./bundles.lazy.js', importer)
+        : null;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        if (!ctx.bundle || ctx.path === '/metabolic.html') return [];
+        const file = (l) => '/' + Object.keys(ctx.bundle).find((f) => new RegExp(`^assets/${l}-[^/]+\\.js$`).test(f));
+        const files = JSON.stringify({ ro: file('ro'), en: file('en') });
+        return [{
+          tag: 'script',
+          children: `(function(f){var l;try{l=localStorage.getItem('sf.locale')}catch(e){}var k=document.createElement('link');k.rel='modulepreload';k.href=f[l]||f[(navigator.language||'').slice(0,2).toLowerCase()]||f.en;document.head.appendChild(k)})(${files})`,
+          injectTo: 'head',
+        }];
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: '/',
   // §1-C2 audit fix: strip console.*/debugger in production bundles (data privacy
@@ -58,6 +86,7 @@ export default defineConfig({
   plugins: [
     react(),
     preloadTextFonts(),
+    oneLanguage(),
     VitePWA({
       // §S-12 audit fix (AUDIT-3) — 'prompt' (not 'autoUpdate'). autoUpdate
       // silently skipWaiting+clientsClaim → SW could swap assets mid-session

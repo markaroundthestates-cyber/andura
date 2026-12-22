@@ -62,6 +62,7 @@ const EXTRA_DATA_KEYS = Object.freeze([
   'andura-debug-log',
   'andura-debug',
   'andura-behavior-collect',
+  'andura-activity-copy-deleted', // goes with the switch above
   'dp-nof1-narration',
   'session-bias',
   'andura-engine-signal', // signalBus traces of the sessions composed for this user

@@ -223,6 +223,8 @@
       "todayKicker": "Clasele de azi",
       "dayKicker": "Clasele din ziua aleasa",
       "todayItem": "{type} · {minutes} min",
+      "editAria": "Modifica aceasta clasa",
+      "editKicker": "Modifica clasa",
       "deleteAria": "Sterge aceasta clasa",
       "deleteConfirmQuestion": "Stergi aceasta clasa?",
       "deleteConfirmYes": "Sterge",
@@ -1008,6 +1010,7 @@
       },
       "phases": {
         "auto": "Auto",
+        "autoDeficit": "Auto (deficit caloric)",
         "cut": "Cut",
         "bulk": "Bulk",
         "maintenance": "Mentenanta",
@@ -1193,6 +1196,7 @@
     "options": {
       "autoTitle": "Auto",
       "autoSub": "Coach-ul alege singur, se adapteaza in timp",
+      "autoDeficit": "Auto inseamna acum deficit caloric: mananci mai putin decat consumi, ca sa slabesti.",
       "fortaTitle": "Forta",
       "fortaSub": "Greutati mari, mai putine repetari",
       "masaTitle": "Masa musculara",
@@ -1281,8 +1285,7 @@
       "emptyBody": "Termina un antrenament si apare aici cu toate detaliile.",
       "emptyClassesTitle": "Prima ta clasa te asteapta",
       "emptyClassesBody": "Logheaz-o in Antrenor si ziua ei apare marcata in calendarul de mai sus.",
-      "onlyClassesTitle": "Clasele tale sunt in calendar",
-      "onlyClassesBody": "Zilele cu clase sunt marcate mai sus. Ca sa vezi clasele dintr-o zi, apasa Logheaza o clasa in Antrenor si alege ziua.",
+      "classChip": "Clasa",
       "recordSummary": "{kg} kg x {reps} (~{oneRM} kg 1RM)",
       "prBadgeAria": "Record personal la aceasta sesiune",
       "cardMinutes": "min",
@@ -2734,8 +2737,7 @@
       },
       "6": {
         "title": "Cata experienta ai?",
-        "desc": "Calibram volumul si progresia de start.",
-        "descAerobic": "O folosim daca adaugi mai tarziu si sala."
+        "desc": "Calibram volumul si progresia de start."
       },
       "7": {
         "title": "Cat cantaresti?",
@@ -2763,7 +2765,12 @@
       "injury": {
         "title": "Te doare ceva?",
         "desc": "Daca ai o problema, evitam exercitiile care o pot agrava inca de la primul antrenament.",
-        "descAerobic": "Daca adaugi mai tarziu si sala, evitam exercitiile care o pot agrava."
+        "storedTitle": "Stergem durerea notata inainte?",
+        "storedBody": "Ai notat inainte: {list}. Cat timp o pastram, coach-ul evita exercitiile care o pot agrava.",
+        "storedDelete": "Sterge, nu ma mai doare",
+        "storedKeep": "Pastreaz-o",
+        "storedAnswer": "Alege daca stergem sau pastram durerea notata inainte",
+        "answerFirst": "Spune-ne intai daca te doare ceva"
       }
     },
     "options": {

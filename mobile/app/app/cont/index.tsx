@@ -41,6 +41,7 @@ import { goto } from '../../../lib/nav';
 import type { GotoScreen } from '../../../lib/nav';
 import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
 import { getUnseenCount } from '../../../../src/react/lib/announcements';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
@@ -138,6 +139,7 @@ export default function Cont() {
 
   useWorkoutStore((s) => s.streak);
   useWorkoutStore((s) => s.lastStreakDate);
+  useAerobicStore((s) => s.sessions);
   const streak = getStreakStats().currentStreak;
   const avatarId = useSettingsStore((s) => s.avatarId ?? null);
   const setAvatarId = useSettingsStore((s) => s.setAvatar);

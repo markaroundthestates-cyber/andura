@@ -46,6 +46,13 @@ export type Experience = 'incepator' | 'intermediar' | 'avansat';
  * 'both' = gym workouts PLUS aerobic class logging.
  */
 export type TrainingType = 'gym' | 'aerobic' | 'both';
+/**
+ * The wizard steps this user sees. Classes only skips experience (6) and injury (9): both
+ * only shape the gym plan (founder 2026-12-22).
+ */
+export function onboardingSteps(trainingType: TrainingType | undefined): number[] {
+  return trainingType === 'aerobic' ? [1, 2, 3, 4, 5, 7, 8, 10] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+}
 /** Onboarding injury step (§D189 #1) — 'none' (default) or a region declared before session 1. */
 export type OnboardingInjury = 'none' | 'lombar' | 'genunchi' | 'umar';
 
@@ -423,24 +430,14 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
         ];
         const { data } = useOnboardingStore.getState();
         for (const key of REQUIRED_FIELDS) {
+          // Classes only is never asked the experience (onboardingSteps).
+          if (key === 'experience' && data.trainingType === 'aerobic') continue;
           if (data[key] === null) return;
           const result = validateOnboardingField(key, data[key]);
           if (!result.ok) return;
         }
         set({ completed: true, completedAt: Date.now() });
-        // §D189 #1 — a declared injury becomes a pain-cdl report (same path as PainButton).
-        if (data.injury && data.injury !== 'none') {
-          recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY, Date.now(), 'onboarding');
-        }
-        // A lower back declared up front is usually a lasting condition (disc), while the
-        // pain report expires after 42 days: it also turns on the "Spate / lombar" refusal,
-        // visible and removable in Preferinte (D189 #1 + #4, dp_lumbar_refusal_v1).
-        if (data.injury === 'lombar' && isEnabled('dp_lumbar_refusal_v1')) {
-          const refused = data.refusedPatterns ?? [];
-          if (!refused.includes('lumbar')) {
-            set({ data: { ...useOnboardingStore.getState().data, refusedPatterns: [...refused, 'lumbar'] } });
-          }
-        }
+        applyDeclaredInjury();
         // Seed the weekly schedule from the now-known frequency. scheduleStore's
         // initializer runs at app BOOT — before onboarding sets `frequency` — so it
         // defaults to a 4-day week; a 2/3/5-day user would otherwise see 4 selected
@@ -516,3 +513,18 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
     },
   ),
 );
+
+/** §D189 #1 — the injury declared (onboarding, or adding the gym later) becomes a pain-cdl
+ *  report, the same path as PainButton. */
+export function applyDeclaredInjury(): void {
+  const { data, setField } = useOnboardingStore.getState();
+  if (!data.injury || data.injury === 'none') return;
+  recordPainReport(INJURY_PAIN_REGION[data.injury], INJURY_PAIN_INTENSITY, Date.now(), 'onboarding');
+  // A lower back declared up front is usually a lasting condition (disc), while the
+  // pain report expires after 42 days: it also turns on the "Spate / lombar" refusal,
+  // visible and removable in Preferinte (D189 #1 + #4, dp_lumbar_refusal_v1).
+  const refused = data.refusedPatterns ?? [];
+  if (data.injury === 'lombar' && isEnabled('dp_lumbar_refusal_v1') && !refused.includes('lumbar')) {
+    setField('refusedPatterns', [...refused, 'lumbar']);
+  }
+}

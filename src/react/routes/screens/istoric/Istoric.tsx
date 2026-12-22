@@ -18,10 +18,11 @@ import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
 import { useAerobicStore } from '../../../stores/aerobicStore';
 import { getPRHistoryAll, getStreakStats } from '../../../lib/prHistoryAggregate';
+import { classRows } from '../../../lib/classRows';
 import { getArchivedSessionCount } from '../../../lib/dexieMigration';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
-import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
+import { VirtualSessionList, type SessionRow } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../hooks/useCountUp';
 import { t } from '../../../../i18n/index.js';
 
@@ -47,16 +48,14 @@ function formatDate(ts: number): string {
 export function Istoric(): JSX.Element {
   const navigate = useNavigate();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
-  // Classes only: a class is this user's session. null for everyone else.
   const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
-  const classCount = useAerobicStore((s) => s.sessions.length);
-  const classes = classesOnly ? classCount : null;
-  const emptyKey = classes === null ? 'empty' : classes > 0 ? 'onlyClasses' : 'emptyClasses';
+  const classes = useAerobicStore((s) => s.sessions);
+  const emptyKey = classesOnly ? 'emptyClasses' : 'empty';
   // Subscribe to streak prin selector pentru re-render on change
   useWorkoutStore((s) => s.streak);
 
   // Reverse-chrono UI iteration (newest first).
-  const sorted = [...sessionsHistory].sort((a, b) => b.ts - a.ts);
+  const sorted: SessionRow[] = [...sessionsHistory, ...classRows(classes)].sort((a, b) => b.ts - a.ts);
 
   // Phase 6 task_23 enrich aggregates
   const stats = getStreakStats();
@@ -73,7 +72,7 @@ export function Istoric(): JSX.Element {
     getArchivedSessionCount().then((n) => { if (alive) setArchivedCount(n); }).catch(() => {});
     return () => { alive = false; };
   }, []);
-  const totalSessionsLifetime = stats.totalSessions + archivedCount + (classes ?? 0);
+  const totalSessionsLifetime = stats.totalSessions + archivedCount + classes.length;
 
   // Founder UX 2026-06-06 — which record row is expanded (collapsed by default
   // so the records list stays compact). Single-open accordion; null = all closed.

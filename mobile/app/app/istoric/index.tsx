@@ -15,10 +15,11 @@ import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
 import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { getPRHistoryAll, getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
+import { classRows } from '../../../../src/react/lib/classRows';
 import { getArchivedSessionCount } from '../../../../src/react/lib/dexieMigration';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
 import { RatingsStrip90Day } from '../../../components/Istoric/RatingsStrip90Day';
-import { VirtualSessionList } from '../../../components/Istoric/VirtualSessionList';
+import { VirtualSessionList, type SessionRow } from '../../../components/Istoric/VirtualSessionList';
 import { useCountUp } from '../../../lib/useCountUp';
 import type { PulseGlowVariant } from '../../../components/pulse/PulseCard';
 import { Card } from '../../../components/cont/fields';
@@ -42,13 +43,12 @@ export default function Istoric() {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   // Classes only: a class is this user's session. null for everyone else.
   const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
-  const classCount = useAerobicStore((s) => s.sessions.length);
-  const classes = classesOnly ? classCount : null;
-  const emptyKey = classes === null ? 'empty' : classes > 0 ? 'onlyClasses' : 'emptyClasses';
+  const classes = useAerobicStore((s) => s.sessions);
+  const emptyKey = classesOnly ? 'emptyClasses' : 'empty';
   // Subscribe to streak via selector so the trio re-renders on change.
   useWorkoutStore((s) => s.streak);
 
-  const sorted = [...sessionsHistory].sort((a, b) => b.ts - a.ts);
+  const sorted: SessionRow[] = [...sessionsHistory, ...classRows(classes)].sort((a, b) => b.ts - a.ts);
   const stats = getStreakStats();
   // Sessions past the store's 500 cap live in the archive: the lifetime tile adds
   // them (PWA Istoric parity); 0 until the count resolves.
@@ -97,7 +97,7 @@ export default function Istoric() {
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
         <HistStat icon={Flame} color={colors.olive} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
-        <HistStat icon={History} color={colors.aquaInk} glow="aqua" value={stats.totalSessions + archivedCount + (classes ?? 0)} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
+        <HistStat icon={History} color={colors.aquaInk} glow="aqua" value={stats.totalSessions + archivedCount + classes.length} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
         <HistStat icon={Trophy} color={colors.emberInk} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
       </View>
 
@@ -229,7 +229,7 @@ export default function Istoric() {
       ) : (
         <View testID="istoric-sessions">
           <VirtualSessionList
-            sorted={filterDay ? sorted.filter(s => filterDay.timestamps.includes(s.ts)) : expanded ? sorted : sorted.slice(0, preview)}
+            sorted={filterDay ? sorted.filter(s => s.aerobic ? s.aerobic.date === filterDay.key : filterDay.timestamps.includes(s.ts)) : expanded ? sorted : sorted.slice(0, preview)}
             formatDate={formatDate}
             onSelect={(ts) => router.push(`/app/istoric/${ts}` as never)}
           />

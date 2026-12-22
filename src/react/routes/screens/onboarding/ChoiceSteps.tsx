@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../lib/phaseResolution';
 import { t } from '../../../../i18n/index.js';
 
 export function Step2({ value, onChange }: OptionStepProps<'m' | 'f'>): JSX.Element {
@@ -183,7 +184,7 @@ export function Step3({ value, onChange }: OptionStepProps<GoalKey>): JSX.Elemen
                   )}
                 </span>
                 <span className="block text-xs mt-0.5 text-ink3">
-                  {t(subtitleKey)}
+                  {t(isAuto && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : subtitleKey)}
                 </span>
               </span>
               {/* mockup .ob-check.on — circular brick check badge (not a bare
@@ -270,11 +271,11 @@ const EXP_OPTIONS: ReadonlyArray<{ value: Experience; labelKey: string; subtitle
   { value: 'avansat', labelKey: 'onboarding.options.experience.avansat', subtitleKey: 'onboarding.options.experience.avansatSubtitle' },
 ];
 
-export function Step5({ value, onChange, trainingType }: OptionStepProps<Experience> & { trainingType?: TrainingType | undefined }): JSX.Element {
+export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.6.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.6.descAerobic' : 'onboarding.steps.6.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.6.desc')}</p>
       <div className="flex flex-col gap-3">
         {EXP_OPTIONS.map(({ value: v, labelKey, subtitleKey }, idx) => {
           const selected = value === v;
@@ -315,11 +316,29 @@ export function Step5({ value, onChange, trainingType }: OptionStepProps<Experie
 // skips the lifts that could aggravate it from session 1. Same row pattern as experience.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
-export function StepInjury({ value, onChange, trainingType }: OptionStepProps<OnboardingInjury> & { trainingType?: TrainingType | undefined }): JSX.Element {
+/** "No problems", with pain still stored from before: delete it or keep it (lib/storedPain). */
+export function StoredPainQuestion({ labels, onDelete, onKeep }: { labels: string[]; onDelete: () => void; onKeep: () => void }): JSX.Element {
+  return (
+    <div className="mt-6 p-4 rounded-2xl border border-brick bg-paper2" data-testid="onb-stored-pain">
+      <h2 className="text-base font-semibold text-ink mb-1">{t('onboarding.steps.injury.storedTitle')}</h2>
+      <p className="text-sm text-ink2 mb-4">{t('onboarding.steps.injury.storedBody', { list: labels.join(', ') })}</p>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={onDelete} data-testid="onb-stored-pain-delete" className="press-feedback min-h-[44px] px-4 py-3 rounded-xl border border-lineStrong text-sm font-semibold text-ink">
+          {t('onboarding.steps.injury.storedDelete')}
+        </button>
+        <button type="button" onClick={onKeep} data-testid="onb-stored-pain-keep" className="press-feedback min-h-[44px] px-4 py-3 rounded-xl border border-lineStrong text-sm font-semibold text-ink">
+          {t('onboarding.steps.injury.storedKeep')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.injury.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.injury.descAerobic' : 'onboarding.steps.injury.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.injury.desc')}</p>
       <div className="flex flex-col gap-3">
         {INJURY_OPTIONS.map((v, idx) => {
           const selected = value === v;

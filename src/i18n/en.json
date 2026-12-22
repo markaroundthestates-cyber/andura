@@ -223,6 +223,8 @@
       "todayKicker": "Today's classes",
       "dayKicker": "Classes on that day",
       "todayItem": "{type} · {minutes} min",
+      "editAria": "Edit this class",
+      "editKicker": "Edit class",
       "deleteAria": "Delete this class",
       "deleteConfirmQuestion": "Delete this class?",
       "deleteConfirmYes": "Delete",
@@ -1008,6 +1010,7 @@
       },
       "phases": {
         "auto": "Auto",
+        "autoDeficit": "Auto (calorie deficit)",
         "cut": "Cut",
         "bulk": "Bulk",
         "maintenance": "Maintenance",
@@ -1193,6 +1196,7 @@
     "options": {
       "autoTitle": "Auto",
       "autoSub": "The coach picks for you and adapts over time",
+      "autoDeficit": "Auto currently means a calorie deficit: you eat less than you burn, to lose weight.",
       "fortaTitle": "Strength",
       "fortaSub": "Heavy weights, fewer reps",
       "masaTitle": "Muscle mass",
@@ -1281,8 +1285,7 @@
       "emptyBody": "Finish a workout and it'll show up here with all the details.",
       "emptyClassesTitle": "Your first class is waiting",
       "emptyClassesBody": "Log it in Coach and its day will be marked in the calendar above.",
-      "onlyClassesTitle": "Your classes are in the calendar",
-      "onlyClassesBody": "The days with classes are marked above. Tap Log a class in Coach and pick a day to see that day's classes.",
+      "classChip": "Class",
       "recordSummary": "{kg} kg x {reps} (~{oneRM} kg 1RM)",
       "prBadgeAria": "Personal record this session",
       "cardMinutes": "min",
@@ -2734,8 +2737,7 @@
       },
       "6": {
         "title": "How much experience do you have?",
-        "desc": "Calibrates starting volume and progression.",
-        "descAerobic": "We use it if you add gym workouts later."
+        "desc": "Calibrates starting volume and progression."
       },
       "7": {
         "title": "How much do you weigh?",
@@ -2763,7 +2765,12 @@
       "injury": {
         "title": "Does anything hurt?",
         "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout.",
-        "descAerobic": "If you add gym workouts later, we skip the exercises that could make it worse."
+        "storedTitle": "Delete the pain you told us about before?",
+        "storedBody": "You told us about: {list}. As long as we keep it, the coach avoids exercises that could make it worse.",
+        "storedDelete": "Delete it, it no longer hurts",
+        "storedKeep": "Keep it",
+        "storedAnswer": "Choose whether to delete or keep the pain you told us about before",
+        "answerFirst": "First tell us if anything hurts"
       }
     },
     "options": {

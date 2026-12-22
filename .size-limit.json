@@ -8,7 +8,13 @@
   {
     "name": "main chunk (app code)",
     "path": "dist/assets/main-*.js",
-    "limit": "372 KB",
+    "limit": "330 KB",
+    "gzip": true
+  },
+  {
+    "name": "one language (ro, the larger; en is its own chunk)",
+    "path": "dist/assets/ro-*.js",
+    "limit": "46 KB",
     "gzip": true
   },
   {

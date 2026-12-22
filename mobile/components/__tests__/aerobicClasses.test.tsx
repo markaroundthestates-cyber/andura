@@ -86,8 +86,33 @@ describe('history, classes only', () => {
     unmount();
     useAerobicStore.setState({ sessions: [cls(1), cls(2)] });
     render(<Istoric />);
-    expect(screen.getByText('Clasele tale sunt in calendar')).toBeTruthy();
-    expect(screen.queryByText('Prima ta sesiune te asteapta')).toBeNull();
+    expect(screen.getByTestId('istoric-session-1')).toHaveTextContent(/Zumba \/ Dans/);
+    expect(screen.queryByTestId('istoric-empty')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('stats-total')).toHaveTextContent('2'));
+  });
+});
+
+// Founder 2026-12-22: a class is edited from the History list and counts in the streak (PWA).
+describe('a class in the History list', () => {
+  it('opens, edits and shows the new minutes', () => {
+    useWorkoutStore.setState({ sessionsHistory: [], streak: 0, lastStreakDate: null });
+    useAerobicStore.setState({ sessions: [cls(1)] });
+    render(<Istoric />);
+    fireEvent.press(screen.getByTestId('istoric-session-0'));
+    fireEvent.press(screen.getByTestId('aerobic-edit-1'));
+    // Leaving the date untouched keeps the day.
+    fireEvent(screen.getByTestId('aerobic-date-input'), 'focus');
+    fireEvent(screen.getByTestId('aerobic-date-input'), 'blur');
+    fireEvent.changeText(screen.getByTestId('aerobic-minutes-input'), '30');
+    fireEvent.press(screen.getByTestId('aerobic-logger-save'));
+    expect(useAerobicStore.getState().sessions).toMatchObject([{ ts: 1, date: aerobicTodayIso(), minutes: 30 }]);
+    expect(screen.getByText('Zumba / Dans · 30 min')).toBeTruthy();
+  });
+
+  it('counts in the streak tile', async () => {
+    useWorkoutStore.setState({ sessionsHistory: [], streak: 0, lastStreakDate: null });
+    useAerobicStore.setState({ sessions: [cls(1)] });
+    render(<Istoric />);
+    await waitFor(() => expect(screen.getByTestId('stats-streak')).toHaveTextContent('1'));
   });
 });

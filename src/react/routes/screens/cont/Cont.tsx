@@ -32,6 +32,7 @@ import { gotoPath } from '../../../lib/navigation';
 import type { GotoScreen } from '../../../lib/navigation';
 import { getUserProfileDisplay } from './userProfile';
 import { useWorkoutStore } from '../../../stores/workoutStore';
+import { useAerobicStore } from '../../../stores/aerobicStore';
 import { getStreakStats } from '../../../lib/prHistoryAggregate';
 import { useSettingsStore } from '../../../stores/settingsStore';
 import { Pill } from '../../../components/pulse/Pill';
@@ -196,6 +197,7 @@ export function Cont(): JSX.Element {
   // persisted streak fields so the chip re-renders when they change.
   useWorkoutStore((s) => s.streak);
   useWorkoutStore((s) => s.lastStreakDate);
+  useAerobicStore((s) => s.sessions);
   const streak = getStreakStats().currentStreak;
   const streakUnit = streak === 1 ? t('stats.streakUnit_one') : t('stats.streakUnit_other');
 

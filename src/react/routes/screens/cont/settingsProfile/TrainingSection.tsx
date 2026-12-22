@@ -64,7 +64,12 @@ export function TrainingSection({ draft, update }: TrainingSectionProps): JSX.El
           <select
             id="profile-training-type-select"
             value={draft.trainingType ?? 'gym'}
-            onChange={(e) => update('trainingType', e.target.value as TrainingType)}
+            onChange={(e) => {
+              update('trainingType', e.target.value as TrainingType);
+              // Classes only was never asked the experience: the first gym plan starts as a
+              // beginner's, shown two rows below and changeable there.
+              if (e.target.value !== 'aerobic' && draft.experience === null) update('experience', 'incepator');
+            }}
             data-testid="profile-training-type-select"
             className="pulse-field px-2.5 py-1.5 rounded-xl text-sm"
           >

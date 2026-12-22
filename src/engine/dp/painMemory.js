@@ -26,7 +26,7 @@ import { getTransferSources } from '../exerciseMapping.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
 import { canonicalizeNameKeyedMap } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { recordPainCleared, clearedLifts } from '../injuredDayCap.js';
+import { recordPainCleared, clearedLifts, allPainClearedAt } from '../injuredDayCap.js';
 
 export const PAIN_MEMORY_KEY = 'dp-pain-memory';
 
@@ -37,9 +37,11 @@ function _getAll() {
   const raw = /** @type {any} */ (DB.get(PAIN_MEMORY_KEY));
   const all = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   // dp_pain_clear_full_v1 — a pin older than its lift's clearing is another phone's old copy.
-  const cleared = Object.keys(all).length ? clearedLifts() : null;
-  if (!cleared) return all;
-  return Object.fromEntries(Object.entries(all).filter(([ex, pin]) => !cleared(ex, pin?.pinnedTs)));
+  if (!Object.keys(all).length) return all;
+  const cleared = clearedLifts();
+  const allAt = allPainClearedAt();
+  if (!cleared && !allAt) return all;
+  return Object.fromEntries(Object.entries(all).filter(([ex, pin]) => !cleared?.(ex, pin?.pinnedTs) && !(allAt && (Number(pin?.pinnedTs) || 0) <= allAt)));
 }
 
 /**

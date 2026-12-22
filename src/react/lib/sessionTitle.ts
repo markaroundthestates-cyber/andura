@@ -8,7 +8,8 @@
 // with no migration. A real title (e.g. "Brate (Rogue)") passes through untouched.
 
 import { groupForExerciseBig11 } from '../../engine/muscleRecovery.js';
-import { t, _getBundle } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
+import genericTitles from '../../i18n/genericTitles.json';
 
 // Structural — the history list's narrow row type and the full summary both fit.
 interface TitledSession {
@@ -24,23 +25,9 @@ const CATEGORY: Readonly<Record<string, 'push' | 'pull' | 'legs'>> = {
   'picioare-quads': 'legs', 'picioare-hamstrings': 'legs', fese: 'legs', gambe: 'legs',
 };
 
-// Every generic title a session was ever saved under, in either locale (both
-// bundles are bundled statically, so this reads them — no copy hardcoded here).
-const GENERIC_TITLE_KEYS = ['postRpe.fallbackTitle', 'workout.sessionTitle.fallback', 'coachToday.fallbackTitle', 'postSummary.fallbackTitle'];
-let genericTitles: Set<string> | null = null;
-function isGenericTitle(title: string): boolean {
-  if (genericTitles === null) {
-    genericTitles = new Set();
-    for (const locale of ['en', 'ro'] as const) {
-      const bundle = _getBundle(locale) as Record<string, unknown> | null;
-      for (const key of GENERIC_TITLE_KEYS) {
-        const v = key.split('.').reduce<unknown>((o, p) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[p] : undefined), bundle);
-        if (typeof v === 'string') genericTitles.add(v);
-      }
-    }
-  }
-  return genericTitles.has(title);
-}
+// Every generic title a session was ever saved under, in either locale. A list of its own: the
+// web loads only the active language (webBundles.test keeps it equal to the texts).
+const isGenericTitle = (title: string): boolean => genericTitles.includes(title);
 
 /** The session's group from its logged sets (each exercise split across the categories it trains). */
 export function sessionGroupType(session: TitledSession): SessionGroupType | null {

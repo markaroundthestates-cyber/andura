@@ -19,6 +19,7 @@ import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { getCurrentWeightKg, readUserMaintenanceTDEE } from '../../../src/react/lib/userTdee';
 import { targetDirection, isGoalEnabled } from '../../../src/react/lib/goalPhaseModel';
 import type { TargetDirection } from '../../../src/react/lib/goalPhaseModel';
+import { resolveActivePhase, resolveAutoPhase } from '../../../src/react/lib/phaseResolution';
 import { setPhaseOverride } from '../../../src/util/phaseOverride.js';
 import { SYS } from '../../../src/engine/sys.js';
 import { gotoPath } from '../../lib/nav';
@@ -58,6 +59,10 @@ export function ObiectivGoalCard(): React.JSX.Element {
   const targetWeightKg = useProgresStore((s) => s.targetObiectiv.weightKg);
   const currentWeightKg = getCurrentWeightKg();
   const direction = targetDirection(currentWeightKg, targetWeightKg);
+  // "Auto" that means a calorie deficit right now says so (founder 2026-12-22).
+  const subFor = (opt: ObiectivOption): string =>
+    t(opt.id === 'auto' && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : opt.subKey);
+  const inAutoDeficit = activeGoal === 'auto' && resolveActivePhase() === 'CUT';
 
   const selectedDisabled = direction !== null && !isGoalEnabled(activeGoal, direction);
   const [switchNote, setSwitchNote] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
     setSwitchNote(null);
     const opt = OPTIONS.find((o) => o.id === g);
     const pendingLabel = opt ? t(opt.titleKey) : g;
-    const pendingSub = opt ? t(opt.subKey) : '';
+    const pendingSub = opt ? subFor(opt) : '';
     router.push({
       pathname: gotoPath('program-change-confirm') as never,
       params: {
@@ -101,7 +106,7 @@ export function ObiectivGoalCard(): React.JSX.Element {
         {OPTIONS.map((opt) => {
           const selected = activeGoal === opt.id;
           const title = t(opt.titleKey);
-          const sub = t(opt.subKey);
+          const sub = subFor(opt);
           const disabled = direction !== null && !isGoalEnabled(opt.id, direction);
           const Icon = opt.Icon;
           return (
@@ -156,6 +161,11 @@ export function ObiectivGoalCard(): React.JSX.Element {
           );
         })}
       </View>
+      {inAutoDeficit && (
+        <Text testID="obiectiv-auto-deficit" style={{ fontSize: 12, marginTop: 8, paddingHorizontal: 4, lineHeight: 16, color: colors.ink2 }}>
+          {t('obiectiv.options.autoDeficit')}
+        </Text>
+      )}
       {switchNote && (
         <Text
           testID="obiectiv-gating-note"

@@ -30,7 +30,7 @@ import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
 import { DATA_OWNER_UID_KEY, ownedByAnother } from './util/dataOwner.js';
-import { activityLogOn, activityLogOffForAccount } from './util/activityLog.js';
+import { activityLogOn, activityLogOffForAccount, newestActivityChoice, nobodyLoggedSince, OLD_COPY_DELETED_KEY } from './util/activityLog.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
 // §4-H4 audit fix — env-var (build-time inject via deploy.yml secret
@@ -779,6 +779,29 @@ async function _fbGetSyncKeysShallow(userPath) {
   }
 }
 
+/**
+ * The activity log is switched off and its copy is still in the account: the delete did not
+ * land (offline), a device on an older version sent it again, or it was switched off before
+ * "off" deleted the copy. The newest choice decides, read from the cloud in the same pull: an
+ * old "off" on this phone must not delete the log of an account that has it on.
+ * @param {string} userPath @param {any} remote
+ */
+async function _dropActivityCopy(userPath, remote) {
+  const copy = remote['debug-recent'];
+  const on = () => activityLogOn() && !activityLogOffForAccount();
+  if (copy == null || on()) return;
+  const node = remote.wv2?.settings ?? await fbGet(`${userPath}/wv2/settings`, _FB_READ_FAILED);
+  if (node === _FB_READ_FAILED) return;
+  const choice = newestActivityChoice(node?.data);
+  if (choice === true) return;
+  if (choice === null && (localStorage.getItem(OLD_COPY_DELETED_KEY) === userPath || !(await nobodyLoggedSince(copy)))) return;
+  if (getUserPath() !== userPath || on()) return;
+  const { succeeded } = await clearFirebaseKeys(['debug-recent']);
+  if (choice !== null || succeeded === 0) return;
+  localStorage.setItem(OLD_COPY_DELETED_KEY, userPath);
+  localStorage.removeItem('debug-recent');
+}
+
 export async function syncFromFirebase() {
   if (window._suppressFirebaseSync) {
     logger.debug('[Firebase] Sync suppressed, skipping restore');
@@ -823,9 +846,7 @@ export async function syncFromFirebase() {
       logger.warn(`[Firebase] remote doc schema v${remoteSchema} newer than client v${USER_DOC_SCHEMA_VERSION} — merging known keys only`);
     }
 
-    // Switched off for the account and still up there: the delete did not land (offline), or a
-    // device on an older version sent its copy again.
-    if (remote['debug-recent'] != null && activityLogOffForAccount()) void clearFirebaseKeys(['debug-recent']);
+    void _dropActivityCopy(userPath, remote);
 
     const lwwOn = isEnabled('sync_lww_settings_v1');
     const stamps = lwwOn ? _lwwStamps() : {};

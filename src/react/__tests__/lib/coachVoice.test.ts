@@ -2,7 +2,9 @@
 // Per spec task_03 §4 B — deterministic seed + diacritics rule.
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { coachPick, COACH_VOICE, COACH_VOICE_SAFE_FALLBACK } from '../../lib/coachVoice';
+import { coachPick, COACH_VOICE, coachVoiceSafeFallback } from '../../lib/coachVoice';
+
+const COACH_VOICE_SAFE_FALLBACK = coachVoiceSafeFallback();
 
 // Wave E4 — coachPick now prefers per-locale pools from the i18n bundle;
 // tests here assert against the canonical RO COACH_VOICE constant, so pin

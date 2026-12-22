@@ -104,6 +104,13 @@ export interface AerobicSession {
   kcal: number;
   /** Date.now() at log — for stable ordering / dedupe headroom. */
   ts: number;
+  /** When it was last edited; the sync keeps the newest version of a class. */
+  editedAt?: number;
+}
+
+/** When the class happened: the log time, or noon of its own day when logged later. */
+export function classDayTs(c: AerobicSession): number {
+  return aerobicTodayIso(new Date(c.ts)) === c.date ? c.ts : new Date(`${c.date}T12:00:00`).getTime();
 }
 
 /**
@@ -243,6 +250,8 @@ interface AerobicActions {
    * dropping the entry decrements them automatically — nothing else to clear.
    */
   removeSession: (ts: number) => void;
+  /** Correct a logged class (same bounds as logClass). kcal follows the type and minutes. */
+  updateSession: (ts: number, next: { date: string; type: AerobicClassType; minutes: number; weightKg: number | null }) => void;
   /** Persist the last-used duration without logging (live edit memory). */
   setLastDuration: (minutes: number) => void;
   /** Record the self-reported readiness for a date (pure self-report). */
@@ -295,6 +304,22 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
             deletedTs: s.deletedTs.includes(ts) ? s.deletedTs : [...s.deletedTs, ts],
           };
         });
+      },
+      updateSession: (ts, { date, type, minutes, weightKg }) => {
+        if (!Number.isFinite(minutes) || minutes < AEROBIC_MINUTES_MIN || minutes > AEROBIC_MINUTES_MAX) return;
+        if (AEROBIC_MET[type] === undefined) return;
+        const today = aerobicTodayIso();
+        set((s) => ({
+          sessions: s.sessions.map((c) => c.ts !== ts ? c : {
+            ...c,
+            date: date > today ? today : date,
+            type,
+            minutes,
+            // Only the day moved: the estimate made with that day's weight stays.
+            kcal: type === c.type && minutes === c.minutes ? c.kcal : computeAerobicKcal(type, weightKg, minutes) ?? 0,
+            editedAt: Math.max(Date.now(), (c.editedAt ?? c.ts) + 1),
+          }),
+        }));
       },
       setLastDuration: (minutes) => {
         if (!Number.isFinite(minutes) || minutes < AEROBIC_MINUTES_MIN || minutes > AEROBIC_MINUTES_MAX) {

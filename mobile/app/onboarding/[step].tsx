@@ -13,7 +13,7 @@
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useOnboardingStore, validateOnboardingField } from '../../../src/react/stores/onboardingStore';
+import { useOnboardingStore, onboardingSteps, validateOnboardingField } from '../../../src/react/stores/onboardingStore';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { Entrance } from '../../components/motion/Entrance';
 import { PressableScale } from '../../components/motion/PressableScale';
@@ -22,7 +22,8 @@ import { toast } from '../../../src/react/lib/toast';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 import { Step1, Step6, Step7Height } from '../../components/onboarding/NumericSteps';
-import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury } from '../../components/onboarding/ChoiceSteps';
+import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury, StoredPainQuestion } from '../../components/onboarding/ChoiceSteps';
+import { storedPainLabels, deleteStoredPain, keepStoredPain } from '../../../src/react/lib/storedPain';
 import { Step8Summary } from '../../components/onboarding/Step8Summary';
 
 /** Local ISO YYYY-MM-DD (date-only) — mirror the web's todayIso (date-tz local). */
@@ -49,6 +50,12 @@ export default function Onboarding(): React.JSX.Element {
   const finalize = useOnboardingStore((s) => s.finalize);
 
   const isLast = stepNum === TOTAL_STEPS;
+  // The steps this user sees: the URL keeps the step's own number, the dots and the
+  // counter show the place in his list.
+  const steps = onboardingSteps(data.trainingType);
+  const position = steps.findIndex((s) => s >= stepNum) + 1;
+  // "No problems" while pain from before is still stored: Continue waits for his answer.
+  const storedPain = stepNum === 9 && (data.injury ?? 'none') === 'none' ? storedPainLabels() : [];
 
   function resolveFieldCheck(
     check: ReturnType<typeof validateOnboardingField>,
@@ -77,6 +84,7 @@ export default function Onboarding(): React.JSX.Element {
       if (data.height === null) return { ok: false, reason: t('onboarding.toast.completeHeight') };
       return resolveFieldCheck(validateOnboardingField('height', data.height));
     }
+    if (stepNum === 9 && storedPain.length > 0) return { ok: false, reason: t('onboarding.steps.injury.storedAnswer') };
     return { ok: true };
   }
 
@@ -102,12 +110,16 @@ export default function Onboarding(): React.JSX.Element {
         toast.show({ message: t('onboarding.toast.completeAll'), variant: 'warning' });
       }
     } else {
-      router.push(`/onboarding/${stepNum + 1}` as never);
+      goNext();
     }
   }
 
+  function goNext(): void {
+    router.push(`/onboarding/${steps.find((s) => s > stepNum)}` as never);
+  }
+
   function back(): void {
-    if (stepNum > 1) router.push(`/onboarding/${stepNum - 1}` as never);
+    if (stepNum > 1) router.push(`/onboarding/${steps.filter((s) => s < stepNum).at(-1)}` as never);
   }
 
   return (
@@ -116,14 +128,14 @@ export default function Onboarding(): React.JSX.Element {
         {/* Progress dots + "N din TOTAL" counter. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 32 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {Array.from({ length: TOTAL_STEPS }, (_, i) => {
-              const isCurrent = i + 1 === stepNum;
-              const isDone = i + 1 < stepNum;
+            {Array.from({ length: steps.length }, (_, i) => {
+              const isCurrent = i + 1 === position;
+              const isDone = i + 1 < position;
               return (
                 <View
                   key={i}
                   testID={`progress-dot-${i + 1}`}
-                  accessibilityState={{ selected: i + 1 <= stepNum }}
+                  accessibilityState={{ selected: i + 1 <= position }}
                   style={{
                     width: 8,
                     height: 8,
@@ -136,13 +148,13 @@ export default function Onboarding(): React.JSX.Element {
             })}
           </View>
           <Text className="font-medium" style={{ color: colors.ink3, fontSize: 12 }}>
-            {t('onboarding.progress', { current: stepNum, total: TOTAL_STEPS })}
+            {t('onboarding.progress', { current: position, total: steps.length })}
           </Text>
         </View>
 
         {/* Kicker eyebrow. */}
         <View style={{ marginBottom: 4 }}>
-          <Kicker color={colors.aquaInk}>{t('onboarding.stepKicker', { n: stepNum })}</Kicker>
+          <Kicker color={colors.aquaInk}>{t('onboarding.stepKicker', { n: position })}</Kicker>
         </View>
 
         {/* Active step body. Keyed by stepNum so the entrance (fade + slide-up)
@@ -154,10 +166,17 @@ export default function Onboarding(): React.JSX.Element {
           {stepNum === 3 && <StepTrainingType value={data.trainingType ?? 'gym'} onChange={(v) => setField('trainingType', v)} />}
           {stepNum === 4 && <Step3 value={data.goal} onChange={(v) => setField('goal', v)} />}
           {stepNum === 5 && <Step4 value={data.frequency} onChange={(v) => setField('frequency', v)} trainingType={data.trainingType} />}
-          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} trainingType={data.trainingType} />}
+          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
           {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} classesOnly={data.trainingType === 'aerobic'} />}
           {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} trainingType={data.trainingType} />}
+          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+          {storedPain.length > 0 && (
+            <StoredPainQuestion
+              labels={storedPain}
+              onDelete={() => { deleteStoredPain(); goNext(); }}
+              onKeep={() => { keepStoredPain(); goNext(); }}
+            />
+          )}
           {stepNum === 10 && <Step8Summary data={data} />}
         </Entrance>
 

@@ -25,13 +25,14 @@
 
 import type { JSX } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useOnboardingStore, validateOnboardingField } from '../../stores/onboardingStore';
+import { useOnboardingStore, onboardingSteps, validateOnboardingField } from '../../stores/onboardingStore';
 import { useProgresStore } from '../../stores/progresStore';
 import { Kicker } from '../../components/pulse/Kicker';
 import { toast } from '../../lib/toast';
 import { t } from '../../../i18n/index.js';
 import { Step1, Step6, Step7Height } from './onboarding/NumericSteps';
-import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury } from './onboarding/ChoiceSteps';
+import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury, StoredPainQuestion } from './onboarding/ChoiceSteps';
+import { storedPainLabels, deleteStoredPain, keepStoredPain } from '../../lib/storedPain';
 import { Step8Summary } from './onboarding/Step8Summary';
 
 /** Local ISO YYYY-MM-DD (date-only) — mirror LogWeight.todayIso (date-tz local). */
@@ -60,6 +61,12 @@ export function Onboarding(): JSX.Element {
   const finalize = useOnboardingStore((s) => s.finalize);
 
   const isLast = stepNum === TOTAL_STEPS;
+  // The steps this user sees: the URL keeps the step's own number, the dots and the
+  // counter show the place in his list.
+  const steps = onboardingSteps(data.trainingType);
+  const position = steps.findIndex((s) => s >= stepNum) + 1;
+  // "No problems" while pain from before is still stored: Continue waits for his answer.
+  const storedPain = stepNum === 9 && (data.injury ?? 'none') === 'none' ? storedPainLabels() : [];
 
   // §30-C1 Big 6 bounds gate — keystroke commits allowed (UX: user types
   // "1" → "16" → "32" without blocking each digit); validation gate fires
@@ -103,6 +110,7 @@ export function Onboarding(): JSX.Element {
       if (data.height === null) return { ok: false, reason: t('onboarding.toast.completeHeight') };
       return resolveFieldCheck(validateOnboardingField('height', data.height));
     }
+    if (stepNum === 9 && storedPain.length > 0) return { ok: false, reason: t('onboarding.steps.injury.storedAnswer') };
     return { ok: true };
   }
 
@@ -139,12 +147,16 @@ export function Onboarding(): JSX.Element {
         toast.show({ message: t('onboarding.toast.completeAll'), variant: 'warning' });
       }
     } else {
-      navigate(`/onboarding/${stepNum + 1}`);
+      goNext();
     }
   }
 
+  function goNext(): void {
+    navigate(`/onboarding/${steps.find((s) => s > stepNum)}`);
+  }
+
   function back(): void {
-    if (stepNum > 1) navigate(`/onboarding/${stepNum - 1}`);
+    if (stepNum > 1) navigate(`/onboarding/${steps.filter((s) => s < stepNum).at(-1)}`);
   }
 
   return (
@@ -157,15 +169,15 @@ export function Onboarding(): JSX.Element {
           "N din TOTAL" counter at row end. Replaces prior thin-bar fill. */}
       <div className="flex items-center gap-2 mb-8">
         <div className="flex-1 flex items-center gap-1.5">
-          {Array.from({ length: TOTAL_STEPS }, (_, i) => (
+          {Array.from({ length: steps.length }, (_, i) => (
             <div
               key={i}
               data-testid={`progress-dot-${i + 1}`}
-              data-active={i + 1 <= stepNum ? 'true' : 'false'}
+              data-active={i + 1 <= position ? 'true' : 'false'}
               className={`w-2 h-2 rounded-full ${
-                i + 1 === stepNum
+                i + 1 === position
                   ? 'bg-ink scale-150'
-                  : i + 1 < stepNum
+                  : i + 1 < position
                     ? 'bg-brick'
                     : 'bg-line'
               }`}
@@ -173,7 +185,7 @@ export function Onboarding(): JSX.Element {
           ))}
         </div>
         <span className="text-xs text-ink3 font-medium">
-          {t('onboarding.progress', { current: stepNum, total: TOTAL_STEPS })}
+          {t('onboarding.progress', { current: position, total: steps.length })}
         </span>
       </div>
 
@@ -182,7 +194,7 @@ export function Onboarding(): JSX.Element {
           <Kicker color="var(--aqua)">STEP N</Kicker>). Reuses the existing
           stepKicker key (i18n parity). */}
       <div className="mb-1 animate-fade-in-up delay-0">
-        <Kicker color="var(--aqua)">{t('onboarding.stepKicker', { n: stepNum })}</Kicker>
+        <Kicker color="var(--aqua)">{t('onboarding.stepKicker', { n: position })}</Kicker>
       </div>
 
       {/* Wave A5 — each step re-mounts under a key so the fade-in-up replays
@@ -195,10 +207,17 @@ export function Onboarding(): JSX.Element {
         {stepNum === 3 && <StepTrainingType value={data.trainingType ?? 'gym'} onChange={(v) => setField('trainingType', v)} />}
         {stepNum === 4 && <Step3 value={data.goal} onChange={(v) => setField('goal', v)} />}
         {stepNum === 5 && <Step4 value={data.frequency} onChange={(v) => setField('frequency', v)} trainingType={data.trainingType} />}
-        {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} trainingType={data.trainingType} />}
+        {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
         {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} classesOnly={data.trainingType === 'aerobic'} />}
         {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-        {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} trainingType={data.trainingType} />}
+        {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+        {storedPain.length > 0 && (
+          <StoredPainQuestion
+            labels={storedPain}
+            onDelete={() => { deleteStoredPain(); goNext(); }}
+            onKeep={() => { keepStoredPain(); goNext(); }}
+          />
+        )}
         {stepNum === 10 && (
           <Step8Summary
             data={data}

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../src/react/stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../src/react/lib/phaseResolution';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -225,7 +226,7 @@ export function Step3({ value, onChange }: OptionStepProps<GoalKey>): React.JSX.
               key={key}
               Icon={Icon}
               label={goalLabel(key)}
-              subtitle={t(subtitleKey)}
+              subtitle={t(isAuto && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : subtitleKey)}
               selected={selected}
               autoHint={isAuto && !selected}
               badge={isAuto ? t('onboarding.options.goal.autoBadge') : undefined}
@@ -288,10 +289,10 @@ const EXP_OPTIONS: ReadonlyArray<{ value: Experience; labelKey: string; subtitle
   { value: 'avansat', labelKey: 'onboarding.options.experience.avansat', subtitleKey: 'onboarding.options.experience.avansatSubtitle' },
 ];
 
-export function Step5({ value, onChange, trainingType }: OptionStepProps<Experience> & { trainingType?: TrainingType | undefined }): React.JSX.Element {
+export function Step5({ value, onChange }: OptionStepProps<Experience>): React.JSX.Element {
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.6.title')} desc={t(trainingType === 'aerobic' ? 'onboarding.steps.6.descAerobic' : 'onboarding.steps.6.desc')} />
+      <StepHeading title={t('onboarding.steps.6.title')} desc={t('onboarding.steps.6.desc')} />
       <View style={{ gap: 12 }}>
         {EXP_OPTIONS.map(({ value: v, labelKey, subtitleKey }) => (
           <EnrichedRow
@@ -313,10 +314,35 @@ export function Step5({ value, onChange, trainingType }: OptionStepProps<Experie
 // finalize (onboardingStore), so the plan skips the lifts that could aggravate it.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
-export function StepInjury({ value, onChange, trainingType }: OptionStepProps<OnboardingInjury> & { trainingType?: TrainingType | undefined }): React.JSX.Element {
+/** "No problems", with pain still stored from before: delete it or keep it (lib/storedPain). */
+export function StoredPainQuestion({ labels, onDelete, onKeep }: { labels: string[]; onDelete: () => void; onKeep: () => void }): React.JSX.Element {
+  const { colors } = useTheme();
+  const answers = [['delete', 'storedDelete', onDelete], ['keep', 'storedKeep', onKeep]] as const;
+  return (
+    <View testID="onb-stored-pain" style={{ marginTop: 24, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: colors.brick, backgroundColor: colors.paper2 }}>
+      <Text className="font-semibold" style={{ color: colors.ink, fontSize: 16, marginBottom: 4 }}>{t('onboarding.steps.injury.storedTitle')}</Text>
+      <Text style={{ color: colors.ink2, fontSize: 14, marginBottom: 16 }}>{t('onboarding.steps.injury.storedBody', { list: labels.join(', ') })}</Text>
+      <View style={{ gap: 8 }}>
+        {answers.map(([id, key, onPress]) => (
+          <PressableScale
+            key={id}
+            onPress={onPress}
+            testID={`onb-stored-pain-${id}`}
+            accessibilityRole="button"
+            style={{ minHeight: 48, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.lineStrong, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text className="font-semibold" style={{ color: colors.ink, fontSize: 14 }}>{t(`onboarding.steps.injury.${key}`)}</Text>
+          </PressableScale>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): React.JSX.Element {
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.injury.title')} desc={t(trainingType === 'aerobic' ? 'onboarding.steps.injury.descAerobic' : 'onboarding.steps.injury.desc')} />
+      <StepHeading title={t('onboarding.steps.injury.title')} desc={t('onboarding.steps.injury.desc')} />
       <View style={{ gap: 12 }}>
         {INJURY_OPTIONS.map((v) => (
           <EnrichedRow
