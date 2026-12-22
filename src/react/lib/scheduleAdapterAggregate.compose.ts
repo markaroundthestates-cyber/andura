@@ -58,6 +58,7 @@ import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
 import { mevTopUp } from './mevTopUp';
+import { withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
   recomputeWeeklyDelivered,
@@ -1966,6 +1967,11 @@ export async function composePlannedWorkoutToday(
     // dp_lone_day_mev_time_v1 — the fatigue-scaled cap (legs 75 x 0.8) may not take a group
     // trained once a week under its weekly MEV: trim from the plan to the persona cap in
     // his own minutes, taking only from groups above MEV.
+    // dp_glute_squat_credit_v1 — squats and hinges count half toward the glute minimum.
+    const gluteFocus = resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset).has('fese');
+    const planFloors = (plan as { __dayFloors?: Record<string, number> }).__dayFloors;
+    const gluteFloor = { fese: planFloors?.fese ?? ISRAETEL_BASELINES.glutes!.MEV };
+    const creditedFloor = gluteFocus ? gluteFloor : withGluteCredit(gluteFloor, energyScaled);
     const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap
       ? mevSafeTrim(
         energyScaled,
@@ -1976,7 +1982,7 @@ export async function composePlannedWorkoutToday(
         personaTimeCapMin(personaId),
         pace,
         (plan as { __loneDayGroups?: string[] }).__loneDayGroups,
-        (plan as { __dayFloors?: Record<string, number> }).__dayFloors,
+        creditedFloor === gluteFloor ? planFloors : { ...planFloors, ...creditedFloor },
       )
       : fatigueTrimmed;
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim
@@ -2001,7 +2007,7 @@ export async function composePlannedWorkoutToday(
       const fitted = ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
       const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
       trimmedExercises = mevTopUp(energyScaled, fitted, {
-        needs: mevNeeds,
+        needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, fitted),
         duration: ownMin,
         capMin,
         maxSets: sessionSetCap ?? null,

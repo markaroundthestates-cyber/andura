@@ -46,9 +46,10 @@ export function weeklyMinimums({ maintenanceDose = false } = {}) {
  * @param {Date} date - the planned day
  * @param {number} dayIdx - its index, Monday = 0
  * @param {(name: string) => string|undefined} groupOf
+ * @param {(name: string) => number} [gluteShareOf] - glute sets one set of the lift is worth
  * @returns {Record<number, Record<string, number>>}
  */
-export function setsByWeekday(rows, date, dayIdx, groupOf) {
+export function setsByWeekday(rows, date, dayIdx, groupOf, gluteShareOf) {
   const at = (/** @type {number} */ d) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - dayIdx + d).getTime();
   const starts = Array.from({ length: dayIdx + 1 }, (_, d) => at(d));
   /** @type {Record<number, Record<string, number>>} */
@@ -60,6 +61,8 @@ export function setsByWeekday(rows, date, dayIdx, groupOf) {
     const g = groupOf(r.ex);
     out[d] = out[d] ?? {};
     if (g) out[d][g] = (out[d][g] ?? 0) + 1;
+    const share = gluteShareOf?.(r.ex) ?? 0;
+    if (share > 0) out[d].fese = (out[d].fese ?? 0) + share;
   }
   return out;
 }

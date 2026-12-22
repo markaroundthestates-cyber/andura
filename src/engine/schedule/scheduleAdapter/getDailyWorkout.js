@@ -87,6 +87,7 @@ import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneD
 import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
 import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
+import { gluteShare } from '../gluteCredit.js';
 import { getExerciseMetadata } from '../../exerciseLibrary.js';
 import {
   weekSessionSpreadByGroup,
@@ -1836,7 +1837,8 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       && (userState.user.age >= 60 || resolveExperienceId(userState.user) === 'incepator');
     const minimums = Object.fromEntries(Object.entries(weeklyMinimums({ maintenanceDose }))
       .filter(([g]) => !(onceAWeek(trueSessionsPerGroup[g]) && trainedRecently(g))));
-    const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary);
+    const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary,
+      emphasizedGroups(focusPreset).has('fese') ? undefined : gluteShare);
     const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
   })();

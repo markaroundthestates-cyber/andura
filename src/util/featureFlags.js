@@ -3148,6 +3148,9 @@ export const FLAGS = Object.freeze({
   // dp_elbow_triceps_v1 (founder 2026-12-22) — an elbow report also takes close-grip presses
   // and overhead triceps extensions out of the plan; pushdowns carry the triceps sets.
   dp_elbow_triceps_v1: { rollout: 1, default: true },
+  // dp_glute_squat_credit_v1 (founder 2026-12-22) — a squat, lunge or hinge set counts as half
+  // a set toward the weekly glute minimum; at least half of it stays direct. Not on a glute focus.
+  dp_glute_squat_credit_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

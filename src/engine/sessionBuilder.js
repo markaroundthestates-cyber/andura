@@ -22,6 +22,7 @@ import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
 import { fullbodySlotPlan, fullbodyDayNeeds, seatNeeds } from './schedule/weeklyMevFloor.js';
+import { directGluteNeed, withGluteCredit } from './schedule/gluteCredit.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
 // lower/full) — the target muscle groups + their session-slot bias come from the
@@ -4453,7 +4454,10 @@ export function buildSession(cluster, ctx) {
   const emphasisSetsBoost = ctx?.emphasisSetsBoost === true;
   // Per-exercise set count, keyed by name (group distribution applied once).
   const setsByName = /** @type {Record<string, number>} */ ({});
-  for (const [g, exs] of Object.entries(byGroup)) {
+  // dp_glute_squat_credit_v1 — glutes last: the day's squats and hinges are counted by then.
+  const gluteNeed = (/** @type {number} */ need) => (emphSet.has('fese') ? need
+    : directGluteNeed(need, chosen.map((e) => ({ name: e.name, sets: setsByName[e.name] ?? 0 }))));
+  for (const [g, exs] of Object.entries(byGroup).sort((a, b) => Number(a[0] === 'fese') - Number(b[0] === 'fese'))) {
     const perSessionBudget = sessionSetBudget(g, ctx?.volumeTargets, ctx?.budgetSessionsPerGroup ?? ctx?.weeklySessionsPerGroup);
     // #72 — an emphasized group raises its set band so the focus work carries
     // visibly more sets (DIAG #2), but ONLY when its WEEKLY target still has room to
@@ -4549,10 +4553,10 @@ export function buildSession(cluster, ctx) {
     );
     // dp_lone_day_mev_delivery_v1 — a once-a-week group fills its isolations (<=4 sets) to MEV.
     const filled = Array.isArray(ctx?.loneDayMevGroups) && ctx.loneDayMevGroups.includes(g)
-      ? fillLoneDayMev(exs, counts, budget, g, (i) => exs[i].tier !== COMPOUND_TIER)
+      ? fillLoneDayMev(exs, counts, g === 'fese' && typeof budget === 'number' ? Math.min(budget, gluteNeed(mevOfRo(g))) : budget, g, (i) => exs[i].tier !== COMPOUND_TIER)
       : counts;
     const floored = rotationPlan && rotationPlan.perAppearance[g]
-      ? fillToFloor(filled, rotationPlan.perAppearance[g],
+      ? fillToFloor(filled, g === 'fese' ? gluteNeed(rotationPlan.perAppearance[g]) : rotationPlan.perAppearance[g],
         (i) => (exs[i].tier === COMPOUND_TIER ? COMPOUND_MAX_SETS : ISOLATION_MAX_SETS))
       : filled;
     exs.forEach((e, i) => { setsByName[e.name] = floored[i]; });
@@ -5250,7 +5254,7 @@ export function buildSession(cluster, ctx) {
       ? Object.fromEntries(Object.entries(weekNeeds).filter(([g]) => !ctx.skipGroups.includes(g))) : weekNeeds;
     const seated = seatNeeds({
       exercises,
-      needs: mevNeeds,
+      needs: emphSet.has('fese') ? mevNeeds : withGluteCredit(mevNeeds, exercises),
       cap: effectiveCap,
       groupOf,
       isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
