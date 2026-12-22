@@ -647,12 +647,12 @@ describe('DP.checkInSessionAdjust — BULK reps autoregulation', () => {
     expect(r.newReps).toBeUndefined();
   });
 
-  it('under-performance that felt hard eases the rep target', () => {
+  it('a failed set eases the WEIGHT (dp_failed_set_lighten_v1; the 2026-06-06 rule covers it too)', () => {
     // rec 12×56=672; logged 6×56=336 (0.5×) at greu(10) → ease.
     const r = DP.checkInSessionAdjust('Cable Row', [10], [6], { recKg: 56, recReps: 12, setIdx: 0 });
     expect(r.adjust).toBe(true);
     expect(r.dir).toBe('down');
-    expect(r.newReps).toBeLessThan(12);
+    expect(r.newKg).toBeLessThan(56);
   });
 });
 

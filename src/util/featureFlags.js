@@ -1077,6 +1077,12 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_failed_set_lighten_v1 (2026-12-22, probe edge1222) — 72 kg x 3 of 8, greu: the next set
+  //   was 72 x 6 ("too heavy, drop to 6 reps") and failed again, while a set that only felt
+  //   hard was lightened. A failed set now drops to the load it says he can do. On the lightest
+  //   pin (nothing to drop to) the next set asks for the reps he did, not the full target again.
+  //   dp/failedLoad.failedSetTarget. Pinned OFF in fp + sims.
+  dp_failed_set_lighten_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30

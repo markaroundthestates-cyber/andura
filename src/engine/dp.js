@@ -33,6 +33,7 @@ import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
+import { failedSetTarget } from './dp/failedLoad.js';
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -2379,6 +2380,7 @@ export const DP = {
     const recKg = Number(ctx.recKg);
     const recReps = Number(ctx.recReps);
     const haveRec = Number.isFinite(recKg) && recKg > 0 && Number.isFinite(recReps) && recReps > 0;
+    const failed = haveRec && !isStrength && isEnabled('dp_failed_set_lighten_v1') ? failedSetTarget({ kg: loggedKg, recKg, reps: loggedReps, recReps, rpe: lastRPE }, { prev: (kg) => getPrevWeightGym(kg, ex), ableKg: (kg, reps) => this.roundToStep(this._kgFromE1RM(this.e1RMForSet(kg, reps, lastRPE, ex) ?? 0, recReps) || kg, ex), t }) : null; if (failed) return failed;
     if (haveRec && loggedReps != null && loggedReps > 0 && !(isEnabled('dp_insession_override_follow_v1') && overrideReadsLoad({ ...ctx, loggedKg, recKg, isStrength }))) {
       const recVol = recKg * recReps;
       const loggedVol = loggedKg * loggedReps;
