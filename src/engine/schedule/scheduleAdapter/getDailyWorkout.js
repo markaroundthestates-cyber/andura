@@ -409,11 +409,14 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   const doneToday = (!wantDifferentMuscle || userPick) && options?._mrvRecompute !== true && isEnabled('dp_second_session_v1')
     ? loggedToday(recoveryLogs, date, groupOfLift)
     : null;
+  const recoveryNow = extraDay || doneToday
+    ? getRecoveryByGroup(recoveryLogs, undefined, doneToday?.lastTs ?? date.getTime())
+    : {};
   const bonusCluster = extraDay || doneToday
     ? pickExtraDayCluster({
       activeWeek,
       dayIdx,
-      recoveryState: getRecoveryByGroup(recoveryLogs, undefined, doneToday?.lastTs ?? date.getTime()),
+      recoveryState: recoveryNow,
       focusPreset,
       splitRebalance,
       owedClusters,
@@ -427,6 +430,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       dayCluster: activeWeek[dayIdx] ? doneEarly?.cluster ?? plannedCluster(dayIdx) : null,
       tomorrowCluster: activeWeek[(dayIdx + 1) % 7] ? plannedCluster((dayIdx + 1) % 7) : null,
       bonusCluster,
+      tired: fullSecond ? Object.keys(recoveryNow).filter((g) => recoveryNow[g] === 'fatigued') : [],
       picked: userPick,
       owedFor: fullSecond
         ? (blocked) => owedTonight({
@@ -434,7 +438,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
           sessions: weekDone,
           today: dayIdx,
           blocked,
-          recoveryState: getRecoveryByGroup(recoveryLogs, undefined, doneToday.lastTs),
+          recoveryState: recoveryNow,
         })
         : undefined,
     })

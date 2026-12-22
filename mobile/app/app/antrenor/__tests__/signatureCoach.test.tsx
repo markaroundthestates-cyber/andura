@@ -163,7 +163,9 @@ describe('Signature Coach hero', () => {
     jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(85));
     render(<Antrenor />);
     await screen.findByTestId('focus-summary');
-    expect(screen.getByText('Push')).toBeTruthy();
+    // The card and the big title: what he did, not the optional second session of the plan.
+    expect(screen.getAllByText('Push')).toHaveLength(2);
+    expect(screen.queryByText('Pull')).toBeNull();
     expect(screen.queryByText('Workout')).toBeNull();
   });
 

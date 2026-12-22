@@ -51,9 +51,10 @@ describe('a second session on the same day', () => {
   });
 });
 
+/** @param {Record<string, number>} sets */
+const done = (sets) => ({ sets, total: Object.values(sets).reduce((a, b) => a + b, 0), names: new Set(), lastTs: 0 });
+
 describe('planSecondSession', () => {
-  /** @param {Record<string, number>} sets */
-  const done = (sets) => ({ sets, total: Object.values(sets).reduce((a, b) => a + b, 0), names: new Set(), lastTs: 0 });
 
   it('a first session cut short: the rest of the plan', () => {
     const p = planSecondSession({ done: done({ piept: 4 }), dayCluster: 'upper', tomorrowCluster: 'lower', bonusCluster: 'lower' });
@@ -73,6 +74,23 @@ describe('planSecondSession', () => {
     expect(p.mode).toBe('light');
     const built = [{ name: 'Seated Calf Raise Machine', sets: 4 }, { name: 'Lat Pulldown', sets: 4 }];
     expect(secondSessionExercises(built, p, new Set(), groupOf, () => true)).toEqual([{ name: 'Seated Calf Raise Machine', sets: 2 }]);
+  });
+});
+
+describe('a bonus on tired muscles', () => {
+  // Legs on Sunday, pull on Monday, push on Tuesday morning: the evening offered squats and
+  // RDL again, the "freshest" group two days after a hard leg day.
+  it('no legs two days after legs: a light session', () => {
+    const p = planSecondSession({
+      done: done({ piept: 7, umeri: 6, triceps: 6 }), dayCluster: 'push', tomorrowCluster: null, bonusCluster: 'legs',
+      tired: ['piept', 'spate', 'umeri', 'biceps', 'triceps', 'picioare-quads', 'picioare-hamstrings', 'fese'],
+    });
+    expect(p.mode).toBe('light');
+  });
+
+  it('rested legs: the bonus stays', () => {
+    const p = planSecondSession({ done: done({ piept: 7, umeri: 6, triceps: 6 }), dayCluster: 'push', tomorrowCluster: null, bonusCluster: 'legs', tired: ['spate', 'biceps'] });
+    expect(p.mode).toBe('bonus');
   });
 });
 

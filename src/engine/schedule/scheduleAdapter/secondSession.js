@@ -6,7 +6,9 @@
 //            day's plan, without the groups already worked;
 //   bonus  - a cluster of his week, as on a rest day (extraDay.js), without the groups worked
 //            today and those due tomorrow, at the reduced extra-day volume;
-//   light  - nothing left for a real session: a few small isolations, 2 sets each.
+//   light  - nothing left for a real session: a few small isolations, 2 sets each. Also when
+//            too little of the bonus is rested: the freshest cluster of a hard week can be
+//            legs trained two days ago.
 // dp_second_session_full_v1 (founder 2026-12-22) adds the sessions with all their sets:
 //   full      - a cluster the week missed and no day left can hold (secondSessionWeek.js);
 //   picked    - the group he picked himself, without the ones worked today;
@@ -56,12 +58,13 @@ export function loggedToday(rows, date, groupOf) {
  * @param {string|null} a.dayCluster today's planned cluster, null on a rest day
  * @param {string|null} a.tomorrowCluster null when tomorrow is a rest day
  * @param {string|null} a.bonusCluster the extra-day pick (extraDay.js)
+ * @param {string[]} [a.tired] groups still fatigued: no bonus for them
  * @param {string|null} [a.picked] the cluster he picked himself
  * @param {(blocked: string[]) => {cluster: string, skipGroups: string[]} | null} [a.owedFor] the
  *   missed cluster that needs tonight, given the groups worked today or due tomorrow
  * @returns {{mode: 'finish'|'bonus'|'light'|'full'|'picked'|'pickedDue', cluster: string, skipGroups: string[], trimGroups?: string[]}}
  */
-export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, picked = null, owedFor = () => null }) {
+export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, tired = [], picked = null, owedFor = () => null }) {
   const worked = Object.keys(done.sets).filter((g) => done.sets[g] >= WORKED_SETS);
   const day = Object.entries(weightsOf(dayCluster));
   const left = day.filter(([g]) => !worked.includes(g)).reduce((s, [, w]) => s + w, 0);
@@ -79,7 +82,7 @@ export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusClus
   const owed = picked ? null : owedFor([...worked, ...due]);
   if (owed) return { mode: 'full', cluster: owed.cluster, skipGroups: [...new Set([...worked, ...due, ...owed.skipGroups, 'antebrate'])] };
   // Forearms have no weekly minimum: they only filled the slots of the skipped groups.
-  const skip = [...new Set([...worked, ...due, 'antebrate'])];
+  const skip = [...new Set([...worked, ...due, ...tired, 'antebrate'])];
   if (bonusCluster && Object.keys(weightsOf(bonusCluster)).filter((g) => g !== 'core' && !skip.includes(g)).length >= 2) {
     return { mode: 'bonus', cluster: bonusCluster, skipGroups: skip };
   }

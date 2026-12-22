@@ -44,6 +44,8 @@ import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCar
 import { RejoinLine } from '../../../components/Antrenor/RejoinLine';
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
 import { CoachTodayCard, coachTodayTitle } from '../../../components/Antrenor/CoachTodayCard';
+import { sessionShortTitle } from '../../../lib/sessionShortTitle';
+import { tod, todTs } from '../../../../src/db.js';
 import { SignatureCoachHero } from '../../../components/Antrenor/SignatureCoachHero';
 import { Decor, SIGNATURE_METRICS, useSignature } from '../../../components/signature';
 import { CoachRestCard } from '../../../components/Antrenor/CoachRestCard';
@@ -314,8 +316,10 @@ export default function Antrenor(): React.JSX.Element {
         : schedContext === 'workout';
 
   // Signature hero title: today's session once the plan is in (never a provisional one),
-  // the recovery title on a rest day.
-  const heroTitle = showWorkoutCard ? (coach ? coachTodayTitle(coach.plannedWorkout) : null) : t(hasTrainedBefore ? 'coachRest.title' : 'coachRest.firstTitle');
+  // the one he did once it is done (the plan then is an optional second session), the
+  // recovery title on a rest day.
+  const doneToday = useWorkoutStore((st) => st.sessionsHistory.find((s) => Number.isFinite(s.ts) && todTs(s.ts) === tod()));
+  const heroTitle = showWorkoutCard ? (doneToday ? sessionShortTitle(doneToday) : coach ? coachTodayTitle(coach.plannedWorkout) : null) : t(hasTrainedBefore ? 'coachRest.title' : 'coachRest.firstTitle');
 
   const handleStart = (): void => {
     goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');

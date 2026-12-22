@@ -60,12 +60,14 @@ describe('a second session, whole weeks', () => {
     expect((await getDailyWorkout(week, at(1))).sessionType).toBe('PUSH');
   });
 
-  it('the week is covered: the short bonus, the same as with the flag off', async () => {
+  it('the week is covered: the short bonus, without the back worked yesterday', async () => {
     const week = user([...LAST_WEEK, session(UPPER, at(0)), session(LEGS, at(1)), session(UPPER, at(3)), session(LEGS, at(4))]);
     const plan = await getDailyWorkout(week, at(4, 18));
     expect(cause(plan)).toBe('bonus');
+    expect(groups(plan).has('piept')).toBe(true);
+    expect(groups(plan).has('spate')).toBe(false);
     off();
-    expect(await getDailyWorkout(week, at(4, 18))).toEqual(plan);
+    expect(groups(await getDailyWorkout(week, at(4, 18))).has('spate')).toBe(true);
   });
 
   it('he picks upper after legs, with legs planned tomorrow: all its sets', async () => {
