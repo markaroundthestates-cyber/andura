@@ -20,7 +20,7 @@ import {
   resolveSessionTitle,
   dateForWeekdayIndex,
 } from '../../../src/react/lib/engineWrappers';
-import { addMissingEquipmentExercise } from '../../../src/engine/schedule/scheduleAdapter.js';
+import { excludeExercise } from '../../../src/react/lib/excludeExercise';
 import { PressScale } from '../Press';
 import type { PlannedWorkoutOutput, PlannedExercise } from '../../../src/react/lib/engineWrappers';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAdapterAggregate';
@@ -221,7 +221,10 @@ export function ScheduleDayPreviewSheet({
   }, [dayIdx, open]);
 
   function handleCantDo(ex: PlannedExercise): void {
-    addMissingEquipmentExercise(ex.engineName ?? ex.name);
+    excludeExercise(ex.engineName ?? ex.name, ex.name, 'calendar', () => {
+      setSwappedName(null);
+      setReloadKey((k) => k + 1);
+    });
     setSwappedName(ex.name);
     setExpandedIdx(null);
     setReloadKey((k) => k + 1);

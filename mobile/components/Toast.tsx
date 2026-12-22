@@ -67,6 +67,20 @@ function ToastCard({ item }: { item: ToastItem }) {
       <Text style={{ flex: 1, fontSize: 14, color: colors.ink }}>
         {item.message as string}
       </Text>
+      {item.action && (
+        <Pressable
+          testID={`toast-${item.id}-action`}
+          accessibilityRole="button"
+          accessibilityLabel={item.action.label}
+          onPress={() => {
+            toast.dismiss(item.id);
+            item.action?.onPress();
+          }}
+          style={{ minHeight: 48, minWidth: 48, marginVertical: -8, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '600', color: colors.brick }}>{item.action.label}</Text>
+        </Pressable>
+      )}
       {item.dismissible && (
         <Pressable
           testID={`toast-${item.id}-dismiss`}
@@ -111,7 +125,9 @@ export function ToastViewport() {
         alignItems: 'center',
         gap: 8,
         paddingHorizontal: 16,
-        zIndex: 50,
+        // One with a button stays above an open sheet (OverlayHost, 1000): the calendar's day
+        // preview excludes an exercise from inside a sheet, and "Anuleaza" must be reachable.
+        ...(mirrored.some((item) => item.action) ? { zIndex: 1001, elevation: 1001 } : { zIndex: 50 }),
       }}
     >
       {mirrored.map((item) => (

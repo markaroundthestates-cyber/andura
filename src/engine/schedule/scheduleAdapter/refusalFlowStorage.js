@@ -173,9 +173,10 @@ export function getRefusalPenalties(now = Date.now()) {
 
 /**
  * Clear counter entry for one exercise. Preserves other entries.
- * No-op when entry absent or invalid input.
+ * No-op when entry absent or invalid input. Returns what it removed (for restoreRefusal).
  *
  * @param {string} exerciseName
+ * @returns {{n: number, ts: number} | undefined}
  */
 export function resetRefusalCounter(exerciseName) {
   if (typeof exerciseName !== 'string' || exerciseName.length === 0) return;
@@ -183,8 +184,20 @@ export function resetRefusalCounter(exerciseName) {
   // others as counts erased their timestamps → their soft demote silently vanished.
   const current = _readRefusalEntries();
   if (!(exerciseName in current)) return;
-  const { [exerciseName]: _drop, ...rest } = current;
+  const { [exerciseName]: dropped, ...rest } = current;
   try { localStorage.setItem(REFUSAL_COUNTER_KEY, JSON.stringify(rest)); } catch { /* noop */ }
+  return dropped;
+}
+
+/**
+ * Put back an entry resetRefusalCounter removed ("Anuleaza" on a permanent exclusion).
+ *
+ * @param {string} exerciseName
+ * @param {{n: number, ts: number} | undefined} entry
+ */
+export function restoreRefusal(exerciseName, entry) {
+  if (!entry) return;
+  try { localStorage.setItem(REFUSAL_COUNTER_KEY, JSON.stringify({ ..._readRefusalEntries(), [exerciseName]: entry })); } catch { /* noop */ }
 }
 
 /**

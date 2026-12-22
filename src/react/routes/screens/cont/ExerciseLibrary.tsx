@@ -25,12 +25,12 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronRight, ChevronDown, Ban, RotateCcw } from 'lucide-react';
 import { EXERCISE_METADATA } from '../../../../engine/exerciseLibrary.js';
 import {
-  addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
   getMissingEquipmentExercises,
 } from '../../../../engine/schedule/scheduleAdapter.js';
 import type { ExerciseMetadata } from '../../../../engine/exerciseSchema';
 import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { excludeExercise } from '../../../lib/excludeExercise';
 import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
@@ -234,7 +234,7 @@ export function ExerciseLibrary({ embedded = false }: { embedded?: boolean } = {
                         <button
                           type="button"
                           data-testid={`exercise-library-cantdo-${entry.engineName}`}
-                          onClick={() => setMissingList(addMissingEquipmentExercise(entry.engineName))}
+                          onClick={() => setMissingList(excludeExercise(entry.engineName, display.name, 'library', () => setMissingList(getMissingEquipmentExercises())))}
                           className="mt-3 w-full flex items-center justify-center gap-2 rounded-xl border border-danger/40 py-2.5 text-xs font-semibold text-danger"
                         >
                           <Ban className="w-4 h-4 flex-shrink-0" strokeWidth={1.6} aria-hidden="true" />

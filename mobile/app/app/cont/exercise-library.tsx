@@ -5,12 +5,12 @@ import { ScrollView, View, Text } from 'react-native';
 import { ChevronRight, ChevronDown, Ban, RotateCcw } from 'lucide-react-native';
 import { EXERCISE_METADATA } from '../../../../src/engine/exerciseLibrary.js';
 import {
-  addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
   getMissingEquipmentExercises,
 } from '../../../../src/engine/schedule/scheduleAdapter.js';
 import type { ExerciseMetadata } from '../../../../src/engine/exerciseSchema';
 import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { excludeExercise } from '../../../../src/react/lib/excludeExercise';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { ExerciseMedia } from '../../../components/ExerciseMedia';
@@ -205,7 +205,7 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
                           if (isExcluded) {
                             removeMissingEquipmentExercise(item.engineName);
                           } else {
-                            addMissingEquipmentExercise(item.engineName);
+                            excludeExercise(item.engineName, display.name, 'library', () => setMissingList(getMissingEquipmentExercises()));
                           }
                           setMissingList(getMissingEquipmentExercises());
                         }}

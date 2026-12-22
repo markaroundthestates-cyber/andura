@@ -5,7 +5,7 @@
 // so the preview wiring is verified without the full pipeline.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 
 // Mock engineWrappers — getWorkoutForDay is the seam the sheet calls. Keep the
 // real resolveSessionTitle + ENGINE_WORKOUT_TITLE_FALLBACK behavior simple.
@@ -36,6 +36,8 @@ vi.mock('../../../components/ExerciseMedia', () => ({
 import { Calendar7Day } from '../../../components/Calendar7Day';
 import { useScheduleStore, weekStartIso } from '../../../stores/scheduleStore';
 import { useWorkoutStore } from '../../../stores/workoutStore';
+import { toast } from '../../../lib/toast';
+import { getExclusionInfo } from '../../../../engine/schedule/scheduleAdapter.js';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
 
 // Deterministic "today" so PAST / TODAY / FUTURE classification is stable. Pin
@@ -458,5 +460,14 @@ describe('ScheduleDayPreviewSheet — tap for detail + swap in advance', () => {
     expect(screen.getByTestId('schedule-day-preview-swapped')).toHaveTextContent(
       'Impins cu gantere',
     );
+
+    // "Anuleaza" brings it back and recomputes again.
+    expect(getExclusionInfo()['Flat DB Press']!.src).toBe('calendar');
+    const calls = getWorkoutForDayMock.mock.calls.length;
+    act(() => { toast.getSnapshot().find((i) => i.action)!.action!.onPress(); });
+    expect(getExclusionInfo()).toEqual({});
+    await waitFor(() => expect(getWorkoutForDayMock.mock.calls.length).toBeGreaterThan(calls));
+    expect(screen.queryByTestId('schedule-day-preview-swapped')).toBeNull();
+    toast.clear();
   });
 });

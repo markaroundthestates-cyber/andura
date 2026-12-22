@@ -33,6 +33,11 @@ import { DB } from '../../../db.js';
 import { canonicalLoggedName } from '../../dp/logIdentity.js';
 
 export const EQUIPMENT_MISSING_EXERCISES_KEY = 'wv2-equipment-missing-exercises';
+// When and from where each entry of the list was excluded (founder 2026-12-22: eight
+// exercises sat there for weeks and nothing told how they got in): {engineName: {ts, src}}.
+// A key of its own because phones on an older version read the list as string[]. The list
+// alone decides what is excluded; an entry without a record is one from before.
+export const EXCLUSION_INFO_KEY = 'wv2-exclusion-info';
 
 /**
  * Read the per-exercise missing-equipment list from localStorage. Collapses each
@@ -68,6 +73,44 @@ export function setMissingEquipmentExercises(list) {
   // Through DB.set (same JSON under the same key): the sync wrapper stamps the edit
   // and schedules the push, so an exclusion or an un-exclude reaches every device.
   try { DB.set(EQUIPMENT_MISSING_EXERCISES_KEY, safe); } catch { /* noop */ }
+  pruneExclusionInfo();
+}
+
+/** @returns {Record<string, any>} the stored records as they are */
+function _rawInfo() {
+  let raw = null;
+  try { raw = DB.get(EXCLUSION_INFO_KEY); } catch { return {}; }
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? /** @type {Record<string, any>} */ (raw) : {};
+}
+
+/**
+ * When and from where the exercises on the list were excluded. Only entries of the list,
+ * only records with a real time; an unknown source reads as null.
+ *
+ * @returns {Record<string, {ts: number, src: string | null}>}
+ */
+export function getExclusionInfo() {
+  const listed = new Set(getMissingEquipmentExercises());
+  /** @type {Record<string, {ts: number, src: string | null}>} */
+  const out = {};
+  for (const [name, r] of Object.entries(_rawInfo())) {
+    const canon = canonicalLoggedName(name);
+    if (!listed.has(canon) || typeof r?.ts !== 'number' || !(r.ts > 0)) continue;
+    out[canon] = { ts: r.ts, src: typeof r.src === 'string' ? r.src : null };
+  }
+  return out;
+}
+
+/**
+ * Drop the records of exercises no longer on the list. Also run after a pull (firebase.js):
+ * a phone on an older version takes an exercise off the list and knows nothing of the record.
+ */
+export function pruneExclusionInfo() {
+  const info = _rawInfo();
+  const listed = new Set(getMissingEquipmentExercises());
+  const kept = Object.entries(info).filter(([name]) => listed.has(canonicalLoggedName(name)));
+  if (kept.length === Object.keys(info).length) return;
+  try { DB.set(EXCLUSION_INFO_KEY, Object.fromEntries(kept)); } catch { /* noop */ }
 }
 
 /**
@@ -76,9 +119,10 @@ export function setMissingEquipmentExercises(list) {
  * input silently rejected. Returns the new list.
  *
  * @param {string} exerciseName English canonical engine name
+ * @param {'library' | 'equipment' | 'workout' | 'calendar'} [src] the screen it came from
  * @returns {string[]} new list post-add (canonical)
  */
-export function addMissingEquipmentExercise(exerciseName) {
+export function addMissingEquipmentExercise(exerciseName, src) {
   if (typeof exerciseName !== 'string' || exerciseName.length === 0) {
     return getMissingEquipmentExercises();
   }
@@ -87,6 +131,7 @@ export function addMissingEquipmentExercise(exerciseName) {
   if (current.includes(canon)) return current;
   const next = [...current, canon];
   setMissingEquipmentExercises(next);
+  if (src) try { DB.set(EXCLUSION_INFO_KEY, { ..._rawInfo(), [canon]: { ts: Date.now(), src } }); } catch { /* noop */ }
   return next;
 }
 

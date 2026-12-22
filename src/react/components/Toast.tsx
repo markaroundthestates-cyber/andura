@@ -73,6 +73,19 @@ function ToastCard({ item }: ToastCardProps): JSX.Element {
     >
       {variantIcon(item.variant)}
       <div className="flex-1 min-w-0 text-sm">{item.message}</div>
+      {item.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.dismiss(item.id);
+            item.action?.onPress();
+          }}
+          data-testid={`toast-${item.id}-action`}
+          className="min-h-[48px] min-w-[48px] px-3 -my-2 text-sm font-semibold text-brick"
+        >
+          {item.action.label}
+        </button>
+      )}
       {item.dismissible && (
         <button
           type="button"

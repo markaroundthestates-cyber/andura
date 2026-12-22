@@ -8,6 +8,7 @@ import {
   resolveSwapPickList,
   type SwapPickRow,
 } from '../../../../lib/substitution';
+import { excludeExercise } from '../../../../lib/excludeExercise';
 import { toast } from '../../../../lib/toast';
 import { debugLog } from '../../../../lib/debugLog';
 import {
@@ -15,8 +16,8 @@ import {
   getRefusalCounter,
   resetRefusalCounter,
   undoRefusal,
+  restoreRefusal,
   REFUSAL_COUNTER_THRESHOLD,
-  addMissingEquipmentExercise,
 } from '../../../../../engine/schedule/scheduleAdapter.js';
 import { getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
 import { getEquipmentType } from '../../../../../config/weights.js';
@@ -575,7 +576,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // (a) PERSIST the absence — the SPECIFIC exercise the user lacks the machine
     // for. Future composition hard-excludes it (engine pipeline, name-keyed); the
     // Account "Echipament lipsa" list is the single place to undo it.
-    addMissingEquipmentExercise(engineName);
+    // "Anuleaza" takes back the exclusion; today's swap below stays.
+    excludeExercise(engineName, currentExercise.name, 'workout');
 
     // (b) AUTO-REPLACE NOW using the SAME row-0 ranking the pick-list surfaces
     // (resolveSwapPickList → prePick row), excluding alternatives that hit the
@@ -651,18 +653,12 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // just stops future composition from re-surfacing it (reversible in Account ›
   // Echipament lipsa).
   const handleConfirmPermanent = useCallback((): void => {
-    setPermanentPrompt((prev) => {
-      if (prev.engineName) {
-        addMissingEquipmentExercise(prev.engineName);
-        resetRefusalCounter(prev.engineName);
-        toast.show({
-          message: t('workout.refusalPermanent.confirmed', { name: prev.displayName }),
-          variant: 'success',
-        });
-      }
-      return { open: false, engineName: '', displayName: '' };
-    });
-  }, []);
+    const { engineName, displayName } = permanentPrompt;
+    setPermanentPrompt({ open: false, engineName: '', displayName: '' });
+    if (!engineName) return;
+    const refusals = resetRefusalCounter(engineName);
+    excludeExercise(engineName, displayName, 'workout', () => restoreRefusal(engineName, refusals));
+  }, [permanentPrompt]);
 
   // NO = keep recommending it (the user just didn't want it TODAY) — reset the
   // counter so the prompt doesn't nag on every subsequent swap; the reversible

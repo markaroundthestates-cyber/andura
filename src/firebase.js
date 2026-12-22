@@ -130,6 +130,7 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'dp-nof1-experiment', // dp-nof1-experiment — F6c #34 single in-flight experiment state (fixed-key object {exercise,arm,sessionsInArm,slopeArmA}); only ONE lift at a time; exercise NAME lives in a VALUE field (Firebase-safe — NOT a key), so NOT name-keyed; per-UID, durable
   'dp-behavior-tuning', // dp-behavior-tuning — #59 D107 behavioral-log distillation → per-user tuning (fixed-key object {ratingRirOffset:{offset,n}}); a GLOBAL per-user rating-semantic offset (NOT name-keyed, like dp-pivot-prompts); object-merge sync, learned per-UID, durable across sessions/devices
   'wv2-equipment-missing-exercises', // wv2-equipment-missing-exercises — the user's per-exercise exclusions ("Nu pot face asta" in the library / "Aparat lipsa"): string[] of EN canonical names. Was device-local (founder 2026-10-23: lost on a phone switch, and the exclusions set for his friend's back could not reach his phone); last-write-wins sync (LWW_SYNC_KEYS, sync_exclusions_lww_v1), per-UID, durable
+  'wv2-exclusion-info', // wv2-exclusion-info — when and from where each exclusion above was made (object engineName -> {ts,src}); name-keyed, last-write-wins (LWW_MAP_KEYS). Apart from the list because older versions read that as string[]
   'dp-gyms', // dp-gyms — per-gym curated equipment stacks ("Sala mea" 2026-07-02): {activeId, gyms:{[id]:{id,name,stacks:{[equipType]:number[]}}}}. Fixed-shape object; ids are gym_<ts> + equipType tokens (Firebase-safe → NOT name-keyed, like dp-pivot-prompts) — except the nested per-gym `equivalents` name map, encoded by _toCloud; last-write-wins sync (LWW_SYNC_KEYS), per-UID, durable across sessions/devices
   'meso-deload-pull', // meso-deload-pull — dp_deload_pull_latch_v1 {meso, pulled}: this mesocycle's W3 deload pull-forward. Was device-local (Codex fix-review 12-16 prog #3): a second device opened first in W4 had no latch and deloaded again; last-write-wins sync (LWW_SYNC_KEYS), per-UID
   'pain-cdl', // pain-cdl — PainButton append-only pain log [{type:'pain'|'pain-cleared', region, intensity?, ts}] read by exclusions / recovery / the injured day cap. Was device-local (probe midweek1221): a pain told on the phone excluded lifts there but not on the PC. Array union by ts (append-only), sync_pain_cdl_v1, per-UID
@@ -185,7 +186,7 @@ export function fbKey(localKey) {
 // `dp-cal-factors` is the only one (pr-records/coach-decisions/logs are arrays;
 // step-streaks/sf.userConfig are fixed-key objects). Listed so any future
 // name-keyed map opts in by key name alone.
-export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference']);
+export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference', 'wv2-exclusion-info']);
 
 // Reserved sentinel key for the scalar/array wrapper (audit 2026-06-07 L-1).
 // A non-object value is wrapped under this key instead of the ambiguous `value`
@@ -301,7 +302,7 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 // preference or quarantine came straight back from the other device's copy. Last-write-
 // wins makes a clear stick; a device's map that predates the sync is unioned on the first
 // adopt (like the exclusions), so neither side's pins are lost in the switch.
-const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine']);
+const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine', 'wv2-exclusion-info']);
 export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', 'bf-override', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
 // Choices made before they were synced carry no write time. They get this one at the first
 // start of a version that syncs them (_claimChoices): sent to an account that has none, beaten
@@ -988,6 +989,13 @@ export async function syncFromFirebase() {
     } catch (e) {
       // Tombstones module is optional during transition — non-fatal.
       logger.warn('[Firebase] tombstone filter skipped:', e instanceof Error ? e.message : e);
+    }
+    // A phone on an older version takes an exercise off the exclusion list and leaves its record.
+    try {
+      const { pruneExclusionInfo } = await import('./engine/schedule/scheduleAdapter/equipmentMemoryStorage.js');
+      if (getUserPath() === userPath) pruneExclusionInfo();
+    } catch (e) {
+      logger.warn('[Firebase] exclusion records not pruned:', e instanceof Error ? e.message : e);
     }
     // One record per exercise, chosen among the records that survived the filter
     // (tombstones pulled from the other device included).

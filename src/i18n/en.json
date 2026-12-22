@@ -622,8 +622,7 @@
       "title": "Stop suggesting this?",
       "body": "You've passed on {name} a few times. Want me to stop suggesting it entirely? You can undo this any time in Account.",
       "confirmCta": "Yes, stop suggesting it",
-      "cancelCta": "No, maybe later",
-      "confirmed": "Done, I won't suggest {name} anymore. You can undo this in Account."
+      "cancelCta": "No, maybe later"
     },
     "exit": {
       "title": "Leave the session?",
@@ -1667,6 +1666,18 @@
     "addIntro": "Search for an exercise you can't do. The coach won't suggest it.",
     "addPlaceholder": "Search for an exercise...",
     "saveCta": "Save the setting"
+  },
+  "exclusions": {
+    "done": "{name} is out of your plan",
+    "undo": "Undo",
+    "when": "Excluded on {date}",
+    "whenFrom": "Excluded on {date} · {source}",
+    "source": {
+      "library": "from the library",
+      "equipment": "from Missing equipment",
+      "workout": "during a workout",
+      "calendar": "from the calendar"
+    }
   },
   "equipmentList": {
     "items": {
