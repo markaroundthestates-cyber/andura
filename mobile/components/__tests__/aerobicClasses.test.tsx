@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 // TDEEStrip refreshes on screen focus.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
+import { CalendarHeatmap } from '../Istoric/CalendarHeatmap';
 import { BothModeAerobicCard } from '../Antrenor/BothModeAerobicCard';
 import { AerobicCoach, ClassLogger, TodayClassList } from '../Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../src/react/stores/aerobicStore';
@@ -50,5 +51,14 @@ describe('a screen left open past midnight', () => {
     expect(screen.queryByTestId('aerobic-today-list')).toBeNull();
     fireEvent.press(screen.getByTestId('aerobic-logger-save'));
     expect(useAerobicStore.getState().sessions.map((s) => s.date)).toEqual(['2026-06-09', '2026-06-10']);
+  });
+});
+
+describe('calendar', () => {
+  it('a day with only a class is not announced as a rest day', () => {
+    useAerobicStore.setState({ sessions: [cls(1)] });
+    render(<CalendarHeatmap />);
+    const label = screen.getByLabelText(/clasa aerobic/).props.accessibilityLabel as string;
+    expect(label).not.toMatch(/zi libera/);
   });
 });

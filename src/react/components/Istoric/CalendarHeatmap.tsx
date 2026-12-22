@@ -243,8 +243,10 @@ export function CalendarHeatmap(): JSX.Element {
               : '';
           // Aerobic-class info appended to the gym aria-label (additive — the
           // gym rating word stays first so screen readers read both layers).
-          const aerobicWord = hasAerobic ? `, ${t('calendar.heatmap.cell.aerobic')}` : '';
-          const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${ratingWord(cell.rating, hasSession)}${aerobicWord}${labelSuffix}`;
+          const aerobicWord = t('calendar.heatmap.cell.aerobic');
+          // A day with only a class is not a rest day.
+          const dayWord = !hasAerobic ? ratingWord(cell.rating, hasSession) : hasSession ? `${ratingWord(cell.rating, true)}, ${aerobicWord}` : aerobicWord;
+          const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${dayWord}${labelSuffix}`;
           return (
             <div
               key={`day-${cell.day}`}
