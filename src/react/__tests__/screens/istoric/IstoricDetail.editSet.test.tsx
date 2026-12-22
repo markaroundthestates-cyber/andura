@@ -96,6 +96,17 @@ describe('IstoricDetail — edit a logged set', () => {
     expect(screen.getByTestId('detail-set-msp-0').textContent).toContain('Hard');
   });
 
+  it('400 typed for 40 is asked about once, then saved (audit R5-095)', () => {
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
+    fireEvent.change(screen.getByTestId('detail-set-edit-kg'), { target: { value: '400' } });
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+    expect(screen.getByRole('alert').textContent).toMatch(/400.*Save again/);
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]!.kg).toBe(60);
+    fireEvent.click(screen.getByTestId('detail-set-edit-save'));
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]!.kg).toBe(400);
+  });
+
   it('0 kg on a loaded lift or empty reps: says why, stays open, saves nothing; the next try works', () => {
     renderDetail();
     fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));

@@ -73,6 +73,8 @@ const NON_PLAN_KEYS: ReadonlySet<string> = new Set([
   'andura-engine-signal',
   // The user's machine settings ("scaun 4"), written mid-workout: shown, never planned on.
   'dp-machine-notes',
+  // "Ocupat" pressed in the workout under way: read only when it ends (crowdedStations.js).
+  'dp-busy-pending',
 ]);
 
 // Per-key value hash, reused while the stored string is unchanged.

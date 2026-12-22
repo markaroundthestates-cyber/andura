@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import {
   shouldProbe,
   probeSet,
+  probeFits,
   SIGMA_PROBE_THRESHOLD,
   PROBE_OVERLOAD,
 } from '../dp/activeProbing.js';
@@ -102,6 +103,24 @@ describe('DP.getSmartRecommendation — active-probe consumer', () => {
     // noteKind, NOT a hardcoded RO string (i18n-leak rule).
     expect(r.activeProbe.noteKind).toBe('calibration');
     expect(r.activeProbe.note).toBeUndefined();
+  });
+
+  it('pulldown at 15 kg, next pin 20 (+33%): no calibration set (audit R5-131)', () => {
+    const PULLDOWN = 'Lat Pulldown';
+    DB.set('logs', [2, 5].map((d) => ({ ex: PULLDOWN, w: 10, kg: 10, reps: '12', rpe: RPE.potrivit, ts: now - d * DAY, session: now - d * DAY })));
+    const probe = (capped) => {
+      localStorage.setItem('_devFlags', JSON.stringify({ dp_probe_cap_v1: capped }));
+      const r = DP.getSmartRecommendation(PULLDOWN, 95, null, now);
+      return { kg: r.kg, probe: r.activeProbe?.kg };
+    };
+    expect(probe(false)).toEqual({ kg: 15, probe: 20 });
+    expect(probe(true)).toEqual({ kg: 15, probe: undefined });
+  });
+
+  it('10 → 12.5 is exactly the cap and stays', () => {
+    expect(probeFits(12.5, 10)).toBe(true);
+    expect(probeFits(14, 10)).toBe(false);
+    expect(probeFits(10, 10)).toBe(false);
   });
 
   it('FLAG ON but FATIGUED (low readiness) — no probe', () => {

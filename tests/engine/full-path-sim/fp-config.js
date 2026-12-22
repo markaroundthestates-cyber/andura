@@ -150,6 +150,11 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_shoulder_safe_v1',
   // Founder 2026-12-22 — the same shoulder report also drops the incline presses.
   'dp_shoulder_incline_v1',
+  // Audit R5 2026-12-22 — what is learned from skips, ratings, probes and refused rungs.
+  'dp_skip_decay_v1',
+  'dp_refused_same_visit_v1',
+  'dp_rating_evidence_v1',
+  'dp_probe_cap_v1',
   // Founder 2026-12-22 — lat isolation before the curls (order only).
   'dp_lat_iso_before_curls_v1',
   'dp_chest_iso_before_triceps_v1',
@@ -157,7 +162,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_rear_delt_before_curls_v1',
   'dp_calves_close_legs_v1',
   'dp_no_limit_full_session_v1',
-  'dp_pr_day_normal_sets_v1', 'dp_lift_scores_v1', 'dp_known_lifts_v1', 'dp_return_sets_v1', 'dp_lift_proposal_v1', 'dp_crowded_station_v1', 'dp_rep_progress_v1', 'dp_plateau_step_done_v1', 'dp_time_left_v1', 'dp_exclusion_firm_v1', 'dp_assisted_lifts_v1', 'dp_bodyweight_reps_progress_v1', 'dp_transition_sessions_v1', 'dp_rungs_quarter_kg_v1', 'dp_crowded_first_gym_v1', 'dp_return_sets_order_v1', 'dp_second_session_rest_v1', 'dp_learned_volume_steady_v1', 'dp_proposal_back_days_v1', 'dp_recovery_extra_work_v1',
+  'dp_pr_day_normal_sets_v1', 'dp_lift_scores_v1', 'dp_known_lifts_v1', 'dp_return_sets_v1', 'dp_lift_proposal_v1', 'dp_crowded_station_v1', 'dp_rep_progress_v1', 'dp_plateau_step_done_v1', 'dp_time_left_v1', 'dp_exclusion_firm_v1', 'dp_assisted_lifts_v1', 'dp_bodyweight_reps_progress_v1', 'dp_transition_sessions_v1', 'dp_rungs_quarter_kg_v1', 'dp_crowded_first_gym_v1', 'dp_busy_undo_v1', 'dp_return_sets_order_v1', 'dp_second_session_rest_v1', 'dp_learned_volume_steady_v1', 'dp_proposal_back_days_v1', 'dp_recovery_extra_work_v1', 'dp_hard_no_raise_v1',
   'dp_deload_no_chain_v1',
   'dp_bottom_rung_swap_v1',
   'dp_glute_squat_credit_v1',
@@ -586,6 +591,13 @@ export const FLIPPED_FLAGS = Object.freeze([
   // week-1 users no longer pinned to 4.0, steady 2-3wk users no false spike) is proven
   // on the acwrReadiness cluster-9 regression suite, NOT in this determinism stream.
   'dp_acwr_uncoupled_v1',
+  'dp_usual_food_recent_v1',
+  'dp_override_bottom_rung_v1',
+  'dp_override_up_reps_v1',
+  'dp_shape_reps_at_load_v1',
+  'dp_shape_keeps_top_v1',
+  'dp_scale_week_pairs_v1',
+  'dp_acwr_real_span_v1',
   // THE FLIP 2026-06-16 (learned-volume inversion fix) — dp_learned_volume_fix_v1
   // defaults ON. It corrects three coupled defects INSIDE the dp_learned_volume_v1
   // response curve (LV-3 deload exclusion, LV-1 low-dose-only MEV, LV-2 true-plateau

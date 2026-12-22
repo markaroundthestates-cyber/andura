@@ -18,6 +18,10 @@ describe('bodyweightNextSet', () => {
     expect(after(8, 8, HARD)).toMatchObject({ dir: 'down', newReps: 7 });
   });
 
+  it('12 of 8, hard: 11 next is announced as a climb, not a drop (audit R5-081)', () => {
+    expect(after(12, 8, HARD)).toMatchObject({ dir: 'up', newReps: 11, msg: 'workout.adjust.overPerformReps' });
+  });
+
   it('goes up with him: easy adds a rep, more than asked becomes the target', () => {
     expect(after(8, 8, EASY)).toMatchObject({ dir: 'up', newReps: 9 });
     expect(after(10, 8, FINE)).toMatchObject({ dir: 'up', newReps: 10 });

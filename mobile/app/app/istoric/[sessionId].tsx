@@ -122,7 +122,7 @@ export default function IstoricDetail() {
     const ex = session?.exercises?.find((e) => e.exerciseId === editing.exerciseId);
     const logged = ex?.sets[editing.setIdx];
     if (!ex || !logged) return;
-    const edit = readSetEdit(editKg, editReps, { exercise: ex.engineName ?? ex.exerciseName, loggedKg: logged.kg });
+    const edit = readSetEdit(editKg, editReps, { exercise: ex.engineName ?? ex.exerciseName, loggedKg: logged.kg, loggedReps: logged.reps }, editError);
     if (edit.error !== undefined) {
       setEditError(edit.error);
       return;

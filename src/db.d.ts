@@ -11,8 +11,8 @@ export const DB: {
   getShared?<T = unknown>(key: string): T | null;
   /** localStorage.getItem served from the active read scope, if any. */
   readItem?(key: string): string | null;
-  /** Run SYNCHRONOUS fn with each storage key read once (writes via DB.set refresh it). */
-  readScope?<T>(fn: () => T): T;
+  /** Run SYNCHRONOUS fn with each storage key read once (writes via DB.set refresh it); `seed` = values read instead of storage. */
+  readScope?<T>(fn: () => T, seed?: ReadonlyArray<readonly [string, string | null]>): T;
   /** 0 outside a read scope; else changes when a scope opens and on every DB.set inside it. */
   scopeGen?(): number;
   set<T = unknown>(key: string, value: T): void;

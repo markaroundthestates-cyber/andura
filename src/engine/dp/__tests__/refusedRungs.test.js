@@ -2,7 +2,7 @@
 // cat recomanda andura"). Real case from his account: Reverse Pec Deck reads on the Matrix
 // stack he measured in Sala mea, after a hard 50 the ease offered 45 and he set 41.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { refusedRungsFromRows, withoutRefused } from '../loggedRungs.js';
+import { refusedRungs, refusedRungsFromRows, withoutRefused } from '../loggedRungs.js';
 import { getPrevWeightGym, getNextWeightGym, roundToEquipmentWeight } from '../../../config/weights.js';
 
 const DAY = 86_400_000;
@@ -26,9 +26,23 @@ describe('refusedRungsFromRows — a rung he stepped past is not on his machine'
     expect(refusedRungsFromRows([...history(6), ...today], RPD, easeOnMatrix)).toEqual([45]);
   });
 
-  it('the stored rec (rk) is the offer: set 1 rec 45 after last time 50, he set 41 → 45 refused', () => {
-    const rows = [...history(3), { ex: RPD, w: 41, reps: '10', rpe: 7.5, rk: 45, session: T0, ts: T0 + 60_000 }];
+  it('the stored rec (rk) is the offer: set 2 rec 45 after 50, he set 41 → 45 refused', () => {
+    const rows = [...history(3), today[0], { ...today[1], rk: 45 }];
     expect(refusedRungsFromRows(rows, RPD)).toEqual([45]);
+  });
+
+  it('the first set of a new visit under the rec refuses nothing (audit R5-123)', () => {
+    localStorage.clear();
+    const rows = [...history(3), { ex: RPD, w: 41, reps: '10', rpe: 7.5, rk: 45, session: T0, ts: T0 + 60_000 }];
+    expect(refusedRungsFromRows(rows, RPD)).toEqual([]);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_refused_same_visit_v1: false }));
+    expect(refusedRungsFromRows(rows, RPD)).toEqual([45]);
+    localStorage.clear();
+  });
+
+  it('a light week steps past 45 on purpose (audit R5-124)', () => {
+    const rows = [...history(3), { ...today[0], dl: true }, { ...today[1], rk: 45, dl: true }];
+    expect(refusedRungsFromRows(rows, RPD, easeOnMatrix)).toEqual([]);
   });
 
   it('a climb he declined is not a missing rung (rec 54, he stayed at 50)', () => {
@@ -55,6 +69,41 @@ describe('refusedRungsFromRows — a rung he stepped past is not on his machine'
   it('withoutRefused keeps the ladder when fewer than two rungs would remain', () => {
     expect(withoutRefused([41, 45, 50], [45])).toEqual([41, 50]);
     expect(withoutRefused([41, 45], [41, 45])).toEqual([41, 45]);
+  });
+});
+
+describe('two gyms (audit R5-121, R5-122)', () => {
+  const at = (gym, stacks = {}) => localStorage.setItem('dp-gyms', JSON.stringify({
+    activeId: gym, gyms: { gym_a: { id: 'gym_a', name: 'A', stacks: {} }, gym_b: { id: 'gym_b', name: 'B', stacks } },
+  }));
+  const tagged = (rows, g) => rows.map((r) => ({ ...r, g }));
+  beforeEach(() => localStorage.clear());
+
+  it('stepping past 45 at gym A does not take it off the machine at gym B', () => {
+    // At gym B he pulls 54 and 59 on the Matrix stack: that is his station there.
+    const atB = [54, 54, 59, 59].map((w, i) => ({ ex: RPD, w, reps: '9', rpe: 7.5, session: T0 - 20 * DAY, ts: T0 - 20 * DAY + i * 180_000 }));
+    localStorage.setItem('logs', JSON.stringify([...tagged(atB, 'gym_b'), ...tagged([...history(6), ...today], 'gym_a')]));
+    at('gym_b', { matrix_cable: MATRIX });
+    expect(getPrevWeightGym(50, RPD)).toBe(45);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_refused_same_visit_v1: false }));
+    expect(getPrevWeightGym(50, RPD)).toBe(41);
+  });
+
+  it('one set of 45 at gym B does not put it back at gym A', () => {
+    const atB = { ex: RPD, w: 45, reps: '10', rpe: 7.5, session: T0 + 3 * DAY, ts: T0 + 3 * DAY, g: 'gym_b' };
+    localStorage.setItem('logs', JSON.stringify([...tagged([...history(6), ...today], 'gym_a'), atB]));
+    at('gym_a');
+    expect(refusedRungs(RPD, easeOnMatrix, 'gym_a')).toEqual([45]);
+    expect(refusedRungs(RPD, easeOnMatrix, 'gym_b')).toEqual([]);
+  });
+
+  it('a pin of the stack he entered for that station stays, even stepped past in one visit', () => {
+    const FACE = 'Face Pulls'; // its station IS the Matrix cable
+    localStorage.setItem('logs', JSON.stringify(tagged([...history(6), ...today].map((r) => ({ ...r, ex: FACE })), 'gym_b')));
+    at('gym_b', { matrix_cable: MATRIX });
+    expect(getPrevWeightGym(50, FACE)).toBe(45);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_refused_same_visit_v1: false }));
+    expect(getPrevWeightGym(50, FACE)).toBe(41);
   });
 });
 

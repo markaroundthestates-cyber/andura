@@ -38,6 +38,7 @@
 // persisted `dp-behavior-tuning` copy is a continuity optimization (synced per-UID).
 
 import { DB } from '../../db.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 export const BEHAVIOR_TUNING_KEY = 'dp-behavior-tuning';
 
@@ -64,6 +65,43 @@ export const MIN_PAIRS = 6;
 const ASSUMED_RIR = { usor: 3, potrivit: 1, greu: 0 };
 
 const clampOffset = (o) => Math.max(-OFFSET_CLAMP, Math.min(OFFSET_CLAMP, o));
+
+// ── dp_rating_evidence_v1 (audit R5-141..150), shared with dp/temperament.js ──
+/** Mark of what was learned under these rules; a stored value without it is not read. */
+export const EVIDENCE_V = 2;
+/** Two loads this close (kg) are the same pin. */
+const SAME_KG = 0.25;
+
+/** Did he load more (1), less (-1) or what was shown (0; also when unknown)? @param {unknown} entered @param {unknown} shown */
+export function loadSide(entered, shown) {
+  const d = Number(entered) - Number(shown);
+  return Number(shown) > 0 && Math.abs(d) > SAME_KG ? Math.sign(d) : 0;
+}
+
+/**
+ * Which way a set departs from what was asked: 1 = more, -1 = fewer reps, 0 = nothing to learn
+ * about his rating (exactly as asked, a lighter load, or more kg traded for fewer reps).
+ * @param {number} kgSide loadSide @param {number} repSide sign of reps minus the reps asked
+ */
+export function evidenceSide(kgSide, repSide) {
+  if (repSide < 0) return kgSide > 0 ? 0 : -1;
+  return kgSide < 0 ? 0 : Math.max(kgSide, repSide);
+}
+
+/**
+ * Doing more than asked proves AT LEAST the reserve it shows, so it can only say the rating
+ * hides reserve; missing reps can only say it promised too much.
+ * @param {number} trueRir @param {number} assumed @param {number} side evidenceSide
+ */
+export function ratingResidual(trueRir, assumed, side) {
+  return side > 0 ? Math.max(0, trueRir - assumed) : Math.min(0, trueRir - assumed);
+}
+
+/** The two learners read the same sets: the stronger correction applies, never their sum. @param {number} a @param {number} b */
+export function oneCorrection(a, b) {
+  if (!a || !b || !isEnabled('dp_rating_evidence_v1')) return a + b;
+  return Math.abs(b) > Math.abs(a) ? b : a;
+}
 
 /**
  * Behavioral estimate of the TRUE reps-in-reserve a (rec→log) pair revealed,
@@ -118,13 +156,19 @@ export function behavioralRir({ prescribedKg, enteredKg, reps, repTarget }) {
 export function distillRatingOffset(pairs, prior = null) {
   let offset = prior && Number.isFinite(prior.offset) ? prior.offset : 0;
   let n = prior && Number.isFinite(prior.n) ? Number(prior.n) : 0;
+  const careful = isEnabled('dp_rating_evidence_v1');
   if (Array.isArray(pairs)) {
     for (const p of pairs) {
       const assumed = ASSUMED_RIR[p && p.rating];
       if (!Number.isFinite(assumed)) continue; // not a 3-bucket rating → skip
       const trueRir = behavioralRir(p);
       if (trueRir == null) continue;
-      const residual = trueRir - assumed; // + = under-reported, - = over-reported
+      let residual = trueRir - assumed; // + = under-reported, - = over-reported
+      if (careful) {
+        const side = evidenceSide(loadSide(p.enteredKg, p.prescribedKg), p.repTarget ? Math.sign(parseInt(String(p.reps), 10) - p.repTarget) : 0);
+        if (side === 0) continue;
+        residual = ratingResidual(trueRir, assumed, side);
+      }
       offset = clampOffset(offset * (1 - OFFSET_ALPHA) + residual * OFFSET_ALPHA);
       n += 1;
     }
@@ -237,7 +281,7 @@ export function saveBehaviorTuning(tuning) {
   if (!tuning || typeof tuning !== 'object' || Array.isArray(tuning)) {
     return { ok: false, error: 'invalid_tuning' };
   }
-  const res = DB.set(BEHAVIOR_TUNING_KEY, tuning);
+  const res = DB.set(BEHAVIOR_TUNING_KEY, isEnabled('dp_rating_evidence_v1') ? { ...tuning, v: EVIDENCE_V } : tuning);
   return res && res.ok === false ? res : { ok: true };
 }
 
@@ -253,7 +297,8 @@ export function behaviorRirOffset() {
   const raw = /** @type {any} */ (DB.getShared ? DB.getShared(BEHAVIOR_TUNING_KEY) : DB.get(BEHAVIOR_TUNING_KEY));
   const t = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : null;
   const r = t && t.ratingRirOffset;
-  if (r && Number.isFinite(r.offset) && Number(r.n) >= MIN_PAIRS) {
+  if (r && Number.isFinite(r.offset) && Number(r.n) >= MIN_PAIRS
+    && (t.v === EVIDENCE_V || !isEnabled('dp_rating_evidence_v1'))) {
     return clampOffset(r.offset);
   }
   return 0;
@@ -262,8 +307,9 @@ export function behaviorRirOffset() {
 /**
  * Async session-end hook: read the durable behavior log, distill, persist. Best-
  * effort + fail-silent (never throws, never blocks render — fired-and-forgotten from
- * persistSessionLogs behind the flag). EMA-continued from the persisted tuning so the
- * offset never saw-tooths. Returns the saved tuning (or null) for test determinism.
+ * persistSessionLogs behind the flag). Learned from the whole log each time: the log keeps
+ * its rows, so continuing from the stored offset counted every old set again after every
+ * session (R5-141). Returns the saved tuning (or null) for test determinism.
  *
  * @param {() => Promise<ReadonlyArray<import('../../react/lib/debugLog').BehaviorEvent>>} readLog
  *   injected log reader (debugLog.snapshot) — keeps this module pure of the IDB import.
@@ -272,7 +318,7 @@ export function behaviorRirOffset() {
 export async function distillAndPersistBehaviorTuning(readLog) {
   try {
     const events = await readLog();
-    const prior = _getTuning();
+    const prior = isEnabled('dp_rating_evidence_v1') ? null : _getTuning();
     const tuning = distillBehavior(events, prior);
     if (tuning) saveBehaviorTuning(tuning);
     return tuning;

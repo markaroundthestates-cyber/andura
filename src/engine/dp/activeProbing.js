@@ -21,6 +21,7 @@
 
 import { READINESS_HIGH } from '../readiness.js';
 import { EGO_JUMP_RATIO } from './egoCap.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 // Daniel knob: the posterior sigma above which the engine is "uncertain enough" to
 // spend a probe set. Tuned to the strengthKalman SIGMA_PRIOR (8): a fresh / long-
@@ -50,6 +51,15 @@ export function shouldProbe({ sigma, readinessScore, lastRpe }) {
   const rpe = Number(lastRpe);
   if (Number.isFinite(rpe) && rpe >= 8.5) return false; // last set was hard → no probe
   return true;
+}
+
+/**
+ * Is the ROUNDED probe a real step above the working load and still under the ego cap?
+ * probeSet caps the raw load; the rung it lands on can be past the cap (dp_probe_cap_v1).
+ * @param {number} probeKg @param {number} workingKg @returns {boolean}
+ */
+export function probeFits(probeKg, workingKg) {
+  return probeKg > workingKg && (probeKg <= workingKg * EGO_JUMP_RATIO + 1e-9 || !isEnabled('dp_probe_cap_v1'));
 }
 
 /**

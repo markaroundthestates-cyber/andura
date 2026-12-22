@@ -28,6 +28,7 @@
 
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { EVIDENCE_V, evidenceSide, loadSide, ratingResidual } from './behaviorDistill.js';
 
 export const TEMPERAMENT_KEY = 'dp-temperament';
 
@@ -65,8 +66,17 @@ function _ratingFromRpe(rpe) {
 /** @returns {Record<string, {bias:number, n:number}>} */
 function _getAll() {
   const raw = /** @type {any} */ (DB.get(TEMPERAMENT_KEY));
-  return (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const all = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  if (!isEnabled('dp_rating_evidence_v1')) return all;
+  // Learned the old way (no version mark), here or on another device: not read, not kept.
+  // '_schemaVersion' is the id migration's stamp.
+  return Object.fromEntries(Object.entries(all).filter(([k, e]) => k === '_schemaVersion' || /** @type {any} */ (e)?.v === EVIDENCE_V));
 }
+
+/** @param {{bias:number, n:number}} state */
+const _entry = (state) => ({
+  bias: clampBias(state.bias), n: Number(state.n) || 0, ...(isEnabled('dp_rating_evidence_v1') ? { v: EVIDENCE_V } : {}),
+});
 
 // dp_read_memo_v1 — the bias lookup ran ~2300 times per plan, each re-parsing the
 // stored map: a read-only view parsed once per stored value (writers keep _getAll).
@@ -115,6 +125,19 @@ export function structuralRir({ w, reps, repTarget, demoKg }) {
 }
 
 /**
+ * dp_rating_evidence_v1 — evidenceSide of a log row. The row does not hold the reps asked, only
+ * that they were inside the lift's range: reps within it are the ones asked. Fewer reps with
+ * more than his working load are what a heavy set looks like, not a missed one.
+ * @param {{w:number, reps:number|string, repTarget:number, demoKg:number, repMax?:number, rk?:number}} o
+ */
+function _side(o) {
+  const R = parseInt(String(o.reps), 10);
+  const short = R < o.repTarget;
+  if (short && Number(o.demoKg) > 0 && Number(o.w) > Number(o.demoKg)) return 0;
+  return evidenceSide(loadSide(o.w, o.rk), short ? -1 : R > (o.repMax ?? o.repTarget) ? 1 : 0);
+}
+
+/**
  * Fold a chronological list of per-set observations into a temperament RIR bias.
  * PURE — no DB. For each set, compares the structural true-RIR estimate to the RIR
  * the user's RATING assumed; the signed residual (structural − assumed) is the
@@ -124,21 +147,25 @@ export function structuralRir({ w, reps, repTarget, demoKg }) {
  * The residuals are EMA-folded into a single bias, clamped to ±BIAS_CLAMP. Returns
  * null (neutral) until MIN_SETS qualifying observations exist.
  *
- * @param {ReadonlyArray<{w:number, reps:number, rpe:number, repTarget:number, demoKg:number}>} obs
- *   chronological (oldest-first) per-set observations
+ * @param {ReadonlyArray<{w:number, reps:number, rpe:number, repTarget:number, demoKg:number, repMax?:number, rk?:number}>} obs
+ *   chronological (oldest-first) per-set observations; `rk` = the load shown for the set
  * @param {{bias:number, n:number}|null} [prior] continue an existing posterior
  * @returns {{bias:number, n:number}|null}
  */
 export function temperamentBiasFromLogs(obs, prior = null) {
   let bias = prior && Number.isFinite(prior.bias) ? prior.bias : 0;
   let n = prior && Number.isFinite(prior.n) ? Number(prior.n) : 0;
+  const careful = isEnabled('dp_rating_evidence_v1');
   if (Array.isArray(obs)) {
     for (const o of obs) {
-      const trueRir = structuralRir(o);
+      const side = careful ? _side(o) : 0;
+      if (careful && side === 0) continue;
+      const trueRir = structuralRir(side > 0 ? { ...o, repTarget: o.repMax ?? o.repTarget } : o);
       if (trueRir == null) continue;
       const rating = _ratingFromRpe(o.rpe);
       const assumed = ASSUMED_RIR[rating];
-      const residual = trueRir - assumed; // + = reserve under-reported, - = over-reported
+      const residual = careful ? ratingResidual(trueRir, assumed, side)
+        : trueRir - assumed; // + = reserve under-reported, - = over-reported
       bias = clampBias(bias * (1 - BIAS_ALPHA) + residual * BIAS_ALPHA);
       n += 1;
     }
@@ -159,7 +186,7 @@ export function saveTemperament(key, state) {
   if (typeof key !== 'string' || !key) return { ok: false, error: 'bad_key' };
   if (!state || !Number.isFinite(state.bias)) return { ok: false, error: 'invalid_state' };
   const all = _getAll();
-  all[key] = { bias: clampBias(state.bias), n: Number(state.n) || 0 };
+  all[key] = _entry(state);
   const res = DB.set(TEMPERAMENT_KEY, all);
   return res && res.ok === false ? res : { ok: true };
 }
@@ -180,7 +207,7 @@ export function saveTemperaments(entries) {
   for (const [key, state] of entries) {
     if (typeof key !== 'string' || !key) continue;
     if (!state || !Number.isFinite(state.bias)) continue;
-    all[key] = { bias: clampBias(state.bias), n: Number(state.n) || 0 };
+    all[key] = _entry(state);
     changed = true;
   }
   if (!changed) return { ok: true };

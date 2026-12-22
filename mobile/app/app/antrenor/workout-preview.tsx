@@ -34,6 +34,7 @@ import { useGym } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
+import { WhatChanged } from '../../../components/Antrenor/WhatChanged';
 import { DisplayTitle, SignatureButton } from '../../../components/signature';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme, themeInk } from '../../../lib/theme';
@@ -248,11 +249,14 @@ export default function WorkoutPreview(): React.JSX.Element {
   }
 
   const hasNoPlan = !loading && (!displayExercises || displayExercises.length === 0);
+  const byExclusions = hasNoPlan && workout?.emptiedByExclusions === true;
   const exerciseCount = workout?.exerciseCount ?? displayExercises?.length ?? 5;
   // "Try X instead of Y?" — not in a session shared with friends or adjusted for pain.
   const sharedToday = useWorkoutStore((s) => s.sessionTrainWith.length > 0);
   const [answered, setAnswered] = useState<boolean>(false);
-  const proposal = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  const asked = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  // Only with that lift in the list below (a missing machine may have replaced it): else it waits.
+  const proposal = displayExercises?.some((ex) => (ex.engineName ?? ex.name) === asked?.from) ? asked : undefined;
   function handleProposal(answer: 'yes' | 'no'): void {
     if (!proposal) return;
     answerProposal(proposal, answer);
@@ -462,14 +466,22 @@ export default function WorkoutPreview(): React.JSX.Element {
         ) : hasNoPlan ? (
           <CoachSurface testID="preview-empty-plan" style={{ marginBottom: 16 }} inner={{ padding: 20 }}>
             <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: colors.ink }}>
-              {t('workout.preview.emptyPlan.heading')}
+              {t(byExclusions ? 'workout.preview.emptyPlan.excludedHeading' : 'workout.preview.emptyPlan.heading')}
             </Text>
             <Text style={{ fontSize: 14, color: colors.ink2, lineHeight: 20, marginTop: 8, marginBottom: 16 }}>
-              {t('workout.preview.emptyPlan.body')}
+              {t(byExclusions ? 'workout.preview.emptyPlan.excludedBody' : 'workout.preview.emptyPlan.body')}
             </Text>
             <View style={{ gap: 10 }}>
+              {byExclusions && (
+                <SignatureButton
+                  testID="preview-empty-exclusions"
+                  label={t('workout.preview.emptyPlan.excludedCta')}
+                  onPress={() => router.push(gotoPath('aparate-lipsa') as never)}
+                />
+              )}
               <SignatureButton
                 testID="preview-empty-retry"
+                variant={byExclusions ? 'secondary' : 'primary'}
                 label={t('workout.preview.emptyPlan.retry')}
                 onPress={() => setReloadKey((k) => k + 1)}
               />
@@ -493,6 +505,9 @@ export default function WorkoutPreview(): React.JSX.Element {
           </CoachSurface>
         ) : (
           <>
+            {workout && displayExercises && !livePlan && (
+              <WhatChanged workout={workout} exercises={displayExercises} pain={!!painContext} userIntensity={userIntensity} />
+            )}
             <View style={{ marginBottom: 10 }}>
               <CoachKicker>{t('workout.preview.exercisesHeading')}</CoachKicker>
             </View>

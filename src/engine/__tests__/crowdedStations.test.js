@@ -1,9 +1,9 @@
 // dp_crowded_station_v1 — "Ocupat" pressed again and again at one station (founder 2026-12-22:
 // the pulley always has a queue) turns equal choices toward lifts that do not need it.
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DB } from '../../db.js';
-import { BUSY_STATIONS_KEY, crowdedLifts, noteBusy, saveBusy, stationOf } from '../crowdedStations.js';
+import { BUSY_STATIONS_KEY, crowdedLifts, noteBusy, saveBusy, stationOf, withdrawBusy } from '../crowdedStations.js';
 import { orderLifts } from '../liftOrder.js';
 import { poolForGroup } from '../sessionBuilder.js';
 
@@ -55,6 +55,62 @@ describe('when a station is crowded', () => {
     expect(DB.get(BUSY_STATIONS_KEY)).toBeNull();
     saveBusy();
     expect(DB.get(BUSY_STATIONS_KEY)['-'][stationOf('Bayesian Curl')]).toEqual([NOW]);
+  });
+});
+
+describe('"Ocupat" pressed by mistake', () => {
+  const MIN = 60000;
+
+  it('taken back: only the last mark on that station, and never one already counted', () => {
+    press('Bayesian Curl', 7);
+    noteBusy('Leg Press', NOW - 30 * MIN);
+    noteBusy('Cable Curl', NOW);
+    withdrawBusy('Cable Curl');
+    withdrawBusy('Cable Curl');
+    saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)).toEqual({ '-': { pulley: [NOW - 7 * DAY], 'Leg Press': [NOW - 30 * MIN] } });
+  });
+
+  it('back on the lift after two minutes takes it back, after ten the machine really was busy', () => {
+    noteBusy('Leg Press', NOW - 10 * MIN);
+    withdrawBusy('Leg Press', { soon: true, now: NOW });
+    noteBusy('Calf Raises', NOW - 2 * MIN);
+    withdrawBusy('Calf Raises', { soon: true, now: NOW });
+    saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)).toEqual({ '-': { 'Leg Press': [NOW - 10 * MIN] } });
+  });
+
+  it('flag off: every press counts', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_busy_undo_v1: false }));
+    noteBusy('Leg Press', NOW);
+    withdrawBusy('Leg Press');
+    saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)['-']['Leg Press']).toEqual([NOW]);
+  });
+});
+
+describe('the app dies during the workout', () => {
+  /** The module as it loads after a restart: only what was stored is left. */
+  const restarted = async () => { vi.resetModules(); return import('../crowdedStations.js'); };
+
+  it('a machine marked before that still counts when the session ends, once', async () => {
+    noteBusy('Bayesian Curl', NOW);
+    const app = await restarted();
+    app.saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)).toEqual({ '-': { pulley: [NOW] } });
+    app.saveBusy();
+    saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)).toEqual({ '-': { pulley: [NOW] } });
+  });
+
+  it('dying between the two writes at the end does not count it twice', async () => {
+    noteBusy('Bayesian Curl', NOW);
+    const waiting = localStorage.getItem('dp-busy-pending');
+    expect(waiting).not.toBeNull();
+    saveBusy();
+    localStorage.setItem('dp-busy-pending', waiting);
+    (await restarted()).saveBusy();
+    expect(DB.get(BUSY_STATIONS_KEY)).toEqual({ '-': { pulley: [NOW] } });
   });
 });
 

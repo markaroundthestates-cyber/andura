@@ -83,6 +83,24 @@ describe('the next session', () => {
   });
 });
 
+describe('after a deload week', () => {
+  const deload = (kg, sets) => day(3, sets.map(([reps, rpe, sr]) => [kg, reps, rpe, sr])).map((l) => ({ ...l, dl: true }));
+  it('60 kg, then a deload at 52 with two rushed sets: 60 again, not the deload load', () => {
+    const { off, on } = both([...deload(52, [[10, 6.5], [7, 8.5, true], [6, 8.5, true]]), ...steady]);
+    expect(off.kg).toBe(52);
+    expect(on).toMatchObject({ kg: 60, reps: 8, status: 'CONSOLIDATE' });
+    expect(rec([...deload(50, [[10, 6.5], [7, 8.5, true], [6, 8.5, true]]), ...steady], LIFT).kg).toBe(60);
+  });
+  it('one rushed set: also 60', () => {
+    expect(rec([...deload(52, [[10, 6.5], [8, 8.5, true], [10, 6.5]]), ...steady], LIFT).kg).toBe(60);
+  });
+  it('a deload set that was hard after a full rest still counts', () => {
+    const { off, on } = both([...deload(52, [[10, 6.5], [7, 8.5], [6, 8.5, true]]), ...steady]);
+    expect(on.kg).toBe(52);
+    expect(on.kg).toBeGreaterThanOrEqual(off.kg);
+  });
+});
+
 it('two rushed weeks do not make a plateau, nor a lift he tires on early', () => {
   const rows = [
     ...day(2, [[62.5, 10, 7.5], [62.5, 4, 8.5, true], [62.5, 4, 8.5, true]]),

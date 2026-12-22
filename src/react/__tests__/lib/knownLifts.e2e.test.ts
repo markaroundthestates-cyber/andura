@@ -5,7 +5,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
-import { answerProposal } from '../../../engine/liftProposalStorage.js';
+import { answerProposal, readProposals } from '../../../engine/liftProposalStorage.js';
+import { crowdedLifts, noteBusy, saveBusy } from '../../../engine/crowdedStations.js';
 import type { LastSessionSummary } from '../../stores/workoutStore';
 
 const MONDAY = new Date('2026-11-02T18:00:00');
@@ -95,6 +96,22 @@ describe('the proposal (dp_lift_proposal_v1)', () => {
     expect(after.exercises.map((e) => e.engineName)).toContain(to);
     expect(after.exercises.map((e) => e.engineName)).not.toContain(from);
     expect(after.liftProposal).toBeUndefined();
+  });
+
+  it('never a machine he marked busy on three days; the question waits', async () => {
+    const got = (await asked(his))!;
+    const { to } = got.w.liftProposal!;
+    const before = readProposals();
+    for (const d of [3, 7, 10]) noteBusy(to, got.at.getTime() - d * 86400000);
+    saveBusy();
+    const crowded = crowdedLifts(got.at.getTime())!;
+    expect(crowded(to)).toBe(true);
+    const offered = (await composePlannedWorkoutToday(got.at))!.liftProposal?.to;
+    expect(offered === undefined || !crowded(offered)).toBe(true);
+    expect(readProposals()).toEqual(before);
+    // Free again: the same question.
+    localStorage.removeItem('dp-busy-stations');
+    expect((await composePlannedWorkoutToday(got.at))!.liftProposal?.to).toBe(to);
   });
 
   it('five weeks of history, or the flag off: nothing', async () => {

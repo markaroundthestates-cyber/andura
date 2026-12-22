@@ -40,3 +40,26 @@ describe('SetLogInput — seconds range alert', () => {
     expect(screen.getByTestId('setlog-seconds-error')).toBeTruthy();
   });
 });
+
+describe('SetLogInput — assisted lifts: the kg is help', () => {
+  const show = (mode: 'tinta' | 'editable' | 'post-log', assisted: boolean) => render(
+    <SetLogInput kg={40} reps={8} onKgChange={noop} onRepsChange={noop} targetKg={40} targetReps={8} mode={mode} onLog={noop} assisted={assisted} />,
+  );
+
+  it('names it on the field, the target and the logged set; other lifts keep "kg"', () => {
+    const help = t('setLog.kgHelp');
+    const { unmount } = show('tinta', true);
+    expect(screen.getByTestId('setlog-tinta-kg-input').props.accessibilityLabel).toBe(help);
+    expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent(`40 ${help}`);
+    unmount();
+    const edit = show('editable', true);
+    expect(screen.getByTestId('kg-input').props.accessibilityLabel).toBe(`${help} *`);
+    edit.unmount();
+    const done = show('post-log', true);
+    expect(screen.getByTestId('setlog-postlog-text')).toHaveTextContent(new RegExp(`40 ${help}`));
+    done.unmount();
+    show('tinta', false);
+    expect(screen.getByTestId('setlog-tinta-kg-input').props.accessibilityLabel).toBe('kg');
+    expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('40 kg');
+  });
+});

@@ -16,6 +16,7 @@
 // over time so a one-week tweak doesn't deprioritize for months.
 
 import { DB } from '../../db.js';
+import { isEnabled } from '../../util/featureFlags.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
 import { openPainEntries, clearedLifts } from '../injuredDayCap.js';
@@ -59,8 +60,11 @@ export function recordExerciseSkip(engineName, nowMs) {
   if (typeof engineName !== 'string' || !engineName) return { ok: false, error: 'bad_key' };
   const all = _getAll();
   const prev = all[engineName];
-  const skips = prev && Number.isFinite(prev.skips) ? prev.skips : 0;
-  all[engineName] = { skips: skips + 1, lastSkipTs: Number(nowMs) || Date.now() };
+  const now = Number(nowMs) || Date.now();
+  // The date moves to today, so the old skips are carried at what is left of them.
+  const skips = isEnabled('dp_skip_decay_v1') ? _decayedSkips(prev, now)
+    : prev && Number.isFinite(prev.skips) ? prev.skips : 0;
+  all[engineName] = { skips: skips + 1, lastSkipTs: now };
   const res = DB.set(EXERCISE_PAIN_KEY, all);
   return res && res.ok === false ? res : { ok: true };
 }

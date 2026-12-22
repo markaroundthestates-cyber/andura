@@ -8,6 +8,7 @@ import { t } from '../../i18n/index.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getPrevWeightGym } from '../../config/weights.js';
 import { DP } from '../../engine/dp.js';
+import { helpAfterZero, isAssisted, zeroAtMostHelp } from '../../engine/dp/assistedLift.js';
 import { dropZeroTries, lighterAfterZero, recordZeroTry, zeroAtLightest, zeroTries } from '../../engine/dp/zeroTry.js';
 
 interface ZeroTryInput {
@@ -38,11 +39,15 @@ export function useZeroTry({ engineKey, weighted, setKey, kg, reps, recKg, recRe
   useEffect(() => setLast(null), [setKey]);
 
   const allowed = weighted && isEnabled('dp_zero_reps_v1');
+  // Assisted: the kg is help, so easier is MORE of it.
+  const assisted = isAssisted(engineKey);
   const prev = (w: number): number => Number(getPrevWeightGym(w, engineKey));
   // Not even the lightest load, now or last time: the same kg alone would read as if nothing happened.
   const stuckKg = useMemo(() => {
     const tries = allowed && (last || firstSet) ? zeroTries(engineKey) : [];
-    return tries.length ? zeroAtLightest(DP.getLogs(engineKey, 60), tries, Date.now(), prev) : 0;
+    if (!tries.length) return 0;
+    const rows = DP.getLogs(engineKey, 60);
+    return assisted ? zeroAtMostHelp(engineKey, rows, Date.now()) : zeroAtLightest(rows, tries, Date.now(), prev);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed, engineKey, setKey, firstSet, last]);
   const undo = last && {
@@ -57,7 +62,7 @@ export function useZeroTry({ engineKey, weighted, setKey, kg, reps, recKg, recRe
   return {
     allowed,
     /** Said under the target while the lift has nothing lighter to offer. */
-    stuckNote: stuckKg > 0 ? t('workout.zeroTry.lightest', { kg: stuckKg }) : null,
+    stuckNote: stuckKg > 0 ? t(assisted ? 'workout.zeroTry.mostHelp' : 'workout.zeroTry.lightest', { kg: stuckKg }) : null,
     actions: [
       ...(stuckKg > 0 ? [{ id: 'easier', label: t('workout.zeroTry.easier'), onPress: openEasier }] : []),
       ...(undo ? [undo] : []),
@@ -68,6 +73,11 @@ export function useZeroTry({ engineKey, weighted, setKey, kg, reps, recKg, recRe
       const ts = Date.now();
       recordZeroTry(engineKey, kg, ts);
       setLast({ ts, kg });
+      if (assisted) {
+        const help = Math.max(helpAfterZero(engineKey, kg, recReps), recKg);
+        show(help, recReps, help > kg ? t('workout.zeroTry.moreHelp', { from: kg, kg: help }) : null);
+        return;
+      }
       const lighter = lighterAfterZero(kg, recReps, prev);
       // A heavier try of his own (or a typo) goes back to the plan at most.
       const next = recKg > 0 && recKg < kg ? Math.min(lighter, recKg) : lighter;

@@ -24,6 +24,9 @@ export const SCALE_MAX_AGE_DAYS = 14;
 export const SCALE_OUTLIER_FRACTION = 0.1;
 export const SCALE_MAX_WEEKLY_FRACTION = 0.015;
 
+/** dp_scale_week_pairs_v1: two weigh-ins closer than this show water, not the trend. */
+export const SCALE_MIN_PAIR_DAYS = 7;
+
 const DAY_MS = 86400000;
 
 function median(xs) {
@@ -34,11 +37,11 @@ function median(xs) {
 
 /**
  * @param {ReadonlyArray<{ date: string, kg: number }>|null|undefined} weightLog
- * @param {{ nowMs: number, phaseChangeDate?: string|null }} opts
+ * @param {{ nowMs: number, phaseChangeDate?: string|null, weekPairs?: boolean }} opts weekPairs = dp_scale_week_pairs_v1
  * @returns {{ kcalPerDay: number, weeks: number, weighIns: number } | null}
  *   kcalPerDay > 0 = deficit, < 0 = surplus; null = the scale cannot be trusted yet.
  */
-export function scaleEnergyBalance(weightLog, { nowMs, phaseChangeDate = null }) {
+export function scaleEnergyBalance(weightLog, { nowMs, phaseChangeDate = null, weekPairs = false }) {
   if (!Array.isArray(weightLog) || !Number.isFinite(nowMs)) return null;
   let start = nowMs - SCALE_WINDOW_DAYS * DAY_MS;
   const change = typeof phaseChangeDate === 'string' ? Date.parse(phaseChangeDate) : NaN;
@@ -63,7 +66,9 @@ export function scaleEnergyBalance(weightLog, { nowMs, phaseChangeDate = null })
   const slopes = [];
   for (let i = 0; i < pts.length; i++) {
     for (let j = i + 1; j < pts.length; j++) {
-      slopes.push((pts[j][1] - pts[i][1]) / ((pts[j][0] - pts[i][0]) / DAY_MS));
+      const days = (pts[j][0] - pts[i][0]) / DAY_MS;
+      if (weekPairs && days < SCALE_MIN_PAIR_DAYS) continue;
+      slopes.push((pts[j][1] - pts[i][1]) / days);
     }
   }
   const kgPerDay = median(slopes);

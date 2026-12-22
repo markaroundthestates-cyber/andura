@@ -46,7 +46,8 @@ describe('dp_pain_clear_full_v1', () => {
   it('its skips stop demoting it; a skip after the clear counts from one', () => {
     for (const d of [8, 5, 2]) recordExerciseSkip(RDL, ago(d));
     pain(RDL, 'lombar', 2);
-    expect(exercisePenaltyMap(later())[RDL]).toBeGreaterThan(0.9);
+    // Each skip fades from its own date (dp_skip_decay_v1): 0.85, over the 0.5 that demotes.
+    expect(exercisePenaltyMap(later())[RDL]).toBeGreaterThan(0.8);
     clearPainPin(RDL);
     expect(exercisePenaltyMap(later())[RDL]).toBeUndefined();
     recordExerciseSkip(RDL, later());

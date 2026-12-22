@@ -60,6 +60,7 @@ import { resetInMemoryStores } from './resetStores';
 import { anonMigrationPending } from '../../storage/anonMigrationGuard.js';
 import { readDeletionMarker } from './accountDeletion';
 import { runIdMigrationOnce } from '../../engine/idMigration.js';
+import { retireNof1 } from '../../engine/dp/nof1.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useWorkoutStore, isLiveSessionStale } from '../stores/workoutStore';
 
@@ -418,6 +419,11 @@ export async function runPostAuthSync(): Promise<void> {
         }
       } catch (err) {
         logger.warn('[IdMigration] apply threw (non-fatal):', err);
+      }
+      try {
+        retireNof1();
+      } catch (err) {
+        logger.warn('[nof1] clearing threw (non-fatal):', err);
       }
       // Desktop feed (opt-in) — launch publish, max once per hour, after the
       // hydrate so the snapshot reads restored data. Lazy so the main chunk

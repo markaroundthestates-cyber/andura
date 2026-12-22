@@ -66,6 +66,7 @@ function renderPreview(
       <Routes>
         <Route path="/app/antrenor/workout-preview" element={<WorkoutPreview />} />
         <Route path="/app/antrenor/workout" element={<LocationProbe />} />
+        <Route path="/app/antrenor/aparate-lipsa" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
   );
@@ -671,6 +672,23 @@ describe('WorkoutPreview — exercise list (T4)', () => {
     });
     expect(screen.getByTestId('preview-empty-retry')).toBeInTheDocument();
     expect(screen.getByTestId('preview-empty-manual')).toBeInTheDocument();
+  });
+
+  it('a day emptied by his own exclusions says so and leads to the list', async () => {
+    mockedGetTodayWorkout.mockResolvedValue({ ...makeWorkout(), exercises: [], exerciseCount: 0, emptiedByExclusions: true });
+    renderPreview();
+    const card = await screen.findByTestId('preview-empty-plan');
+    expect(card.textContent).toContain("You excluded today's exercises");
+    expect(card.textContent).not.toMatch(/Can't build the full plan/);
+    expect(screen.getByTestId('preview-empty-retry')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('preview-empty-exclusions'));
+    expect((await screen.findByTestId('probe')).getAttribute('data-pathname')).toBe('/app/antrenor/aparate-lipsa');
+  });
+
+  it('an empty day with another cause does not blame his exclusions', async () => {
+    renderPreview();
+    await screen.findByTestId('preview-empty-plan');
+    expect(screen.queryByTestId('preview-empty-exclusions')).not.toBeInTheDocument();
   });
 
   it('[Try again] re-runs the pipeline (re-calls getTodayWorkout)', async () => {

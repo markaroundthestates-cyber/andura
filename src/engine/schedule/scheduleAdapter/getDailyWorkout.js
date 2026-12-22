@@ -1916,8 +1916,13 @@ function planFromPipeline(userState, options, results, pre) {
     const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
   })();
-  const session = buildSession(cluster, { ...sessionCtx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
+  const build = (/** @type {any} */ ctx) => buildSession(cluster, { ...ctx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
+  const session = build(sessionCtx);
   const composed = session && Array.isArray(session.exercises) ? session.exercises : [];
+  // An empty day that has lifts again without his exclusions: WorkoutPreview says why.
+  const excluded = composed.length === 0 && isEnabled('dp_equipment_memory_v1') ? new Set(excludedLibraryNames()) : null;
+  const emptiedByExclusions = !!excluded?.size
+    && (build({ ...sessionCtx, equipmentMissingNames: sessionCtx.equipmentMissingNames.filter((n) => !excluded.has(n)) })?.exercises?.length ?? 0) > 0;
   // dp_return_sets_v1 — a heavy lift not done for three weeks comes back with 2-3 sets.
   const built = isEnabled('dp_return_sets_v1')
     ? easeReturns(composed, {
@@ -1934,6 +1939,7 @@ function planFromPipeline(userState, options, results, pre) {
 
   return {
     type: 'training',
+    ...(emptiedByExclusions ? { emptiedByExclusions } : {}),
     sessionType,
     warmup: blueprints.warmup || null,
     exercises: second

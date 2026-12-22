@@ -10,6 +10,8 @@ import { now as clockNow } from '../clock.js';
 import { DB } from '../../db.js';
 import { getNextWeightGym, getPrevWeightGym, roundToEquipmentWeight } from '../../config/weights.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { openZero, zeroTries } from './zeroTry.js';
+import { lastWasRushed } from './shortRest.js';
 
 /** Each lift with the same movement done without help (its logs carry the body weight). */
 const ASSISTED = /** @type {Record<string, string[]>} */ ({
@@ -66,6 +68,44 @@ export function assistedStartKg(dp, ex, { reps, bodyKg, sex, experience }) {
 }
 
 /**
+ * The help to try right after a zero (dp/zeroTry.js): what is left of his body weight at `kg` of
+ * help is over his one-rep best, so enough help for `reps` with two to spare, at least one pin more.
+ * @param {string} ex @param {number} kg @param {number} reps @returns {number} `kg` itself at the most help
+ */
+export function helpAfterZero(ex, kg, reps) {
+  const body = engineBodyweightKg() || DEFAULT_BODY_KG;
+  const need = body - Math.max(0, body - kg) / (1 + (Math.max(1, reps) + RESERVE_REPS) / 30);
+  let to = kg;
+  do {
+    const up = more(to, ex);
+    if (!(up > to)) break;
+    to = up;
+  } while (to < need);
+  return to;
+}
+
+/** The most help there is, when even that gave no rep; 0 otherwise. @param {string} ex @param {ReadonlyArray<any>} rows @param {number} now */
+export function zeroAtMostHelp(ex, rows, now) {
+  const kg = openZero(rows, zeroTries(ex), now, true)?.kg ?? 0;
+  return kg > 0 && !(more(kg, ex) > kg) ? kg : 0;
+}
+
+/**
+ * The help for the next session after a zero he has not answered: `kg` as planned, unless it is
+ * as little help as the one that failed. All his reps at more help earn that pin again.
+ * @param {string} ex @param {number} kg @param {number} reps @param {ReadonlyArray<any>} rows SET rows @param {number} now
+ * @param {number} [hi] top of the rep range
+ */
+export function helpAboveZero(ex, kg, reps, rows, now, hi = Infinity) {
+  const zero = openZero(rows, zeroTries(ex), now, true);
+  if (!zero || kg > zero.kg + 0.25) return kg;
+  const since = rows.filter((l) => Number(l.ts) > zero.ts && Number(l.w) > zero.kg + 0.25 && repsOf(l) > 0);
+  if (!since.length) return Math.max(kg, helpAfterZero(ex, zero.kg, reps));
+  const least = Math.min(...since.map((l) => Number(l.w)));
+  return since.some((l) => Number(l.w) === least && repsOf(l) >= hi) ? kg : least;
+}
+
+/**
  * His sessions on the lift, newest first: the help he ended on, the middle set and how the
  * last one felt. @param {ReadonlyArray<any>} rows newest-first SET rows
  */
@@ -93,19 +133,31 @@ function sessionsOf(rows) {
  */
 export function assistedRec(dp, ex, { nowMs, phase, holdBack, sex }) {
   const today = nowMs ?? clockNow();
+  const plan = assistedPlan(dp, ex, { today, nowMs, phase, holdBack, sex });
+  const [lo, hi] = plan.range;
+  const kg = helpAboveZero(ex, plan.rec.kg, lo, dp.getLogs(ex, 60), today, hi);
+  return kg > plan.rec.kg
+    ? { ...plan.rec, kg, repsTarget: lo, status: 'EASE BACK', statusColor: 'var(--accent)', statusLabel: '🟡 Usuram putin', progressionNote: `A fost greu · mai mult ajutor azi: ${kg} kg.`, progressionStage: 1 }
+    : plan.rec;
+}
+
+/** The step his logged sets ask for. @param {any} dp @param {string} ex @param {any} o @returns {{ rec: any, range: [number, number] }} */
+function assistedPlan(dp, ex, { today, nowMs, phase, holdBack, sex }) {
   const range = dp.getPhaseAwareRepRange(ex, dp._isInCut(DB.get('phase-override') || 'AUTO', nowMs, phase));
   const lo = range[0] ?? 8, hi = range[1] ?? 12;
+  const bounds = /** @type {[number, number]} */ ([lo, hi]);
   const rec = (/** @type {number} */ kg, /** @type {number} */ repsTarget, /** @type {number} */ rir, /** @type {string} */ status,
-    /** @type {string} */ statusLabel, /** @type {string} */ progressionNote, /** @type {number} */ progressionStage) => ({
+    /** @type {string} */ statusLabel, /** @type {string} */ progressionNote, /** @type {number} */ progressionStage) => ({ range: bounds, rec: {
     kg, repsTarget, rir, status, statusLabel, progressionNote, progressionStage,
     statusColor: status === 'INCREASE' || status === 'ON TARGET' ? 'var(--green)' : status === 'INIT' ? 'var(--text2)' : 'var(--accent)',
     intensityLabel: dp.getIntensityLabel(rir), repsRange: `${lo}–${hi}`,
-  });
+  } });
   const [last, before] = sessionsOf(dp.getLogs(ex, 24));
   if (!last) {
     return rec(assistedStartKg(dp, ex, { reps: lo, sex: sex ?? null }), lo, 3, 'INIT', '🟡 Pornim conservator', 'Ajutor de pornire. Il recalibram dupa primul set.', 0);
   }
   const { kg, reps } = last;
+  holdBack = holdBack || lastWasRushed(dp.getLogs(ex, 24, true));
   const easier = more(kg, ex), harder = less(kg, ex);
   if (today - last.ts >= dp.RETURN_GAP_MIN_WEEKS * dp._WEEK_MS) {
     return rec(easier, lo, 3, 'RETURN DELOAD', '🟡 Revenire dupa pauza', `Revenire dupa pauza · ${easier} kg ajutor azi, apoi il scadem treptat.`, 0);

@@ -264,14 +264,14 @@ describe('ScheduleDayPreviewSheet (W3c)', () => {
 
   it('renders nothing when closed', () => {
     render(
-      <ScheduleDayPreviewSheet open={false} dayIdx={null} dayKind="rest" dayLabel="L" onClose={() => {}} />,
+      <ScheduleDayPreviewSheet open={false} dayIdx={null} dayKind="rest" onClose={() => {}} />,
     );
     expect(screen.queryByTestId('schedule-day-preview-sheet')).toBeNull();
   });
 
   it('shows the honest rest copy for a rest day (engine not invoked)', () => {
     render(
-      <ScheduleDayPreviewSheet open dayIdx={2} dayKind="rest" dayLabel="Mie" onClose={() => {}} />,
+      <ScheduleDayPreviewSheet open dayIdx={2} dayKind="rest" onClose={() => {}} />,
     );
     expect(screen.getByTestId('schedule-day-preview-sheet')).toBeTruthy();
     expect(screen.getByTestId('schedule-day-preview-rest')).toBeTruthy();
@@ -281,7 +281,7 @@ describe('ScheduleDayPreviewSheet (W3c)', () => {
   it('reaches an honest state on a training day (loading → empty/list, engine-null safe)', async () => {
     const onClose = jest.fn();
     render(
-      <ScheduleDayPreviewSheet open dayIdx={5} dayKind="training" dayLabel="S" onClose={onClose} />,
+      <ScheduleDayPreviewSheet open dayIdx={5} dayKind="training" onClose={onClose} />,
     );
     expect(screen.getByTestId('schedule-day-preview-sheet')).toBeTruthy();
     // Engine resolves async; under jest with no seeded data it settles to the
@@ -307,7 +307,7 @@ it('a past day with a logged session shows what was done (no engine proposal)', 
         } as never,
       ],
     });
-    render(<ScheduleDayPreviewSheet open dayIdx={0} dayKind="training" dayLabel="L" onClose={() => {}} />);
+    render(<ScheduleDayPreviewSheet open dayIdx={0} dayKind="training" onClose={() => {}} />);
     expect(screen.getByTestId('schedule-day-preview-done-title')).toBeTruthy();
     expect(screen.getByText('Pull')).toBeTruthy();
     expect(screen.getAllByTestId('schedule-day-preview-logged-set')).toHaveLength(2);
@@ -316,7 +316,7 @@ it('a past day with a logged session shows what was done (no engine proposal)', 
   });
 
   it('a past training day without a session is honestly missed', () => {
-    render(<ScheduleDayPreviewSheet open dayIdx={1} dayKind="training" dayLabel="Ma" onClose={() => {}} />);
+    render(<ScheduleDayPreviewSheet open dayIdx={1} dayKind="training" onClose={() => {}} />);
     expect(screen.getByTestId('schedule-day-preview-missed')).toBeTruthy();
     expect(screen.queryByTestId('schedule-day-preview-loading')).toBeNull();
   });

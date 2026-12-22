@@ -2,7 +2,7 @@
 // MemoryRouter jsdom paradigm per D020.
 
 import type { JSX } from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { PostSummary } from '../../../routes/screens/antrenor/PostSummary';
@@ -636,6 +636,15 @@ describe('PostSummary — §F-post-summary-04 Detaliu Marius persona-gated', () 
 describe('PostSummary — n-of-1 winner narration', () => {
   beforeEach(() => {
     seedNormalSession();
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_nof1_v1: true }));
+  });
+  afterEach(() => localStorage.removeItem('_devFlags'));
+
+  it('experiment off (the default, audit R5-151): a leftover winner is not shown', () => {
+    localStorage.removeItem('_devFlags');
+    localStorage.setItem('dp-nof1-narration', JSON.stringify({ exercise: 'Leg Press', arm: 'volume', ts: Date.now() }));
+    renderSummary();
+    expect(screen.queryByTestId('summary-nof1-line')).not.toBeInTheDocument();
   });
 
   it('renders the winner line cand dp-nof1-narration record present (EN default)', () => {
