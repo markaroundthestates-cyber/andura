@@ -19,6 +19,7 @@ import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
 import { useWorkoutStore, getCurrentMode } from '../../../../src/react/stores/workoutStore';
+import { leaveLive } from '../../../../src/react/lib/liveSession';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
@@ -359,7 +360,7 @@ export default function Antrenor(): React.JSX.Element {
       )}
 
       {pausedSnap && (
-        <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={discardSession} />
+        <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={() => { void leaveLive(); discardSession(); }} />
       )}
 
       {showReactivate && lastSession && (

@@ -205,6 +205,20 @@ export async function endLive(live: { host: string; startedAt?: number }, last?:
   }, () => myUid() === uid, END_TRIES);
 }
 
+/** Out of the live session without saving one: a new workout over a paused one, a paused one
+ *  thrown away, sign-out. Waits at most 3 s. `republish` = my own next session is about to
+ *  replace it at the same path, there is nothing to close. */
+export async function leaveLive(republish = false): Promise<void> {
+  const live = useWorkoutStore.getState().liveSession;
+  if (!live) return;
+  useWorkoutStore.getState().setLiveSession(null);
+  if (republish && live.host === myUid()) return;
+  await Promise.race([
+    endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt }),
+    new Promise<void>((resolve) => { setTimeout(resolve, 3000); }),
+  ]);
+}
+
 /**
  * Whose set comes right before mine: the rotation is the host, then the friends in
  * the order they joined. With two people it is simply the other one. Whoever is done, on

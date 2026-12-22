@@ -33,7 +33,7 @@ import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useScheduleStore } from '../../../stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../stores/workoutStore';
-import { holdInvite, markInviteAnswered, startLiveSession } from '../../../lib/liveSession';
+import { holdInvite, leaveLive, markInviteAnswered, startLiveSession } from '../../../lib/liveSession';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { t } from '../../../../i18n/index.js';
 import type { IntensityMod } from './EnergyCheck';
@@ -290,9 +290,14 @@ export function WorkoutPreview(): JSX.Element {
     setSessionPlanOptions(planOptions);
     // Training together: a joined friend's session reports into the host's live
     // session; a host with friends picked for today publishes his.
-    const trainWith = useWorkoutStore.getState().sessionTrainWith;
-    if (livePlan) useWorkoutStore.getState().setLiveSession({ host: livePlan.host, startedAt: livePlan.startedAt });
-    else if (workout && trainWith.length > 0) void startLiveSession(workout, trainWith);
+    // Back here from the workout under way (missing machines): the same session goes on.
+    const { sessionTrainWith: trainWith, sessionStart: running } = useWorkoutStore.getState();
+    if (running === null) {
+      const hosting = !livePlan && workout !== null && trainWith.length > 0;
+      void leaveLive(hosting); // the paused one this Start replaces
+      if (livePlan) useWorkoutStore.getState().setLiveSession({ host: livePlan.host, startedAt: livePlan.startedAt });
+      else if (hosting) void startLiveSession(workout, trainWith);
+    }
     navigate(gotoPath('workout'));
   }
 

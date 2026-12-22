@@ -210,6 +210,9 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   // Start (Codex fix-review 12-16 auth #3). Best effort: no session → a no-op DELETE.
   await rest(`liveSessions/${uid}/members/${friendUid}`, 'DELETE');
   await rest(`liveSessions/${uid}/beats/${friendUid}`, 'DELETE');
+  // And I am out of his, if I am in it now.
+  await rest(`liveSessions/${friendUid}/beats/${uid}`, 'DELETE');
+  if (useWorkoutStore.getState().liveSession?.host === friendUid) useWorkoutStore.getState().setLiveSession(null);
   const r = await rest(`users/${uid}/partners/${friendUid}`, 'DELETE');
   if (r.ok) {
     write(FRIENDS_KEY, cachedFriends().filter((f) => f.uid !== friendUid));

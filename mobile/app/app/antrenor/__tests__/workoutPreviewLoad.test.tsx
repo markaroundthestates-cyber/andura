@@ -1,6 +1,6 @@
 // The native preview lists the kg the native session asks for (src/react/lib/sessionLoad)
 // and the banner says what really happens to today's weights.
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
@@ -13,6 +13,7 @@ jest.mock('expo-router', () => ({
 import WorkoutPreview from '../workout-preview';
 import { t } from '../../../../../src/i18n/index.js';
 import { DB } from '../../../../../src/db.js';
+import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
 
 function plan(extra: Record<string, unknown> = {}): never {
@@ -37,6 +38,19 @@ async function show(params: Record<string, string>, extra?: Record<string, unkno
   await screen.findByText(/45 min/);
   return screen.queryAllByText(/60 kg/).length > 0;
 }
+
+it('Start over a paused workout leaves its live session; back from the running one keeps it', async () => {
+  const live = { host: 'daniel', startedAt: 123 };
+  useWorkoutStore.setState({ liveSession: live, sessionStart: null, sessionTrainWith: [] });
+  await show({});
+  fireEvent.press(screen.getByTestId('preview-start-cta'));
+  expect(useWorkoutStore.getState().liveSession).toBeNull();
+  useWorkoutStore.setState({ liveSession: live, sessionStart: Date.now() });
+  fireEvent.press(screen.getByTestId('preview-start-cta'));
+  expect(useWorkoutStore.getState().liveSession).toEqual(live);
+  useWorkoutStore.setState({ liveSession: null, sessionStart: null });
+  screen.unmount();
+});
 
 it('deload week: lighter kg in the list', async () => {
   expect(await show({}, { intensityMod: 'minus', deloadPctDecrement: 12.5 })).toBe(false);

@@ -28,6 +28,11 @@ jest.mock('../../../../../src/react/lib/storeSync', () => ({
 }));
 jest.mock('../../../../lib/nativePush', () => ({ disableNativePush: jest.fn(async () => {}) }));
 jest.mock('../../../../lib/googleAuth', () => ({ signOutNativeGoogle: jest.fn(async () => {}) }));
+const mockLeaveLive = jest.fn(async () => {});
+jest.mock('../../../../../src/react/lib/liveSession', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/liveSession'),
+  leaveLive: () => mockLeaveLive(),
+}));
 
 import { router } from 'expo-router';
 import LogoutConfirm from '../logout-confirm';
@@ -59,6 +64,15 @@ describe('LogoutConfirm — pending sync is flushed before the wipe', () => {
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
+  });
+
+  it('friends in a live session are told before the sign-out', async () => {
+    let signedInThen = false;
+    mockLeaveLive.mockImplementationOnce(async () => { signedInThen = useAppStore.getState().isAuthenticated; });
+    render(<LogoutConfirm />);
+    await pressAccept();
+    expect(signedInThen).toBe(true);
+    expect(useAppStore.getState().isAuthenticated).toBe(false);
   });
 
   it('flushes the pending pushes, then signs out once the cloud has everything', async () => {

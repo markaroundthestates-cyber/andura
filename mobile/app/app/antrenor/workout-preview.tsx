@@ -28,7 +28,7 @@ import { ExerciseMedia } from '../../../components/ExerciseMedia';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../../src/react/stores/workoutStore';
-import { holdInvite, markInviteAnswered, startLiveSession } from '../../../../src/react/lib/liveSession';
+import { holdInvite, leaveLive, markInviteAnswered, startLiveSession } from '../../../../src/react/lib/liveSession';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
@@ -226,11 +226,16 @@ export default function WorkoutPreview(): React.JSX.Element {
       ...(userIntensity ? { userIntensity } : {}),
     });
     setSessionPlanOptions(planOptions);
-    const trainWith = useWorkoutStore.getState().sessionTrainWith;
-    if (livePlan) {
-      useWorkoutStore.getState().setLiveSession({ host: livePlan.host, startedAt: livePlan.startedAt });
-    } else if (workout && trainWith.length > 0) {
-      void startLiveSession(workout, trainWith);
+    // Back here from the workout under way (missing machines): the same session goes on.
+    const { sessionTrainWith: trainWith, sessionStart: running } = useWorkoutStore.getState();
+    if (running === null) {
+      const hosting = !livePlan && workout !== null && trainWith.length > 0;
+      void leaveLive(hosting); // the paused one this Start replaces
+      if (livePlan) {
+        useWorkoutStore.getState().setLiveSession({ host: livePlan.host, startedAt: livePlan.startedAt });
+      } else if (hosting) {
+        void startLiveSession(workout, trainWith);
+      }
     }
     router.push(gotoPath('workout') as never);
   }

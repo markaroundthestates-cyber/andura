@@ -387,6 +387,30 @@ describe('friends and accounts change mid-session', () => {
     expect(bob.result.current.others).toEqual([]);
     bob.unmount();
   });
+
+  it('a friend who removes the host leaves his live session at once', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await join('bob');
+    await lift('Leg Press', 1);
+    expect(beat('ana', 'bob')).toBeDefined();
+    expect(await partner.removeFriend('ana')).toBe(true);
+    expect(beat('ana', 'bob')).toBeUndefined();
+    expect(useWorkoutStore.getState().liveSession).toBeNull();
+  });
+
+  it('signing out or throwing a paused workout away tells the others', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await join('bob');
+    await lift('Leg Press', 1);
+    await live.leaveLive();
+    expect(beat('ana', 'bob')).toMatchObject({ done: true });
+    expect(useWorkoutStore.getState().liveSession).toBeNull();
+    on('ana');
+    await live.leaveLive();
+    expect(db.get('liveSessions/ana/endedAt')).toEqual(expect.any(Number));
+  });
 });
 
 describe('"Delete now"', () => {});
