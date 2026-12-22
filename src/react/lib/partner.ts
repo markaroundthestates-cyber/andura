@@ -386,6 +386,7 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
   // here (founder 2026-11-08: Dan's 'accept' sat unread on the phone until the PC,
   // which had sent the request, opened the app).
   const inbox = await rest(`partnerInbox/${uid}`);
+  if (myUid() !== uid) return none; // signed out meanwhile: none of this is the next account's
   if (!inbox.ok) return { sessions: [], requests };
   const msgs = Object.entries((inbox.data ?? {}) as Record<string, Record<string, unknown>>)
     .sort(([, a], [, b]) => Number(a.ts) - Number(b.ts));
@@ -441,6 +442,7 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
       const r = await rest(`friendRequests/${emailKey(e)}/${uid}`);
       if (!r.ok || r.data !== null) still.push(e);
     }
+    if (myUid() !== uid) return none;
     write(ASKED_KEY, still);
   }
   await flushOutbox(new Set(friends.map((f) => f.uid)));

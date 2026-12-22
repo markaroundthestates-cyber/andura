@@ -411,6 +411,23 @@ describe('friends and accounts change mid-session', () => {
     await live.leaveLive();
     expect(db.get('liveSessions/ana/endedAt')).toEqual(expect.any(Number));
   });
+
+  it('signed out while the inbox was loading: nothing of the old account lands in the next', async () => {
+    await befriend('ana', 'bob');
+    await partner.sendFriendRequest(EMAIL['cip']!);
+    const real = db.fetch;
+    db.fetch = async (url, init) => {
+      const r = await real(url, init);
+      if (url.includes('friendRequests/cip')) {
+        localStorage.clear();
+        me = 'bob';
+      }
+      return r;
+    };
+    const res = await partner.checkPartnerInbox();
+    expect(res).toEqual({ sessions: [], requests: [] });
+    expect(partner.askedEmails()).toEqual([]);
+  });
 });
 
 describe('"Delete now"', () => {});
