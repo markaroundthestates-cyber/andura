@@ -21,7 +21,7 @@ import { pluralRo } from '../../../src/react/lib/pluralRo';
 import { useCountUp } from '../../lib/useCountUp';
 import { Eyebrow } from './Eyebrow';
 import { Card } from '../cont/fields';
-import { useTheme, type ThemeColors } from '../../lib/theme';
+import { ratingHue, useTheme, type ThemeColors } from '../../lib/theme';
 import { t, getCurrentLocale } from '../../../src/i18n/index.js';
 
 function formatSessionsCount(n: number): string {
@@ -41,9 +41,9 @@ type Counts = { usor: number; potrivit: number; greu: number; unrated: number; t
 
 // Bar color per rating (mirrors the web ratingBgClass tokens).
 function ratingBarColor(rating: SessionRating | null, colors: ThemeColors): string {
-  if (rating === 'usor') return colors.accent.volt;
-  if (rating === 'greu') return colors.accent.ember;
-  if (rating === 'potrivit') return colors.lineStrong;
+  if (rating === 'usor') return ratingHue(colors, 'volt').fill;
+  if (rating === 'greu') return ratingHue(colors, 'ember').fill;
+  if (rating === 'potrivit') return colors.rating?.aqua ?? colors.lineStrong;
   return colors.line; // null → unrated (distinct lighter)
 }
 
@@ -194,7 +194,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.easy')}
             value={counts.usor}
             max={maxCount}
-            color={colors.olive}
+            color={ratingHue(colors, 'volt').ink}
             testId="count-usor"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupEasy', { count: formatSessionsCount(counts.usor) })}
           />
@@ -202,7 +202,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.right')}
             value={counts.potrivit}
             max={maxCount}
-            color={colors.aquaInk}
+            color={ratingHue(colors, 'aqua').ink}
             testId="count-potrivit"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupRight', { count: formatSessionsCount(counts.potrivit) })}
           />
@@ -210,7 +210,7 @@ export function RatingsStrip90Day() {
             label={t('istoric.ratingsStrip.hard')}
             value={counts.greu}
             max={maxCount}
-            color={colors.emberInk}
+            color={ratingHue(colors, 'ember').ink}
             testId="count-greu"
             ariaLabel={t('istoric.ratingsStrip.ariaGroupHard', { count: formatSessionsCount(counts.greu) })}
           />

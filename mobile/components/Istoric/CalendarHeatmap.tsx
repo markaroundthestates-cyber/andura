@@ -30,7 +30,7 @@ import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { Card } from '../cont/fields';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
-import { useTheme, type ThemeColors } from '../../lib/theme';
+import { ratingHue, useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 // Wave E3 i18n parity — month + day labels + cell semantics flow through t().
@@ -69,9 +69,9 @@ function aggregateDayRating(ratings: Array<SessionRating | null>): SessionRating
 
 // Tier → Pulse dot color (volt/aqua/ember). null = zi libera (no mark).
 function tierDotColor(tier: string, colors: ThemeColors): string | null {
-  if (tier === 'l1') return colors.accent.volt;
-  if (tier === 'l2') return colors.accent.aqua;
-  if (tier === 'l3') return colors.accent.ember;
+  if (tier === 'l1') return ratingHue(colors, 'volt').fill;
+  if (tier === 'l2') return ratingHue(colors, 'aqua').fill;
+  if (tier === 'l3') return ratingHue(colors, 'ember').fill;
   return null;
 }
 
@@ -371,9 +371,9 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
           borderTopColor: colors.line,
         }}
       >
-        <LegendItem color={colors.olive} label={t('calendar.heatmap.legend.easy')} />
-        <LegendItem color={colors.aquaInk} label={t('calendar.heatmap.legend.normal')} />
-        <LegendItem color={colors.emberInk} label={t('calendar.heatmap.legend.hard')} />
+        <LegendItem color={ratingHue(colors, 'volt').ink} label={t('calendar.heatmap.legend.easy')} />
+        <LegendItem color={ratingHue(colors, 'aqua').ink} label={t('calendar.heatmap.legend.normal')} />
+        <LegendItem color={ratingHue(colors, 'ember').ink} label={t('calendar.heatmap.legend.hard')} />
         <LegendItem testID="cal-legend-aerobic" color={colors.accent.violet} label={t('calendar.heatmap.legend.aerobic')} round hollow />
         <LegendItem color={colors.paper2} label={t('calendar.heatmap.legend.rest')} borderColor={colors.lineStrong} />
       </View>

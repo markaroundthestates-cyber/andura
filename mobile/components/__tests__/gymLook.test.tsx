@@ -38,6 +38,7 @@ jest.mock('../../lib/skins/packs', () => {
 
 import { kv } from '../../../src/storage/kv';
 import { DEV_FLAGS_KEY, isEnabled } from '../../../src/util/featureFlags.js';
+import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useSettingsStore, type Accent } from '../../../src/react/stores/settingsStore';
 import { t } from '../../../src/i18n/index.js';
 import { contrast, mixHex } from '../../lib/skins/skinColors';
@@ -46,8 +47,12 @@ import { useSkinStore } from '../../lib/skins/skinStore';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { dark, light } from '../../lib/tokens';
 import { SignatureButton, primaryFill } from '../signature/SignatureButton';
+import { SignatureReadinessRing } from '../signature/ReadinessRing';
+import { RatingsStrip90Day } from '../Istoric/RatingsStrip90Day';
+import Istoric from '../../app/app/istoric';
+import LogWeight from '../../app/app/progres/log-weight';
 import { useSignature, type Signature } from '../signature';
-import { GymBackdrop, GymScene } from '../skins/GymScene';
+import { GYM_SCROLL_COVER, GymBackdrop, GymScene, gymScroll } from '../skins/GymScene';
 import { SkinScene } from '../skins/SkinScene';
 import { RestOverlay } from '../Workout/RestOverlay';
 import { PrFlash } from '../Workout/PrFlash';
@@ -248,6 +253,68 @@ it.each(MODES)('a secondary button in %s stands on its own surface, also over th
   render(<SignatureButton variant="secondary" label="Verifica-ti energia azi" testID="sec" onPress={() => {}} />);
   const fill = css(screen.getByTestId('sec').children[0] as never).backgroundColor as string;
   expect(contrast(css(screen.getByText('Verifica-ti energia azi')).color as string, fill)).toBeGreaterThanOrEqual(4.5);
+});
+
+describe.each(MODES)('finishing touches in %s', (theme) => {
+  beforeEach(() => act(() => useSettingsStore.setState({ theme })));
+  const distance = (a: string, b: string): number =>
+    Math.hypot(...[1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+
+  it.each(ACCENTS)('easy, right and hard are three different colours (%s)', (accent) => {
+    act(() => useSettingsStore.setState({ accent }));
+    render(<><Probe /><SetRatingButtons onRate={() => {}} /></>);
+    const [easy, right, hard] = ['usor', 'potrivit', 'greu'].map((r) => css(screen.getByText(t(`setRating.options.${r}`))).color as string) as [string, string, string];
+    for (const [a, b] of [[easy, right], [right, hard], [easy, hard]] as const) expect(distance(a, b)).toBeGreaterThan(75);
+    for (const c of [easy, right, hard]) for (const bg of [seen.colors.paper, seen.colors.surface.base, seen.colors.surface.s2]) expect(contrast(c, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(['primary', 'secondary'] as const)('an inactive %s button still reads', (variant) => {
+    render(<SignatureButton variant={variant} label="Salveaza" testID="off" disabled onPress={() => {}} />);
+    expect(css(screen.getByTestId('off')).opacity).toBe(1);
+    const fill = css(screen.getByTestId('off').children[0] as never).backgroundColor as string;
+    expect(contrast(css(screen.getByText('Salveaza')).color as string, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the clock over the picture takes the full ink', () => {
+    render(<><Probe /><SessionTimer exerciseName="Curl" exIdx={0} totalExercises={4} sessionStart={null} onExit={() => {}} setsDone={1} setsTotal={9} /></>);
+    expect(css(screen.getByTestId('workout-elapsed')).color).toBe(seen.colors.ink);
+  });
+
+  it('scrolling Coach closes the page over the barbell; the other scenes have no cover', () => {
+    render(<GymBackdrop pathname="/app/antrenor" />);
+    const cover = (): number => Number(css(screen.getByTestId('gym-scroll-cover', hidden)).opacity);
+    expect(cover()).toBe(0);
+    act(() => gymScroll.setValue(400));
+    expect(cover()).toBeCloseTo(GYM_SCROLL_COVER.opacity);
+    act(() => gymScroll.setValue(0));
+    screen.unmount();
+    render(<GymBackdrop pathname="/app/istoric" />);
+    expect(screen.queryByTestId('gym-scroll-cover', hidden)).toBeNull();
+  });
+
+  it('the readiness ring without a score stands on its own disc', () => {
+    render(<SignatureReadinessRing score={null} testID="ring" />);
+    expect(screen.getByTestId('ring-disc', hidden)).toBeTruthy();
+    expect(css(screen.getByTestId('ring-value')).opacity).toBe(1);
+  });
+
+  it('Log weight carries the display title', () => {
+    render(<><Probe /><LogWeight /></>);
+    expect(css(screen.getByText(t('progres.logWeight.title')))).toMatchObject({ fontFamily: 'Anton', color: seen.colors.ink });
+  });
+});
+
+it('the 90-day strip draws a right-on session in its own colour, not a grey line', () => {
+  const sessionsHistory = [{ ts: Date.now() - 86_400_000, exercises: [{ sets: [{ rating: 'potrivit' }] }] }];
+  act(() => useWorkoutStore.setState({ sessionsHistory } as never));
+  render(<><Probe /><RatingsStrip90Day /></>);
+  expect(css(screen.getByTestId('rh-cell-12-0', hidden)).backgroundColor).toBe(seen.colors.rating?.aqua);
+  act(() => useWorkoutStore.setState({ sessionsHistory: [] }));
+});
+
+it('History keeps the 90-day strip in the gym look', () => {
+  render(<Istoric />);
+  expect(screen.getByTestId('ratings-strip-90day')).toBeTruthy();
 });
 
 describe('workout pieces', () => {

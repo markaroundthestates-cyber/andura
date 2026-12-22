@@ -70,7 +70,7 @@ import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
 import { SkinWarm } from '../../../components/skins/SkinScene';
 import { SkinScene } from '../../../components/skins/SkinScene';
-import { GymScene } from '../../../components/skins/GymScene';
+import { GymScene, useGym } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
@@ -136,6 +136,7 @@ function WorkoutScreen(): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const gym = useGym();
   // The 36 dp round buttons and the chips reach a 48 dp target.
   const sigSlop = (SIGNATURE_METRICS.minTouch - 36) / 2;
   // The inline Save / Cancel of a logged-set edit are ~28 dp tall chips side by side:
@@ -1580,7 +1581,7 @@ function WorkoutScreen(): React.JSX.Element {
               importantForAccessibility="no-hide-descendants"
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}
             >
-              <Kicker color={colors.aquaInk}>
+              <Kicker color={gym ? colors.ink : colors.aquaInk}>
                 {t('workout.progress.exercisesLabel_other', { done: position.n, total: position.total })}
               </Kicker>
               <View
@@ -1600,8 +1601,8 @@ function WorkoutScreen(): React.JSX.Element {
                   {t('workout.setLabel', { current: currentSetIdx + 1, total: currentExercise.sets })}
                 </Text>
               </View>
-              <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: colors.ink3 }}>
-                <Text style={{ fontWeight: '600', color: colors.aquaInk }}>
+              <Text testID="workout-live-volume" className="font-mono" style={{ fontSize: 11, color: gym ? colors.ink : colors.ink3 }}>
+                <Text style={{ fontWeight: '600', color: gym ? colors.ink : colors.aquaInk }}>
                   {liveVolumeDisplay.toLocaleString('en-US')}
                 </Text>{' '}
                 {t('workout.liveVolumeLabel')}

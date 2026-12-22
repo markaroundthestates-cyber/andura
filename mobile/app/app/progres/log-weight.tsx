@@ -18,7 +18,7 @@ import { useProgresStore } from '../../../../src/react/stores/progresStore';
 import { sanitizeNum } from '../../../../src/react/components/ui/NumberField';
 import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
 import { ProgresCard } from '../../../components/Progres/ProgresCard';
-import { SIGNATURE_METRICS, SignatureButton, useSignature } from '../../../components/signature';
+import { SIGNATURE_METRICS, SignatureButton, displayTitleStyle, useSignature } from '../../../components/signature';
 import { goto } from '../../../lib/nav';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -36,6 +36,7 @@ export default function LogWeight(): React.JSX.Element {
   const { colors } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const gym = sig.shape === 'gym';
   const addWeightEntry = useProgresStore((s) => s.addWeightEntry);
 
   const [kg, setKg] = useState<string>('');
@@ -87,9 +88,9 @@ export default function LogWeight(): React.JSX.Element {
           hitSlop={6}
           style={{ padding: 8 }}
         >
-          <ArrowLeft size={20} color={colors.ink2} />
+          <ArrowLeft size={20} color={gym ? colors.ink : colors.ink2} />
         </Pressable>
-        <Text className="font-display font-bold" style={{ fontSize: 24, color: colors.ink }}>
+        <Text className={gym ? undefined : 'font-display font-bold'} style={gym ? [displayTitleStyle('name', 'condensed', colors.ink), { flexShrink: 1, fontSize: 25, lineHeight: 38 }] : { fontSize: 24, color: colors.ink }}>
           {t('progres.logWeight.title')}
         </Text>
       </View>

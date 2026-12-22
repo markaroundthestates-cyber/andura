@@ -77,6 +77,8 @@ export interface ThemeColors {
   accent: Record<keyof typeof accent, string>;
   /** Muscle recovery scale. */
   recovery: { recovered: string; partial: string; fatigued: string };
+  /** Set by the gym look, whose own accents are too close to tell easy / right / hard apart. */
+  rating?: Record<'volt' | 'aqua' | 'ember', string>;
   /** Resolve a web CSS-var string against THIS theme (e.g. varColor('--aqua')). */
   varColor: (cssVar: string) => string;
 }
@@ -196,6 +198,12 @@ export function useTheme(): { colors: ThemeColors; isDark: boolean } {
  *  deeper ink on light. Fills keep `colors.accent`. */
 export function themeInk(colors: ThemeColors, hue: 'volt' | 'aqua' | 'ember'): string {
   return hue === 'volt' ? colors.olive : hue === 'aqua' ? colors.aquaInk : colors.emberInk;
+}
+
+/** Fill and text of a rating: easy = volt, right = aqua, hard = ember. */
+export function ratingHue(colors: ThemeColors, hue: 'volt' | 'aqua' | 'ember'): { fill: string; ink: string } {
+  const own = colors.rating?.[hue];
+  return own ? { fill: own, ink: own } : { fill: colors.accent[hue], ink: themeInk(colors, hue) };
 }
 
 /** Imperative palette read for non-reactive call sites (selectors / one-shot

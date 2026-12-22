@@ -20,7 +20,7 @@ import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { pluralRo } from '../../../../src/react/lib/pluralRo';
 import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Eyebrow } from '../../../components/Istoric/Eyebrow';
-import { DisplayTitle, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
+import { DisplayTitle, displayTitleStyle, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
 import { Card } from '../../../components/cont/fields';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
@@ -78,7 +78,9 @@ function formatKg(kg: number): string {
 
 export default function IstoricDetail() {
   const { colors } = useTheme();
-  const skinned = useSignature().shape !== 'plain';
+  const shape = useSignature().shape;
+  const skinned = shape !== 'plain';
+  const gym = shape === 'gym';
   const { sessionId, from } = useLocalSearchParams<{ sessionId: string; from?: string }>();
   // Opened from Coach's "View summary": back returns to Coach, not to History.
   const backTo = from === 'antrenor' ? '/app/antrenor' : '/app/istoric';
@@ -197,9 +199,9 @@ export default function IstoricDetail() {
           onPress={handleBack}
           style={{ padding: 8, marginLeft: -8 }}
         >
-          <ArrowLeft size={20} color={colors.ink2} />
+          <ArrowLeft size={20} color={gym ? colors.ink : colors.ink2} />
         </Pressable>
-        <Text className="font-display" style={{ fontSize: 24, fontWeight: '700', color: colors.ink, flexShrink: 1 }}>
+        <Text className={gym ? undefined : 'font-display'} style={gym ? [displayTitleStyle('name', 'condensed', colors.ink), { flexShrink: 1, fontSize: 25, lineHeight: 38 }] : { fontSize: 24, fontWeight: '700', color: colors.ink, flexShrink: 1 }}>
           {sessionDisplayTitle(session)}
         </Text>
       </View>

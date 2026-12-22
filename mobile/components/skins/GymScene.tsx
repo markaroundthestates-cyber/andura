@@ -1,7 +1,7 @@
 // The empty gym behind the classic look (lib/skins/classic). One still picture with the page
 // colour laid over it so the text in front reads. Decorative; nothing on the other themes.
 import { useState } from 'react';
-import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated as RNAnimated, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';
@@ -23,7 +23,12 @@ export function useStill(): boolean {
   return useSkinStore((s) => s.mode) === 'lite' || reduced;
 }
 
-export function GymScene({ scene, veil = 'open' }: { scene: GymSceneName; veil?: GymVeil }): React.JSX.Element | null {
+/** How far Coach is scrolled: the page colour closes over the barbell as its text moves up onto it. */
+export const gymScroll = new RNAnimated.Value(0);
+export const GYM_SCROLL_COVER = { end: 110, opacity: 0.9 } as const;
+const scrollCover = gymScroll.interpolate({ inputRange: [0, GYM_SCROLL_COVER.end], outputRange: [0, GYM_SCROLL_COVER.opacity], extrapolate: 'clamp' });
+
+export function GymScene({ scene, veil = 'open', scrolls = false }: { scene: GymSceneName; veil?: GymVeil; scrolls?: boolean }): React.JSX.Element | null {
   const gym = useGym();
   const still = useStill();
   const { colors, isDark } = useTheme();
@@ -59,6 +64,7 @@ export function GymScene({ scene, veil = 'open' }: { scene: GymSceneName; veil?:
         end={{ x: GYM_SHIELD_END, y: 0 }}
         style={StyleSheet.absoluteFill}
       />
+      {scrolls && <RNAnimated.View testID="gym-scroll-cover" style={[StyleSheet.absoluteFill, { backgroundColor: colors.paper, opacity: scrollCover }]} />}
     </View>
   );
 }
@@ -69,7 +75,7 @@ const TALL_HEADER = new Set(['/app/progres', '/app/istoric', '/app/cont', '/app/
 /** What stands behind each app screen: the barbell on Coach, the dumbbells on the workout and
  *  History, the wide gym elsewhere. */
 export function GymBackdrop({ pathname }: { pathname: string }): React.JSX.Element | null {
-  if (pathname === '/app/antrenor') return <GymScene key="bara" scene="bara" />;
+  if (pathname === '/app/antrenor') return <GymScene key="bara" scene="bara" scrolls />;
   const dumbbells = pathname.startsWith('/app/istoric') || pathname.startsWith('/app/antrenor/workout');
   return <GymScene key={dumbbells ? 'gantere' : 'sala'} scene={dumbbells ? 'gantere' : 'sala'} veil={TALL_HEADER.has(pathname) ? 'dense' : 'list'} />;
 }

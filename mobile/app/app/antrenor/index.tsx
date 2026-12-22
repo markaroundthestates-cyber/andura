@@ -18,6 +18,7 @@ import { useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 import { Zap, ArrowRight } from 'lucide-react-native';
 import { useEntrance } from '../../../lib/motion';
+import { gymScroll, useGym } from '../../../components/skins/GymScene';
 import { useWorkoutStore, getCurrentMode } from '../../../../src/react/stores/workoutStore';
 import { leaveLive } from '../../../../src/react/lib/liveSession';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
@@ -297,6 +298,8 @@ export default function Antrenor(): React.JSX.Element {
 
   const enterHeader = useEntrance(0);
   const enterHero = useEntrance(1);
+  const gym = useGym();
+  useEffect(() => () => gymScroll.setValue(0), []);
   const enterCoach = useEntrance(2);
   const enterCalendar = useEntrance(3);
 
@@ -387,6 +390,8 @@ export default function Antrenor(): React.JSX.Element {
     <ScrollView
       ref={scrollRef}
       testID="antrenor-home"
+      onScroll={gym ? (e) => gymScroll.setValue(e.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={16}
       accessibilityLabel={t('antrenor.ariaLabel')}
       style={{ flex: 1, backgroundColor: 'transparent' }}
       contentContainerStyle={{ paddingTop: signature ? 4 : 16, paddingHorizontal: signature ? SIGNATURE_METRICS.gutter : 20, paddingBottom: 24 }}

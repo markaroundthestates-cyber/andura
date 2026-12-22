@@ -262,8 +262,9 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     </View>
   );
 
-  const stat = (value: string, label: string, testID: string): React.JSX.Element => (
-    <View testID={testID} accessible accessibilityLabel={`${value} ${label}`} style={{ flex: 1 }}>
+  // Shares fit "Standard" / "Ridicata" whole at 360 dp; Android cuts instead of shrinking.
+  const stat = (value: string, label: string, testID: string, share: number): React.JSX.Element => (
+    <View testID={testID} accessible accessibilityLabel={`${value} ${label}`} style={{ flex: share }}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'SpaceGrotesk-Bold', fontSize: 20, lineHeight: 26, color: colors.ink }}>{value}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: 'Manrope', fontSize: 12, lineHeight: 17, color: colors.ink2 }}>{label}</Text>
     </View>
@@ -273,11 +274,11 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     .replace(String(exerciseCount), '').trim();
   const statRow = (
     <View style={{ flexDirection: 'row', gap: 12, marginTop: 10 }}>
-      {stat(`${minLow}-${minHigh}`, t('coachToday.stats.minutes'), 'coach-today-duration')}
+      {stat(`${minLow}-${minHigh}`, t('coachToday.stats.minutes'), 'coach-today-duration', 1.05)}
       {divider}
-      {stat(String(exerciseCount), exercisesLabel, 'coach-today-exercises')}
+      {stat(String(exerciseCount), exercisesLabel, 'coach-today-exercises', 0.72)}
       {divider}
-      {stat(t(`coachToday.stats.${intensityMod}`), t('coachToday.stats.intensity'), 'coach-today-intensity')}
+      {stat(t(`coachToday.stats.${intensityMod}`), t('coachToday.stats.intensity'), 'coach-today-intensity', 1.33)}
     </View>
   );
 

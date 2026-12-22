@@ -7,6 +7,7 @@ import { Image, Pressable, Text, View, type StyleProp, type ViewStyle } from 're
 import Svg, { Circle } from 'react-native-svg';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, ringArc, ringGeometry, useSignature } from '../../lib/skins/signature';
 import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
 import { Decor } from './Decor';
 import { CONDENSED_LINE } from './SignatureText';
 
@@ -64,6 +65,8 @@ export function SignatureReadinessRing({
             }}
           />
         )}
+        {/* The page scrolls over a bright picture in the gym look. */}
+        {s.shape === 'gym' && <View testID={`${testID}-disc`} style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: withAlpha(s.background, 0.9) }} />}
         <Svg width={size} height={size}>
           {!art && <Circle cx={g.cx} cy={g.cy} r={g.r} fill="none" stroke={colors.line} strokeWidth={g.band} />}
           {!arc.empty && arc.fraction > 0 && (
@@ -90,7 +93,7 @@ export function SignatureReadinessRing({
           lineHeight: Math.round(size * 0.375 * CONDENSED_LINE),
           fontVariant: ['tabular-nums'],
           color: s.text,
-          opacity: arc.empty ? 0.7 : 1,
+          opacity: arc.empty && s.shape !== 'gym' ? 0.7 : 1,
         }}
       >
         {arc.value === null ? '—' : String(arc.value)}

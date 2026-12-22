@@ -9,7 +9,7 @@ import { Kicker } from '../pulse/Kicker';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { withAlpha } from '../../lib/tokens';
-import { useTheme, themeInk } from '../../lib/theme';
+import { useTheme, ratingHue } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 type SetRating = 'usor' | 'potrivit' | 'greu';
@@ -56,13 +56,13 @@ export function SetRatingButtons({ onRate }: SetRatingButtonsProps): React.JSX.E
                 paddingVertical: 13,
                 minHeight: signed ? SIGNATURE_METRICS.minTouch : 44,
                 borderRadius: 15,
-                backgroundColor: isDark ? withAlpha(colors.accent[opt.accent], 0.10) : colors.paper,
+                backgroundColor: isDark ? withAlpha(ratingHue(colors, opt.accent).fill, 0.10) : colors.paper,
                 borderWidth: 1,
-                borderColor: withAlpha(colors.accent[opt.accent], 0.35),
+                borderColor: withAlpha(ratingHue(colors, opt.accent).fill, 0.35),
               }}
             >
-              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent[opt.accent] }} />
-              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: themeInk(colors, opt.accent) }}>
+              <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: ratingHue(colors, opt.accent).fill }} />
+              <Text className="font-display" style={{ fontSize: 15, fontFamily: 'SpaceGrotesk-Bold', color: ratingHue(colors, opt.accent).ink }}>
                 {t(opt.labelKey)}
               </Text>
             </PressScale>

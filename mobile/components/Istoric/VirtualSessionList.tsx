@@ -30,7 +30,7 @@ import { PressScale } from '../Press';
 import { deriveSessionRating } from '../../../src/react/lib/sessionRating';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { formatKg } from '../../../src/react/lib/format';
-import { useTheme, type ThemeColors } from '../../lib/theme';
+import { ratingHue, useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
 export interface SessionRow {
@@ -57,9 +57,9 @@ interface VirtualSessionListProps {
 
 // Rating → i18n label + Pulse color (reuses istoric.ratingsStrip.{easy,right,hard}).
 function ratingChip(rating: SessionRating, colors: ThemeColors): { label: string; color: string } {
-  if (rating === 'usor') return { label: t('istoric.ratingsStrip.easy'), color: colors.olive };
-  if (rating === 'greu') return { label: t('istoric.ratingsStrip.hard'), color: colors.emberInk };
-  return { label: t('istoric.ratingsStrip.right'), color: colors.aquaInk };
+  if (rating === 'usor') return { label: t('istoric.ratingsStrip.easy'), color: ratingHue(colors, 'volt').ink };
+  if (rating === 'greu') return { label: t('istoric.ratingsStrip.hard'), color: ratingHue(colors, 'ember').ink };
+  return { label: t('istoric.ratingsStrip.right'), color: ratingHue(colors, 'aqua').ink };
 }
 
 function sessionHasPR(session: SessionRow): boolean {

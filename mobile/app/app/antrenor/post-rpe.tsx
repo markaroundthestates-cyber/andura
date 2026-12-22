@@ -35,7 +35,7 @@ import { DB, todTs } from '../../../../src/db.js';
 import { toast } from '../../../../src/react/lib/toast';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { withAlpha } from '../../../lib/tokens';
-import { useTheme, themeInk } from '../../../lib/theme';
+import { useTheme, ratingHue } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../../lib/athleteWidget';
 
@@ -262,14 +262,14 @@ export default function PostRpe(): React.JSX.Element {
                     alignItems: 'center',
                     gap: 16,
                     padding: 20,
-                    backgroundColor: selected ? withAlpha(colors.accent[opt.accent], 0.12) : undefined,
+                    backgroundColor: selected ? withAlpha(ratingHue(colors, opt.accent).fill, 0.12) : undefined,
                     borderWidth: 1.5,
-                    borderColor: selected ? colors.accent[opt.accent] : signed ? sig.edge : colors.line,
+                    borderColor: selected ? ratingHue(colors, opt.accent).fill : signed ? sig.edge : colors.line,
                     ...(signed ? { borderRadius: sig.radius } : {}),
                   }}
                 >
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                    <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: selected ? themeInk(colors, opt.accent) : colors.ink }}>
+                    <Text className="font-display" style={{ fontSize: 18, fontFamily: 'SpaceGrotesk-Bold', color: selected ? ratingHue(colors, opt.accent).ink : colors.ink }}>
                       {t(opt.labelKey)}
                     </Text>
                     <Text style={{ fontSize: 14, color: colors.ink2 }}>{t(opt.descriptionKey)}</Text>
@@ -282,8 +282,8 @@ export default function PostRpe(): React.JSX.Element {
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderWidth: 1,
-                      borderColor: selected ? colors.accent[opt.accent] : colors.lineStrong,
-                      backgroundColor: selected ? colors.accent[opt.accent] : 'transparent',
+                      borderColor: selected ? ratingHue(colors, opt.accent).fill : colors.lineStrong,
+                      backgroundColor: selected ? ratingHue(colors, opt.accent).fill : 'transparent',
                     }}
                   >
                     {selected && <Check size={16} color={colors.onAccent} strokeWidth={2.6} />}

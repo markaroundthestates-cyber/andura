@@ -125,6 +125,9 @@ export function skinColors(palette: SkinPalette, sig?: SkinSignature): ThemeColo
     recovery: sig?.recovery
       ? { recovered: sig.recovery.fresh, partial: sig.recovery.easing, fatigued: sig.recovery.loaded }
       : { recovered: ink(p.success), partial: ink(p.warning), fatigued: danger },
+    ...(sig?.shape === 'gym'
+      ? { rating: { volt: ink(isPale(p.background) ? '#2b5f9e' : '#8fc1ff'), aqua: ink(p.success), ember: ink(p.warning) } }
+      : null),
     mix: { brick16: withAlpha(accent, 0.16), brick55: withAlpha(accent, 0.55) },
     varColor: (v) => varColor(v, varMap),
   };

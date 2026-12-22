@@ -9,6 +9,7 @@ import { ArrowRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { contrast, mixHex } from '../../lib/skins/skinColors';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature, type Signature } from '../../lib/skins/signature';
+import { useTheme } from '../../lib/theme';
 import { PressScale } from '../Press';
 import { PulseButton } from '../pulse/PulseButton';
 import { Decor } from './Decor';
@@ -67,6 +68,7 @@ export function SignatureButton({
   style,
 }: SignatureButtonProps) {
   const s = useSignature();
+  const { colors } = useTheme();
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const primary = variant === 'primary';
   if (primary && s.shape === 'plain') {
@@ -82,7 +84,9 @@ export function SignatureButton({
       />
     );
   }
-  const ink = primary ? s.onAccent : s.accent;
+  // Gym look: an inactive button is a flat, readable one; at half opacity it washed out over the light page.
+  const flat = disabled && s.shape === 'gym';
+  const ink = flat ? colors.ink2 : primary ? s.onAccent : s.accent;
   const icon = trailingIcon === undefined ? (primary ? <ArrowRight size={20} color={ink} /> : null) : trailingIcon;
   const polygon = primary && (s.shape === 'cut' || s.shape === 'edge');
   const radius = primary ? buttonRadius(s) : s.shape === 'cut' ? 2 : Math.min(buttonRadius(s) || 4, 24);
@@ -103,7 +107,7 @@ export function SignatureButton({
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
-      style={[{ opacity: disabled ? 0.5 : 1 }, style]}
+      style={[{ opacity: disabled && !flat ? 0.5 : 1 }, style]}
     >
       <View
         onLayout={polygon ? onLayout : undefined}
@@ -111,10 +115,11 @@ export function SignatureButton({
           minHeight: SIGNATURE_METRICS.minTouch,
           borderRadius: radius,
           overflow: 'hidden',
-          borderWidth: primary ? (s.shape === 'steel' ? 1 : 0) : 1,
-          borderColor: primary ? '#ffffff' : s.edge,
+          borderWidth: primary && !flat ? (s.shape === 'steel' ? 1 : 0) : 1,
+          borderColor: flat ? colors.lineStrong : primary ? '#ffffff' : s.edge,
           // The page scrolls over a bright picture in the gym look.
           ...(!primary && s.shape === 'gym' ? { backgroundColor: s.surface } : null),
+          ...(flat ? { backgroundColor: colors.surface.s2 } : null),
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -123,7 +128,7 @@ export function SignatureButton({
           paddingVertical: 12,
         }}
       >
-        {primary && !polygon && (
+        {primary && !polygon && !flat && (
           <Decor style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
             <LinearGradient colors={primaryFill(s)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={{ flex: 1 }} />
           </Decor>

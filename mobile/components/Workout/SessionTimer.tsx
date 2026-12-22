@@ -173,7 +173,7 @@ function SessionTimerImpl({
           </Text>
           <Text testID="workout-progress" style={{ fontSize: 13, color: quiet, marginTop: 1 }}>
             {t('workoutHeader.exerciseProgress', { n: exIdx + 1, total: totalExercises })}{' '}
-            <SessionElapsed startedAt={sessionStart} />
+            <SessionElapsed startedAt={sessionStart} color={quiet} />
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

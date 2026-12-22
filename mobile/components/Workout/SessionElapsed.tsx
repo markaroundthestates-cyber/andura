@@ -14,9 +14,10 @@ import { useTheme } from '../../lib/theme';
 interface SessionElapsedProps {
   /** Session start epoch ms (workoutStore.sessionStart). Null = no live session. */
   startedAt: number | null;
+  color?: string;
 }
 
-export function SessionElapsed({ startedAt }: SessionElapsedProps): React.JSX.Element {
+export function SessionElapsed({ startedAt, color }: SessionElapsedProps): React.JSX.Element {
   const { colors } = useTheme();
   const [elapsed, setElapsed] = useState(0);
 
@@ -29,7 +30,7 @@ export function SessionElapsed({ startedAt }: SessionElapsedProps): React.JSX.El
   }, [startedAt]);
 
   return (
-    <Text testID="workout-elapsed" style={{ color: colors.ink2 }}>
+    <Text testID="workout-elapsed" style={{ color: color ?? colors.ink2 }}>
       {' '}
       · {formatMMSS(elapsed)}
     </Text>
