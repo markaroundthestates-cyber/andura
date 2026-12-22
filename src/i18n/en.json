@@ -400,7 +400,9 @@
     "nextSetBodyweight": "{reps} reps",
     "upNextWithSet": "Up next: {name} — {set}",
     "notifTitle": "Rest is over",
-    "notifBody": "Time for your next set."
+    "notifBody": "Time for your next set.",
+    "exactAsk": "Allow alarms for Andura so the end-of-rest vibration comes on time.",
+    "exactCta": "Allow"
   },
   "coachRest": {
     "ariaLabel": "Coach recommendation today — recovery",
@@ -2064,6 +2066,7 @@
         "sessionReminderDesc": "At the time you pick",
         "restTimerTitle": "Rest between sets",
         "restTimerDesc": "Short beep when it ends",
+        "restTimerDescNative": "One short vibration when the screen is off or you are in another app",
         "sessionMissedTitle": "Missed session",
         "sessionMissedDesc": "90 minutes after the time you pick, if nothing is logged",
         "dailyCoachTitle": "Daily message from the coach",
@@ -3135,6 +3138,8 @@
     "busyFollowed": "{who} marked {name} busy — moved it later for you too.",
     "orderLater": "{who} moved {name} later — for you too.",
     "orderNow": "{who} is doing {name} now — brought it up for you too.",
+    "swapFollowed": "{who} swapped {from} for {name} — for you too.",
+    "swapAlt": "{who} swapped {from}. You do {name}.",
     "hostEnded": "The host finished the session.",
     "stillOn": "{name}'s session is still on",
     "rejoinCta": "Rejoin",

@@ -94,6 +94,7 @@ import { useLiveTraining } from './workout/useLiveTraining';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
 import { BUSY_SYNC_MS, endLive, noteLeft, type OrderMark } from '../../../lib/liveSession';
 import { followPartnerOrder, markNamesFor, ownMark, sameLiveExercise } from '../../../lib/liveOrder';
+import { followLeaderSwaps, hostSwaps } from '../../../lib/liveLeader';
 import { toast } from '../../../lib/toast';
 import { debugLog } from '../../../lib/debugLog';
 
@@ -1724,7 +1725,7 @@ export function Workout(): JSX.Element {
   // are, "Randul tau", and "Treci si tu" — a friend's exercise still ahead of me
   // comes forward through the same move as "Fa-l acum".
   const liveTraining = useLiveTraining(
-    hasWorkout ? { exName: currentExercise.name, engineName: currentExercise.engineName ?? currentExercise.name, setIdx: currentSetIdx, sets: currentExercise.sets } : null,
+    hasWorkout ? { exName: currentExercise.name, engineName: currentExercise.engineName ?? currentExercise.name, of: currentExercise.liveOf, setIdx: currentSetIdx, sets: currentExercise.sets } : null,
     // A set waiting for its rating stays on its lift — no automatic move under it.
     {
       busy: busyMarks,
@@ -1738,18 +1739,28 @@ export function Workout(): JSX.Element {
           currentSetIdx, setLogged || editing,
           { deferCurrentForPartner, setExercises, deferExercise, bringExerciseForward },
         ),
+      // live_leader_v1: the host's replacements reach the guests, never the other way.
+      swaps: hostSwaps(exercises),
+      onLeaderSwaps: (who, swaps) =>
+        followLeaderSwaps(
+          who, swaps,
+          exercises === null ? null : { list: exercises, safeExIdx, history, dropped: droppedExercises },
+          // Nor under an open sheet: its choice is about the exercise it was opened on.
+          setLogged || editing || pickSheet.open || missingConfirmOpen,
+          { setExercises, swapExercise },
+        ),
     },
   );
   const liveSlotFor = useCallback(
-    (engineName: string): number =>
+    (engineName: string, of?: string): number =>
       exercises === null
         ? -1
-        : exercises.findIndex((e, i) => i > safeExIdx && (isEnabled('live_order_sync_v1') ? sameLiveExercise([engineName], e) : (e.engineName ?? e.name) === engineName) && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets),
+        : exercises.findIndex((e, i) => i > safeExIdx && (isEnabled('live_order_sync_v1') ? sameLiveExercise([engineName, of], e) : (e.engineName ?? e.name) === engineName) && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets),
     [exercises, safeExIdx, droppedExercises, history],
   );
   const handleFollowLive = useCallback(
-    (engineName: string, name: string): void => {
-      const slot = liveSlotFor(engineName);
+    (engineName: string, name: string, of?: string): void => {
+      const slot = liveSlotFor(engineName, of);
       if (slot > safeExIdx) handleDoDeferredNow(slot, exercises?.[slot]?.name ?? name);
     },
     [liveSlotFor, safeExIdx, handleDoDeferredNow, exercises],
@@ -2171,7 +2182,7 @@ export function Workout(): JSX.Element {
           <LiveStrip
             live={liveTraining}
             myEngineName={currentExercise.engineName ?? currentExercise.name}
-            canFollow={(n) => liveSlotFor(n) > safeExIdx}
+            canFollow={(n, of) => liveSlotFor(n, of) > safeExIdx}
             onFollow={handleFollowLive}
           />
 

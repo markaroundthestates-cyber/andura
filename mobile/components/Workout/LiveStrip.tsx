@@ -19,8 +19,8 @@ export function LiveStrip({
 }: {
   live: LiveTraining;
   myEngineName: string;
-  canFollow: (engineName: string) => boolean;
-  onFollow: (engineName: string, name: string) => void;
+  canFollow: (engineName: string, of?: string) => boolean;
+  onFollow: (engineName: string, name: string, of?: string) => void;
 }): React.JSX.Element | null {
   const { colors } = useTheme();
   const [now, setNow] = useState(() => Date.now());
@@ -48,7 +48,7 @@ export function LiveStrip({
       <View style={{ gap: 6 }}>
         {live.others.map(({ uid, beat }) => {
           const rest = (beat.restEndsAt ?? 0) - now;
-          const follow = !beat.done && beat.engineName !== myEngineName && canFollow(beat.engineName);
+          const follow = !beat.done && beat.engineName !== myEngineName && canFollow(beat.engineName, beat.of);
           return (
             <PulseCard
               key={uid}
@@ -75,7 +75,7 @@ export function LiveStrip({
                   testID={`live-follow-${uid}`}
                   hitSlop={{ top: 16, bottom: 16, left: 8, right: 8 }}
                   accessibilityRole="button"
-                  onPress={() => onFollow(beat.engineName, beat.exName)}
+                  onPress={() => onFollow(beat.engineName, beat.exName, beat.of)}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brick }}>
                     {t('live.follow')}

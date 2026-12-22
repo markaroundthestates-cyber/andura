@@ -38,6 +38,9 @@ jest.mock('expo-notifications', () => ({
   requestPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true, canAskAgain: true })),
   scheduleNotificationAsync: jest.fn(() => Promise.resolve('rest-notif-id')),
   cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+  dismissNotificationAsync: jest.fn(() => Promise.resolve()),
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+  AndroidImportance: { DEFAULT: 5, HIGH: 6 },
   SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
 }));
 

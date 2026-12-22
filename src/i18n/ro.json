@@ -400,7 +400,9 @@
     "nextSetBodyweight": "{reps} repetari",
     "upNextWithSet": "Urmeaza: {name} — {set}",
     "notifTitle": "Pauza s-a terminat",
-    "notifBody": "E timpul pentru urmatorul set."
+    "notifBody": "E timpul pentru urmatorul set.",
+    "exactAsk": "Permite alarmele pentru Andura ca vibratia de la finalul pauzei sa vina la timp.",
+    "exactCta": "Permite"
   },
   "coachRest": {
     "ariaLabel": "Coach-ul recomanda azi - recuperare",
@@ -2064,6 +2066,7 @@
         "sessionReminderDesc": "La ora aleasa de tine",
         "restTimerTitle": "Pauza intre seturi",
         "restTimerDesc": "Sunet scurt cand expira",
+        "restTimerDescNative": "O vibratie scurta cand ecranul e stins sau esti in alta aplicatie",
         "sessionMissedTitle": "Sarit sedinta",
         "sessionMissedDesc": "La 90 de minute dupa ora aleasa, daca n-ai logat nimic",
         "dailyCoachTitle": "Mesaj zilnic de la antrenor",
@@ -3135,6 +3138,8 @@
     "busyFollowed": "{who} a marcat {name} ca ocupat — l-am mutat si la tine mai tarziu.",
     "orderLater": "{who} a mutat {name} mai tarziu — si la tine.",
     "orderNow": "{who} face acum {name} — l-am adus si la tine.",
+    "swapFollowed": "{who} a schimbat {from} cu {name} — si la tine.",
+    "swapAlt": "{who} a schimbat {from}. Tu faci {name}.",
     "hostEnded": "Gazda a terminat sesiunea.",
     "stillOn": "Sesiunea lui {name} e inca pornita",
     "rejoinCta": "Reintra",

@@ -59,7 +59,8 @@ it('reset data during a rest: the alert goes too', async () => {
   expect([...pending]).toEqual([]);
 });
 
-it('a rest that ran out keeps its alert', async () => {
+it('a rest that ran out with the app away keeps its alert', async () => {
+  (AppState as { currentState: unknown }).currentState = 'background';
   useWorkoutStore.getState().setRestState({ restEndsAt: Date.now() - 5, restInitialSec: 90, pendingAdvance: false });
   useWorkoutStore.getState().setRestState({ restEndsAt: null, restInitialSec: 0, pendingAdvance: false, phase: 'logging' });
   await flush();

@@ -22,7 +22,8 @@ import {
 } from '../../../../../engine/schedule/scheduleAdapter.js';
 import { getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
 import { getEquipmentType } from '../../../../../config/weights.js';
-import { moveSlot } from '../../../../lib/liveOrder';
+import { moveSlot, slotName } from '../../../../lib/liveOrder';
+import { keepLiveSlots } from '../../../../lib/liveLeader';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { t } from '../../../../../i18n/index.js';
@@ -355,7 +356,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // After the forward rotation [safeExIdx..anchor], the busy exercise sits at
     // `anchor` (its old neighbours having shifted down by one). Reorder the local
     // list to match, then remap the store's index-keyed maps the same way.
-    deferredAfter.current = list[anchor]!.engineName ?? list[anchor]!.name;
+    deferredAfter.current = slotName(list[anchor]!);
     // Station mates before the landing follow it, in their order: each earlier move has
     // shifted the later ones down by one, and each lands right behind the previous.
     const moving = [safeExIdx, ...mates.filter((i) => i < anchor)];
@@ -402,7 +403,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     for (const ex of [currentExercise, ...deferredMates.current]) {
       if (!ex.engineName) continue;
       onBusyDeferred?.(ex.engineName, { after, of: ex.liveOf });
-      after = ex.engineName;
+      after = slotName(ex);
     }
   }, [bumpActivity, deferCurrent, currentExercise, openPickList, onBusyDeferred]);
 
@@ -464,7 +465,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         // F4 — re-dedup the REMAINING queue against the swap target so a pending
         // same-movement slot (e.g. Cable Lateral Raise queued after swapping in DB
         // Lateral Raise) is substituted now, not left for the user to swap again.
-        return dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name);
+        return keepLiveSlots(prev, dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
       });
       swapExercise(safeExIdx, {
         id: swapped.id,
@@ -516,7 +517,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       if (prev === null) return prev;
       const next = prev.slice();
       next[safeExIdx] = original;
-      return next;
+      return keepLiveSlots(prev, next);
     });
     swapExercise(safeExIdx, {
       id: original.id,
@@ -613,7 +614,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const next = prev.slice();
       next[safeExIdx] = swapped;
       // F4 — same post-swap queue dedup as the manual pick path.
-      return dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name);
+      return keepLiveSlots(prev, dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
     });
     swapExercise(safeExIdx, {
       id: swapped.id,

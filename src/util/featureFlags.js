@@ -3152,6 +3152,12 @@ export const FLAGS = Object.freeze({
   //   exact engineName equality missed 'Hammer Curl' vs 'DB Hammer Curl Standing' and the
   //   two logged each other's sets. react/lib/liveOrder.ts. Does not touch the engine.
   live_order_sync_v1: { rollout: 1, default: true },
+  // live_leader_v1 (2026-12-22, founder) — training together, whoever starts leads: the
+  //   exercises he replaces and his "Fa-l acum" reach the guests; a guest's own stay on
+  //   his phone ("Ocupat" stays two-way). A guest keeps his own variant and what he
+  //   already started, and never gets a lift he may not do. react/lib/liveLeader.ts.
+  //   Off: no replacement travels and "Fa-l acum" goes both ways. Not the engine.
+  live_leader_v1: { rollout: 1, default: true },
   // dp_lumbar_refusal_v1 (2026-12-21, D189 #4) — a "spate/lombar" refusal in Preferinte:
   //   no squat / deadlift / RDL / good morning / lunge / bent-over row, plus the lumbar
   //   family of the deadlift refusal. Swapped in the same slot (leg press, leg curl, hip
