@@ -3145,6 +3145,9 @@ export const FLAGS = Object.freeze({
   //   Progres, folded: bests of 4 weeks, lifts under their usual, how many held. Reads
   //   the log only; does not touch training. Default OFF until Daniel decides.
   progres_week_summary_v1: { rollout: 0, default: false },
+  // dp_elbow_triceps_v1 (founder 2026-12-22) — an elbow report also takes close-grip presses
+  // and overhead triceps extensions out of the plan; pushdowns carry the triceps sets.
+  dp_elbow_triceps_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
