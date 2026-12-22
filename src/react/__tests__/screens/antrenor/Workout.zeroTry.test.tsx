@@ -74,6 +74,17 @@ describe('live workout — 0 reps', () => {
     expect(value('setlog-tinta-kg-input')).toBe(kg);
   });
 
+  it('assisted dip, 40 kg of help x 0: the same set opens with MORE help', async () => {
+    await open({ ...PLAN, exercises: [ex('a', 'Assisted Dip Machine', 'Assisted Dip Machine', { targetKg: 40 })] });
+    type('setlog-tinta-reps-input', '0');
+    tap('setlog-tinta-log-btn');
+    const kg = value('setlog-tinta-kg-input');
+    expect(kg).toBeGreaterThan(40);
+    expect(screen.getByTestId('insession-adjust-notice').textContent).toContain(`Cu 40 kg ajutor a fost prea greu. Incearca acum cu ${kg} kg ajutor.`);
+    tap('insession-adjust-notice-undo');
+    expect(value('setlog-tinta-kg-input')).toBe(40);
+  });
+
   it('a mistyped 0 is one tap to undo', async () => {
     await open();
     type('setlog-tinta-reps-input', '0');

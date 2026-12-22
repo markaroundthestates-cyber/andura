@@ -460,6 +460,8 @@
       "cta": "Nu am reusit nicio repetare",
       "lighter": "{from} kg a fost prea greu. Incearca acum {kg} kg.",
       "lightest": "{kg} kg e cea mai mica greutate de aici si a fost prea grea. Poti face alt exercitiu.",
+      "moreHelp": "Cu {from} kg ajutor a fost prea greu. Incearca acum cu {kg} kg ajutor.",
+      "mostHelp": "{kg} kg e cel mai mare ajutor de aici si tot a fost prea greu. Poti face alt exercitiu.",
       "easier": "Alege alt exercitiu",
       "undo": "Am gresit, inapoi la {kg} kg"
     },

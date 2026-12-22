@@ -83,11 +83,13 @@ export function lighterAfterZero(kg, reps, prev) {
  * The lightest load he could not lift once and has not answered yet: enough reps there later,
  * or just before it (then he was only tired), answer the try.
  * @param {ReadonlyArray<any>} rows SET rows of the lift @param {ReadonlyArray<ZeroTry>} tries @param {number} now
+ * @param {boolean} [help] an assisted lift: the kg is help, so less of it is the harder load (dp/assistedLift.js)
  * @returns {ZeroTry | undefined}
  */
-function openZero(rows, tries, now) {
-  const answered = (/** @type {ZeroTry} */ z) => rows.some((l) => Number(l.w) >= z.kg - 0.25 && repsOf(l) >= DONE_REPS && Number(l.ts) > z.ts - SESSION_MS);
-  return tries.filter((z) => now - z.ts <= WINDOW_MS && !answered(z)).sort((a, b) => a.kg - b.kg)[0];
+export function openZero(rows, tries, now, help = false) {
+  const asHard = (/** @type {number} */ w, /** @type {number} */ kg) => (help ? w <= kg + 0.25 : w >= kg - 0.25);
+  const answered = (/** @type {ZeroTry} */ z) => rows.some((l) => asHard(Number(l.w), z.kg) && repsOf(l) >= DONE_REPS && Number(l.ts) > z.ts - SESSION_MS);
+  return tries.filter((z) => now - z.ts <= WINDOW_MS && !answered(z)).sort((a, b) => (help ? b.kg - a.kg : a.kg - b.kg))[0];
 }
 
 /**

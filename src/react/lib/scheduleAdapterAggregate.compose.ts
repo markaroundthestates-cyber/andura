@@ -42,7 +42,7 @@ import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
-import { assistedStartKg, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
+import { assistedStartKg, helpAboveZero, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
 import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
 import { allLoggedRows, loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { getCurrentWeightKg } from './userTdee';
@@ -472,7 +472,7 @@ function toPlannedExercise(
   const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
-  const targetKg = isBw || hasHistory ? startKg : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  const targetKg = isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is

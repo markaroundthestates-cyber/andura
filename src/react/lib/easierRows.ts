@@ -1,5 +1,6 @@
 // 0 reps on the lightest load of a lift: its replacement list, opened on lifts he can do.
 import { DP } from '../../engine/dp.js';
+import { isAssisted } from '../../engine/dp/assistedLift.js';
 import { easierThan } from '../../engine/dp/tooHeavyFloor.js';
 import { zeroTries } from '../../engine/dp/zeroTry.js';
 import { useWorkoutStore } from '../stores/workoutStore';
@@ -22,7 +23,7 @@ export function easierFirst(
 ): readonly SwapPickRow[] {
   // His one-rep best is under the load that did not move.
   const kg = zeroTries(engineName)[0]?.kg ?? 0;
-  if (!(kg > 0) || useWorkoutStore.getState().sessionBodyweightOnly) return rows;
+  if (!(kg > 0) || isAssisted(engineName) || useWorkoutStore.getState().sessionBodyweightOnly) return rows;
   const easier = easierThan(engineName, kg, {
     minReps: (n: string) => DP.getPhaseAwareRepRange(n, false)[0] ?? 8,
     allowed: (n: string) => mayOfferExercise(n) && !excludeNames.includes(n),

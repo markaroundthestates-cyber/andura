@@ -460,6 +460,8 @@
       "cta": "I couldn't do a single rep",
       "lighter": "{from} kg was too heavy. Try {kg} kg now.",
       "lightest": "{kg} kg is the lightest weight here and it was too heavy. You can do another exercise.",
+      "moreHelp": "{from} kg of help was not enough. Try {kg} kg of help now.",
+      "mostHelp": "{kg} kg is the most help here and it was still too hard. You can do another exercise.",
       "easier": "Pick another exercise",
       "undo": "My mistake, back to {kg} kg"
     },
