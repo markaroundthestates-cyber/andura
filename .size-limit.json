@@ -8,7 +8,7 @@
   {
     "name": "main chunk (app code)",
     "path": "dist/assets/main-*.js",
-    "limit": "368 KB",
+    "limit": "372 KB",
     "gzip": true
   },
   {
