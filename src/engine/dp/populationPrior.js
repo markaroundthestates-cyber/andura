@@ -148,6 +148,17 @@ export function lightLiftShare(ex) {
   return ONE_ARM_RE.test(ex) && getExerciseMetadata(ex)?.equipment_type !== 'dumbbell' ? ONE_SIDE_SHARE : 1;
 }
 
+/**
+ * Share of a source lift's strength a light lift takes: a lift lighter than its pattern
+ * (Y Raise, a one-leg kickback) scales down; never upward from a lighter source.
+ * @param {string} ex new lift
+ * @param {string} src logged source lift
+ * @returns {number} 0..1
+ */
+export function lightLiftTransfer(ex, src) {
+  return Math.min(1, lightLiftShare(ex) / lightLiftShare(src));
+}
+
 const EXPERIENCE_KEYS = ['beginner', 'intermediate', 'advanced'];
 
 /**
