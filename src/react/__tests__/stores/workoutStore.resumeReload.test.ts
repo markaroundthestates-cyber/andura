@@ -89,7 +89,7 @@ describe('workoutStore live-session persistence (08.063)', () => {
 // abandoned hours ago (tab closed overnight, PWA OS-killed mid-set) would
 // rehydrate a ghost "live session" pill (getCurrentMode reads it as 'active').
 // The persist `merge` hook resets the in-progress fields when the rehydrated
-// sessionStart is older than MAX_LIVE_SESSION_MS (6h), KEEPING sessionsHistory /
+// last set is older than MAX_LIVE_SESSION_MS (6h), KEEPING sessionsHistory /
 // streak / lastSession. Re-importing the module re-runs create()+merge against
 // the localStorage snapshot we plant first.
 describe('workoutStore stale-session discard on rehydrate (APP-LIFECYCLE-01)', () => {
@@ -149,6 +149,15 @@ describe('workoutStore stale-session discard on rehydrate (APP-LIFECYCLE-01)', (
     expect(s.exIdx).toBe(1);
     expect(s.phase).toBe('logging');
     expect(s.history[0]).toHaveLength(1);
+  });
+
+  it('KEEPS a session begun over 6h ago whose last set is recent (paused at noon, resumed in the evening)', async () => {
+    const start = Date.now() - 7 * 60 * 60 * 1000;
+    const history = { 0: [{ kg: 60, reps: 10, rating: 'usor', timestamp: start }, { kg: 60, reps: 9, rating: 'usor', timestamp: Date.now() - 60_000 }] };
+    const s = await rehydrateWith({ sessionStart: start, exIdx: 0, setIdx: 2, phase: 'logging', history });
+    expect(s.sessionStart).toBe(start);
+    expect(s.history).toEqual(history);
+    expect(s.abandonedSession).toBeNull();
   });
 
   it('clears droppedExercises + performedExercises on a stale (>6h) reset', async () => {
