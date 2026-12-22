@@ -1700,13 +1700,15 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // (fp holds — pinned OFF in FLIPPED_FLAGS). The name is historical (the slot-cap
     // lever it once gated was retired for sinking non-focus majors below MEV).
     beginnerEmphasisSlotCap: isEnabled('dp_beginner_volume_v2'),
-    // Daniel expert tier-list SELECTION (dp_daniel_tier_select_v1, default OFF →
+    // Tier-list SELECTION (dp_daniel_tier_select_v1, default OFF →
     // byte-identical). When ON, poolForGroup orders each muscle's auto-pool by
-    // Daniel's hand-ranked S/A/B/C/D selection band (exerciseTierRank.js) as the
-    // PRIMARY quality key + hard-excludes D-band anti-patterns (last-option guarded),
-    // so the engine prescribes from HIS ranked list per muscle ("Andura picks like
-    // Daniel"). PR-history continuity (band 0) + squat-primacy + all gates intact.
+    // the S/A/B/C/D selection band (exerciseTierRank.js) as the PRIMARY quality key +
+    // hard-excludes D-band anti-patterns (last-option guarded). PR-history continuity (band 0) + squat-primacy + all gates intact.
     danielTierSelect: isEnabled('dp_daniel_tier_select_v1'),
+    // dp_lift_scores_v1 — the consensus score orders the pools, near-equal lifts tie.
+    liftPick: isEnabled('dp_lift_scores_v1')
+      ? { advanced: userState?.profileTier === 'T2', regular: null }
+      : null,
     // FINER sub-family selection dedup (dp_selection_dedup_v1, default ON →
     // SWAP-not-add). When ON, the in-session movement dedup keys with deepFamily=true
     // so a "bench" resolves to its chest-press sub-family: two FLAT presses (e.g.

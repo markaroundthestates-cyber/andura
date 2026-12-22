@@ -19,10 +19,15 @@ import { DEV_FLAGS_KEY } from '../../src/util/featureFlags.js';
 const LEG_GROUPS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese']);
 const HARD_RE = /glute.?ham|nordic|hyperext|back\s*extension|reverse\s*hyper/i;
 
-async function firstWeek(data, flagOn) {
+// The A/B runs on the old selection bands: with dp_lift_scores_v1 the control no longer picks
+// the barbell lifts the flag swaps.
+async function firstWeek(data, flagOn, scoresOn = false) {
   localStorage.clear();
   window._suppressFirebaseSync = true;
-  if (!flagOn) localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ dp_beginner_machines_first_v1: false }));
+  localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({
+    ...(scoresOn ? {} : { dp_lift_scores_v1: false }),
+    ...(flagOn ? {} : { dp_beginner_machines_first_v1: false }),
+  }));
   useOnboardingStore.getState().reset();
   for (const [k, v] of Object.entries(data)) useOnboardingStore.getState().setField(k, v);
   vi.setSystemTime(new Date(2026, 11, 21, 8, 0)); // Monday
@@ -65,6 +70,7 @@ describe('beginner machines first (§D189 #3)', () => {
     expect(hardLeg(off).length).toBeGreaterThan(0);
     expect(hardLeg(on)).toEqual([]);
     expect(on.map((d) => d.length)).toEqual(off.map((d) => d.length));
+    expect(hardLeg(await firstWeek(BEGINNER_F3, true, true))).toEqual([]);
     // Every day still trains legs — the slot was swapped, not lost.
     for (const d of on) expect(d.some((r) => LEG_GROUPS.has(r.g))).toBe(true);
   }, 120_000);

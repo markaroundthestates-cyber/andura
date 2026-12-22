@@ -3187,6 +3187,10 @@ export const FLAGS = Object.freeze({
   //   when minutes are picked. Set caps that are not about time stay (senior and beginner
   //   caps, recovery, deload, MRV). compose.ts. Pinned OFF in fp + sims.
   dp_no_limit_full_session_v1: { rollout: 1, default: true },
+  // dp_lift_scores_v1 (founder 2026-12-22) — the mean score of four reviews orders the lifts of
+  //   a movement instead of the S/A/B/C bands; under 4 points apart = equally good.
+  //   exerciseConsensus.js + liftOrder.js. Pinned OFF in fp + sims.
+  dp_lift_scores_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

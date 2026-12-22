@@ -154,6 +154,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_lat_iso_before_curls_v1',
   'dp_chest_iso_before_triceps_v1',
   'dp_no_limit_full_session_v1',
+  'dp_lift_scores_v1',
   'dp_deload_no_chain_v1',
   'dp_bottom_rung_swap_v1',
   'dp_glute_squat_credit_v1',

@@ -633,7 +633,7 @@ describe('scheduleAdapterAggregate — FIX #4 engine-sourced rest time', () => {
     ]);
     const out = await composePlannedWorkoutToday(MONDAY_2026_05_18);
     const compound = findByEnSlug(out!.exercises, 'Lat Pulldown'); // COMPOUND_EX
-    const isolation = findByEnSlug(out!.exercises, 'DB Preacher Curl'); // isolation
+    const isolation = out!.exercises.find((e) => /Curl/.test(e.engineName ?? '')); // the day's biceps isolation
     expect(compound).toBeDefined();
     expect(isolation).toBeDefined();
     // Wired end-to-end: compound takes the engine range MAX, isolation the MIN.
