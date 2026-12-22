@@ -37,7 +37,7 @@ describe('the entry', () => {
     expect(DP.REP_RANGES[NAME]).toEqual([12, 20]);
     expect(DP.MAX_KG[NAME]).toBe(25);
     expect(getEquipmentType(NAME)).toBe('light_iso_cable');
-    expect(getExerciseMedia(NAME)!.url).toContain('/cable-lateral-raise.webp');
+    expect(getExerciseMedia(NAME)!.url).toContain('/egyptian-lateral-raise.webp');
   });
 
   it('starts from what he does on dumbbells, one arm; its own history then leads', () => {

@@ -117,6 +117,8 @@ export const EXERCISE_MEDIA_ASSETS: Readonly<Record<string, ImageSourcePropType>
   '/exercise-media/diamond-push-up-2.webp': require('../../public/exercise-media/diamond-push-up-2.webp'),
   '/exercise-media/dip.webp': require('../../public/exercise-media/dip.webp'),
   '/exercise-media/dip-2.webp': require('../../public/exercise-media/dip-2.webp'),
+  '/exercise-media/egyptian-lateral-raise.webp': require('../../public/exercise-media/egyptian-lateral-raise.webp'),
+  '/exercise-media/egyptian-lateral-raise-2.webp': require('../../public/exercise-media/egyptian-lateral-raise-2.webp'),
   '/exercise-media/ez-bar-curl-standing.webp': require('../../public/exercise-media/ez-bar-curl-standing.webp'),
   '/exercise-media/ez-bar-curl-standing-2.webp': require('../../public/exercise-media/ez-bar-curl-standing-2.webp'),
   '/exercise-media/ez-bar-preacher-curl.webp': require('../../public/exercise-media/ez-bar-preacher-curl.webp'),

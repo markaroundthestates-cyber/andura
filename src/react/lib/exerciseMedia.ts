@@ -58,6 +58,7 @@ export interface ExerciseMediaInfo {
 // (scripts/_media_slugs.json). Only the curated 1:1 matches are present, so a
 // shown image is always the CORRECT movement (a near-miss stays a placeholder).
 const EXERCISE_MEDIA_SLUGS: ReadonlySet<string> = new Set([
+  'egyptian-lateral-raise',
   '45-hyperextension',
   'adduction-machine',
   'cable-pec-deck',
@@ -131,7 +132,6 @@ function toMediaSlug(engineName: string): string {
 const ALIAS_OVERRIDE: Readonly<Record<string, string>> = {
   'Lateral Raises': 'DB Lateral Raise',
   'Lateral Raises (cable)': 'Cable Lateral Raise',
-  'Egyptian Lateral Raise': 'Cable Lateral Raise',
   'Rear Delt Fly': 'DB Rear Delt Fly',
   'Rear Delt Cable': 'Cable Rear Delt Fly',
   'Overhead Triceps': 'Cable Overhead Triceps Extension Rope',
