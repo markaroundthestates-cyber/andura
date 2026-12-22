@@ -100,6 +100,15 @@ describe('vite.config workbox — stale-chunk 404 guard (§SW-STALE-404)', () =>
     expect(appAssetsRoute).not.toMatch(/\\\/assets\\\/\.\*\\\.js\$/);
   });
 
+  it('the replaced exercise photos do not come from the cache of the old ones', () => {
+    // Same file names, new pictures: the cache name changes and the old cache is deleted.
+    const swUpdate = readFileSync(resolve(__dirname, '../../lib/swUpdate.ts'), 'utf-8');
+    const deleted = swUpdate.match(/caches\.delete\('([^']+)'\)/)?.[1];
+    expect(deleted).toBe('exercise-media');
+    expect(workboxBlock).toMatch(/cacheName: 'exercise-media-\d+'/);
+    expect(workboxBlock).not.toContain(`cacheName: '${deleted}'`);
+  });
+
   it('runtime-cached chunks match exactly the precache globIgnores set', () => {
     // Single-source-of-truth invariant: every chunk excluded from the precache
     // (globIgnores) must be the set served by the runtime route, so nothing is

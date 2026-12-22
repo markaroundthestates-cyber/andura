@@ -122,6 +122,8 @@ export function useSwUpdate(): void {
   useEffect(() => {
     if (registered) return;
     registered = true;
+    // The photos replaced on 2026-12-22 kept their file names: drop the old copies.
+    if (typeof caches !== 'undefined') void caches.delete('exercise-media').catch(() => {});
 
     let cancelled = false;
     let intervalId: ReturnType<typeof setInterval> | undefined;

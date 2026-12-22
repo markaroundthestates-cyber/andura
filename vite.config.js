@@ -216,7 +216,8 @@ export default defineConfig({
           // exerciseMedia.ts header) so they never bloat the bundle. Without a runtime
           // cache they only worked online — the header's "then runtime-cached" intent
           // was never wired. CacheFirst (the asset for a movement is immutable; a new
-          // photo lands under a new deploy) so a once-viewed demo shows offline + on
+          // set of photos gets a new cacheName, or returning users keep the old ones for
+          // 60 days; lib/swUpdate.ts deletes the old cache) so a once-viewed demo shows offline + on
           // repeat visits with zero refetch. Small cap so the image cache can never grow
           // unbounded; does NOT touch the JS precache or size budget.
           {
@@ -224,7 +225,7 @@ export default defineConfig({
               sameOrigin && /\/exercise-media\//.test(url.pathname),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'exercise-media',
+              cacheName: 'exercise-media-2',
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 },
             },
           },
