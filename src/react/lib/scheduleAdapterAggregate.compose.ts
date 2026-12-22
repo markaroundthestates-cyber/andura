@@ -37,6 +37,8 @@ import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
+import { allLoggedRows, loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
 import { findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
@@ -235,6 +237,13 @@ const METRIC_DEFAULT_SEC: Readonly<Record<'time' | 'carry', number>> = {
   time: 30,
   carry: 40,
 };
+
+/** All rows of a lift newest-first, the 0 kg ones included (DP.getLogs keeps only kg > 0). */
+function zeroKgRows(name: string): Array<{ ts?: number }> {
+  const all = (allLoggedRows() ?? DB.get('logs') ?? []) as ReadonlyArray<{ ex?: string; ts?: number }>;
+  const mine = loggedRowMatcher(name);
+  return all.filter((l) => l && mine(l)).sort((a, b) => Number(b.ts) - Number(a.ts));
+}
 
 /**
  * Map engine exercise (sessionBuilder output `{ name, sets }`) to
@@ -464,7 +473,11 @@ function toPlannedExercise(
   // A non-reps exercise no longer gets a rep target: targetReps → 0 (no "× reps"),
   // and a prescribed DURATION (targetSec) is emitted instead. A load may still ride
   // (a weighted plank / a farmer's-walk carry) — targetKg is kept as-is.
-  const finalTargetReps = honorMetric ? 0 : targetReps;
+  // dp_bodyweight_reps_progress_v1 — logged at 0 kg, so DP sees no history: reps from the log.
+  const bwNext = isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
+    ? bodyweightNextSession(zeroKgRows(engineEx.name), DP.getRepsRange(engineEx.name)[1] ?? 12)
+    : null;
+  const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? targetReps;
   // dp_set_shape_v1 — his whole usual set shape (opener → top → back-offs); else
   // dp_opener_set_v1 — set 1 offers his usual opener.
   const shapeEligible = hasHistory && !isBw && !honorMetric && engineEx.sets >= 2;
@@ -511,7 +524,7 @@ function toPlannedExercise(
     // R6c — the rep BAND for preview display ("10–15"). DP attaches repsRange on
     // every recommendation; targetReps stays the numeric per-set prefill target.
     // Suppressed for time/carry metrics (no rep band on a plank).
-    ...(!honorMetric && rec && typeof (rec as { repsRange?: unknown }).repsRange === 'string'
+    ...(!honorMetric && !bwNext && rec && typeof (rec as { repsRange?: unknown }).repsRange === 'string'
       ? { repsBand: (rec as unknown as { repsRange: string }).repsRange }
       : {}),
     targetKg,
@@ -533,8 +546,10 @@ function toPlannedExercise(
     ...(rec && rec.status
       ? {
           recReason: {
-            status: String(rec.status),
-            ...(rec.progressionNote !== undefined ? { note: rec.progressionNote } : {}),
+            status: !bwNext ? String(rec.status) : bwNext.reps > bwNext.last ? 'CATCH UP' : 'ON TARGET',
+            ...(bwNext
+              ? { note: `Ultima data: ${bwNext.last} reps · azi ${bwNext.reps}.` }
+              : rec.progressionNote !== undefined ? { note: rec.progressionNote } : {}),
           },
         }
       : {}),

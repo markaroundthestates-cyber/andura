@@ -3222,6 +3222,10 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_bodyweight_reps_progress_v1 (audit R3-38) — a bodyweight core lift logs 0 kg, which the
+  //   engine's history skips: 3 x 25 easy for five sessions still asked for 12. Its rep target
+  //   now follows the last session. dp/bodyweightNextSet.js + compose. Pinned OFF in fp + sims.
+  dp_bodyweight_reps_progress_v1: { rollout: 1, default: true },
   // dp_transition_sessions_v1 (audit R4-081) — the protection of a new, heavier load is meant
   //   for three sessions but counted sets, so it ended with the first one. dp/loadTransition.js.
   //   Pinned OFF in fp + sims.
