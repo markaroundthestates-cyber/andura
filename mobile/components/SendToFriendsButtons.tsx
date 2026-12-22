@@ -4,7 +4,8 @@
 // not picked). The MANUAL copy of a finished session to a training friend (same
 // partner lib: cachedFriends / wasSentToFriend / sendSessionToFriend). A friend it
 // already went to reads "Trimis lui <nume>"; nothing renders without friends or
-// with partner sync off; a session that came FROM a friend is never offered back.
+// with partner sync off; a session that came FROM a friend is never offered back,
+// nor one to a friend who was in its live session (he saved his own).
 // Call sites space it via `style` (web className). testIDs: send-to-friends /
 // send-to-friend-{uid}.
 
@@ -30,7 +31,7 @@ export function SendToFriendsButtons({
   style?: StyleProp<ViewStyle>;
 }): React.JSX.Element | null {
   const { colors } = useTheme();
-  const friends = partnerEnabled() && !session.fromPartner ? cachedFriends() : [];
+  const friends = partnerEnabled() && !session.fromPartner ? cachedFriends().filter((f) => !session.liveWith?.includes(f.uid)) : [];
   const [sent, setSent] = useState<ReadonlySet<string>>(
     () => new Set(friends.filter((f) => wasSentToFriend(session.ts, f.uid)).map((f) => f.uid)),
   );

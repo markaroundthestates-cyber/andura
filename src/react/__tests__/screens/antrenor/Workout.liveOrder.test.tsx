@@ -152,6 +152,16 @@ describe('live session — the order follows the friend (live_order_sync_v1)', (
     await waitFor(() => expect(order()).toEqual(['Lat Pulldown', 'Incline DB Curl', 'Cable Triceps Pushdown Straight Bar', 'Hammer Curl']), { timeout: 5000 });
   }, 20_000);
 
+  it('notes once who is in the session with me', async () => {
+    readLive.mockResolvedValue(hostBeat());
+    await renderAndWait();
+    await waitFor(() => expect(useWorkoutStore.getState().liveSession?.friends).toEqual(['host1']));
+    const noted = useWorkoutStore.getState().liveSession;
+    const polls = readLive.mock.calls.length;
+    await waitFor(() => expect(readLive.mock.calls.length).toBeGreaterThan(polls + 1), { timeout: 8000 });
+    expect(useWorkoutStore.getState().liveSession).toBe(noted);
+  }, 10_000);
+
   it('my "Ocupat" carries where it landed, and my "Fa-l acum" goes out in my beat', async () => {
     readLive.mockResolvedValue(hostBeat());
     await renderAndWait();

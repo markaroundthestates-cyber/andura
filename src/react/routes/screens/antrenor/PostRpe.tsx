@@ -46,7 +46,7 @@ import { DB, todTs } from '../../../../db.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { toast } from '../../../lib/toast';
 import { Kicker } from '../../../components/pulse/Kicker';
-import { endLive } from '../../../lib/liveSession';
+import { endLive, liveWith } from '../../../lib/liveSession';
 import { t } from '../../../../i18n/index.js';
 
 export type SessionRating = 'usoara' | 'normala' | 'grea';
@@ -305,6 +305,7 @@ export function PostRpe(): JSX.Element {
       ...(energy !== undefined ? { energyEmoji: energy, energy } : {}),
       ...(energyUserReported ? { energyUserReported: true } : {}),
       ...(isEnabled('dp_session_rating_on_summary_v1') ? { rating } : {}),
+      ...liveWith(live),
     };
     finishSession(summary);
     // The day it was trained: finished past midnight, it still belongs to the evening it

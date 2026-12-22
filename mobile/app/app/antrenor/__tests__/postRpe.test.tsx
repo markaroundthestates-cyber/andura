@@ -107,9 +107,16 @@ it('recovers the duration from the earliest set when the session start was lost'
   expect(useWorkoutStore.getState().lastSession?.durationMin).toBeGreaterThanOrEqual(19);
 });
 
+it('keeps who was in the live session on the saved one', async () => {
+  seed({ liveSession: { host: 'f1', startedAt: 1, friends: ['f2'] } });
+  await saveWith('normala');
+  await waitFor(() => expect(useWorkoutStore.getState().lastSession?.liveWith).toEqual(['f1', 'f2']));
+});
+
 it('does not auto-send a copy of the session to training friends', async () => {
   seed({ sessionTrainWith: ['friend-uid'] });
   await saveWith('normala');
   await waitFor(() => expect(useWorkoutStore.getState().lastSession).not.toBeNull());
   expect(sendSessionToFriend).not.toHaveBeenCalled();
+  expect(useWorkoutStore.getState().lastSession).not.toHaveProperty('liveWith');
 });

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { partnerUid } from '../../../../lib/partner';
-import { BUSY_SYNC_MS, predecessor, readLive, writeBeat, type Beat, type OrderMark } from '../../../../lib/liveSession';
+import { BUSY_SYNC_MS, noteLiveFriends, predecessor, readLive, writeBeat, type Beat, type OrderMark } from '../../../../lib/liveSession';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { toast } from '../../../../lib/toast';
 import { sameLiveName } from '../../../../lib/liveOrder';
@@ -100,6 +100,7 @@ export function useLiveTraining(
       if (unsent.current) void flush.current();
       const s = await readLive(live);
       if (!alive || !s) return;
+      noteLiveFriends(live, s.beats);
       const pred = predecessor(live.host, me, s.beats, (b) => (isEnabled('live_order_sync_v1') ? sameLiveName(b.engineName, engineName) : b.engineName === engineName));
       const pb = pred ? s.beats[pred] : undefined;
       const prev = pred ? lastSeen.current[pred] : undefined;

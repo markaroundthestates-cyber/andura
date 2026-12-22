@@ -95,6 +95,13 @@ describe('Workout (native) — the order follows the friend', () => {
     expect(toast.getSnapshot().map((x) => x.message).join(' ')).toMatch(/Daniel face acum Extensii triceps/);
   });
 
+  it('notes who is in the session with me', async () => {
+    mockReadLive.mockResolvedValue(hostBeat({}));
+    render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(useWorkoutStore.getState().liveSession?.friends).toEqual(['daniel']), { timeout: 5000 });
+  });
+
   it('a mark landing after an exercise I do not have moves mine once, also after the app is killed; a new mark still works', async () => {
     const names = () => useWorkoutStore.getState().sessionExercises?.list.map((e) => e.engineName);
     const old = { engineName: 'Hammer Curl', at: Date.now(), after: 'Leg Press' };

@@ -83,6 +83,15 @@ it('renders nothing without friends, with partner sync off, or for a session fro
   expect(screen.queryByTestId('send-to-friends')).toBeNull();
 });
 
+it('a friend who was in the live session is not offered it, the others are', () => {
+  const a = render(<SendToFriendsButtons session={{ ...SESSION, liveWith: ['f1'] } as never} />);
+  expect(screen.queryByTestId('send-to-friend-f1')).toBeNull();
+  expect(screen.getByTestId('send-to-friend-f2')).toBeTruthy();
+  a.unmount();
+  render(<SendToFriendsButtons session={{ ...SESSION, liveWith: ['f1', 'f2'] } as never} />);
+  expect(screen.queryByTestId('send-to-friends')).toBeNull();
+});
+
 it('takes the call-site spacing through style', () => {
   render(<SendToFriendsButtons session={SESSION as never} style={{ marginTop: 32 }} />);
   expect(StyleSheet.flatten(screen.getByTestId('send-to-friends').props.style)).toMatchObject({ gap: 8, marginTop: 32 });

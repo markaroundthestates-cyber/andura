@@ -187,6 +187,21 @@ export async function readLive(live: { host: string; startedAt?: number }): Prom
   return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats };
 }
 
+/** Whoever posts beats in my live session is in it: kept with it until the save. */
+export function noteLiveFriends(live: { startedAt: number }, beats: Record<string, Beat>): void {
+  const now = useWorkoutStore.getState().liveSession;
+  if (now?.startedAt !== live.startedAt) return;
+  const seen = now.friends ?? [];
+  const added = Object.keys(beats).filter((u) => u !== myUid() && !seen.includes(u));
+  if (added.length > 0) useWorkoutStore.getState().setLiveSession({ ...now, friends: [...seen, ...added] });
+}
+
+/** For the saved session: who else was in its live session (the host, whoever posted beats). */
+export function liveWith(live: { host: string; friends?: string[] } | null): { liveWith?: string[] } {
+  const uids = live ? [...new Set([live.host, ...(live.friends ?? [])])].filter((u) => u !== myUid()) : [];
+  return uids.length > 0 ? { liveWith: uids } : {};
+}
+
 /** Saved or discarded: a friend marks himself done; the host closes the session, unless
  *  two friends are still in it (the rules take no beats after endedAt, so they would stop
  *  seeing each other): then he only marks himself done. */
