@@ -53,6 +53,8 @@ export function SetHistoryChips({
         // EDIT-LOG — a DONE chip becomes a real button when the screen wired
         // onEditDone (tap = open the inline mis-log editor for that set).
         if (isDone && onEditDone) {
+          // Seconds and bodyweight sets have nothing to correct inline: the tap offers the delete.
+          const hint = t(isBodyweight || logged.durationSec ? 'setDelete.cta' : 'workout.editSet.chipHint');
           return (
             <button
               key={i}
@@ -60,8 +62,8 @@ export function SetHistoryChips({
               onClick={() => onEditDone(i)}
               className="set-chip set-chip-done"
               data-testid={`set-history-${i}`}
-              title={`${detail} — ${t('workout.editSet.chipHint')}`}
-              aria-label={`${label} — ${t('workout.editSet.chipHint')}`}
+              title={`${detail} — ${hint}`}
+              aria-label={`${label} — ${hint}`}
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" strokeWidth={2.6} />
             </button>

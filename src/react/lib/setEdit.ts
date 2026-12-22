@@ -24,3 +24,20 @@ export function readSetEdit(
   if (!Number.isInteger(reps) || reps < 1 || reps > 100) return { error: t('setLog.repsError') };
   return { kg, reps };
 }
+
+type Slot = { kg: number; reps: number };
+
+/** The target of the set to do now, after set `setIdx` of the `logged` ones was deleted.
+ *  The last set deleted: it is done again, on the load it had been offered. An earlier one:
+ *  the coach's current target stands, unless the plan asks something else at that place. */
+export function targetAfterDelete(
+  setIdx: number,
+  logged: ReadonlyArray<{ recKg?: number }>,
+  slotAt: (k: number) => Slot,
+  current: Slot,
+): Slot {
+  const from = slotAt(logged.length);
+  const to = slotAt(logged.length - 1);
+  if (setIdx === logged.length - 1) return { kg: logged[setIdx]?.recKg ?? to.kg, reps: to.reps };
+  return from.kg === to.kg && from.reps === to.reps ? current : to;
+}

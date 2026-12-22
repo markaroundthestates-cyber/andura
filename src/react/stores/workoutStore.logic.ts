@@ -17,7 +17,8 @@ import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs, enrichExercisesWithPR } from '../lib/prRecordsWriteback';
-import { markTombstones } from '../../util/tombstones.js';
+import { getTombstones, markTombstones } from '../../util/tombstones.js';
+import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
@@ -558,6 +559,17 @@ function validSetEdit(edit: SetEdit): boolean {
   );
 }
 
+function setAggregates(sets: SessionExerciseBreakdown['sets']): Pick<SessionExerciseBreakdown, 'totalVolume' | 'peakOneRM'> {
+  let totalVolume = 0;
+  let peakOneRM = 0;
+  for (const s of sets) {
+    totalVolume += s.kg * s.reps;
+    const oneRM = s.kg * (1 + s.reps / 30); // Epley — same formula as PostRpe
+    if (oneRM > peakOneRM) peakOneRM = oneRM;
+  }
+  return { totalVolume, peakOneRM: Math.round(peakOneRM * 10) / 10 };
+}
+
 /** Rewrite one set inside a summary + recompute that exercise's aggregates.
  *  Returns the NEW summary, or null when the target is missing/not editable
  *  (bad edit, metric set) — callers treat null as no-op. */
@@ -585,14 +597,7 @@ export function applySetEditToSummary(
     const { isPR: _pr, prType: _pt, ...rest } = s as typeof s & { isPR?: boolean; prType?: string };
     return { ...rest, kg: edit.kg, reps: edit.reps, ...rated };
   });
-  let totalVolume = 0;
-  let peakOneRM = 0;
-  for (const s of newSets) {
-    totalVolume += s.kg * s.reps;
-    const oneRM = s.kg * (1 + s.reps / 30); // Epley — same formula as PostRpe
-    if (oneRM > peakOneRM) peakOneRM = oneRM;
-  }
-  const newEx = { ...ex, sets: newSets, totalVolume, peakOneRM: Math.round(peakOneRM * 10) / 10 };
+  const newEx = { ...ex, sets: newSets, ...setAggregates(newSets) };
   // The session totals follow the corrected set, so Istoric's tonnage and meta line
   // stop showing the old load (Codex fix-review 12-16 sync #7).
   const totals: Partial<LastSessionSummary> = {};
@@ -604,6 +609,95 @@ export function applySetEditToSummary(
     }
   }
   return { ...summary, ...totals, exercises: exercises.map((e, i) => (i === exPos ? newEx : e)) };
+}
+
+/** Take one set out of a summary: the exercise aggregates, the session totals and the meta
+ *  line follow; an exercise left without sets goes too. Null when the target is missing. */
+export function applySetDeleteToSummary(
+  summary: LastSessionSummary,
+  exerciseId: string,
+  setIdx: number,
+): LastSessionSummary | null {
+  const exercises = summary.exercises ?? [];
+  const exPos = exercises.findIndex((e) => e.exerciseId === exerciseId);
+  const ex = exercises[exPos];
+  const target = ex?.sets[setIdx];
+  if (!ex || !target) return null;
+  const sets = ex.sets.filter((_, i) => i !== setIdx);
+  const totals: Partial<LastSessionSummary> = {};
+  let meta = summary.meta;
+  if (typeof summary.sets === 'number') {
+    const n = summary.sets - 1;
+    totals.sets = n;
+    if (typeof meta === 'string') {
+      meta = meta.replace(/^(\d+) (\S+)/, (all: string, count: string, word: string) =>
+        Number(count) !== summary.sets ? all : `${n} ${n === 1 ? t('common.set') : word}`);
+    }
+  }
+  if (typeof summary.volumeKg === 'number') {
+    totals.volumeKg = summary.volumeKg - target.kg * target.reps;
+    const oldKg = `${formatKg(summary.volumeKg)} kg`;
+    if (typeof meta === 'string' && meta.endsWith(oldKg)) {
+      meta = `${meta.slice(0, -oldKg.length)}${formatKg(totals.volumeKg)} kg`;
+    }
+  }
+  return {
+    ...summary,
+    ...totals,
+    meta,
+    exercises: sets.length > 0
+      ? exercises.map((e, i) => (i === exPos ? { ...ex, sets, ...setAggregates(sets) } : e))
+      : exercises.filter((_, i) => i !== exPos),
+  };
+}
+
+/** The tombstone key of one deleted set. The log filter reads only the id (the set's ts);
+ *  this key tells a deleted SET from the rows of a deleted session, which can share their
+ *  timestamps with a second saved copy of that session. */
+const DELETED_SET_KEY = 'logs:set';
+
+/** The durable half of a set delete: its log row + tombstone + the records, as for a deleted
+ *  session, then the numbers of the sets left in that exercise. */
+export function purgeDeletedSetLog(
+  ex: SessionExerciseBreakdown,
+  setIdx: number,
+  edited: LastSessionSummary,
+  sessions: ReadonlyArray<LastSessionSummary>,
+  editedAt: number,
+): void {
+  const target = ex.sets[setIdx]!;
+  purgeDeletedSessionLogs({ ...edited, exercises: [{ ...ex, sets: [target] }] }, NaN, sessions);
+  if (Number.isFinite(target.timestamp)) markTombstones([target.timestamp], DELETED_SET_KEY);
+  try {
+    const left = edited.exercises?.find((e) => e.exerciseId === ex.exerciseId)?.sets ?? [];
+    const key = logKeyOfExercise(ex);
+    const setNo = new Map(left.map((s, i) => [s.timestamp, i + 1]));
+    let touched = false;
+    const logs = (DB.get<LogEntry[]>('logs') ?? []).map((row) => {
+      const n = row.ex === key ? setNo.get(row.ts) : undefined;
+      if (n === undefined || n === row.set) return row;
+      touched = true;
+      return { ...row, set: n, editedAt };
+    });
+    if (touched) DB.set('logs', logs);
+  } catch { /* a logs write must never block the summary fix */ }
+}
+
+/** Another device's later edit of the same session can still carry a set deleted here (or
+ *  the other way round): the deleted set stays out of the merged copy. */
+export function withoutDeletedSets(sessions: LastSessionSummary[]): LastSessionSummary[] {
+  const gone = new Set(Object.entries(getTombstones()).filter(([, v]) => v?.key === DELETED_SET_KEY).map(([id]) => Number(id)));
+  if (gone.size === 0) return sessions;
+  return sessions.map((sess) => {
+    let out = sess;
+    for (const ex of Array.isArray(sess?.exercises) ? sess.exercises : []) {
+      const sets = Array.isArray(ex?.sets) ? ex.sets : [];
+      for (let i = sets.length - 1; i >= 0; i--) {
+        if (gone.has(sets[i]?.timestamp as number)) out = applySetDeleteToSummary(out, ex.exerciseId, i) ?? out;
+      }
+    }
+    return out;
+  });
 }
 
 /** Rewrite the durable engine log row for one edited set. Rows are matched by the

@@ -11,7 +11,7 @@
 // §F-istoric-08 — Romanian no-diacritics weekday/month via the i18n bundle,
 // cross-screen consistency with the Istoric list.
 
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, Text, Pressable, TextInput } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -22,6 +22,7 @@ import { sessionDisplayTitle } from '../../../../src/react/lib/sessionTitle';
 import { Eyebrow } from '../../../components/Istoric/Eyebrow';
 import { DisplayTitle, SIGNATURE_FONTS, SectionLabel, useSignature } from '../../../components/signature';
 import { Card } from '../../../components/cont/fields';
+import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
@@ -83,6 +84,7 @@ export default function IstoricDetail() {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
   const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
+  const deleteHistorySet = useWorkoutStore((s) => s.deleteHistorySet);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   // The confirm opens at the very bottom, under the tab bar: scroll it into view once
@@ -128,6 +130,15 @@ export default function IstoricDetail() {
 
   function handleBack(): void {
     router.replace(backTo);
+  }
+
+  // The only set left: deleting it deletes the session.
+  const onlySet = session?.exercises?.reduce((n, e) => n + e.sets.length, 0) === 1;
+
+  function handleDeleteSet(exerciseId: string, setIdx: number): void {
+    if (session) deleteHistorySet(session.ts, exerciseId, setIdx);
+    setEditing(null);
+    if (onlySet) handleBack();
   }
 
   function handleDelete(): void {
@@ -290,7 +301,16 @@ export default function IstoricDetail() {
               </View>
               {ex.sets.map((s, setIdx) => {
                 const isEditing = editing?.exerciseId === ex.exerciseId && editing?.setIdx === setIdx;
-                if (isEditing) {
+                const deleteControl = isEditing && (
+                  <DeleteSetControl
+                    n={setIdx + 1}
+                    lastOfSession={onlySet}
+                    startAsking={!!s.durationSec}
+                    onDelete={() => handleDeleteSet(ex.exerciseId, setIdx)}
+                    {...(s.durationSec ? { onKeep: () => setEditing(null) } : {})}
+                  />
+                );
+                if (isEditing && !s.durationSec) {
                   return (
                     <View
                       key={setIdx}
@@ -369,12 +389,13 @@ export default function IstoricDetail() {
                           );
                         })}
                       </View>
+                      {deleteControl}
                     </View>
                   );
                 }
                 return (
+                  <Fragment key={setIdx}>
                   <View
-                    key={setIdx}
                     testID={`detail-set-${ex.exerciseId}-${setIdx}`}
                     style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}
                   >
@@ -389,7 +410,7 @@ export default function IstoricDetail() {
                         : s.reps}
                     </Text>
                     <Text style={[tableCell, s.isPR ? [prCell, { color: colors.olive }] : { color: colors.ink }]}>{ratingLabel(s.rating)}</Text>
-                    {/* Edit is for reps sets only (a metric set's axis is seconds). */}
+                    {/* Edit is for reps sets only (a metric set's axis is seconds): that one can only be deleted. */}
                     {!s.durationSec ? (
                       <Pressable
                         testID={`detail-set-fix-${ex.exerciseId}-${setIdx}`}
@@ -402,9 +423,20 @@ export default function IstoricDetail() {
                         <Pencil size={13} color={colors.brick} />
                       </Pressable>
                     ) : (
-                      <View style={{ width: 25 }} />
+                      <Pressable
+                        testID={`detail-set-delete-${ex.exerciseId}-${setIdx}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('setDelete.ctaAria', { n: setIdx + 1 })}
+                        onPress={() => startEdit(ex.exerciseId, setIdx, s.kg, s.reps, s.rating)}
+                        hitSlop={16}
+                        style={{ paddingHorizontal: 6, paddingVertical: 2 }}
+                      >
+                        <Trash2 size={13} color={colors.brick} />
+                      </Pressable>
                     )}
                   </View>
+                  {deleteControl}
+                  </Fragment>
                 );
               })}
             </Card>

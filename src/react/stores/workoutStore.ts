@@ -103,6 +103,8 @@ import {
   resolveStreakActiveWeek,
   applySetEditToSummary,
   applySetEditToLogs,
+  applySetDeleteToSummary,
+  purgeDeletedSetLog,
   logKeyOfExercise,
   restampPRFlags,
 } from './workoutStore.logic';
@@ -171,7 +173,7 @@ function ranAsDeload(s: Pick<WorkoutState, 'sessionExercises' | 'sessionContext'
 
 export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       exIdx: 0,
       setIdx: 0,
       phase: 'idle',
@@ -458,6 +460,26 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           return { history: { ...s.history, [exIdx]: newSets }, ...(raisedBanner ? { prHit: false, prData: null } : {}) };
         }),
 
+      // A set logged by mistake leaves the live session; the ones after it move up.
+      deleteSessionSet: (exIdx, setIdx) =>
+        set((s) => {
+          const sets = s.history[exIdx];
+          const target = sets?.[setIdx];
+          if (!sets || !target) return {};
+          const left = sets.filter((_, i) => i !== setIdx);
+          const { [exIdx]: _emptied, ...others } = s.history;
+          // The record banner goes with the set that raised it, unless a twin still holds it.
+          const pr = s.prData;
+          const raisedBanner = s.prHit && pr?.exercise === target.exerciseName && pr?.kg === target.kg
+            && !left.some((h) => h.kg === target.kg && h.reps >= target.reps);
+          return {
+            history: left.length > 0 ? { ...s.history, [exIdx]: left } : others,
+            // It was computed for the set after the ones just counted.
+            ...(s.liveRec?.exIdx === exIdx ? { liveRec: null } : {}),
+            ...(raisedBanner ? { prHit: false, prData: null } : {}),
+          };
+        }),
+
       // EDIT-LOG — correct a mis-logged set in a FINISHED session: summary
       // (sessionsHistory + lastSession) via applySetEditToSummary + the durable
       // DB('logs') row via applySetEditToLogs (matched by the set's timestamp;
@@ -508,6 +530,36 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             ...(raisedBanner ? { prHit: false, prData: null } : {}),
           };
         }),
+
+      deleteHistorySet: (sessionTs, exerciseId, setIdx) => {
+        const target = get().sessionsHistory.find((sess) => sess.ts === sessionTs);
+        const edited = target && applySetDeleteToSummary(target, exerciseId, setIdx);
+        if (!target || !edited) return;
+        if (!edited.exercises?.length) {
+          get().deleteSession(sessionTs);
+          return;
+        }
+        set((s) => {
+          const ex = target.exercises!.find((e) => e.exerciseId === exerciseId)!;
+          const gone = ex.sets[setIdx]!;
+          // Its own time, so the other device and the cloud take it over their older copy.
+          const editedAt = stampAfter(target.editedAt);
+          const history = s.sessionsHistory.map((sess) => (sess === target ? { ...edited, editedAt } : sess));
+          purgeDeletedSetLog(ex, setIdx, edited, history, editedAt);
+          const nextHistory = restampPRFlags(history, [logKeyOfExercise(ex)], sessionTs, editedAt) ?? history;
+          const pr = s.prData;
+          const raisedBanner = s.prHit && s.lastSession?.ts === sessionTs
+            && pr?.exercise === ex.exerciseName && pr?.kg === gone.kg
+            && !ex.sets.some((x, i) => i !== setIdx && x.kg === gone.kg && x.reps >= gone.reps);
+          const lastTs = s.lastSession?.ts;
+          const last = nextHistory.find((x) => x.ts === lastTs);
+          return {
+            sessionsHistory: nextHistory,
+            ...(last && last !== s.sessionsHistory.find((x) => x.ts === lastTs) ? { lastSession: last } : {}),
+            ...(raisedBanner ? { prHit: false, prData: null } : {}),
+          };
+        });
+      },
 
       // Delete a logged session (mislogged workout) by its ts. Removes it from
       // sessionsHistory + records a tombstone so cloud sync can't resurrect it.

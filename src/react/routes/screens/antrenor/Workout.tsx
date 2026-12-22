@@ -44,7 +44,7 @@ import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
 import { keptSessionList } from '../../../lib/sessionLimits';
-import { readSetEdit } from '../../../lib/setEdit';
+import { readSetEdit, targetAfterDelete } from '../../../lib/setEdit';
 import { gotoPath } from '../../../lib/navigation';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -65,6 +65,7 @@ import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
+import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../components/Workout/WarmupRampCard';
 import { QuarantineNotice } from '../../../components/Workout/QuarantineNotice';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
@@ -142,6 +143,7 @@ export function Workout(): JSX.Element {
   const swapExercise = useWorkoutStore((s) => s.swapExercise);
   // EDIT-LOG (founder 2026-07-15) — mis-log correction for an already-logged set.
   const editSessionSet = useWorkoutStore((s) => s.editSessionSet);
+  const deleteSessionSet = useWorkoutStore((s) => s.deleteSessionSet);
   // Founder swap redesign 2026-06-05 — drop/restore exercise (pick-list).
   const dropExercise = useWorkoutStore((s) => s.dropExercise);
   const restoreExercise = useWorkoutStore((s) => s.restoreExercise);
@@ -430,7 +432,7 @@ export function Workout(): JSX.Element {
   }, [safeExIdx]);
   function startEditLoggedSet(setIdx: number): void {
     const logged = (history[safeExIdx] ?? [])[setIdx];
-    if (!logged || logged.durationSec) return;
+    if (!logged) return;
     setEditingSet(setIdx);
     setEditSetKg(String(logged.kg));
     setEditSetReps(String(logged.reps));
@@ -449,6 +451,27 @@ export function Workout(): JSX.Element {
         return;
       }
       editSessionSet(safeExIdx, editingSet, edit);
+    }
+    setEditingSet(null);
+  }
+  // Seconds and bodyweight sets have nothing to correct inline: the card only deletes.
+  const editableInline = editingSet !== null && !isMetricExercise && !currentExercise.isBodyweight && !history[safeExIdx]?.[editingSet]?.durationSec;
+  // The set leaves the session: the ones after it move up and the target follows.
+  function deleteLoggedSet(): void {
+    const logged = history[safeExIdx] ?? [];
+    if (editingSet === null || !logged[editingSet]) return;
+    const next = targetAfterDelete(editingSet, logged, slotAt, { kg: recKg, reps: recReps });
+    deleteSessionSet(safeExIdx, editingSet);
+    if (next.kg !== recKg || next.reps !== recReps || editingSet === logged.length - 1) {
+      setRecKg(next.kg);
+      setRecReps(next.reps);
+      if (!currentExercise.isBodyweight) setKgInput(next.kg);
+      setRepsInput(next.reps);
+      setAdjustNotice(null);
+    }
+    const setIdx = logged.length - 1;
+    if (sessionStart) {
+      setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: slotAt(setIdx).kg, ...next, msg: null });
     }
     setEditingSet(null);
   }
@@ -2402,9 +2425,7 @@ export function Workout(): JSX.Element {
             loggedSets={history[safeExIdx] ?? []}
             currentSetIdx={currentSetIdx}
             isBodyweight={currentExercise.isBodyweight ?? false}
-            {...(isMetricExercise || currentExercise.isBodyweight
-              ? {}
-              : { onEditDone: startEditLoggedSet })}
+            onEditDone={startEditLoggedSet}
           />
 
           {/* EDIT-LOG (founder 2026-07-15) — inline mis-log correction for a set
@@ -2416,6 +2437,7 @@ export function Workout(): JSX.Element {
               className="pulse-card pulse-card-tight p-3 mb-4 flex flex-wrap items-center gap-2"
               data-testid="edit-logged-set"
             >
+              {editableInline && (<>
               <span className="text-xs text-ink2 font-mono whitespace-nowrap">
                 {t('workout.editSet.title', { n: editingSet + 1 })}
               </span>
@@ -2458,6 +2480,14 @@ export function Workout(): JSX.Element {
                   {editSetError}
                 </p>
               )}
+              </>)}
+              <DeleteSetControl
+                key={editingSet}
+                n={editingSet + 1}
+                startAsking={!editableInline}
+                onDelete={deleteLoggedSet}
+                {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
+              />
             </div>
           )}
 

@@ -13,7 +13,7 @@
 // <mon>" pentru cititor casnic; numeric DD.MM.YYYY retras (jargon-numeric).
 
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, History, Trash2 } from 'lucide-react';
 import { useWorkoutStore } from '../../../stores/workoutStore';
@@ -21,6 +21,7 @@ import { pluralRo } from '../../../lib/pluralRo';
 import { sessionDisplayTitle } from '../../../lib/sessionTitle';
 import { readSetEdit } from '../../../lib/setEdit';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
 import { t, getCurrentLocale } from '../../../../i18n/index.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
@@ -88,6 +89,7 @@ export function IstoricDetail(): JSX.Element {
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
   const deleteSession = useWorkoutStore((s) => s.deleteSession);
   const editHistorySet = useWorkoutStore((s) => s.editHistorySet);
+  const deleteHistorySet = useWorkoutStore((s) => s.deleteHistorySet);
 
   // Two-tap inline delete confirm (mislogged workout removal). First tap reveals
   // a "Delete / Keep" confirm row; this guards against an accidental delete
@@ -140,6 +142,15 @@ export function IstoricDetail(): JSX.Element {
 
   function handleBack(): void {
     navigate('/app/istoric');
+  }
+
+  // The only set left: deleting it deletes the session.
+  const onlySet = session?.exercises?.reduce((n, e) => n + e.sets.length, 0) === 1;
+
+  function handleDeleteSet(exerciseId: string, setIdx: number): void {
+    if (session) deleteHistorySet(session.ts, exerciseId, setIdx);
+    setEditing(null);
+    if (onlySet) handleBack();
   }
 
   function handleDelete(): void {
@@ -295,9 +306,23 @@ export function IstoricDetail(): JSX.Element {
                   {ex.sets.map((s, idx) => {
                     const isEditing =
                       editing?.exerciseId === ex.exerciseId && editing.setIdx === idx;
-                    if (isEditing) {
+                    const deleteRow = isEditing && (
+                      <tr>
+                        <td colSpan={4} className="pb-2">
+                          <DeleteSetControl
+                            n={idx + 1}
+                            lastOfSession={onlySet}
+                            startAsking={!!s.durationSec}
+                            onDelete={() => handleDeleteSet(ex.exerciseId, idx)}
+                            {...(s.durationSec ? { onKeep: () => setEditing(null) } : {})}
+                          />
+                        </td>
+                      </tr>
+                    );
+                    if (isEditing && !s.durationSec) {
                       return (
-                        <tr key={idx} data-testid={`detail-set-edit-${ex.exerciseId}-${idx}`} className="text-ink">
+                        <Fragment key={idx}>
+                        <tr data-testid={`detail-set-edit-${ex.exerciseId}-${idx}`} className="text-ink">
                           <td className="py-1">{idx + 1}</td>
                           <td className="py-1">
                             <input
@@ -356,11 +381,13 @@ export function IstoricDetail(): JSX.Element {
                             )}
                           </td>
                         </tr>
+                        {deleteRow}
+                        </Fragment>
                       );
                     }
                     return (
+                    <Fragment key={idx}>
                     <tr
-                      key={idx}
                       data-testid={`detail-set-${ex.exerciseId}-${idx}`}
                       className={s.isPR ? 'text-succ font-semibold' : 'text-ink'}
                     >
@@ -378,8 +405,19 @@ export function IstoricDetail(): JSX.Element {
                         {ratingLabel(s.rating)}
                         {/* EDIT-LOG — reps sets only (a metric set's load axis is
                             seconds, not this flow). Pencil affordance keeps the row
-                            scannable; opens the inline kg/reps editor above. */}
-                        {!s.durationSec && (
+                            scannable; opens the inline kg/reps editor above.
+                            A seconds set can only be deleted. */}
+                        {s.durationSec ? (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(ex.exerciseId, idx, s.kg, s.reps, s.rating)}
+                            aria-label={t('setDelete.ctaAria', { n: idx + 1 })}
+                            data-testid={`detail-set-deletebtn-${ex.exerciseId}-${idx}`}
+                            className="ml-2 text-ink3 hover:text-ink text-xs underline decoration-dotted"
+                          >
+                            {t('setDelete.yes').toLowerCase()}
+                          </button>
+                        ) : (
                           <button
                             type="button"
                             onClick={() => startEdit(ex.exerciseId, idx, s.kg, s.reps, s.rating)}
@@ -392,6 +430,8 @@ export function IstoricDetail(): JSX.Element {
                         )}
                       </td>
                     </tr>
+                    {deleteRow}
+                    </Fragment>
                     );
                   })}
                 </tbody>

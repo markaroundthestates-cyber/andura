@@ -38,6 +38,7 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { withoutDeletedSets } from '../stores/workoutStore.logic';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useNutritionStore } from '../stores/nutritionStore';
@@ -203,8 +204,6 @@ const SYNCED: SyncedStore[] = [
       // history below so a deleted session stays gone post-hydrate.
       const localDeleted = listOf(local.deletedSessionTs);
       const remoteDeleted = listOf(d.deletedSessionTs);
-      const deletedSessionTs = Array.from(new Set([...localDeleted, ...remoteDeleted]));
-      const deletedSet = new Set(deletedSessionTs);
       // Coerce ts non-finit (record cloud malformat / schema veche / cross-device)
       // la 0 INAINTE de merge: pastreaza inregistrarea (zero pierdere date) dar
       // evita NaN sa otraveasca sortarea reverse-chrono din Istoric (b.ts - a.ts)
@@ -212,7 +211,12 @@ const SYNCED: SyncedStore[] = [
       // Union BEFORE the tombstone filter — the reconciliation needs the deleted
       // sessions' set timestamps (they are filtered out of mergedSessions below).
       // A session corrected on another device (editedAt) replaces the older copy here.
-      const unionSessions = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
+      const newest = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
+      const unionSessions = withoutDeletedSets(newest);
+      // Its last sets deleted one on each device: the session itself is deleted.
+      const emptied = unionSessions.filter((s, i) => s !== newest[i] && !s.exercises?.length).map((s) => s.ts);
+      const deletedSessionTs = Array.from(new Set([...localDeleted, ...remoteDeleted, ...emptied]));
+      const deletedSet = new Set(deletedSessionTs);
       const mergedSessions = unionSessions.filter((s) => !deletedSet.has(s?.ts));
       // Oldest first, as finishSession appends and every reader expects (the engines read the
       // tail as the latest, the 500 cap archives the head): the union put cloud-only sessions
