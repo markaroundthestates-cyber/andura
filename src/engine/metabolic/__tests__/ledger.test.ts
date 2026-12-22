@@ -12,6 +12,7 @@ const START = addDaysIso(ORIGIN, -89);
 const synth = synthesize({ seed: 7, days: 120, tdee: () => 2400, weighInsPerWeek: 4, bias: 1, w0: 90 });
 const weights = synth.days.flatMap((d, i) => (d.weight === null ? [] : [[addDaysIso(START, i), d.weight] as [string, number]]));
 const kcal = synth.days.flatMap((d, i) => (d.intake === null ? [] : [[addDaysIso(START, i), d.intake] as [string, number]]));
+const upTo = (day: string) => ({ weights: weights.filter(([d]) => d <= day), kcal: kcal.filter(([d]) => d <= day) });
 const asOf = (day: string) => buildSeries(weights.filter(([d]) => d <= day), kcal.filter(([d]) => d <= day), day);
 
 describe('calendar', () => {
@@ -86,12 +87,44 @@ describe('the forecast', () => {
 it('the score keeps the window only: days 1..14 of weigh-ins, 0..13 of food', () => {
   const today = addDaysIso(ORIGIN, 17);
   const f = makeForecast(asOf(ORIGIN), [], ORIGIN, 1);
-  const s = scoreForecast(f, asOf(today), [{ date: '2026-12-30', kind: 'creatine_start' }], 2);
+  const s = scoreForecast(f, upTo(today), [{ date: '2026-12-30', kind: 'creatine_start' }], 2);
   expect(s.weighIns).toEqual(weights.filter(([d]) => d > ORIGIN && d <= '2027-01-04').map(([d, kg]) => [(Date.parse(d) - Date.parse(ORIGIN)) / 864e5, kg]));
   expect(s.intake.every(([h]) => h >= 0 && h <= 13)).toBe(true);
   expect(s.intake.length).toBeGreaterThan(8);
   expect(s.adjusting).toBe(true);
-  expect(scoreForecast(f, asOf(today), [], 2).adjusting).toBe(false);
+  expect(scoreForecast(f, upTo(today), [], 2).adjusting).toBe(false);
+});
+
+it('a food pause of over 15 days inside the window takes no weigh-in, meal or event out of the score', () => {
+  const today = addDaysIso(ORIGIN, 17);
+  const f = makeForecast(asOf(ORIGIN), [], ORIGIN, 1);
+  const events = [{ date: '2026-12-18', kind: 'creatine_start' as const }];
+  const full = scoreForecast(f, upTo(today), events, 2);
+  // Last meal on the origin, the next one 16 days later.
+  const kept = kcal.filter(([d]) => d <= ORIGIN || (d >= addDaysIso(ORIGIN, 16) && d <= today));
+  const s = scoreForecast(f, { ...upTo(today), kcal: kept }, events, 2);
+  expect(s).toEqual({ ...full, intake: full.intake.filter(([h]) => h === 0) });
+  expect(s.weighIns.length).toBeGreaterThan(LEDGER_RULES.minWeighIns);
+  expect(s.adjusting).toBe(true);
+  expect(ledgerReport({ forecasts: [f], scores: [s] }, today).windows[0]!.state).toBe('counted');
+});
+
+describe('a forecast already written (stored text from commit 429c8353, before the scoring repair)', () => {
+  const STORED = '{"id":"2026-12-21|p1","createdAt":1797930000000,"origin":"2026-12-21","protocol":1,"model":"v2.1","regime":"TRANSITION","b2":{"w0":82.085,"maintenance":2520,"path":[81.981,81.876,81.771,81.667,81.562,81.457,81.352,81.248,81.143,81.038,80.934,80.829,80.724,80.62],"shown":false},"v2":{"w0":82.17,"tdee":2320,"mean":[82.097,82.023,81.95,81.877,81.803,81.73,81.657,81.584,81.51,81.437,81.364,81.291,81.217,81.144],"lo80":[80.98,80.902,80.824,80.745,80.666,80.585,80.504,80.422,80.339,80.254,80.169,80.082,79.993,79.904],"hi80":[83.213,83.144,83.076,83.008,82.941,82.875,82.81,82.745,82.682,82.62,82.559,82.499,82.441,82.384]}}';
+  const SCORED = '{"id":"2026-12-21|p1","createdAt":1799310000000,"weighIns":[[1,81.8],[2,83.1],[3,81.7],[4,82.5],[5,82.2],[7,82.3],[8,81.3],[9,81.3],[10,80],[11,80.8],[12,81.2],[13,81.3]],"intake":[[0,1853],[1,1924],[2,1448],[3,1696],[4,1655],[5,1240],[6,1690],[7,1703],[8,1207],[9,1748],[10,2035],[11,2041],[12,2154],[13,1448]],"adjusting":true}';
+  const events = [{ date: '2026-12-10', kind: 'intake_step' as const }];
+  it('the same data still writes the same record, byte for byte', () => {
+    expect(JSON.stringify(makeForecast(asOf(ORIGIN), events, ORIGIN, 1797930000000))).toBe(STORED);
+  });
+  it('it is due, scored and counted; without a pause the score is the one the old code gave', () => {
+    const f = JSON.parse(STORED) as MetabolicForecast;
+    const today = '2027-01-07';
+    expect(ledgerDue({ forecasts: [f], scores: [] }, today).score).toEqual([f]);
+    const s = scoreForecast(f, upTo(today), events, 1799310000000);
+    expect(JSON.stringify(s)).toBe(SCORED);
+    expect(ledgerReport({ forecasts: [f], scores: [s] }, today)).toMatchObject({ counted: 1, windows: [{ state: 'counted' }, { state: 'missed' }] });
+    expect(JSON.stringify(f)).toBe(STORED);
+  });
 });
 
 describe('the report', () => {

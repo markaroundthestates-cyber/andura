@@ -51,8 +51,8 @@ export function runMetabolicLedger(now: number = Date.now()): boolean {
     forecasts.push(makeForecast(asOf.series, asOf.events, due.freeze, now));
   }
   if (due.score.length > 0) {
-    const { series, events } = readMetabolicInput(now);
-    for (const f of due.score) scores.push(scoreForecast(f, series, events, now));
+    const log = readMetabolicInput(now);
+    for (const f of due.score) scores.push(scoreForecast(f, log, log.events, now));
   }
   useMetabolicStore.setState({ forecasts, scores });
   return true;

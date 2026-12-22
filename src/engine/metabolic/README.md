@@ -146,7 +146,8 @@ win rule. What is new is that the forecasts are written down before the outcome.
   forecast is exactly the B1 trend line (its maintenance is the mean intake minus that slope),
   so "best of B1 and B2" is one line here, not two.
 - **Scored** 17 days after the origin with the cleaned weigh-ins of days 1..14. A window
-  counts with at least 3.
+  counts with at least 3. They are read straight from the log: a pause in food logging, even
+  a long one, takes no weigh-in out of the score.
 - **Verdict:** once, on the first 12 counted windows; later ones never change it. Win rule
   unchanged (MAE at least 10% lower **and** 90% CI below 0). The outcome is "proven" or "not
   proven", never "worse". Until then callers may show only how many windows are done.

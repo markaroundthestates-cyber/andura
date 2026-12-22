@@ -115,6 +115,20 @@ describe('writing', () => {
     expect(ledgerProgress(at('2027-01-07'))).toEqual({ done: 1, needed: 12 });
   });
 
+  it('food stopped after the forecast and came back before the scoring: every weigh-in counts', async () => {
+    await hydrateStoresFromCloud();
+    seed(0);
+    runMetabolicLedger(at('2026-12-22'));
+    const written = JSON.stringify(useMetabolicStore.getState().forecasts);
+    seed(17);
+    useNutritionStore.setState((s) => ({ dailyLog: s.dailyLog.filter((d) => d.dateISO <= ORIGIN || d.dateISO >= '2027-01-06') }));
+    expect(runMetabolicLedger(at('2027-01-07'))).toBe(true);
+    const { scores, forecasts } = useMetabolicStore.getState();
+    expect(scores[0]!.weighIns).toHaveLength(7);
+    expect(ledgerProgress(at('2027-01-07'))).toEqual({ done: 1, needed: 12 });
+    expect(JSON.stringify(forecasts)).toBe(written);
+  });
+
   it('off, or without the rules it relies on: nothing', async () => {
     await hydrateStoresFromCloud();
     seed(0);
