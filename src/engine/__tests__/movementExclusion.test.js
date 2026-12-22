@@ -506,4 +506,21 @@ describe('dp_shoulder_safe_v1 — shoulder impingement → joint-friendly substi
       expect(umeri.length, `${cluster}: shoulders still trained safely`).toBeGreaterThan(0);
     }
   });
+
+  it('dp_shoulder_incline_v1: incline presses go, the flat press and incline curl stay', () => {
+    const excl = shoulderOn();
+    for (const n of ['Smith Incline Bench', 'Incline DB Press', 'Incline Barbell Bench', 'Incline Chest Press Machine',
+      'Low-Incline DB Press', 'Hammer Strength Incline Press', 'Cable Incline Press']) {
+      expect(isExcludedMovement(n, 'incline', excl), n).toBe(true);
+    }
+    for (const n of ['Flat Chest Press Machine', 'Flat DB Press', 'Incline DB Curl', 'Incline Push-up']) {
+      expect(isExcludedMovement(n, 'name:x', excl), n).toBe(false);
+    }
+    expect(isExcludedMovement('Smith Incline Bench', 'incline', buildExclusionTokens(['spate'], [], { shoulderSafe: true }))).toBe(false);
+    for (const cluster of ['push', 'upper', 'full']) {
+      const names = buildSession(cluster, ctx({ excludedMovements: excl })).exercises.map((e) => e.name);
+      expect(names.filter((n) => /incline.*(press|bench)/i.test(n)), cluster).toEqual([]);
+      expect(names.some((n) => getExerciseMetadata(n).muscle_target_primary === 'piept'), cluster + ': chest still trained').toBe(true);
+    }
+  });
 });

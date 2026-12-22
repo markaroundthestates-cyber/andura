@@ -2230,6 +2230,9 @@ export const FLAGS = Object.freeze({
   // no Behind-the-Back Cable Lateral / Dip on any focus/freq, lateral routes to the safe
   // scapular-plane variant) + the movementExclusion regression test.
   dp_shoulder_safe_v1: { rollout: 1, default: true },
+  // dp_shoulder_incline_v1 (founder 2026-12-22) — the same shoulder report also takes the
+  // incline presses out until the pain is cleared. Selection only. OFF → previous plan.
+  dp_shoulder_incline_v1: { rollout: 1, default: true },
 
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /
@@ -2545,6 +2548,12 @@ export const FLAGS = Object.freeze({
   // vs real 36-43). ON → +10% axis bump (populationPrior) → founder in-band, 60F beginner
   // unchanged (~18kg, the machine step absorbs it). Pinned OFF in fp + calibration-sim.
   dp_coldstart_machine_press_v1: { rollout: 1, default: true },
+
+  // dp_coldstart_light_lifts_v1 (new-user audit 2026-12-22) — lifts far lighter than their
+  // pattern (Y Raise, cable kickback, one-arm and one-leg work, seated calf) open at their
+  // own share, on the population prior and on the transfer. Lifts with no history only.
+  // Kill-switch: flip default false → the pattern's full load.
+  dp_coldstart_light_lifts_v1: { rollout: 1, default: true },
 
   // F5 cross-day lat-iso dedup (Daniel coach-review 2026-06-10 + the D117 #2
   // "Upper 8→7" intent). The v-taper lat_isolation weekly minimum (1/wk) was
