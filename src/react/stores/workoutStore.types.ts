@@ -607,6 +607,14 @@ export interface WorkoutActions {
     edit: { kg: number; reps: number; rating?: 'usor' | 'potrivit' | 'greu' },
   ) => void;
   /**
+   * Delete ONE logged set. `deleteSessionSet`: a set of the live session (the sets after it
+   * move up). `deleteHistorySet`: a set of a FINISHED session — summary, totals, durable row
+   * (tombstoned by the set's timestamp, so no sync brings it back) and records; the only set
+   * of a session goes through `deleteSession`. Invalid target → safe no-op.
+   */
+  deleteSessionSet: (exIdx: number, setIdx: number) => void;
+  deleteHistorySet: (sessionTs: number, exerciseId: string, setIdx: number) => void;
+  /**
    * Delete a logged session from `sessionsHistory` by its `ts` (mislogged
    * workout — per-entry remove from Istoric). Records a tombstone
    * (`deletedSessionTs`) so the cloud sync cannot resurrect it on hydrate (the

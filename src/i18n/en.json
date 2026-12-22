@@ -721,6 +721,14 @@
       "chipHint": "tap to correct"
     }
   },
+  "setDelete": {
+    "cta": "Delete set",
+    "ctaAria": "Delete set {n}",
+    "question": "Delete set {n}? This can't be undone.",
+    "lastSetQuestion": "This is the only set in the session. Delete the whole session? This can't be undone.",
+    "yes": "Delete",
+    "no": "Keep"
+  },
   "scheduleOverride": {
     "subHeaderTitle": "Change today's plan?",
     "heading": "Want a different workout today?",

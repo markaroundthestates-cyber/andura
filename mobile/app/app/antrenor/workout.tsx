@@ -48,7 +48,7 @@ import {
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
-import { readSetEdit } from '../../../../src/react/lib/setEdit';
+import { readSetEdit, targetAfterDelete } from '../../../../src/react/lib/setEdit';
 import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
@@ -73,6 +73,7 @@ import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
+import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
 import { CoachNote } from '../../../components/Workout/CoachNote';
 import { QuarantineNotice } from '../../../components/Workout/QuarantineNotice';
@@ -149,6 +150,7 @@ function WorkoutScreen(): React.JSX.Element {
   const setLiveRec = useWorkoutStore((s) => s.setLiveRec);
   const swapExercise = useWorkoutStore((s) => s.swapExercise);
   const editSessionSet = useWorkoutStore((s) => s.editSessionSet);
+  const deleteSessionSet = useWorkoutStore((s) => s.deleteSessionSet);
   const dropExercise = useWorkoutStore((s) => s.dropExercise);
   const restoreExercise = useWorkoutStore((s) => s.restoreExercise);
   const droppedExercises = useWorkoutStore((s) => s.droppedExercises);
@@ -1264,8 +1266,7 @@ function WorkoutScreen(): React.JSX.Element {
 
   function startEditLoggedSet(idx: number): void {
     const entry = history[safeExIdx]?.[idx];
-    // A metric set's axis is seconds — not editable as kg x reps (web parity).
-    if (!entry || entry.durationSec) return;
+    if (!entry) return;
     setEditingSet(idx);
     setEditSetKg(String(entry.kg));
     setEditSetReps(String(entry.reps));
@@ -1282,6 +1283,28 @@ function WorkoutScreen(): React.JSX.Element {
         return;
       }
       editSessionSet(safeExIdx, editingSet, edit);
+    }
+    setEditingSet(null);
+  }
+
+  // Seconds and bodyweight sets have nothing to correct inline: the card only deletes.
+  const editableInline = editingSet !== null && !isMetricExercise && !currentExercise.isBodyweight && !history[safeExIdx]?.[editingSet]?.durationSec;
+  // The set leaves the session: the ones after it move up and the target follows.
+  function deleteLoggedSet(): void {
+    const logged = history[safeExIdx] ?? [];
+    if (editingSet === null || !logged[editingSet]) return;
+    const next = targetAfterDelete(editingSet, logged, slotAt, { kg: recKg, reps: recReps });
+    deleteSessionSet(safeExIdx, editingSet);
+    if (next.kg !== recKg || next.reps !== recReps || editingSet === logged.length - 1) {
+      setRecKg(next.kg);
+      setRecReps(next.reps);
+      if (!currentExercise.isBodyweight) setKgInput(next.kg);
+      setRepsInput(next.reps);
+      setAdjustNotice(null);
+    }
+    const setIdx = logged.length - 1;
+    if (sessionStart) {
+      setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: slotAt(setIdx).kg, ...next, msg: null });
     }
     setEditingSet(null);
   }
@@ -1750,7 +1773,7 @@ function WorkoutScreen(): React.JSX.Element {
               loggedSets={history[safeExIdx] ?? []}
               currentSetIdx={currentSetIdx}
               isBodyweight={currentExercise.isBodyweight ?? false}
-              {...(isMetricExercise || currentExercise.isBodyweight ? {} : { onEditDone: startEditLoggedSet })}
+              onEditDone={startEditLoggedSet}
             />
 
             {editingSet !== null && (
@@ -1762,6 +1785,7 @@ function WorkoutScreen(): React.JSX.Element {
                 padding={12}
                 innerStyle={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
               >
+                {editableInline && (<>
                 <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
                   {t('workout.editSet.title', { n: editingSet + 1 })}
                 </Text>
@@ -1830,6 +1854,14 @@ function WorkoutScreen(): React.JSX.Element {
                     {editSetError}
                   </Text>
                 )}
+                </>)}
+                <DeleteSetControl
+                  key={editingSet}
+                  n={editingSet + 1}
+                  startAsking={!editableInline}
+                  onDelete={deleteLoggedSet}
+                  {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
+                />
               </WorkoutCard>
             )}
 

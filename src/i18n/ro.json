@@ -721,6 +721,14 @@
       "chipHint": "apasa pentru corectare"
     }
   },
+  "setDelete": {
+    "cta": "Sterge setul",
+    "ctaAria": "Sterge setul {n}",
+    "question": "Stergi setul {n}? Actiunea nu poate fi anulata.",
+    "lastSetQuestion": "E singurul set din sesiune. Stergi toata sesiunea? Actiunea nu poate fi anulata.",
+    "yes": "Sterge",
+    "no": "Pastreaza"
+  },
   "scheduleOverride": {
     "subHeaderTitle": "Schimbi planul de azi?",
     "heading": "Vrei alt antrenament azi?",

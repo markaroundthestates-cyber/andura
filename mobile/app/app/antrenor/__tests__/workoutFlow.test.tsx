@@ -333,6 +333,29 @@ describe('Workout flow — fixing a set already logged', () => {
   });
 });
 
+describe('Workout flow — deleting a set already logged', () => {
+  it('asks first, then the set is gone from the session and from what finishing saves', async () => {
+    planForCall = () => ({ ...PLAN, exercises: [{ ...PLAN.exercises[0]!, sets: 3 }] });
+    render(<Workout />);
+    await logOneSet('potrivit');
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    await logOneSet('greu');
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    fireEvent.press(screen.getByTestId('set-history-0'));
+    fireEvent.press(screen.getByTestId('set-delete-cta'));
+    expect(screen.getByTestId('set-delete-question')).toHaveTextContent(t('setDelete.question', { n: 1 }));
+    fireEvent.press(screen.getByTestId('set-delete-keep'));
+    expect(useWorkoutStore.getState().history[0]).toHaveLength(2);
+    fireEvent.press(screen.getByTestId('set-delete-cta'));
+    const accept = screen.getByTestId('set-delete-accept');
+    expect(accept.props.accessibilityLabel).toBe(t('setDelete.ctaAria', { n: 1 }));
+    fireEvent.press(accept);
+    expect(useWorkoutStore.getState().history[0]!.map((s) => s.rating)).toEqual(['greu']);
+    expect(screen.queryByTestId('edit-logged-set')).toBeNull();
+    expect(screen.queryByTestId('set-history-1')).toBeNull();
+  });
+});
+
 describe('Workout flow — cancel / pause / resume', () => {
   it('cancel (discard) writes nothing: no sessionsHistory, no engine logs, history cleared', async () => {
     render(<Workout />);

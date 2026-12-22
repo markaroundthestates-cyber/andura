@@ -123,6 +123,40 @@ describe('IstoricDetail — edit a logged set', () => {
     expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets[0]).toMatchObject({ kg: 60, reps: 10 });
   });
 
+  it('delete: asks first, then the set leaves the summary and the engine log', () => {
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
+    fireEvent.click(screen.getByTestId('set-delete-cta'));
+    expect(screen.getByTestId('set-delete-question').textContent).toBe("Delete set 1? This can't be undone.");
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets).toHaveLength(2);
+    fireEvent.click(screen.getByTestId('set-delete-accept'));
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets.map((s) => s.durationSec)).toEqual([45]);
+    expect(DB.get('logs')).toEqual([]);
+    expect(screen.queryByTestId('detail-set-msp-1')).toBeNull();
+  });
+
+  it('delete the only set: says the whole session goes, then returns to History', () => {
+    const s = sessionFixture();
+    s.exercises![0]!.sets.pop();
+    useWorkoutStore.setState({ sessionsHistory: [s] });
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-editbtn-msp-0'));
+    fireEvent.click(screen.getByTestId('set-delete-cta'));
+    expect(screen.getByTestId('set-delete-question').textContent).toContain('Delete the whole session?');
+    fireEvent.click(screen.getByTestId('set-delete-accept'));
+    expect(useWorkoutStore.getState()).toMatchObject({ sessionsHistory: [], deletedSessionTs: [SESSION_TS] });
+    expect(screen.queryByTestId('istoric-detail')).toBeNull();
+    expect(screen.queryByTestId('istoric-detail-missing')).toBeNull();
+  });
+
+  it('a metric (seconds) set can be deleted, not edited', () => {
+    renderDetail();
+    fireEvent.click(screen.getByTestId('detail-set-deletebtn-msp-1'));
+    expect(screen.queryByTestId('detail-set-edit-kg')).toBeNull();
+    fireEvent.click(screen.getByTestId('set-delete-accept'));
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets).toHaveLength(1);
+  });
+
   it('a metric (seconds) set has no edit affordance', () => {
     renderDetail();
     expect(screen.queryByTestId('detail-set-editbtn-msp-1')).toBeNull();

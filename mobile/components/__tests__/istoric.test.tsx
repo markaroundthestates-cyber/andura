@@ -7,6 +7,7 @@
 // expo-router is stubbed (router.push/replace + useLocalSearchParams) — the only
 // framework edge; the store/aggregate logic is what these prove.
 
+import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 let mockSearchParams: Record<string, string> = {};
@@ -240,6 +241,27 @@ describe('IstoricDetail (RN)', () => {
     fireEvent.changeText(screen.getByTestId('detail-edit-reps-bench-0'), '9');
     fireEvent.press(screen.getByTestId('detail-edit-save-bench-0'));
     expect(set0()).toMatchObject({ kg: 75, reps: 9 });
+  });
+
+  it('deletes one set via the two-tap confirm, on 48 dp targets', () => {
+    const ts = Date.now() - DAY;
+    const s = seededSession(ts);
+    const first = s.exercises[0]!.sets[0]!;
+    s.exercises[0]!.sets = [first, { ...first, kg: 82.5, timestamp: first.timestamp + 150_000 }];
+    act(() => {
+      useWorkoutStore.setState({ sessionsHistory: [s] });
+    });
+    mockSearchParams = { sessionId: String(ts) };
+    render(<IstoricDetail />);
+    fireEvent.press(screen.getByTestId('detail-set-fix-bench-0'));
+    const cta = screen.getByTestId('set-delete-cta');
+    expect(cta.props.accessibilityLabel).toBe(t('setDelete.ctaAria', { n: 1 }));
+    expect(StyleSheet.flatten(cta.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    fireEvent.press(cta);
+    expect(StyleSheet.flatten(screen.getByTestId('set-delete-accept').props.style).minHeight).toBeGreaterThanOrEqual(48);
+    fireEvent.press(screen.getByTestId('set-delete-accept'));
+    expect(useWorkoutStore.getState().sessionsHistory[0]!.exercises![0]!.sets.map((x) => x.kg)).toEqual([82.5]);
+    expect(screen.queryByTestId('detail-set-bench-1')).toBeNull();
   });
 
   it('deletes the session via the two-tap confirm + returns to the tab', () => {
