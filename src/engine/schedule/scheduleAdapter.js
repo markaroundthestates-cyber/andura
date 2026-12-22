@@ -41,6 +41,7 @@ export {
 export {
   getMissingEquipment,
   setMissingEquipment,
+  saveMissingEquipment,
   toggleMissingEquipment,
 } from './scheduleAdapter/missingEquipmentStorage.js';
 

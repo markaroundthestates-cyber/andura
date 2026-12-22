@@ -2,7 +2,7 @@
 // RN twin of src/react/routes/screens/antrenor/AparateLipsa.tsx. Permanent
 // missing-equipment picker (home gym / sala mica) — distinct from EquipmentSwap
 // (temporarily busy). The selection persists durably via
-// scheduleAdapter.setMissingEquipment (kv-backed wv2-missing-equipment) so
+// scheduleAdapter.saveMissingEquipment (kv-backed wv2-missing-equipment) so
 // getDailyWorkout filters/substitutes exercises needing absent equipment on the
 // next composition. ALL store/engine logic kept 1:1: hydrate from
 // getMissingEquipment, origin-aware save (from:'workout' → workout-preview with
@@ -25,7 +25,7 @@ import { PressScale } from '../../../components/Press';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import {
   getMissingEquipment,
-  setMissingEquipment,
+  saveMissingEquipment,
   getMissingEquipmentExercises,
   addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
@@ -82,7 +82,8 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
   // entry passes nothing → save returns to Cont.
   const from = params.from;
   // Hydrate from persistence — the previous selection survives reload.
-  const [missing, setMissing] = useState<Set<string>>(() => new Set(getMissingEquipment()));
+  const [opened] = useState(() => getMissingEquipment());
+  const [missing, setMissing] = useState<Set<string>>(() => new Set(opened));
 
   // Per-EXERCISE equipment-missing memory (EN canonical names). A remembered
   // exercise stays out of future sessions until removed here (= got the machine).
@@ -123,7 +124,7 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
   function handleSave(): void {
     // Persist durable — getDailyWorkout consumes wv2-missing-equipment at the
     // next composition (excludes/substitutes the affected exercises).
-    setMissingEquipment(Array.from(missing));
+    saveMissingEquipment(opened, missing);
     if (from === 'workout') {
       // Immediate hand-off. WorkoutPreview consumes equipmentContext.
       // busyCoarseTypes — map the just-selected picker IDs to their coarse

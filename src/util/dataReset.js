@@ -16,6 +16,8 @@ import {
   CDL_KEYS,
   DYNAMIC_KEY_PREFIXES,
   PRESERVE_ON_RESET_KEYS,
+  ACCOUNT_CHOICE_KEYS,
+  ACCOUNT_CHOICES_EVENT,
 } from './dataRegistry.js';
 import { UNSENT_KEY } from './unsent.js';
 import { DATA_OWNER_UID_KEY } from './dataOwner.js';
@@ -115,8 +117,39 @@ export function clearUserDataKeys() {
     if (localStorage.getItem(key) !== null) toRemove.add(key);
   }
 
+  // The language and theme stay, so their write times stay with them: without one they
+  // would never be sent again after the reset emptied the account's copy.
+  const kept = Object.entries(readStamps()).filter(([k]) => ACCOUNT_CHOICE_KEYS.includes(k));
   for (const key of toRemove) localStorage.removeItem(key);
+  if (kept.length > 0) localStorage.setItem(STAMPS_KEY, JSON.stringify(Object.fromEntries(kept)));
   return toRemove.size;
+}
+
+const STAMPS_KEY = 'sync-lww-ts';
+
+/** @returns {Record<string, number>} */
+function readStamps() {
+  try { return JSON.parse(localStorage.getItem(STAMPS_KEY) || 'null') || {}; } catch { return {}; }
+}
+
+/**
+ * Take the account's language and theme off this device (sign-out, another account).
+ * @param {boolean} [onlyUnclaimed] only those nobody's account claimed: left on the phone by
+ *   whoever signed out on a version from before they were synced (firebase.js _claimChoices)
+ */
+export function clearAccountChoices(onlyUnclaimed = false) {
+  const stamps = readStamps();
+  const gone = ACCOUNT_CHOICE_KEYS.filter((k) => !onlyUnclaimed || stamps[k] === undefined);
+  for (const k of gone) {
+    localStorage.removeItem(k);
+    if (k === 'app-locale') localStorage.removeItem('sf.locale'); // the copy i18n reads
+    delete stamps[k];
+  }
+  if (localStorage.getItem(STAMPS_KEY) !== null) {
+    if (Object.keys(stamps).length > 0) localStorage.setItem(STAMPS_KEY, JSON.stringify(stamps));
+    else localStorage.removeItem(STAMPS_KEY);
+  }
+  if (gone.length > 0) window.dispatchEvent(new CustomEvent(ACCOUNT_CHOICES_EVENT));
 }
 
 /**
@@ -231,6 +264,7 @@ export async function clearUserCloudData() {
  */
 export async function wipeUserDataOnLogout() {
   clearUserDataKeys();
+  clearAccountChoices();
   let owner = null;
   try {
     owner = localStorage.getItem(DATA_OWNER_UID_KEY);
@@ -265,6 +299,7 @@ export async function enforceDataOwner(currentUid) {
   if (prevOwner === currentUid) return false; // same user — keep their data
   const isSwitch = prevOwner !== null && prevOwner !== currentUid;
   if (isSwitch) clearUserDataKeys();
+  clearAccountChoices(!isSwitch);
   // Record ownership now, in the same tick the uid was read: after the awaited wipe the
   // user may have signed out again.
   try { localStorage.setItem(DATA_OWNER_UID_KEY, currentUid); } catch { /* non-fatal */ }

@@ -26,6 +26,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   SYNC_CLASSIFICATION,
   CDL_KEYS,
+  ACCOUNT_CHOICE_KEYS,
   USER_DATA_KEYS,
   TEST_RESIDUE_KEYS,
 } from '../util/dataRegistry.js';
@@ -105,7 +106,9 @@ describe('sync invariant — data classification SSOT (dataRegistry.SYNC_CLASSIF
     // A synced key the reset registry does not know about would survive a local
     // wipe while the cloud copy is cleared → cross-user bleed. Mirrors the
     // dataRegistry SYNC_KEYS ⊆ RESET guard, asserted here from the classification.
-    const resetCovered = new Set([...USER_DATA_KEYS, ...TEST_RESIDUE_KEYS, ...CDL_KEYS]);
+    // ACCOUNT_CHOICE_KEYS survive a reset by the same user only: dataReset.accountChoices.test.js
+    // holds the sign-out and the account switch to clearing them.
+    const resetCovered = new Set([...USER_DATA_KEYS, ...TEST_RESIDUE_KEYS, ...CDL_KEYS, ...ACCOUNT_CHOICE_KEYS]);
     const orphan = Object.keys(SYNC_CLASSIFICATION).filter((k) => !resetCovered.has(k));
     expect(orphan, `classified keys not in reset registry: ${orphan.join(', ')}`).toHaveLength(0);
   });

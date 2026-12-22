@@ -24,9 +24,9 @@
 // refusal/skipped read-side, so a movement remembered under a historical alias
 // AND its current name yields one entry the (untouched) pipeline matches against.
 //
-// Device-local v1 (NOT in firebase.js SYNC_KEYS — same as wv2-refusal-counter /
-// wv2-missing-equipment / wv2-skipped-exercises). Cleared with the rest of the
-// wv2 layer on a full data reset. Reversible: removeMissingEquipmentExercise (the
+// Both lists sync, each on its own (firebase.js LWW_SYNC_KEYS); neither ever edits the other.
+// Cleared with the rest of the wv2 layer on a full data reset.
+// Reversible: removeMissingEquipmentExercise (the
 // Account list's remove action) makes the exercise available again.
 
 import { DB } from '../../../db.js';

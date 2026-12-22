@@ -19,6 +19,7 @@ import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
 import { useAppStore } from '../../../../src/react/stores/appStore';
 import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
+import { clearAccountChoices } from '../../../../src/util/dataReset.js';
 import { signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
 import { clearDeletionMarker, hardDeleteCloudUser } from '../../../../src/react/lib/accountDeletion';
 import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
@@ -43,6 +44,7 @@ function wipeAllLocalData(): void {
     // clearAll() on native (CR-03). Previously native was typeof-guarded → MMKV
     // survived the hard-delete-now path.
     kv.clearAll();
+    clearAccountChoices(); // the language and theme still in memory
     // RN consistency (W1a) — suppress marker via kv (MMKV on native; firebase.js
     // READS it via kv). Set AFTER the clear so it survives the wipe. Web stays
     // localStorage.

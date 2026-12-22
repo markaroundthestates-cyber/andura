@@ -2329,6 +2329,13 @@
       "noAccount1": "You don't have an account: your workouts and records are only on this phone.",
       "noAccount2": "If you leave now, they are erased for good. To keep them, download them first from Account > Download data."
     },
+    "switchAccount": {
+      "title": "Another account",
+      "heading": "Switch accounts?",
+      "body": "This phone still holds another account's data. Signing in with this one erases it from the phone.",
+      "unsynced": "The latest changes in that account haven't reached it yet. If you switch now, they're lost. To keep them, cancel, sign in to that account and connect to the internet.",
+      "acceptCta": "Switch anyway"
+    },
     "deleteAccount": {
       "title": "Delete account",
       "heading": "Heads up",

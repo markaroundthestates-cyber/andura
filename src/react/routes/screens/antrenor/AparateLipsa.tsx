@@ -37,7 +37,7 @@ import { SubHeader } from '../../../components/SubHeader';
 import { t } from '../../../../i18n/index.js';
 import {
   getMissingEquipment,
-  setMissingEquipment,
+  saveMissingEquipment,
   getMissingEquipmentExercises,
   addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
@@ -82,9 +82,8 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
   // workout-preview — user a venit din setari, nu dintr-un antrenament).
   const from = (location.state as { from?: string } | null)?.from;
   // Hydrate din persistenta — selectia anterioara survives reload.
-  const [missing, setMissing] = useState<Set<string>>(
-    () => new Set(getMissingEquipment())
-  );
+  const [opened] = useState(() => getMissingEquipment());
+  const [missing, setMissing] = useState<Set<string>>(() => new Set(opened));
 
   // Founder Busy/Missing redesign 2026-06-12 — the PER-EXERCISE equipment-missing
   // memory (the in-session "Aparat lipsa" confirm writes EN canonical names here).
@@ -145,14 +144,14 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
   function handleSave(): void {
     // Persist durable — getDailyWorkout consuma wv2-missing-equipment la
     // urmatoarea compunere a antrenamentului (exclude/substituie exercitiile).
-    setMissingEquipment(Array.from(missing));
+    saveMissingEquipment(opened, missing);
     if (from === 'workout') {
       // 06.AD.025 — immediate hand-off. WorkoutPreview consumes
       // `equipmentContext.busyCoarseTypes` (NOT a raw `missingEquipment` list,
       // which it never read → dead state). Map the just-selected picker IDs to
       // their coarse equipment_type(s) so the previewed session re-skins the
       // affected rows NOW (recomposeWithBusyTypes), matching the EquipmentSwap
-      // hand-off shape. The persisted setMissingEquipment above still feeds
+      // hand-off shape. The persisted list above still feeds
       // getDailyWorkout for subsequent sessions.
       navigate(gotoPath('workout-preview'), {
         state: {

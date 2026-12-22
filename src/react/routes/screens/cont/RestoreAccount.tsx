@@ -18,6 +18,7 @@ import { logger } from '../../../../util/logger.js';
 import { useAppStore } from '../../../stores/appStore';
 import { SubHeader } from '../../../components/SubHeader';
 import { resetInMemoryStores } from '../../../lib/resetStores';
+import { clearAccountChoices } from '../../../../util/dataReset.js';
 import { signOut as authSignOut, getAuthState } from '../../../../auth.js';
 import { clearDeletionMarker, hardDeleteCloudUser } from '../../../lib/accountDeletion';
 import { disableDesktopFeed } from '../../../lib/desktopFeed';
@@ -40,6 +41,7 @@ function wipeAllLocalData(): void {
     // (the F2 fix) and stays in lock-step with every future store.
     resetInMemoryStores();
     localStorage.clear();
+    clearAccountChoices(); // the language and theme still in memory
     localStorage.setItem('__suppressFirebaseSyncUntil', String(Date.now() + 10000));
   } catch (e) {
     logger.warn('[RestoreAccount] wipe failed:', e);

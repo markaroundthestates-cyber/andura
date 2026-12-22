@@ -17,6 +17,7 @@ import {
   DYNAMIC_KEY_PREFIXES,
   PRESERVE_ON_RESET_KEYS,
   CDL_KEYS,
+  ACCOUNT_CHOICE_KEYS,
   getAllDynamicKeys,
 } from '../dataRegistry.js';
 import { SYNC_KEYS } from '../../firebase.js';
@@ -111,7 +112,9 @@ describe('dataRegistry — key list integrity', () => {
   // overwrites it (cross-user data bleed). This caught dp-strength-posterior /
   // -recovery-constants / -exercise-pain / -equipment-ladder + tombstones.
   it('every SYNC_KEY is covered by the local reset registry (SYNC_KEYS ⊆ RESET set)', () => {
-    const resetCovered = new Set([...USER_DATA_KEYS, ...TEST_RESIDUE_KEYS, ...CDL_KEYS]);
+    // ACCOUNT_CHOICE_KEYS survive a reset by the same user only: dataReset.accountChoices.test.js
+    // holds the sign-out and the account switch to clearing them.
+    const resetCovered = new Set([...USER_DATA_KEYS, ...TEST_RESIDUE_KEYS, ...CDL_KEYS, ...ACCOUNT_CHOICE_KEYS]);
     const uncovered = SYNC_KEYS.filter(k => !resetCovered.has(k));
     expect(uncovered, `SYNC_KEYS not in reset registry: ${uncovered.join(', ')}`).toHaveLength(0);
   });

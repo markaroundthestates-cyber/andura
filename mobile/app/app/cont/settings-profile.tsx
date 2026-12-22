@@ -93,6 +93,8 @@ export default function SettingsProfile() {
     const v = DB.get('bf-override');
     return v != null ? String(v) : '';
   });
+  // What was saved when the screen opened (or at the last save here).
+  const bfSaved = useRef<number | null>(bfOverride === '' ? null : Number(bfOverride));
 
   // BF derivations — identical priority chain to web: skinfold J-P > US Navy >
   // Deurenberg (capped). Build engine args omitting empty fields.
@@ -270,15 +272,13 @@ export default function SettingsProfile() {
     if (Object.keys(entry).length > 1) {
       addBodyDataEntry(entry);
     }
-    if (bfManual) {
-      const ov = Number(bfOverride);
-      if (Number.isFinite(ov) && ov >= 3 && ov <= 60) {
-        DB.set('bf-override', ov);
-      } else {
-        DB.set('bf-override', null);
-      }
-    } else {
-      DB.set('bf-override', null);
+    // Written only when the user changed it here: saving another field would send the value
+    // this screen opened with over a newer one from another phone.
+    const ov = Number(bfOverride);
+    const bfNext = bfManual && Number.isFinite(ov) && ov >= 3 && ov <= 60 ? ov : null;
+    if (bfNext !== bfSaved.current) {
+      DB.set('bf-override', bfNext);
+      bfSaved.current = bfNext;
     }
     setSaved(true);
   }

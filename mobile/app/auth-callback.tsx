@@ -36,10 +36,13 @@ import {
   parseMagicLinkUrl,
   getPendingEmail,
   signInWithGoogleIdToken,
+  getAuthState,
   AUTH_STORAGE_KEYS,
+  SWITCH_CANCELLED,
 } from '../../src/auth.js';
 import { runPostAuthSync } from '../../src/react/lib/reactBoot';
 import { kv } from '../../src/storage/kv';
+import { useSwitchConfirm } from '../components/cont/SwitchAccountConfirm';
 import { useTheme } from '../lib/theme';
 import { useReducedMotion } from '../lib/useReducedMotion';
 import { t } from '../../src/i18n/index.js';
@@ -109,6 +112,7 @@ export default function AuthCallback(): React.JSX.Element {
   // The deep-link URL that opened the app (native). null until resolved; on web
   // export this stays null and splitUrl falls back to window.location.
   const incomingUrl = Linking.useURL();
+  const { confirmSwitch, question } = useSwitchConfirm();
 
   useEffect(() => {
     let cancelled = false;
@@ -124,8 +128,9 @@ export default function AuthCallback(): React.JSX.Element {
       // Google OAuth return path — exchange the #id_token via signInWithIdp.
       const googleIdToken = parseGoogleIdToken(hash);
       if (googleIdToken) {
-        const result = await signInWithGoogleIdToken(googleIdToken);
+        const result = await signInWithGoogleIdToken(googleIdToken, { confirmSwitch });
         if (cancelled) return;
+        if (!result.ok && result.error === SWITCH_CANCELLED) { router.replace((getAuthState() ? APP_HOME : '/auth') as never); return; }
         if (result.ok) {
           setAuthenticated(true);
           await awaitRestoreOrTimeout();
@@ -148,8 +153,9 @@ export default function AuthCallback(): React.JSX.Element {
         if (!cancelled) router.replace('/auth?error=missing_params' as never);
         return;
       }
-      const result = await verifyMagicLink(email, oobCode);
+      const result = await verifyMagicLink(email, oobCode, { confirmSwitch });
       if (cancelled) return;
+      if (!result.ok && result.error === SWITCH_CANCELLED) { router.replace((getAuthState() ? APP_HOME : '/auth') as never); return; }
       if (result.ok) {
         setAuthenticated(true);
         await awaitRestoreOrTimeout();
@@ -172,7 +178,9 @@ export default function AuthCallback(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [incomingUrl, setAuthenticated]);
+  }, [incomingUrl, setAuthenticated, confirmSwitch]);
+
+  if (question) return question;
 
   return (
     <SafeAreaView

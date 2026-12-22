@@ -117,6 +117,7 @@ export function commitCalendarEdit(
 export function resetWeekOverride(): void;
 export function getMissingEquipment(): string[];
 export function setMissingEquipment(list: string[]): void;
+export function saveMissingEquipment(opened: Iterable<string>, saved: Iterable<string>): void;
 export function toggleMissingEquipment(equipmentId: string): string[];
 // Founder Busy/Missing redesign 2026-06-12 — per-EXERCISE equipment-missing memory.
 export const EQUIPMENT_MISSING_EXERCISES_KEY: string;

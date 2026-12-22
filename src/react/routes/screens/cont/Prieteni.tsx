@@ -24,7 +24,10 @@ export function Prieteni(): JSX.Element {
   const [friends, setFriends] = useState<Friend[]>(() => cachedFriends());
   const [asked, setAsked] = useState<string[]>(() => askedEmails());
   const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [name, setName] = useState(() => myPartnerName());
+  // Untouched, the field follows the stored name: a sync that lands with the screen open
+  // must not be answered with the old one.
+  const [typedName, setName] = useState<string | null>(null);
+  const name = typedName ?? myPartnerName();
   const [email, setEmail] = useState('');
   const [result, setResult] = useState<RequestResult | null>(null);
   const [busy, setBusy] = useState(false);

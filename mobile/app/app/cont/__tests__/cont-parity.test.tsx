@@ -51,6 +51,17 @@ describe('SettingsProfile parity', () => {
     expect(screen.getByTestId('settings-profile-saved')).toBeTruthy();
   });
 
+  it('saving another field does not write over a body fat that arrived meanwhile', () => {
+    DB.set('bf-override', 22);
+    render(<SettingsProfile />);
+    DB.set('bf-override', 15.8); // brought by the sync with the screen open
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(DB.get('bf-override')).toBe(15.8);
+    fireEvent.press(screen.getByTestId('profile-bf-manual'));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(DB.get('bf-override')).toBeNull();
+  });
+
   it('flags and blocks an absurd waist measurement', () => {
     render(<SettingsProfile />);
     fireEvent.changeText(screen.getByTestId('profile-waist-input'), '1000');

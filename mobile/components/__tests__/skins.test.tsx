@@ -402,3 +402,32 @@ describe('clips that follow one another', () => {
     delete mockPlayer.duration;
   });
 });
+
+// Synced since 2026-12-22 (src/firebase.js SYNC_KEYS).
+describe('a theme picked on another phone', () => {
+  const arrives = (v: unknown): void => {
+    if (v === null) kv.removeItem(SKIN_KEY); else kv.setItem(SKIN_KEY, JSON.stringify(v));
+    act(() => { globalThis.dispatchEvent(new CustomEvent('andura:choices')); });
+  };
+  const Paper = () => <Text testID="paper">{useTheme().colors.paper}</Text>;
+
+  it('comes on without a restart, and goes away with the account', () => {
+    arrives({ id: 'alpha', mode: 'lite' });
+    expect(useSkinStore.getState()).toMatchObject({ id: 'alpha', mode: 'lite' });
+    arrives(null);
+    expect(useSkinStore.getState()).toMatchObject({ id: null, mode: 'full' });
+  });
+
+  it('not in this build: the classic look, and the choice is not written over', () => {
+    arrives(null);
+    render(<Paper />);
+    const classic = screen.getByTestId('paper').props.children;
+    const stamps = kv.getItem('sync-lww-ts');
+    arrives({ id: 'not-in-this-build', mode: 'full' });
+    expect(screen.getByTestId('paper').props.children).toBe(classic);
+    render(<SkinPicker />);
+    expect(packFor(useSkinStore.getState().id)).toBeNull();
+    expect(kv.getItem(SKIN_KEY)).toBe(JSON.stringify({ id: 'not-in-this-build', mode: 'full' }));
+    expect(kv.getItem('sync-lww-ts')).toBe(stamps);
+  });
+});
