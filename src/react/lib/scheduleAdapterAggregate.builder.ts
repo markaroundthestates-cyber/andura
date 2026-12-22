@@ -23,6 +23,7 @@ import { DB } from '../../db.js';
 import { resolvePersonaId, resolveGoalId } from '../../engine/periodization/volumeLandmarks.js';
 import { computeMacrocycleBlock } from '../../engine/periodization/macrocycle.js';
 import { DELOAD_BIAS_PULL_FORWARD } from '../../engine/periodization/index.js';
+import { lightWeekGap } from '../../engine/deload/lightWeekGap.js';
 import { estimateBfFraction, measuredBfPercent } from './bodyComp';
 import { useProgresStore, latestBodyMeasurements } from '../stores/progresStore';
 import { detectSubRecoveryDrift } from '../../engine/dp/subRecoveryDrift.js';
@@ -698,6 +699,14 @@ export function buildUserStateForPipeline(): {
       deloadPulledThisMeso = false;
     }
   }
+  // dp_deload_no_chain_v1 — is today in a scheduled light week, and did a light one just run?
+  const goalId = resolveGoalId(typeof onboardingData.goal === 'string' ? { goal: onboardingData.goal } : {});
+  const mesoWeek = computeMacrocycleBlock(trainingWeeks, goalId).weekInMesocycle;
+  const weekPulled = deloadPulledThisMeso ?? energyDeloadBias >= DELOAD_BIAS_PULL_FORWARD;
+  const inScheduledDeload = mesoWeek === (weekPulled ? 3 : 4);
+  const lightGap = isEnabled('dp_deload_no_chain_v1')
+    ? lightWeekGap(sessionsHistory, now, inScheduledDeload ? (new Date(now).getDay() + 6) % 7 : -1)
+    : { skipScheduled: false, holdReactive: false };
   // Intra-week deficit recovery (D-intra-week 2026-06-04) — DONE working-set volume
   // per Big-11 EN group for the CURRENT microcycle, computed React-side from the
   // RAW sessionsHistory (each LastSessionSummary carries per-exercise `sets`). The
@@ -824,6 +833,8 @@ export function buildUserStateForPipeline(): {
       // spread: both flags OFF → {} → these keys are absent → the deload trigger
       // hierarchy reads undefined → byte-identical to today.
       ...deloadTelemetry,
+      ...(lightGap.holdReactive ? { suppressReactiveDeload: true } : {}),
+      ...(lightGap.skipScheduled ? { scheduledDeloadDone: true } : {}),
       // #76 deloadBias → periodization deload CADENCE. Only set when a real
       // (deficit) bias exists — 0 omitted so periodization reads undefined →
       // byte-identical when the flag is OFF or there's no deficit.

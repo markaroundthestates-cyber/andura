@@ -150,7 +150,9 @@ export async function evaluate(ctx) {
   // bias flipped around the threshold and ran deload → load → deload in three days. When
   // present it wins over today's bias for both the W3 pull and the W4 "consumed".
   const pulls = typeof meta.deloadPulledThisMeso === 'boolean' ? meta.deloadPulledThisMeso : biasHigh;
-  const biasPullsForward = pulls && block.weekInMesocycle === 3;
+  // dp_deload_no_chain_v1 — a reactive deload just ran: this scheduled one is not repeated.
+  const alreadyRested = meta.scheduledDeloadDone === true;
+  const biasPullsForward = pulls && block.weekInMesocycle === 3 && !alreadyRested;
   // dp_deload_pull_consumes_w4_v1 (founder live 2026-08-28) — the W3 pull-forward
   // means the deload lands a week SOONER, not an EXTRA week: with a sustained
   // deficit the bias stays high, so W3 deloaded AND then calendar W4 deloaded
@@ -161,13 +163,15 @@ export async function evaluate(ctx) {
   // dp_energy_volume_v1 is pinned OFF in fp, so fp never reaches this branch).
   const biasConsumedW4 =
     pulls && block.weekInMesocycle === 4 && isEnabled('dp_deload_pull_consumes_w4_v1');
-  const effectiveWeekInMeso = biasPullsForward ? 4 : biasConsumedW4 ? 1 : block.weekInMesocycle;
+  const reactiveConsumedW4 = alreadyRested && block.weekInMesocycle === 4;
+  const effectiveWeekInMeso = biasPullsForward ? 4 : biasConsumedW4 || reactiveConsumedW4 ? 1 : block.weekInMesocycle;
   if (biasPullsForward) {
     signals.push('deload_cadence_pull_forward_w3_to_w4_energy_deficit_bias_76');
   }
   if (biasConsumedW4) {
     signals.push('deload_cadence_w4_consumed_by_w3_pull_no_back_to_back');
   }
+  if (alreadyRested) signals.push('scheduled_deload_skipped_reactive_just_ran');
   trace.deloadBias = Number.isFinite(deloadBias) ? deloadBias : null;
   trace.biasPullsForward = biasPullsForward;
 

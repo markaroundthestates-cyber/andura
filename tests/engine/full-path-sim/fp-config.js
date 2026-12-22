@@ -153,6 +153,11 @@ export const FLIPPED_FLAGS = Object.freeze([
   // Founder 2026-12-22 — lat isolation before the curls (order only).
   'dp_lat_iso_before_curls_v1',
   'dp_chest_iso_before_triceps_v1',
+  'dp_no_limit_full_session_v1',
+  'dp_deload_no_chain_v1',
+  'dp_bottom_rung_swap_v1',
+  'dp_glute_squat_credit_v1',
+  'dp_elbow_triceps_v1',
   // THE FLIP 2026-06-14 (orphaned-hamstrings fix) — the masa/forta HAMSTRING floor defaults
   // ON (a hypertrophy/strength program never zeroes hamstrings on a leg-training cluster: a
   // hinge/leg-curl is injected via a length-stable swap when hams would be 0). The fp cohort

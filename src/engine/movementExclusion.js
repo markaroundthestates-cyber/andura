@@ -120,6 +120,11 @@ const SHOULDER_IMPINGE_NAME_RE = /behind.?the.?back|behind.?the.?neck|behind.?ne
 // same raised range that hurts, and it keys as a chest press, so the shoulder rules missed
 // it (a "my shoulder hurts" beginner opened on Smith Incline Bench 4x8). The flat press stays.
 const INCLINE_PRESS_NAME_RE = /incline.*(press|bench)|(press|bench).*incline/i;
+// dp_elbow_triceps_v1 (founder 2026-12-22) — an elbow report only pinned the lift it was
+// made on, so the next day still pressed close-grip or stretched the triceps overhead, the
+// two that load the elbow most. By name: both key as shared tokens (`press`, `extension`).
+export const ELBOW_SENTINEL = '__elbow__';
+const ELBOW_NAME_RE = /close.?grip.*(bench|press)|(bench|press).*close.?grip|\bjm press|overhead.*(triceps|extension)/i;
 // Lookback for a Pain CDL report to count as a CURRENT contraindication. Matches
 // INJURY_LOOKBACK_DAYS (scheduleAdapterAggregate.injury.ts) so the exclusion + the
 // pipeline injury gate agree on "recent".
@@ -254,6 +259,11 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
     if (list) hadInjury = true;
     if (g === 'picioare-quads' || g === 'picioare-hamstrings') hasKnee = true;
     if (g === 'umeri') hasShoulder = true;
+    // Only the elbow regions map to the triceps (PAIN_REGION_GROUP_MAP).
+    if (g === 'triceps' && isEnabled('dp_elbow_triceps_v1')) {
+      tokens.add(ELBOW_SENTINEL);
+      hadInjury = true;
+    }
   }
   for (const r of refusedPatterns || []) {
     if (r === 'lumbar' && !isEnabled('dp_lumbar_refusal_v1')) continue;
@@ -347,6 +357,7 @@ export function isExcludedMovement(name, movementToken, excl) {
   if (excl.tokens.has(SHOULDER_IMPINGE_SENTINEL) && INCLINE_PRESS_NAME_RE.test(lower) && isEnabled('dp_shoulder_incline_v1')) {
     return true;
   }
+  if (excl.tokens.has(ELBOW_SENTINEL) && ELBOW_NAME_RE.test(lower)) return true;
   // dp_glute_drive_hip_thrust_v1 — the Glute Drive machine IS a hip thrust under a
   // brand name (keys `name:glute drive machine`), so a hip-thrust refusal / back injury
   // missed it (founder 2026-10-23: his friend refuses hip thrust; the plan gave Glute Drive).

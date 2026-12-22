@@ -689,6 +689,7 @@
       "warmupRampAriaLabel": "Seturi de incalzire pentru primul exercitiu",
       "exercisesHeading": "Exercitii",
       "swappedPrefix": "Inlocuit · {reason}",
+      "tooHeavyAtBottom": "{original}: cea mai mica greutate e inca prea mare",
       "exerciseDetail": "{sets} seturi - {kg} kg - {reps} reps",
       "exerciseDetailPerHand": "{sets} seturi - {kg} kg/mana - {reps} reps",
       "exerciseDetailBodyweight": "{sets} seturi - greutatea corpului - {reps} reps",

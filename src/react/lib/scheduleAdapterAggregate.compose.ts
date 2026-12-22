@@ -8,7 +8,7 @@
 // the public API is unchanged.
 
 import { logger } from '../../util/logger.js';
-import { getDailyWorkout } from '../../engine/schedule/scheduleAdapter.js';
+import { getDailyWorkout, isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
@@ -27,7 +27,9 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
+import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
@@ -58,6 +60,7 @@ import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
 import { mevTopUp } from './mevTopUp';
+import { withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
   recomputeWeeklyDelivered,
@@ -1730,7 +1733,7 @@ export async function composePlannedWorkoutToday(
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
     const refusedNow = swapExclusions();
-    const planExercises = isEnabled('dp_used_variant_v1')
+    const usedExercises = isEnabled('dp_used_variant_v1')
       ? onUsedVariants(
         stationed,
         (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow),
@@ -1738,11 +1741,23 @@ export async function composePlannedWorkoutToday(
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
       )
       : stationed;
+    // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
+    const equipmentOk = usedVariantEquipmentGate(userState.user);
+    const planExercises: ReadonlyArray<(typeof usedExercises)[number] & { easierOf?: string }> = isEnabled('dp_bottom_rung_swap_v1')
+      ? onEasierLifts(usedExercises, {
+        now: now.getTime(),
+        minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
+        allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n)
+          && !(refusedNow !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refusedNow)),
+      })
+      : usedExercises;
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
       const ex = planExercises[idx]!;
-      mapped.push(await composeStep(run, 'exercise', () =>
+      const easierNote = ex.easierOf
+        ? { swapReason: t('workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
+      const step = await composeStep(run, 'exercise', () =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1757,7 +1772,8 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-      ));
+      );
+      mapped.push(easierNote ? { ...step, ...easierNote } : step);
     }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
@@ -1812,6 +1828,9 @@ export async function composePlannedWorkoutToday(
         ? Math.min(userTimeMin as number, ABSOLUTE_SESSION_CAP_MIN)
         : Math.min(personaFatigueCap, userTimeMin as number)
       : personaFatigueCap;
+    // dp_no_limit_full_session_v1 — no minutes picked = the whole planned session: none of
+    // the time trims below runs. The set caps that are not about time stay.
+    const noTimeLimit = !hasUserTimeCap && isEnabled('dp_no_limit_full_session_v1');
     // HARD USER TIME-CAP fit (dp_hard_time_cap_v1) — the persona-derived floor (>=4 ex /
     // per-position sets / >=25min) stops the trim short of a tight USER budget (4 heavy
     // compounds at 3 sets, 180s rests ≈ 52min never reaches a stated 35-min cap — the
@@ -1956,7 +1975,7 @@ export async function composePlannedWorkoutToday(
     const trimCapMin = isEnabled('dp_user_cap_own_pace_v1') && hasUserTimeCap && timeCapMin === userTimeMin && pace > 1
       ? timeCapMin / pace
       : timeCapMin;
-    const fatigueTrimmed = trimSessionToTimeBudget(
+    const fatigueTrimmed = noTimeLimit ? energyScaled : trimSessionToTimeBudget(
       energyScaled,
       warmup?.durationMin ?? 0,
       trimCapMin,
@@ -1966,7 +1985,12 @@ export async function composePlannedWorkoutToday(
     // dp_lone_day_mev_time_v1 — the fatigue-scaled cap (legs 75 x 0.8) may not take a group
     // trained once a week under its weekly MEV: trim from the plan to the persona cap in
     // his own minutes, taking only from groups above MEV.
-    const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap
+    // dp_glute_squat_credit_v1 — squats and hinges count half toward the glute minimum.
+    const gluteFocus = resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset).has('fese');
+    const planFloors = (plan as { __dayFloors?: Record<string, number> }).__dayFloors;
+    const gluteFloor = { fese: planFloors?.fese ?? ISRAETEL_BASELINES.glutes!.MEV };
+    const creditedFloor = gluteFocus ? gluteFloor : withGluteCredit(gluteFloor, energyScaled);
+    const timeTrimmed = isEnabled('dp_lone_day_mev_time_v1') && !hasUserTimeCap && !noTimeLimit
       ? mevSafeTrim(
         energyScaled,
         fatigueTrimmed,
@@ -1976,7 +2000,7 @@ export async function composePlannedWorkoutToday(
         personaTimeCapMin(personaId),
         pace,
         (plan as { __loneDayGroups?: string[] }).__loneDayGroups,
-        (plan as { __dayFloors?: Record<string, number> }).__dayFloors,
+        creditedFloor === gluteFloor ? planFloors : { ...planFloors, ...creditedFloor },
       )
       : fatigueTrimmed;
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim
@@ -1984,7 +2008,7 @@ export async function composePlannedWorkoutToday(
     // When the day is still over the cap in HIS minutes, exercises of groups with NO weekly
     // minimum (MEV 0: abs, forearms) go first, last one first. A full pace-scaled trim cut
     // his Friday legs to 2 calf sets — groups with a minimum are never touched here.
-    const paceTrimmed = isEnabled('dp_pace_trim_v1')
+    const paceTrimmed = isEnabled('dp_pace_trim_v1') && !noTimeLimit
       ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin, absHeld ?? undefined)
       : timeTrimmed;
     // dp_weekly_mev_floor_v1 — the sets each group needs today, inside his minutes. A low
@@ -1998,10 +2022,10 @@ export async function composePlannedWorkoutToday(
       const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
       // An exercise the floor added on top goes first when the day does not fit.
       const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
-      const fitted = ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
+      const fitted = !noTimeLimit && ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
       const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
       trimmedExercises = mevTopUp(energyScaled, fitted, {
-        needs: mevNeeds,
+        needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, fitted),
         duration: ownMin,
         capMin,
         maxSets: sessionSetCap ?? null,

@@ -3170,6 +3170,23 @@ export const FLAGS = Object.freeze({
   //   Progres, folded: bests of 4 weeks and how many held. Reads the log only; does not
   //   touch training. ON since 2026-12-22 (founder), web and native.
   progres_week_summary_v1: { rollout: 1, default: true },
+  // dp_elbow_triceps_v1 (founder 2026-12-22) — an elbow report also takes close-grip presses
+  // and overhead triceps extensions out of the plan; pushdowns carry the triceps sets.
+  dp_elbow_triceps_v1: { rollout: 1, default: true },
+  // dp_glute_squat_credit_v1 (founder 2026-12-22) — a squat, lunge or hinge set counts as half
+  // a set toward the weekly glute minimum; at least half of it stays direct. Not on a glute focus.
+  dp_glute_squat_credit_v1: { rollout: 1, default: true },
+  // dp_bottom_rung_swap_v1 (founder 2026-12-22) — the lightest load of a lift missed its reps two
+  // sessions in a row (dp/tooHeavyFloor.js): the slot takes an easier lift of the same movement.
+  dp_bottom_rung_swap_v1: { rollout: 1, default: true },
+  // dp_deload_no_chain_v1 (founder 2026-12-22) — one light week at a time (deload/lightWeekGap.js):
+  // a reactive deload cancels the scheduled one next to it, and none starts in the week after one.
+  dp_deload_no_chain_v1: { rollout: 1, default: true },
+  // dp_no_limit_full_session_v1 (founder 2026-12-22) — "No limit" on the time screen gives
+  //   the whole planned session: the persona / leg-day time trims and the pace trim run only
+  //   when minutes are picked. Set caps that are not about time stay (senior and beginner
+  //   caps, recovery, deload, MRV). compose.ts. Pinned OFF in fp + sims.
+  dp_no_limit_full_session_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
