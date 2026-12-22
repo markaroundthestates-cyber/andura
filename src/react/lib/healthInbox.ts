@@ -6,9 +6,11 @@ import type { NutritionDailyEntry } from '../stores/nutritionStore';
 // newer, also when this device imported before it had read the cloud. `grow` (the direct
 // Health Connect read): a day imported here rises to the source's current total when a
 // meal was logged late, stamped from noon up so the new total wins everywhere.
+// `sealedThrough`: the kcal a sealed metabolic forecast read (up to that day) stay as they
+// were; a day that had none can still be filled.
 const GROWN_SPAN_MS = 1000;
 export function mergeHealthDays(
-  raw: unknown, weights: WeightEntry[], meals: NutritionDailyEntry[], now = new Date(), opts: { grow?: boolean } = {},
+  raw: unknown, weights: WeightEntry[], meals: NutritionDailyEntry[], now = new Date(), opts: { grow?: boolean; sealedThrough?: string | null } = {},
 ) {
   const weightLog = [...weights];
   const dailyLog = [...meals];
@@ -42,7 +44,8 @@ export function mergeHealthDays(
       const old = dailyLog[i];
       const oldTs = old?.kcalTs ?? -1;
       const imported = oldTs === dayStart || (oldTs >= ts && oldTs < ts + GROWN_SPAN_MS);
-      const grows = opts.grow === true && imported && old?.kcal != null && kcal > old.kcal;
+      const sealed = opts.sealedThrough != null && date <= opts.sealedThrough;
+      const grows = opts.grow === true && !sealed && imported && old?.kcal != null && kcal > old.kcal;
       if (old && !grows && (old.kcal != null || old.kcalTs !== 0)) continue;
       const base = old ?? { dateISO: date, protein: null, proteinTs: 0, ts };
       const entry = { ...base, kcal, kcalTs: grows ? Math.max(ts, oldTs) + 1 : dayStart };

@@ -16,6 +16,7 @@ import { mergeHealthDays } from '../../src/react/lib/healthInbox';
 import { useProgresStore } from '../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../src/react/stores/nutritionStore';
 import { useAppStore } from '../../src/react/stores/appStore';
+import { sealedThrough } from '../../src/react/lib/metabolicLedger';
 import { getAuthState } from '../../src/auth.js';
 
 // Health Connect belongs to the PHONE, Andura's data to the account: the automatic
@@ -172,12 +173,10 @@ export async function syncHealthConnect(options?: {
       }
     }
 
-    // 2. Nutrition records -> summed daily kcal per local calendar day.
+    // 2. Nutrition records -> daily kcal per local calendar day, from ONE app: two apps
+    //    writing the same day are never added up, the one with more kcal gives the whole day.
     if (granted.some((p) => p.accessType === 'read' && p.recordType === 'Nutrition')) {
-      const sumByDay = new Map<string, number>();
-      // The same meal copied into Health Connect by a second app (same start, same kcal)
-      // counts once; equal records of ONE app are separate portions.
-      const firstSource = new Map<string, string>();
+      const byDay = new Map<string, Map<string, number>>();
       for (const rec of await readAll('Nutrition', timeRangeFilter)) {
         // A meal belongs to the day it started (a whole-day record ends at the next midnight).
         const ts = Date.parse(rec.startTime || rec.endTime);
@@ -186,16 +185,13 @@ export async function syncHealthConnect(options?: {
         const day = localIsoFromTs(ts, (rec as Zoned).startZoneOffset);
         if (day < firstDay) continue;
         const source = rec.metadata?.dataOrigin ?? '';
-        const mealKey = `${ts}|${kcal}`;
-        if ((firstSource.get(mealKey) ?? source) !== source) continue;
-        firstSource.set(mealKey, source);
-        sumByDay.set(day, (sumByDay.get(day) ?? 0) + kcal);
+        const apps = byDay.get(day) ?? new Map<string, number>();
+        apps.set(source, (apps.get(source) ?? 0) + kcal);
+        byDay.set(day, apps);
       }
-      for (const [day, sum] of sumByDay.entries()) {
-        const rounded = Math.round(sum);
-        if (rounded > 0 && rounded <= 30000) {
-          daysMap[day] = { ...(daysMap[day] ?? {}), kcal: rounded };
-        }
+      for (const [day, apps] of byDay.entries()) {
+        const most = Math.max(0, ...[...apps.values()].map(Math.round).filter((sum) => sum <= 30000));
+        if (most > 0) daysMap[day] = { ...(daysMap[day] ?? {}), kcal: most };
       }
     }
 
@@ -205,7 +201,7 @@ export async function syncHealthConnect(options?: {
 
     const prevWeights = useProgresStore.getState().weightLog;
     const prevMeals = useNutritionStore.getState().dailyLog;
-    const merged = mergeHealthDays(daysMap, prevWeights, prevMeals, now, { grow: true });
+    const merged = mergeHealthDays(daysMap, prevWeights, prevMeals, now, { grow: true, sealedThrough: sealedThrough() });
 
     const addedWeight =
       merged.weightLog !== prevWeights ? merged.weightLog.length - prevWeights.length : 0;

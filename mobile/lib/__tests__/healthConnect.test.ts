@@ -21,6 +21,7 @@ import { getGrantedPermissions } from 'react-native-health-connect';
 import { syncHealthConnect } from '../healthConnect';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
+import { useMetabolicStore } from '../../../src/react/stores/metabolicStore';
 import { AUTH_STORAGE_KEYS } from '../../../src/auth.js';
 
 type Rec = Record<string, unknown>;
@@ -61,6 +62,7 @@ beforeEach(() => {
   localStorage.clear();
   useProgresStore.getState().reset();
   useNutritionStore.getState().reset();
+  useMetabolicStore.getState().reset();
   weight = [];
   food = [];
   mockRead.mockReset();
@@ -124,6 +126,46 @@ it('the same meal mirrored by a second app counts once; two equal meals in one a
   await syncHealthConnect();
   expect(kcalOf(iso(at(1)))).toBe(650);
   expect(kcalOf(iso(at(2)))).toBe(200);
+});
+
+it('two food apps on one day: the one with more kcal gives the whole day, never the sum', async () => {
+  food = [
+    meal(at(1, 8), 420, 'com.food.one'), meal(at(1, 13), 780, 'com.food.one'), meal(at(1, 20), 690, 'com.food.one'),
+    meal(at(1, 13, 5), 780, 'com.food.two'), meal(at(1, 19), 540, 'com.food.two'),
+    // The other way round the day before, one lunch mirrored to the minute.
+    meal(at(2, 13), 650, 'com.food.one'),
+    meal(at(2, 13), 650, 'com.food.two'), meal(at(2, 20), 1100, 'com.food.two'),
+  ];
+  await syncHealthConnect();
+  expect(kcalOf(iso(at(1)))).toBe(1890);
+  expect(kcalOf(iso(at(2)))).toBe(1750);
+  // The second app catches up later: the day moves to it whole.
+  food.push(meal(at(1, 21), 900, 'com.food.two'));
+  await syncHealthConnect();
+  expect(kcalOf(iso(at(1)))).toBe(2220);
+});
+
+it('an absurd total from one app does not hide the other one', async () => {
+  food = [meal(at(1, 13), 1950, 'com.food.one'), meal(at(1, 13), 195_000, 'com.food.two')];
+  await syncHealthConnect();
+  expect(kcalOf(iso(at(1)))).toBe(1950);
+});
+
+it('the kcal a sealed metabolic forecast read stay as they were; a missing day is still filled', async () => {
+  food = [meal(at(1, 13), 1800), meal(at(3, 13), 1700)];
+  await syncHealthConnect();
+  const origin = iso(at(2));
+  const forecast = { id: `${origin}|p1`, createdAt: 1, origin, protocol: 1, model: 'v2.1', regime: 'STABLE' as const };
+  useMetabolicStore.setState({ forecasts: [forecast] });
+  food.push(meal(at(1, 19), 2300, 'com.food.two'), meal(at(3, 19), 2300, 'com.food.two'), meal(at(4, 19), 2100, 'com.food.two'));
+  await syncHealthConnect();
+  expect(kcalOf(iso(at(3)))).toBe(1700);
+  expect(kcalOf(iso(at(4)))).toBe(2100);
+  expect(kcalOf(iso(at(1)))).toBe(2300);
+  // A window no forecast could be made for used no food.
+  useMetabolicStore.setState({ forecasts: [{ ...forecast, skipped: 'short' }] });
+  await syncHealthConnect();
+  expect(kcalOf(iso(at(3)))).toBe(2300);
 });
 
 it('a meal logged late for a finished day still reaches Andura; a manual value never moves', async () => {
