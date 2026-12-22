@@ -27,7 +27,7 @@ import {
   NOF1_ARMS,
 } from './dp/nof1.js';
 import { ceilingE1RM, gainDecay, deficitClimbFactor, tendonLoadRateCap, classifyPattern, transferCompatibleLifts, samePatternTrainedSince } from './dp/ceiling.js';
-import { populationPriorE1RM } from './dp/populationPrior.js';
+import { populationPriorE1RM, lightLiftShare } from './dp/populationPrior.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
@@ -1173,8 +1173,11 @@ export const DP = {
       // #11 equipment_type accessor (unit-aware cross-equipment) + #12 classifyPattern
       // accessor (within-family MECHANICAL skew: leg press ≫ squat → 0.45, not the
       // machine_barbell 1.00 that seeded Back Squat 220 off a 230 leg press, founder P0).
+      // A lift lighter than its pattern (Y Raise, a one-leg kickback) takes its share of the
+      // source too; never upward from a lighter source.
       const ratio = getSimilarityMultiplier(ex, src,
-        (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n));
+        (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n))
+        * Math.min(1, lightLiftShare(ex) / lightLiftShare(src));
       const seededE1RM = srcE1RM * ratio;
       const kg = this.roundToStep(this._kgFromE1RM(seededE1RM, rt), ex);
       if (kg > 0) return { kg, source: src, ratio };

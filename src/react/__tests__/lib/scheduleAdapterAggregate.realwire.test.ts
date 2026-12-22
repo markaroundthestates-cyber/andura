@@ -485,9 +485,9 @@ describe('scheduleAdapterAggregate — C1 DP/cold-start weight wiring', () => {
     // strictly heavier than beginner — NOT a silent tie at the x1.0 default).
     expect(advLat!.targetKg).toBeGreaterThan(begLat!.targetKg);
     expect(begLat!.targetKg).toBe(25); // #80-damped conservative beginner prior (cable axis + confidence), stack-snapped
-    // Advanced #80-damped prior snaps to 50 on the bailib stack — heavier than the
-    // beginner seed, but the policy damps keep it below the undamped raw fraction.
-    expect(advLat!.targetKg).toBe(50);
+    // One arm carries 0.55 of the two-arm prior (dp_coldstart_light_lifts_v1; it opened at
+    // the full 50 before), still heavier than the beginner's two-arm seed.
+    expect(advLat!.targetKg).toBe(30);
   });
 
   it('preserves Romanian display name + sub while wiring engine weight', async () => {
