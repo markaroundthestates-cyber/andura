@@ -1077,6 +1077,12 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_drift_held_on_cut_v1 (2026-12-22, probe edge1222) — on a cut the drift reads ratings only,
+  //   so dp_drift_strength_held_v1 never ran there: 60x8 -> 60x9 -> 60x10, harder each time
+  //   because he adds reps, sent a lifter into a full-body deload in week 3 of the cut. Strength
+  //   that held clears the drift on a cut too; strength lost still does not vote (D168).
+  //   dp/subRecoveryDrift.js + builder. Pinned OFF in fp + sims.
+  dp_drift_held_on_cut_v1: { rollout: 1, default: true },
   // dp_failed_load_hold_v1 (2026-12-22, probe edge1222) — on a machine with far-apart pins the
   //   easy sets at 9 kg kept sending a light lifter back to 16 kg, which she could lift once:
   //   "16 kg x 2" opened the exercise 60 times in 26 weeks. A pin failed in the last 45 days
