@@ -7,7 +7,7 @@
 // §B real, EquipmentSwap + AparateLipsa + ScheduleOverride task_07 stubs).
 //
 // HIGH-GAMMA §F-ceva-nu-merge-03: SubHeader consume — cross-cutting back-btn
-// pattern shared cu Auth/EnergyCause per mockup andura-clasic.html L1001
+// pattern shared cu Auth per mockup andura-clasic.html L1001
 // .sub-header sticky top. SubHeader created HIGH-ALFA cluster. handleBack
 // navigates(-1) for history-natural return.
 //

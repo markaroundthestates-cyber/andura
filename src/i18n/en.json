@@ -1683,19 +1683,6 @@
       "banda-elastica": "Resistance band"
     }
   },
-  "energyCause": {
-    "subHeaderTitle": "What's hardest today?",
-    "body": "Pick one or skip. Your answer doesn't change today's session.",
-    "skipCta": "Skip",
-    "causes": {
-      "sleep": "Slept little",
-      "food": "Ate little",
-      "stress": "Mental stress",
-      "training": "Hard workout yesterday",
-      "illness": "Sick or a cold",
-      "other": "Something else"
-    }
-  },
   "cevaNuMerge": {
     "subHeaderTitle": "What's wrong?",
     "body": "Tell me what's up and I'll adjust the session.",

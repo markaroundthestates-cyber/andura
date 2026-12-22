@@ -21,7 +21,7 @@
 //
 // PAR-009 SubHeader consume — mockup andura-clasic.html L1051 sub-header
 // verbatim "Aparate lipsa" sticky top + back-btn. Body h1 'Aparate lipsa'
-// eliminat (single h1 SubHeader pattern parity CevaNuMerge/EnergyCause).
+// eliminat (single h1 SubHeader pattern parity CevaNuMerge).
 //
 // Cross-refs:
 //   - DECISIONS.md §D-LEGACY-038 Smart Routing Equipment v2 cascade

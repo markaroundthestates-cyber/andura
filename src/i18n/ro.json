@@ -1683,19 +1683,6 @@
       "banda-elastica": "Banda elastica"
     }
   },
-  "energyCause": {
-    "subHeaderTitle": "Ce e mai greu azi?",
-    "body": "Alege una sau sari peste. Raspunsul nu schimba sesiunea de azi.",
-    "skipCta": "Sari peste",
-    "causes": {
-      "sleep": "Dormit putin",
-      "food": "Mancat putin",
-      "stress": "Stres mental",
-      "training": "Antrenament greu ieri",
-      "illness": "Boala sau racit",
-      "other": "Altceva"
-    }
-  },
   "cevaNuMerge": {
     "subHeaderTitle": "Ce nu merge?",
     "body": "Spune-mi ce e si ajustez sesiunea.",

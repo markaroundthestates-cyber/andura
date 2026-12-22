@@ -1,14 +1,8 @@
 // ══ ENERGY CHECK (RN port, route '/app/antrenor/energy-check') ════════════
 // RN twin of src/react/routes/screens/antrenor/EnergyCheck.tsx. 5-option energy
 // self-report + optional time-budget chips. ALL logic kept 1:1: saveReadiness
-// persists the engine readiness, the time-budget store wiring, the plus/minus
-// routing. Same testIDs (energy-check, energy-check-back, energy-time-budget,
+// persists the engine readiness, the time-budget store wiring, back to the hub. Same testIDs (energy-check, energy-check-back, energy-time-budget,
 // time-chip-N, time-chip-nolimit, energy-btn data via data-energy-level) + i18n.
-//
-// Web→RN routing state: the web carried { energyLevel, intensityMod } via
-// react-router navigate state. expo-router has no opaque state object, so these
-// flow as URL params (router.push({ pathname, params })). EnergyCause /
-// WorkoutPreview read them via useLocalSearchParams (same field names).
 
 import { useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
@@ -80,12 +74,7 @@ export default function EnergyCheck(): React.JSX.Element {
     saveReadiness(selected.readiness);
     setSessionEnergy({ energyLevel: selected.level, intensityMod: selected.intensity });
     scheduleAthleteWidgetRefresh();
-    const params = { energyLevel: selected.level, intensityMod: selected.intensity };
-    if (selected.intensity === 'minus') {
-      router.push({ pathname: gotoPath('energy-cause') as never, params });
-    } else {
-      router.navigate(gotoPath('antrenor') as never);
-    }
+    router.navigate(gotoPath('antrenor') as never);
   }
 
   return (

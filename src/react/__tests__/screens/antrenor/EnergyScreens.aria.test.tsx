@@ -14,7 +14,6 @@ import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { EnergyCheck } from '../../../routes/screens/antrenor/EnergyCheck';
-import { EnergyCause } from '../../../routes/screens/antrenor/EnergyCause';
 import { CevaNuMerge } from '../../../routes/screens/antrenor/CevaNuMerge';
 import { ScheduleOverride } from '../../../routes/screens/antrenor/ScheduleOverride';
 
@@ -27,25 +26,6 @@ function renderEnergyCheck() {
     <MemoryRouter initialEntries={['/app/antrenor/energy-check']}>
       <Routes>
         <Route path="/app/antrenor/energy-check" element={<EnergyCheck />} />
-        <Route path="/app/antrenor/energy-cause" element={<Stub />} />
-        <Route path="/app/antrenor/workout-preview" element={<Stub />} />
-      </Routes>
-    </MemoryRouter>
-  );
-}
-
-function renderEnergyCause() {
-  return render(
-    <MemoryRouter
-      initialEntries={[
-        {
-          pathname: '/app/antrenor/energy-cause',
-          state: { energyLevel: 'slabit', intensityMod: 'minus' },
-        },
-      ]}
-    >
-      <Routes>
-        <Route path="/app/antrenor/energy-cause" element={<EnergyCause />} />
         <Route path="/app/antrenor/workout-preview" element={<Stub />} />
       </Routes>
     </MemoryRouter>
@@ -96,26 +76,6 @@ describe('EnergyCheck — no role="list" + heading sufficient', () => {
     // Single h1 = SubHeader title verbatim mockup L879.
     // Wave C2 i18n: EN default → "How do you feel?" (was RO "Cum te simti?").
     expect(h1?.textContent).toMatch(/^How do you feel\?$/);
-  });
-});
-
-describe('EnergyCause — no role="list" + heading sufficient', () => {
-  it('container has NO role="list" (reverted §6-M3)', () => {
-    const { container } = renderEnergyCause();
-    expect(container.querySelector('[role="list"]')).toBeNull();
-  });
-
-  it('container has NO aria-labelledby (reverted §6-M3)', () => {
-    const { container } = renderEnergyCause();
-    expect(container.querySelector('[aria-labelledby]')).toBeNull();
-  });
-
-  it('h1 heading present + announces section', () => {
-    const { container } = renderEnergyCause();
-    const h1 = container.querySelector('h1');
-    expect(h1).not.toBeNull();
-    // Locale-aware — RO bundle: "Ce e mai greu azi?" / EN default: "What's hardest today?".
-    expect(h1?.textContent).toMatch(/Ce e mai greu azi|What's hardest today/);
   });
 });
 

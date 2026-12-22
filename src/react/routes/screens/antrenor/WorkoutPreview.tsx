@@ -48,7 +48,6 @@ interface WorkoutPreviewLocationState {
   /** The user's OWN pick among the ranked alternatives (override screen). Absent
    *  → the engine keeps deciding (freshest-first), byte-identical to before. */
   differentMuscleCluster?: string;
-  cause?: string;
   // U-03 (HIGH) — pain context propagat din PainButton (region + intensity).
   painContext?: { region: string; intensity: 1 | 2 | 3 };
   // WP-5 moat — busy coarse equipment types from EquipmentSwap. The preview
@@ -137,7 +136,7 @@ export function WorkoutPreview(): JSX.Element {
   const setSessionContext = useWorkoutStore((s) => s.setSessionContext);
   const setSessionPlanOptions = useWorkoutStore((s) => s.setSessionPlanOptions);
   // #69 pre-workout reframe — the energy self-report now lives in the workoutStore
-  // sessionEnergy slice (EnergyCheck/EnergyCause write it). The new flow returns
+  // sessionEnergy slice (EnergyCheck writes it). The new flow returns
   // to the hub before Start, so location.state no longer carries intensityMod
   // here. Read STORE-FIRST; fall back to location.state for the legacy override
   // entry points (schedule-override / pain-button still push state directly).

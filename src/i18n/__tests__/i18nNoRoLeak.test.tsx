@@ -95,7 +95,6 @@ import { WorkoutPreview } from '../../react/routes/screens/antrenor/WorkoutPrevi
 import { PostRpe } from '../../react/routes/screens/antrenor/PostRpe';
 import { PostSummary } from '../../react/routes/screens/antrenor/PostSummary';
 import { PainButton } from '../../react/routes/screens/antrenor/PainButton';
-import { EnergyCause } from '../../react/routes/screens/antrenor/EnergyCause';
 import { CevaNuMerge } from '../../react/routes/screens/antrenor/CevaNuMerge';
 import { EquipmentSwap } from '../../react/routes/screens/antrenor/EquipmentSwap';
 import { AparateLipsa } from '../../react/routes/screens/antrenor/AparateLipsa';
@@ -818,14 +817,6 @@ describe('Wave E1 i18n — no RO leak under EN locale (workout flow)', () => {
     assertNoRoLeak('PainButton', container.textContent ?? '');
   });
 
-  it('EnergyCause renders without RO leak under EN', () => {
-    const { container } = render(withRouter('/app/antrenor/energy-cause', <EnergyCause />));
-    const text = container.textContent ?? '';
-    assertNoRoLeak('EnergyCause', text);
-    expect(text).toContain("What's hardest today?");
-    expect(text).toContain('Slept little');
-    expect(text).toContain('Skip');
-  });
 
   it('CevaNuMerge renders without RO leak under EN', () => {
     const { container } = render(withRouter('/app/antrenor/ceva-nu-merge', <CevaNuMerge />));

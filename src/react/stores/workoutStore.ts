@@ -695,8 +695,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       setSessionPlanOptions: (opts) => set({ sessionPlanOptions: opts }),
 
       // Pre-workout reframe (Daniel UX LOCK 2026-06-08) — record the energy
-      // self-report (energyLevel + intensityMod [+ cause]) on EnergyCheck/
-      // EnergyCause. The flow now returns to the hub before Start, so this store
+      // self-report (energyLevel + intensityMod) on EnergyCheck. The flow now returns to the hub before Start, so this store
       // slice (NOT location.state) carries the self-report through to
       // WorkoutPreview. Cleared on session teardown so it never leaks to the next.
       setSessionEnergy: (energy) => set({ sessionEnergy: energy }),
