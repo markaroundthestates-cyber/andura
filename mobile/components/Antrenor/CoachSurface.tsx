@@ -43,10 +43,12 @@ export function CoachSurface({ children, style, inner, plainStyle, glow, tight, 
   );
 }
 
-export function CoachKicker({ children, color }: { children: ReactNode; color?: string }) {
-  if (!useSignatureOn()) return <Kicker color={color}>{children}</Kicker>;
+/** `over`: it stands on the scene, where the gym look needs the full ink. */
+export function CoachKicker({ children, color, over = false }: { children: ReactNode; color?: string; over?: boolean }) {
+  const s = useSignature();
+  if (s.shape === 'plain') return <Kicker color={color}>{children}</Kicker>;
   return (
-    <SectionLabel testID="pulse-kicker" header={false}>
+    <SectionLabel testID="pulse-kicker" header={false} style={over && s.shape === 'gym' ? { color: s.text } : undefined}>
       {children}
     </SectionLabel>
   );

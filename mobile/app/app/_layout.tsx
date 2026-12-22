@@ -29,6 +29,7 @@ import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { MedicalDisclaimerModal } from '../../components/MedicalDisclaimerModal';
 import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 import { SkinScene } from '../../components/skins/SkinScene';
+import { GymBackdrop } from '../../components/skins/GymScene';
 import { AuroraBackground } from '../../components/pulse/AuroraBackground';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { useTheme } from '../../lib/theme';
@@ -111,6 +112,7 @@ export default function AppShellLayout() {
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
       <AuroraBackground />
       {pathname === '/app/antrenor' && <SkinScene slot="home" />}
+      <GymBackdrop pathname={pathname} />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: 'transparent' }}>
         <View style={{ flex: 1, backgroundColor: 'transparent' }}>
           {/* A screen that throws shows the retry fallback in place of the screen only;

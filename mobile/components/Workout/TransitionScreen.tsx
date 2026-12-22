@@ -8,6 +8,7 @@
 import { View, Text } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';
+import { GymScene } from '../skins/GymScene';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, displayTitleStyle, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
@@ -38,6 +39,7 @@ export function TransitionScreen({ nextExerciseName, coachLine }: TransitionScre
         padding: 24,
       }}
     >
+      <GymScene scene="gantere" />
       <Animated.Text
         entering={FadeInUp.duration(300)}
         style={

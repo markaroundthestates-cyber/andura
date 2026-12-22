@@ -156,6 +156,8 @@ export function Calendar7Day(): React.JSX.Element {
             const isToday = idx === todayIdx;
             if (signature) {
               const date = dates[idx];
+              // Gym look: only today is filled, the other planned days carry the accent outline.
+              const filled = trainingDay && (sig.shape !== 'gym' || isToday);
               return (
                 <PressScale
                   key={idx}
@@ -171,18 +173,18 @@ export function Calendar7Day(): React.JSX.Element {
                     borderRadius: Math.min(sig.radius, 8),
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: trainingDay ? sig.accent : withAlpha(sig.text, 0.03),
+                    backgroundColor: filled ? sig.accent : withAlpha(sig.text, 0.03),
                     borderWidth: isToday ? 2 : 1,
-                    borderColor: isToday ? (trainingDay ? sig.text : sig.accent) : trainingDay ? sig.accent : sig.edge,
+                    borderColor: isToday ? (filled ? sig.text : sig.accent) : trainingDay ? sig.accent : sig.edge,
                   }}
                 >
-                  <Text style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 12, color: trainingDay ? sig.onAccent : sig.textMuted }}>
+                  <Text style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 12, color: filled ? sig.onAccent : sig.textMuted }}>
                     {label}
                   </Text>
                   {date !== null && (
                     <Text
                       testID={`calendar-date-${idx}`}
-                      style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 15, fontVariant: ['tabular-nums'], color: trainingDay ? sig.onAccent : sig.text }}
+                      style={{ fontFamily: SIGNATURE_FONTS.bodyStrong, fontSize: 15, fontVariant: ['tabular-nums'], color: filled ? sig.onAccent : sig.text }}
                     >
                       {date}
                     </Text>

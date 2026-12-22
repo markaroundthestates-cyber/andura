@@ -3,9 +3,8 @@
 // pack) the shape is 'plain' and the primitives fall back to the standard Pulse look.
 import { Platform } from 'react-native';
 import { radius as tokenRadius, withAlpha } from '../tokens';
-import { useTheme, type ThemeColors } from '../theme';
+import { useLook, useTheme, type ThemeColors } from '../theme';
 import { mixHex } from './skinColors';
-import { useSkin } from './skinStore';
 import type { SignatureShape, SkinPack, SkinRing } from './types';
 
 export interface Signature {
@@ -89,9 +88,9 @@ export function signatureOf(skin: SkinPack | null, colors: ThemeColors): Signatu
 }
 
 export function useSignature(): Signature {
-  const skin = useSkin();
+  const look = useLook();
   const { colors } = useTheme();
-  return signatureOf(skin, colors);
+  return signatureOf(look, colors);
 }
 
 /** A Signature card's fill (hex surface and background): surface toward background, as

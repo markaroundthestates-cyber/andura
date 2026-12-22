@@ -31,6 +31,8 @@ import { formatMMSS } from '../../../src/react/lib/format';
 import { dark } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
+import { SIGNATURE_FONTS, useSignature } from '../../lib/skins/signature';
+import { withAlpha } from '../../lib/tokens';
 
 // Audit-spec urgent hex (#ff4757) — component-scoped, mirrors the web const.
 const RING_URGENT_COLOR = '#ff4757';
@@ -50,6 +52,8 @@ interface SVGCountdownRingProps {
   /** Color of the centered mm:ss text (web passed a Tailwind class; RN takes a
    *  resolved color). Track + progress arc are unchanged. */
   timeColor?: string;
+  /** Size of the mm:ss text; default by diameter. */
+  timeSize?: number;
 }
 
 export function SVGCountdownRing({
@@ -58,9 +62,12 @@ export function SVGCountdownRing({
   diameter = 64,
   strokeWidth = 4,
   timeColor,
+  timeSize,
 }: SVGCountdownRingProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const reduced = useReducedMotion();
+  // The gym look's rest card is light in Light, so its ring takes the page's own colours.
+  const gym = useSignature().shape === 'gym';
   const center = diameter / 2;
   const radius = center - strokeWidth;
   const circumference = 2 * Math.PI * radius;
@@ -69,7 +76,7 @@ export function SVGCountdownRing({
     totalSec > 0 ? Math.min(1, Math.max(0, 1 - remainingSec / totalSec)) : 0;
   const dashOffset = progressRatio * circumference;
   const mmss = formatMMSS(remainingSec);
-  const ringColor = isDark
+  const ringColor = isDark || gym
     ? getRingColor(progressRatio, colors.brick, colors.warn)
     : getRingColor(progressRatio, colors.ctaPair[0]) // the rest card is dark in Light too;
   const isUrgent = progressRatio >= 0.9;
@@ -118,7 +125,7 @@ export function SVGCountdownRing({
           cy={center}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.14)"
+          stroke={gym ? withAlpha(colors.brick, 0.24) : 'rgba(255,255,255,0.14)'}
           strokeWidth={strokeWidth}
           testID="rest-ring-track"
         />
@@ -155,10 +162,10 @@ export function SVGCountdownRing({
       <Text
         style={{
           position: 'absolute',
-          fontSize: diameter >= 100 ? 24 : 18,
-          fontWeight: '700',
+          fontSize: timeSize ?? (diameter >= 100 ? 24 : 18),
+          fontWeight: gym ? undefined : '700',
           color: timeColor,
-          fontFamily: 'SpaceGrotesk-Bold',
+          fontFamily: gym ? SIGNATURE_FONTS.condensed : 'SpaceGrotesk-Bold',
         }}
         testID="rest-ring-time"
       >

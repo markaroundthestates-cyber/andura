@@ -19,6 +19,8 @@ import { useTheme } from '../../lib/theme';
 import { useSkin } from '../../lib/skins/skinStore';
 import { SkinScene, useClipPack } from '../skins/SkinScene';
 import { SkinClip } from '../skins/SkinClip';
+import { GymBurst } from '../skins/GymBurst';
+import { GymScene, useGym } from '../skins/GymScene';
 import { SCENE_H, SCENE_W } from '../../lib/skins/types';
 import { haptic } from '../../lib/motion';
 import { displayTitleStyle, useSignature } from '../signature';
@@ -51,12 +53,14 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
   const skin = useSkin();
   const sig = useSignature();
   const scene = skin && !isCalibration ? skin : null;
+  // The classic gym look: the barbell with a short burst of light in place of the confetti.
+  const gym = useGym() && !isCalibration;
   const clip = useClipPack();
   const [sceneOn, setSceneOn] = useState(false);
   // Confetti is 56 animated views: building them while the pictures arrive held the JS
   // thread past the deadline on a Galaxy A13, so they wait for a scene that will not come.
   const [sceneGone, setSceneGone] = useState(false);
-  const tone = isCalibration ? colors.accent.volt : colors.accent.ember;
+  const tone = isCalibration ? colors.accent.volt : gym ? sig.accent : colors.accent.ember;
   useEffect(() => {
     haptic(isCalibration ? 18 : 40);
   }, [isCalibration]);
@@ -92,7 +96,9 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
     >
       {scene && clip && !sceneGone && <SkinClip pack={clip} deadlineMs={1200} onShown={() => setSceneOn(true)} onGone={() => { setSceneOn(false); setSceneGone(true); }} />}
       {scene && !clip && <SkinScene slot="pr" deadlineMs={500} onShown={() => setSceneOn(true)} onGone={() => setSceneGone(true)} />}
-      {!isCalibration && (!scene || sceneGone) && (
+      {gym && <GymScene scene="bara" />}
+      {gym && <GymBurst />}
+      {!isCalibration && !gym && (!scene || sceneGone) && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute' }}>
           <ConfettiBurst count={56} />
         </View>
@@ -107,9 +113,9 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
             alignItems: 'center',
             justifyContent: 'center',
             // Translucent fill: no Android elevation (it paints a dark frame).
-            backgroundColor: withAlpha(tone, 0.16),
+            backgroundColor: gym ? colors.paper : withAlpha(tone, 0.16),
             borderWidth: 2,
-            borderColor: withAlpha(tone, 0.45),
+            borderColor: gym ? tone : withAlpha(tone, 0.45),
             shadowColor: tone,
             shadowOpacity: 0.6,
             shadowRadius: 50,
@@ -121,7 +127,7 @@ export function PrFlash({ exercise, deltaKg, onClose, durationMs = 2600, kg, var
           className="font-display"
           style={
             sig.shape !== 'plain'
-              ? [displayTitleStyle('name', sig.title, tone), { marginTop: 16, textAlign: 'center' }]
+              ? [displayTitleStyle('name', sig.title, gym ? sig.text : tone), { marginTop: 16, textAlign: 'center' }]
               : { fontSize: 30, fontWeight: '700', color: tone, marginTop: 16 }
           }
         >

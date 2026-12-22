@@ -26,11 +26,16 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Lightens a text colour until it reads (4.5:1) on every surface of a dark pack. */
+/** A page that carries dark text (the classic look in Light). */
+const isPale = (background: string): boolean => contrast(background, '#000000') > contrast(background, '#ffffff');
+
+/** Moves a text colour away from the page until it reads (4.5:1) on every surface:
+ *  lighter on a dark pack, darker on a light one. */
 export function readable(color: string, surfaces: readonly string[]): string {
+  const away = isPale(surfaces[0] ?? '#000000') ? '#000000' : '#ffffff';
   let out = color;
   for (let i = 1; i <= 20 && surfaces.some((s) => contrast(out, s) < 4.5); i += 1) {
-    out = mixHex(color, '#ffffff', i / 20);
+    out = mixHex(color, away, i / 20);
   }
   return out;
 }
@@ -115,7 +120,7 @@ export function skinColors(palette: SkinPalette, sig?: SkinSignature): ThemeColo
     surface,
     status,
     accent: hues,
-    cta: [mixHex(accent, '#ffffff', 0.35), accent, pale],
+    cta: isPale(p.background) ? [accent, accent, mixHex(accent, '#000000', 0.25)] : [mixHex(accent, '#ffffff', 0.35), accent, pale],
     ctaPair: [accent, pale],
     recovery: sig?.recovery
       ? { recovered: sig.recovery.fresh, partial: sig.recovery.easing, fatigued: sig.recovery.loaded }

@@ -18,6 +18,7 @@ import Animated, {
 import { PressScale } from '../Press';
 import { useTheme } from '../../lib/theme';
 import { useReducedMotion } from '../../lib/useReducedMotion';
+import { useSignature } from '../../lib/skins/signature';
 
 interface PulseButtonProps {
   label: string;
@@ -46,6 +47,7 @@ export function PulseButton({
   compact = false,
 }: PulseButtonProps) {
   const { colors } = useTheme();
+  const radius = useSignature().shape === 'gym' ? 13 : 999;
   const reduced = useReducedMotion();
   const sweep = useSharedValue(-160);
 
@@ -83,7 +85,7 @@ export function PulseButton({
       }}
       style={[
         {
-          borderRadius: 999,
+          borderRadius: radius,
           opacity: disabled ? 0.5 : 1,
           shadowColor: colors.brick,
           shadowOffset: { width: 0, height: 6 },
@@ -94,7 +96,7 @@ export function PulseButton({
         style,
       ]}
     >
-      <View style={{ borderRadius: 999, overflow: 'hidden' }}>
+      <View style={{ borderRadius: radius, overflow: 'hidden' }}>
         <LinearGradient
           colors={colors.cta}
           start={{ x: 0, y: 0 }}

@@ -41,8 +41,9 @@ export type SkinSlot = 'home' | 'rest' | 'win' | 'pr';
  *  header strips (preview, active, last, progress). */
 export type LiveClip = 'home' | 'preview' | 'active' | 'last' | 'rest' | 'ready' | 'win' | 'progress';
 
-/** How a pack draws its cards and buttons (Signature). Generic shapes; the pack picks one. */
-export type SignatureShape = 'cut' | 'steel' | 'edge' | 'offset' | 'filigree' | 'arc';
+/** How a pack draws its cards and buttons (Signature). Generic shapes; the pack picks one.
+ *  'gym' is the classic theme's own (lib/skins/classic). */
+export type SignatureShape = 'cut' | 'steel' | 'edge' | 'offset' | 'filigree' | 'arc' | 'gym';
 
 /** Signature look of a pack: four colours, a corner radius, a shape and a title face.
  *  The colours replace the pack palette's; `recovery` the fresh/easing/loaded muscle scale. */

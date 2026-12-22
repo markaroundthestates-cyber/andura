@@ -69,6 +69,7 @@ import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
 import { SkinWarm } from '../../../components/skins/SkinScene';
 import { SkinScene } from '../../../components/skins/SkinScene';
+import { GymScene } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
@@ -1485,6 +1486,7 @@ function WorkoutScreen(): React.JSX.Element {
   return (
     <View testID="workout" accessibilityValue={{ text: phase }} style={{ flex: 1, backgroundColor: 'transparent' }}>
       {phase === 'rest' && <SkinScene slot="rest" restLeft={restCountdown} still={prFlash !== null} />}
+      {phase === 'rest' && <GymScene scene="bara" />}
       <SessionTimer
         exerciseName={currentExercise.name}
         workoutTitle={workoutTitle}

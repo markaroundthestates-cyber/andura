@@ -131,7 +131,11 @@ function SessionTimerImpl({
   }, [fillPct, reduced, fill]);
   const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
 
-  const chromeBg = colors.surface.chrome;
+  // Gym look: the bar lies open over the picture, so its small text takes the full ink.
+  const gym = sig.shape === 'gym';
+  const chromeBg = gym ? 'transparent' : colors.surface.chrome;
+  const barLine = gym ? 'transparent' : colors.line;
+  const quiet = gym ? colors.ink : colors.ink2;
 
   return (
     <>
@@ -142,7 +146,7 @@ function SessionTimerImpl({
           justifyContent: 'space-between',
           backgroundColor: chromeBg,
           borderBottomWidth: 1,
-          borderBottomColor: colors.line,
+          borderBottomColor: barLine,
           paddingHorizontal: 16,
           paddingVertical: 12,
         }}
@@ -164,7 +168,7 @@ function SessionTimerImpl({
           >
             {centerLabel}
           </Text>
-          <Text testID="workout-progress" style={{ fontSize: 13, color: colors.ink2, marginTop: 1 }}>
+          <Text testID="workout-progress" style={{ fontSize: 13, color: quiet, marginTop: 1 }}>
             {t('workoutHeader.exerciseProgress', { n: exIdx + 1, total: totalExercises })}{' '}
             <SessionElapsed startedAt={sessionStart} />
           </Text>
@@ -178,7 +182,7 @@ function SessionTimerImpl({
             onPress={onExit}
             style={{ padding: 10, minWidth: iconHit, minHeight: iconHit, alignItems: 'center', justifyContent: 'center' }}
           >
-            <X size={20} color={colors.ink2} />
+            <X size={20} color={quiet} />
           </PressScale>
           <PressScale
             testID="workout-menu-trigger"
@@ -189,7 +193,7 @@ function SessionTimerImpl({
             onPress={openMenu}
             style={{ padding: 10, minWidth: iconHit, minHeight: iconHit, alignItems: 'center', justifyContent: 'center' }}
           >
-            <MoreHorizontal size={20} color={colors.ink2} />
+            <MoreHorizontal size={20} color={quiet} />
           </PressScale>
         </View>
       </View>
@@ -203,16 +207,16 @@ function SessionTimerImpl({
             paddingBottom: 11,
             backgroundColor: chromeBg,
             borderBottomWidth: 1,
-            borderBottomColor: colors.line,
+            borderBottomColor: barLine,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <Text testID="workout-progress-sets" className="uppercase" style={{ fontSize: 11, color: colors.ink2, fontWeight: '500', letterSpacing: 0.4 }}>
+            <Text testID="workout-progress-sets" className="uppercase" style={{ fontSize: 11, color: quiet, fontWeight: '500', letterSpacing: 0.4 }}>
               {(setsDone ?? 0) === 1 && (setsTotal as number) === 1
                 ? t('workout.progress.setsLabel_one', { done: setsDone ?? 0, total: setsTotal as number })
                 : t('workout.progress.setsLabel_other', { done: setsDone ?? 0, total: setsTotal as number })}
             </Text>
-            <Text testID="workout-progress-ex" className="uppercase" style={{ fontSize: 11, color: colors.ink2, fontWeight: '500', letterSpacing: 0.4 }}>
+            <Text testID="workout-progress-ex" className="uppercase" style={{ fontSize: 11, color: quiet, fontWeight: '500', letterSpacing: 0.4 }}>
               {(() => {
                 const done = exerciseCount ?? exIdx + 1;
                 const total = exerciseTotal ?? totalExercises;
