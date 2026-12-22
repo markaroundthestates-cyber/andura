@@ -24,7 +24,8 @@ import { PulseButton } from '../../../components/pulse/PulseButton';
 import { toast } from '../../../../src/react/lib/toast';
 import { DB } from '../../../../src/db.js';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
-import { pinPain, clearPainPin, isPinnedPainful } from '../../../../src/engine/dp/painMemory.js';
+import { pinPain, clearPainPin, getPainPins } from '../../../../src/engine/dp/painMemory.js';
+import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { edgeFlash } from '../../../../src/react/lib/motion';
 import { haptic } from '../../../lib/motion';
@@ -115,8 +116,10 @@ export default function PainButton(): React.JSX.Element {
     typeof params.activeExercise === 'string' && params.activeExercise.length > 0
       ? params.activeExercise
       : null;
-  // "Nu ma mai doare" — shown only when that exercise is currently pinned.
-  const showClearPin = isEnabled('dp_pain_memory_v1') && activeExercise !== null && isPinnedPainful(activeExercise);
+  // "Nu ma mai doare" for EVERY pinned exercise, newest first: a pinned one is replaced
+  // in the plan, so it is never the active exercise again.
+  const [pins, setPins] = useState(getPainPins);
+  const painful = Object.entries(pins).sort(([, a], [, b]) => (b.pinnedTs ?? 0) - (a.pinnedTs ?? 0));
 
   function handleContinue(): void {
     if (!region) return;
@@ -160,13 +163,12 @@ export default function PainButton(): React.JSX.Element {
     router.push(gotoPath('antrenor') as never);
   }
 
-  // #64 clear the durable pain pin (reversible) → back to the workout / hub.
-  function handleClearPin(): void {
-    if (activeExercise === null) return;
-    clearPainPin(activeExercise);
+  // #64 clear one durable pain pin (reversible). Stays here — there may be more to clear.
+  function handleClearPin(engineName: string): void {
+    clearPainPin(engineName);
+    setPins(getPainPins());
     haptic(10);
     toast.show({ message: t('painButton.clearPinToast'), variant: 'success' });
-    router.push((inSession ? gotoPath('workout') : gotoPath('antrenor')) as never);
   }
 
   function handleBack(): void {
@@ -262,12 +264,56 @@ export default function PainButton(): React.JSX.Element {
             {t('painButton.exitCta')}
           </Text>
         </PressScale>
-        {showClearPin && (
-          <PressScale testID="pain-clear-pin" hitSlop={{ top: 3, bottom: 3 }} accessibilityRole="button" onPress={handleClearPin} style={{ paddingVertical: 12, marginTop: 4 }}>
-            <Text className="font-sans font-medium" style={{ textAlign: 'center', fontSize: 14, color: colors.olive }}>
-              {t('painButton.clearPinCta')}
+        {isEnabled('dp_pain_memory_v1') && (
+          <View testID="pain-list" style={{ marginTop: 20 }}>
+            <Text accessibilityRole="header" style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 12 }}>
+              {t('painButton.listTitle')}
             </Text>
-          </PressScale>
+            {painful.length === 0 && (
+              <Text testID="pain-list-empty" style={{ fontSize: 14, color: colors.ink3 }}>{t('painButton.listEmpty')}</Text>
+            )}
+            <View style={{ gap: 8 }}>
+              {painful.map(([engineName, pin]) => {
+                const name = toExerciseDisplay(engineName).name;
+                return (
+                  <View
+                    key={engineName}
+                    testID={`pain-row-${engineName}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingVertical: 4,
+                      paddingLeft: 14,
+                      paddingRight: 4,
+                      borderRadius: radius.sm,
+                      borderWidth: 1,
+                      backgroundColor: colors.surface.base,
+                      borderColor: colors.line,
+                    }}
+                  >
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text className="font-sans font-semibold" style={{ fontSize: 14, color: colors.ink2 }}>{name}</Text>
+                      {pin.region ? (
+                        <Text style={{ fontSize: 12, color: colors.ink3 }}>{t(`painButton.regions.${pin.region}`)}</Text>
+                      ) : null}
+                    </View>
+                    <PressScale
+                      testID={`pain-clear-${engineName}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('painButton.clearPinAria', { name })}
+                      onPress={() => handleClearPin(engineName)}
+                      style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 }}
+                    >
+                      <Text className="font-sans font-medium" style={{ fontSize: 14, color: colors.olive }}>
+                        {t('painButton.clearPinCta')}
+                      </Text>
+                    </PressScale>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
         )}
 
         {/* Closing safety cue — informative, NU paternalistic (D-LEGACY-061). */}
