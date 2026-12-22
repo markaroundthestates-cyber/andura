@@ -34,11 +34,14 @@ interface Props {
   onOverride: () => void;
   restReason?: CoachRestReason | null;
   durationMinutes?: number;
+  /** No session yet: there is nothing to recover from. */
+  neverTrained?: boolean;
   /** Signature: the title is the Coach hero's, not repeated in the card. */
   titleInHero?: boolean;
 }
 
-function composeCoachLine(restReason: CoachRestReason | null | undefined): string {
+function composeCoachLine(restReason: CoachRestReason | null | undefined, neverTrained: boolean): string {
+  if (neverTrained) return t('coachRest.firstLine');
   if (!restReason) {
     return t('coachRest.genericLine');
   }
@@ -65,10 +68,11 @@ export function CoachRestCard({
   onOverride,
   restReason,
   durationMinutes = 15,
+  neverTrained = false,
   titleInHero = false,
 }: Props): React.JSX.Element {
   const { colors } = useTheme();
-  const coachLine = composeCoachLine(restReason ?? null);
+  const coachLine = composeCoachLine(restReason ?? null, neverTrained);
   // Signature: every action a 48 dp target.
   const signature = useSignatureOn();
   const minTouch = signature ? { minHeight: 48, justifyContent: 'center' as const } : null;
@@ -87,7 +91,7 @@ export function CoachRestCard({
       </Text>
       {!(signature && titleInHero) && (
         <Text className="font-display" style={{ fontSize: 20, fontWeight: '700', marginTop: 4, color: colors.ink }}>
-          {t('coachRest.title')}
+          {t(neverTrained ? 'coachRest.firstTitle' : 'coachRest.title')}
         </Text>
       )}
       <Text className="font-serif" style={{ fontStyle: 'italic', marginTop: 6, lineHeight: 21, fontSize: 14, color: colors.ink2 }}>

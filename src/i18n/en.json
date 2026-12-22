@@ -16,7 +16,7 @@
     },
     "reason": {
       "increase": "You handled it easily last time, so I'm nudging the weight up.",
-      "catchUp": "You're handling this easily — climbing toward your real weight.",
+      "catchUp": "Your sets show you have more in reserve, so I'm climbing step by step toward your level.",
       "easeBack": "It's been hard a few times, so I'm easing off so you own the movement.",
       "consolidate": "You're not fully recovered, so today we hold the same weight.",
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first set.",
@@ -39,7 +39,7 @@
     },
     "reasonMetric": {
       "increase": "You held it easily last time, so I'm nudging the challenge up.",
-      "catchUp": "You're handling this easily — climbing toward your real level.",
+      "catchUp": "Your holds show you have more in reserve, so I'm climbing step by step toward your level.",
       "easeBack": "It's been hard a few times, so I'm easing off so you own the hold.",
       "consolidate": "You're not fully recovered, so today we hold the same target.",
       "init": "Still getting to know you — this is a starting point, I'll tune it after your first hold.",
@@ -205,7 +205,7 @@
     "subtitle": "Your guide in the gym.",
     "errorBanner": "Couldn't load coach recommendations. You can start the session anyway.",
     "primedForPr": "Primed for a PR",
-    "readinessEmpty": "Log your first session to wake your readiness.",
+    "readinessEmpty": "Run today's energy check to read your readiness.",
     "readinessEmptyReturning": "Run today's energy check to read your readiness.",
     "energyCheckCta": "Check your energy today",
     "energyCheckRerunAria": "Re-run today's energy check",
@@ -361,6 +361,7 @@
     }
   },
   "coachCalibration": {
+    "first": "We've just met - I start from estimates and tune them from your first sets.",
     "withCount": "Already adapting to you — I get sharper every session.",
     "noCount": "Getting to know you — the plan sharpens with every session."
   },
@@ -400,11 +401,13 @@
     "kicker": "Today's recommendation",
     "title": "Active recovery day",
     "body": "Recovery is when you grow. Walk, stretch, hydrate.",
-    "lightSessionCta": "Light mobility session",
+    "lightSessionCta": "Train today anyway",
     "overrideCta": "Train today — pick the day in the calendar",
     "durationLabel": "~ {min} min mobility",
     "optional": "optional",
     "genericLine": "Today is a recovery day — your body needs the rest.",
+    "firstTitle": "No workout today",
+    "firstLine": "Your first workout is on the next day marked below. You can also start today.",
     "musclesRecovering": "Muscles are still recovering",
     "groupsRecovering": "{groups} still recovering",
     "readinessSuffix": " · readiness {label}",
@@ -429,7 +432,7 @@
       "shapeUp": "Next set: up to {kg} kg x {reps}",
       "shapeDown": "Next set: down to {kg} kg x {reps}",
       "shapeReps": "Next set: {kg} kg x {reps}",
-      "baselineNote": "First session - building your baseline. Recommendations start adapting from your next session."
+      "baselineNote": "First session - the weights are a starting point. If one is too heavy or too light, change it. I adapt after every set."
     },
     "activeProbe": {
       "prompt": "Want a calibration set?",
@@ -1614,13 +1617,13 @@
   },
   "perSetSafety": {
     "title": "Hold up",
-    "body": "You picked up the pace beyond usual. Check your form and recover before the next set.",
+    "body": "This set is more aggressive than the plan. Check your form and recover before the next set.",
     "pauseCta": "Pause 30 sec",
     "continueCta": "Continue anyway",
     "reasons": {
       "fast_sets": "Sets too fast",
       "kg_jump": "Weight jumped suddenly",
-      "rep_spike": "Reps above usual",
+      "rep_spike": "Many more reps than your last set",
       "over_recommendation": "Way above the recommended load"
     }
   },
@@ -2570,7 +2573,7 @@
     "syncing": "Getting your account data...",
     "errorVerify": "That sign-in link didn't work. It may have expired or already been used. Send a new one.",
     "backAriaLabel": "Back",
-    "loginTitle": "Welcome back",
+    "loginTitle": "Welcome",
     "signupTitle": "Create account",
     "loginSubtitle": "We'll send you a sign-in link by email. No password.",
     "signupSubtitle": "We'll send you a link to create your account. No password.",

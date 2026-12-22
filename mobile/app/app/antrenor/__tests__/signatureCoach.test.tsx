@@ -255,10 +255,21 @@ describe('Signature Coach hero', () => {
     expect(screen.getByTestId('readiness-empty-microcopy')).toBeTruthy();
   });
 
+  it('rest day before any session: no recovery claim in the hero or the card', async () => {
+    const days: ('training' | 'rest')[] = Array(7).fill('training');
+    days[todayIdx] = 'rest';
+    setup(true, days);
+    jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(95, { isRestDay: true, restReason: { fatiguedGroups: [], readinessScore: 95 } }));
+    render(<Antrenor />);
+    expect(screen.getByTestId('antrenor-day-title').props.children).toBe(t('coachRest.firstTitle'));
+    expect(await screen.findByText(new RegExp(t('coachRest.firstLine')))).toBeTruthy();
+  });
+
   it('rest day: the recovery title in the hero, the card keeps its actions', async () => {
     const days: ('training' | 'rest')[] = Array(7).fill('training');
     days[todayIdx] = 'rest';
     setup(true, days);
+    useWorkoutStore.setState({ sessionsHistory: [{ ts: Date.now() - 86_400_000, title: 'Pull', meta: '18 sets' } as never] });
     jest.spyOn(coachMod, 'getCoachToday').mockResolvedValue(coachOut(70, { isRestDay: true }));
     render(<Antrenor />);
     expect(screen.getByTestId('antrenor-day-title').props.children).toBe(t('coachRest.title'));

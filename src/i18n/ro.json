@@ -16,7 +16,7 @@
     },
     "reason": {
       "increase": "Ai pus usor ultima data, asa ca urc putin greutatea.",
-      "catchUp": "Te descurci usor — urc catre greutatea ta reala.",
+      "catchUp": "Seturile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
       "easeBack": "A fost greu de cateva ori, asa ca usurez putin ca sa stapanesti miscarea.",
       "consolidate": "Nu esti complet refacut, asa ca azi ramanem la aceeasi greutate.",
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa primul set.",
@@ -39,7 +39,7 @@
     },
     "reasonMetric": {
       "increase": "Ai tinut usor ultima data, asa ca urc putin provocarea.",
-      "catchUp": "Te descurci usor — urc catre nivelul tau real.",
+      "catchUp": "Seriile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
       "easeBack": "A fost greu de cateva ori, asa ca usurez putin ca sa stapanesti tinuta.",
       "consolidate": "Nu esti complet refacut, asa ca azi ramanem la aceeasi tinta.",
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa prima tinuta.",
@@ -205,7 +205,7 @@
     "subtitle": "Cine te ghideaza in sala.",
     "errorBanner": "Nu am putut incarca recomandarile coach-ului. Poti incepe sesiunea oricum.",
     "primedForPr": "Pregatit de PR",
-    "readinessEmpty": "Logheaza prima sesiune ca sa-ti activezi starea de pregatire.",
+    "readinessEmpty": "Fa verificarea de energie de azi ca sa-ti vezi starea de pregatire.",
     "readinessEmptyReturning": "Fa verificarea de energie de azi ca sa-ti vezi starea de pregatire.",
     "energyCheckCta": "Verifica-ti energia azi",
     "energyCheckRerunAria": "Refa verificarea de energie de azi",
@@ -361,6 +361,7 @@
     }
   },
   "coachCalibration": {
+    "first": "Abia ne cunoastem - pornesc de la estimari si ma reglez dupa primele tale seturi.",
     "withCount": "Ma adaptez deja la tine - devin mai bun cu fiecare sesiune.",
     "noCount": "Te cunosc tot mai bine - planul se ajusteaza cu fiecare sesiune."
   },
@@ -400,11 +401,13 @@
     "kicker": "Coach-ul recomanda azi",
     "title": "Zi de recuperare activa",
     "body": "Recuperarea e cand cresti. Plimba-te, intinde-te, hidrateaza-te.",
-    "lightSessionCta": "Sesiune usoara mobilitate",
+    "lightSessionCta": "Antreneaza-te totusi azi",
     "overrideCta": "Antreneaza-te azi - alege ziua in calendar",
     "durationLabel": "~ {min} min mobilitate",
     "optional": "optional",
     "genericLine": "Astazi e zi de recuperare - corpul are nevoie de odihna.",
+    "firstTitle": "Azi nu ai antrenament",
+    "firstLine": "Primul antrenament e in urmatoarea zi marcata mai jos. Daca vrei, poti incepe chiar azi.",
     "musclesRecovering": "Muschii recupereaza",
     "groupsRecovering": "{groups} inca recupereaza",
     "readinessSuffix": " · readiness {label}",
@@ -429,7 +432,7 @@
       "shapeUp": "Urmatoarea serie: urci la {kg} kg x {reps}",
       "shapeDown": "Urmatoarea serie: cobori la {kg} kg x {reps}",
       "shapeReps": "Urmatoarea serie: {kg} kg x {reps}",
-      "baselineNote": "Prima sesiune - iti construiesc baseline-ul. Recomandarile se adapteaza de la sesiunea urmatoare."
+      "baselineNote": "Prima sesiune - greutatile sunt un punct de pornire. Daca una e prea grea sau prea usoara, schimb-o. Ma adaptez dupa fiecare set."
     },
     "activeProbe": {
       "prompt": "Vrei un set de calibrare?",
@@ -1614,13 +1617,13 @@
   },
   "perSetSafety": {
     "title": "Stai un pic",
-    "body": "Ai marit ritmul peste obisnuit. Verifica forma si recupereaza inainte de set urmator.",
+    "body": "Setul asta e mai agresiv decat planul. Verifica forma si recupereaza inainte de setul urmator.",
     "pauseCta": "Pauza 30 sec",
     "continueCta": "Continui oricum",
     "reasons": {
       "fast_sets": "Set-uri prea rapide",
       "kg_jump": "Greutate marita brusc",
-      "rep_spike": "Repetari peste obisnuit",
+      "rep_spike": "Mult mai multe repetari decat la setul trecut",
       "over_recommendation": "Mult peste greutatea recomandata"
     }
   },
@@ -2570,7 +2573,7 @@
     "syncing": "Iti aduc datele din cont...",
     "errorVerify": "Linkul de intrare nu a functionat. Poate a expirat sau a fost deja folosit. Trimite unul nou.",
     "backAriaLabel": "Inapoi",
-    "loginTitle": "Bine ai revenit",
+    "loginTitle": "Bun venit",
     "signupTitle": "Creeaza cont",
     "loginSubtitle": "Iti trimitem un link de intrare pe email. Fara parola.",
     "signupSubtitle": "Iti trimitem un link pe email pentru a-ti crea contul. Fara parola.",

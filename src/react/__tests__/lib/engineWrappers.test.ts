@@ -73,6 +73,22 @@ describe('engineWrappers — getReadiness', () => {
     expect(getReadinessVerdict).toHaveBeenCalledWith(75, { isInCut: true, hasHistory: false });
   });
 
+  it('no PR claim until three workouts on earlier days', () => {
+    vi.mocked(getComputedReadinessScore).mockReturnValue(95);
+    const DAY = 86_400_000;
+    const passed = (daysAgo: number[]): boolean | undefined => {
+      useWorkoutStore.setState({
+        sessionsHistory: daysAgo.map((d) => ({ title: 'T', meta: '', ts: Date.now() - d * DAY })),
+      });
+      getReadiness({ isInCut: false });
+      return vi.mocked(getReadinessVerdict).mock.lastCall?.[1]?.hasHistory;
+    };
+    expect(passed([0])).toBe(false);
+    expect(passed([4, 2, 0])).toBe(false);
+    expect(passed([6, 4, 2])).toBe(true);
+    useWorkoutStore.setState({ sessionsHistory: [] });
+  });
+
   it.each([['CUT', true], ['MAINTENANCE', false]])('faza activa %s ajunge la verdict fara opts', (phase, isInCut) => {
     localStorage.setItem('phase-override', JSON.stringify(phase));
     vi.mocked(getComputedReadinessScore).mockReturnValue(85);
@@ -456,6 +472,43 @@ describe('engineWrappers — getCoachTodayQuote plan-gates the recovered pick', 
     seedRecoveredCore();
     // Today trains only back ('spate'); core is recovered but NOT in today's plan.
     expect(getCoachTodayQuote(new Set(['spate']))).toBeNull();
+  });
+
+  it('a group trained earlier the same day is not narrated as rested', () => {
+    const at = (h: number) => useWorkoutStore.setState({
+      sessionsHistory: [{
+        title: 'T', meta: '', ts: Date.now() - h * HOUR,
+        exercises: [{
+          exerciseId: 'cable-crunch', exerciseName: 'Cable Crunch Kneeling', engineName: 'Cable Crunch Kneeling',
+          totalVolume: 0, peakOneRM: 0,
+          sets: [{ kg: 30, reps: 12, rating: 'usor', timestamp: Date.now() - h * HOUR }],
+        }],
+      }] as never,
+    });
+    at(1);
+    expect(getCoachTodayQuote(new Set(['core']))).toBeNull();
+    at(20);
+    expect(getCoachTodayQuote(new Set(['core']))).not.toBeNull();
+  });
+
+  it('counts calendar days: Tuesday morning read on Thursday morning is 2 days ago', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 24, 7, 45));
+      const ts = new Date(2026, 11, 22, 8, 23).getTime();
+      useWorkoutStore.setState({
+        sessionsHistory: [{
+          title: 'T', meta: '', ts,
+          exercises: [{
+            exerciseId: 'cable-crunch', exerciseName: 'Cable Crunch Kneeling', engineName: 'Cable Crunch Kneeling',
+            totalVolume: 0, peakOneRM: 0, sets: [{ kg: 30, reps: 12, rating: 'usor', timestamp: ts }],
+          }],
+        }] as never,
+      });
+      expect(getCoachTodayQuote(new Set(['core']))?.daysSince).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('today plan INCLUDES the recovered group → still narrated', () => {

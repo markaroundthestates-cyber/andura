@@ -446,6 +446,7 @@ export function Antrenor(): JSX.Element {
           onLightSession={handleStart}
           onOverride={handleOverrideToCalendar}
           restReason={coach?.restReason ?? null}
+          neverTrained={!hasTrainedBefore}
         />
       )}
 

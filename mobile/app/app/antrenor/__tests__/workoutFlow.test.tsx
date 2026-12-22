@@ -190,6 +190,28 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     expect(logs.some((l) => l.ex === DISPLAY)).toBe(false);
   });
 
+  it('correcting only the reps: the next set opens on the load the coach announces', async () => {
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    // Far too heavy on a first session: 3 reps instead of 10, hard.
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(screen.getByTestId('setlog-postlog-edit'));
+    fireEvent.changeText(screen.getByTestId('reps-input'), '3');
+    fireEvent.press(await screen.findByTestId('setrating-greu'));
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    await screen.findByTestId('setlog-tinta-log-btn');
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    const [first, second] = useWorkoutStore.getState().history[0]!;
+    expect(first).toMatchObject({ kg: 60, reps: 3 });
+    expect(second!.recKg).toBeLessThan(60);
+    // The field used to stay on 60 under a "dropping to X kg" note.
+    expect(second!.kg).toBe(second!.recKg);
+  });
+
   it('a cold-start set is a calibration level-set (stamped, no PR wall entry)', async () => {
     render(<Workout />);
     await logOneSet('potrivit');

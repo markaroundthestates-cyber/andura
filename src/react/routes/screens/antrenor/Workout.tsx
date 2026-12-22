@@ -487,6 +487,9 @@ export function Workout(): JSX.Element {
   // is still at its untouched recommended default; a user-typed value is never
   // clobbered. Reset per set (effect keyed on safeExIdx + currentSetIdx).
   const [inputDirty, setInputDirty] = useState(false);
+  // The kg field alone: writing down 3 reps instead of 10 says nothing about the next load,
+  // so the next set still opens on the load the coach announces.
+  const [kgDirty, setKgDirty] = useState(false);
   // Perf isolation: the per-second elapsed clock no longer lives here (it drove
   // a whole-subtree re-render once a second). It now lives in the
   // <SessionElapsed> leaf inside SessionTimer, fed the raw sessionStart.
@@ -798,6 +801,7 @@ export function Workout(): JSX.Element {
     // New set starts at its untouched recommended default — autoreg may pre-fill
     // it; the user-touched guard clears so the next manual edit re-arms it.
     setInputDirty(false);
+    setKgDirty(false);
     // The lift identity too: a defer keeps the slot index but brings another lift
     // in — a pending rating must not land on it (Codex audit 12-15, session #3).
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
@@ -1250,7 +1254,7 @@ export function Workout(): JSX.Element {
         // not manually typed their own next-set value (inputDirty). A user edit
         // is intent; autoreg must not clobber it. Weight autoregulation moves
         // kgInput; rep autoregulation moves repsInput (and holds the weight).
-        if (!inputDirty) {
+        if (!kgDirty) {
           if (typeof adjust.newKg === 'number') setKgInput(adjust.newKg);
           if (typeof adjust.newReps === 'number') setRepsInput(adjust.newReps);
         }
@@ -1278,7 +1282,7 @@ export function Workout(): JSX.Element {
           const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
           setRecKg(work);
           setRecReps(reps);
-          if (!inputDirty) {
+          if (!kgDirty) {
             setKgInput(work);
             setRepsInput(reps);
           }
@@ -1506,6 +1510,7 @@ export function Workout(): JSX.Element {
       setKgInput(suggested);
     }
     setInputDirty(true);
+    if (result.field !== 'reps') setKgDirty(true);
   }
 
   function handleSkipRest(): void {
@@ -2360,9 +2365,8 @@ export function Workout(): JSX.Element {
           )}
 
           {/* First-session baseline note. No prior history for this exercise →
-              per-set autoregulation has nothing to adapt from (checkInSessionAdjust
-              returns {adjust:false}), so we explain WHY the targets are not adapting
-              yet instead of leaving the user wondering. Shown only in the no-history
+              the proposed weights are estimates, so we say they are a starting point
+              the user may change. Shown only in the no-history
               case (NOT every set forever); hidden once an adjust notice surfaces. */}
           {noExerciseHistory && adjustNotice === null && (
             <CoachNote testId="baseline-note" message={t('workout.adjust.baselineNote')} />
@@ -2572,6 +2576,7 @@ export function Workout(): JSX.Element {
             onKgChange={(n) => {
               bumpActivity();
               setInputDirty(true);
+              setKgDirty(true);
               setKgInput(n);
             }}
             onRepsChange={(n) => {

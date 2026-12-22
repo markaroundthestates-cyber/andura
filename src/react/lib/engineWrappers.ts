@@ -206,7 +206,12 @@ export function getReadiness(opts: { isInCut?: boolean } = {}): ReadinessOutput 
     // antrenament. Un user fresh care a dat doar energy-check (readiness=3 →
     // score 85) NU vede 'Zi de PR' — n-are nimic de batut. Mirror fatigue.js
     // 'DATE INSUFICIENTE' gate. sessionsHistory.length === 0 → hasHistory=false.
-    const hasHistory = useWorkoutStore.getState().sessionsHistory.length > 0;
+    // One or two workouts are not a base either (same floor as calibration.js
+    // COLD_START), and today's own workout is not history to beat today.
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    const hasHistory =
+      useWorkoutStore.getState().sessionsHistory.filter((s) => s.ts < midnight).length >=
+      CALIBRATION_LEVELS.INITIAL.minSessions;
     // On a cut the card never says 'PR day'; the plan already resolves the phase itself.
     const isInCut = opts.isInCut ?? resolveActivePhase() === 'CUT';
     const verdict = getReadinessVerdict(score, { isInCut, hasHistory });
@@ -1075,6 +1080,9 @@ export function getLaggingSignal(
 //   - 7+ days = "saptamana trecuta"
 
 const COACH_TODAY_QUOTE_MAX_DAYS = 14; // beyond this, group not "recently trained"
+// A muscle touched lightly reads 'recovered' minutes after the session: "last trained 1h
+// ago, rested today" is not a rest anyone would believe.
+const COACH_TODAY_QUOTE_MIN_HOURS = 12;
 
 /**
  * Composer HIGH-CODE-03 — extract one recovered + recently-trained group as
@@ -1124,10 +1132,10 @@ export function getCoachTodayQuote(
       // guard (days is floored) skipped every group trained <24h ago before
       // `hours` was read, so the formatter's sub-day "{n}h ago" branch could never
       // fire. A `recovered` group is by definition past its recovery threshold, so
-      // any positive elapsed time is a valid "recovered since" window; cap at
+      // a sub-day gap is a valid "recovered since" window; cap at
       // COACH_TODAY_QUOTE_MAX_DAYS (in hours).
       const hours = hoursSinceGroup(logs, group) ?? days * 24;
-      if (hours <= 0 || hours > COACH_TODAY_QUOTE_MAX_DAYS * 24) continue;
+      if (hours < COACH_TODAY_QUOTE_MIN_HOURS || hours > COACH_TODAY_QUOTE_MAX_DAYS * 24) continue;
       if (best === null || hours < best.hours) {
         best = { group, days, hours };
       }
@@ -1142,7 +1150,17 @@ export function getCoachTodayQuote(
       localized && localized !== i18nKey
         ? localized
         : (GROUP_LABELS_RO_BIG11[best.group] ?? best.group);
-    return { recoveredLabel: label, daysSince: best.days, elapsedHours: best.hours };
+    // "yesterday" / "N days ago" are calendar words: Tuesday 08:23 read Thursday 07:45 is
+    // 47h, floored to one day, and was called yesterday.
+    const now = Date.now();
+    const daysSince =
+      best.hours < 24
+        ? best.days
+        : Math.round(
+            (new Date(now).setHours(0, 0, 0, 0) -
+              new Date(now - best.hours * 3_600_000).setHours(0, 0, 0, 0)) / 86_400_000,
+          );
+    return { recoveredLabel: label, daysSince, elapsedHours: best.hours };
   } catch (e) {
     logger.warn('[engineWrappers] getCoachTodayQuote failed:', e);
     captureException(e, {

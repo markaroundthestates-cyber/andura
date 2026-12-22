@@ -240,6 +240,8 @@ export function CoachTodayCard({ onStart, workout }: Props): JSX.Element {
   // count when the engine exposes one; otherwise phrased WITHOUT a number.
   const calibrationLine = useMemo<string | null>(() => {
     if (calibrationSig === null) return null;
+    // Nothing logged yet: "already adapting to you" would be a claim about no data.
+    if (calibrationSig.sessionsCount === 0) return t('coachCalibration.first');
     // withCount vs noCount keep distinct warm copy; the count itself is no longer
     // surfaced (founder 2026-06-12 — the "N more sessions" number scared users), so
     // the line is chosen by maturity tier, not by injecting a number.

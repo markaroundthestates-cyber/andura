@@ -114,7 +114,7 @@ describe('Routing — top-level screens', () => {
 
   it('renders Auth la /auth', () => {
     renderAt('/auth');
-    expect(screen.getByText('Bine ai revenit')).toBeInTheDocument();
+    expect(screen.getByText('Bun venit')).toBeInTheDocument();
   });
 
   it('renders Onboarding step la /onboarding/3', () => {
@@ -137,7 +137,7 @@ describe('Routing — ProtectedRoute redirect', () => {
 
   it('redirects la /auth daca !isAuthenticated', () => {
     renderAt('/app/antrenor');
-    expect(screen.getByText('Bine ai revenit')).toBeInTheDocument();
+    expect(screen.getByText('Bun venit')).toBeInTheDocument();
   });
 
   it('renders Antrenor daca isAuthenticated + onboarding completed (EN default = "Coach")', () => {

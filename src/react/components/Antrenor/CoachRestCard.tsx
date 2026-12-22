@@ -50,6 +50,8 @@ interface Props {
   // §F-pass2-coachrest-02 — dynamic duration from rest session plan; default
   // 15 mockup verbatim cand caller omits.
   durationMinutes?: number;
+  /** No session yet: there is nothing to recover from. */
+  neverTrained?: boolean;
 }
 
 /**
@@ -58,7 +60,8 @@ interface Props {
  * truth invariant per MED-FIX chat5. Locale-aware via i18n bundle (RO
  * no-diacritics rule D-LEGACY-064 preserved on RO branch).
  */
-function composeCoachLine(restReason: CoachRestReason | null | undefined): string {
+function composeCoachLine(restReason: CoachRestReason | null | undefined, neverTrained: boolean): string {
+  if (neverTrained) return t('coachRest.firstLine');
   if (!restReason) {
     return t('coachRest.genericLine');
   }
@@ -85,8 +88,9 @@ export function CoachRestCard({
   onOverride,
   restReason,
   durationMinutes = 15,
+  neverTrained = false,
 }: Props): JSX.Element {
-  const coachLine = composeCoachLine(restReason ?? null);
+  const coachLine = composeCoachLine(restReason ?? null, neverTrained);
   return (
     <div
       className="pulse-card pulse-card-glow p-[18px] mb-2.5"
@@ -101,7 +105,7 @@ export function CoachRestCard({
         {t('coachRest.kicker')}
       </div>
       <div className="text-xl font-bold mt-1 tracking-tight text-ink flex items-center gap-2.5">
-        {t('coachRest.title')}
+        {t(neverTrained ? 'coachRest.firstTitle' : 'coachRest.title')}
       </div>
       <div className="font-serif italic mt-1.5 leading-relaxed text-sm text-ink2">
         &ldquo;{coachLine}&rdquo;

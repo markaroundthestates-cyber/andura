@@ -44,7 +44,9 @@ describe('AaFrictionModal - conditional render', () => {
     // Wave E1 — under EN default these surface as EN copy; RO opt-in branch
     // would surface the original RO copy via the same keys.
     expect(screen.getByTestId('aa-friction-title').textContent).toMatch(/Hold up/);
-    expect(screen.getByTestId('aa-friction-body').textContent).toMatch(/picked up the pace/);
+    expect(screen.getByTestId('aa-friction-body').textContent).toMatch(/more aggressive than the plan/);
+    // It also fires in the first workout, where there is no 'usual' yet.
+    expect(screen.getByTestId('aa-friction-body').textContent).not.toMatch(/usual/);
     expect(screen.getByTestId('aa-friction-pause').textContent).toMatch(/Pause 30 sec/);
     expect(screen.getByTestId('aa-friction-continue').textContent).toMatch(/Continue anyway/);
   });
