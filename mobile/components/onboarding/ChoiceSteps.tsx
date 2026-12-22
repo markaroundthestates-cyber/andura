@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../src/react/stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../src/react/lib/phaseResolution';
 import { useTheme, type ThemeColors } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -225,7 +226,7 @@ export function Step3({ value, onChange }: OptionStepProps<GoalKey>): React.JSX.
               key={key}
               Icon={Icon}
               label={goalLabel(key)}
-              subtitle={t(subtitleKey)}
+              subtitle={t(isAuto && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : subtitleKey)}
               selected={selected}
               autoHint={isAuto && !selected}
               badge={isAuto ? t('onboarding.options.goal.autoBadge') : undefined}

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react-native';
 import type { OnboardingData } from '../../../src/react/stores/onboardingStore';
 import { goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../src/react/lib/phaseResolution';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -90,6 +91,10 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
           </View>
         ))}
       </View>
+      {/* The goal step comes before weight and height: only here is Auto's phase known. */}
+      {data.goal === 'auto' && resolveAutoPhase() === 'CUT' && (
+        <Text testID="onb-auto-deficit" style={{ color: colors.ink2, fontSize: 14, lineHeight: 20, marginTop: 16 }}>{t('obiectiv.options.autoDeficit')}</Text>
+      )}
     </View>
   );
 }

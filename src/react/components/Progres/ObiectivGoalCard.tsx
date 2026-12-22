@@ -32,6 +32,7 @@ import { useProgresStore } from '../../stores/progresStore';
 import { getCurrentWeightKg, readUserMaintenanceTDEE } from '../../lib/userTdee';
 import { targetDirection, isGoalEnabled } from '../../lib/goalPhaseModel';
 import type { TargetDirection } from '../../lib/goalPhaseModel';
+import { resolveActivePhase, resolveAutoPhase } from '../../lib/phaseResolution';
 import { setPhaseOverride } from '../../../util/phaseOverride.js';
 import { SYS } from '../../../engine/sys.js';
 import { gotoPath } from '../../lib/navigation';
@@ -79,6 +80,10 @@ export function ObiectivGoalCard(): JSX.Element {
   const targetWeightKg = useProgresStore((s) => s.targetObiectiv.weightKg);
   const currentWeightKg = getCurrentWeightKg();
   const direction = targetDirection(currentWeightKg, targetWeightKg);
+  // "Auto" that means a calorie deficit right now says so (founder 2026-12-22).
+  const subFor = (opt: ObiectivOption): string =>
+    t(opt.id === 'auto' && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : opt.subKey);
+  const inAutoDeficit = activeGoal === 'auto' && resolveActivePhase() === 'CUT';
 
   // Auto-switch: if the user changes their target so the CURRENTLY selected goal
   // becomes disabled, drop them to AUTO (clears phase-override) + surface a note.
@@ -106,7 +111,7 @@ export function ObiectivGoalCard(): JSX.Element {
     setSwitchNote(null);
     const opt = OPTIONS.find((o) => o.id === g);
     const pendingLabel = opt ? t(opt.titleKey) : g;
-    const pendingSub = opt ? t(opt.subKey) : '';
+    const pendingSub = opt ? subFor(opt) : '';
     navigate(gotoPath('program-change-confirm'), {
       state: {
         pendingGoal: g,
@@ -141,7 +146,7 @@ export function ObiectivGoalCard(): JSX.Element {
         {OPTIONS.map((opt) => {
           const selected = activeGoal === opt.id;
           const title = t(opt.titleKey);
-          const sub = t(opt.subKey);
+          const sub = subFor(opt);
           // §gating — contradicting phases for the target direction are disabled:
           // grayed (reduced opacity), not tappable, aria-disabled. Auto is never
           // disabled (it always resolves to a coherent phase).
@@ -190,6 +195,11 @@ export function ObiectivGoalCard(): JSX.Element {
           );
         })}
       </div>
+      {inAutoDeficit && (
+        <p className="text-xs text-ink2 mt-2 px-1 leading-snug" data-testid="obiectiv-auto-deficit">
+          {t('obiectiv.options.autoDeficit')}
+        </p>
+      )}
       {switchNote && (
         <p
           className="text-xs text-brick mt-2 px-1 leading-snug font-medium"

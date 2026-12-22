@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Frequency, Experience, TrainingType, OnboardingInjury } from '../../../stores/onboardingStore';
 import { type OptionStepProps, type GoalKey, goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../lib/phaseResolution';
 import { t } from '../../../../i18n/index.js';
 
 export function Step2({ value, onChange }: OptionStepProps<'m' | 'f'>): JSX.Element {
@@ -183,7 +184,7 @@ export function Step3({ value, onChange }: OptionStepProps<GoalKey>): JSX.Elemen
                   )}
                 </span>
                 <span className="block text-xs mt-0.5 text-ink3">
-                  {t(subtitleKey)}
+                  {t(isAuto && resolveAutoPhase() === 'CUT' ? 'obiectiv.options.autoDeficit' : subtitleKey)}
                 </span>
               </span>
               {/* mockup .ob-check.on — circular brick check badge (not a bare

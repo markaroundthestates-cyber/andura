@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { OnboardingData } from '../../../stores/onboardingStore';
 import { goalLabel } from './shared';
+import { resolveAutoPhase } from '../../../lib/phaseResolution';
 import { PreferencesPickers } from '../../../components/PreferencesPickers';
 import { t } from '../../../../i18n/index.js';
 
@@ -89,6 +90,11 @@ export function Step8Summary({ data, onRefusedChange, onEquipmentChange }: Step8
           </div>
         ))}
       </div>
+
+      {/* The goal step comes before weight and height: only here is Auto's phase known. */}
+      {data.goal === 'auto' && resolveAutoPhase() === 'CUT' && (
+        <p className="text-sm text-ink2 mt-4" data-testid="onb-auto-deficit">{t('obiectiv.options.autoDeficit')}</p>
+      )}
 
       {/* #81/#82 optional preferences — refused movements + equipment profile.
           Activates the already-wired engine exclusion/filter. Skippable: empty

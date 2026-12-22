@@ -71,8 +71,8 @@ function getCurrentPhaseLabel(): string {
   try {
     const stored = DB.get('phase-override');
     const rawOverride = (typeof stored === 'string' ? stored : null) as string | null;
-    if (!rawOverride || rawOverride === 'AUTO') return t(PHASE_KEY_MAP.AUTO);
     const phase = resolveActivePhase();
+    if (!rawOverride || rawOverride === 'AUTO') return t(phase === 'CUT' ? 'progres.tdee.phases.autoDeficit' : PHASE_KEY_MAP.AUTO);
     if (!phase) return t(PHASE_KEY_MAP.AUTO);
     const key = (PHASE_KEY_MAP as Record<string, string>)[phase];
     return key ? t(key) : t(PHASE_KEY_MAP.AUTO);

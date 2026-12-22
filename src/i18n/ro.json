@@ -1005,6 +1005,7 @@
       },
       "phases": {
         "auto": "Auto",
+        "autoDeficit": "Auto (deficit caloric)",
         "cut": "Cut",
         "bulk": "Bulk",
         "maintenance": "Mentenanta",
@@ -1190,6 +1191,7 @@
     "options": {
       "autoTitle": "Auto",
       "autoSub": "Coach-ul alege singur, se adapteaza in timp",
+      "autoDeficit": "Auto inseamna acum deficit caloric: mananci mai putin decat consumi, ca sa slabesti.",
       "fortaTitle": "Forta",
       "fortaSub": "Greutati mari, mai putine repetari",
       "masaTitle": "Masa musculara",

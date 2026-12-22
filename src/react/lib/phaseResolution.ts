@@ -102,7 +102,13 @@ export function resolveActivePhase(): PhaseToken | null {
 
   const token = phaseForGoal(goal as Parameters<typeof phaseForGoal>[0]);
   if (token !== 'AUTO') return token;
+  return resolveAutoPhase(dir);
+}
 
+/** What "Auto" means right now, whatever goal is picked (the goal pickers explain it). */
+export function resolveAutoPhase(
+  dir = targetDirection(getCurrentWeightKg(), useProgresStore.getState().targetObiectiv.weightKg),
+): PhaseToken {
   // AUTO — (a) target direction is the explicit master signal.
   if (dir === 'LOSE') return 'CUT';
   if (dir === 'GAIN') return 'BULK';
