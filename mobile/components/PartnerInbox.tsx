@@ -27,7 +27,7 @@ import {
   type PartnerSessionMessage,
 } from '../../src/react/lib/partner';
 import { sessionDisplayTitle, sessionGroupType } from '../../src/react/lib/sessionTitle';
-import { findLiveInvites, markInviteAnswered, type LiveInvite } from '../../src/react/lib/liveSession';
+import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, type LiveInvite } from '../../src/react/lib/liveSession';
 import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 import { toExerciseDisplay } from '../../src/react/lib/exerciseDisplay';
 import { formatDateDMY } from '../../src/react/lib/format';
@@ -66,7 +66,8 @@ export function PartnerInbox(): React.JSX.Element | null {
         useWorkoutStore.getState().sessionStart !== null ||
         useWorkoutStore.getState().pausedSnapshot !== null;
       const live = inWorkout ? [] : await findLiveInvites();
-      setInvites((cur) => (cur.length > 0 ? cur : live));
+      // Replaced, not kept: a session that ended since is no longer one to join.
+      setInvites(live.filter(inviteOpen));
     } catch {
       // Offline / transient network errors never disrupt the shell.
     }
@@ -110,7 +111,8 @@ export function PartnerInbox(): React.JSX.Element | null {
     });
     const what = type ? t(`workout.sessionTitle.${type}`) : t('postRpe.fallbackTitle');
     const answerInvite = (join: boolean): void => {
-      markInviteAnswered(invite);
+      if (join) holdInvite(invite.plan);
+      else markInviteAnswered(invite);
       setInvites((cur) => cur.slice(1));
       if (join) {
         router.push({

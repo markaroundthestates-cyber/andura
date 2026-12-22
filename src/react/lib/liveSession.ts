@@ -30,6 +30,8 @@ export interface Beat {
   joinedAt: number;
   ts: number;
   done?: boolean;
+  /** startedAt of the session it was sent for: the host's next one lives at the same path. */
+  session?: number;
   /** Machines I marked busy ("Ocupat") in the last BUSY_SYNC_MS (founder 2026-11-22). */
   busy?: OrderMark[];
   /** Exercises I pulled forward ("Fa-l acum") in the last BUSY_SYNC_MS (founder 2026-12-21).
@@ -63,38 +65,81 @@ function answered(): string[] {
   try { return JSON.parse(localStorage.getItem(ANSWERED_KEY) ?? '[]') as string[]; } catch { return []; }
 }
 
-/** Host: publish today's session for the friends picked on the TimeBudget step. */
+const RETRY_MS = 10_000;
+const PUBLISH_TRIES = 90; // 15 min: from a basement changing room to the first sets
+const END_TRIES = 12;
+let publishNo = 0; // a newer Start replaces one still waiting for signal
+
+/** Send until it lands (gyms lose signal); false = gave up, or `still` said stop. */
+async function untilSent(send: () => Promise<boolean>, still: () => boolean, tries: number): Promise<boolean> {
+  for (let i = 0; i < tries && still(); i++) {
+    if (await send()) return true;
+    await new Promise((r) => setTimeout(r, RETRY_MS));
+  }
+  return false;
+}
+
+// "Hai" tapped, Start not yet: not asked again over the preview, but only in memory — an
+// app that dies there (or a tap on Back) must find the invite again.
+const held = new Set<string>();
+const keyOf = (host: string, plan: { startedAt: number }): string => `${host}:${plan.startedAt}`;
+
+export function holdInvite(plan: LivePlan): () => void {
+  held.add(keyOf(plan.host, plan));
+  return () => { held.delete(keyOf(plan.host, plan)); };
+}
+
+/** Neither answered nor being joined (an answer can land while a check is under way). */
+export function inviteOpen(i: LiveInvite): boolean {
+  const k = keyOf(i.host, i.plan);
+  return !held.has(k) && !answered().includes(k);
+}
+
+/** Host: publish today's session for the friends picked on the TimeBudget step. Without
+ *  signal it keeps trying while this workout (its picks) is still the one going on. */
 export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids: readonly string[]): Promise<boolean> {
   const uid = myUid();
   const friends = cachedFriends().filter((f) => friendUids.includes(f.uid));
   if (!uid || friends.length === 0) return false;
   const startedAt = Date.now();
-  const r = await rest(`liveSessions/${uid}`, 'PUT', {
+  const picks = (): string => useWorkoutStore.getState().sessionTrainWith.join();
+  const mine = picks();
+  const no = ++publishNo;
+  const still = (): boolean => no === publishNo && myUid() === uid && picks() === mine;
+  const body = {
     hostName: myPartnerName(),
     title: workout.workoutTitle,
     ...(workout.sessionType ? { sessionType: workout.sessionType } : {}),
     startedAt,
     members: Object.fromEntries(friends.map((f) => [f.uid, true])),
     plan: workout.exercises.map((e) => ({ engineName: e.engineName ?? e.name, sets: e.sets })),
-  });
-  if (r.ok) useWorkoutStore.getState().setLiveSession({ host: uid, startedAt });
-  return r.ok;
+  };
+  if (!(await untilSent(async () => (await rest(`liveSessions/${uid}`, 'PUT', body)).ok, still, PUBLISH_TRIES))) return false;
+  // Dropped while the invite was on its way: close it, and keep it off the next workout.
+  if (!still()) {
+    if (no === publishNo) await endLive({ host: uid, startedAt });
+    return false;
+  }
+  useWorkoutStore.getState().setLiveSession({ host: uid, startedAt });
+  return true;
 }
 
 /** Friend: a live session one of my friends started with me, not answered yet. */
 export async function findLiveInvites(): Promise<LiveInvite[]> {
   const uid = myUid();
   if (!uid) return [];
-  const seen = answered();
   const out: LiveInvite[] = [];
   for (const f of cachedFriends()) {
     const r = await rest(`liveSessions/${f.uid}`);
     const d = (r.ok ? r.data : null) as {
       hostName?: string; title?: string; sessionType?: string; startedAt?: number; endedAt?: number;
-      members?: Record<string, boolean>; plan?: Array<{ engineName: string; sets: number }>;
+      members?: Record<string, boolean>; plan?: Array<{ engineName: string; sets: number }>; beats?: Record<string, Beat>;
     } | null;
-    if (!d || d.endedAt || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
-    if (Date.now() - d.startedAt > INVITE_TTL_MS || seen.includes(`${f.uid}:${d.startedAt}`)) continue;
+    if (!d || d.endedAt || d.beats?.[f.uid]?.done || !d.members?.[uid] || !Array.isArray(d.plan) || typeof d.startedAt !== 'number') continue;
+    if (Date.now() - d.startedAt > INVITE_TTL_MS) continue;
+    // Already in it on another device of mine.
+    const own = d.beats?.[uid];
+    if (own && (own.session === undefined || own.session === d.startedAt)) continue;
     // A plan row without a string name is not a plan the app wrote (Codex fix-review 12-16 auth #2).
     if (!d.plan.every((e) => typeof e?.engineName === 'string')) continue;
     out.push({
@@ -111,48 +156,83 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
       },
     });
   }
-  return out;
+  return out.filter(inviteOpen);
 }
 
-/** "Hai" or "Nu azi" — either way, don't ask again for this session. */
+/** Started with him, or "Nu azi" — either way, don't ask again for this session. */
 export function markInviteAnswered(invite: LiveInvite): void {
-  try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), `${invite.host}:${invite.plan.startedAt}`].slice(-20))); } catch { /* private mode */ }
+  try { localStorage.setItem(ANSWERED_KEY, JSON.stringify([...answered(), keyOf(invite.host, invite.plan)].slice(-20))); } catch { /* private mode */ }
 }
 
-export async function writeBeat(live: { host: string }, beat: Omit<Beat, 'name' | 'ts'>): Promise<void> {
+/** False = it did not leave the phone, send it again (a refused one never will: settled). */
+export async function writeBeat(live: { host: string; startedAt?: number }, beat: Omit<Beat, 'name' | 'ts'>): Promise<boolean> {
   const uid = myUid();
-  if (!uid) return;
-  await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, name: myPartnerName(), ts: Date.now() });
+  if (!uid) return true;
+  const r = await rest(`liveSessions/${live.host}/beats/${uid}`, 'PUT', { ...beat, ...(live.startedAt === undefined ? {} : { session: live.startedAt }), name: myPartnerName(), ts: Date.now() });
+  return r.ok || r.denied === true;
 }
 
-export async function readLive(live: { host: string }): Promise<LiveState | null> {
+/** null = no signal, keep what is on screen. */
+export async function readLive(live: { host: string; startedAt?: number }): Promise<LiveState | null> {
   const r = await rest(`liveSessions/${live.host}`);
-  const d = (r.ok ? r.data : null) as { hostName?: string; endedAt?: number; beats?: Record<string, Beat> } | null;
-  if (!d) return null;
-  return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats: d.beats ?? {} };
+  if (!r.ok && !r.denied) return null;
+  const d = r.data as { hostName?: string; startedAt?: number; endedAt?: number; beats?: Record<string, Beat> } | null;
+  // I was removed from it, it was taken down, or the host started another: nobody here.
+  if (!d || (live.startedAt !== undefined && d.startedAt !== live.startedAt)) return { hostName: '', endedAt: Date.now(), beats: {} };
+  const beats = Object.fromEntries(Object.entries(d.beats ?? {}).filter(([, b]) => b.session === undefined || b.session === d.startedAt));
+  return { hostName: String(d.hostName ?? ''), endedAt: typeof d.endedAt === 'number' ? d.endedAt : null, beats };
 }
 
-/** Saved or discarded: the host closes the session; a friend marks himself done. */
-export async function endLive(live: { host: string }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
+/** Saved or discarded: a friend marks himself done; the host closes the session, unless
+ *  two friends are still in it (the rules take no beats after endedAt, so they would stop
+ *  seeing each other): then he only marks himself done. */
+export async function endLive(live: { host: string; startedAt?: number }, last?: Omit<Beat, 'name' | 'ts'>): Promise<void> {
   const uid = myUid();
   if (!uid) return;
-  if (live.host === uid) await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now());
-  else if (last) await writeBeat(live, { ...last, done: true, restEndsAt: null });
+  await untilSent(async () => {
+    if (live.host === uid) {
+      const now = await rest(`liveSessions/${uid}`);
+      if (!now.ok) return false;
+      // Another device of mine started a newer one: not this one's to close.
+      if (live.startedAt !== undefined && (now.data as { startedAt?: number } | null)?.startedAt !== live.startedAt) return true;
+      const beats = (now.data as { beats?: Record<string, Beat> } | null)?.beats ?? {};
+      const training = Object.entries(beats).filter(([u, b]) => u !== uid && !b.done && Date.now() - Number(b.ts) <= STALE_BEAT_MS
+        && (b.session === undefined || live.startedAt === undefined || b.session === live.startedAt));
+      if (last && training.length > 1) return writeBeat(live, { ...last, done: true, restEndsAt: null });
+      return (await rest(`liveSessions/${uid}/endedAt`, 'PUT', Date.now())).ok;
+    }
+    return !last || writeBeat(live, { ...last, done: true, restEndsAt: null });
+  }, () => myUid() === uid, END_TRIES);
+}
+
+/** Out of the live session without saving one: a new workout over a paused one, a paused one
+ *  thrown away, sign-out. Waits at most 3 s. `republish` = my own next session is about to
+ *  replace it at the same path, there is nothing to close. */
+export async function leaveLive(republish = false): Promise<void> {
+  const live = useWorkoutStore.getState().liveSession;
+  if (!live) return;
+  useWorkoutStore.getState().setLiveSession(null);
+  if (republish && live.host === myUid()) return;
+  await Promise.race([
+    endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt }),
+    new Promise<void>((resolve) => { setTimeout(resolve, 3000); }),
+  ]);
 }
 
 /**
  * Whose set comes right before mine: the rotation is the host, then the friends in
- * the order they joined. With two people it is simply the other one. A friend silent for
- * longer than STALE_BEAT_MS (the phone died, the app was closed without a goodbye) leaves
- * the rotation, or the one after him never hears it is his turn.
+ * the order they joined. With two people it is simply the other one. Whoever is done, on
+ * another exercise (`here`) or silent for longer than STALE_BEAT_MS (the phone died, the
+ * app was closed without a goodbye) is passed over, the host too, or the one after him
+ * never hears it is his turn.
  */
 export const STALE_BEAT_MS = 15 * 60_000;
-export function predecessor(host: string, me: string, beats: Record<string, Beat>, now: number = Date.now()): string | null {
-  const friends = Object.entries(beats)
-    .filter(([u, b]) => u !== host && !b.done && (u === me || !(now - Number(b.ts) > STALE_BEAT_MS)))
-    .sort(([, a], [, b]) => a.joinedAt - b.joinedAt)
+export function predecessor(host: string, me: string, beats: Record<string, Beat>, here: (b: Beat) => boolean = () => true): string | null {
+  const now = Date.now();
+  const order = Object.entries(beats)
+    .filter(([u, b]) => u === me || (!b.done && !(now - Number(b.ts) > STALE_BEAT_MS) && here(b)))
+    .sort(([u, a], [v, b]) => Number(v === host) - Number(u === host) || a.joinedAt - b.joinedAt)
     .map(([u]) => u);
-  const order = [host, ...friends.filter((u) => u !== host)];
   if (!order.includes(me) || order.length < 2) return null;
   return order[(order.indexOf(me) - 1 + order.length) % order.length] ?? null;
 }

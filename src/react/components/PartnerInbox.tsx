@@ -18,7 +18,7 @@ import {
   type FriendRequest, type PartnerSessionMessage,
 } from '../lib/partner';
 import { sessionDisplayTitle, sessionGroupType } from '../lib/sessionTitle';
-import { findLiveInvites, markInviteAnswered, type LiveInvite } from '../lib/liveSession';
+import { findLiveInvites, holdInvite, inviteOpen, markInviteAnswered, type LiveInvite } from '../lib/liveSession';
 import { gotoPath } from '../lib/navigation';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { toExerciseDisplay } from '../lib/exerciseDisplay';
@@ -45,7 +45,8 @@ export default function PartnerInbox(): JSX.Element | null {
     // Not while a session of my own is open (a paused one included).
     const busy = useWorkoutStore.getState().sessionStart !== null || useWorkoutStore.getState().pausedSnapshot !== null;
     const live = busy ? [] : await findLiveInvites();
-    setInvites((cur) => (cur.length > 0 ? cur : live));
+    // Replaced, not kept: a session that ended since is no longer one to join.
+    setInvites(live.filter(inviteOpen));
   }, []);
 
   useEffect(() => {
@@ -68,7 +69,8 @@ export default function PartnerInbox(): JSX.Element | null {
     const type = sessionGroupType({ exercises: invite.plan.exercises.map((e) => ({ engineName: e.engineName, sets: Array.from({ length: e.sets }) })) });
     const what = type ? t(`workout.sessionTitle.${type}`) : t('postRpe.fallbackTitle');
     const answerInvite = (join: boolean): void => {
-      markInviteAnswered(invite);
+      if (join) holdInvite(invite.plan);
+      else markInviteAnswered(invite);
       setInvites((cur) => cur.slice(1));
       if (join) navigate(gotoPath('workout-preview'), { state: { livePlan: invite.plan } });
     };

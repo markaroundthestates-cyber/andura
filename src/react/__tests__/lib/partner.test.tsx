@@ -650,7 +650,7 @@ describe('training together — live session', () => {
     host.unmount();
     // Sade joins on Leg Press, nothing logged yet.
     switchTo('friend');
-    useWorkoutStore.setState({ liveSession: { host: 'daniel', startedAt: Date.now() }, sessionStart: Date.now(), restEndsAt: null });
+    useWorkoutStore.setState({ liveSession: { host: 'daniel', startedAt: at(['liveSessions', 'daniel', 'startedAt']) as number }, sessionStart: Date.now(), restEndsAt: null });
     const friend = renderHook(() => useLiveTraining({ exName: 'Presa', engineName: 'Leg Press', setIdx: 0, sets: 3 }));
     await waitFor(() => expect(friend.result.current.others.map((o) => o.beat.name)).toEqual(['Daniel']));
     expect(friend.result.current.cue).toBe(false);

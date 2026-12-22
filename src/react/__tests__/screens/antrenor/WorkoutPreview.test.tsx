@@ -2,7 +2,7 @@
 // MemoryRouter jsdom paradigm per D020.
 
 import type { JSX } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import * as engineWrappers from '../../../lib/engineWrappers';
@@ -795,6 +795,35 @@ describe('WorkoutPreview — training together', () => {
     fireEvent.click(screen.getByTestId('preview-start-cta'));
     expect(start).toHaveBeenCalledWith(expect.objectContaining({ workoutTitle: 'Workout' }), ['friend']);
     start.mockRestore();
+  });
+});
+
+// The live session of a paused workout stayed attached to the next one: his solo sets
+// showed up in the friend's session.
+describe('WorkoutPreview — Start and the live session already there', () => {
+  const start = async (): Promise<void> => {
+    vi.mocked(engineWrappers.getTodayWorkout).mockResolvedValue({ workoutTitle: 'Workout', exercises: [{ id: 'p', name: 'Presa', engineName: 'Leg Press', sets: 3, targetReps: 8, targetKg: 90, restSec: 90 }], exerciseCount: 1, estimatedDuration: 20, volumeKg: 0, intensityMod: 'normal' } as never);
+    renderPreview();
+    await screen.findByText(/20 min/);
+    fireEvent.click(screen.getByTestId('preview-start-cta'));
+  };
+  const LIVE_NOW = { host: 'daniel', startedAt: 123 };
+  afterEach(() => useWorkoutStore.setState({ liveSession: null, sessionTrainWith: [], sessionStart: null }));
+
+  it('a new workout over a paused one leaves the friend\'s session', async () => {
+    useWorkoutStore.setState({ liveSession: LIVE_NOW, sessionStart: null, sessionTrainWith: [] });
+    await start();
+    expect(useWorkoutStore.getState().liveSession).toBeNull();
+  });
+
+  it('back from the running workout (missing machines): same session, no second invite', async () => {
+    const live = await import('../../../lib/liveSession');
+    const publish = vi.spyOn(live, 'startLiveSession').mockResolvedValue(true);
+    useWorkoutStore.setState({ liveSession: LIVE_NOW, sessionStart: Date.now(), sessionTrainWith: ['friend'] });
+    await start();
+    expect(publish).not.toHaveBeenCalled();
+    expect(useWorkoutStore.getState().liveSession).toEqual(LIVE_NOW);
+    publish.mockRestore();
   });
 });
 

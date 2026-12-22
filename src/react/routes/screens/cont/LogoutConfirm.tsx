@@ -18,6 +18,8 @@ import { hasPendingPush, flushPendingPush, getUserPath } from '../../../../fireb
 import { hasPendingStorePushes, flushPendingStorePushes } from '../../../lib/storeSync';
 import { SubHeader } from '../../../components/SubHeader';
 import { t } from '../../../../i18n/index.js';
+import { useWorkoutStore } from '../../../stores/workoutStore';
+import { leaveLive } from '../../../lib/liveSession';
 
 // H1 shared-device PII leak fix — logout previously cleared only the auth
 // tokens, leaving ALL Tier-0 user data (logs / weight / body / pain / coach
@@ -69,6 +71,11 @@ export function LogoutConfirm(): JSX.Element {
         setUnsynced(true);
         return;
       }
+    }
+    // Friends in a live session with me see me leave; needs the token sign-out clears.
+    if (useWorkoutStore.getState().liveSession) {
+      await leaveLive();
+      if (cancelled.current) return;
     }
     handleConfirm();
   }

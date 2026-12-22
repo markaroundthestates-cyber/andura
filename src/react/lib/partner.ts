@@ -100,14 +100,14 @@ export function emailKey(email: string): string {
   return email.trim().toLowerCase().split('.').join(',');
 }
 
-async function rest(path: string, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<{ ok: boolean; data: unknown }> {
+async function rest(path: string, method: 'GET' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<{ ok: boolean; data: unknown; denied?: boolean }> {
   try {
     const r = await fetch(await buildAuthUrl(path), {
       method,
       ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
       signal: AbortSignal.timeout(FIREBASE_FETCH_TIMEOUT_MS),
     });
-    return { ok: r.ok, data: r.ok && method === 'GET' ? await r.json() : null };
+    return { ok: r.ok, data: r.ok && method === 'GET' ? await r.json() : null, denied: r.status === 401 || r.status === 403 };
   } catch { return { ok: false, data: null }; }
 }
 
@@ -149,6 +149,16 @@ async function fetchFriends(uid: string): Promise<Friend[] | undefined> {
   return friends;
 }
 
+/** Whom I asked, kept in my own node too: the rules let nobody list the requests a user
+ *  sent, so another device ("Delete now", a data reset) could not take them back. */
+const sentPath = (uid: string, key = ''): string => `users/${uid}/friendRequestsSent${key && `/${key}`}`;
+
+/** The email keys of every request sent from any device of mine. */
+export async function sentRequestKeys(): Promise<string[]> {
+  const uid = myUid();
+  return uid ? Object.keys(((await rest(sentPath(uid))).data ?? {}) as object) : [];
+}
+
 export type RequestResult = 'ok' | 'invalid' | 'self' | 'already' | 'error';
 
 /** Ask someone by the email they sign in with; they answer in their own app. */
@@ -160,6 +170,7 @@ export async function sendFriendRequest(rawEmail: string): Promise<RequestResult
   if (!EMAIL_RE.test(email)) return 'invalid';
   if (email === myEmail()) return 'self';
   if (askedEmails().includes(email)) return 'already';
+  await rest(sentPath(uid, emailKey(email)), 'PUT', Date.now());
   const r = await rest(`friendRequests/${emailKey(email)}/${uid}`, 'PUT', { name, ts: Date.now() });
   if (!r.ok) return 'error';
   write(ASKED_KEY, [...askedEmails(), email]);
@@ -171,7 +182,10 @@ export async function cancelFriendRequest(email: string): Promise<boolean> {
   const uid = myUid();
   if (!uid) return false;
   const r = await rest(`friendRequests/${emailKey(email)}/${uid}`, 'DELETE');
-  if (r.ok) write(ASKED_KEY, askedEmails().filter((e) => e !== email));
+  if (r.ok) {
+    write(ASKED_KEY, askedEmails().filter((e) => e !== email));
+    await rest(sentPath(uid, emailKey(email)), 'DELETE');
+  }
   return r.ok;
 }
 
@@ -210,6 +224,9 @@ export async function removeFriend(friendUid: string): Promise<boolean> {
   // Start (Codex fix-review 12-16 auth #3). Best effort: no session → a no-op DELETE.
   await rest(`liveSessions/${uid}/members/${friendUid}`, 'DELETE');
   await rest(`liveSessions/${uid}/beats/${friendUid}`, 'DELETE');
+  // And I am out of his, if I am in it now.
+  await rest(`liveSessions/${friendUid}/beats/${uid}`, 'DELETE');
+  if (useWorkoutStore.getState().liveSession?.host === friendUid) useWorkoutStore.getState().setLiveSession(null);
   const r = await rest(`users/${uid}/partners/${friendUid}`, 'DELETE');
   if (r.ok) {
     write(FRIENDS_KEY, cachedFriends().filter((f) => f.uid !== friendUid));
@@ -227,9 +244,11 @@ const WITHDRAW_TIMEOUT_MS = 8000;
 export async function withdrawShared(): Promise<void> {
   const uid = myUid();
   if (!uid) return;
+  const asked = askedEmails().map(emailKey); // now: a reset wipes them right after this call
   await Promise.race([
     Promise.all([
-      ...askedEmails().map((e) => rest(`friendRequests/${emailKey(e)}/${uid}`, 'DELETE')),
+      sentRequestKeys().then((sent) => Promise.all([...new Set([...asked, ...sent])].map((k) => rest(`friendRequests/${k}/${uid}`, 'DELETE'))))
+        .then((gone) => (gone.every((r) => r.ok) ? rest(sentPath(uid), 'DELETE') : null)),
       rest(`liveSessions/${uid}`, 'DELETE'),
       // The rules allow it only while that session is open and I am in it.
       ...cachedFriends().map((f) => rest(`liveSessions/${f.uid}/beats/${uid}`, 'DELETE')),
@@ -239,8 +258,9 @@ export async function withdrawShared(): Promise<void> {
 }
 
 /** "Delete now", with the account node already gone: every friend drops me at the next
- *  check (the same message as "remove friend"), and the requests waiting for me go. */
-export async function leaveFriendsForGood(friendUids: readonly string[]): Promise<void> {
+ *  check (the same message as "remove friend"), and the requests waiting for me go, with
+ *  the ones I sent (`sentKeys`, read before the node went). */
+export async function leaveFriendsForGood(friendUids: readonly string[], sentKeys: readonly string[] = []): Promise<void> {
   const uid = myUid();
   if (!uid) return;
   const now = Date.now();
@@ -250,6 +270,7 @@ export async function leaveFriendsForGood(friendUids: readonly string[]): Promis
     ...friendUids.map((f) => rest(`partnerInbox/${f}/u_${uid}_${now}`, 'PUT', { type: 'unpair', from: uid, ts: now })),
     ...friendUids.map((f) => rest(`liveSessions/${f}/beats/${uid}`, 'DELETE')),
     ...Object.keys((incoming.data ?? {}) as object).map((from) => rest(`friendRequests/${emailKey(email!)}/${from}`, 'DELETE')),
+    ...sentKeys.map((k) => rest(`friendRequests/${k}/${uid}`, 'DELETE')),
   ]);
 }
 
@@ -383,6 +404,7 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
   // here (founder 2026-11-08: Dan's 'accept' sat unread on the phone until the PC,
   // which had sent the request, opened the app).
   const inbox = await rest(`partnerInbox/${uid}`);
+  if (myUid() !== uid) return none; // signed out meanwhile: none of this is the next account's
   if (!inbox.ok) return { sessions: [], requests };
   const msgs = Object.entries((inbox.data ?? {}) as Record<string, Record<string, unknown>>)
     .sort(([, a], [, b]) => Number(a.ts) - Number(b.ts));
@@ -398,7 +420,9 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
         friends = [...friends, { uid: from, name, since: Date.now() }];
         write(FRIENDS_KEY, friends);
       }
-      write(ASKED_KEY, askedEmails().filter((e) => e !== String(m.email ?? '').toLowerCase()));
+      const answeredBy = String(m.email ?? '').toLowerCase();
+      write(ASKED_KEY, askedEmails().filter((e) => e !== answeredBy));
+      if (EMAIL_RE.test(answeredBy)) await rest(sentPath(uid, emailKey(answeredBy)), 'DELETE');
       // We asked each other at once: their request to me is answered too. Left there, it kept
       // their "waiting" on, and came back as a new request if we stopped training together.
       if (email && incoming.ok && (incoming.data as Record<string, unknown> | null)?.[from] !== undefined) await rest(`friendRequests/${emailKey(email)}/${from}`, 'DELETE');
@@ -437,7 +461,9 @@ export async function checkPartnerInbox(): Promise<InboxCheck> {
     for (const e of asked) {
       const r = await rest(`friendRequests/${emailKey(e)}/${uid}`);
       if (!r.ok || r.data !== null) still.push(e);
+      else await rest(sentPath(uid, emailKey(e)), 'DELETE');
     }
+    if (myUid() !== uid) return none;
     write(ASKED_KEY, still);
   }
   await flushOutbox(new Set(friends.map((f) => f.uid)));

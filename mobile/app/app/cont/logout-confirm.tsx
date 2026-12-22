@@ -11,6 +11,7 @@ import { Text } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { useAppStore } from '../../../../src/react/stores/appStore';
 import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
+import { leaveLive } from '../../../../src/react/lib/liveSession';
 import { signOut as authSignOut } from '../../../../src/auth.js';
 import { signOutNativeGoogle } from '../../../lib/googleAuth';
 import { wipeUserDataOnLogout } from '../../../../src/util/dataReset.js';
@@ -84,7 +85,8 @@ export default function LogoutConfirm() {
     signingOut.current = true;
     // Unregister this phone's push token while still signed in (it would otherwise
     // keep receiving the old account's reminders). Bounded: sign-out never waits long.
-    await Promise.race([disableNativePush(), new Promise((r) => setTimeout(r, 3000))]);
+    // Friends in a live session with me see me leave, for the same reason.
+    await Promise.race([Promise.all([disableNativePush(), leaveLive()]), new Promise((r) => setTimeout(r, 3000))]);
     if (cancelled.current) { signingOut.current = false; return; } // Cancel tapped meanwhile
     authSignOut();
     void signOutNativeGoogle();

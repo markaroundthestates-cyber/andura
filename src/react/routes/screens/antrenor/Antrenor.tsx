@@ -33,6 +33,7 @@ import type { JSX } from 'react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useWorkoutStore, getCurrentMode } from '../../../stores/workoutStore';
+import { leaveLive } from '../../../lib/liveSession';
 import { useCoachStore } from '../../../stores/coachStore';
 import { useScheduleStore } from '../../../stores/scheduleStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
@@ -336,7 +337,7 @@ export function Antrenor(): JSX.Element {
         <ResumeSessionCard
           snapshot={pausedSnap}
           onResume={resumeSession}
-          onDiscard={discardSession}
+          onDiscard={() => { void leaveLive(); discardSession(); }}
         />
       )}
 

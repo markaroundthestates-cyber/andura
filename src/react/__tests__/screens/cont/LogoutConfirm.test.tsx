@@ -172,6 +172,21 @@ describe('LogoutConfirm — D047 drill-down', () => {
     expect(useAppStore.getState().isAuthenticated).toBe(true);
   });
 
+  it('in a live session: the friends are told before the token goes', async () => {
+    const live = await import('../../../lib/liveSession');
+    const { useWorkoutStore } = await import('../../../stores/workoutStore');
+    localStorage.setItem('firebase-id-token', 'tok');
+    let tokenThen: string | null = null;
+    const leave = vi.spyOn(live, 'leaveLive').mockImplementation(async () => { tokenThen = localStorage.getItem('firebase-id-token'); });
+    useWorkoutStore.setState({ liveSession: { host: 'daniel', startedAt: 1 } });
+    renderScreen();
+    fireEvent.click(screen.getByTestId('logout-confirm-accept'));
+    await waitFor(() => expect(screen.getByTestId('probe').getAttribute('data-pathname')).toBe('/auth'));
+    expect(tokenThen).toBe('tok');
+    expect(localStorage.getItem('firebase-id-token')).toBeNull();
+    leave.mockRestore();
+  });
+
   it('cancel navigates back settings-danger', () => {
     renderScreen();
     fireEvent.click(screen.getByTestId('logout-confirm-cancel'));
