@@ -1077,6 +1077,10 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_note_matches_reps_v1 (2026-12-22, probe edge1222) — the note kept the rep target it was
+  //   written with: "ramanem la 2 kg dar tintim 12 reps" over a target of 4. Text only.
+  //   dp/ladderReconcile.noteRepsStale. Pinned OFF in fp + sims.
+  dp_note_matches_reps_v1: { rollout: 1, default: true },
   // dp_swap_heavy_rest_v1 (2026-12-22, probe edge1222) — a squat, leg press or RDL that came in by
   //   swap (or in a friend's live session) rested 90 s, the same lift in the plan 150 s: the
   //   swap path never reached the heavy-lift floor of dp_rest_heavy_compound_v1. compose
