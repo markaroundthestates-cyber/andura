@@ -65,6 +65,12 @@ describe('getPRHistoryAll — reads pr-records SSOT', () => {
     expect(incline.reps).toBe(7);
   });
 
+  it('keeps a record when the calibration set that matches it came later', () => {
+    DB.set('logs', [{ ex: 'Leg Press', w: 150, reps: '10', ts: 2000, calibration: true }]);
+    seedPrRecords([{ ex: 'Leg Press', kg: 150, reps: 9, date: '2026-12-26', ts: 900, score: 1350 }]);
+    expect(getPRHistoryAll().map((p) => p.exerciseId)).toEqual(['Leg Press']);
+  });
+
   it('does not list a set the first (calibration) session already matched or beat', () => {
     DB.set('logs', [
       { ex: 'Leg Press', w: 150, reps: '8', ts: 100, calibration: true },

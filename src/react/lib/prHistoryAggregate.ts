@@ -82,17 +82,18 @@ function dedupByExerciseMaxE1RM(records: PRRecordEntry[]): PRRecordEntry[] {
 /**
  * The first session is all calibration sets, which never become records. So the second
  * session's best was listed as a personal record even when the first one did the same or
- * more (140 x 11 after 140 x 12). Such an entry is not a record: it is not shown.
+ * more (140 x 11 after 140 x 12). Such an entry is not a record: it is not shown. A
+ * calibration set from later (a return after a break) takes nothing away from it.
  */
 function matchedByCalibration(): (r: PRRecordEntry) => boolean {
-  const byEx = new Map<string, Array<{ kg: number; reps: number }>>();
+  const byEx = new Map<string, Array<{ kg: number; reps: number; ts: number }>>();
   for (const l of listOf(DB.get<LogEntry[]>('logs'))) {
     if (!(l as { calibration?: boolean } | null)?.calibration || !(l.w > 0)) continue;
-    const row = { kg: l.w, reps: Number(l.reps) || 0 };
+    const row = { kg: l.w, reps: Number(l.reps) || 0, ts: Number(l.ts) || 0 };
     const rows = byEx.get(l.ex);
     if (rows) rows.push(row); else byEx.set(l.ex, [row]);
   }
-  return (r) => byEx.get(r.ex)?.some((c) => c.kg >= r.kg && c.reps >= r.reps) ?? false;
+  return (r) => byEx.get(r.ex)?.some((c) => c.kg >= r.kg && c.reps >= r.reps && c.ts <= r.ts) ?? false;
 }
 
 /** Read the curated `pr-records` store (SSOT), deduped by exercise (higher e1RM
