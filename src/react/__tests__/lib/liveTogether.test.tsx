@@ -136,6 +136,31 @@ describe('three people, the whole way', () => {
   });
 });
 
+describe('the host leads', () => {
+  it('his replaced slots pass the rules as deployed and reach the guest; a replaced slot is still the same step for "your turn"', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    const swaps = [{ of: 'Leg Press', to: 'Reverse Hack Squat' }];
+    db.calls = [];
+    const ana = renderHook(() => useLiveTraining({ ...at('Reverse Hack Squat', 0), of: 'Leg Press' }, { swaps }));
+    await poll();
+    ana.unmount();
+    expect(beat('ana', 'ana')).toMatchObject({ engineName: 'Reverse Hack Squat', of: 'Leg Press', swaps });
+    await join('bob');
+    const onLeaderSwaps = vi.fn(() => false);
+    // He kept Leg Press (sets logged): another exercise, the same step.
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 1), { swaps: [{ of: 'x', to: 'y' }], onLeaderSwaps }));
+    await poll();
+    expect(onLeaderSwaps).toHaveBeenCalledWith('ana', swaps);
+    db.put('liveSessions/ana/beats/ana/setIdx', 1);
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
+    bob.unmount();
+    expect(beat('ana', 'bob')).not.toHaveProperty('swaps');
+    expect(db.calls.filter((c) => c.startsWith('!'))).toEqual([]);
+  });
+});
+
 describe('the host leaves first', () => {
   it('with two friends still training, they keep seeing each other', async () => {
     await befriend('ana', 'bob');

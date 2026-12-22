@@ -5,6 +5,7 @@
 // Applied every time the workout screen takes its list back.
 
 import { canDoExercise, isContraindicated, resolveSwapPickList } from './substitution';
+import { keepLiveSlots } from './liveLeader';
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { PlannedExercise } from './engineWrappers';
 
@@ -12,7 +13,7 @@ import type { PlannedExercise } from './engineWrappers';
 export function keptSessionList(): readonly PlannedExercise[] | null {
   const { sessionExercises: kept, sessionStart, history } = useWorkoutStore.getState();
   return kept && sessionStart !== null && kept.sessionStart === sessionStart && kept.list.length > 0
-    ? sessionListUnderLimits(kept.list, history)
+    ? keepLiveSlots(kept.list, sessionListUnderLimits(kept.list, history))
     : null;
 }
 

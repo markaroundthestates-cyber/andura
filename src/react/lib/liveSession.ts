@@ -37,7 +37,14 @@ export interface Beat {
   /** Exercises I pulled forward ("Fa-l acum") in the last BUSY_SYNC_MS (founder 2026-12-21).
    *  Its own field: an older app reading `busy` must never defer what was brought forward. */
   now?: OrderMark[];
+  /** The slot my exercise stands for, when it was replaced (live_leader_v1). */
+  of?: string;
+  /** Host only: every slot he replaced and what stands in it now (live_leader_v1). */
+  swaps?: SlotSwap[];
 }
+
+/** `of` = the slot (the exercise the session was published with), `to` = what the host does there. */
+export interface SlotSwap { of: string; to: string }
 
 /** One order change in a beat. `of` = the host engineName the slot runs for (livePlan);
  *  `after` = the exercise a deferred one now sits right after (so the friend lands it there). */

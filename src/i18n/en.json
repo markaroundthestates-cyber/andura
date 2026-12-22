@@ -3134,6 +3134,8 @@
     "busyFollowed": "{who} marked {name} busy — moved it later for you too.",
     "orderLater": "{who} moved {name} later — for you too.",
     "orderNow": "{who} is doing {name} now — brought it up for you too.",
+    "swapFollowed": "{who} swapped {from} for {name} — for you too.",
+    "swapAlt": "{who} swapped {from}. You do {name}.",
     "hostEnded": "The host finished the session.",
     "stillOn": "{name}'s session is still on",
     "rejoinCta": "Rejoin",

@@ -22,6 +22,7 @@ const FIXTURE = {
 };
 
 let plan: typeof FIXTURE = FIXTURE;
+let who = 'me';
 
 vi.mock('../../../lib/engineWrappers', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/engineWrappers')>('../../../lib/engineWrappers');
@@ -29,7 +30,7 @@ vi.mock('../../../lib/engineWrappers', async () => {
 });
 vi.mock('../../../lib/partner', async () => {
   const actual = await vi.importActual<typeof import('../../../lib/partner')>('../../../lib/partner');
-  return { ...actual, partnerUid: () => 'me' };
+  return { ...actual, partnerUid: () => who };
 });
 const readLive = vi.fn();
 const writeBeat = vi.fn(async () => undefined);
@@ -81,6 +82,7 @@ async function killAndReopen(view: { unmount: () => void }) {
 
 beforeEach(() => {
   plan = FIXTURE;
+  who = 'me';
   readLive.mockReset();
   writeBeat.mockClear();
   useWorkoutStore.setState({
@@ -162,8 +164,9 @@ describe('live session — the order follows the friend (live_order_sync_v1)', (
     expect(useWorkoutStore.getState().liveSession).toBe(noted);
   }, 10_000);
 
-  it('my "Ocupat" carries where it landed, and my "Fa-l acum" goes out in my beat', async () => {
-    readLive.mockResolvedValue(hostBeat());
+  it('my "Ocupat" carries where it landed, and my "Fa-l acum" goes out in my beat when I lead', async () => {
+    who = 'host1';
+    readLive.mockResolvedValue({ ...hostBeat(), beats: {} });
     await renderAndWait();
     fireEvent.click(screen.getByTestId('wv2-ex-action-ocupat'));
     type Sent = { busy?: OrderMark[]; now?: OrderMark[] };

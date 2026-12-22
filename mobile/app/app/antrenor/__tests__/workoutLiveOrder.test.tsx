@@ -4,7 +4,7 @@
 // sets. On the native screen, a friend's "Ocupat" defers the same lift here and his
 // "Fa-l acum" pulls it forward here — matched by the lift, not its exact name.
 
-import { render, screen, act, waitFor, within } from '@testing-library/react-native';
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => false },
@@ -17,15 +17,17 @@ jest.mock('expo-router', () => ({
 }));
 
 const mockReadLive = jest.fn();
+const mockWriteBeat = jest.fn((..._a: unknown[]) => Promise.resolve());
+let mockMe = 'dan';
 jest.mock('../../../../../src/react/lib/liveSession', () => ({
   ...jest.requireActual('../../../../../src/react/lib/liveSession'),
   readLive: (...a: unknown[]) => mockReadLive(...a),
-  writeBeat: jest.fn(() => Promise.resolve()),
+  writeBeat: (...a: unknown[]) => mockWriteBeat(...a),
   endLive: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('../../../../../src/react/lib/partner', () => ({
   ...jest.requireActual('../../../../../src/react/lib/partner'),
-  partnerUid: () => 'dan',
+  partnerUid: () => mockMe,
 }));
 
 import Workout from '../workout';
@@ -55,6 +57,8 @@ let planSpy: jest.SpyInstance;
 
 beforeEach(() => {
   mockReadLive.mockReset();
+  mockWriteBeat.mockClear();
+  mockMe = 'dan';
   setLocale('ro');
   toast.clear();
   useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'gym' } }));
@@ -127,5 +131,68 @@ describe('Workout (native) — the order follows the friend', () => {
 
     mockReadLive.mockResolvedValue(hostBeat({ busy: [old, { ...old, at: old.at + 1 }] }));
     await waitFor(() => expect(names()).toEqual(['Lat Pulldown', 'Incline DB Curl', 'Cable Triceps Pushdown Straight Bar', 'Hammer Curl']), { timeout: 8000 });
+  });
+});
+
+describe('Workout (native) — the host leads (live_leader_v1)', () => {
+  const names = () => useWorkoutStore.getState().sessionExercises?.list.map((e) => e.engineName) ?? [];
+  const sent = () => mockWriteBeat.mock.calls.map((c) => c[1] as Record<string, unknown>);
+  const polls = async (n: number) => {
+    const from = mockReadLive.mock.calls.length;
+    await waitFor(() => expect(mockReadLive.mock.calls.length).toBeGreaterThan(from + n), { timeout: 12_000 });
+    await act(async () => {});
+  };
+
+  it('guest: what he replaced is replaced here, with who; a lift I started stays', async () => {
+    mockReadLive.mockResolvedValue(hostBeat({ swaps: [{ of: 'Hammer Curl', to: 'Machine Preacher Curl' }] }));
+    render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(names()[0]).toBe('Machine Preacher Curl'), { timeout: 8000 });
+    expect(onCurrent('Ciocan')).toBe(false);
+    expect(toast.getSnapshot().map((x) => x.message).join(' ')).toMatch(/Daniel a schimbat Ciocan cu/);
+    act(() => useWorkoutStore.getState().logSet(0, { kg: 20, reps: 10, rating: 'potrivit' } as never));
+    mockReadLive.mockResolvedValue(hostBeat({ swaps: [{ of: 'Hammer Curl', to: 'Hammer Curl' }] }));
+    await polls(1);
+    expect(names()[0]).toBe('Machine Preacher Curl');
+  });
+
+  it('guest: a refused lift never lands here, my alternative does', async () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: ['squat'] } }) as never);
+    const press = { id: 'press-0', name: 'Presa', engineName: 'Leg Press', sets: 3, targetKg: 80, targetReps: 10, restSec: 120 };
+    planSpy.mockResolvedValue({ ...PLAN, exercises: [press, ...EXERCISES] } as never);
+    mockReadLive.mockResolvedValue(hostBeat({ swaps: [{ of: 'Leg Press', to: 'Barbell Back Squat (High Bar)' }] }));
+    render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(names()[0]).toEqual(expect.not.stringMatching(/^Leg Press$/)), { timeout: 8000 });
+    expect(names()).not.toContain('Barbell Back Squat (High Bar)');
+    expect(onCurrent('Presa')).toBe(false);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [] } }) as never);
+  });
+
+  it.each([['guest', 'dan'], ['host', 'daniel']])('%s: only the host sends his replacement', async (role, me) => {
+    mockMe = me;
+    mockReadLive.mockResolvedValue({ ...hostBeat({}), beats: {} });
+    render(<Workout />);
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('wv2-ex-action-nuvreau'));
+    fireEvent.press(await screen.findByTestId('swap-pick-row-0'));
+    await waitFor(() => expect(names()[0]).not.toBe('Hammer Curl'));
+    const to = names()[0];
+    await waitFor(() => expect(sent().at(-1)).toMatchObject({ engineName: to, of: 'Hammer Curl' }));
+    if (role === 'host') expect(sent().at(-1)!.swaps).toContainEqual({ of: 'Hammer Curl', to });
+    else expect(sent().at(-1)!.swaps).toBeUndefined();
+  });
+
+  it('host: a guest\'s "Fa-l acum" and replacement move nothing here, his "Ocupat" does', async () => {
+    mockMe = 'daniel';
+    const guest = (marks: Record<string, unknown>) => ({ ...hostBeat({}), beats: { dan: { ...hostBeat(marks).beats.daniel, name: 'Dan' } } });
+    const start = ['Hammer Curl', 'Incline DB Curl', 'Cable Triceps Pushdown Straight Bar'];
+    mockReadLive.mockResolvedValue(guest({ now: [{ engineName: 'Pushdown', at: Date.now() }], swaps: [{ of: 'Hammer Curl', to: 'Machine Preacher Curl' }] }));
+    render(<Workout />);
+    await act(async () => {});
+    await polls(1);
+    expect(names()).toEqual(start);
+    mockReadLive.mockResolvedValue(guest({ busy: [{ engineName: 'Hammer Curl', at: Date.now(), after: 'Incline DB Curl' }] }));
+    await waitFor(() => expect(names()).toEqual([start[1], start[0], start[2]]), { timeout: 8000 });
   });
 });

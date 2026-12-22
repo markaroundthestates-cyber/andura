@@ -88,6 +88,10 @@ export interface PlannedExercise {
   // Live session (2026-12-21): the host's engineName this slot runs for (livePlan) — a
   // friend's busy / "Fa-l acum" mark finds the slot by it, whatever name it ended up with.
   liveOf?: string;
+  // Live session (liveLeader): the host's exercise this guest's slot last answered to,
+  // and whether mine was put in for it (his is not for me) rather than chosen by me.
+  liveHostEx?: string;
+  liveStandIn?: boolean;
   sets: number;
   targetReps: number;
   // R6c (Daniel coach audit 2026-06-10): the per-exercise rep BAND ("10–15") for

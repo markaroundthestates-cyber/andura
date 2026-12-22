@@ -35,10 +35,10 @@ function idsOf(names: ReadonlyArray<string | undefined>): Set<string> {
   return out;
 }
 
-const exIds = (e: PlannedExercise): Set<string> => idsOf([e.engineName ?? e.name, e.liveOf]);
+const exIds = (e: Pick<PlannedExercise, 'engineName' | 'name' | 'liveOf'>): Set<string> => idsOf([e.engineName ?? e.name, e.liveOf]);
 
 /** Does my exercise stand for the one these names describe? */
-export function sameLiveExercise(names: ReadonlyArray<string | undefined>, e: PlannedExercise): boolean {
+export function sameLiveExercise(names: ReadonlyArray<string | undefined>, e: Pick<PlannedExercise, 'engineName' | 'name' | 'liveOf'>): boolean {
   const want = idsOf(names);
   for (const id of exIds(e)) if (want.has(id)) return true;
   return false;
@@ -50,6 +50,9 @@ export function sameLiveName(a: string | undefined, b: string | undefined): bool
   for (const id of idsOf([b])) if (want.has(id)) return true;
   return false;
 }
+
+/** The slot an exercise stands for: a friend finds it even when his own variant is in it. */
+export const slotName = (e: PlannedExercise): string => e.liveOf ?? e.engineName ?? e.name;
 
 /** The names a mark of mine carries for this exercise (engineName + host slot). */
 export function markNamesFor(e: PlannedExercise): { engineName: string; of?: string } {

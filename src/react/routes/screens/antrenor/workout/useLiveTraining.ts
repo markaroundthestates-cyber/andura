@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { partnerUid } from '../../../../lib/partner';
-import { BUSY_SYNC_MS, noteLiveFriends, predecessor, readLive, writeBeat, type Beat, type OrderMark } from '../../../../lib/liveSession';
+import { BUSY_SYNC_MS, noteLiveFriends, predecessor, readLive, writeBeat, type Beat, type OrderMark, type SlotSwap } from '../../../../lib/liveSession';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { toast } from '../../../../lib/toast';
-import { sameLiveName } from '../../../../lib/liveOrder';
+import { sameLiveExercise, sameLiveName } from '../../../../lib/liveOrder';
 import { t } from '../../../../../i18n/index.js';
 
 export const LIVE_POLL_MS = 3000;
@@ -33,13 +33,17 @@ export interface LiveBusy {
    *  my exercises. true / false = followed (moved or not, never again); null = not now
    *  (a set waits for its rating) → asked again at the next poll while the mark is fresh. */
   onPartnerOrder?: (who: string, kind: 'defer' | 'now', mark: OrderMark) => boolean | null;
+  /** live_leader_v1: the slots I replaced, sent only when I am the host. */
+  swaps?: ReadonlyArray<SlotSwap>;
+  /** live_leader_v1: the slots the host replaced; true = my list changed. */
+  onLeaderSwaps?: (who: string, swaps: ReadonlyArray<SlotSwap>) => boolean;
 }
 
 const fresh = (marks: ReadonlyArray<OrderMark>): OrderMark[] => marks.filter((b) => Date.now() - b.at < BUSY_SYNC_MS).map((b) => ({ ...b }));
 const markKey = (marks: ReadonlyArray<OrderMark>): string => marks.map((b) => `${b.engineName}|${b.of ?? ''}|${b.after ?? ''}|${b.at}`).join(',');
 
 export function useLiveTraining(
-  current: { exName: string; engineName: string; setIdx: number; sets: number } | null,
+  current: { exName: string; engineName: string; of?: string | undefined; setIdx: number; sets: number } | null,
   liveBusy: LiveBusy = {},
 ): LiveTraining {
   const live = useWorkoutStore((s) => s.liveSession);
@@ -55,9 +59,12 @@ export function useLiveTraining(
   const myBusyKey = markKey(myBusy);
   const myNow = liveBusy.now ?? [];
   const myNowKey = markKey(myNow);
+  const mySwaps = liveBusy.swaps ?? [];
+  const mySwapsKey = mySwaps.map((s) => `${s.of}|${s.to}`).join(',');
 
   const exName = current?.exName ?? '';
   const engineName = current?.engineName ?? '';
+  const of = isEnabled('live_leader_v1') && current?.of !== current?.engineName ? current?.of : undefined;
   const setIdx = current?.setIdx ?? 0;
   const sets = current?.sets ?? 0;
 
@@ -86,11 +93,14 @@ export function useLiveTraining(
     if (lift !== lastLift.current) cueUntil.current = 0; // I lifted or moved on — my turn is used
     lastLift.current = lift;
     const busy = fresh(myBusy);
-    const now = fresh(myNow);
-    unsent.current = { live, beat: { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}) } };
+    // The host leads: a guest's "Fa-l acum" and replacements stay on his phone.
+    const leads = isEnabled('live_leader_v1');
+    const now = leads && live.host !== me ? [] : fresh(myNow);
+    const swaps = leads && live.host === me ? mySwaps.map((s) => ({ ...s })) : [];
+    unsent.current = { live, beat: { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}), ...(of ? { of } : {}), ...(swaps.length ? { swaps } : {}) } };
     void flush.current();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` / `myBusy` / `myNow` are read through their fields / keys
-  }, [live, exName, engineName, setIdx, sets, restEndsAt, sessionStart, myBusyKey, myNowKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `current` / `myBusy` / `myNow` / `mySwaps` are read through their fields / keys
+  }, [live, me, exName, engineName, of, setIdx, sets, restEndsAt, sessionStart, myBusyKey, myNowKey, mySwapsKey]);
 
   // The others' beats.
   useEffect(() => {
@@ -101,7 +111,10 @@ export function useLiveTraining(
       const s = await readLive(live);
       if (!alive || !s) return;
       noteLiveFriends(live, s.beats);
-      const pred = predecessor(live.host, me, s.beats, (b) => (isEnabled('live_order_sync_v1') ? sameLiveName(b.engineName, engineName) : b.engineName === engineName));
+      const pred = predecessor(live.host, me, s.beats, (b) => {
+        if (isEnabled('live_leader_v1')) return sameLiveExercise([b.engineName, b.of], { engineName, name: engineName, ...(of ? { liveOf: of } : {}) });
+        return isEnabled('live_order_sync_v1') ? sameLiveName(b.engineName, engineName) : b.engineName === engineName;
+      });
       const pb = pred ? s.beats[pred] : undefined;
       const prev = pred ? lastSeen.current[pred] : undefined;
       if (pb && prev && prev.engineName === pb.engineName && pb.setIdx > prev.setIdx) {
@@ -114,18 +127,25 @@ export function useLiveTraining(
       // A mark is followed once, whatever came of it — also when the workout is reopened.
       const followed = (k: string): boolean => k in useWorkoutStore.getState().followedMarks;
       const setFollowed = (k: string, at: number): void => useWorkoutStore.getState().addFollowedMark(k, at, BUSY_SYNC_MS);
+      // live_leader_v1: the host's replacements first; what they change is on screen by the
+      // next poll, and only then an order mark is matched against it.
+      const leads = isEnabled('live_leader_v1');
+      const hb = live.host === me ? undefined : s.beats[live.host];
+      const swapped = leads && hb !== undefined && Array.isArray(hb.swaps)
+        && busyRef.current.onLeaderSwaps?.(String(hb.name ?? ''), hb.swaps) === true;
       // live_order_sync_v1: a friend's fresh busy / "Fa-l acum" mark → the same order here,
       // on whichever of my exercises it is (the screen matches and moves), oldest first.
       // One move per poll: the next mark is matched against the list that move made.
       // Flag off: only a busy mark on the machine I am on, by exact name (below).
       const follow = busyRef.current.onPartnerOrder;
       if (follow && isEnabled('live_order_sync_v1')) {
-        let moved = false;
+        let moved = swapped;
         for (const [uid, b] of Object.entries(s.beats)) {
           if (uid === me || moved) continue;
           const marks = [
             ...(Array.isArray(b.busy) ? b.busy.map((m) => ['defer', m] as const) : []),
-            ...(Array.isArray(b.now) ? b.now.map((m) => ['now', m] as const) : []),
+            // Only the host's "Fa-l acum" is followed (an older app still sends a guest's).
+            ...(Array.isArray(b.now) && (!leads || uid === live.host) ? b.now.map((m) => ['now', m] as const) : []),
           ].sort((x, y) => x[1].at - y[1].at);
           for (const [kind, mark] of marks) {
             const k = `${uid}|${kind}|${mark.engineName}|${mark.at}`;
@@ -153,7 +173,7 @@ export function useLiveTraining(
     void tick();
     const id = setInterval(() => void tick(), LIVE_POLL_MS);
     return () => { alive = false; clearInterval(id); };
-  }, [live, me, engineName]);
+  }, [live, me, engineName, of]);
 
   return state;
 }
