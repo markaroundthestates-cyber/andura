@@ -163,6 +163,53 @@ export function painWindowCleared(painStillFlagged, logs) {
   return painFree >= PAIN_FREE_EXPOSURES_TO_CLEAR;
 }
 
+/** Reps at or under this on the new load are a failed load, not the cost of a jump. */
+const FAILED_REPS = 4;
+
+/**
+ * dp_transition_sessions_v1 — an UP jump read by SESSION. The rows are sets, so the three
+ * sets of the first workout on the new load closed a window meant for three workouts:
+ * 60x10 for weeks, then 70x7,7,7 hard went straight back to 65. The load of a workout is
+ * its heaviest, judged on its middle set. The new load is not protected when it really
+ * failed: at most FAILED_REPS reps, hard in two workouts in a row, or a drop in estimated
+ * max past the tolerance. PURE.
+ * @param {ReadonlyArray<any>} rows newest-first SET rows of the lift
+ * @param {number} rMin
+ * @param {((w:number, reps:number, rpe:number)=>(number|null))|undefined} e1RMForSet
+ * @returns {{ pct: number, exposures: number, holds: boolean }|null} null = no such jump
+ */
+export function upJumpBySession(rows, rMin, e1RMForSet) {
+  /** @type {Map<unknown, any[]>} */
+  const by = new Map();
+  for (const l of rows) {
+    if (!(Number(l?.w) > 0)) continue;
+    const key = l.session ?? (Number.isFinite(Number(l.ts)) ? new Date(Number(l.ts)).toDateString() : l.date);
+    (by.get(key) ?? by.set(key, []).get(key))?.push(l);
+  }
+  const reps = (/** @type {any} */ l) => parseInt(String(l.reps), 10) || 0;
+  const sessions = [...by.values()].map((sets) => {
+    const w = Math.max(...sets.map((l) => Number(l.w)));
+    const top = sets.filter((l) => Number(l.w) === w);
+    const mid = [...top].sort((a, b) => reps(a) - reps(b))[Math.floor((top.length - 1) / 2)];
+    return { w, mid, hard: Number(top[0].rpe) >= 8.5 };
+  });
+  const now = sessions[0];
+  if (!now) return null;
+  const n = sessions.findIndex((s) => Math.abs(s.w - now.w) / now.w > 0.03);
+  const before = sessions[n];
+  if (!before) return null;
+  const pct = (now.w - before.w) / before.w;
+  if (pct < TRANSITION_THRESHOLD) return null;
+  const r = reps(now.mid);
+  let holds = !(r > 0 && r <= FAILED_REPS && r < rMin) && !(n >= 2 && now.hard && sessions[1]?.hard);
+  if (holds && typeof e1RMForSet === 'function') {
+    const post = e1RMForSet(now.w, r, Number(now.mid.rpe) || 7);
+    const pre = e1RMForSet(before.w, reps(before.mid), Number(before.mid.rpe) || 7);
+    if (post != null && pre != null && pre > 0) holds = post >= pre * (1 - E1RM_CONTINUITY_TOLERANCE);
+  }
+  return { pct, exposures: n, holds };
+}
+
 /**
  * MAIN: derive the load-transition descriptor for the next prescription.
  *
@@ -186,6 +233,8 @@ export function painWindowCleared(painStillFlagged, logs) {
  * @param {(w:number, reps:number, rpe:number)=>(number|null)} [args.e1RMForSet] e1RM closure (continuity check)
  * @param {object} [args.reasonSignals] signals for deriveDecreaseReason (DOWN move)
  * @param {boolean} [args.painStillFlagged] live pain memory (#64) for the open-ended window
+ * @param {ReadonlyArray<any>} [args.sessionRows] more rows of the lift: an UP jump is counted in workouts
+ * @param {number} [args.rMin] bottom of the rep range (with sessionRows)
  * @returns {{
  *   transition_active: boolean,
  *   direction: ('up'|'down'|null),
@@ -206,6 +255,15 @@ export function deriveLoadTransition(args = {}) {
   };
   const logs = Array.isArray(args.logs) ? args.logs : [];
   if (logs.length < 2) return inert;
+
+  const jump = args.sessionRows ? upJumpBySession(args.sessionRows, args.rMin ?? 8, args.e1RMForSet) : null;
+  if (jump) {
+    const active = jump.exposures < WINDOW_EXPOSURES;
+    return {
+      ...inert, transition_active: active, direction: 'up', reason: 'up_jump', load_change_pct: jump.pct,
+      suppress_regression: active && jump.holds, window: WINDOW_EXPOSURES, exposuresInWindow: jump.exposures,
+    };
+  }
 
   const currentW = Number(logs[0] && logs[0].w);
   if (!Number.isFinite(currentW) || currentW <= 0) return inert;

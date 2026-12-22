@@ -1688,7 +1688,7 @@ export const DP = {
     /** @type {ReturnType<typeof deriveLoadTransition>} */
     const loadTransition = ltOn
       ? deriveLoadTransition({
-          logs: state.logs,
+          logs: state.logs, ...(isEnabled('dp_transition_sessions_v1') ? { sessionRows: this.getLogs(ex, 24), rMin: state.rMin } : {}),
           e1RMForSet: (w, reps, rpe) => this.e1RMForSet(w, reps, rpe, ex),
           reasonSignals: {
             // pain (#64, real, available behind dp_pain_memory_v1): a durable pain

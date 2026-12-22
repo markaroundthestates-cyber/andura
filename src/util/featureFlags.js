@@ -3222,6 +3222,10 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_transition_sessions_v1 (audit R4-081) — the protection of a new, heavier load is meant
+  //   for three sessions but counted sets, so it ended with the first one. dp/loadTransition.js.
+  //   Pinned OFF in fp + sims.
+  dp_transition_sessions_v1: { rollout: 1, default: true },
   // dp_rungs_quarter_kg_v1 (audit R4-096) — on a 1.25 kg stack the fill between his loads was
   //   rounded to 0.5 and offered 11.5, a pin that does not exist. dp/loggedRungs.js. Pinned OFF.
   dp_rungs_quarter_kg_v1: { rollout: 1, default: true },
