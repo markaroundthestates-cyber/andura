@@ -431,7 +431,7 @@
       "shapeUp": "Urmatoarea serie: urci la {kg} kg x {reps}",
       "shapeDown": "Urmatoarea serie: cobori la {kg} kg x {reps}",
       "shapeReps": "Urmatoarea serie: {kg} kg x {reps}",
-      "baselineNote": "Prima sesiune - iti construiesc baseline-ul. Recomandarile se adapteaza de la sesiunea urmatoare."
+      "baselineNote": "Prima sesiune - greutatile sunt un punct de pornire. Daca una e prea grea sau prea usoara, schimb-o. Ma adaptez dupa fiecare set."
     },
     "activeProbe": {
       "prompt": "Vrei un set de calibrare?",

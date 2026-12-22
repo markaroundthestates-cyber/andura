@@ -2315,7 +2315,9 @@ describe('Workout — first-session baseline note', () => {
     // No seeded logs → DP.getState('Bench Press').lastW = 0 → noExerciseHistory.
     const note = screen.getByTestId('baseline-note');
     expect(note).toBeInTheDocument();
-    expect(note.textContent ?? '').toMatch(/baseline/i);
+    // The second set already adapts, so the note must not postpone it to the next session.
+    expect(note.textContent ?? '').toMatch(/starting point.*adapt after every set/i);
+    expect(note.textContent ?? '').not.toMatch(/next session/i);
   });
 
   it('does NOT show the baseline note once the exercise has history', async () => {

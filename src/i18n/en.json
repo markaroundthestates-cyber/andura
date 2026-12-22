@@ -431,7 +431,7 @@
       "shapeUp": "Next set: up to {kg} kg x {reps}",
       "shapeDown": "Next set: down to {kg} kg x {reps}",
       "shapeReps": "Next set: {kg} kg x {reps}",
-      "baselineNote": "First session - building your baseline. Recommendations start adapting from your next session."
+      "baselineNote": "First session - the weights are a starting point. If one is too heavy or too light, change it. I adapt after every set."
     },
     "activeProbe": {
       "prompt": "Want a calibration set?",

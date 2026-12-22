@@ -2365,9 +2365,8 @@ export function Workout(): JSX.Element {
           )}
 
           {/* First-session baseline note. No prior history for this exercise →
-              per-set autoregulation has nothing to adapt from (checkInSessionAdjust
-              returns {adjust:false}), so we explain WHY the targets are not adapting
-              yet instead of leaving the user wondering. Shown only in the no-history
+              the proposed weights are estimates, so we say they are a starting point
+              the user may change. Shown only in the no-history
               case (NOT every set forever); hidden once an adjust notice surfaces. */}
           {noExerciseHistory && adjustNotice === null && (
             <CoachNote testId="baseline-note" message={t('workout.adjust.baselineNote')} />
