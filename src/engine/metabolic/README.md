@@ -66,6 +66,30 @@ will under-predict weight for 1-2 weeks.
   result within 800..6000 logged kcal; otherwise no estimate. An unknown 80%
   range stays unknown (null), never a zero-width range.
 
+### The 80% range of B2
+
+Display only: it is not in the ledger and moves no forecast. Until 2026-12-22 it was the plain
+standard error of the slope, which takes every weigh-in as independent evidence. Water carries
+over from one day to the next, so on synthetic people it held the truth far less often than
+80%. It now assumes that 60% of today's water deviation is still there tomorrow, and uses
+Student t because the scale noise itself is estimated from a few weigh-ins.
+
+Share of synthetic people whose true maintenance today is inside the range (scale noise
+0.7 kg, cut, 3000 each; half-width in kcal):
+
+| Water carried to the next day | 3 a week: before | after | daily: before | after |
+|---|---|---|---|---|
+| 0% | 76% (±258) | 92% (±417) | 77% (±161) | 98% (±331) |
+| 30% | 68% (±249) | 88% (±403) | 64% (±156) | 93% (±320) |
+| 60% | 56% (±230) | 78% (±371) | 46% (±144) | 78% (±295) |
+| 80% | 44% (±194) | 64% (±313) | 32% (±121) | 58% (±249) |
+
+A sudden undeclared +1.5 kg of water two weeks ago stays outside it (8% before, 21% after at 3
+a week): the range covers scatter, not a shift. That is what declared changes are for.
+
+The 60% is an assumption, not a measurement: with less carry-over the range is wider than
+needed, with more (80%) it is still too narrow. No single width is right for both.
+
 ## Validation protocol (`validate.ts`) — PRE-DECLARED
 
 Declared before running on any real data.
