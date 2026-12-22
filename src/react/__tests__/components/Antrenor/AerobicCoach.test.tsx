@@ -322,3 +322,24 @@ describe('AerobicCoach — simplified subjective readiness (self-report, no engi
     });
   });
 });
+
+describe('gym plus classes — a class changes today\'s plan on the spot', () => {
+  it('logging a class on the Coach screen composes the plan again; classes only does not', async () => {
+    const { getCoachToday } = await import('../../../lib/coachDirectorAggregate');
+    const calls = vi.mocked(getCoachToday).mock.calls;
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'both' } }));
+    const { unmount } = renderAntrenor();
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    let before = calls.length;
+    fireEvent.click(screen.getByTestId('both-aerobic-log-cta'));
+    fireEvent.click(screen.getByTestId('aerobic-logger-save'));
+    await waitFor(() => expect(calls.length).toBe(before + 1));
+    unmount();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
+    renderAntrenor();
+    before = calls.length;
+    useAerobicStore.setState({ sessions: [] });
+    await Promise.resolve();
+    expect(calls.length).toBe(before);
+  });
+});
