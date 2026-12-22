@@ -315,6 +315,24 @@ function hasSessionLoggedToday(logs, now) {
   return false;
 }
 
+/**
+ * What the training nudges read for one account. Classes only (trainingType 'aerobic'):
+ * a class logged today is today's training, and the hidden gym calendar says nothing.
+ * @param {object} user users/{uid}
+ * @returns {{logs: Array<{date?: string}>, schedule: object|undefined, classesOnly: boolean}}
+ */
+function trainingInputs(user) {
+  const wv2 = user.wv2 || {};
+  const profile = wv2.onboarding && wv2.onboarding.data ? wv2.onboarding.data.data : undefined;
+  const classesOnly = !!profile && profile.trainingType === 'aerobic';
+  const logs = Array.isArray(user.logs) ? user.logs : [];
+  if (!classesOnly) {
+    return { logs, schedule: wv2.schedule ? wv2.schedule.data : undefined, classesOnly };
+  }
+  const classes = wv2.aerobic && wv2.aerobic.data ? wv2.aerobic.data.sessions : undefined;
+  return { logs: logs.concat(Object.values(classes || {})), schedule: undefined, classesOnly };
+}
+
 // Romanian no-diacritics notification copy (V1 minimal). Vault docs may use
 // diacritics, but user-facing strings stay diacritic-free per D-LEGACY-064.
 const DAILY_REMINDER = {
@@ -328,6 +346,13 @@ const WEEKLY_SUMMARY = {
   title: 'Andura',
   body: 'Saptamana s-a incheiat. Vezi in Progres cum ti-au mers ridicarile.',
   link: '/app/progres',
+};
+
+// Classes only: no lifts to look at; the days with classes are marked in Istoric.
+const WEEKLY_SUMMARY_CLASSES = {
+  title: 'Andura',
+  body: 'Saptamana s-a incheiat. Vezi in Istoric zilele cu clase.',
+  link: '/app/istoric',
 };
 
 // Daily-coach morning nudge — a short, truthful coach line (NO fabricated stats).
@@ -356,6 +381,8 @@ module.exports = {
   bucharestParts,
   DAILY_REMINDER,
   WEEKLY_SUMMARY,
+  WEEKLY_SUMMARY_CLASSES,
+  trainingInputs,
   DAILY_COACH,
   SESSION_MISSED,
 };

@@ -38,7 +38,7 @@ export function Step1({ value, onChange }: NumericStepProps): JSX.Element {
   );
 }
 
-export function Step6({ value, onChange }: NumericStepProps): JSX.Element {
+export function Step6({ value, onChange, classesOnly }: NumericStepProps & { classesOnly?: boolean }): JSX.Element {
   // A11Y HIGH chat5 — surface range validation pentru screen reader. Show
   // doar daca value e ne-null + out-of-range. WCAG SC 3.3.1 + 3.3.3.
   const error = value !== null && (value < 30 || value > 250)
@@ -47,7 +47,7 @@ export function Step6({ value, onChange }: NumericStepProps): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.7.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.7.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t(classesOnly ? 'onboarding.steps.7.descAerobic' : 'onboarding.steps.7.desc')}</p>
       <BigNumberField
         value={value}
         onChange={onChange}

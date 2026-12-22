@@ -247,11 +247,11 @@ const FREQ_OPTIONS: ReadonlyArray<{ value: Frequency; labelKey: string; subtitle
   { value: '5', labelKey: 'onboarding.options.frequency.5', subtitleKey: 'onboarding.options.frequency.5Subtitle' },
 ];
 
-export function Step4({ value, onChange }: OptionStepProps<Frequency>): React.JSX.Element {
+export function Step4({ value, onChange, trainingType }: OptionStepProps<Frequency> & { trainingType?: TrainingType | undefined }): React.JSX.Element {
   const { colors } = useTheme();
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.5.title')} desc={t('onboarding.steps.5.desc')} />
+      <StepHeading title={t('onboarding.steps.5.title')} desc={t(trainingType === 'both' ? 'onboarding.steps.5.descBoth' : 'onboarding.steps.5.desc')} />
       <View style={{ gap: 12 }}>
         {FREQ_OPTIONS.map(({ value: v, labelKey, subtitleKey }) => {
           const selected = value === v;
@@ -288,10 +288,10 @@ const EXP_OPTIONS: ReadonlyArray<{ value: Experience; labelKey: string; subtitle
   { value: 'avansat', labelKey: 'onboarding.options.experience.avansat', subtitleKey: 'onboarding.options.experience.avansatSubtitle' },
 ];
 
-export function Step5({ value, onChange }: OptionStepProps<Experience>): React.JSX.Element {
+export function Step5({ value, onChange, trainingType }: OptionStepProps<Experience> & { trainingType?: TrainingType | undefined }): React.JSX.Element {
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.6.title')} desc={t('onboarding.steps.6.desc')} />
+      <StepHeading title={t('onboarding.steps.6.title')} desc={t(trainingType === 'aerobic' ? 'onboarding.steps.6.descAerobic' : 'onboarding.steps.6.desc')} />
       <View style={{ gap: 12 }}>
         {EXP_OPTIONS.map(({ value: v, labelKey, subtitleKey }) => (
           <EnrichedRow
@@ -313,10 +313,10 @@ export function Step5({ value, onChange }: OptionStepProps<Experience>): React.J
 // finalize (onboardingStore), so the plan skips the lifts that could aggravate it.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
-export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): React.JSX.Element {
+export function StepInjury({ value, onChange, trainingType }: OptionStepProps<OnboardingInjury> & { trainingType?: TrainingType | undefined }): React.JSX.Element {
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.injury.title')} desc={t('onboarding.steps.injury.desc')} />
+      <StepHeading title={t('onboarding.steps.injury.title')} desc={t(trainingType === 'aerobic' ? 'onboarding.steps.injury.descAerobic' : 'onboarding.steps.injury.desc')} />
       <View style={{ gap: 12 }}>
         {INJURY_OPTIONS.map((v) => (
           <EnrichedRow

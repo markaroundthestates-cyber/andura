@@ -1,13 +1,14 @@
 // proactive_connected_v1 (D189 #9) — the proactive checks read real data. Every caller
 // passed `{}`, so protein, low energy, untrained groups and breaks never fired.
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { DB, todDate } from '../../../db.js';
 import { getProactiveAlerts } from '../../lib/engineWrappers';
 import { proactiveContext, inactivityMinDays } from '../../lib/proactiveContext';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useProgresStore } from '../../stores/progresStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
+import { useAerobicStore } from '../../stores/aerobicStore';
 import { t } from '../../../i18n/index.js';
 
 const DAY = 86400000;
@@ -97,5 +98,36 @@ describe('proactive checks connected to real data', () => {
     seed({ protein: 50, energy: 1, logs: [{ ex: 'Leg Press', back: 7 }] });
     localStorage.setItem('_devFlags', JSON.stringify({ proactive_connected_v1: false }));
     expect(proactiveContext()).toEqual({});
+  });
+});
+
+describe('logged classes are training too (audit 12-22)', () => {
+  const zumba = (back: number, ts = at(back)) => ({ date: iso(back), type: 'zumba' as const, minutes: 60, kcal: 400, ts });
+  const mode = (trainingType: 'gym' | 'aerobic' | 'both') => useOnboardingStore.setState({ data: { ...useOnboardingStore.getState().data, trainingType } });
+  beforeEach(() => { localStorage.removeItem('_devFlags'); useAerobicStore.setState({ sessions: [] }); mode('gym'); });
+  afterEach(() => { useAerobicStore.setState({ sessions: [] }); mode('gym'); });
+
+  it('a class yesterday ends the "you have not trained" alert', () => {
+    seed({ logs: [{ ex: 'Leg Press', back: 14 }] });
+    mode('both');
+    expect(types(proactiveContext())).toContain('inactivity');
+    useAerobicStore.setState({ sessions: [zumba(1)] });
+    expect(types(proactiveContext())).not.toContain('inactivity');
+    // ...while the lifting groups are still reported as untrained.
+    expect(types(proactiveContext())).toContain('undertrained_groups');
+  });
+
+  it('a class counts on its own day, not on the day it was typed in', () => {
+    seed({ logs: [{ ex: 'Leg Press', back: 20 }] });
+    mode('both');
+    useAerobicStore.setState({ sessions: [zumba(12, at(0))] });
+    expect(types(proactiveContext())).toContain('inactivity');
+  });
+
+  it('classes only: no lifting group is called untrained', () => {
+    seed({ logs: [{ ex: 'Leg Press', back: 14 }] });
+    mode('aerobic');
+    useAerobicStore.setState({ sessions: [zumba(1)] });
+    expect(types(proactiveContext())).toEqual([]);
   });
 });

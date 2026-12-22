@@ -23,6 +23,7 @@ import { leaveLive } from '../../../../src/react/lib/liveSession';
 import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { getCoachToday } from '../../../../src/react/lib/coachDirectorAggregate';
 import type { CoachTodayOutput } from '../../../../src/react/lib/coachDirectorAggregate';
@@ -157,6 +158,8 @@ export default function Antrenor(): React.JSX.Element {
   const pausedSnapshot = useWorkoutStore((s) => s.pausedSnapshot);
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const sessionsHistoryLen = useWorkoutStore((s) => s.sessionsHistory.length);
+  // A class logged or deleted on this screen changes what is recovering.
+  const loggedClasses = useAerobicStore((s) => (trainingType === 'both' ? s.sessions : null));
   const prHit = useWorkoutStore((s) => s.prHit);
   const resumeSession = useWorkoutStore((s) => s.resumeSession);
   const discardSession = useWorkoutStore((s) => s.discardSession);
@@ -250,7 +253,7 @@ export default function Antrenor(): React.JSX.Element {
     useCallback(() => {
       setReadinessTick((n) => n + 1);
       return refreshCoach();
-    }, [refreshCoach, scheduleDays, sessionsHistoryLen]),
+    }, [refreshCoach, scheduleDays, sessionsHistoryLen, loggedClasses]),
   );
 
   // Re-evaluate when background Firebase cloud sync finishes pulling `readiness`

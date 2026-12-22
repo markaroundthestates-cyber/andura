@@ -217,15 +217,18 @@
       "kicker": "Aerobic classes",
       "subtitle": "Your aerobic-class companion.",
       "weekKicker": "Classes this week",
-      "weekCount": "{count} classes",
+      "weekCount_one": "{count} class",
+      "weekCount_other": "{count} classes",
       "weekCountTarget": "{count} of {target} target",
       "todayKicker": "Today's classes",
+      "dayKicker": "Classes on that day",
       "todayItem": "{type} · {minutes} min",
       "deleteAria": "Delete this class",
       "deleteConfirmQuestion": "Delete this class?",
       "deleteConfirmYes": "Delete",
       "deleteConfirmNo": "Keep",
       "alreadyLoggedTitle": "You already logged a class today",
+      "alreadyLoggedDayTitle": "You already logged a class that day",
       "alreadyLoggedBody": "Log another one?",
       "alreadyLoggedYes": "Log another",
       "alreadyLoggedNo": "Cancel",
@@ -350,7 +353,7 @@
     "clause": {
       "deload": "This week is lighter on purpose — you're due a deload.",
       "recoveryCut": "Lighter on your {group} today — it's still recovering from your last session.",
-      "recoveryCutAerobic": "Lighter on your {group} today — your recent cardio is still in your legs.",
+      "recoveryCutAerobic": "Lighter on your {group} today — your recent cardio hasn't worn off yet.",
       "weaknessAmp": "Pushing your {group} harder — it's been lagging behind.",
       "imbalanceFix": "Adding volume to your {group} to balance you out.",
       "secondSession": {
@@ -1265,6 +1268,10 @@
       "segRecords": "Records",
       "emptyTitle": "Your first session is waiting",
       "emptyBody": "Finish a workout and it'll show up here with all the details.",
+      "emptyClassesTitle": "Your first class is waiting",
+      "emptyClassesBody": "Log it in Coach and its day will be marked in the calendar above.",
+      "onlyClassesTitle": "Your classes are in the calendar",
+      "onlyClassesBody": "The days with classes are marked above. Tap Log a class in Coach and pick a day to see that day's classes.",
       "recordSummary": "{kg} kg x {reps} (~{oneRM} kg 1RM)",
       "prBadgeAria": "Personal record this session",
       "cardMinutes": "min",
@@ -2715,15 +2722,18 @@
       "5": {
         "title": "How often do you train?",
         "desc": "Days per week you can train.",
+        "descBoth": "Your gym days per week. You log classes separately, whenever you do them.",
         "ariaLabelFmt": "{n} sessions per week"
       },
       "6": {
         "title": "How much experience do you have?",
-        "desc": "Calibrates starting volume and progression."
+        "desc": "Calibrates starting volume and progression.",
+        "descAerobic": "We use it if you add gym workouts later."
       },
       "7": {
         "title": "How much do you weigh?",
         "desc": "We calculate real volume + tonnage.",
+        "descAerobic": "Used to estimate the calories you need and the ones you burn in class.",
         "ariaLabel": "Weight in kilograms",
         "placeholder": "e.g. 78",
         "helper": "Between 30 and 250 kg",
@@ -2745,7 +2755,8 @@
       },
       "injury": {
         "title": "Does anything hurt?",
-        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout."
+        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout.",
+        "descAerobic": "If you add gym workouts later, we skip the exercises that could make it worse."
       }
     },
     "options": {

@@ -365,3 +365,28 @@ test('a rest day in this week\'s calendar silences reminder, daily coach and ses
   assert.equal(isDueNow(prefs, localWinter(2026, 0, 8, 18, 0), stale), true);
   assert.equal(isDueNow(prefs, localWinter(2026, 0, 8, 18, 0), undefined), true);
 });
+
+// Audit 12-22: a classes-only account ("aerobic") has no gym plan and logs classes, not lifts.
+test('classes only: a class logged today is not a missed workout, and the summary is not about lifts', () => {
+  const { trainingInputs, WEEKLY_SUMMARY_CLASSES } = require('./scheduler');
+  const user = (trainingType, date) => ({
+    logs: [],
+    wv2: {
+      onboarding: { data: { completed: true, data: { trainingType } } },
+      aerobic: { data: { sessions: [{ date, type: 'zumba', minutes: 60, ts: 1 }] } },
+      schedule: { data: { weekStartISO: '2026-01-05', days: ['rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'] } },
+    },
+  });
+  const prefs = basePrefs({ time: '18:00', events: { 'session-missed': true } });
+  const now = localWinter(2026, 0, 5, 19, 30); // Monday
+  const missed = (u) => { const i = trainingInputs(u); return isSessionMissedDue(prefs, now, i.logs, i.schedule); };
+  assert.equal(missed(user('aerobic', '2026-01-05')), false);
+  assert.equal(missed(user('aerobic', '2026-01-04')), true);
+  // The gym calendar this user never sees does not mute the reminder; a gym user's does.
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 5, 18, 0), trainingInputs(user('aerobic', '2026-01-04')).schedule), true);
+  assert.equal(isDueNow(prefs, localWinter(2026, 0, 5, 18, 0), trainingInputs(user('both', '2026-01-04')).schedule), false);
+  assert.equal(trainingInputs(user('aerobic', '2026-01-04')).classesOnly, true);
+  assert.equal(trainingInputs({}).classesOnly, false);
+  assert.doesNotMatch(WEEKLY_SUMMARY_CLASSES.body, /ridic|[ăâîșțĂÂÎȘȚ]/);
+  assert.match(WEEKLY_SUMMARY_CLASSES.link, /^\/app\/(antrenor|progres|istoric|cont)\/?$/);
+});

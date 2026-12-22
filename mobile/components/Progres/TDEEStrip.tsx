@@ -97,6 +97,8 @@ export function TDEEStrip(): React.JSX.Element {
   // Same week the plan runs (calendar weeks from the first session's Monday, PWA
   // mesocycleWeekNow) — sessions / 3 disagreed with the deload week on Antrenor.
   const goal = useOnboardingStore((s) => s.data.goal);
+  // Classes only: there is no gym cycle to be in week N of.
+  const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
   const weekInMeso = useMemo(() => mesocycleWeekNow(sessionsHistory, goal), [sessionsHistory, goal]);
   // dp_energy_scale_v1 — what the scale trend says, only when it is the source (PWA).
   const scaleNote = useMemo(() => {
@@ -222,9 +224,11 @@ export function TDEEStrip(): React.JSX.Element {
         <View testID="tdee-faza-badge">
           <Pill color={colors.emberInk}>{t('progres.tdee.phaseLabel', { phase: phaseLabel })}</Pill>
         </View>
-        <Text testID="tdee-mesocycle-week" style={{ color: colors.ink2, fontSize: 12 }}>
-          {t('progres.tdee.weekInMeso', { n: weekInMeso })}
-        </Text>
+        {!classesOnly && (
+          <Text testID="tdee-mesocycle-week" style={{ color: colors.ink2, fontSize: 12 }}>
+            {t('progres.tdee.weekInMeso', { n: weekInMeso })}
+          </Text>
+        )}
       </View>
 
       {/* Full-width HERO target (stable goal-based recommended intake). */}

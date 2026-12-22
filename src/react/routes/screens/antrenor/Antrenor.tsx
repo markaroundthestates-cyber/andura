@@ -37,6 +37,7 @@ import { leaveLive } from '../../../lib/liveSession';
 import { useCoachStore } from '../../../stores/coachStore';
 import { useScheduleStore } from '../../../stores/scheduleStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
+import { useAerobicStore } from '../../../stores/aerobicStore';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { getCoachToday } from '../../../lib/coachDirectorAggregate';
@@ -158,6 +159,7 @@ export function Antrenor(): JSX.Element {
   // can still tap Incepe antrenament.
   const [coach, setCoach] = useState<CoachTodayOutput | null>(null);
   const [coachError, setCoachError] = useState<boolean>(false);
+  const loggedClasses = useAerobicStore((s) => (trainingType === 'both' ? s.sessions : null));
   useEffect(() => {
     // PERF (founder live 2026-08-28: "dau click pe editare zile si se incarca in
     // 20+ secunde"). getCoachToday() runs the FULL pipeline — ~4.7s of synchronous
@@ -181,7 +183,8 @@ export function Antrenor(): JSX.Element {
     return () => { cancelled = true; };
     // scheduleDays/scheduleEditMode deps: re-derive the coach aggregate when the
     // weekly schedule changes (Smoke #6 — remove today's workout reflects live).
-  }, [scheduleDays, scheduleEditMode]);
+    // loggedClasses: a class logged or deleted on this screen changes what is recovering.
+  }, [scheduleDays, scheduleEditMode, loggedClasses]);
 
   const readiness = coach?.readiness ?? null;
 

@@ -46,13 +46,13 @@ export function Step1({ value, onChange }: NumericStepProps): React.JSX.Element 
   );
 }
 
-export function Step6({ value, onChange }: NumericStepProps): React.JSX.Element {
+export function Step6({ value, onChange, classesOnly }: NumericStepProps & { classesOnly?: boolean }): React.JSX.Element {
   const error = value !== null && (value < 30 || value > 250)
     ? t('onboarding.steps.7.error')
     : null;
   return (
     <View>
-      <StepHeading title={t('onboarding.steps.7.title')} desc={t('onboarding.steps.7.desc')} />
+      <StepHeading title={t('onboarding.steps.7.title')} desc={t(classesOnly ? 'onboarding.steps.7.descAerobic' : 'onboarding.steps.7.desc')} />
       <BigNumberField
         value={value}
         onChange={onChange}

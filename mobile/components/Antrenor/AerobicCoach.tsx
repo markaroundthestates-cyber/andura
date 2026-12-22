@@ -129,7 +129,9 @@ export function AerobicCoach(): React.JSX.Element {
 
   const [loggerOpen, setLoggerOpen] = useState(false);
   // Backward logging: the logger + the day's class list follow the picked date.
-  const [selectedDate, setSelectedDate] = useState<string>(dateISO);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // null = today: a screen left open past midnight follows the new day.
+  const classDateISO = selectedDate ?? dateISO;
 
   const classesThisWeek = countClassesThisWeek(sessions, new Date());
   const weeklyTarget = frequency != null ? Number(frequency) : null;
@@ -138,7 +140,7 @@ export function AerobicCoach(): React.JSX.Element {
   const weekText =
     weeklyTarget != null
       ? t('antrenor.aerobic.weekCountTarget', { count: classesThisWeek, target: weeklyTarget })
-      : t('antrenor.aerobic.weekCount', { count: classesThisWeek });
+      : t(classesThisWeek === 1 ? 'antrenor.aerobic.weekCount_one' : 'antrenor.aerobic.weekCount_other', { count: classesThisWeek });
 
   return (
     <View
@@ -188,13 +190,13 @@ export function AerobicCoach(): React.JSX.Element {
 
       {/* Log a class CTA + inline logger. */}
       {loggerOpen ? (
-        <ClassLogger dateISO={selectedDate} onDateChange={setSelectedDate} onDone={() => setLoggerOpen(false)} />
+        <ClassLogger dateISO={classDateISO} onDateChange={setSelectedDate} onDone={() => setLoggerOpen(false)} />
       ) : (
         <PressScale
           testID="aerobic-log-cta"
           onPress={() => {
             // Re-default to today each open — no stale backdate carry-over (PWA).
-            setSelectedDate(todayIso());
+            setSelectedDate(null);
             setLoggerOpen(true);
           }}
           style={{
@@ -216,7 +218,7 @@ export function AerobicCoach(): React.JSX.Element {
       )}
 
       {/* Today's logged classes — per-entry delete. */}
-      <TodayClassList dateISO={selectedDate} />
+      <TodayClassList dateISO={classDateISO} />
 
       {/* Simplified SUBJECTIVE readiness — pure self-report, NO engine. */}
       <CoachSurface tight testID="aerobic-readiness" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
@@ -236,7 +238,7 @@ export function AerobicCoach(): React.JSX.Element {
                 testID={`aerobic-readiness-${value}`}
                 hitSlop={{ top: 3, bottom: 3 }}
                 accessibilityState={{ selected }}
-                onPress={() => setSubjectiveReadiness(dateISO, value)}
+                onPress={() => setSubjectiveReadiness(todayIso(), value)}
                 style={{
                   flex: 1,
                   paddingVertical: 12,
@@ -283,7 +285,7 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
     <CoachSurface tight testID="aerobic-today-list" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
         <Activity size={16} color={colors.accent.aquaDeep} />
-        <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.todayKicker')}</CoachKicker>
+        <CoachKicker color={colors.aquaInk}>{t(dateISO === todayIso() ? 'antrenor.aerobic.todayKicker' : 'antrenor.aerobic.dayKicker')}</CoachKicker>
       </View>
       <View style={{ gap: 8 }}>
         {today.map((s) => (
@@ -493,7 +495,7 @@ export function ClassLogger({
           style={{ marginTop: 16, padding: 12, borderRadius: 12, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong }}
         >
           <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>
-            {t('antrenor.aerobic.alreadyLoggedTitle')}
+            {t(dateISO === todayIso() ? 'antrenor.aerobic.alreadyLoggedTitle' : 'antrenor.aerobic.alreadyLoggedDayTitle')}
           </Text>
           <Text style={{ fontSize: 12, color: colors.ink2, marginTop: 4 }}>
             {t('antrenor.aerobic.alreadyLoggedBody')}

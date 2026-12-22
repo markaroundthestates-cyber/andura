@@ -177,6 +177,8 @@ describe('CalendarHeatmap — aerobic-class overlay (2026-05-30)', () => {
     expect(screen.getByTestId('cal-aerobic-12')).toBeInTheDocument();
     expect(screen.queryByTestId('cal-dot-12')).not.toBeInTheDocument();
     expect(cell.getAttribute('aria-label')).toContain('aerobic class');
+    // Audit 12-22: a day with a class is not announced as a rest day.
+    expect(cell.getAttribute('aria-label')).not.toMatch(/rest day|zi libera/);
   });
 
   it('both day (gym + aerobic) shows BOTH the gym dot and the aerobic marker', () => {

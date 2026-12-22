@@ -263,8 +263,10 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
                 : isFuture
                   ? t('calendar.heatmap.cell.futureSuffix')
                   : '';
-              const aerobicWord = hasAerobic ? `, ${t('calendar.heatmap.cell.aerobic')}` : '';
-              const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${ratingWord(cell.rating, hasSession)}${aerobicWord}${labelSuffix}`;
+              const aerobicWord = t('calendar.heatmap.cell.aerobic');
+              // A day with only a class is not a rest day.
+              const dayWord = !hasAerobic ? ratingWord(cell.rating, hasSession) : hasSession ? `${ratingWord(cell.rating, true)}, ${aerobicWord}` : aerobicWord;
+              const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${dayWord}${labelSuffix}`;
               // Only a day with sessions, on a calendar that filters, is a button (Focus); every
               // other cell stays the plain labelled View it always was (no "disabled" announced).
               const tappable = !!onDay && hasSession && !!cell.key;

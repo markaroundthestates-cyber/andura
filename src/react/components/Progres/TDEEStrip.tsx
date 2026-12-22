@@ -148,6 +148,8 @@ export function TDEEStrip(): JSX.Element {
   // Same week the plan runs (calendar weeks from the first session's Monday), not
   // sessions / 3 — the strip said one week while Antrenor ran the deload in another.
   const goal = useOnboardingStore((s) => s.data.goal);
+  // Classes only: there is no gym cycle to be in week N of.
+  const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
   const weekInMeso = useMemo(() => mesocycleWeekNow(sessionsHistory, goal), [sessionsHistory, goal]);
 
   // ── Edit state (kcal + protein, current day only) ──────────────────────
@@ -278,9 +280,11 @@ export function TDEEStrip(): JSX.Element {
             {t('progres.tdee.phaseLabel', { phase: phaseLabel })}
           </Pill>
         </span>
-        <span className="text-xs text-ink2" data-testid="tdee-mesocycle-week">
-          {t('progres.tdee.weekInMeso', { n: weekInMeso })}
-        </span>
+        {!classesOnly && (
+          <span className="text-xs text-ink2" data-testid="tdee-mesocycle-week">
+            {t('progres.tdee.weekInMeso', { n: weekInMeso })}
+          </span>
+        )}
       </div>
 
       {/* Full-width HERO target (stable goal-based recommended intake). */}
