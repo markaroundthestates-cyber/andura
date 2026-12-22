@@ -116,6 +116,10 @@ const BENT_OVER_ROW_RE = /bent.?over|pendlay|yates|^(paused |snatch.?grip )?barb
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
 // SHOULDER_IMPINGE sentinel is present.
 const SHOULDER_IMPINGE_NAME_RE = /behind.?the.?back|behind.?the.?neck|behind.?neck/i;
+// dp_shoulder_incline_v1 (founder 2026-12-22) — an incline press works the shoulder in the
+// same raised range that hurts, and it keys as a chest press, so the shoulder rules missed
+// it (a "my shoulder hurts" beginner opened on Smith Incline Bench 4x8). The flat press stays.
+const INCLINE_PRESS_NAME_RE = /incline.*(press|bench)|(press|bench).*incline/i;
 // Lookback for a Pain CDL report to count as a CURRENT contraindication. Matches
 // INJURY_LOOKBACK_DAYS (scheduleAdapterAggregate.injury.ts) so the exclusion + the
 // pipeline injury gate agree on "recent".
@@ -338,6 +342,9 @@ export function isExcludedMovement(name, movementToken, excl) {
   // The `dip` token is the bare token (caught below). Only when the SHOULDER_IMPINGE
   // sentinel is present (dp_shoulder_safe_v1).
   if (excl.tokens.has(SHOULDER_IMPINGE_SENTINEL) && SHOULDER_IMPINGE_NAME_RE.test(lower)) {
+    return true;
+  }
+  if (excl.tokens.has(SHOULDER_IMPINGE_SENTINEL) && INCLINE_PRESS_NAME_RE.test(lower) && isEnabled('dp_shoulder_incline_v1')) {
     return true;
   }
   // dp_glute_drive_hip_thrust_v1 — the Glute Drive machine IS a hip thrust under a
