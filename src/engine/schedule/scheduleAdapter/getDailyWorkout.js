@@ -1609,6 +1609,8 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     compoundFirstGuard: emphasisSpecOn,
     // dp_lat_iso_before_curls_v1 — the straight-arm pulldown / pullover before the curls.
     latIsoFirst: isEnabled('dp_lat_iso_before_curls_v1'),
+    // dp_chest_iso_before_triceps_v1 — the chest fly before the triceps isolations.
+    chestIsoFirst: isEnabled('dp_chest_iso_before_triceps_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).
