@@ -2234,6 +2234,11 @@ export const FLAGS = Object.freeze({
   // incline presses out until the pain is cleared. Selection only. OFF → previous plan.
   dp_shoulder_incline_v1: { rollout: 1, default: true },
 
+  // dp_lat_iso_before_curls_v1 (founder 2026-12-22) — the straight-arm pulldown / pullover
+  // comes before the first biceps curl (engine/schedule/latIsoOrder.js). Order only.
+  // OFF → pick order. Pinned OFF in fp + sims.
+  dp_lat_iso_before_curls_v1: { rollout: 1, default: true },
+
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /
   // forta) must NEVER zero HAMSTRINGS — a major prime mover. The Cycle-11 posterior floor

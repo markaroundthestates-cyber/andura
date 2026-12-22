@@ -1607,6 +1607,8 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // (a glute-emphasis leg day whose fese pick is a kickback/abduction) ahead of an
     // available compound. Rides the same emphasis switch the front-loader rides.
     compoundFirstGuard: emphasisSpecOn,
+    // dp_lat_iso_before_curls_v1 — the straight-arm pulldown / pullover before the curls.
+    latIsoFirst: isEnabled('dp_lat_iso_before_curls_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).

@@ -10,6 +10,7 @@
 
 import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
+import { latIsoBeforeCurls } from './schedule/latIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
 import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { applyFocusPolicy, deriveExerciseTags, focusRelevantTags, ledgerSetFloors } from './focusPolicy.js';
@@ -5226,6 +5227,9 @@ export function buildSession(cluster, ctx) {
     }
   }
 
+  const backFirst = (/** @type {typeof exercises} */ list) => (ctx?.latIsoFirst === true ? latIsoBeforeCurls(list, surfaceSet) : list);
+  exercises = backFirst(exercises);
+
   const rotation = rotationPlan
     ? { rotationGroups: rotationOrder, rotationFloors: rotationPlan.perAppearance } : {};
   if (mevFloor && !mevFloor.deload) {
@@ -5254,7 +5258,7 @@ export function buildSession(cluster, ctx) {
           .find((e) => !taken.has(e.name) && !moves.has(dedupKey(e.name, e.meta)))?.name ?? null;
       },
     });
-    return { type: cluster, exercises: seated.exercises, ...rotation, mevNeeds, mevAdded: seated.added };
+    return { type: cluster, exercises: backFirst(seated.exercises), ...rotation, mevNeeds, mevAdded: seated.added };
   }
 
   return rotationPlan ? { type: cluster, exercises, ...rotation } : { type: cluster, exercises };
