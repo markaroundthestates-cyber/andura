@@ -1,7 +1,7 @@
 // dp_second_session_rest_v1 on the real plan path: he does part of the day in the morning and
 // comes back in the evening. Three weeks of 4-day training, intermediate, muscle gain.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
+import { buildSwappedExercise, composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
 import { buildUserStateForPipeline } from '../../lib/scheduleAdapterAggregate.builder';
 import { getDailyWorkout } from '../../../engine/schedule/scheduleAdapter/getDailyWorkout.js';
 import { invalidatePlanCache } from '../../lib/planCache';
@@ -87,5 +87,43 @@ describe('the evening half of the workout', () => {
       expect(on.exercises.every((e) => e.sets >= 2)).toBe(true);
       expect(on.exercises).toEqual((await planAt(at, sessions, { dp_second_session_rest_v1: false })).exercises);
     }
+  }, 60000);
+});
+
+describe('the load of the evening half', () => {
+  const evening = async (press?: SetRow[]) => (await planAt(EVENING, [...past, partOfTheDay(press)])).exercises;
+
+  it('keeps the kg and the reps of the morning on every lift he already did', async () => {
+    const w = await evening();
+    let same = 0;
+    for (const m of morning.slice(0, 4)) {
+      const e = find(w, m.engineName!);
+      if (!e) continue;
+      same++;
+      expect(e, m.name).toMatchObject({ targetKg: m.targetKg, targetReps: m.targetReps });
+    }
+    expect(same).toBeGreaterThan(1);
+    expect(find(w, PRESS)).toMatchObject({ sets: 1, targetKg: 95, targetReps: 8 });
+  }, 60000);
+
+  it('easy does not raise it, hard takes one pin off, short reps are what he can do', async () => {
+    expect(find(await evening([[95, 8, 'usor'], [95, 8, 'usor']]), PRESS)).toMatchObject({ targetKg: 95, targetReps: 8 });
+    expect(find(await evening([[95, 8], [95, 8, 'greu']]), PRESS)).toMatchObject({ targetKg: 90, targetReps: 8, recReason: { status: 'EASE BACK' } });
+    expect(find(await evening([[95, 8], [95, 6]]), PRESS)).toMatchObject({ targetKg: 95, targetReps: 6 });
+  }, 60000);
+
+  it('his own load of the morning stays', async () => {
+    expect(find(await evening([[90, 8], [90, 8]]), PRESS)).toMatchObject({ targetKg: 90, targetReps: 8 });
+  }, 60000);
+
+  it('the next training day goes up from the whole day', async () => {
+    const next = async (today: LastSessionSummary[]) => {
+      await planAt(new Date(2026, 11, 3, 9), [...past, ...today]);
+      const { targetKg, targetReps } = buildSwappedExercise(PRESS, 0, '', 3);
+      return { targetKg, targetReps };
+    };
+    const split = await next([partOfTheDay(), done(EVENING.getTime() + 30 * MIN, [[PRESS, [[95, 8]]]])]);
+    expect(split.targetKg).toBe(100);
+    expect(await next([partOfTheDay([[95, 8], [95, 8], [95, 8]])])).toEqual(split);
   }, 60000);
 });

@@ -56,6 +56,7 @@ import { detectStagnation } from '../../engine/stagnationDetector.js';
 import { exercisePenaltyMap } from '../../engine/dp/exercisePain.js';
 import { getRefusalPenalties } from '../../engine/schedule/scheduleAdapter/refusalFlowStorage.js';
 import { cachedPlan } from './planCache';
+import { restOfLift } from './restOfLift';
 import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
 import type { ComposeRun } from '../../engine/composeSteps.js';
 import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
@@ -145,8 +146,9 @@ function readScoped<T>(fn: () => T): T {
 // readinessScoreForUser() idiom — this layer reads persisted store state directly
 // so the prescription consumes the post-session 'grea' signal (Daniel bug
 // 2026-05-31: rating was stored but never wired into the next weight).
-function readLastSessionRating(): 'usoara' | 'normala' | 'grea' | null {
+function readLastSessionRating(before?: number): 'usoara' | 'normala' | 'grea' | null {
   try {
+    if (before !== undefined) return useWorkoutStore.getState().sessionsHistory.filter((s) => s.ts < before).at(-1)?.rating ?? null;
     // dp_session_rating_on_summary_v1 (Codex audit 12-15, session #8) — lastRating lives
     // only in memory, and the next workout comes after an app restart: the "last
     // session was hard → hold the weight" gate never fired. The rating now rides on
@@ -309,6 +311,8 @@ function toPlannedExercise(
     // getSmartRecommendation opts; behind dp_intensity_corridor_v1 (default OFF) it
     // bounds the prescribed kg's implied %1RM. null/omitted → DP no-op.
     intensityCorridor?: { floor: number; ceiling: number } | null;
+    // As planned before this moment: today's own session is not the last one (restOfLift).
+    before?: number;
   } = {},
 ): PlannedExercise {
   const slug = engineEx.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -322,7 +326,7 @@ function toPlannedExercise(
   // into getSmartRecommendation, which demotes an INCREASE day to a HOLD on 'grea'
   // (per-set 'greu' already blocks the increase via logs.rpe; this closes the
   // post-session signal that was previously stored but never wired into load).
-  const sessionRating = readLastSessionRating();
+  const sessionRating = readLastSessionRating(goalModifiers.before);
   // F6c #37 — resolve the active energy phase (read-only) ONLY when the flag is on,
   // threaded into getSmartRecommendation opts so the dp.js climb can throttle a
   // NEW-max push in a deficit + reframe a CUT hold as success. dp.js never imports
@@ -1850,22 +1854,23 @@ export async function composePlannedWorkoutToday(
       const ex = planExercises[idx]!;
       const easierNote = ex.easierOf
         ? { swapReason: t('workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
-      const step = await composeStep(run, 'exercise', () =>
+      const step = await composeStep(run, 'exercise', () => {
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
       // pre-fatigue). idx 0 → [] → no discount (nothing precedes it).
-      toPlannedExercise(
-        ex,
+      const build = (sets: number, before?: number): PlannedExercise => toPlannedExercise(
+        { ...ex, sets },
         idx,
         experienceEn,
         readinessScore,
         restRange,
         coldStartProfile,
         planExercises.slice(0, idx),
-        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
-      ),
+        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, ...(before !== undefined ? { before } : {}) },
       );
+      return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
+      });
       mapped.push(easierNote ? { ...step, ...easierNote } : step);
     }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
