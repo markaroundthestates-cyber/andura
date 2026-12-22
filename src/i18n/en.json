@@ -361,6 +361,7 @@
     }
   },
   "coachCalibration": {
+    "first": "We've just met - I start from estimates and tune them from your first sets.",
     "withCount": "Already adapting to you — I get sharper every session.",
     "noCount": "Getting to know you — the plan sharpens with every session."
   },

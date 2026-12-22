@@ -145,6 +145,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
   }, [workout?.coachAdaptations, planAllocation, calibrationImmature]);
 
   const calibrationLine = calibrationSig == null ? null
+    : calibrationSig.sessionsCount === 0 ? t('coachCalibration.first')
     : calibrationSig.sessionsToNext != null
       ? t('coachCalibration.withCount')
       : t('coachCalibration.noCount');

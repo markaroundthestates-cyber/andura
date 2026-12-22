@@ -246,8 +246,8 @@ describe('CoachTodayCard — calibration honesty line', () => {
     vi.spyOn(engineWrappers, 'getCalibrationMaturity').mockReturnValue({
       tierId: 0,
       tierName: 'cold_start',
-      sessionsCount: 0,
-      sessionsToNext: 3,
+      sessionsCount: 1,
+      sessionsToNext: 2,
     });
     renderCard();
     const line = screen.getByTestId('coach-calibration-line');
@@ -256,6 +256,19 @@ describe('CoachTodayCard — calibration honesty line', () => {
     // new users (N can be ~26). Reframed warm + forward — never a daunting count.
     expect(line.textContent).toMatch(/Already adapting to you/i);
     expect(line.textContent).not.toMatch(/\d+ more sessions/i);
+  });
+
+  it('claims no adaptation before the first workout', () => {
+    vi.spyOn(engineWrappers, 'getCalibrationMaturity').mockReturnValue({
+      tierId: 0,
+      tierName: 'cold_start',
+      sessionsCount: 0,
+      sessionsToNext: 3,
+    });
+    renderCard();
+    const line = screen.getByTestId('coach-calibration-line');
+    expect(line.textContent).toMatch(/We've just met/i);
+    expect(line.textContent).not.toMatch(/already/i);
   });
 
   it('phrases WITHOUT a number when the engine exposes no count (no fabrication)', () => {
