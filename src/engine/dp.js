@@ -1505,7 +1505,7 @@ export const DP = {
               plateLoaded: equipType === 'barbell_heavy' || equipType === 'barbell_plates',
               ex, roundToStep: (k, e) => this.roundToStep(k, e), getNextWeight,
             })
-            : snappedFloor, result, rng, { next: getNextWeight, prev: getPrevWeight }); // dp_hard_no_raise_v1
+            : snappedFloor, result, rng, { next: getNextWeight, prev: getPrevWeight, upLabel: '🟢 Crestem greutatea' }); // dp_hard_no_raise_v1
           // Re-tag a down-ratchet status as a floor HOLD so the note matches the kg
           // (EASE BACK / SCALE BACK can no longer claim to lighten below proven kg).
           if (result.status === 'EASE BACK' || result.status === 'SCALE BACK') {

@@ -18,10 +18,11 @@ const repsOf = (/** @type {any} */ l) => parseInt(String(l?.reps), 10) || 0;
  * @param {number} floorKg the floor, on a rung
  * @param {any} rec what was decided before the floor (rewritten when the next pin is taken)
  * @param {number[]} range the active rep range
- * @param {{ next: (kg: number, ex: string) => number, prev: (kg: number, ex: string) => number }} step
+ * @param {{ next: (kg: number, ex: string) => number, prev: (kg: number, ex: string) => number, upLabel: string }} step
+ *   upLabel the status label of a load increase (dp.js holds the copy)
  * @returns {number}
  */
-export function floorAfterHard(dp, ex, floorKg, rec, range, { next, prev }) {
+export function floorAfterHard(dp, ex, floorKg, rec, range, { next, prev, upLabel }) {
   if (!isEnabled('dp_hard_no_raise_v1')) return floorKg;
   const { lastW, lastReps, lastRPE } = dp.getState(ex);
   if (!(lastRPE >= 8.5) || !(lastW > 0) || floorKg <= lastW) return floorKg;
@@ -47,7 +48,7 @@ export function floorAfterHard(dp, ex, floorKg, rec, range, { next, prev }) {
   const plainHold = rec.status === 'EASE BACK' || rec.status === 'ON TARGET';
   if (plainHold && lastReps >= rMax && filled.size >= 2 && up > lastW && up <= floorKg) {
     Object.assign(rec, {
-      repsTarget: rMin, rir: 3, status: 'INCREASE', statusColor: 'var(--green)', statusLabel: '🟢 Crestem greutatea',
+      repsTarget: rMin, rir: 3, status: 'INCREASE', statusColor: 'var(--green)', statusLabel: upLabel,
       progressionNote: `Ai atins varful de reps → urcam la ${up} kg, revenim la ${rMin} reps.`, progressionStage: 2,
     });
     return up;
