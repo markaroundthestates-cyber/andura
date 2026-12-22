@@ -62,7 +62,7 @@ beforeEach(() => {
   push.mockClear();
   replace.mockClear();
   mockSearchParams = {};
-  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true }));
+  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true, classic_gym_look_v1: false }));
   act(() => {
     useSkinStore.setState({ id: null, mode: 'full' });
     useSkinStore.getState().pick('sig');

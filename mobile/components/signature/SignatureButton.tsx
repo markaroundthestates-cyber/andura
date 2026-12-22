@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { mixHex } from '../../lib/skins/skinColors';
+import { contrast, mixHex } from '../../lib/skins/skinColors';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature, type Signature } from '../../lib/skins/signature';
 import { PressScale } from '../Press';
 import { PulseButton } from '../pulse/PulseButton';
@@ -32,6 +32,8 @@ export function primaryFill(s: Signature): readonly [string, string, ...string[]
   if (s.shape === 'steel') return ['#ffffff', s.accent, mixHex(s.accent, s.background, 0.3)];
   if (s.shape === 'offset') return [mixHex(s.accent, '#ffffff', 0.45), s.accent];
   if (s.shape === 'filigree') return [mixHex(s.accent, '#000000', 0.06), mixHex(s.accent, '#ffffff', 0.5), mixHex(s.accent, '#000000', 0.12)];
+  // Away from the label's colour, so it reads across the whole button in both modes.
+  if (s.shape === 'gym') return [s.accent, mixHex(s.accent, contrast(s.onAccent, '#000000') > 4.5 ? '#000000' : '#ffffff', 0.25)];
   return [s.accent, s.accent];
 }
 
@@ -111,6 +113,8 @@ export function SignatureButton({
           overflow: 'hidden',
           borderWidth: primary ? (s.shape === 'steel' ? 1 : 0) : 1,
           borderColor: primary ? '#ffffff' : s.edge,
+          // The page scrolls over a bright picture in the gym look.
+          ...(!primary && s.shape === 'gym' ? { backgroundColor: s.surface } : null),
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',

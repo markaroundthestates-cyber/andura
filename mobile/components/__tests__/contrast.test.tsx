@@ -15,11 +15,15 @@ import { contrast } from '../../lib/skins/skinColors';
 import { getThemeColors } from '../../lib/theme';
 import { useSettingsStore, type Accent } from '../../../src/react/stores/settingsStore';
 import { t } from '../../../src/i18n/index.js';
+import { kv } from '../../../src/storage/kv';
 
 const colorOf = (node: { props: { style?: unknown } }): string =>
   (StyleSheet.flatten(node.props.style as never) as { color: string }).color;
 
 afterEach(() => act(() => useSettingsStore.setState({ theme: 'dark', accent: 'volt' })));
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 describe.each(['dark', 'light'] as const)('%s', (theme) => {
   const c = getThemeColors(theme);

@@ -23,12 +23,16 @@ jest.mock('../../../../../src/react/lib/metabolicLedger', () => ({ ledgerProgres
 
 import Metabolic from '../metabolic';
 import Progres from '../index';
+import { kv } from '../../../../../src/storage/kv';
 
 async function open(view: unknown): Promise<void> {
   mockView = view;
   render(<Metabolic />);
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
 }
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 beforeEach(() => mockPush.mockClear());
 

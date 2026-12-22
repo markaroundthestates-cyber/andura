@@ -71,6 +71,9 @@ function resetStores(): void {
   DB.set('readiness', {});
 }
 
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
+
 describe('Coach home parity', () => {
   beforeEach(() => {
     pushMock.mockClear();

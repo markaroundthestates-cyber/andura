@@ -231,7 +231,7 @@ export default function PostRpe(): React.JSX.Element {
   return (
     <View testID="post-rpe" style={{ flex: 1, backgroundColor: 'transparent' }}>
       <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }}>
-        <Kicker color={colors.aquaInk}>{t('postRpe.kicker')}</Kicker>
+        <Kicker color={sig.shape === 'gym' ? colors.ink : colors.aquaInk}>{t('postRpe.kicker')}</Kicker>
         {signed ? (
           <DisplayTitle size="name" style={{ marginTop: 8, marginBottom: 8 }}>
             {t('postRpe.heading')}

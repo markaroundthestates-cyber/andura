@@ -81,7 +81,7 @@ export default function Istoric() {
     >
       {skinned ? (
         <Animated.View entering={FadeInUp.duration(420)} style={{ marginBottom: 16 }}>
-          <SectionLabel header={false}>Andura</SectionLabel>
+          <SectionLabel header={false} style={signature.shape === 'gym' ? { color: signature.text } : undefined}>Andura</SectionLabel>
           <DisplayTitle size="name" style={{ marginTop: 4 }}>{t('tabs.istoric.title')}</DisplayTitle>
         </Animated.View>
       ) : (
@@ -275,11 +275,12 @@ function HistStat({
 }) {
   const { colors } = useTheme();
   const display = useCountUp(value);
-  if (useSignature().shape !== 'plain') {
+  const shape = useSignature().shape;
+  if (shape !== 'plain') {
     return (
       <View style={{ flex: 1, paddingVertical: 8 }}>
         <Text testID={testId} style={{ color: colors.ink, fontFamily: 'SpaceGrotesk-Bold', fontSize: 22 }}>{display}</Text>
-        <Text style={{ color: colors.ink2, fontSize: 12 }}>{label}</Text>
+        <Text style={{ color: shape === 'gym' ? colors.ink : colors.ink2, fontSize: 12 }}>{label}</Text>
       </View>
     );
   }

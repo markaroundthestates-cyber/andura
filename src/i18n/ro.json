@@ -1835,10 +1835,12 @@
       "skinLite": "Lite",
       "skinNote": "Temele cu personaje sunt mereu inchise la culoare. Accentul si modul tau revin odata cu Andura.",
       "accentVolt": "Volt",
+      "accentWarm": "Cald",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",
       "accentViolet": "Violet",
       "modeLabel": "Mod",
+      "modeSystem": "Sistem",
       "modeDark": "Intunecat",
       "modeLight": "Luminos"
     },

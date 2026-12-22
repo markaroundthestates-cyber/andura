@@ -24,6 +24,8 @@ import { goBack } from '../../../lib/nav';
 import { accent as palette } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { useSkin } from '../../../lib/skins/skinStore';
+import { useGym } from '../../../components/skins/GymScene';
+import { GYM_ACCENT } from '../../../lib/skins/classic';
 import { SkinPicker } from '../../../components/skins/SkinPicker';
 
 const ACCENT_OPTIONS: ReadonlyArray<{ value: Accent; hex: string; labelKey: string }> = [
@@ -39,10 +41,15 @@ const NAV_STYLE_OPTIONS: ReadonlyArray<{ value: 'compact' | 'comfortable'; label
 ];
 
 export default function SettingsAppearance() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   // Accent and mode do nothing while a character theme is on, so they step aside.
   const skin = useSkin();
   const SURFACE_2 = colors.surface.s2;
+  // The gym look's default accent is its warm light; the swatches show what the app wears.
+  const gym = useGym();
+  const accents = gym
+    ? ACCENT_OPTIONS.map((o) => ({ value: o.value, hex: GYM_ACCENT[o.value][isDark ? 'dark' : 'light'], labelKey: o.value === 'volt' ? 'cont.appearance.accentWarm' : o.labelKey }))
+    : ACCENT_OPTIONS;
 
   const accentSel = useSettingsStore((s) => s.accent);
   const setAccent = useSettingsStore((s) => s.setAccent);
@@ -56,7 +63,8 @@ export default function SettingsAppearance() {
   const setTheme = useSettingsStore((s) => s.setTheme);
   const isLight = theme === 'light';
   const MODE_OPTIONS = [
-    { value: 'dark' as const, labelKey: 'cont.appearance.modeDark', active: !isLight },
+    ...(gym ? [{ value: 'auto' as const, labelKey: 'cont.appearance.modeSystem', active: theme === 'auto' }] : []),
+    { value: 'dark' as const, labelKey: 'cont.appearance.modeDark', active: gym ? theme === 'dark' : !isLight },
     { value: 'light' as const, labelKey: 'cont.appearance.modeLight', active: isLight },
   ];
 
@@ -64,7 +72,7 @@ export default function SettingsAppearance() {
   const setBottomNavStyle = useSettingsStore((s) => s.setBottomNavStyle);
 
   return (
-    <View testID="settings-appearance" style={{ flex: 1, backgroundColor: colors.paper }}>
+    <View testID="settings-appearance" style={{ flex: 1, backgroundColor: gym ? 'transparent' : colors.paper }}>
       <SubHeader title={t('settings.appearance.title')} onBack={goBack} testIdBack="settings-appearance-back" />
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
@@ -94,7 +102,7 @@ export default function SettingsAppearance() {
             marginBottom: 24,
           }}
         >
-          {ACCENT_OPTIONS.map((opt) => {
+          {accents.map((opt) => {
             const active = accentSel === opt.value;
             return (
               <Pressable
@@ -149,7 +157,7 @@ export default function SettingsAppearance() {
             >
               {opt.active ? (
                 <LinearGradient
-                  colors={[palette.volt, palette.aqua]}
+                  colors={gym ? colors.ctaPair : [palette.volt, palette.aqua]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}

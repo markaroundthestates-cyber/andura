@@ -3146,6 +3146,11 @@ export const FLAGS = Object.freeze({
   // theme_engine_v1 (Theme Engine T2, 2026-12-20) — skin packs in the APK: colours and
   //   scenes only, training never reads it. Without packs in the build it shows nothing.
   theme_engine_v1: { rollout: 1.0, default: true },
+  // classic_gym_look_v1 (2026-12-22, founder) — the APK's classic theme gets the "Sala
+  //   dimineata" look: gym backgrounds and the Signature layout, dark and light, with the
+  //   picked accent. mobile/lib/skins/classic.ts. Colours and layout only, training never
+  //   reads it; the web app and the character themes do not change. Off: the plain look.
+  classic_gym_look_v1: { rollout: 1.0, default: true },
   // pr_flash_any_type_v1 (2026-12-21) — the native mid-set record flash (and its skin scene)
   //   plays for every record the set badges: a reps or volume PR too, not only a heavier kg.
   //   Off: only a record with a kg gain flashes (the old gate, deltaKg > 0).
@@ -3222,6 +3227,13 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_rep_progress_v1 (2026-12-22) — the same load for 3 sessions was a stall even while the
+  //   reps grew (10/9/8 → 10/10/9), and brought an extra set, then a drop set. dp/logIdentity.js
+  //   repsRising. Pinned OFF in fp + sims.
+  dp_rep_progress_v1: { rollout: 1, default: true },
+  // dp_plateau_step_done_v1 (2026-12-22) — the plan opened twice during a stall jumped from the
+  //   extra set to the drop set with nothing trained between. dp/logIdentity.js. Pinned OFF in fp + sims.
+  dp_plateau_step_done_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

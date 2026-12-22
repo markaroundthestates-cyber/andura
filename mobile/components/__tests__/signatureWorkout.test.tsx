@@ -40,7 +40,7 @@ const style = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.st
 const useSig = () => act(() => useSkinStore.getState().pick('sig'));
 
 beforeEach(() => {
-  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true }));
+  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true, classic_gym_look_v1: false }));
   useSkinStore.setState({ id: null, mode: 'full' });
 });
 

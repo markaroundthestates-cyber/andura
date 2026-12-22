@@ -31,6 +31,7 @@ import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { DB } from '../../../src/db.js';
 import type { SessionRating } from '../../../src/react/lib/sessionRating';
 import { t } from '../../../src/i18n/index.js';
+import { kv } from '../../../src/storage/kv';
 
 const DAY = 86_400_000;
 
@@ -59,6 +60,9 @@ function seededSession(ts: number, rating: SessionRating = 'greu') {
     ],
   };
 }
+
+// The plain classic look, kept behind classic_gym_look_v1 (the gym look: gymLook.test).
+beforeEach(() => kv.setItem('_devFlags', JSON.stringify({ classic_gym_look_v1: false })));
 
 beforeEach(() => {
   push.mockClear();

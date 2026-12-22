@@ -76,7 +76,7 @@ function coachOut(readinessScore: number | null, over: Record<string, unknown> =
 }
 
 function setup(skin: boolean, days?: ('training' | 'rest')[]): void {
-  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true }));
+  kv.setItem(DEV_FLAGS_KEY, JSON.stringify({ theme_engine_v1: true, classic_gym_look_v1: false }));
   useSkinStore.setState({ id: skin ? 'sig' : null, mode: 'full' });
   useWorkoutStore.setState({
     phase: 'idle', sessionStart: null, pausedSnapshot: null, lastSession: null, exIdx: 0, prHit: false, sessionsHistory: [], sessionTimeBudgetMin: null,

@@ -30,6 +30,7 @@ import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useScheduleStore } from '../../../../src/react/stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../../src/react/stores/workoutStore';
 import { holdInvite, leaveLive, markInviteAnswered, startLiveSession } from '../../../../src/react/lib/liveSession';
+import { useGym } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
@@ -98,9 +99,10 @@ function parseJsonParam<T>(raw: string | string[] | undefined): T | null {
 export default function WorkoutPreview(): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const signature = useSignatureOn();
+  const gym = useGym();
   // Over a character strip the stats cross the picture: full ink and a shadow, as on Coach.
   const statColor = signature ? colors.ink : colors.ink2;
-  const statText = { fontSize: 14, color: statColor, ...(signature ? { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : {}) };
+  const statText = { fontSize: 14, color: statColor, ...(signature && !gym ? { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : {}) };
   const params = useLocalSearchParams<{
     intensityMod?: string;
     overrideKind?: string;
@@ -340,7 +342,7 @@ export default function WorkoutPreview(): React.JSX.Element {
           accessibilityLabel={t('workout.preview.ariaLabel')}
           style={{ marginBottom: 16 }}
         >
-          <CoachKicker color={colors.brick}>{t('workout.preview.todaysSessionKicker')}</CoachKicker>
+          <CoachKicker color={colors.brick} over>{t('workout.preview.todaysSessionKicker')}</CoachKicker>
           {signature ? (
             <DisplayTitle testID="preview-title" size="name" style={{ marginTop: 6 }}>
               {title}

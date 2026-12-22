@@ -4,7 +4,7 @@
 // verdict, the "primed for a PR" pill and the energy-check call keep their testIDs.
 import { Image, Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Zap } from 'lucide-react-native';
+import { Dumbbell, Zap } from 'lucide-react-native';
 import type { ReadinessOutput } from '../../../src/react/lib/engineWrappers';
 import { t } from '../../../src/i18n/index.js';
 import { goto } from '../../lib/nav';
@@ -24,7 +24,7 @@ import { ReadinessVerdict } from './ReadinessVerdict';
 
 /** Longer day titles drop to the exercise-name size so they stay on two lines at most. */
 const HERO_TITLE_MAX = 12;
-const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 };
+const PACK_SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 };
 
 interface Props {
   dateLabel: string;
@@ -58,27 +58,35 @@ export function SignatureCoachHero({
 }: Props): React.JSX.Element {
   const s = useSignature();
   const gutter = SIGNATURE_METRICS.gutter;
+  // The gym look: the barbell stays clear above the title, and the text is protected by the
+  // page colour (light or dark) instead of a black shadow.
+  const gym = s.shape === 'gym';
+  const shadow = gym ? null : PACK_SHADOW;
   // "Pull (back and biceps)" → a short display word + the muscles as the line under it (design: PULL / Back & biceps).
   const split = title !== null ? /^(.+?)\s*\((.+)\)\s*$/.exec(title) : null;
   const heroWord = split ? split[1] : title;
   const heroSub = split ? split[2].charAt(0).toUpperCase() + split[2].slice(1) : subtitle;
   return (
     <View testID="antrenor-signature-hero" style={{ marginHorizontal: -gutter, paddingHorizontal: gutter, marginBottom: SIGNATURE_METRICS.sectionGap }}>
-      {/* Left mask: keeps the text readable over the art. */}
-      <Decor style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      {/* Left mask: keeps the text readable over the art (the gym scene brings its own). */}
+      {!gym && <Decor style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         <LinearGradient
           colors={[withAlpha(s.background, 0.55), withAlpha(s.background, 0)]}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.6, y: 0 }}
           style={{ flex: 1 }}
         />
-      </Decor>
+      </Decor>}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: SIGNATURE_METRICS.minTouch }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
           {s.emblem ? (
             <Decor testID="antrenor-crest">
               <Image source={s.emblem} style={{ width: 25, height: 25 }} resizeMode="contain" />
+            </Decor>
+          ) : gym ? (
+            <Decor>
+              <Dumbbell size={22} color={s.text} />
             </Decor>
           ) : null}
           <Text
@@ -100,7 +108,7 @@ export function SignatureCoachHero({
         </Pressable>
       </View>
 
-      <View style={{ paddingTop: 14, minHeight: 150 }}>
+      <View style={{ paddingTop: gym ? 120 : 14, minHeight: 150 }}>
         <Text
           testID="antrenor-header-date"
           style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: SIGNATURE_METRICS.label, letterSpacing: 1.35, textTransform: 'uppercase', color: s.text, ...shadow }}
@@ -128,7 +136,7 @@ export function SignatureCoachHero({
           onPress={() => goto('energy-check')}
           accessibilityLabel={t('antrenor.energyCheckRerunAria')}
         />
-        <View style={{ flex: 1, minWidth: 0, backgroundColor: 'rgba(5, 7, 13, 0.82)', borderRadius: 12, padding: 10 }}>
+        <View style={{ flex: 1, minWidth: 0, backgroundColor: gym ? withAlpha(s.background, 0.9) : 'rgba(5, 7, 13, 0.82)', borderRadius: 12, padding: 10 }}>
           <SectionLabel header={false}>{t('readinessVerdictWidget.ariaLabel')}</SectionLabel>
           {readiness ? (
             <>

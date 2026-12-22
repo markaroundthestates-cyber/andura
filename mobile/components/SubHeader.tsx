@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { useTheme } from '../lib/theme';
+import { displayTitleStyle } from './signature';
+import { useGym } from './skins/GymScene';
 import { t } from '../../src/i18n/index.js';
 
 interface SubHeaderProps {
@@ -27,10 +29,12 @@ export function SubHeader({
   rightAction,
 }: SubHeaderProps) {
   const { colors } = useTheme();
+  // Gym look: the bar lies open over the picture, with the display title.
+  const gym = useGym() && !danger;
   return (
     <View
       className="flex-row items-center border-b"
-      style={{ borderColor: colors.line, gap: 12, padding: 16, backgroundColor: colors.paper, borderBottomColor: colors.line }}
+      style={{ borderColor: colors.line, gap: 12, padding: 16, backgroundColor: gym ? 'transparent' : colors.paper, borderBottomColor: gym ? 'transparent' : colors.line }}
     >
       <Pressable
         testID={testIdBack}
@@ -43,8 +47,8 @@ export function SubHeader({
         <ArrowLeft size={20} color={colors.ink} />
       </Pressable>
       <Text
-        className="text-xl font-bold"
-        style={{ color: danger ? colors.brick : colors.ink }}
+        className={gym ? undefined : 'text-xl font-bold'}
+        style={gym ? [displayTitleStyle('name', 'condensed', colors.ink), { flexShrink: 1, fontSize: 25, lineHeight: 38 }] : { color: danger ? colors.brick : colors.ink }}
       >
         {title}
       </Text>

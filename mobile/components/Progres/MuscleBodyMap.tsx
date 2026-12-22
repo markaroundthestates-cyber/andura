@@ -23,6 +23,7 @@
 import { useMemo, useState } from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
 import { withAlpha } from '../../lib/tokens';
+import { GYM_GLOW } from '../../lib/skins/classic';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, SignatureCard, SignatureSegmented, useSignature } from '../signature';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
@@ -76,6 +77,9 @@ export function MuscleBodyMap(): React.JSX.Element | null {
   // Signature: the group isolated on the map by a tap on its row (null = all groups).
   const [pick, setPick] = useState<string | null>(null);
   const sig = useSignature();
+  // The figure stays dark in the light gym look, so its glow keeps the bright tones.
+  const gym = sig.shape === 'gym';
+  const glowColors = gym ? GYM_GLOW : stateColors;
 
   // Cold state: no real session data → render neutral silhouette.
   // Once the user has logged sessions, all recovered muscles glow green (1:1 PWA).
@@ -120,7 +124,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
         {glows.map((glow, i) => {
           const state = stateByGroup[glow.group];
           const drawCold = isCold || state === undefined;
-          const color = drawCold ? colors.lineStrong : stateColors[state];
+          const color = drawCold ? colors.lineStrong : glowColors[state];
           const gid = `bodymap-glow-${i}`;
           return (
             <RadialGradient key={gid} id={gid} cx="50%" cy="50%" r="50%">
@@ -228,7 +232,7 @@ export function MuscleBodyMap(): React.JSX.Element | null {
                 testID="body-map-figure"
                 accessibilityRole="image"
                 accessibilityLabel={figureAlt}
-                style={{ width: SIG_W, height: SIG_H, borderRadius: Math.min(sig.radius, 14), overflow: 'hidden', borderWidth: 1, borderColor: sig.edge, backgroundColor: 'rgba(8, 10, 18, 0.6)' }}
+                style={{ width: SIG_W, height: SIG_H, borderRadius: Math.min(sig.radius, 14), overflow: 'hidden', borderWidth: 1, borderColor: sig.edge, backgroundColor: gym ? 'rgb(8, 10, 18)' : 'rgba(8, 10, 18, 0.6)' }}
               >
                 <Image
                   testID="body-map-image"

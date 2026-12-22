@@ -3,13 +3,14 @@
 // bottom (12px — BottomNav is hidden in-session), 120px SVGCountdownRing,
 // dynamic accent border, and next-set / next-exercise opening load preview.
 
-import { View, Text } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { SkipForward } from 'lucide-react-native';
 import { SVGCountdownRing } from './SVGCountdownRing';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
+import { withAlpha } from '../../lib/tokens';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '../signature';
 import { t } from '../../../src/i18n/index.js';
 
@@ -40,6 +41,9 @@ export function RestOverlay({
   const reduced = useReducedMotion();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  // Gym look: the same content on one tall centred card, the time large enough for a metre away.
+  const gym = sig.shape === 'gym';
+  const ring = useWindowDimensions().height < 700 ? 160 : 200;
 
   const hasNextSet =
     Number.isFinite(nextSetKg) && Number.isFinite(nextSetReps) && (nextSetReps as number) > 0;
@@ -54,7 +58,7 @@ export function RestOverlay({
         })
     : null;
 
-  const textInk = isDark ? colors.ink : '#f3f5fc';
+  const textInk = isDark || gym ? colors.ink : '#f3f5fc';
   // The card stays dark in Light: the deep accent does not read on it, its bright pair does.
   const accentInk = isDark ? colors.brick : colors.ctaPair[0];
 
@@ -70,7 +74,7 @@ export function RestOverlay({
         right: 12,
         bottom: 12,
         zIndex: 40,
-        flexDirection: 'row',
+        flexDirection: gym ? 'column' : 'row',
         alignItems: 'center',
         gap: 18,
         borderRadius: signed ? Math.max(sig.radius, 2) : 24,
@@ -79,7 +83,7 @@ export function RestOverlay({
         // Opaque: Android elevation on a translucent fill paints a dark frame.
         backgroundColor: colors.surface.rest,
         borderWidth: 1.5,
-        borderColor: colors.brick,
+        borderColor: gym ? sig.edge : colors.brick,
         shadowColor: '#000',
         shadowOpacity: 0.35,
         shadowRadius: 24,
@@ -90,11 +94,12 @@ export function RestOverlay({
       <SVGCountdownRing
         totalSec={initialRestSec}
         remainingSec={countdownSec}
-        diameter={114}
-        strokeWidth={8}
-        timeColor={textInk}
+        diameter={gym ? ring : 114}
+        strokeWidth={gym ? 5 : 8}
+        timeColor={gym && countdownSec <= 10 ? sig.accent : textInk}
+        timeSize={gym ? Math.round(ring * 0.3) : undefined}
       />
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={gym ? { alignSelf: 'stretch', alignItems: 'center' } : { flex: 1, minWidth: 0 }}>
         <Text
           className={signed ? undefined : 'font-mono uppercase'}
           style={
@@ -108,7 +113,7 @@ export function RestOverlay({
         {currentExerciseName ? (
           <Text
             testID="rest-context-line"
-            style={{ fontStyle: 'italic', fontSize: 14.5, lineHeight: 20, marginTop: 3, color: textInk }}
+            style={{ fontStyle: 'italic', fontSize: 14.5, lineHeight: 20, marginTop: 3, color: textInk, textAlign: gym ? 'center' : undefined }}
           >
             {t('restOverlay.recovering', { name: currentExerciseName })}
           </Text>
@@ -116,7 +121,7 @@ export function RestOverlay({
         {nextExerciseName ? (
           <Text
             testID="rest-up-next"
-            style={{ fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 5, color: textInk }}
+            style={{ fontSize: gym ? 14 : 12, fontWeight: '600', lineHeight: gym ? 20 : 17, marginTop: 5, color: textInk, textAlign: gym ? 'center' : undefined }}
           >
             {nextSetLoad
               ? t('restOverlay.upNextWithSet', { name: nextExerciseName, set: nextSetLoad })
@@ -126,7 +131,7 @@ export function RestOverlay({
         {!nextExerciseName && nextSetLoad ? (
           <Text
             testID="rest-next-set"
-            style={{ fontSize: 12, fontWeight: '600', lineHeight: 17, marginTop: 5, color: textInk }}
+            style={{ fontSize: gym ? 14 : 12, fontWeight: '600', lineHeight: gym ? 20 : 17, marginTop: 5, color: textInk, textAlign: gym ? 'center' : undefined }}
           >
             {t('restOverlay.nextSet', { set: nextSetLoad })}
           </Text>
@@ -137,7 +142,7 @@ export function RestOverlay({
           accessibilityRole="button"
           onPress={onSkip}
           style={{
-            alignSelf: 'flex-start',
+            alignSelf: gym ? 'center' : 'flex-start',
             flexDirection: 'row',
             alignItems: 'center',
             gap: 7,
@@ -146,9 +151,9 @@ export function RestOverlay({
             paddingHorizontal: 14,
             paddingVertical: 9,
             minHeight: signed ? SIGNATURE_METRICS.minTouch : undefined,
-            backgroundColor: 'rgba(255,255,255,0.12)',
+            backgroundColor: gym ? withAlpha(sig.accent, 0.1) : 'rgba(255,255,255,0.12)',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.35)',
+            borderColor: gym ? sig.edge : 'rgba(255,255,255,0.35)',
           }}
         >
           <SkipForward size={15} color={textInk} />

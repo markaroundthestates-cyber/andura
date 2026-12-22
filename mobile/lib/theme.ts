@@ -19,6 +19,7 @@ import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import type { Theme, Accent } from '../../src/react/stores/settingsStore';
 import { useSkin } from './skins/skinStore';
 import { skinColors } from './skins/skinColors';
+import { classicPack } from './skins/classic';
 import type { SkinPack } from './skins/types';
 import {
   accent,
@@ -163,18 +164,30 @@ function colorsOf(skin: SkinPack): ThemeColors {
   return made;
 }
 
-/** Reactive theme hook. Re-renders the caller whenever the stored theme,
- *  accent, or OS color scheme changes. */
-export function useTheme(): { colors: ThemeColors; isDark: boolean } {
+/** What the app is dressed in: the picked character pack, or the classic gym look in the
+ *  stored mode and accent (null when that look is off: the plain palette). */
+function useDress(): { look: SkinPack | null; isDark: boolean; accentPref: Accent | undefined } {
   const theme = useSettingsStore((s) => s.theme);
   const accentPref = useSettingsStore((s) => s.accent);
   const skin = useSkin();
   const { colorScheme } = useColorScheme();
   // A skin brings its own dark palette; Light and the accent wait untouched until it is off.
   const isDark = skin !== null || resolveIsDark(theme, colorScheme);
+  return { look: skin ?? classicPack(isDark, accentPref), isDark, accentPref };
+}
+
+/** The pack the Signature pieces draw with: a character pack or the classic gym look. */
+export function useLook(): SkinPack | null {
+  return useDress().look;
+}
+
+/** Reactive theme hook. Re-renders the caller whenever the stored theme,
+ *  accent, or OS color scheme changes. */
+export function useTheme(): { colors: ThemeColors; isDark: boolean } {
+  const { look, isDark, accentPref } = useDress();
   const colors = useMemo(
-    () => (skin ? colorsOf(skin) : applyAccent(isDark ? DARK_COLORS : LIGHT_COLORS, accentPref, isDark)),
-    [skin, isDark, accentPref],
+    () => (look ? colorsOf(look) : applyAccent(isDark ? DARK_COLORS : LIGHT_COLORS, accentPref, isDark)),
+    [look, isDark, accentPref],
   );
   return { colors, isDark };
 }

@@ -1835,10 +1835,12 @@
       "skinLite": "Lite",
       "skinNote": "Character themes are always dark. Your accent and mode come back with Andura.",
       "accentVolt": "Volt",
+      "accentWarm": "Warm",
       "accentAqua": "Aqua",
       "accentEmber": "Ember",
       "accentViolet": "Violet",
       "modeLabel": "Mode",
+      "modeSystem": "System",
       "modeDark": "Dark",
       "modeLight": "Light"
     },
