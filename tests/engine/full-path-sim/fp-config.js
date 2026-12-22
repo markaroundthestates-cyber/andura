@@ -152,6 +152,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_shoulder_incline_v1',
   // Audit R5 2026-12-22 — what is learned from skips, ratings, probes and refused rungs.
   'dp_skip_decay_v1',
+  'dp_probe_cap_v1',
   // Founder 2026-12-22 — lat isolation before the curls (order only).
   'dp_lat_iso_before_curls_v1',
   'dp_chest_iso_before_triceps_v1',

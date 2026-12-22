@@ -38,7 +38,7 @@ import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/fo
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset } from './dp/behaviorDistill.js';
-import { shouldProbe, probeSet } from './dp/activeProbing.js';
+import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
@@ -2881,7 +2881,7 @@ export const DP = {
         const probeKg = this.roundToStep(probeSet(result.kg, ceilKg, nextStep), ex);
         // Only surface a probe that is a REAL step above the working load (on a
         // coarse stack the bounded overload can round back to the same rung → skip).
-        if (probeKg > result.kg) {
+        if (probeFits(probeKg, result.kg)) {
           // noteKind = structured token; UI resolves the i18n copy (workout.activeProbe.*).
           result.activeProbe = { kg: probeKg, reps: rTarget, sigma, noteKind: 'calibration' };
         }

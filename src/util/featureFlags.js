@@ -408,6 +408,10 @@ export const FLAGS = Object.freeze({
   // on/off (descriptor-only) → flag-OFF is byte-identical AND the activeProbe
   // descriptor never leaks into the composed prescription → the fp hashes hold.
   dp_active_probing_v1: { rollout: 1, default: true }, // ON 2026-06-17 (opt-in calibration-set UX built)
+  // dp_probe_cap_v1 (audit R5-131) — the calibration set was capped at 125% of the working
+  //   load, then rounded to a rung above the cap (15 kg → 20, +33%). No probe when the next
+  //   rung is past the cap. dp/activeProbing.js. Pinned OFF in fp + sims.
+  dp_probe_cap_v1: { rollout: 1, default: true },
 
   // #4/I MPC — model-predictive progression (RISK HIGH — changes how the next load
   // is CHOSEN, path B). When ON, a small bounded set of candidate next-loads is
