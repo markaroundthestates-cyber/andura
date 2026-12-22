@@ -80,6 +80,16 @@ function upperMedian(xs) {
 }
 
 /**
+ * dp_shape_reps_at_load_v1 — the reps he did at the load nearest `kg` (the heavier of two as near).
+ * @param {ReadonlyArray<{w: number, reps: number}>} sets
+ * @param {number} kg
+ */
+function repsNearest(sets, kg) {
+  const w = [...sets].sort((a, b) => Math.abs(a.w - kg) - Math.abs(b.w - kg) || b.w - a.w)[0]?.w;
+  return upperMedian(sets.filter((s) => s.w === w).map((s) => s.reps));
+}
+
+/**
  * dp_shape_keeps_top_v1 — the slot of `n` that takes the top when the resample skipped it.
  * `pos` = where it falls in the shape, 0 (first set) to 1 (last). A top that is not his
  * first set never replaces the lighter opener.
@@ -97,10 +107,10 @@ export function topSlot(pos, n) {
  * @param {number} targetReps
  * @param {number} nSets planned sets
  * @param {(kg: number) => number} snap
- * @param {{ keepTop?: boolean }} [opts] keepTop = dp_shape_keeps_top_v1
+ * @param {{ keepTop?: boolean, repsAtLoad?: boolean }} [opts] dp_shape_keeps_top_v1, dp_shape_reps_at_load_v1
  * @returns {Array<{kg: number, reps: number}>|null}
  */
-export function setShapeFrom(rows, targetKg, targetReps, nSets, snap, { keepTop = false } = {}) {
+export function setShapeFrom(rows, targetKg, targetReps, nSets, snap, { keepTop = false, repsAtLoad = false } = {}) {
   if (!(targetKg > 0) || !(nSets >= 2) || !Array.isArray(rows) || typeof snap !== 'function') return null;
   /** @type {Map<string, Array<any>>} */
   const bySession = new Map();
@@ -121,16 +131,17 @@ export function setShapeFrom(rows, targetKg, targetReps, nSets, snap, { keepTop 
   const slots = [];
   for (let k = 0; k < nSets; k++) {
     const ratios = [];
-    const reps = [];
+    const done = [];
     for (const s of sessions) {
       const top = Math.max(...s.map((r) => Number(r.w)));
       const row = s[Math.round((k * (s.length - 1)) / (nSets - 1))];
       ratios.push(Number(row.w) / top);
-      reps.push(repsOf(row));
+      done.push({ w: Number(row.w), reps: repsOf(row) });
     }
     const ratio = upperMedian(ratios);
     const kg = ratio >= SHAPE_FLAT_RATIO ? targetKg : snap(targetKg * ratio);
-    const slotReps = Math.round(upperMedian(reps.filter((x) => Number.isFinite(x) && x > 0)) || 0);
+    const valid = done.filter((d) => Number.isFinite(d.reps) && d.reps > 0);
+    const slotReps = Math.round((repsAtLoad ? repsNearest(valid, kg) : upperMedian(valid.map((d) => d.reps))) || 0);
     slots.push(kg > 0 && kg < targetKg ? { kg, reps: slotReps > 0 ? slotReps : targetReps } : { kg: targetKg, reps: targetReps });
   }
   if (keepTop && slots.every((s) => s.kg < targetKg)) {

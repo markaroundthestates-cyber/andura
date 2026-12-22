@@ -894,6 +894,10 @@ export const FLAGS = Object.freeze({
   //   One set is always today's target, where he usually does it, never over a lighter opener.
   //   dp/opener.js + react/lib/sessionLoad.ts. Pinned OFF in fp + sims.
   dp_shape_keeps_top_v1: { rollout: 1, default: true },
+  // dp_shape_reps_at_load_v1 (audit R5-043) — opened 50 x 15 one day and 70 x 6 the next, he was
+  //   asked for 70 x 15. The reps come from the set done at the load nearest the one offered.
+  //   dp/opener.js. Pinned OFF in fp + sims.
+  dp_shape_reps_at_load_v1: { rollout: 1, default: true },
   // dp_week_tail_spacing_v1 (2026-11-21, founder: "daca maine am pull, luni Andura pune push,
   //   marti pune pull iar") — the week's day order reads last week's REAL final days
   //   (carryoverBalance.detectWeekTail) instead of assuming the week wraps onto itself; a

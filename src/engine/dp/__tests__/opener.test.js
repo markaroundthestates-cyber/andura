@@ -94,6 +94,17 @@ describe('setShapeFrom', () => {
     });
   });
 
+  it('the reps are the ones he did at that load (dp_shape_reps_at_load_v1, audit R5-043)', () => {
+    const s = (kg) => Math.round(kg / 10) * 10;
+    const lat = rows([[[50, 15], [80, 8], [80, 8]], [[70, 6], [80, 8], [80, 8]]]);
+    const first = (repsAtLoad) => setShapeFrom(lat, 80, 8, 3, s, { repsAtLoad })[0];
+    expect(first(false)).toEqual({ kg: 70, reps: 15 });
+    expect(first(true)).toEqual({ kg: 70, reps: 6 });
+    // Real Chest-Supported Row sessions: the load he did twice keeps its own reps.
+    const row = rows([[[70, 7], [70, 9]], [[70, 11], [90, 7], [80, 8]], [[60, 13], [70, 9], [70, 9], [60, 13]]]);
+    expect(setShapeFrom(row, 80, 8, 3, s, { repsAtLoad: true })).toEqual([{ kg: 70, reps: 11 }, { kg: 80, reps: 8 }, { kg: 70, reps: 9 }]);
+  });
+
   it('straight sets → null (the founder\'s 52 x 4)', () => {
     const lat = rows([[[45, 8], [45, 9]], [[52, 8], [52, 9]], [[52, 8], [52, 8], [52, 8], [52, 7]]]);
     expect(setShapeFrom(lat, 52, 9, 4, snap)).toBeNull();
