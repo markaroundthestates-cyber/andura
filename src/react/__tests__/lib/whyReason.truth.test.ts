@@ -88,6 +88,37 @@ describe('why line = what the plan did', () => {
   });
 });
 
+describe('a climb back to a load he already lifted', () => {
+  const SQUAT = 'Barbell Back Squat (High Bar)';
+  // One session three days ago.
+  const after = (sets: Array<[w: number, reps: number, rpe: number]>) => {
+    const ts = Date.now() - 3 * DAY;
+    DB.set('logs', sets.map(([w, reps, rpe], i) => ({
+      ex: SQUAT, w, kg: w, reps: String(reps), rpe, set: i + 1, ts: ts + i * 180_000, session: ts, date: new Date(ts).toISOString().slice(0, 10),
+    })).reverse());
+    const rec = DP.getSmartRecommendation(SQUAT, 80, null) as { kg: number; repsTarget: number; status: string; progressionNote: string };
+    return { rec, key: whyForExercise({ engineName: SQUAT, name: SQUAT, targetKg: rec.kg, recReason: { status: rec.status, note: rec.progressionNote } }) };
+  };
+
+  it('80x6 hard, then back-off sets at 60: back to 80, not "it was easy"', () => {
+    const { rec, key } = after([[60, 8, 6.5], [80, 6, 8.5], [60, 10, 7.5], [60, 12, 7.5], [60, 8, 7.5]]);
+    expect(rec).toMatchObject({ kg: 80, repsTarget: 6, status: 'CATCH UP' });
+    expect(rec.progressionNote).toBe('Revenim la 80 kg, greutate pe care ai mai ridicat-o.');
+    expect(key).toBe('why.reason.backTo');
+    for (const loc of ['ro', 'en'] as const) {
+      expect((_getBundle(loc) as { why: { reason: Record<string, string> } }).why.reason.backTo).toMatch(/\w/);
+    }
+  });
+
+  it('a load he has never lifted keeps the reserve line', () => {
+    const { rec, key } = after([[60, 8, 6.5], [60, 10, 6.5], [60, 12, 6.5], [60, 12, 6.5]]);
+    expect(rec.kg).toBeGreaterThan(60);
+    expect(rec.status).toBe('CATCH UP');
+    expect(rec.progressionNote).not.toMatch(/Revenim/);
+    expect(key).toBe('why.reason.catchUp');
+  });
+});
+
 describe('why line on an adapted day', () => {
   const ex = { engineName: EX, name: EX, targetKg: 65, recReason: { status: 'INCREASE' } };
   it('names the deload / pain / your own pick instead of "I raise the weight"', () => {

@@ -17,6 +17,7 @@
 import { DP } from '../../engine/dp.js';
 import { t } from '../../i18n/index.js';
 import { isAssisted } from '../../engine/dp/assistedLift.js';
+import { liftedBefore } from '../../engine/dp/easyRun.js';
 import { scaledTargetKg } from './sessionLoad';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
 
@@ -123,6 +124,7 @@ export function whyForExercise(
     if (leaf === 'increase' || leaf === 'catchUp') {
       if (d === 0) leaf = 'increaseReps';
       else if (d < 0) leaf = 'today';
+      else if (leaf === 'catchUp' && liftedBefore(DP.getLogs(ex.engineName ?? ex.name, 60, true), ex.targetKg)) leaf = 'backTo';
     } else if (leaf === 'easeBack' || leaf === 'technique') {
       if (d > 0 || (d === 0 && leaf === 'technique')) leaf = 'today';
     } else if (leaf !== 'init' && leaf !== 'returnDeload' && d !== 0) {

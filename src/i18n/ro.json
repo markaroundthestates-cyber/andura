@@ -17,6 +17,7 @@
     "reason": {
       "increase": "Ai pus usor ultima data, asa ca urc putin greutatea.",
       "catchUp": "Seturile tale arata ca mai ai rezerva, asa ca urc treptat catre nivelul tau.",
+      "backTo": "Ai mai ridicat greutatea asta, asa ca revenim la ea.",
       "easeBack": "A fost greu de cateva ori, asa ca usurez putin ca sa stapanesti miscarea.",
       "consolidate": "Nu esti complet refacut, asa ca azi ramanem la aceeasi greutate.",
       "init": "Inca te cunosc — asta e un punct de pornire, il reglez dupa primul set.",

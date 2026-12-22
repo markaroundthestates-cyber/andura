@@ -43,7 +43,7 @@ import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
-import { easyHit, easyHitRun, easyRunGrowth, limitClimb } from './dp/easyRun.js';
+import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -562,6 +562,7 @@ export const DP = {
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
   _demoLogs(ex) { const l = withoutDeload(readOnlyLogs(ex, 60) ?? this.getLogs(ex, 60, true), 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _climbNote(/** @type {string} */ ex, /** @type {number} */ kg) { return liftedBefore(this.getLogs(ex, 60, true), kg) ? `Revenim la ${kg} kg, greutate pe care ai mai ridicat-o.` : `Te descurci usor → urcam la ${kg} kg, catre nivelul tau real.`; },
 
   /**
    * @param {string} ex
@@ -1514,9 +1515,8 @@ export const DP = {
             result.statusLabel = '🟢 La nivelul tau';
             result.progressionNote = `Ramanem la ${result.kg} kg · nivelul pe care l-ai demonstrat deja.`;
           } else if (result.status === 'CATCH UP') {
-            // The floor lifted the catch-up step straight to the demonstrated load —
-            // keep the note's kg aligned with the final prescribed kg.
-            result.progressionNote = `Te descurci usor → urcam la ${result.kg} kg, catre nivelul tau real.`;
+            // The floor lifted the catch-up step to the demonstrated load: the note names the final kg.
+            result.progressionNote = this._climbNote(ex, result.kg);
           } else if (
             isEnabled('dp_cap_after_calib_v1')
             && cappedAtKg > 0
@@ -1573,7 +1573,7 @@ export const DP = {
             } else if (dec.noteKind === 'ease-hold-trim') {
               result.progressionNote = `A fost greu · ramanem la ${result.kg} kg dar tintim ${result.repsTarget} reps.`;
             } else if (dec.noteKind === 'climb-catchup') {
-              result.progressionNote = `Te descurci usor → urcam la ${result.kg} kg, catre nivelul tau real.`;
+              result.progressionNote = this._climbNote(ex, result.kg);
             } else if (dec.noteKind === 'climb-up') {
               result.progressionNote = `Ai progresat → urcam la ${result.kg} kg.`;
             }
@@ -1934,7 +1934,7 @@ export const DP = {
             status: 'CATCH UP',
             statusColor: 'var(--green)',
             statusLabel: '🟢 Urcam la nivelul tau',
-            progressionNote: `Te descurci usor → urcam la ${climbKg} kg, catre nivelul tau real.`,
+            progressionNote: this._climbNote(ex, climbKg),
             progressionStage: 2
           };
         }

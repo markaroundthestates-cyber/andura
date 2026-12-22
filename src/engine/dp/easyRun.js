@@ -117,3 +117,12 @@ export function snapDownAfterHard(result, { lastW, lastReps, lastRPE }, prev) {
   const down = prev(result.kg);
   if (down > 0 && down < lastW && isEnabled('dp_climb_known_limit_v1')) result.kg = down;
 }
+
+/**
+ * Did he already lift this load (or more)? Then a climb is a return to it, whatever the last
+ * set felt like: 60x8, a hard 80x6, then light sets at 60 read as "easy, so up to 80 kg".
+ * @param {ReadonlyArray<any>} rows SET rows @param {number} kg @returns {boolean}
+ */
+export function liftedBefore(rows, kg) {
+  return rows.some((l) => Number(l.w) >= kg && repsOf(l) > 0);
+}
