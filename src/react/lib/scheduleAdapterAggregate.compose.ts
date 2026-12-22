@@ -57,6 +57,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
+import { mevTopUp } from './mevTopUp';
 import {
   personaMrvCeilings,
   recomputeWeeklyDelivered,
@@ -782,6 +783,7 @@ const DEFAULT_PERSONA_TIME_CAP_MIN = PERSONA_TIME_CAP_MIN.gigica ?? 75;
 // Fallback set count for a swap whose caller cannot quote the replaced slot (the
 // legacy hardcode — kept only as the honest unknown case, see buildSwappedExercise).
 const SWAP_FALLBACK_SETS = 3;
+const MEV_TOPUP_MAX_MIN = 75;  // founder: no day over ~75 min in his own pace
 const MIN_EXERCISES_FLOOR = 4; // never below ~4 exercises
 const MIN_SETS_PER_EX = 2;     // never below MIN_SETS (matches chassis clamp)
 const MIN_SESSION_MIN = 25;    // never trim below a ~25min session
@@ -1980,9 +1982,36 @@ export async function composePlannedWorkoutToday(
     // When the day is still over the cap in HIS minutes, exercises of groups with NO weekly
     // minimum (MEV 0: abs, forearms) go first, last one first. A full pace-scaled trim cut
     // his Friday legs to 2 calf sets — groups with a minimum are never touched here.
-    const trimmedExercises = isEnabled('dp_pace_trim_v1')
+    const paceTrimmed = isEnabled('dp_pace_trim_v1')
       ? dropNoMinimumOverCap(timeTrimmed, warmup?.durationMin ?? 0, pace, timeCapMin, absHeld ?? undefined)
       : timeTrimmed;
+    // dp_weekly_mev_floor_v1 — the sets each group needs today, inside his minutes. A low
+    // readiness day keeps its cut (0 = the REST verdict, which cuts nothing).
+    const { __mevNeeds: mevNeeds, __mevAdded: mevAdded, __sessionSetCap: sessionSetCap } =
+      plan as { __mevNeeds?: Record<string, number>; __mevAdded?: string[]; __sessionSetCap?: number | null };
+    let trimmedExercises = paceTrimmed;
+    if (mevNeeds && !(readinessVolMult > 0 && readinessVolMult < 1)) {
+      const ownMin = (xs: ReadonlyArray<TrimmableExercise>): number =>
+        (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
+      const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
+      // An exercise the floor added on top goes first when the day does not fit.
+      const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
+      const fitted = ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
+      const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
+      trimmedExercises = mevTopUp(energyScaled, fitted, {
+        needs: mevNeeds,
+        duration: ownMin,
+        capMin,
+        maxSets: sessionSetCap ?? null,
+        setFloor: (e, i) => trimSetFloor(e, i, false),
+        // A lift on its comeback ramp (DP took a set off) keeps the lower count.
+        isLocked: (e) => {
+          const s = builtSets.get(e.id);
+          return s !== undefined && s.got < s.built;
+        },
+        keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
+      });
+    }
     // ══ PERSONA-AWARE MRV CEILING (dp_mrv_ceiling_v1, 2026-06-15) ══════════════════════
     // No muscle's TRUE DELIVERED weekly hard-set total may exceed its persona MRV. The
     // budget is already MRV-clamped, but an OVER-TRAINED group DELIVERS ~1.3-1.8× its

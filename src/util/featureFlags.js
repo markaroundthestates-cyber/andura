@@ -1072,6 +1072,14 @@ export const FLAGS = Object.freeze({
   //   on an 81 min day. A rotated group is held at what it needs that day (MEV / its days).
   //   mevSafeTrim.ts. Pinned OFF in fp + sims.
   dp_rotation_day_floor_v1: { rollout: 1, default: true },
+  // dp_weekly_mev_floor_v1 (2026-12-22, probe sim12w, founder "nicio grupa sub MEV") — the
+  //   weekly budget was floored at MEV but the sessions did not deliver it (65-year-old
+  //   beginner on 3 days: glutes and calves 0; 6 days: glutes 4-5 of 6; 2 days: triceps 0).
+  //   Each day gets the sets every group needs for the week to add up: a swap when the group
+  //   has no exercise, sets while the day fits 75 min in his pace, else sets moved from a group
+  //   above its need. 60+ / beginner on maintenance: 4 sets a week, not MEV.
+  //   schedule/weeklyMevFloor.js + react/lib/mevTopUp.ts. Pinned OFF in fp + sims.
+  dp_weekly_mev_floor_v1: { rollout: 1, default: true },
   // dp_close_grip_ceiling_v1 (2026-12-22, probe sim12w) — Close-Grip Bench Press took the
   //   strength ceiling of a triceps pushdown (1.0 x bodyweight, less with a short history), so
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
