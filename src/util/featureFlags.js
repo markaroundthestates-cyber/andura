@@ -1077,6 +1077,12 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_pain_cleared_lifts_v1 (2026-12-22, probe edge1222) — "Nu ma mai doare - readu acest
+  //   exercitiu" removed the pin but not the report behind it: two weeks after a lumbar
+  //   report was cleared the plan still had no RDL, squat or hip thrust, and the swap list
+  //   hid them, for 42 days. A report cleared since is dropped by every pain reader
+  //   (injuredDayCap.js openPainEntries). Pinned OFF in fp + sims.
+  dp_pain_cleared_lifts_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

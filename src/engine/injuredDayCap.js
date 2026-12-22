@@ -10,11 +10,11 @@
 // cannot train his normal week. A report he cleared afterwards stops counting.
 //
 // Clearing: "Nu ma mai doare" appends { type: 'pain-cleared', region, ts } to the same
-// append-only pain-cdl log. Every other pain-cdl reader skips entries whose type is not
-// 'pain', so the marker changes nothing else.
+// append-only pain-cdl log. The other pain-cdl readers go through openPainEntries.
 
 import { DB } from '../db.js';
 import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
+import { isEnabled } from '../util/featureFlags.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
 const PAIN_CDL_MAX = 90; // PainButton's rolling cap
@@ -27,6 +27,22 @@ export const PAIN_CLEARED_TYPE = 'pain-cleared';
 function entries() {
   const raw = /** @type {any} */ (DB.get(PAIN_CDL_KEY));
   return Array.isArray(raw) ? raw : [];
+}
+
+/**
+ * dp_pain_cleared_lifts_v1 — the pain log without the reports he cleared since ("Nu ma mai
+ * doare" on the same region). A report made after the clearing counts again. Flag off →
+ * the list as it is.
+ * @template T
+ * @param {T} list raw pain-cdl value
+ * @returns {T}
+ */
+export function openPainEntries(list) {
+  if (!Array.isArray(list) || !isEnabled('dp_pain_cleared_lifts_v1')) return list;
+  const cleared = list.filter((e) => e && e.type === PAIN_CLEARED_TYPE);
+  if (!cleared.length) return list;
+  return /** @type {any} */ (list.filter((e) => !e || e.type !== 'pain'
+    || !cleared.some((c) => c.region === e.region && Number(c.ts) >= Number(e.ts))));
 }
 
 /**

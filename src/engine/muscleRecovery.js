@@ -19,6 +19,7 @@
 import { getMuscleState, musclesForExercise, MUSCLE_HEADS, learnedRecoveryHours } from './muscleMap.js';
 import { MS_PER_DAY, MS_PER_HOUR } from '../constants.js';
 import { isEnabled } from '../util/featureFlags.js';
+import { openPainEntries } from './injuredDayCap.js';
 import {
   GROUP_HEAD_MAP_BIG11,
   GROUP_LABELS_RO_BIG11,
@@ -481,7 +482,7 @@ function applyPainEscalation(groupState, painEntries, now = Date.now()) {
   if (!Array.isArray(painEntries) || painEntries.length === 0) return;
   const regionMap = /** @type {Record<string, string[]>} */ (PAIN_REGION_GROUP_MAP);
   const cutoff = now - PAIN_RECENCY_DAYS * MS_PER_DAY;
-  for (const entry of painEntries) {
+  for (const entry of openPainEntries(painEntries)) {
     if (!entry || entry.type !== 'pain' || !entry.region) continue;
     const ts = typeof entry.ts === 'number' ? entry.ts : 0;
     if (ts < cutoff) continue;
