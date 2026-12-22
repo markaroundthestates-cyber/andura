@@ -7,6 +7,10 @@
 //   bonus  - a cluster of his week, as on a rest day (extraDay.js), without the groups worked
 //            today and those due tomorrow, at the reduced extra-day volume;
 //   light  - nothing left for a real session: a few small isolations, 2 sets each.
+// dp_second_session_full_v1 (founder 2026-12-22) adds the sessions with all their sets:
+//   full      - a cluster the week missed and no day left can hold (secondSessionWeek.js);
+//   picked    - the group he picked himself, without the ones worked today;
+//   pickedDue - the same, with fewer sets for the groups tomorrow trains.
 // PURE (rows, calendar and recovery state injected).
 
 import { CLUSTER_BIG6_TO_BIG11_WEIGHT } from '../../periodization/constants.js';
@@ -52,18 +56,28 @@ export function loggedToday(rows, date, groupOf) {
  * @param {string|null} a.dayCluster today's planned cluster, null on a rest day
  * @param {string|null} a.tomorrowCluster null when tomorrow is a rest day
  * @param {string|null} a.bonusCluster the extra-day pick (extraDay.js)
- * @returns {{mode: 'finish'|'bonus'|'light', cluster: string, skipGroups: string[]}}
+ * @param {string|null} [a.picked] the cluster he picked himself
+ * @param {(blocked: string[]) => {cluster: string, skipGroups: string[]} | null} [a.owedFor] the
+ *   missed cluster that needs tonight, given the groups worked today or due tomorrow
+ * @returns {{mode: 'finish'|'bonus'|'light'|'full'|'picked'|'pickedDue', cluster: string, skipGroups: string[], trimGroups?: string[]}}
  */
-export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster }) {
+export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, picked = null, owedFor = () => null }) {
   const worked = Object.keys(done.sets).filter((g) => done.sets[g] >= WORKED_SETS);
   const day = Object.entries(weightsOf(dayCluster));
   const left = day.filter(([g]) => !worked.includes(g)).reduce((s, [, w]) => s + w, 0);
   const share = day.length ? left / day.reduce((s, [, w]) => s + w, 0) : 0;
-  if (dayCluster && (share > 0.99 || (share >= UNTOUCHED_SHARE && done.total < SHORT_SESSION_SETS))) {
+  if (!picked && dayCluster && (share > 0.99 || (share >= UNTOUCHED_SHARE && done.total < SHORT_SESSION_SETS))) {
     return { mode: 'finish', cluster: dayCluster, skipGroups: worked };
   }
   // A full-body day tomorrow works a little of everything: it rules nothing out.
   const due = tomorrowCluster === 'full' ? [] : Object.keys(weightsOf(tomorrowCluster));
+  const mine = Object.keys(weightsOf(picked)).filter((g) => g !== 'core' && !worked.includes(g));
+  if (picked && mine.length) {
+    const trimGroups = mine.filter((g) => due.includes(g));
+    return { mode: trimGroups.length ? 'pickedDue' : 'picked', cluster: picked, skipGroups: worked, trimGroups };
+  }
+  const owed = picked ? null : owedFor([...worked, ...due]);
+  if (owed) return { mode: 'full', cluster: owed.cluster, skipGroups: [...new Set([...worked, ...due, ...owed.skipGroups, 'antebrate'])] };
   // Forearms have no weekly minimum: they only filled the slots of the skipped groups.
   const skip = [...new Set([...worked, ...due, 'antebrate'])];
   if (bonusCluster && Object.keys(weightsOf(bonusCluster)).filter((g) => g !== 'core' && !skip.includes(g)).length >= 2) {
@@ -79,7 +93,7 @@ export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusClus
  * The built exercises, held to the second session's rules.
  * @template {{name: string, sets: number}} E
  * @param {E[]} exercises
- * @param {{mode: string, skipGroups: string[]}} plan
+ * @param {{mode: string, skipGroups: string[], trimGroups?: string[]}} plan
  * @param {Set<string>} doneNames exercises of the first session
  * @param {(name: string) => string|undefined} groupOf
  * @param {(name: string) => boolean} isIsolation
@@ -89,7 +103,9 @@ export function secondSessionExercises(exercises, plan, doneNames, groupOf, isIs
   const allowed = exercises.filter((e) => !plan.skipGroups.includes(groupOf(e.name) ?? ''));
   if (plan.mode === 'finish') return allowed;
   const fresh = allowed.filter((e) => !doneNames.has(e.name));
-  if (plan.mode === 'bonus') return extraDaySets(fresh.length >= 2 ? fresh : allowed);
+  const main = fresh.length >= 2 ? fresh : allowed;
+  if (plan.mode === 'bonus') return extraDaySets(main);
+  if (plan.mode !== 'light') return main.flatMap((e) => (plan.trimGroups?.includes(groupOf(e.name) ?? '') ? extraDaySets([e]) : [e]));
   const small = fresh.filter((e) => isIsolation(e.name));
   /** @type {Record<string, number>} */
   const per = {};

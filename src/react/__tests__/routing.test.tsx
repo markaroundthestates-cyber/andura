@@ -43,7 +43,6 @@ import { Auth } from '../routes/screens/Auth';
 import { Onboarding } from '../routes/screens/Onboarding';
 import { Antrenor } from '../routes/screens/antrenor/Antrenor';
 import { EnergyCheck } from '../routes/screens/antrenor/EnergyCheck';
-import { EnergyCause } from '../routes/screens/antrenor/EnergyCause';
 import { WorkoutPreview } from '../routes/screens/antrenor/WorkoutPreview';
 import { Workout } from '../routes/screens/antrenor/Workout';
 import { CevaNuMerge } from '../routes/screens/antrenor/CevaNuMerge';
@@ -220,11 +219,10 @@ describe('Routing — Auth flow stub', () => {
 
 describe('Routing — Phase 3 Antrenor sub-screen stubs render', () => {
   const stubs = [
-    // task_05 rewrite: EnergyCheck real heading; EnergyCause + WorkoutPreview
+    // task_05 rewrite: EnergyCheck real heading; WorkoutPreview
     // still placeholder until subsequent task_05 commits.
     // Wave C2 i18n: EN default → "How do you feel?" (was RO "Cum te simti?").
     { path: '/app/antrenor/energy-check', Component: EnergyCheck, heading: /^How do you feel\?$/i },
-    { path: '/app/antrenor/energy-cause', Component: EnergyCause, heading: /What.s hardest today/i },
     { path: '/app/antrenor/workout-preview', Component: WorkoutPreview, heading: /Push/i },
     { path: '/app/antrenor/workout', Component: Workout, heading: /Bench Press/i },
     { path: '/app/antrenor/ceva-nu-merge', Component: CevaNuMerge, heading: /What.s wrong/i },

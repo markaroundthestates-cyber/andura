@@ -54,9 +54,6 @@ describe('Navigation helper — Phase 3 Antrenor sub-screens nested', () => {
     expect(gotoPath('energy-check')).toBe('/app/antrenor/energy-check');
   });
 
-  it('energy-cause → /app/antrenor/energy-cause', () => {
-    expect(gotoPath('energy-cause')).toBe('/app/antrenor/energy-cause');
-  });
 
   it('time-budget → /app/antrenor/time-budget', () => {
     expect(gotoPath('time-budget')).toBe('/app/antrenor/time-budget');

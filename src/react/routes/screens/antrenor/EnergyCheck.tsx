@@ -2,8 +2,7 @@
 // Per spec §2 A energy check 5-option emoji selector + flow routing.
 // Mockup andura-clasic.html#L878-897 reference (3-state); spec extends la
 // 5-option (Excelent / Bine / Normal / Slabit / Obosit) cu intensity 'plus'
-// / 'normal' / 'minus' map. Slabit + Obosit -> energy-cause; restul ->
-// inapoi la pagina MAIN (Antrenor). Intensity propagat via workoutStore
+// / 'normal' / 'minus' map; apoi inapoi la pagina MAIN (Antrenor). Intensity propagat via workoutStore
 // sessionEnergy slice (#69 pre-workout reframe 2026-06-08): self-report-ul e
 // inregistrat AICI, dar flow-ul se intoarce la hub inainte de Start, deci
 // location.state nu mai supravietuieste round-trip-ul -> sessionEnergy e
@@ -17,7 +16,7 @@
 //
 // PAR-009 SubHeader consume — mockup andura-clasic.html L879 sub-header
 // verbatim title "Cum te simti?" sticky top + back-btn. Body h1 "Cum te simti
-// azi?" regresat h2 (single h1 SubHeader pattern parity CevaNuMerge/EnergyCause).
+// azi?" regresat h2 (single h1 SubHeader pattern parity CevaNuMerge).
 // Mockup short form "Cum te simti?" vs current verbose "Cum te simti azi?"
 // preserve in body for user familiarity (no breaking semantic test on body
 // text).
@@ -92,17 +91,12 @@ export function EnergyCheck(): JSX.Element {
     // Persist self-report to the engine readiness store (per-UID) so the read
     // side (getComputedReadinessScore) is no longer starved — UNCHANGED contract.
     saveReadiness(selected.readiness);
-    // #69 — the flow now returns to the MAIN page (or energy-cause for minus)
+    // #69 — the flow now returns to the MAIN page
     // before Start, so location.state cannot survive the round-trip. Record the
     // self-report in the workoutStore sessionEnergy slice (the durable carrier
-    // WorkoutPreview reads). Drained/Exhausted (minus) still route to the cause
-    // drill first; everything else returns straight to the hub.
+    // WorkoutPreview reads).
     setSessionEnergy({ energyLevel: selected.level, intensityMod: selected.intensity });
-    if (selected.intensity === 'minus') {
-      navigate(gotoPath('energy-cause'));
-    } else {
-      navigate(gotoPath('antrenor'));
-    }
+    navigate(gotoPath('antrenor'));
   }
 
   function handleBack(): void {
@@ -165,13 +159,13 @@ export function EnergyCheck(): JSX.Element {
           );
         })}
       </div>
-      {/* #69 explicit Continue CTA — commits the self-report + routes (minus →
-          energy-cause, otherwise back to the hub). Disabled until a level is picked.
+      {/* #69 explicit Continue CTA — commits the self-report + goes back to the
+          hub. Disabled until a level is picked.
           CTA-FOLD FIX (2026-06-12, founder live phone) — the prior `flex-1`
           spacer here shoved this button to the very bottom of the min-h-screen
           column, so after picking an energy level the user faced a long dead gap
           and had to reach/scroll down to Continue. Dropped the spacer so the CTA
-          flows directly under the options (matching EnergyCause/PainButton/
+          flows directly under the options (matching PainButton/
           EquipmentSwap), visible in-viewport the moment a level is chosen. The
           mt-6 keeps a comfortable gap; the section still scrolls if the 5 cards
           ever overflow a very short device. */}

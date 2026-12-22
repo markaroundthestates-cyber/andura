@@ -29,7 +29,7 @@ export type GotoScreen =
   // Tab roots
   | 'antrenor' | 'progres' | 'istoric' | 'cont'
   // Phase 3 Antrenor sub-screens
-  | 'energy-check' | 'energy-cause'
+  | 'energy-check'
   | 'time-budget'
   | 'workout-preview' | 'workout'
   | 'ceva-nu-merge' | 'pain-button'
@@ -93,7 +93,7 @@ export function gotoPath(screen: GotoScreen): string {
 
   // Phase 3 Antrenor sub-screens (bottom nav vizibil, nested sub /app/antrenor)
   if (
-    screen === 'energy-check' || screen === 'energy-cause' ||
+    screen === 'energy-check' ||
     screen === 'time-budget' ||
     screen === 'workout-preview' || screen === 'workout' ||
     screen === 'ceva-nu-merge' || screen === 'pain-button' ||

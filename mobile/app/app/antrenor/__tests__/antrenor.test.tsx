@@ -30,7 +30,6 @@ const navigateMock = router.navigate as jest.Mock;
 import Antrenor from '../index';
 import EnergyCheck from '../energy-check';
 import TimeBudget from '../time-budget';
-import EnergyCause from '../energy-cause';
 import WorkoutPreview from '../workout-preview';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
@@ -128,15 +127,15 @@ describe('EnergyCheck (W3a)', () => {
     kv.removeItem('wv2-partner');
   });
 
-  it('routes a "minus" pick to energy-cause and a "normal" pick back to antrenor (#69)', () => {
+  it('routes every pick straight back to antrenor (#69)', () => {
     render(<EnergyCheck />);
-    // "Obosit" (tired) → select + Continue → intensity minus → energy-cause.
+    // "Obosit" (tired) → select + Continue → intensity minus.
+    navigateMock.mockClear();
     fireEvent.press(screen.getByText(t('energyCheck.levels.tired')));
     fireEvent.press(screen.getByTestId('energy-check-continue'));
-    expect(pushMock).toHaveBeenCalledWith(
-      expect.objectContaining({ pathname: '/app/antrenor/energy-cause' }),
-    );
-    pushMock.mockClear();
+    expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(useWorkoutStore.getState().sessionEnergy).toEqual({ energyLevel: 'obosit', intensityMod: 'minus' });
     navigateMock.mockClear();
     // "Bine" (good) → select + Continue → intensity normal → returns to antrenor hub.
     fireEvent.press(screen.getByText(t('energyCheck.levels.good')));
@@ -146,36 +145,6 @@ describe('EnergyCheck (W3a)', () => {
       energyLevel: 'bine',
       intensityMod: 'normal',
     });
-  });
-});
-
-describe('EnergyCause (W3a)', () => {
-  beforeEach(() => {
-    pushMock.mockClear();
-    resetStores('gym');
-  });
-
-  it('renders the cause options + the mandatory skip', () => {
-    render(<EnergyCause />);
-    expect(screen.getByTestId('energy-cause')).toBeTruthy();
-    expect(screen.getByTestId('energy-cause-skip')).toBeTruthy();
-    expect(screen.getByText(t('energyCause.causes.sleep'))).toBeTruthy();
-  });
-
-  it('records the picked cause on the energy self-report and returns to the hub (#69)', () => {
-    act(() => {
-      useWorkoutStore.setState({ sessionEnergy: { energyLevel: 'obosit', intensityMod: 'minus' } });
-    });
-    navigateMock.mockClear();
-    render(<EnergyCause />);
-    fireEvent.press(screen.getByText(t('energyCause.causes.sleep')));
-    expect(useWorkoutStore.getState().sessionEnergy).toEqual({
-      energyLevel: 'obosit',
-      intensityMod: 'minus',
-      cause: 'Dormit putin',
-    });
-    expect(navigateMock).toHaveBeenCalledWith('/app/antrenor');
-    expect(pushMock).not.toHaveBeenCalled();
   });
 });
 

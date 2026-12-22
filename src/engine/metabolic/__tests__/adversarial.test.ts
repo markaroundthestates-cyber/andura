@@ -110,7 +110,7 @@ function buildScenarios(variantScale = 1): ScenarioSpec[] {
       tdee: (t) => 2300 - ramp(t, 45, 42, 300 * variantScale),
       water: (t) => ramp(t, 45, 10, wStep),
       intake: () => 1800,
-      events: [{ dayIndex: 45, kind: 'medication_change' }, { dayIndex: 45, kind: 'creatine_start' }],
+      events: [{ dayIndex: 45, kind: 'travel_deload' }, { dayIndex: 45, kind: 'creatine_start' }],
       transitionWindow: [45, 87],
     },
     {
@@ -120,7 +120,7 @@ function buildScenarios(variantScale = 1): ScenarioSpec[] {
       water: (t) => ramp(t, 50, 12, 1.5 * variantScale) + ramp(t, 55, 10, 1.2 * variantScale),
       intake: (t) => (t < 50 ? 1400 : 2050),
       events: [
-        { dayIndex: 45, kind: 'medication_change' },
+        { dayIndex: 45, kind: 'travel_deload' },
         { dayIndex: 50, kind: 'reverse_start' },
         { dayIndex: 55, kind: 'creatine_start' },
       ],

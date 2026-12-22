@@ -55,6 +55,7 @@ import { pickAlternativeCluster } from './alternativeCluster.js';
 import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
 import { injuredCapApplies } from '../../injuredDayCap.js';
 import { loggedToday, planSecondSession, secondSessionExercises } from './secondSession.js';
+import { owedTonight, relayWeek, weekSessions } from './secondSessionWeek.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
 import { resolveExperienceId } from '../../periodization/volumeLandmarks.js';
@@ -367,10 +368,21 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   const weekTail = isEnabled('dp_week_tail_spacing_v1')
     ? detectWeekTail({ recoveryLogs, nowMs: date.getTime() })
     : null;
+  // dp_second_session_full_v1 — this week's sessions against its plan, and the days left laid
+  // out again after a day with two whole sessions (secondSessionWeek.js).
+  const groupOfLift = (/** @type {string} */ n) => getExerciseMetadata(n)?.muscle_target_primary;
+  const fullSecond = isEnabled('dp_second_session_v1') && isEnabled('dp_second_session_full_v1');
+  const weekPlan = fullSecond
+    ? [0, 1, 2, 3, 4, 5, 6].filter((d) => activeWeek[d])
+      .map((day) => ({ day, cluster: clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail) }))
+    : [];
+  const weekDone = fullSecond ? weekSessions(userState?.recentSessions, date, dayIdx, weekPlan, groupOfLift) : [];
+  const relaidToday = fullSecond ? relayWeek({ plan: weekPlan, sessions: weekDone, before: dayIdx })?.[dayIdx] ?? null : null;
+  const relaidNext = fullSecond ? relayWeek({ plan: weekPlan, sessions: weekDone, before: dayIdx + 1 }) : null;
   // dp_week_done_early_swap_v1 — a past day of THIS week already trained today's
   // cluster (off-app / rogue) while its own cluster went untrained → today takes the
   // skipped cluster, planned as that day (makeup spread below uses fromDay).
-  const doneEarly = isEnabled('dp_week_done_early_swap_v1')
+  const doneEarly = relaidToday ?? (isEnabled('dp_week_done_early_swap_v1')
     ? detectDoneEarlySwap({
       recoveryLogs,
       activeWeek,
@@ -381,7 +393,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       weekTail,
       nowMs: date.getTime(),
     })
-    : null;
+    : null);
   // dp_extra_day_recovered_v1 (founder 2026-11-17) — a session on a calendar REST day is a
   // bonus: the week's freshest cluster that stays clear of the next days, at reduced
   // volume (extraDay.js), not the next training day's slot (Wednesday → Thursday's legs
@@ -390,8 +402,10 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   // dp_second_session_v1 — he already trained today: other muscles, or a light session
   // (secondSession.js). Read at the last set's time, so the plan holds during the session.
   // Not when the week's days are recomposed for the volume ceiling.
-  const groupOfLift = (/** @type {string} */ n) => getExerciseMetadata(n)?.muscle_target_primary;
-  const doneToday = !wantDifferentMuscle && options?._mrvRecompute !== true && isEnabled('dp_second_session_v1')
+  const userPick = fullSecond && wantDifferentMuscle && PHASE_CLUSTERS_BIG6.includes(options?.differentMuscleCluster)
+    ? options.differentMuscleCluster
+    : null;
+  const doneToday = (!wantDifferentMuscle || userPick) && options?._mrvRecompute !== true && isEnabled('dp_second_session_v1')
     ? loggedToday(recoveryLogs, date, groupOfLift)
     : null;
   const bonusCluster = extraDay || doneToday
@@ -405,13 +419,23 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       weekTail,
     })
     : null;
-  const plannedCluster = (/** @type {number} */ d) => clusterForDay(activeWeek, d, focusPreset, splitRebalance, owedClusters, weekTail);
+  const plannedCluster = (/** @type {number} */ d) => (d > dayIdx ? relaidNext?.[d]?.cluster : null) ?? clusterForDay(activeWeek, d, focusPreset, splitRebalance, owedClusters, weekTail);
   const second = doneToday
     ? planSecondSession({
       done: doneToday,
       dayCluster: activeWeek[dayIdx] ? doneEarly?.cluster ?? plannedCluster(dayIdx) : null,
       tomorrowCluster: activeWeek[(dayIdx + 1) % 7] ? plannedCluster((dayIdx + 1) % 7) : null,
       bonusCluster,
+      picked: userPick,
+      owedFor: fullSecond
+        ? (blocked) => owedTonight({
+          plan: weekPlan,
+          sessions: weekDone,
+          today: dayIdx,
+          blocked,
+          recoveryState: getRecoveryByGroup(recoveryLogs, undefined, doneToday.lastTs),
+        })
+        : undefined,
     })
     : null;
   const extraCluster = extraDay && !second ? bonusCluster : null;
@@ -442,7 +466,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     options.differentMuscleCluster !== scheduledCluster
       ? options.differentMuscleCluster
       : null;
-  const cluster = wantDifferentMuscle
+  const cluster = wantDifferentMuscle && !second
     ? pickedCluster ?? pickAlternativeCluster(scheduledCluster, overrideRecoveryState)
     : scheduledCluster;
   // dp_rotation_intraweek_v1 — TRAINING-DAY ORDINAL within the week (0-based). This is
@@ -1829,7 +1853,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
   const mevFloor = (() => {
     if (!isEnabled('dp_weekly_mev_floor_v1') || extraCluster || wantDifferentMuscle || !activeWeek[dayIdx] || (second && second.mode !== 'finish')) return null;
     const week = activeIdxsForOrdinal.map((day) => ({
-      day, cluster: day === dayIdx ? cluster : clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail),
+      day, cluster: day === dayIdx ? cluster : plannedCluster(day),
     }));
     if (week.length < 2) return null;
     const maintenanceDose = userState?.user?.goal === 'mentenanta'

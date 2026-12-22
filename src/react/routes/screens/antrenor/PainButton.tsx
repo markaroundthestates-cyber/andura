@@ -25,7 +25,7 @@
 //
 // PAR-009 SubHeader consume — mockup andura-clasic.html L1013 sub-header
 // verbatim title "Ma doare ceva" sticky top + back-btn. Body h1 "Unde te doare?"
-// regresat la h2 (single h1 SubHeader pattern parity CevaNuMerge/EnergyCause).
+// regresat la h2 (single h1 SubHeader pattern parity CevaNuMerge).
 //
 // Cross-refs:
 //   - DECISIONS.md §D-LEGACY-035 Pain/Discomfort Button CDL override

@@ -57,11 +57,11 @@ describe('SettingsPrivacy — §28-H6 Art. 9 medical-data boundary section', () 
     expect(article.textContent).toMatch(/NU.*dispozitiv medical/i);
   });
 
-  it('body calls weight, pain and medication changes health data under the GDPR', () => {
+  it('body calls weight and pain health data under the GDPR, and says no illness or medicine is kept', () => {
     renderScreen();
     const article = screen.getByTestId('privacy-policy-content');
-    expect(article.textContent).toMatch(/durerea.*schimbarile de medicatie sunt date privind sanatatea conform GDPR/i);
-    expect(article.textContent).toMatch(/Nu trebuie sa scrii un diagnostic/i);
+    expect(article.textContent).toMatch(/durerea sunt date privind sanatatea conform GDPR/i);
+    expect(article.textContent).toMatch(/nu pastram diagnostice, boli sau medicamente/i);
   });
 
   it('body references medical disclaimer reference (T&C link mention)', () => {

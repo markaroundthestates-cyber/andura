@@ -17,8 +17,8 @@ export type EnergyLight = 'green' | 'yellow' | 'red';
 // straight to workout-preview). The user then taps Start → time screen → preview,
 // so the navigation location.state that USED to carry intensityMod/energyLevel
 // from EnergyCheck to WorkoutPreview no longer survives the round-trip through the
-// hub. This runtime-only slice is the durable carrier: EnergyCheck/EnergyCause
-// write it, WorkoutPreview reads it (store-first, location.state fallback for the
+// hub. This runtime-only slice is the durable carrier: EnergyCheck
+// writes it, WorkoutPreview reads it (store-first, location.state fallback for the
 // legacy override entry points — schedule-override/pain still push state directly).
 // Cleared on session teardown (finish/discard/reset) so it never leaks to the next
 // session (runtime-only; sessionContext/sessionTimeBudgetMin persist with the session).
@@ -27,9 +27,6 @@ export type EnergyLevelSelfReport = 'excelent' | 'bine' | 'normal' | 'slabit' | 
 export interface SessionEnergy {
   energyLevel: EnergyLevelSelfReport;
   intensityMod: SessionIntensityMod;
-  // The drained/exhausted cause (EnergyCause). Display-only context; carried for
-  // parity with the prior location.state shape. Optional — most reports skip it.
-  cause?: string;
 }
 
 export interface SessionPainContext {
@@ -540,7 +537,7 @@ export interface WorkoutActions {
   setSessionContext: (ctx: SessionContext | null) => void;
   setSessionPlanOptions: (opts: SessionPlanOptions | null) => void;
   // Pre-workout reframe (Daniel UX LOCK 2026-06-08) — record the energy
-  // self-report on EnergyCheck/EnergyCause so it survives the round-trip back to
+  // self-report on EnergyCheck so it survives the round-trip back to
   // the hub before Start. null clears it. WorkoutPreview reads sessionEnergy
   // store-first (location.state fallback for legacy override entry points).
   setSessionEnergy: (energy: SessionEnergy | null) => void;

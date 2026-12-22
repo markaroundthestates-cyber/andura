@@ -104,8 +104,6 @@ export function SettingsPrefs(): JSX.Element {
     'creatine_stop',
     'reverse_start',
     'intake_step',
-    'medication_change',
-    'illness',
     'travel_deload',
   ];
   const eventLabel = (k: MetabolicEventKind) => t(`settings.prefs.advanced.metabolicEventKind_${k}`);

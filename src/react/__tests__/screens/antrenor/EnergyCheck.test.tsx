@@ -3,7 +3,7 @@
 // levels (time-budget chips moved to the dedicated TimeBudget step). Tapping a
 // level SELECTS it (highlight, no auto-navigate); the explicit Continue CTA
 // commits the self-report into the workoutStore sessionEnergy slice + the engine
-// readiness store, then routes: minus → energy-cause, otherwise → MAIN (Antrenor).
+// readiness store, then routes: MAIN (Antrenor).
 // MemoryRouter jsdom paradigm per D020.
 
 import type { JSX } from 'react';
@@ -27,7 +27,6 @@ function renderEnergyCheck() {
     <MemoryRouter initialEntries={['/app/antrenor/energy-check']}>
       <Routes>
         <Route path="/app/antrenor/energy-check" element={<EnergyCheck />} />
-        <Route path="/app/antrenor/energy-cause" element={<LocationProbe />} />
         <Route path="/app/antrenor" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
@@ -130,19 +129,19 @@ describe('EnergyCheck — #69 select-then-Continue (no auto-navigate)', () => {
     expect(useWorkoutStore.getState().sessionEnergy?.intensityMod).toBe('normal');
   });
 
-  it('Drained → Continue → energy-cause, sessionEnergy intensityMod=minus', () => {
+  it('Drained → Continue → MAIN, sessionEnergy intensityMod=minus', () => {
     renderEnergyCheck();
     selectThenContinue(/Drained/i);
-    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor/energy-cause');
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor');
     const e = useWorkoutStore.getState().sessionEnergy;
     expect(e?.intensityMod).toBe('minus');
     expect(e?.energyLevel).toBe('slabit');
   });
 
-  it('Exhausted → Continue → energy-cause, sessionEnergy intensityMod=minus', () => {
+  it('Exhausted → Continue → MAIN, sessionEnergy intensityMod=minus', () => {
     renderEnergyCheck();
     selectThenContinue(/Exhausted/i);
-    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor/energy-cause');
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor');
     const e = useWorkoutStore.getState().sessionEnergy;
     expect(e?.intensityMod).toBe('minus');
     expect(e?.energyLevel).toBe('obosit');

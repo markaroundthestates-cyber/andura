@@ -7,8 +7,6 @@ export type MetabolicEventKind =
   | 'creatine_stop'
   | 'intake_step'
   | 'reverse_start'
-  | 'medication_change'
-  | 'illness'
   | 'travel_deload';
 
 export interface MetabolicEvent {
@@ -50,13 +48,6 @@ export const EVENT_SPECS: Readonly<Record<MetabolicEventKind, EventKernelSpec>> 
   reverse_start: {
     massStep: { totalVar: 2.25, delayDays: 0, durationDays: 12 }, // ~1.5 kg glycogen/water SD
     tdeeRegime: { totalVar: 122500, delayDays: 5, durationDays: 35 }, // ~350 kcal total TDEE SD
-  },
-  medication_change: {
-    tdeeRegime: { totalVar: 160000, delayDays: 0, durationDays: 42 }, // ~400 kcal total TDEE SD
-  },
-  illness: {
-    massStep: { totalVar: 1.44, delayDays: 0, durationDays: 10 },
-    tdeeRegime: { totalVar: 40000, delayDays: 0, durationDays: 14 },
   },
   travel_deload: {
     massStep: { totalVar: 1.0, delayDays: 0, durationDays: 10 },

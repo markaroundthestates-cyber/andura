@@ -121,7 +121,7 @@ describe('readMetabolic — honest', () => {
   it('too little data is calibration, not a hold', () => {
     const p = person(20);
     p.w = p.w.slice(-3);
-    const r = read(p, [{ date: day(2), kind: 'illness' }]);
+    const r = read(p, [{ date: day(2), kind: 'travel_deload' }]);
     expect(r.status).toBe('Calibrare');
     expect(r.hold).toBeNull();
   });
