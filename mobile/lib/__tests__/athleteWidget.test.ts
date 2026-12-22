@@ -47,6 +47,7 @@ import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { useScheduleStore } from '../../../src/react/stores/scheduleStore';
+import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { tod } from '../../../src/db.js';
 
 const todayIdx = (new Date().getDay() + 6) % 7;
@@ -64,6 +65,15 @@ beforeEach(() => {
 });
 
 describe('buildAthleteWidgetSnapshot', () => {
+  it('classes only → no gym workout and no rest day', async () => {
+    const before = useOnboardingStore.getState().data;
+    useOnboardingStore.setState({ data: { ...before, trainingType: 'aerobic' } });
+    expect((await buildAthleteWidgetSnapshot())?.workout).toEqual({ state: 'unknown' });
+    useScheduleStore.setState({ days: days('rest') } as never);
+    expect((await buildAthleteWidgetSnapshot())?.workout).toEqual({ state: 'unknown' });
+    useOnboardingStore.setState({ data: before });
+  });
+
   it('signed out → nothing (the widget is cleared)', async () => {
     mockAuth.uid = null;
     expect(await buildAthleteWidgetSnapshot()).toBeNull();

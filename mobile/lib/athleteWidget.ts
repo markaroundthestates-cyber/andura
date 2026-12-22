@@ -32,6 +32,7 @@ import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 import { useNutritionStore } from '../../src/react/stores/nutritionStore';
 import { useProgresStore } from '../../src/react/stores/progresStore';
 import { useScheduleStore } from '../../src/react/stores/scheduleStore';
+import { useOnboardingStore } from '../../src/react/stores/onboardingStore';
 import { getAuthState } from '../../src/auth.js';
 import { t, getCurrentLocale } from '../../src/i18n/index.js';
 import { tod } from '../../src/db.js';
@@ -161,6 +162,8 @@ export async function buildAthleteWidgetSnapshot(): Promise<AthleteWidgetSnapsho
   } else if (doneToday) {
     const type = sessionGroupType(doneToday);
     workout = { state: 'done', ...(type ? { title: shortTitle(t(`workout.sessionTitle.${type}`)) } : {}) };
+  } else if (useOnboardingStore.getState().data.trainingType === 'aerobic') {
+    // Classes only: no gym plan and no gym calendar, so neither a workout nor a rest day.
   } else if (restDay) {
     workout = { state: 'rest' };
   } else {
