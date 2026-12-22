@@ -27,6 +27,20 @@ describe('CoachRestCard — Bugatti truth fallback', () => {
     ).toBeInTheDocument();
   });
 
+  it('never trained: no recovery claim, even once the readiness check is done', () => {
+    const { container } = render(
+      <CoachRestCard
+        onLightSession={() => {}}
+        onOverride={() => {}}
+        restReason={{ fatiguedGroups: [], readinessScore: 95 }}
+        neverTrained
+      />,
+    );
+    expect(screen.getByText('No workout today')).toBeInTheDocument();
+    expect(screen.getByText(/Your first workout is on the next day/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/recover|needs the rest/i);
+  });
+
   it('NU render hardcoded muscle-group claim cand restReason=null', () => {
     const { container } = render(
       <CoachRestCard
@@ -117,8 +131,8 @@ describe('CoachRestCard — CTA wiring (override routes to calendar, 2026-06-13)
     render(
       <CoachRestCard onLightSession={onLightSession} onOverride={onOverride} restReason={null} />,
     );
-    // EN default → "Light mobility session".
-    fireEvent.click(screen.getByRole('button', { name: /Light mobility session/i }));
+    // It opens the normal training flow, so it must not promise a light mobility session.
+    fireEvent.click(screen.getByRole('button', { name: /Train today anyway/i }));
     expect(onLightSession).toHaveBeenCalledTimes(1);
     expect(onOverride).not.toHaveBeenCalled();
   });

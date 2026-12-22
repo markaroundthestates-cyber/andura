@@ -180,14 +180,14 @@ describe('Antrenor home — base render', () => {
       source: 'engine',
     });
     renderAntrenor();
-    // Wave C2 i18n: EN default → "Active recovery day" (was "Zi de recuperare activa").
-    expect(await screen.findByText(/Active recovery day/i)).toBeInTheDocument();
+    // Wave C2 i18n: EN default → "No workout today" (nobody has trained yet in these stores).
+    expect(await screen.findByText(/No workout today/i)).toBeInTheDocument();
   });
 
   it('renders CoachRestCard cand today is a calendar rest day — EN default', () => {
     useScheduleStore.setState({ days: weekWithToday('rest') });
     renderAntrenor();
-    expect(screen.getByText(/Active recovery day/i)).toBeInTheDocument();
+    expect(screen.getByText(/No workout today/i)).toBeInTheDocument();
   });
 
   it('no longer renders the streak/fatigue strip (Daniel 2026-05-31 removal); readiness stays in the orb hero', () => {
@@ -603,7 +603,7 @@ describe('Antrenor home — rest-day override routes to calendar (2026-06-13)', 
     seedEnergyCheckToday();
     renderAntrenor();
     // Wait for the rest card to surface (async aggregate).
-    const lightBtn = await screen.findByRole('button', { name: /Light mobility session/i });
+    const lightBtn = await screen.findByRole('button', { name: /Train today anyway/i });
     fireEvent.click(lightBtn);
     // Energy-check done → start goes to the time-budget step.
     expect(screen.getByText('TimeBudgetStub')).toBeInTheDocument();
@@ -764,7 +764,7 @@ describe('Antrenor home — Smoke #6 schedule reactivity', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /Start session/i })).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/Active recovery day/i)).toBeInTheDocument();
+    expect(screen.getByText(/No workout today/i)).toBeInTheDocument();
     // Confirm the aggregate was re-derived (mount + post-edit).
     expect(vi.mocked(getCoachToday).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
@@ -805,7 +805,7 @@ describe('Antrenor home — Smoke #6 schedule reactivity', () => {
     useScheduleStore.setState({ days: weekWithToday('training'), editMode: false });
     renderAntrenor();
     expect(await screen.findByRole('button', { name: /Start session/i })).toBeInTheDocument();
-    expect(screen.queryByText(/Active recovery day/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No workout today/i)).not.toBeInTheDocument();
 
     // Enter edit mode and toggle TODAY to rest via the store action (exactly what
     // tapping today in Calendar7Day does) — no save, no remount.
@@ -818,7 +818,7 @@ describe('Antrenor home — Smoke #6 schedule reactivity', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /Start session/i })).not.toBeInTheDocument();
     });
-    expect(screen.getByText(/Active recovery day/i)).toBeInTheDocument();
+    expect(screen.getByText(/No workout today/i)).toBeInTheDocument();
     // Sanity: today really flipped to rest in the live store.
     expect(useScheduleStore.getState().days[TODAY_IDX]).toBe('rest');
 
@@ -829,7 +829,7 @@ describe('Antrenor home — Smoke #6 schedule reactivity', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Start session/i })).toBeInTheDocument();
     });
-    expect(screen.queryByText(/Active recovery day/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No workout today/i)).not.toBeInTheDocument();
     expect(useScheduleStore.getState().days[TODAY_IDX]).toBe('training');
   });
 });

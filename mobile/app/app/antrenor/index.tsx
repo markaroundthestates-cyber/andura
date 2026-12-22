@@ -311,7 +311,7 @@ export default function Antrenor(): React.JSX.Element {
 
   // Signature hero title: today's session once the plan is in (never a provisional one),
   // the recovery title on a rest day.
-  const heroTitle = showWorkoutCard ? (coach ? coachTodayTitle(coach.plannedWorkout) : null) : t('coachRest.title');
+  const heroTitle = showWorkoutCard ? (coach ? coachTodayTitle(coach.plannedWorkout) : null) : t(hasTrainedBefore ? 'coachRest.title' : 'coachRest.firstTitle');
 
   const handleStart = (): void => {
     goto(energyCheckDoneToday ? 'time-budget' : 'energy-check');
@@ -546,6 +546,7 @@ export default function Antrenor(): React.JSX.Element {
             onLightSession={handleStart}
             onOverride={handleOverrideToCalendar}
             restReason={coach?.restReason ?? null}
+            neverTrained={!hasTrainedBefore}
             titleInHero
           />
         )}
