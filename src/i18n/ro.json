@@ -1651,6 +1651,7 @@
     "kgError": "Kg intre 1 si 500.",
     "kgErrorBodyweight": "Kg intre 0 si 500.",
     "repsError": "Repetari intre 1 si 100.",
+    "saveAgain": "Salveaza din nou daca e corect.",
     "confirmSetCta": "Confirma setul",
     "youDidLabel": "Tu ai facut",
     "youDidRepsWith": "repetari cu",

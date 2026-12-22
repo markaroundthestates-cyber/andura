@@ -1651,6 +1651,7 @@
     "kgError": "Kg between 1 and 500.",
     "kgErrorBodyweight": "Kg between 0 and 500.",
     "repsError": "Reps between 1 and 100.",
+    "saveAgain": "Save again if it is right.",
     "confirmSetCta": "Confirm set",
     "youDidLabel": "You did",
     "youDidRepsWith": "reps with",

@@ -452,7 +452,8 @@ export function Workout(): JSX.Element {
       const edit = readSetEdit(editSetKg, editSetReps, {
         exercise: currentExercise.engineName ?? currentExercise.name,
         loggedKg: logged.kg,
-      });
+        loggedReps: logged.reps,
+      }, editSetError);
       if (edit.error !== undefined) {
         setEditSetError(edit.error);
         return;

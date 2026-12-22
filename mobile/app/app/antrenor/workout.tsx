@@ -1336,7 +1336,7 @@ function WorkoutScreen(): React.JSX.Element {
     if (editingSet === null) return;
     const entry = history[safeExIdx]?.[editingSet];
     if (entry) {
-      const edit = readSetEdit(editSetKg, editSetReps, { exercise: currentEngineKey, loggedKg: entry.kg });
+      const edit = readSetEdit(editSetKg, editSetReps, { exercise: currentEngineKey, loggedKg: entry.kg, loggedReps: entry.reps }, editSetError);
       if (edit.error !== undefined) {
         setEditSetError(edit.error);
         return;
