@@ -40,6 +40,18 @@ describe('a load he chose himself — the next set follows him', () => {
     expect(r.msg).not.toMatch(/usor|easy/i);
   });
 
+  it('a heavier load for fewer reps keeps his reps (dp_override_up_reps_v1, audit R5-066)', () => {
+    const on = adjust('Cable Curl', P, { kg: 18, reps: 11 }, { kg: 23, reps: 10 });
+    expect(on).toMatchObject({ adjust: true, dir: 'up', newKg: 23, newReps: 10 });
+    // Easy: one rung past his load, for no more reps than he did.
+    expect(adjust('Cable Curl', U, { kg: 18, reps: 11 }, { kg: 23, reps: 10 })).toMatchObject({ newKg: 27, newReps: 10 });
+    // More reps than asked, easy: the next rung opens on the target.
+    expect(adjust('Cable Curl', U, { kg: 27, reps: 13 }, { kg: 32, reps: 17 }).newReps).toBeUndefined();
+    flags({ dp_override_up_reps_v1: false });
+    expect(adjust('Cable Curl', P, { kg: 18, reps: 11 }, { kg: 23, reps: 10 })).toMatchObject({ newKg: 23 });
+    expect(adjust('Cable Curl', P, { kg: 18, reps: 11 }, { kg: 23, reps: 10 }).newReps).toBeUndefined();
+  });
+
   it('Dan, Incline DB Curl: 12x10 shown, 14x8 potrivit → stays on 14, and is not called easy', () => {
     const r = adjust('Incline DB Curl', P, { kg: 12, reps: 10 }, { kg: 14, reps: 8 });
     if (r.adjust) expect(r.msg).not.toMatch(/usor|easy/i);

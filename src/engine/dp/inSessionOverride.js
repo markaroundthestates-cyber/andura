@@ -173,7 +173,7 @@ export function overrideReadsLoad({ wasManualOverride, loggedKg, recKg, isStreng
  * @returns {({adjust:boolean, dir?:string, newKg?:number, msg?:string})|null}
  */
 export function manualOverrideTarget(
-  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false, followReps = false },
+  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false, followReps = false, upReps = false },
   { getPrevWeight, getNextWeight, roundToStep, e1RMForSet, t },
 ) {
   if (wasManualOverride !== true || !haveRec) return null;
@@ -218,5 +218,11 @@ export function manualOverrideTarget(
   if (ceil > 0 && newKg > ceil) newKg = ceil;
   if (!(newKg > rec)) return null;          // nothing to raise → fall through to legacy
   const key = followReps && !easy ? 'overPerformWeight' : 'usorWeight';
-  return { adjust: true, dir: 'up', newKg, msg: t(`workout.adjust.${key}`, { kg: newKg }) };
+  // upReps (dp_override_up_reps_v1): on the load he chose, the reps he did there; one rung
+  // past it, never more than he did.
+  const newReps = newKg <= roundToStep(logged, ex) ? reps : Math.min(reps, recR);
+  return {
+    adjust: true, dir: 'up', newKg, ...(upReps && newReps !== recR ? { newReps } : {}),
+    msg: t(`workout.adjust.${key}`, { kg: newKg }),
+  };
 }

@@ -940,6 +940,10 @@ export const FLAGS = Object.freeze({
   //   at the load he chose, an easy heavier load climbs one rung, "potrivit" is not called easy.
   //   Pinned OFF in fp + sims.
   dp_insession_override_follow_v1: { rollout: 1, default: true },
+  // dp_override_up_reps_v1 (audit R5-066) — a heavier load he chose raised the next set but kept
+  //   the reps of the lighter one: 14 x 9 on a 9 x 11 target asked for 14 x 11. On his load the
+  //   reps are his; one rung past it, never more than he did. Pinned OFF in fp + sims.
+  dp_override_up_reps_v1: { rollout: 1, default: true },
   // dp_energy_scale_v1 (founder 2026-12-14: "andura nu stie sa isi dea seama in ce deficit
   // sunt mereu?") — the energy magnitude behind the cut volume/RIR/deload reads the deficit
   // the scale shows (6-week Theil-Sen trend, 14-day settle after a phase change, stale/

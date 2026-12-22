@@ -2446,7 +2446,7 @@ export const DP = {
     // legacy. Reasons off the JUST-LOGGED load (not dpState.lastW, empty all
     // session on a cold-start lift) so an override is honored on the first session.
     const override = manualOverrideTarget(
-      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1'), followReps: isEnabled('dp_insession_override_follow_v1') },
+      { wasManualOverride: ctx.wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep: isEnabled('dp_insession_follow_user_v1'), followReps: isEnabled('dp_insession_override_follow_v1'), upReps: isEnabled('dp_override_up_reps_v1') },
       { getPrevWeight: getPrevWeightGym, getNextWeight: getNextWeightGym, roundToStep: (kg, e) => this.roundToStep(kg, e), e1RMForSet: (w, reps, rpe, e) => this.e1RMForSet(w, reps, rpe, e), t },
     );
     if (override) return override;
