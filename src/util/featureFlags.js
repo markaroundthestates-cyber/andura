@@ -1077,6 +1077,12 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_failed_load_hold_v1 (2026-12-22, probe edge1222) — on a machine with far-apart pins the
+  //   easy sets at 9 kg kept sending a light lifter back to 16 kg, which she could lift once:
+  //   "16 kg x 2" opened the exercise 60 times in 26 weeks. A pin failed in the last 45 days
+  //   returns when the recent sets say it is there; meanwhile the lighter pin gets more reps.
+  //   dp/failedLoad.js. Pinned OFF in fp + sims.
+  dp_failed_load_hold_v1: { rollout: 1, default: true },
   // dp_failed_set_lighten_v1 (2026-12-22, probe edge1222) — 72 kg x 3 of 8, greu: the next set
   //   was 72 x 6 ("too heavy, drop to 6 reps") and failed again, while a set that only felt
   //   hard was lightened. A failed set now drops to the load it says he can do. On the lightest

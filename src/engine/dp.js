@@ -33,7 +33,7 @@ import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
-import { failedSetTarget } from './dp/failedLoad.js';
+import { failedSetTarget, holdFailedPin } from './dp/failedLoad.js';
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -2795,6 +2795,7 @@ export const DP = {
         }
       }
     }
+    if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) });
     // dp_reps_follow_recent_v1: reps capped at what he did at this load recently + 1 (dp/followRecent.js).
     if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget);
     if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); // dp_prefatigue_relative_v1, after the goal band
