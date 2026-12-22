@@ -9,6 +9,7 @@ import {
   resolveSwapPickList,
   type SwapPickRow,
 } from '../../../../lib/substitution';
+import { easierFirst } from '../../../../lib/easierRows';
 import { excludeExercise } from '../../../../lib/excludeExercise';
 import { toast } from '../../../../lib/toast';
 import { debugLog } from '../../../../lib/debugLog';
@@ -123,6 +124,8 @@ export interface UseWorkoutSwap {
    *  (only when not started and something follows; no pick-list). */
   deferCurrentForPartner: (who: string) => boolean;
   handleNuVreau: () => void;
+  /** The replacement list with the easier lifts first; never counted as a refusal. */
+  handleEasier: () => void;
   handlePickRow: (row: SwapPickRow) => void;
   handleDropExercise: () => void;
   handleClosePick: () => void;
@@ -224,7 +227,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // the drop row), so the user is never stranded. No-engineName fixture → legacy
   // navigate fallback so the user is never stranded.
   const openPickList = useCallback(
-    (fallbackPath: 'equipment-swap' | 'ceva-nu-merge'): void => {
+    (fallbackPath: 'equipment-swap' | 'ceva-nu-merge', easier = false): void => {
       bumpActivity();
       const engineName = currentExercise.engineName;
       if (typeof engineName !== 'string' || engineName.length === 0) {
@@ -247,7 +250,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
       const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], currentExercise.sets);
-      setPickSheet({ open: true, rows: [...rows, ...own], muscleGroup, originalName, reason });
+      setPickSheet({ open: true, rows: [...(easier ? easierFirst(rows, engineName, safeExIdx, [...excludeNames, ...triedNames], currentExercise.sets) : rows), ...own], muscleGroup, originalName, reason });
     },
     [bumpActivity, currentExercise.engineName, currentExercise.sets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );
@@ -416,6 +419,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   const handleNuVreau = useCallback((): void => {
     openPickList('ceva-nu-merge');
   }, [openPickList]);
+
+  // 0 reps on the lightest load (dp_zero_reps_v1): the same list, easier lifts first. Not a
+  // refusal: the lift itself stays in his plans.
+  const handleEasier = useCallback((): void => openPickList('equipment-swap', true), [openPickList]);
 
   const handleClosePick = useCallback((): void => {
     setPickSheet(CLOSED_PICK);
@@ -679,6 +686,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     handleOcupat,
     deferCurrentForPartner,
     handleNuVreau,
+    handleEasier,
     handlePickRow,
     handleDropExercise,
     handleClosePick,

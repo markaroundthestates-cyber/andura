@@ -444,6 +444,13 @@
       "shapeReps": "Urmatoarea serie: {kg} kg x {reps}",
       "baselineNote": "Prima sesiune - greutatile sunt un punct de pornire. Daca una e prea grea sau prea usoara, schimb-o. Ma adaptez dupa fiecare set."
     },
+    "zeroTry": {
+      "cta": "Nu am reusit nicio repetare",
+      "lighter": "{from} kg a fost prea greu. Incearca acum {kg} kg.",
+      "lightest": "{kg} kg e cea mai mica greutate de aici si a fost prea grea. Poti face alt exercitiu.",
+      "easier": "Alege alt exercitiu",
+      "undo": "Am gresit, inapoi la {kg} kg"
+    },
     "activeProbe": {
       "prompt": "Vrei un set de calibrare?",
       "calibration": "Set de calibrare - da tot ce poti, ne ajuta sa te citim corect.",

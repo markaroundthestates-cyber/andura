@@ -444,6 +444,13 @@
       "shapeReps": "Next set: {kg} kg x {reps}",
       "baselineNote": "First session - the weights are a starting point. If one is too heavy or too light, change it. I adapt after every set."
     },
+    "zeroTry": {
+      "cta": "I couldn't do a single rep",
+      "lighter": "{from} kg was too heavy. Try {kg} kg now.",
+      "lightest": "{kg} kg is the lightest weight here and it was too heavy. You can do another exercise.",
+      "easier": "Pick another exercise",
+      "undo": "My mistake, back to {kg} kg"
+    },
     "activeProbe": {
       "prompt": "Want a calibration set?",
       "calibration": "Calibration set - give it everything, it helps us read you right.",

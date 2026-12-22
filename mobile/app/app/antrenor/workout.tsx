@@ -47,6 +47,7 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { useZeroTry, zeroTriedSince } from '../../../../src/react/hooks/useZeroTry';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../../src/react/lib/setEdit';
 import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
@@ -615,6 +616,32 @@ function WorkoutScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeExIdx, currentEngineKey, currentSetIdx, recKg, recReps]);
 
+  // 0 reps on a weighted lift (dp_zero_reps_v1): the same set again, lighter, at once.
+  const openEasierRef = useRef<() => void>(() => {});
+  const zeroTry = useZeroTry({
+    engineKey: currentEngineKey,
+    weighted: currentExercise.isBodyweight !== true && !isMetricExercise,
+    setKey: `${safeExIdx}:${currentSetIdx}:${currentExercise.id}`,
+    kg: kgInput,
+    reps: repsInput,
+    recKg,
+    recReps,
+    firstSet: currentSetIdx === 0,
+    openEasier: () => openEasierRef.current(),
+    show: (kg, reps, msg) => {
+      setRecKg(kg);
+      setKgInput(kg);
+      setRepsInput(reps);
+      setKgDirty(false);
+      setAdjustNotice(msg);
+      setSetLogged(false);
+      setEditing(false);
+      if (sessionStart) {
+        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx: currentSetIdx, base: slotAt(currentSetIdx).kg, kg, reps, msg });
+      }
+    },
+  });
+
   function enterRest(sec: number, pendingAdvance: boolean): void {
     pendingAdvanceRef.current = pendingAdvance;
     // restSec 0 = no rest (web parity): the rest ends as it starts and the tick
@@ -828,7 +855,7 @@ function WorkoutScreen(): React.JSX.Element {
       // planned load (or the engine's higher climb); a hard set keeps the engine's
       // ease. Backing off: the planned back-off, or the engine's ease when lower.
       const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
-      if (setShape && (nextSlot.kg !== curSlot.kg || repsStep)) {
+      if (setShape && !zeroTriedSince(engineKey, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
         if (!(climbing && adjust.dir === 'down')) {
@@ -1087,6 +1114,7 @@ function WorkoutScreen(): React.JSX.Element {
     handleOcupat,
     deferCurrentForPartner,
     handleNuVreau: handleRefusalSwap,
+    handleEasier,
     handlePickRow,
     handleDropExercise,
     handleClosePick,
@@ -1114,6 +1142,8 @@ function WorkoutScreen(): React.JSX.Element {
     navigate: navAdapter as never,
     onBusyDeferred: handleBusyDeferred,
   });
+  openEasierRef.current = handleEasier;
+  const coachNotice = adjustNotice ?? zeroTry.stuckNote;
 
   const handleNuVreau = useCallback((): void => {
     bumpActivity();
@@ -1768,9 +1798,9 @@ function WorkoutScreen(): React.JSX.Element {
               </Text>
             ))}
 
-            {adjustNotice !== null && <CoachNote testID="insession-adjust-notice" message={adjustNotice} />}
+            {coachNotice !== null && <CoachNote testID="insession-adjust-notice" message={coachNotice} actions={zeroTry.actions} />}
 
-            {noExerciseHistory && adjustNotice === null && (
+            {noExerciseHistory && coachNotice === null && (
               <CoachNote testID="baseline-note" message={t('workout.adjust.baselineNote')} />
             )}
 
@@ -1936,8 +1966,10 @@ function WorkoutScreen(): React.JSX.Element {
                 }}
                 {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
                 mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
+                zeroOk={zeroTry.allowed}
                 onLog={() => {
                   bumpActivity();
+                  if (zeroTry.pending) return zeroTry.log();
                   setSetLogged(true);
                 }}
                 onEdit={() => {

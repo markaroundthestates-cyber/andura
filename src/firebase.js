@@ -120,6 +120,7 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'dp-exercise-pain', // dp-exercise-pain — F4 #8 per-exercise pain/skip deprioritize (object engineName -> {skips,lastSkipTs}); name-keyed object-merge sync, learned per-UID, durable across sessions/devices
   'dp-pain-memory', // dp-pain-memory — F7 #64 PERSISTENT pain pin + proactive substitute (object engineName -> {region,intensity,pinnedTs,substitute}); non-decaying, held until cleared; name-keyed object-merge sync (NAME_KEYED_SYNC_KEYS), learned per-UID, durable across sessions/devices
   'dp-log-quarantine', // dp-log-quarantine — F7 #65 reversible log-outlier ledger (object engineName -> [{ts,w,reps,z}]); outlier sets excluded from learning but kept in logs; "asta a fost real" reverts; name-keyed object-merge sync (NAME_KEYED_SYNC_KEYS), per-UID, durable across sessions/devices
+  'dp-zero-tries', // dp-zero-tries — dp_zero_reps_v1 loads he could not lift once (object engineName -> [{ts,kg,g?}], dp/zeroTry.js); evidence only, never a logged set; name-keyed (NAME_KEYED_SYNC_KEYS), last-write-wins (LWW_MAP_KEYS), per-UID, durable
   'dp-equipment-ladder', // dp-equipment-ladder — F4 #10 learned per-gym load increment (object engineName -> {step,n}); name-keyed object-merge sync, learned per-UID, durable across sessions/devices
   'dp-equipment-obs', // dp-equipment-obs — F4 #10/E template-match accumulator feeding the learned ladder (object engineName -> {observed loads}); name-keyed object-merge sync (audit 2026-06-12: was device-local while its comment claimed synced → the per-gym learning reset on device-switch; now durable like its sibling dp-equipment-ladder)
   'dp-temperament', // dp-temperament — F4 #3 per-user temperament RIR bias sandbagger vs grinder (object engineName|'global' -> {bias,n}); name-keyed object-merge sync (the reserved 'global' key carries the cross-lift trait), learned per-UID, durable across sessions/devices
@@ -187,7 +188,7 @@ export function fbKey(localKey) {
 // `dp-cal-factors` is the only one (pr-records/coach-decisions/logs are arrays;
 // step-streaks/sf.userConfig are fixed-key objects). Listed so any future
 // name-keyed map opts in by key name alone.
-export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference', 'wv2-exclusion-info']);
+export const NAME_KEYED_SYNC_KEYS = Object.freeze(['dp-cal-factors', 'dp-strength-posterior', 'dp-exercise-pain', 'dp-pain-memory', 'dp-log-quarantine', 'dp-zero-tries', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament', 'dp-fatigue-curve', 'dp-nof1-preference', 'wv2-exclusion-info']);
 
 // Reserved sentinel key for the scalar/array wrapper (audit 2026-06-07 L-1).
 // A non-object value is wrapped under this key instead of the ambiguous `value`
@@ -303,7 +304,7 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 // preference or quarantine came straight back from the other device's copy. Last-write-
 // wins makes a clear stick; a device's map that predates the sync is unioned on the first
 // adopt (like the exclusions), so neither side's pins are lost in the switch.
-const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine', 'wv2-exclusion-info']);
+const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine', 'dp-zero-tries', 'wv2-exclusion-info']);
 export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', 'bf-override', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
 // Choices made before they were synced carry no write time. They get this one at the first
 // start of a version that syncs them (_claimChoices): sent to an account that has none, beaten

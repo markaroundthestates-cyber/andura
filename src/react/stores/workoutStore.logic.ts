@@ -30,6 +30,7 @@ import {
 } from '../../engine/schedule/scheduleAdapter/frequencySplit.js';
 import { getCalendarOverride } from '../../engine/schedule/scheduleAdapter/calendarOverrideStorage.js';
 import { activeGym } from '../../engine/dp/gymProfile.js';
+import { dropZeroTries } from '../../engine/dp/zeroTry.js';
 import type {
   SessionIntensityMod,
   EnergyLight,
@@ -393,6 +394,9 @@ export function purgeDeletedSessionLogs(
     // can arrive before its rows (two separate requests), and a row pulled after the
     // delete came back for good on every device (audit 12-20 sync-5).
     markTombstones(setTimestamps, 'logs');
+    // The loads he could not lift once in that session go with it (dp_zero_reps_v1).
+    const from = Math.min(...setTimestamps) - 30 * 60_000;
+    dropZeroTries((z) => z.ts >= from && z.ts <= ts);
     if (logs.length === 0) {
       // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
       // re-keep the deleted record, making deletions impossible). Force a rebuild.

@@ -102,6 +102,8 @@ interface DialTileProps {
   increaseLabel: string;
   minusTestID: string;
   plusTestID: string;
+  /** 0 is a value of its own: shown as 0, and an emptied field reads NaN, not 0. */
+  zeroOk?: boolean;
 }
 
 function DialTile({
@@ -116,19 +118,20 @@ function DialTile({
   increaseLabel,
   minusTestID,
   plusTestID,
+  zeroOk = false,
 }: DialTileProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
-  const [buf, setBuf] = useState<string>(() =>
-    Number.isFinite(value) && value > 0 ? String(value) : '',
-  );
+  const empty = zeroOk ? NaN : 0;
+  const show = (n: number): string => (n > 0 || (zeroOk && n === 0) ? String(n) : '');
+  const [buf, setBuf] = useState<string>(() => (Number.isFinite(value) ? show(value) : ''));
 
   useEffect(() => {
-    const parsed = buf === '' || buf === '.' ? 0 : Number(buf);
-    const norm = Number.isFinite(value) && value > 0 ? value : 0;
-    if (parsed !== norm) {
-      setBuf(norm > 0 ? String(norm) : '');
+    const parsed = buf === '' || buf === '.' ? empty : Number(buf);
+    const norm = Number.isFinite(value) && value >= 0 ? value : empty;
+    if (!Object.is(parsed, norm)) {
+      setBuf(show(norm));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -182,7 +185,7 @@ function DialTile({
         onChangeText={(raw) => {
           const clean = sanitizeNumericInput(raw, allowDecimal);
           setBuf(clean);
-          onChange(clean === '' || clean === '.' ? 0 : Number(clean));
+          onChange(clean === '' || clean === '.' ? empty : Number(clean));
         }}
         keyboardType={allowDecimal ? 'decimal-pad' : 'number-pad'}
         selectTextOnFocus
@@ -229,6 +232,8 @@ interface SetLogInputProps {
   targetSec?: number;
   perHandLoad?: boolean;
   kgStep?: (current: number, dir: 1 | -1) => number;
+  /** 0 reps can be confirmed (a weighted lift he could not move once). */
+  zeroOk?: boolean;
 }
 
 export function SetLogInput({
@@ -249,8 +254,10 @@ export function SetLogInput({
   targetSec,
   perHandLoad = false,
   kgStep,
+  zeroOk = false,
 }: SetLogInputProps): React.JSX.Element {
   const { colors } = useTheme();
+  const zeroTry = zeroOk && reps === 0 && kg > 0;
 
   const stepKg = (dir: 1 | -1, min: number): number => {
     if (kgStep) {
@@ -432,6 +439,7 @@ export function SetLogInput({
             onPlus={() => onRepsChange(stepValue(reps, 1, 0, 100))}
             testID="setlog-tinta-reps-input"
             allowDecimal={false}
+            zeroOk={zeroOk}
             decreaseLabel={t('setLog.repsDecrease')}
             increaseLabel={t('setLog.repsIncrease')}
             minusTestID="setlog-tinta-reps-minus"
@@ -447,9 +455,9 @@ export function SetLogInput({
 
         <WorkoutCta
           testID="setlog-tinta-log-btn"
-          label={t('setLog.confirmSetCta')}
-          disabled={!Number.isFinite(reps) || reps < 1}
-          icon={<Check size={18} color={colors.onAccent} />}
+          label={zeroTry ? t('workout.zeroTry.cta') : t('setLog.confirmSetCta')}
+          disabled={!zeroTry && (!Number.isFinite(reps) || reps < 1)}
+          {...(zeroTry ? {} : { icon: <Check size={18} color={colors.onAccent} /> })}
           onPress={() => onLog?.()}
         />
       </WorkoutCard>

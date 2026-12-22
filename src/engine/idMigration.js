@@ -50,6 +50,7 @@ export const NAME_KEYED_STORES = Object.freeze([
   { key: 'dp-exercise-pain',     kind: 'objectKey', sync: true },
   { key: 'dp-pain-memory',       kind: 'objectKey', sync: true },
   { key: 'dp-log-quarantine',    kind: 'objectKey', sync: true },
+  { key: 'dp-zero-tries',        kind: 'objectKey', sync: true },
   { key: 'dp-equipment-ladder',  kind: 'objectKey', sync: true },
   { key: 'dp-fatigue-curve',     kind: 'objectKey', sync: true },
   { key: 'dp-nof1-preference',   kind: 'objectKey', sync: true },

@@ -1144,6 +1144,11 @@ export const FLAGS = Object.freeze({
   //   did 72.5 x 8 hard, next 80). It may now come down to the load he really worked with, never
   //   under it. dp/failedLoad.workedAfterHard. Pinned OFF in fp + sims.
   dp_hard_load_follow_v1: { rollout: 1, default: true },
+  // dp_zero_reps_v1 (founder 2026-12-22) — 0 reps can be confirmed on a weighted lift: "I could
+  //   not do even one". It is not a set (history, logs, volume, records never see it): the next
+  //   try comes at once on a clearly lighter pin, and the load stays out of the next sessions
+  //   until his sets since then say he can lift it. dp/zeroTry.js. Pinned OFF in fp + sims.
+  dp_zero_reps_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30
