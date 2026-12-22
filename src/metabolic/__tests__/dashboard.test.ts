@@ -6,6 +6,7 @@ import { addDaysIso, buildSeries, energyBand, summarize } from '../../engine/met
 import { buildDashboard, fmtDayMonth, fmtKcal, fmtNum, fmtSigned, labPrediction, parseToken, readFeed } from '../viewModel';
 import { render, timelineSvg } from '../render';
 import { createTick, loadState } from '../main';
+import { createRng } from '../../engine/metabolic/rng';
 
 const TOKEN = '3f9a1c7e5b2d48a0c6e1f7b39d2a5e84';
 const DB = 'https://fittracker-c34e8-default-rtdb.example.app';
@@ -49,7 +50,7 @@ describe('parseToken / readFeed', () => {
 });
 
 describe('buildDashboard', () => {
-  it('120 days of data: B2 official + engine shadow + backtest + timeline window', () => {
+  it('120 days of data: B2, its replayed error and its line + timeline window', () => {
     const r = readFeed(feedJson(120));
     if (r.kind !== 'ok') throw new Error('feed');
     const vm = buildDashboard(r.ts, r.m);
@@ -58,7 +59,6 @@ describe('buildDashboard', () => {
     expect(vm.status).not.toBe('Calibrare');
     expect(vm.maintenance?.value).toBeCloseTo(s.b2!.maintenance, 6);
     expect(vm.maintenance!.lo).toBeLessThan(vm.maintenance!.value);
-    expect(vm.engine).not.toBeNull();
     expect(vm.todayKcal).toBe(1720);
     const yKcal = r.m.kcal.find(([d]) => d === addDaysIso(TODAY, -1))![1];
     expect(vm.yesterday).toEqual({ kcal: yKcal, energy: energyBand(yKcal, vm.maintenance!.value) });
@@ -68,8 +68,11 @@ describe('buildDashboard', () => {
     expect(vm.timeline.dates).toHaveLength(120);
     expect(vm.timeline.dates[119]).toBe(TODAY);
     expect(vm.timeline.kcal[119]).toBe(1720); // today's partial day is shown, not modelled
-    expect(vm.validation?.horizons).toBe(s.validation!.horizons.length);
-    expect(vm.validation?.ruleMet).toBe(s.validation!.verdict === 'engine better');
+    expect(vm.accuracy).toEqual({ windows: s.validation!.horizons.length, mae: s.validation!.maeB2 });
+    // The line is B2's own: 28 days, ending at the weight the projection starts from.
+    expect(vm.timeline.trend.filter((x) => x !== null)).toHaveLength(28);
+    expect(vm.timeline.trend[119]).toBe(s.b2!.atOrigin);
+    expect(vm.timeline.trend[119]! - vm.timeline.trend[112]!).toBeCloseTo(vm.trendKgWeek!, 9);
     expect(vm.defaultPlanKcal % 50).toBe(0);
   });
 
@@ -87,9 +90,9 @@ describe('buildDashboard', () => {
     const vm = buildDashboard(r.ts, r.m);
     expect(vm.status).toBe('Calibrare');
     expect(vm.maintenance).toBeNull();
-    expect(vm.engine).toBeNull();
     expect(vm.calibration).toEqual({ days: 9, weighIns: 2 }); // 5 data days (today's partial kcal does not count), 4 weigh-ins
-    expect(vm.validation).toBeNull();
+    expect(vm.accuracy).toBeNull();
+    expect(vm.timeline.trend.every((x) => x === null)).toBe(true);
     expect(labPrediction(vm, 2000, 28)).toEqual({ b2: null, engine: null });
   });
 
@@ -100,8 +103,8 @@ describe('buildDashboard', () => {
     const a = labPrediction(vm, 1900, 28);
     expect(labPrediction(vm, 1900, 28)).toEqual(a);
     expect(labPrediction(vm, 2600, 28).b2!.mean).toBeGreaterThan(a.b2!.mean);
-    expect(labPrediction(vm, 1900, 56).engine!.mean).toBeLessThan(a.engine!.mean);
-    expect(a.engine!.lo80).toBeLessThan(a.engine!.mean);
+    expect(labPrediction(vm, 1900, 56).b2!.mean).toBeLessThan(a.b2!.mean);
+    expect(a.engine).toBeNull();
     // B2 at exactly maintenance stays at today's regression weight.
     expect(labPrediction(vm, vm.maintenance!.value, 14).b2!.mean).toBeCloseTo(vm.summary.b2!.atOrigin, 9);
   });
@@ -133,7 +136,6 @@ describe('render (jsdom smoke)', () => {
     const q = (id: string) => root.querySelector(`[data-testid="${id}"]`);
     expect(q('status')?.textContent).toBe({ Calibrare: 'CALIBRATING', Provizoriu: 'PROVISIONAL', Validat: 'VALIDATED' }[vm.status]);
     expect(q('maintenance')?.textContent).toBe(fmtKcal(vm.maintenance!.value));
-    expect(q('stat-engine')?.textContent).toContain('Engine (testing)');
     expect(q('maintenance-note')?.textContent).toBe('estimate from your recent history, not a target');
     expect(q('stat-today')?.textContent).toBe('Today so far1,720Dec 16 · kcal');
     expect(q('stat-yesterday')?.textContent).toContain('Yesterday');
@@ -141,12 +143,9 @@ describe('render (jsdom smoke)', () => {
     expect(q('stat-phase')?.textContent).toContain('Cut');
     expect(q('timeline')?.querySelectorAll('svg circle').length).toBe(vm.timeline.weights.filter((w) => w !== null).length);
     expect(q('trend-line')).not.toBeNull();
-    expect(q('verdict')?.textContent).toContain('The official estimate stays B2.');
-    expect(q('rule')?.textContent).toMatch(/^(Met|Not met)\.$/);
+    expect(q('accuracy')?.textContent).toBe(`${Math.round(vm.accuracy!.mae * 1000)} g`);
+    expect(q('stat-trend-weight')?.textContent).toContain(`${fmtNum(vm.summary.b2!.atOrigin, 1)} kg`);
     expect([...root.querySelectorAll('h2')].map(el => el.textContent)).toEqual(['Energy', 'Body', 'Metabolism', 'Projection', 'Model confidence']);
-    expect(q('validation')?.querySelector('details')?.open).toBe(false);
-    expect(q('validation')?.querySelector('summary')?.textContent).toBe('Advanced diagnostics');
-    expect(q('validation')?.contains(q('stat-engine'))).toBe(true);
     expect(q('metabolism')?.querySelector('path')).not.toBeNull();
     expect(q('stat-delta-28')?.textContent).not.toContain('—');
     for (const days of [7, 14, 30]) expect(root.querySelector(`button[data-days="${days}"]`)).not.toBeNull();
@@ -162,6 +161,24 @@ describe('render (jsdom smoke)', () => {
     (root.querySelector('button[data-days="56"]') as HTMLButtonElement).click();
     expect(root.querySelector('button[data-days="56"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(root.textContent).not.toMatch(/[ăâîșşțţ]/i);
+  });
+
+  it('shows one model: no engine, no win rule, and no VALIDATED earned by them', () => {
+    // Three noisy weigh-ins a week, steady needs: a history on which the old engine wins its replay.
+    const won = Array.from({ length: 20 }, (_, seed) => {
+      const rng = createRng(seed + 1);
+      const feed: { weights: DatedValue[]; kcal: DatedValue[] } = { weights: [], kcal: [] };
+      for (let b = 329; b >= 0; b--) {
+        if ([0, 2, 5].includes(b % 7)) feed.weights.push([addDaysIso(TODAY, -b), Math.round((78.4 + 0.05 * b + 0.7 * rng.normal()) * 10) / 10]);
+        if (b > 0) feed.kcal.push([addDaysIso(TODAY, -b), 1840 + ((b * 53) % 210)]);
+      }
+      return feed;
+    }).find((f) => summarize(buildSeries(f.weights, f.kcal, TODAY)).status === 'Validat');
+    expect(won).toBeDefined();
+    const root = document.createElement('div');
+    render(root, { kind: 'ok', vm: buildDashboard(TS, { ...won!, phase: null }) });
+    expect(root.querySelector('[data-testid="status"]')?.textContent).toBe('PROVISIONAL');
+    expect(root.textContent).not.toMatch(/engine|experimental|smoothed|rule|\bMet\b|B1|verdict/i);
   });
 
   it('keeps missing days visible and excludes partial intake from the 28-day average', () => {
@@ -271,7 +288,7 @@ describe('refDate: the publisher day, in any time zone (Codex review 12-16)', ()
       const r = readFeed(raw);
       if (r.kind !== 'ok') throw new Error('feed');
       const vm = buildDashboard(r.ts, r.m);
-      return { todayIso: vm.todayIso, m: vm.maintenance, y: vm.yesterday, t: vm.trendKgWeek, k: vm.todayKcal, e: vm.engine };
+      return { todayIso: vm.todayIso, m: vm.maintenance, y: vm.yesterday, t: vm.trendKgWeek, k: vm.todayKcal, a: vm.accuracy };
     };
     const ny = run('America/New_York');
     const tokyo = run('Asia/Tokyo');
@@ -300,8 +317,7 @@ describe('food log paused (Codex review 12-16)', () => {
     expect(vm.foodLog).toBe('paused');
     expect(vm.status).toBe('Calibrare');
     expect(vm.maintenance).toBeNull();
-    expect(vm.engine).toBeNull();
-    expect(vm.validation).toBeNull();
+    expect(vm.accuracy).toBeNull();
     expect(vm.calibration).toBeNull();
     expect(labPrediction(vm, 2000, 28)).toEqual({ b2: null, engine: null });
     const root = document.createElement('div');

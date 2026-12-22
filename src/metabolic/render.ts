@@ -9,7 +9,6 @@ import {
   ENERGY_LABELS,
   LAB_HORIZONS,
   STATUS_LABELS,
-  VERDICT_TEXT,
   fmtDayMonth,
   fmtKcal,
   fmtNum,
@@ -168,7 +167,7 @@ export function timelineSvg(vm: DashboardVM): SVGElement | null {
     svg.append(s('rect', { x: x(i) - bw / 2, y: yk(k), width: bw, height: Math.max(1, PAD.t + ph - yk(k)), class: 'bar' },
       s('title', {}, `${fmtDayMonth(dates[i] ?? '')}: ${fmtKcal(k)} logged kcal`)));
   });
-  // Kalman trend line
+  // B2 trend line
   const pts = trend.map((v, i) => (v === null ? null : `${x(i).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean);
   if (pts.length > 1) svg.append(s('polyline', { points: pts.join(' '), class: 'trend', 'data-testid': 'trend-line' }));
   // weigh-ins
@@ -187,16 +186,12 @@ function timeline(vm: DashboardVM): HTMLElement {
   return card('Body', 'timeline',
     h('div', { class: 'stats' },
       stat('Last weigh-in', vm.lastWeight ? fmtNum(vm.lastWeight[1], 1) + ' kg' : 'No entry', vm.lastWeight ? fmtDayMonth(vm.lastWeight[0]) : '', 'weight'),
-      stat('Smoothed weight', current == null ? '—' : fmtNum(current, 1) + ' kg', 'Engine estimate', 'smoothed'),
+      stat('Trend weight', current == null ? '—' : fmtNum(current, 1) + ' kg', 'today, on the trend line', 'trend-weight'),
       stat('Trend', vm.trendKgWeek === null ? '—' : fmtSigned(vm.trendKgWeek, 2), 'kg/week (last 28 days)', 'trend')),
-    h('p', { class: 'sub' }, 'Smoothed change · ', [7, 14, 28].map(n => {
-      const prev = trend[trend.length - 1 - n];
-      return n + 'd: ' + (current == null || prev == null ? '—' : fmtSigned(current - prev, 1) + ' kg');
-    }).join('   /   ')),
     svg ?? h('p', { class: 'sub' }, 'No weigh-ins to show yet.'),
     svg ? h('p', { class: 'legend' },
       h('span', { class: 'lg dot' }), 'weigh-in ',
-      h('span', { class: 'lg line' }), 'trend (engine) ',
+      h('span', { class: 'lg line' }), 'trend (last 28 days) ',
       h('span', { class: 'lg bar' }), 'logged kcal (right axis)',
     ) : null,
   );
@@ -291,7 +286,7 @@ function lab(vm: DashboardVM, previous: HTMLElement | null): HTMLElement {
       out.append(inverse.checked ? 'Outside the simulator range. Try a later date or a closer weight.' : 'Enter 1,000 to 5,000 kcal/day.');
       return;
     }
-    const { b2, engine } = labPrediction(vm, kcal, horizon);
+    const { b2 } = labPrediction(vm, kcal, horizon);
     if (!b2) { out.append('Predictions start after calibration.'); return; }
     const delta = b2.mean - start;
     const band = energyBand(kcal, maintenance)!;
@@ -308,8 +303,6 @@ function lab(vm: DashboardVM, previous: HTMLElement | null): HTMLElement {
       projectionChart(start, b2.mean, b2.lo, b2.hi, horizon));
     if (b2.lo !== null && b2.hi !== null) out.append(h('p', { class: 'sub' },
       `Shaded range: ${fmtNum(b2.lo, 1)}–${fmtNum(b2.hi, 1)} kg from maintenance uncertainty alone.`));
-    if (engine) out.append(h('p', { class: 'sub', 'data-testid': 'lab-engine' },
-      `Experimental model: ${fmtNum(engine.mean, 1)} kg (80% range ${fmtNum(engine.lo80, 1)}–${fmtNum(engine.hi80, 1)}). B2 is official.`));
   }
 
   range.addEventListener('input', () => { num.value = range.value; update(); });
@@ -330,26 +323,15 @@ function lab(vm: DashboardVM, previous: HTMLElement | null): HTMLElement {
 // ── Validation ───────────────────────────────────────────────────────────
 
 function validation(vm: DashboardVM): HTMLElement {
-  const v = vm.validation;
-  const engine = vm.engine ? stat('Engine (testing)', `${fmtKcal(vm.engine.value)} ±${fmtKcal((vm.engine.hi - vm.engine.lo) / 2)}`, 'logged kcal/day', 'engine') : null;
-  if (!v) {
-    return card('Model confidence', 'validation', engine,
-      h('p', { class: 'sub' }, `Not testable yet: the first test needs ${vm.backtestNeedsDays} days of history. The official estimate stays B2.`));
+  const a = vm.accuracy;
+  if (!a) {
+    return card('Model confidence', 'validation',
+      h('p', { class: 'sub' }, `Not testable yet: the first test needs ${vm.backtestNeedsDays} days of history.`));
   }
-  const pct = (x: number) => `${Math.round(x * 100)}%`;
   return card('Model confidence', 'validation',
-    h('p', {}, 'Average weight prediction error across ', String(v.horizons), ' two-week tests: ',
-      h('strong', {}, Math.round(v.maeB2 * 1000) + ' g official'), ' · ', Math.round(v.maeEngine * 1000) + ' g experimental.'),
-    h('details', {}, h('summary', {}, 'Advanced diagnostics'), engine,
-    h('p', {}, `Tests run: ${v.horizons} (14 days each, no overlap).`),
-    h('p', {}, 'Mean error of the predicted weight: ',
-      h('span', { class: 'num' }, `B1 ${fmtNum(v.maeB1, 2)} kg · B2 ${fmtNum(v.maeB2, 2)} kg · engine ${fmtNum(v.maeEngine, 2)} kg`)),
-    Number.isFinite(v.coverage80) ? h('p', {}, `The engine's 80% range caught ${pct(v.coverage80)} of weigh-ins (target 65-95%).`) : null,
-    h('p', {}, `Rule set in advance: the engine must be at least 10% more accurate than ${v.best} and the 90% confidence interval of the difference must be below zero. `,
-      h('strong', { 'data-testid': 'rule' }, v.ruleMet ? 'Met.' : 'Not met.')),
-    v.ci90 ? h('p', { class: 'sub num' }, `Difference engine - ${v.best}: ${fmtSigned(v.meanDiff, 2)} kg (CI 90%: ${fmtSigned(v.ci90[0], 2)} ... ${fmtSigned(v.ci90[1], 2)})`) : null,
-    h('p', { 'data-testid': 'verdict' }, `${VERDICT_TEXT[v.verdict]} The official estimate stays B2.`),
-    ),
+    h('p', {}, 'Average weight prediction error across ', String(a.windows), ' two-week tests: ',
+      h('strong', { 'data-testid': 'accuracy' }, Math.round(a.mae * 1000) + ' g'), '.'),
+    h('p', { class: 'sub' }, 'Replayed on your history, using the food you logged in those weeks.'),
   );
 }
 

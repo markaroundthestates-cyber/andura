@@ -40,7 +40,7 @@ import { useProgresStore } from '../../stores/progresStore';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { localKey } from '../../lib/useSessionsByDate';
-import { energyBand } from '../../../engine/metabolic/summary';
+import { buildSeries, energyBand, summarize } from '../../../engine/metabolic/summary';
 import { buildDashboard, readFeed } from '../../../metabolic/viewModel';
 
 // Wed 2 Dec 2026 15:40 local.
@@ -178,22 +178,23 @@ describe('metabolic block — ON', () => {
     expect(m.yesterday).toEqual({ kcal: 2170, energy: energyBand(2170, m.today!.maintenance!) });
   });
 
-  it('today figures match the dashboard exactly (trend, engine, verdict, weigh-ins)', () => {
+  it('today figures match the dashboard exactly; the engine ones, no longer on the page, match the model', () => {
     seedHistory();
     const m = buildMetabolicBlock(NOW);
     const vm = buildDashboard(NOW, { weights: m.weights, kcal: m.kcal, phase: m.phase ?? null });
+    const { engine, validation } = summarize(buildSeries(m.weights, m.kcal, TODAY));
     expect(m.today?.status).toBe(vm.status);
     expect(m.today?.maintenance).toBe(Math.round(vm.maintenance!.value));
     expect(m.today?.trendKgWeek).toBe(Number(vm.trendKgWeek!.toFixed(2)));
     expect(m.today!.trendKgWeek!).toBeLessThan(0);
-    expect(m.today?.engine).toBe(Math.round(vm.engine!.value));
-    expect(vm.validation).not.toBeNull();
-    expect(m.today?.engineVerdict).toBe(vm.validation!.verdict);
+    expect(m.today?.engine).toBe(Math.round(engine!.tdee));
+    expect(validation).not.toBeNull();
+    expect(m.today?.engineVerdict).toBe(validation!.verdict);
     expect(m.today?.maintenanceRange).toBe(Math.round((vm.maintenance!.hi! - vm.maintenance!.lo!) / 2));
     expect(m.refDate).toBe(TODAY);
     expect(m.today!.maintenanceRange!).toBeGreaterThan(0);
-    expect(m.today?.engineRange).toBe(Math.round((vm.engine!.hi - vm.engine!.lo) / 2));
-    const v = vm.validation!;
+    expect(m.today?.engineRange).toBe(Math.round((engine!.hi80 - engine!.lo80) / 2));
+    const v = validation!;
     const best = Math.min(v.maeB1, v.maeB2);
     expect(m.today?.maeEngine).toBe(Number(v.maeEngine.toFixed(2)));
     expect(m.today?.maeBaseline).toBe(Number(best.toFixed(2)));
@@ -321,7 +322,7 @@ describe('metabolic block — clean input + honest status (each flag on its own)
     expect(JSON.stringify(m)).not.toMatch(/medication|metabolicEvents/i);
     const vm = dashboard(m);
     expect(vm.hold?.lastStable).toEqual(m.today!.lastStableMaintenance);
-    expect([vm.maintenance, vm.trendKgWeek, vm.engine, vm.yesterday]).toEqual([null, null, null, null]);
+    expect([vm.maintenance, vm.trendKgWeek, vm.yesterday]).toEqual([null, null, null]);
   });
 
   it('a deleted event holds nothing; page and feed agree on number and status', () => {

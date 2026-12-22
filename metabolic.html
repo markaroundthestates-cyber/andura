@@ -52,7 +52,7 @@
     .lg.line { height: 2px; background: var(--crimson-2); }
     .lg.bar { background: var(--crimson); opacity: .5; }
     .mode, .calories, .goal { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; }
-    .mode, summary { cursor: pointer; }
+    .mode { cursor: pointer; }
     .goal { flex-wrap: wrap; }
     .goal label { display: grid; gap: 4px; flex: 1; }
     input { accent-color: var(--crimson); min-width: 0; color-scheme: dark; }
@@ -63,9 +63,8 @@
     .forecast text:not(.axis) { font: 10px var(--mono); fill: var(--ink); }
     .question { font-weight: 600; font-size: 16px; }
     .outcome { font-size: 13px; }
-    .outcome strong, summary { color: #ff8291; }
-    details, .lab-out { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
-    summary { margin-bottom: 8px; }
+    .outcome strong { color: #ff8291; }
+    .lab-out { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
     .seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
     .seg button { background: transparent; color: var(--ink2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font: 12px var(--mono); cursor: pointer; }
     .seg button[aria-pressed="true"] { border-color: var(--crimson); color: var(--ink); }
