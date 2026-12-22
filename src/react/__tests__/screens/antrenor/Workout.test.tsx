@@ -2268,6 +2268,25 @@ describe('Workout — in-session responsive autoregulation wire', () => {
     // NO rep-axis in-session notice for a metric set.
     expect(screen.queryByTestId('insession-adjust-notice')).not.toBeInTheDocument();
   });
+
+  it('a hard bodyweight set lowers the reps of the next one, an easy one raises them (dp_bodyweight_next_set_v1)', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce({
+      ...PHASE_5_FIXTURE,
+      exercises: [
+        { id: 'ghr', name: 'Glute-Ham Raise', engineName: 'Glute-Ham Raise', sets: 4, targetReps: 8, targetKg: 0, restSec: 90, isBodyweight: true, bwFraction: 0.55 },
+      ],
+    });
+    renderWorkout();
+    await waitFor(() => expect(screen.getByTestId('setlog-tinta-reps')).toHaveTextContent('8'));
+    logSet('Greu');
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(screen.getByTestId('setlog-tinta-reps')).toHaveTextContent('7');
+    expect(screen.getByTestId('insession-adjust-notice')).toBeInTheDocument();
+    backdateFirstSet();
+    logSet('Usor');
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(screen.getByTestId('setlog-tinta-reps')).toHaveTextContent('8');
+  });
 });
 
 // ── First-session "building your baseline" note ──────────────────────────────

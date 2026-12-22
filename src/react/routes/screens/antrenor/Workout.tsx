@@ -58,6 +58,7 @@ import type { AggressiveReason } from '../../../lib/aaFrictionDetect';
 import { sanityCheckSet, ownLoadsForGuard } from '../../../../engine/dp/anomalyGuard.js';
 import type { SanityResult } from '../../../../engine/dp/anomalyGuard.js';
 import { recordExerciseSkip } from '../../../../engine/dp/exercisePain.js';
+import { bodyweightNextSet } from '../../../../engine/dp/bodyweightNextSet.js';
 import { getEngineSignals } from '../../../lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
@@ -1166,14 +1167,16 @@ export function Workout(): JSX.Element {
     // {adjust:false} and we no-op (honest: nothing to recalibrate against).
     // Bodyweight: the DP in-session "drop to X kg" recalibration is about
     // EXTERNAL load — it doesn't translate to a bodyweight movement (where the
-    // adjustment is fewer reps). Skip the weight pre-fill + notice for BW so we
-    // never tell a user doing 0-added push-ups to "switch to 50 kg".
+    // adjustment is fewer reps), so BW gets its own rule (bodyweightNextSet) and
+    // we never tell a user doing 0-added push-ups to "switch to 50 kg".
     // #7 — a time/carry/distance METRIC set seeds repsInput 0 (honorMetric) but
     // kgInput>0, so the USOR (easy) branch emitted a meaningless "urcam la 1 reps"
     // notice AND prefilled the next set's reps 0->1, corrupting the logged reps.
     // The rep-axis autoregulation has no meaning for a seconds/carry set — mirror
     // the bodyweight exclusion (same family as the metric anomaly/AA skips above).
-    if (!isLastSetOfExercise && !currentExercise.isBodyweight && !isMetricExercise) {
+    // A bodyweight move has no stack to step: its reps follow the set (dp_bodyweight_next_set_v1).
+    const isBw = currentExercise.isBodyweight === true;
+    if (!isLastSetOfExercise && !isMetricExercise && (!isBw || isEnabled('dp_bodyweight_next_set_v1'))) {
       const curSlot = slotAt(currentSetIdx);
       const nextSlot = slotAt(currentSetIdx + 1);
       // dp_insession_override_follow_v1 (founder 2026-12-14) — an opener he skipped is
@@ -1190,7 +1193,10 @@ export function Workout(): JSX.Element {
       // the NEXT set index so the engine can measure performance deviation and
       // apply the fatigue taper. The engine decides phase-aware whether to move
       // weight (newKg) or reps (newReps, weight held = holdKg).
-      const adjust = DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
+      const adjust = (isBw ? bodyweightNextSet({
+        reps: repsInput, recReps, rpe: INSESSION_RATING_TO_RPE[rating], addedKg: kgInput,
+        maxReps: DP.getRepsRange(engineKey)[1] ?? 12,
+      }, t) : DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
         energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
         // Shared current-recommended-load: feed the engine the LIVE rec (recKg/
         // recReps), not the stale per-exercise target — so a prior in-session
@@ -1211,7 +1217,7 @@ export function Workout(): JSX.Element {
         // engine learn from it; otherwise the engine self-skips calibration on a
         // suspect value (belt-and-suspenders to the UI confirm gate).
         userConfirmed,
-      }) as {
+      })) as {
         adjust: boolean;
         dir?: 'down' | 'up';
         newKg?: number;

@@ -43,7 +43,7 @@ import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js';
-import { easyHit, easyHitRun, easyRunGrowth } from './dp/easyRun.js';
+import { easyHit, easyHitRun, easyRunGrowth, limitClimb } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -1923,9 +1923,7 @@ export const DP = {
           if (down < climbKg && down >= lastW) climbKg = down;
         }
       }
-      if (climbKg <= lastW) climbKg = provenCatchUp
-        ? Math.min(provenW, getNextWeight(lastW, ex))
-        : getNextWeight(lastW, ex);
+      if (climbKg <= lastW) climbKg = provenCatchUp ? Math.min(provenW, getNextWeight(lastW, ex)) : getNextWeight(lastW, ex);
       if (climbKg > lastW) {
         // Respect the exercise cap (never climb past a defensive MAX_KG).
         if (maxKg && climbKg > maxKg) climbKg = roundToEquipmentWeight(maxKg, ex);
@@ -2846,6 +2844,7 @@ export const DP = {
       }
     }
 
+    if (!result.returnDeload && result.kg > 0) limitClimb(result, this.getState(ex), this.getLogs(ex, 60), { rMin: rMinSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_climb_known_limit_v1
     // F2 §3 / F3 #6 — intensity corridor (e1RM band) as the LAST load step, after every
     // gate. Bounds implied %1RM into the goal band. EXEMPT during a return-deload comeback
     // (F2 §3b, never fight the ramp). Goal scope: dp_intensity_corridor_v1 opens it for

@@ -4,7 +4,7 @@
 // graceful null on empty, and RO no-diacritics (D-LEGACY-064).
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { composeCoachInsight, getPlanAllocationByGroup } from '../../lib/coachInsight';
+import { composeCoachInsight, leadCoachInsight, getPlanAllocationByGroup } from '../../lib/coachInsight';
 import type { CoachAdaptation, PlannedExercise } from '../../lib/engineWrappers.types';
 import { setLocale, _resetI18nCache } from '../../../i18n/index.js';
 
@@ -479,5 +479,14 @@ describe('composeCoachInsight — RO no-diacritics (D-LEGACY-064)', () => {
     ]);
     expect(line).not.toBeNull();
     expect(RO_DIACRITICS.test(line!)).toBe(false);
+  });
+});
+
+describe('dp_second_session_v1 - the second session of the day says what it is', () => {
+  it('leads the line, per kind of session', () => {
+    const line = (cause: 'finish' | 'bonus' | 'light') => leadCoachInsight([{ kind: 'recovery-cut', group: 'spate' }, { kind: 'second-session', cause }]);
+    expect(line('bonus')).toMatchObject({ kind: 'second-session' });
+    expect(new Set((['finish', 'bonus', 'light'] as const).map((c) => line(c)?.line)).size).toBe(3);
+    expect(line('light')?.line).not.toContain('coachInsight.');
   });
 });

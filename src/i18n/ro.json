@@ -352,7 +352,12 @@
       "recoveryCut": "Am redus azi din {group} - inca isi revine de la ultima sesiune.",
       "recoveryCutAerobic": "Am redus azi din {group} - cardio-ul recent inca se simte acolo.",
       "weaknessAmp": "Impingem mai mult pe {group} - a ramas in urma.",
-      "imbalanceFix": "Adaugam volum pe {group} ca sa echilibram corpul."
+      "imbalanceFix": "Adaugam volum pe {group} ca sa echilibram corpul.",
+      "secondSession": {
+        "finish": "Te-ai antrenat deja azi - asta e restul planului de azi.",
+        "bonus": "Te-ai antrenat deja azi - acum lucram alti muschi, cu mai putine serii.",
+        "light": "Te-ai antrenat deja azi - una scurta si usoara, sa fii odihnit maine."
+      }
     }
   },
   "coachCalibration": {
@@ -410,6 +415,7 @@
     "adjust": {
       "greuWeight": "Ai dat greu - coboram la {kg} kg pe setul urmator",
       "greuReps": "Ai dat greu - coboram la {reps} reps pe setul urmator",
+      "greuNoAdded": "A fost greu - urmatorul set fara greutate adaugata",
       "usorWeight": "Ti-a fost usor - urcam la {kg} kg pe setul urmator",
       "usorReps": "Ti-a fost usor - urcam la {reps} reps pe setul urmator",
       "taperReps": "Oboseala se aduna - tintim {reps} reps pe setul urmator",

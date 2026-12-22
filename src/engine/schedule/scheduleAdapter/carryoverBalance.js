@@ -267,6 +267,8 @@ export function detectDoneEarlySwap({
   }
   /** @type {Map<number, string>} weekday → the cluster that day actually trained */
   const actual = new Map();
+  /** @type {Set<number>} days that did their own cluster, whatever else they did */
+  const didOwn = new Set();
   for (const [day, groups] of byDay) {
     const own = activeWeek[day] ? clusterOf(day) : null;
     // dp_rear_delt_pull_day_v1 — a day that trained EVERY group of its own cluster did
@@ -278,6 +280,12 @@ export function detectDoneEarlySwap({
       actual.set(day, own);
       continue;
     }
+    // dp_second_session_v1 — a day that did its own cluster (all its main groups, or all but
+    // one) and an upper session in the evening read as 'upper': Thursday's upper day became
+    // legs, the day before Friday's legs.
+    const main = own ? clusterMainGroups(own) : [];
+    const ownHits = main.filter((g) => groups.has(g)).length;
+    if (own && ownHits >= 2 && ownHits >= main.length - 1 && isEnabled('dp_second_session_v1')) didOwn.add(day);
     let best = own;
     let bestN = own ? [...clusterTrainedGroups(own)].filter((g) => groups.has(g)).length : -1;
     for (const c of weekClusters) {
@@ -288,7 +296,7 @@ export function detectDoneEarlySwap({
   }
   const done = new Set(actual.values());
   for (const [day, did] of actual) {
-    if (did !== today || !activeWeek[day]) continue;
+    if (did !== today || !activeWeek[day] || didOwn.has(day)) continue;
     const skipped = clusterOf(day);
     if (skipped === today || done.has(skipped)) continue;
     return { cluster: skipped, fromDay: day };

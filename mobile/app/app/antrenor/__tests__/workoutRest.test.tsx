@@ -323,6 +323,19 @@ describe('Workout — rest + transition across remounts / app kill', () => {
     expect(useWorkoutStore.getState().restEndsAt).toBeNull();
   });
 
+  it('a hard bodyweight set lowers the reps of the next one (dp_bodyweight_next_set_v1)', async () => {
+    const ghr = { ...EXERCISES[1], id: 'ex-ghr', name: 'Glute-Ham Raise', engineName: 'Glute-Ham Raise', sets: 3, targetKg: 0, targetReps: 8, isBodyweight: true, bwFraction: 0.55 };
+    const start = seedLiveSession({ exIdx: 1, history: { 0: [SET] } });
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: [EXERCISES[0], ghr] as never } });
+    planSpy.mockResolvedValue({ ...PLAN, exercises: [EXERCISES[0], ghr] } as never);
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-greu'));
+    expect(useWorkoutStore.getState().liveRec).toMatchObject({ kg: 0, reps: 7 });
+  });
+
   // Every store write persists the whole store (~0.2 MB with the founder's history):
   // the rest and its phase go in ONE write each way — never a persisted 'rest' without
   // its end time, or an end time while still 'logging'.

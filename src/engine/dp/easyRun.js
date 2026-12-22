@@ -45,3 +45,75 @@ export function easyRunGrowth(rows, rMin, run) {
   if (rows[n]) sessions.delete(keyOf(rows[n]));
   return Math.min(bySets, Math.max(0, sessions.size - 1));
 }
+
+/** Longer than this between two sets = a break: what he lifted before it comes back in part. */
+const BREAK_MS = 21 * 86400000;
+const AFTER_BREAK = 0.85;
+/** Sets this close to the newest one belong to the same session. */
+const LAST_SESSION_MS = 6 * 3600000;
+/** A set under this share of the target reps failed: it does not show the load is his. */
+const FAILED_SHARE = 0.6;
+
+/**
+ * dp_climb_known_limit_v1 (2026-12-22, probe follow1222) — the find-your-weight step (+20-50%)
+ * is for a lifter whose limit nobody has seen: all sets easy. Once a set at some load was no
+ * longer easy, a run of easy sessions (a deload, a comeback, a lighter day) is not news about
+ * the loads above it: DB Shrug worked at 27.5-30 went 27.5 -> 40 and came out as 1 rep. The
+ * step then stops at the heaviest load he really did; past it, one pin at a time.
+ * With easy sets only, it stops where his best set of the last session no longer predicts a
+ * set: Hip Thrust 95 x 11 easy went to 125 and came out as 3-4 reps.
+ * @param {Array<any>} rows newest-first SET rows
+ * @param {number} climbKg the step's load
+ * @param {{ lastW: number, next: number, rMin: number, prev: (kg: number) => number }} o next = one pin up
+ * @returns {number} the load to climb to
+ */
+export function climbWithinKnown(rows, climbKg, { lastW, next, rMin, prev }) {
+  if (!(next > lastW) || climbKg <= next || !isEnabled('dp_climb_known_limit_v1')) return climbKg;
+  let known = 0;
+  let seen = false;
+  let share = 1;
+  rows.forEach((l, i) => {
+    if (i > 0 && Number(rows[i - 1].ts) - Number(l.ts) >= BREAK_MS) share = AFTER_BREAK;
+    if (rpeOf(l) > 6.5) seen = true;
+    if (repsOf(l) >= rMin * FAILED_SHARE) known = Math.max(known, Number(l.w) * share);
+  });
+  if (!seen) {
+    const e1 = Math.max(...rows.filter((l) => Number(rows[0].ts) - Number(l.ts) < LAST_SESSION_MS)
+      .map((l) => Number(l.w) * (1 + (repsOf(l) + EASY_RESERVE) / 30)));
+    known = Math.max(known, e1 / (1 + (rMin * FAILED_SHARE) / 30));
+  }
+  let to = climbKg;
+  while (to > next && to > known + 0.25) {
+    const down = prev(to);
+    if (!(down < to)) break;
+    to = down;
+  }
+  return Math.max(next, to);
+}
+
+/**
+ * climbWithinKnown onto a CATCH UP recommendation, after the calibration and the look-ahead
+ * (they add pins of their own); a hard set never snaps up (snapDownAfterHard).
+ * @param {any} result @param {{ lastW: number, lastReps: number, lastRPE: number }} last
+ * @param {Array<any>} rows
+ * @param {{ rMin: number, next: (kg: number) => number, prev: (kg: number) => number }} o
+ */
+export function limitClimb(result, last, rows, { rMin, next, prev }) {
+  if (!rows.length) return;
+  snapDownAfterHard(result, last, prev);
+  if (result.status !== 'CATCH UP') return;
+  result.kg = climbWithinKnown(rows, result.kg, { lastW: last.lastW, next: next(last.lastW), rMin, prev });
+}
+
+/**
+ * dp_climb_known_limit_v1 — a load that is not on today's machine (30 kg at the other gym,
+ * pins 27.5 / 32 here) snaps to the nearer pin. After a hard set short of its target that pin
+ * may not be the heavier one.
+ * @param {any} result @param {{ lastW: number, lastReps: number, lastRPE: number }} last
+ * @param {(kg: number) => number} prev
+ */
+export function snapDownAfterHard(result, { lastW, lastReps, lastRPE }, prev) {
+  if (!(lastRPE >= 8.5) || !(lastReps < result.repsTarget) || !(result.kg > lastW)) return;
+  const down = prev(result.kg);
+  if (down > 0 && down < lastW && isEnabled('dp_climb_known_limit_v1')) result.kg = down;
+}
