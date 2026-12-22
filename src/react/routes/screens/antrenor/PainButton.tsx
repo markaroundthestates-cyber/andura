@@ -46,7 +46,8 @@ import { useWorkoutStore } from '../../../stores/workoutStore';
 import { edgeFlash, haptic } from '../../../lib/motion';
 import { t } from '../../../../i18n/index.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
-import { pinPain, clearPainPin, isPinnedPainful } from '../../../../engine/dp/painMemory.js';
+import { pinPain, clearPainPin, getPainPins } from '../../../../engine/dp/painMemory.js';
+import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
 
 export type BodyRegion =
   | 'gat'
@@ -150,14 +151,11 @@ export function PainButton(): JSX.Element {
   // pain memory so the exercise is proactively substituted next session (flag-gated).
   const activeExercise = navState?.activeExercise;
   // #64 clear-UX ("No longer hurts" / "Nu ma mai doare") — reversible: deletes the
-  // pin so the exercise returns to normal selection next session. Shown only when
-  // the active exercise is currently pinned (flag-gated). Placement here is the
-  // natural pain surface; the design pass owns the final coach-surface placement.
-  const showClearPin =
-    isEnabled('dp_pain_memory_v1') &&
-    typeof activeExercise === 'string' &&
-    !!activeExercise &&
-    isPinnedPainful(activeExercise);
+  // pin so the exercise returns to normal selection next session. Offered for EVERY
+  // pinned exercise, newest first: a pinned one is replaced in the plan, so it is
+  // never the active exercise again and could not be cleared from there (flag-gated).
+  const [pins, setPins] = useState(getPainPins);
+  const painful = Object.entries(pins).sort(([, a], [, b]) => (b.pinnedTs ?? 0) - (a.pinnedTs ?? 0));
 
   function handleContinue(): void {
     if (!region) return;
@@ -204,14 +202,13 @@ export function PainButton(): JSX.Element {
     navigate(gotoPath('antrenor'));
   }
 
-  // #64 clear the durable pain pin for the active exercise (reversible). Toast +
-  // return to the workout so the next session re-prescribes the original lift.
-  function handleClearPin(): void {
-    if (typeof activeExercise !== 'string' || !activeExercise) return;
-    clearPainPin(activeExercise);
+  // #64 clear one durable pain pin (reversible): the next session re-prescribes the
+  // original lift. Stays here — there may be more to clear.
+  function handleClearPin(engineName: string): void {
+    clearPainPin(engineName);
+    setPins(getPainPins());
     haptic(10);
     toast.show({ message: t('painButton.clearPinToast'), variant: 'success' });
-    navigate(inSession ? gotoPath('workout') : gotoPath('antrenor'));
   }
 
   function handleBack(): void {
@@ -296,15 +293,39 @@ export function PainButton(): JSX.Element {
       >
         {t('painButton.exitCta')}
       </button>
-      {showClearPin && (
-        <button
-          type="button"
-          onClick={handleClearPin}
-          data-testid="pain-clear-pin"
-          className="w-full mt-2 py-3 text-green text-sm font-medium"
-        >
-          {t('painButton.clearPinCta')}
-        </button>
+      {isEnabled('dp_pain_memory_v1') && (
+        <div className="mt-6" data-testid="pain-list">
+          <h2 className="text-sm font-bold text-ink mb-3">{t('painButton.listTitle')}</h2>
+          {painful.length === 0 && (
+            <p className="text-sm text-ink3" data-testid="pain-list-empty">{t('painButton.listEmpty')}</p>
+          )}
+          <div className="flex flex-col gap-2">
+            {painful.map(([engineName, pin]) => {
+              const name = toExerciseDisplay(engineName).name;
+              return (
+                <div
+                  key={engineName}
+                  data-testid={`pain-row-${engineName}`}
+                  className="pulse-card pulse-card-tight flex items-center gap-2 py-1 pl-3.5 pr-1"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-ink2">{name}</p>
+                    {pin.region && <p className="text-xs text-ink3">{t(`painButton.regions.${pin.region}`)}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleClearPin(engineName)}
+                    data-testid={`pain-clear-${engineName}`}
+                    aria-label={t('painButton.clearPinAria', { name })}
+                    className="press-feedback px-3 min-h-[48px] text-olive text-sm font-medium"
+                  >
+                    {t('painButton.clearPinCta')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
       {/* §F-pain-button-02 closing italic — verbatim mockup L1021. Safety
           cue NU paternalistic per D-LEGACY-061 (informativ daca presets nu se

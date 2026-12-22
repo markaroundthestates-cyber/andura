@@ -28,7 +28,7 @@ import {
   enrichExercisesWithPR,
   refreshPRRecordsFromLogs,
 } from '../../../../src/react/lib/prRecordsWriteback';
-import { endLive } from '../../../../src/react/lib/liveSession';
+import { endLive, liveWith } from '../../../../src/react/lib/liveSession';
 import { publishDesktopFeed } from '../../../../src/react/lib/desktopFeed';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { DB, todTs } from '../../../../src/db.js';
@@ -208,6 +208,7 @@ export default function PostRpe(): React.JSX.Element {
       ...(energy !== undefined ? { energyEmoji: energy, energy } : {}),
       ...(energyUserReported ? { energyUserReported: true } : {}),
       ...(isEnabled('dp_session_rating_on_summary_v1') ? { rating } : {}),
+      ...liveWith(live),
     };
 
     finishSession(summary);

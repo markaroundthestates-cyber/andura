@@ -238,6 +238,9 @@ export interface LastSessionSummary {
   energyUserReported?: boolean;
   // Training partner's name when this session came from them (partner.ts).
   fromPartner?: string;
+  // Friends (uids) who were in the live session this one was trained in: each saved his
+  // own, so it is not offered to them ("Trimite si lui").
+  liveWith?: string[];
 }
 
 // ── Logs writeback shim (CRIT #2 shape-check audit chat 5) ─────────────────
@@ -361,7 +364,8 @@ export interface WorkoutState {
   sessionTrainWith: string[];
   // The live session this workout belongs to (host = me when I started it with
   // friends, else the friend whose plan I joined) — beats go to liveSessions/<host>.
-  liveSession: { host: string; startedAt: number } | null;
+  // `friends` = the uids seen training in it (noteLiveFriends).
+  liveSession: { host: string; startedAt: number; friends?: string[] } | null;
   // Friends' order marks ("Ocupat" / "Fa-l acum") already followed on this session's list,
   // key → the mark's time. Persisted: a mark stays fresh for minutes, so a workout reopened
   // meanwhile would move the exercise again. Same lifecycle as sessionExercises.
@@ -546,7 +550,7 @@ export interface WorkoutActions {
   setSessionTimeBudgetMin: (min: number | null) => void;
   setSessionBodyweightOnly: (on: boolean) => void;
   setSessionTrainWith: (uids: string[]) => void;
-  setLiveSession: (live: { host: string; startedAt: number } | null) => void;
+  setLiveSession: (live: WorkoutState['liveSession']) => void;
   /** A friend's order mark was followed; `keepMs` = how long a mark can still be read. */
   addFollowedMark: (key: string, at: number, keepMs: number) => void;
   // U-05 (HIGH) — day-boundary streak. `now` injectabil (default Date.now())

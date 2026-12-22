@@ -13,6 +13,8 @@ import {
   type PainCdlEntry,
 } from '../../../routes/screens/antrenor/PainButton';
 import { DB } from '../../../../db.js';
+import { pinPain, isPinnedPainful } from '../../../../engine/dp/painMemory.js';
+import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 
 function LocationProbe(): JSX.Element {
@@ -40,6 +42,38 @@ function renderPainButton(initialState?: { from?: string }) {
     </MemoryRouter>
   );
 }
+
+describe('PainButton — exercises with pain recorded', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('nothing recorded: the empty state', () => {
+    renderPainButton();
+    expect(screen.getByTestId('pain-list-empty')).toHaveTextContent(/No exercises with pain recorded/i);
+  });
+
+  it('lists every one, also with no active exercise (replaced in the plan), newest first; each clears on its own', () => {
+    pinPain('Barbell Bench Press', { region: 'umar-drept', intensity: 2, nowMs: 1 });
+    pinPain('Leg Press', { region: 'genunchi-stang', intensity: 1, nowMs: 2 });
+    renderPainButton();
+    expect(screen.getAllByTestId(/^pain-row-/).map((r) => r.dataset.testid)).toEqual(['pain-row-Leg Press', 'pain-row-Barbell Bench Press']);
+    expect(screen.getByTestId('pain-row-Barbell Bench Press')).toHaveTextContent(/Right shoulder/);
+    expect(screen.queryByTestId('pain-list-empty')).not.toBeInTheDocument();
+
+    const clear = screen.getByTestId('pain-clear-Barbell Bench Press');
+    expect(clear).toHaveAccessibleName(`No longer hurts on ${toExerciseDisplay('Barbell Bench Press').name}`);
+    fireEvent.click(clear);
+    expect(isPinnedPainful('Barbell Bench Press')).toBe(false);
+    expect(isPinnedPainful('Leg Press')).toBe(true);
+    // The same clearing as before: the region's report stops counting too.
+    expect(DB.get<Array<{ type: string; region: string }>>(PAIN_CDL_KEY)![0]).toMatchObject({ type: 'pain-cleared', region: 'umar-drept' });
+    expect(screen.queryByTestId('pain-row-Barbell Bench Press')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('pain-clear-Leg Press'));
+    expect(screen.getByTestId('pain-list-empty')).toBeInTheDocument();
+  });
+});
 
 describe('PainButton — render', () => {
   it('renders SubHeader title "Something hurts" (EN default)', () => {

@@ -1561,7 +1561,10 @@
     "exitCta": "Save and exit",
     "medicalCue": "If none fits, stop the session and consult a doctor.",
     "reassureToast": "Safety comes first. We've adjusted the rest of the session.",
-    "clearPinCta": "No longer hurts - bring this exercise back",
+    "listTitle": "Exercises with pain recorded",
+    "listEmpty": "No exercises with pain recorded.",
+    "clearPinCta": "No longer hurts",
+    "clearPinAria": "No longer hurts on {name}",
     "clearPinToast": "Got it - this exercise is back to normal."
   },
   "setLog": {

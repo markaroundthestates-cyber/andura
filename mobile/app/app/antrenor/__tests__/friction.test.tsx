@@ -8,6 +8,7 @@
 // data, so the screens render their honest baselines.
 
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
@@ -27,7 +28,8 @@ import AparateLipsa from '../aparate-lipsa';
 import ScheduleOverride from '../schedule-override';
 import { ScheduleDayPreviewSheet } from '../../../../components/Calendar/ScheduleDayPreviewSheet';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
-import { isPinnedPainful, clearPainPin } from '../../../../../src/engine/dp/painMemory.js';
+import { isPinnedPainful, clearPainPin, pinPain } from '../../../../../src/engine/dp/painMemory.js';
+import { DB } from '../../../../../src/db.js';
 import { t } from '../../../../../src/i18n/index.js';
 import {
   getMissingEquipmentExercises,
@@ -119,16 +121,39 @@ describe('PainButton (W3c)', () => {
     });
     mockParams = { from: 'workout', activeExercise: 'Barbell Bench Press' };
     const first = render(<PainButton />);
-    expect(screen.queryByTestId('pain-clear-pin')).toBeNull();
+    expect(screen.queryByTestId('pain-clear-Barbell Bench Press')).toBeNull();
     fireEvent.press(screen.getByTestId('pain-region-umar-drept'));
     fireEvent.press(screen.getByTestId('pain-continue'));
     expect(isPinnedPainful('Barbell Bench Press')).toBe(true);
     first.unmount();
 
     render(<PainButton />);
-    fireEvent.press(screen.getByTestId('pain-clear-pin'));
+    fireEvent.press(screen.getByTestId('pain-clear-Barbell Bench Press'));
     expect(isPinnedPainful('Barbell Bench Press')).toBe(false);
-    expect(pushMock).toHaveBeenLastCalledWith('/app/antrenor/workout');
+  });
+
+  it('lists every exercise with pain recorded, each cleared on its own, then the empty state', () => {
+    const cdl = DB.get('pain-cdl');
+    pinPain('Barbell Bench Press', { region: 'umar-drept', intensity: 2, nowMs: 1 });
+    pinPain('Leg Press', { region: 'genunchi-stang', intensity: 1, nowMs: 2 });
+    // Opened with no active exercise: both were replaced in the plan.
+    render(<PainButton />);
+    expect(screen.getAllByTestId(/^pain-row-/).map((r) => r.props.testID)).toEqual(['pain-row-Leg Press', 'pain-row-Barbell Bench Press']);
+    expect(screen.queryByTestId('pain-list-empty')).toBeNull();
+
+    const clear = screen.getByTestId('pain-clear-Barbell Bench Press');
+    expect(clear.props.accessibilityLabel).toBe(t('painButton.clearPinAria', { name: toExerciseDisplay('Barbell Bench Press').name }));
+    expect(StyleSheet.flatten(clear.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    fireEvent.press(clear);
+    expect(isPinnedPainful('Barbell Bench Press')).toBe(false);
+    expect(isPinnedPainful('Leg Press')).toBe(true);
+    // The same clearing as before: the region's report stops counting too.
+    expect((DB.get('pain-cdl') as { type: string; region: string }[])[0]).toMatchObject({ type: 'pain-cleared', region: 'umar-drept' });
+    expect(pushMock).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('pain-clear-Leg Press'));
+    expect(screen.getByTestId('pain-list-empty')).toBeTruthy();
+    DB.set('pain-cdl', cdl ?? []);
   });
 });
 

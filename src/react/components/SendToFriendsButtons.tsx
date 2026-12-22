@@ -2,7 +2,8 @@
 // PostSummary (right after a session) and IstoricDetail (forgot, or trained with
 // someone you did not pick). A friend picked on "Cu cine te antrenezi azi?" already
 // got the session on its own, so their row reads sent. Nothing renders without
-// friends; a session that came FROM a friend is never offered back.
+// friends; a session that came FROM a friend is never offered back, nor one to a friend
+// who was in its live session (he saved his own).
 
 import type { JSX } from 'react';
 import { useState } from 'react';
@@ -12,7 +13,7 @@ import { cachedFriends, partnerEnabled, sendSessionToFriend, wasSentToFriend } f
 import type { LastSessionSummary } from '../stores/workoutStore';
 
 export function SendToFriendsButtons({ session, className = '' }: { session: LastSessionSummary; className?: string }): JSX.Element | null {
-  const friends = partnerEnabled() && !session.fromPartner ? cachedFriends() : [];
+  const friends = partnerEnabled() && !session.fromPartner ? cachedFriends().filter((f) => !session.liveWith?.includes(f.uid)) : [];
   const [sent, setSent] = useState<ReadonlySet<string>>(() => new Set(friends.filter((f) => wasSentToFriend(session.ts, f.uid)).map((f) => f.uid)));
   if (friends.length === 0) return null;
   return (

@@ -757,6 +757,17 @@ describe('PostRpe — training together', () => {
     end.mockRestore(); send.mockRestore();
   });
 
+  it('the saved session keeps who was in the live one, so it is not offered to them', async () => {
+    const live = await import('../../../lib/liveSession');
+    const end = vi.spyOn(live, 'endLive').mockResolvedValue(undefined);
+    useWorkoutStore.setState({ liveSession: { host: 'friend-a', startedAt: 1, friends: ['friend-a', 'friend-b'] } });
+    renderPostRpe();
+    await waitFor(() => expect(getTodayWorkout).toHaveBeenCalled());
+    submit(/Just right/i);
+    await waitFor(() => expect(useWorkoutStore.getState().lastSession?.liveWith).toEqual(['friend-a', 'friend-b']));
+    end.mockRestore();
+  });
+
   it('training alone touches no live session', async () => {
     const live = await import('../../../lib/liveSession');
     const end = vi.spyOn(live, 'endLive').mockResolvedValue(undefined);
@@ -766,6 +777,7 @@ describe('PostRpe — training together', () => {
     submit(/Just right/i);
     await waitFor(() => expect(useWorkoutStore.getState().lastSession).not.toBeNull());
     expect(end).not.toHaveBeenCalled();
+    expect(useWorkoutStore.getState().lastSession).not.toHaveProperty('liveWith');
     end.mockRestore();
   });
 });
