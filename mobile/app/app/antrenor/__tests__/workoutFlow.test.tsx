@@ -246,6 +246,26 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     expect(second!.kg).toBe(second!.recKg);
   });
 
+  it('a load changed and put back is untouched: the next set opens on the announced load (audit R5-067)', async () => {
+    render(<Workout />);
+    await screen.findByTestId('setlog-tinta-log-btn');
+    await act(async () => {});
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(screen.getByTestId('setlog-postlog-edit'));
+    fireEvent.changeText(screen.getByTestId('kg-input'), '65');
+    fireEvent.changeText(screen.getByTestId('kg-input'), '60');
+    fireEvent.press(await screen.findByTestId('setrating-greu'));
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    await screen.findByTestId('setlog-tinta-log-btn');
+    fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+    fireEvent.press(await screen.findByTestId('setrating-potrivit'));
+    const aa = screen.queryByTestId('aa-friction-continue');
+    if (aa) fireEvent.press(aa);
+    const second = useWorkoutStore.getState().history[0]![1]!;
+    expect(second.recKg).toBeLessThan(60);
+    expect(second.kg).toBe(second.recKg);
+  });
+
   it('a cold-start set is a calibration level-set (stamped, no PR wall entry)', async () => {
     render(<Workout />);
     await logOneSet('potrivit');

@@ -2007,7 +2007,7 @@ function WorkoutScreen(): React.JSX.Element {
                 onKgChange={(n) => {
                   bumpActivity();
                   setInputDirty(true);
-                  setKgDirty(true);
+                  setKgDirty(n !== recKg); // back on the shown load = untouched
                   setKgInput(n);
                 }}
                 onRepsChange={(n) => {
