@@ -838,12 +838,12 @@ export const DP = {
       const sets = byEx[ex]
         .slice()
         .sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0)) // oldest-first
-        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, repMax, rk: l.rk, demoKg }));
+        .map((l) => ({ w: Number(l.w), reps: l.reps, rpe: Number(l.rpe) || 7, repTarget: rMin, repMax, rk: l.rk, demoKg, ts: Number(l.ts) || 0 }));
       const perEx = temperamentBiasFromLogs(sets);
       if (perEx) learned.push([ex, perEx]);
       for (const s of sets) globalObs.push(s);
     }
-    const g = globalObs.length ? temperamentBiasFromLogs(globalObs) : null;
+    const g = temperamentBiasFromLogs(isEnabled('dp_rating_evidence_v1') ? globalObs.sort((a, b) => a.ts - b.ts) : globalObs); // the last sets weigh most: by date, not lift by lift (R5-147)
     if (g) learned.push([TEMPERAMENT_GLOBAL_KEY, g]);
     if (learned.length) saveTemperaments(learned); // quota-guarded; never throws
   },

@@ -88,6 +88,18 @@ describe('one correction, counted once', () => {
   });
 });
 
+describe('the correction for all lifts together (audit R5-147)', () => {
+  it('is the same whichever lift was logged first', () => {
+    // Cable Row: "greu" with many reps left. Lat Pulldown: "usor", short of the range.
+    const row = rows(9, { ex: 'Cable Row', reps: '20', rpe: 8.5 }).reverse();
+    const pull = [...rows(1, { rpe: 7.5 }), ...rows(9, { reps: '5' })].map((r) => ({ ...r, ts: r.ts + 60_000 })).reverse();
+    const learned = (list) => { localStorage.removeItem(TEMPERAMENT_KEY); learnFrom(list); return DB.get(TEMPERAMENT_KEY)[GLOBAL_KEY].bias; };
+    expect(learned([...row, ...pull])).toBe(learned([...pull, ...row]));
+    flags(false);
+    expect(Math.abs(learned([...row, ...pull]) - learned([...pull, ...row]))).toBeGreaterThan(0.3);
+  });
+});
+
 describe('values learned the old way', () => {
   it('are not read, and the next session drops them', () => {
     DB.set(TEMPERAMENT_KEY, { [LIFT]: { bias: -1.5, n: 40 }, 'Leg Press': { bias: -1.2, n: 30 }, [GLOBAL_KEY]: { bias: -1.4, n: 300 } });
