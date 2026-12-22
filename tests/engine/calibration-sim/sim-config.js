@@ -68,6 +68,10 @@ export function resetStore() {
   } catch {
     /* jsdom always provides localStorage */
   }
+  // Audit R5 (2026-12-22) — learning fixes, OFF for the same reason as the flags above.
+  const r5 = ['dp_skip_decay_v1'];
+  const pinned = JSON.parse(localStorage.getItem('_devFlags') || '{}');
+  localStorage.setItem('_devFlags', JSON.stringify({ ...pinned, ...Object.fromEntries(r5.map((f) => [f, false])) }));
 }
 
 // ── deterministic RNG (mulberry32) — identical to the vault harness ──────────

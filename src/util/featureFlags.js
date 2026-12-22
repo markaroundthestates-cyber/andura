@@ -1179,6 +1179,10 @@ export const FLAGS = Object.freeze({
   //   longer closes another exercise's pain in the same region or an onboarding injury.
   //   injuredDayCap.js. Pinned OFF in fp + sims.
   dp_pain_clear_full_v1: { rollout: 1, default: true },
+  // dp_skip_decay_v1 (audit R5-191) — a skip was added to the raw count and dated today, so
+  //   one skip now brought back in full the ones from months ago and the lift was demoted.
+  //   It is added to what is left of them. dp/exercisePain.js. Pinned OFF in fp + sims.
+  dp_skip_decay_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

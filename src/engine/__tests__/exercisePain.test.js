@@ -54,6 +54,18 @@ describe('exercisePenalty / recordExerciseSkip — pure', () => {
     expect(p).toBe(0);
   });
 
+  it('two skips in June and one in December count as one (audit R5-191)', () => {
+    const december = NOW + 182 * 86400000;
+    const penalty = () => exercisePenalty('Lat Pulldown', 'spate', [], PAIN_REGION_GROUP_MAP, december);
+    const skipThree = () => { for (const t of [NOW, NOW + 86400000, december]) recordExerciseSkip('Lat Pulldown', t); };
+    skipThree();
+    expect(penalty()).toBeCloseTo(1 / SKIP_THRESHOLD, 2);
+    localStorage.clear();
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_skip_decay_v1: false }));
+    skipThree();
+    expect(penalty()).toBe(1);
+  });
+
   it('exercisePenaltyMap includes only signalled exercises', () => {
     for (let i = 0; i < SKIP_THRESHOLD; i++) recordExerciseSkip('Lat Pulldown', NOW);
     const m = exercisePenaltyMap(NOW);
