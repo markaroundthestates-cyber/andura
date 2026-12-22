@@ -9,7 +9,7 @@ import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
 import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
-import { subfloorDemoW } from './dp/demoFloorSubfloor.js';
+import { subfloorDemoW } from './dp/demoFloorSubfloor.js'; import { floorAfterHard } from './dp/hardFloor.js';
 import { now as clockNow } from './clock.js';
 import { suggestStartWeight } from './coldStartGuidelines.js';
 import { isEnabled } from '../util/featureFlags.js';
@@ -1498,14 +1498,14 @@ export const DP = {
           // note from the resolved kg.
           const snappedFloor = this.roundToStep(floorW, ex);
           const equipType = getEquipmentType(ex);
-          result.kg = isEnabled('dp_ladder_snap_reconcile_v1')
+          result.kg = floorAfterHard(this, ex, isEnabled('dp_ladder_snap_reconcile_v1')
             ? reconcileFloorUp({
               snappedFloor,
               rawDemoW: this._demonstratedWorkingW(ex, rng[0] ?? 8),
               plateLoaded: equipType === 'barbell_heavy' || equipType === 'barbell_plates',
               ex, roundToStep: (k, e) => this.roundToStep(k, e), getNextWeight,
             })
-            : snappedFloor;
+            : snappedFloor, result, rng, { next: getNextWeight, prev: getPrevWeight }); // dp_hard_no_raise_v1
           // Re-tag a down-ratchet status as a floor HOLD so the note matches the kg
           // (EASE BACK / SCALE BACK can no longer claim to lighten below proven kg).
           if (result.status === 'EASE BACK' || result.status === 'SCALE BACK') {

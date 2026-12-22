@@ -3311,6 +3311,12 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // dp_hard_no_raise_v1 (2026-12-23) — after a hard 95 x 8 the hold at 95 became 100 x 9: the
+  //   proven-strength floor is read at the bottom of the rep range. After a hard session it
+  //   lifts no higher than his last load, or than what he proved at the reps asked for; the
+  //   top of the range done twice still takes the next pin, at the bottom of the range.
+  //   dp/hardFloor.js. Pinned OFF in fp + sims.
+  dp_hard_no_raise_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
