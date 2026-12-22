@@ -7,6 +7,10 @@
 // once-a-week group the cut stops at min(pre-cut budget, MEV), and the builder's
 // "visibly lighter" one-set shave is skipped for the group the floor held.
 //
+// dp_lone_day_recent_cut_v1 (founder 2026-12-22: legs Sunday, legs again Wednesday, still
+// sore): the floor assumes the last session is a week away. A group trained again inside its
+// own recovery hours already holds that volume in its last 7 days, so its cut stands.
+//
 // dp_lone_day_mev_delivery_v1: when the day's isolation band (2-3 sets) cannot carry a
 // once-a-week group's MEV (calves: two slots × 3 = 6 of 8), its isolations take up to 4
 // sets each until the group reaches its day budget (never above MEV). Sets only — no
@@ -21,9 +25,10 @@ const onceAWeek = (freq) => freq > 0 && freq <= 1;
  * @param {Object<string, number>|null|undefined} preCutEN - EN budget the recovery cut ran on
  * @param {Object<string, number>|null|undefined} recoveredEN - EN budget after the cut
  * @param {Object<string, number>|null|undefined} trueSessionsPerGroupRO - real weekly frequency per RO group
+ * @param {(ro: string) => boolean} [recentlyTrained] - true = trained inside its own recovery hours (the cut stands)
  * @returns {Object<string, number>|null|undefined} recoveredEN with once-a-week groups floored at min(pre, MEV)
  */
-export function floorLoneDayRecoveryCut(preCutEN, recoveredEN, trueSessionsPerGroupRO) {
+export function floorLoneDayRecoveryCut(preCutEN, recoveredEN, trueSessionsPerGroupRO, recentlyTrained) {
   if (!recoveredEN || !preCutEN || !trueSessionsPerGroupRO) return recoveredEN;
   let out = recoveredEN;
   for (const [ro, freq] of Object.entries(trueSessionsPerGroupRO)) {
@@ -34,7 +39,7 @@ export function floorLoneDayRecoveryCut(preCutEN, recoveredEN, trueSessionsPerGr
     const cur = recoveredEN[en];
     if (!(mev > 0) || typeof pre !== 'number' || typeof cur !== 'number') continue;
     const floor = Math.min(pre, mev);
-    if (cur < floor) {
+    if (cur < floor && !recentlyTrained?.(ro)) {
       if (out === recoveredEN) out = { ...recoveredEN };
       out[en] = floor;
     }

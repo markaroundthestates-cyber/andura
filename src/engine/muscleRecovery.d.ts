@@ -71,6 +71,7 @@ export function buildDoseScaledRecoveryHours(
   baseHours?: Record<string, number> | null
 ): Record<string, number>;
 export function daysSinceGroup(logs: LogEntry[], group: string, now?: number): number | null;
+export function insideRecoveryHours(logs: LogEntry[], group: string, now: number): boolean;
 export function hoursSinceGroup(logs: LogEntry[], group: string, now?: number): number | null;
 
 export interface GroupRecoveryDetail {

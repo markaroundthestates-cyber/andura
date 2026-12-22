@@ -4509,7 +4509,7 @@ export function buildSession(cluster, ctx) {
     const enKeyForDeballoon = BIG11_RO_TO_EN_MAP[g] ?? g;
     const groupMev = ISRAETEL_BASELINES[enKeyForDeballoon]?.MEV;
     const skipCalfDeballoon =
-      ctx?.calfDeliveryFloor === true
+      ctx?.calfDeliveryFloor === true && !ctx.recentGroups?.includes(g)
       && g === 'gambe'
       && typeof weeklyForGroup === 'number'
       && typeof groupMev === 'number'
@@ -4520,7 +4520,7 @@ export function buildSession(cluster, ctx) {
     // the budget expected (his friend refuses hinges/hip thrusts → one Leg Curl at 2 sets,
     // hamstrings 2/week). A group at its weekly minimum keeps its full per-session budget.
     const skipMevDeballoon =
-      ctx?.mevGroupsKeepBudget === true
+      ctx?.mevGroupsKeepBudget === true && !ctx.recentGroups?.includes(g)
       && typeof weeklyForGroup === 'number'
       && typeof groupMev === 'number'
       && groupMev > 0

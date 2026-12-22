@@ -10,6 +10,7 @@ import {
   loneDayFlooredState,
   fillLoneDayMev,
 } from '../loneDayRecoveryFloor.js';
+import { insideRecoveryHours } from '../../../muscleRecovery.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
 
 const TRUE_FREQ = { piept: 2, umeri: 2, triceps: 2, spate: 2, biceps: 2, 'picioare-quads': 1, 'picioare-hamstrings': 1, fese: 1, gambe: 1, core: 1 };
@@ -34,6 +35,12 @@ describe('floorLoneDayRecoveryCut', () => {
     const out = floorLoneDayRecoveryCut({ ...PRE_CUT, quads: 5 }, { ...CUT, quads: 4 }, TRUE_FREQ);
     expect(out.quads).toBe(5);
     expect(out.abs).toBe(6.8);
+  });
+
+  it('trained again inside its recovery hours → the cut stands (legs Sunday, legs Wednesday)', () => {
+    const recent = (ro) => ro === 'picioare-quads';
+    expect(floorLoneDayRecoveryCut(PRE_CUT, CUT, TRUE_FREQ, recent).quads).toBe(6.4);
+    expect(floorLoneDayRecoveryCut(PRE_CUT, CUT, TRUE_FREQ, () => false).quads).toBe(8);
   });
 
   it('nothing cut → same object', () => {
@@ -78,5 +85,19 @@ describe('fillLoneDayMev', () => {
   it('already at the day budget → same array', () => {
     const counts = [4, 2];
     expect(fillLoneDayMev([{ name: 'a' }, { name: 'b' }], counts, 6, 'fese', isoAll)).toBe(counts);
+  });
+});
+
+describe('insideRecoveryHours', () => {
+  const at = (d, h) => new Date(2026, 11, d, h).getTime();
+  const logs = [{ ex: 'Leg Extension', w: 93, reps: 11, ts: at(20, 14) }];
+
+  it('quads (96 h): Wednesday morning after Sunday = inside, the next Saturday = clear', () => {
+    expect(insideRecoveryHours(logs, 'picioare-quads', at(23, 8))).toBe(true);
+    expect(insideRecoveryHours(logs, 'picioare-quads', at(26, 8))).toBe(false);
+  });
+
+  it('never trained → false', () => {
+    expect(insideRecoveryHours(logs, 'piept', at(23, 8))).toBe(false);
   });
 });

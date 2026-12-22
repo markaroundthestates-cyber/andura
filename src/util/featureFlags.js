@@ -743,6 +743,10 @@ export const FLAGS = Object.freeze({
   //   in the week: his lone Sunday leg day cut quads 8 -> 6.4 (week 6 / MEV 8). For a
   //   once-a-week group the cut stops at min(pre-cut, MEV). Pinned OFF in fp + sims.
   dp_lone_day_recovery_floor_v1: { rollout: 1, default: true },
+  // dp_lone_day_recent_cut_v1 (2026-12-22, founder: legs Sunday, full legs planned Wednesday
+  //   "inca am o febra") — the floor above ignored how recent the last session was. A group
+  //   trained again inside its own recovery hours keeps the recovery cut. Pinned OFF in fp + sims.
+  dp_lone_day_recent_cut_v1: { rollout: 1, default: true },
   // dp_lone_day_mev_delivery_v1 (2026-12-21, founder "nicio grupa sub MEV") — a group
   //   trained once a week could not carry its MEV on that day: calves two slots x 3 = 6
   //   of 8 (isolation band), glutes kept the balanced divisor (5 of 6). Glutes join the

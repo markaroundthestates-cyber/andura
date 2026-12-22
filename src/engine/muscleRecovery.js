@@ -551,6 +551,24 @@ export function hoursSinceGroup(logs, group, now = Date.now()) {
 }
 
 /**
+ * True when the group's last session is closer than its own recovery hours (the longest
+ * among its heads: learned per user, else the global table). No dose stretch.
+ *
+ * @param {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} logs
+ * @param {string} group
+ * @param {number} now
+ * @returns {boolean}
+ */
+export function insideRecoveryHours(logs, group, now) {
+  const elapsed = hoursSinceGroup(logs, group, now);
+  if (elapsed === null) return false;
+  const learned = learnedRecoveryHours();
+  const heads = /** @type {Record<string, string[]>} */ (GROUP_HEAD_MAP)[group] ?? [];
+  const table = /** @type {Record<string, {recoveryHours: number}>} */ (MUSCLE_HEADS);
+  return elapsed < Math.max(0, ...heads.map((h) => learned?.[h] ?? table[h]?.recoveryHours ?? 48));
+}
+
+/**
  * Days since last session targeting a given group (floored). Kept for callers
  * that genuinely want whole-day buckets; derives from the same last-trained
  * timestamp as hoursSinceGroup (single source of truth).

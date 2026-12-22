@@ -30,6 +30,7 @@ import { smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
 import { availableEquipmentFor } from './availableEquipment.js';
 import {
   getRecoveryByGroup,
+  insideRecoveryHours,
   mergeAerobicRecovery,
 } from '../../muscleRecovery.js';
 import { detectImbalances, applyImbalanceCorrection } from '../../imbalanceDetector.js';
@@ -931,10 +932,19 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       resistanceState: recoveryLogs.length > 0 ? doseRecoveryState() : undefined,
     },
   );
+  // dp_lone_day_recent_cut_v1 — trained again inside its own recovery hours: its last 7 days
+  // already hold the volume, so none of the once-a-week minimums below refill the cut.
+  const trainedRecently = (/** @type {string} */ ro) => isEnabled('dp_lone_day_recent_cut_v1')
+    && insideRecoveryHours(recoveryLogs, ro, date.getTime());
   // dp_lone_day_recovery_floor_v1 — a group trained once a week cannot make the cut up
   // later in the week, so the cut stops at min(pre-cut, MEV). OFF → the plain cut.
   const recoveredTargets = isEnabled('dp_lone_day_recovery_floor_v1')
-    ? floorLoneDayRecoveryCut(madeUpTargets, recoveredTargetsRaw, trueSessionsPerGroup)
+    ? floorLoneDayRecoveryCut(
+        madeUpTargets,
+        recoveredTargetsRaw,
+        trueSessionsPerGroup,
+        trainedRecently,
+      )
     : recoveredTargetsRaw;
 
   // Coach Voice — derive the structured adaptations log from the SAME maps the
@@ -1133,6 +1143,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     for (const roGroup of deEmphSet) {
       // dp_lone_day_mev_delivery_v1 — glutes too: squat + hinge left them at 5 of MEV 6.
       if (roGroup === 'fese' && !isEnabled('dp_lone_day_mev_delivery_v1')) continue;
+      if (trainedRecently(roGroup)) continue;
       const trueFreq = trueSessionsPerGroup[roGroup];
       const raised = sessionsPerGroup[roGroup];
       if (typeof trueFreq !== 'number' || typeof raised !== 'number' || raised <= trueFreq) continue;
@@ -1784,11 +1795,13 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     loneMevFourSets: isEnabled('dp_lone_mev_four_sets_v1'),
     // dp_mev_group_full_budget_v1 — a group at/below its weekly MEV keeps its full
     // per-session budget when the pool fills fewer slots (sessionBuilder de-balloon).
+    // dp_lone_day_recent_cut_v1 — once-a-week groups trained again too soon: their cut stands.
+    recentGroups: Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g]) && trainedRecently(g)),
     mevGroupsKeepBudget: isEnabled('dp_mev_group_full_budget_v1'),
     // dp_lone_day_mev_delivery_v1 — groups trained once a week: their isolations may take
     // 4 sets so the day carries the weekly MEV (sessionBuilder, fillLoneDayMev).
     loneDayMevGroups: isEnabled('dp_lone_day_mev_delivery_v1')
-      ? Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g]))
+      ? Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g]) && !trainedRecently(g))
       : null,
     // dp_abs_direct_v1 — today's direct-abs dose (schedule/absDirect.js), or null. The
     // React builder only sends user.absDirect when the mode + deficit gate allow abs.
@@ -1821,7 +1834,8 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     if (week.length < 2) return null;
     const maintenanceDose = userState?.user?.goal === 'mentenanta'
       && (userState.user.age >= 60 || resolveExperienceId(userState.user) === 'incepator');
-    const minimums = weeklyMinimums({ maintenanceDose });
+    const minimums = Object.fromEntries(Object.entries(weeklyMinimums({ maintenanceDose }))
+      .filter(([g]) => !(onceAWeek(trueSessionsPerGroup[g]) && trainedRecently(g))));
     const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary);
     const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
@@ -1936,7 +1950,7 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // them at their MEV dose, mevSafeTrim).
     ...(isEnabled('dp_lone_day_mev_time_v1')
       ? { __loneDayGroups: [
-        ...Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g])),
+        ...Object.keys(trueSessionsPerGroup).filter((g) => onceAWeek(trueSessionsPerGroup[g]) && !trainedRecently(g)),
         // dp_fullbody_rotation_v1 — a rotated full-body day sits at MEV / appearances.
         ...(session?.rotationGroups ?? []),
       ] }
