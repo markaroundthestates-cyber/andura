@@ -748,6 +748,8 @@ export const FLIPPED_FLAGS = Object.freeze([
   // frozen hashes — pinned OFF here so the fp baseline stays byte-identical. Ships ON to
   // users; proven by the resolveRestSec unit suite, NOT this determinism stream.
   'dp_rest_heavy_compound_v1',
+  // Starting weight of a one-arm cable lift; proven by oneArmCableTransfer.test.js.
+  'dp_one_arm_cable_unit_v1',
 ]);
 
 /** Reset every store + DB the compose path reads, between profiles. Mirrors the
