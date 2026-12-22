@@ -36,6 +36,8 @@ import { BodyCompSection } from '../../../components/cont/BodyCompSection';
 import { SkinfoldSection } from '../../../components/cont/SkinfoldSection';
 import { TrainingSection } from '../../../components/cont/TrainingSection';
 import { PreferencesSection } from '../../../components/cont/PreferencesSection';
+import { StepInjury, StoredPainQuestion } from '../../../components/onboarding/ChoiceSteps';
+import { useInjuryAtGymSwitch } from '../../../../src/react/lib/injuryAtGymSwitch';
 import { UserAvatar } from '../../../components/Avatar/UserAvatar';
 import { useSettingsStore } from '../../../../src/react/stores/settingsStore';
 import { scheduleDesktopFeedPublish } from '../../../../src/react/lib/desktopFeed';
@@ -72,6 +74,7 @@ export default function SettingsProfile() {
   // an untouched field is not a weigh-in.
   const shownWeight = useRef(draft.weight);
   const [saved, setSaved] = useState(false);
+  const injuryAsk = useInjuryAtGymSwitch(draft);
 
   const [waist, setWaist] = useState(lastBody?.waistCm != null ? String(lastBody.waistCm) : '');
   const [neck, setNeck] = useState(lastBody?.neckCm != null ? String(lastBody.neckCm) : '');
@@ -209,6 +212,10 @@ export default function SettingsProfile() {
       toast.show({ message: t('settings.profile.bodyMeasureNeckWaist'), variant: 'warning' });
       return;
     }
+    if (!injuryAsk.answered) {
+      toast.show({ message: t(injuryAsk.storedPain.length > 0 ? 'onboarding.steps.injury.storedAnswer' : 'onboarding.steps.injury.answerFirst'), variant: 'warning' });
+      return;
+    }
     const priorWeight = getCurrentWeightKg();
     const priorFrequency = data.frequency;
     (Object.keys(draft) as Array<keyof OnboardingData>).forEach((key) => {
@@ -217,6 +224,8 @@ export default function SettingsProfile() {
       if (key === 'focusPresetPickedAt') return;
       setField(key, draft[key]);
     });
+    const told = injuryAsk.commit();
+    setDraft((d) => ({ ...d, ...told }));
     // §focus-revert (PWA): advance the onboarding edit clock so the cloud-hydrate
     // LWW treats THIS edit as newest and never reverts it on the next boot.
     useOnboardingStore.setState({ completedAt: Date.now() });
@@ -338,6 +347,18 @@ export default function SettingsProfile() {
         />
 
         <TrainingSection draft={draft} update={update} />
+        {injuryAsk.asked && (
+          <View testID="profile-injury-ask" style={{ marginBottom: 16 }}>
+            <StepInjury value={injuryAsk.injury} onChange={(v) => { injuryAsk.pick(v); setSaved(false); }} />
+            {injuryAsk.storedPain.length > 0 && (
+              <StoredPainQuestion
+                labels={injuryAsk.storedPain}
+                onDelete={() => injuryAsk.answerStored('delete')}
+                onKeep={() => injuryAsk.answerStored('keep')}
+              />
+            )}
+          </View>
+        )}
 
         {/* Refused movements + equipment profile (PWA PreferencesSection). */}
         <PreferencesSection draft={draft} update={update} />

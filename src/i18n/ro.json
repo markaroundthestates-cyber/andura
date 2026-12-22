@@ -2766,7 +2766,8 @@
         "storedBody": "Ai notat inainte: {list}. Cat timp o pastram, coach-ul evita exercitiile care o pot agrava.",
         "storedDelete": "Sterge, nu ma mai doare",
         "storedKeep": "Pastreaz-o",
-        "storedAnswer": "Alege daca stergem sau pastram durerea notata inainte"
+        "storedAnswer": "Alege daca stergem sau pastram durerea notata inainte",
+        "answerFirst": "Spune-ne intai daca te doare ceva"
       }
     },
     "options": {

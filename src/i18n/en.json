@@ -2766,7 +2766,8 @@
         "storedBody": "You told us about: {list}. As long as we keep it, the coach avoids exercises that could make it worse.",
         "storedDelete": "Delete it, it no longer hurts",
         "storedKeep": "Keep it",
-        "storedAnswer": "Choose whether to delete or keep the pain you told us about before"
+        "storedAnswer": "Choose whether to delete or keep the pain you told us about before",
+        "answerFirst": "First tell us if anything hurts"
       }
     },
     "options": {

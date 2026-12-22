@@ -35,6 +35,8 @@ import { BodyCompSection } from './settingsProfile/BodyCompSection';
 import { SkinfoldSection } from './settingsProfile/SkinfoldSection';
 import { TrainingSection } from './settingsProfile/TrainingSection';
 import { PreferencesSection } from './settingsProfile/PreferencesSection';
+import { StepInjury, StoredPainQuestion } from '../onboarding/ChoiceSteps';
+import { useInjuryAtGymSwitch } from '../../../lib/injuryAtGymSwitch';
 
 // §obiectiv-relocate 2026-05-28 — Goal selector relocated to Progres tab
 // (ObiectivGoalCard). GOAL_LABELS dropped din SettingsProfile (Frecventa +
@@ -101,6 +103,7 @@ export function SettingsProfile(): JSX.Element {
   // an untouched field is not a weigh-in.
   const shownWeight = useRef(draft.weight);
   const [saved, setSaved] = useState(false);
+  const injuryAsk = useInjuryAtGymSwitch(draft);
 
   // §F-pass2-settings-profile-03 — Compozitie corporala (mockup L2034-2047).
   // Talie + Gat = local form state V1 (NU persistat — onboardingStore NU are
@@ -305,6 +308,10 @@ export function SettingsProfile(): JSX.Element {
     // §weight-continuity — captureaza greutatea canonica curenta INAINTE de
     // commit ca sa detectam o schimbare reala (NU scriem un weigh-in fantoma in
     // timeline cand user-ul a editat doar goal/sex/etc).
+    if (!injuryAsk.answered) {
+      toast.show({ message: t(injuryAsk.storedPain.length > 0 ? 'onboarding.steps.injury.storedAnswer' : 'onboarding.steps.injury.answerFirst'), variant: 'warning' });
+      return;
+    }
     const priorWeight = getCurrentWeightKg();
     // §freq-edit-reseed — captureaza frecventa INAINTE de commit ca sa stim daca
     // s-a schimbat (data e valoarea live din store la render, draft = editarea).
@@ -320,6 +327,8 @@ export function SettingsProfile(): JSX.Element {
       if (key === 'focusPresetPickedAt') return;
       setField(key, draft[key]);
     });
+    const told = injuryAsk.commit();
+    setDraft((d) => ({ ...d, ...told }));
     // §focus-revert fix (BUG split 2026-06-03) — advance the onboarding edit clock so
     // the cloud-hydrate LWW (storeSync onboarding apply, keyed on completedAt) treats
     // THIS device's profile as the newest and never reverts edited fields (focusPreset/
@@ -500,6 +509,18 @@ export function SettingsProfile(): JSX.Element {
             kcal a coach-ului via engineWrappers.getTargetKcalToday. */}
 
         <TrainingSection draft={draft} update={update} />
+        {injuryAsk.asked && (
+          <div className="mb-4" data-testid="profile-injury-ask">
+            <StepInjury value={injuryAsk.injury} onChange={(v) => { injuryAsk.pick(v); setSaved(false); }} />
+            {injuryAsk.storedPain.length > 0 && (
+              <StoredPainQuestion
+                labels={injuryAsk.storedPain}
+                onDelete={() => injuryAsk.answerStored('delete')}
+                onKeep={() => injuryAsk.answerStored('keep')}
+              />
+            )}
+          </div>
+        )}
 
         {/* #81/#82 — refused movements + equipment profile, editable later
             (set optionally at onboarding). Same draft/update path → committed
