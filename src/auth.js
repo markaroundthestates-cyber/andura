@@ -327,6 +327,8 @@ export function getAuthState() {
   return { uid, idToken, expiry };
 }
 
+const TOKEN_MAX_LIFE_MS = 65 * 60_000;
+
 /**
  * Return current ID token, refreshing proactively if within `skewMs` of
  * expiry. `skewMs` defaults to 60s.
@@ -338,10 +340,13 @@ export async function getIdToken(skewMs = 60_000) {
   const auth = getAuthState();
   if (!auth) return null;
   const now = Date.now();
-  if (auth.expiry && (auth.expiry - now) > skewMs) return auth.idToken;
+  const live = auth.expiry && (auth.expiry - now) > skewMs;
+  // A token lives 1 h. More than that left = the phone's clock ran ahead when it was issued and
+  // was set right since: the server refused it for hours, and nothing synced (audit 12-22).
+  if (live && (auth.expiry - now) <= TOKEN_MAX_LIFE_MS) return auth.idToken;
   // Stale or near-stale → refresh.
   const refreshed = await refreshIdToken();
-  return refreshed.ok && refreshed.idToken ? refreshed.idToken : null;
+  return refreshed.ok && refreshed.idToken ? refreshed.idToken : live ? auth.idToken : null;
 }
 
 // §S-09 audit fix (AUDIT-3) — in-flight refresh dedup. Without this, an app
