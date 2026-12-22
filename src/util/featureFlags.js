@@ -3154,6 +3154,9 @@ export const FLAGS = Object.freeze({
   // dp_bottom_rung_swap_v1 (founder 2026-12-22) — the lightest load of a lift missed its reps two
   // sessions in a row (dp/tooHeavyFloor.js): the slot takes an easier lift of the same movement.
   dp_bottom_rung_swap_v1: { rollout: 1, default: true },
+  // dp_deload_no_chain_v1 (founder 2026-12-22) — one light week at a time (deload/lightWeekGap.js):
+  // a reactive deload cancels the scheduled one next to it, and none starts in the week after one.
+  dp_deload_no_chain_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
