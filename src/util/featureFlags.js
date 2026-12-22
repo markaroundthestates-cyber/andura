@@ -1085,6 +1085,12 @@ export const FLAGS = Object.freeze({
   //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
   //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
   dp_close_grip_ceiling_v1: { rollout: 1, default: true },
+  // dp_second_session_v1 (2026-12-22, probe follow1222) — a second session on the same day was
+  //   the first one again (Smith squat + RDL at 08:00 and 18:00). It now takes the groups not
+  //   worked today, at the extra-day volume, or a short light session when nothing is left; a
+  //   first session cut short gets the rest of its plan. schedule/scheduleAdapter/
+  //   secondSession.js. Pinned OFF in fp + sims.
+  dp_second_session_v1: { rollout: 1, default: true },
   // dp_climb_known_limit_v1 (2026-12-22, probe follow1222) — a run of easy sessions after a
   //   deload, a break or a lighter day took the +20-50% find-your-weight step over loads he
   //   had already found hard: DB Shrug 27.5 -> 40 = 1 rep, calf press 165 -> 205 = 5. With a

@@ -25,6 +25,7 @@ import type {
 
 // Salience rank — lower = more salient (shown first / wins as the primary clause).
 const SALIENCE: Record<CoachAdaptationKind, number> = {
+  'second-session': -1,
   deload: 0,
   'recovery-cut': 1,
   'weakness-amp': 2,
@@ -140,6 +141,8 @@ function clauseFor(adapt: CoachAdaptation): string {
   switch (adapt.kind) {
     case 'deload':
       return t('coachInsight.clause.deload');
+    case 'second-session':
+      return t(`coachInsight.clause.secondSession.${adapt.cause ?? 'bonus'}`);
     case 'recovery-cut':
       return adapt.cause === 'aerobic'
         ? t('coachInsight.clause.recoveryCutAerobic', { group })

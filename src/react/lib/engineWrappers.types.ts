@@ -171,14 +171,16 @@ export type CoachAdaptationKind =
   | 'recovery-cut'
   | 'weakness-amp'
   | 'imbalance-fix'
-  | 'deload';
+  | 'deload'
+  | 'second-session';
 
 export interface CoachAdaptation {
   kind: CoachAdaptationKind;
   // Big-11 RO group key (piept / spate / picioare-quads / ...) — absent for 'deload'.
   group?: string;
   // recovery-cut origin: a recent aerobic class vs a heavy resistance session.
-  cause?: 'aerobic' | 'resistance';
+  // second-session: what the day's second session is (secondSession.js).
+  cause?: 'aerobic' | 'resistance' | 'finish' | 'bonus' | 'light';
 }
 
 export interface PlannedWorkoutOutput {

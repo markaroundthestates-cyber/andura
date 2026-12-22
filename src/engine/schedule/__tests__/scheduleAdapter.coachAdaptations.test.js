@@ -194,8 +194,8 @@ describe('scheduleAdapter — coachAdaptations structured log (Coach Voice)', ()
       now,
     );
     expect(plan).not.toBeNull();
-    const ALLOWED_KINDS = new Set(['recovery-cut', 'weakness-amp', 'imbalance-fix', 'deload']);
-    const ALLOWED_CAUSES = new Set(['aerobic', 'resistance']);
+    const ALLOWED_KINDS = new Set(['recovery-cut', 'weakness-amp', 'imbalance-fix', 'deload', 'second-session']);
+    const ALLOWED_CAUSES = new Set(['aerobic', 'resistance', 'finish', 'bonus', 'light']);
     // Big-11 RO group KEYS (machine tokens) — NOT display labels like "Pieptul".
     const ALLOWED_GROUPS = new Set([
       'piept', 'spate', 'umeri', 'biceps', 'triceps', 'antebrate', 'core',
