@@ -2,6 +2,8 @@
 // Signed in, everything is saved to the account automatically; the last 3 workouts of the
 // activity log and the app errors go there too; the desktop link is readable by anyone.
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import en from '../en.json';
 import ro from '../ro.json';
 
@@ -35,5 +37,22 @@ describe.each([['en', en], ['ro', ro]])('%s: statements about personal data', (_
 
   it('the activity log says it is copied to the account and that off deletes the copy', () => {
     expect(dict.settings.prefs.advanced.collectDesc).toMatch(/saved in your account.*deletes that copy|in contul tau.*copie se sterge/i);
+  });
+});
+
+// The pages first-time visitors, crawlers and the stores open (public/) are static copies.
+describe('static legal pages', () => {
+  const page = (name: string): string => readFileSync(join(process.cwd(), 'public', name, 'index.html'), 'utf8')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const L = en.legalPage;
+
+  it('/privacy/ and /terms/ say what the app says', () => {
+    const date = L.versionLine.match(/\d{4}-\d{2}-\d{2}/)![0];
+    for (const s of [date, L.privacyIntro, L.privacyCollectBody, L.privacyBasisBody, L.privacyStorageBody, L.privacyProcessorsBody, L.privacyRetentionBody, L.privacySecurityBody]) expect(page('privacy')).toContain(s);
+    for (const s of [date, L.termsIntro, L.termsBackupBody, L.termsErrorsBody]) expect(page('terms')).toContain(s);
+  });
+
+  it.each(['privacy', 'terms', 'account-deletion'])('/%s/ makes none of the false claims', (name) => {
+    expect(FALSE_CLAIMS.filter((re) => re.test(page(name))).map(String)).toEqual([]);
   });
 });
