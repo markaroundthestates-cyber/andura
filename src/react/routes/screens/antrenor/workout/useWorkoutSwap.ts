@@ -24,6 +24,7 @@ import { getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
 import { getEquipmentType } from '../../../../../config/weights.js';
 import { moveSlot, slotName } from '../../../../lib/liveOrder';
 import { keepLiveSlots } from '../../../../lib/liveLeader';
+import { plannedSets } from '../../../../lib/timeCut';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { t } from '../../../../../i18n/index.js';
@@ -211,6 +212,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
 
   // Names already present in / pending elsewhere in the session — never offered
   // as a swap (no duplicate-in-session). Built fresh per open.
+  // What the slot was planned with: "Plec in cateva minute" may have cut it since.
+  const slotSets = plannedSets(currentExercise);
   const otherSessionNames = useCallback((): string[] => {
     return (exercises ?? [])
       .filter((_, i) => i !== safeExIdx)
@@ -239,17 +242,17 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         excludeNames,
         triedNames,
         // Keep THIS slot's prescribed set count — a swap must not re-decide volume.
-        currentExercise.sets,
+        slotSets,
       );
       // §C6 audit fix — the busy fallback ('equipment-swap') is a HARD blocker,
       // not a taste refusal; only the 'Nu vreau' path ('ceva-nu-merge') counts as
       // a refusal. handlePickRow reads this to gate incrementRefusal.
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
-      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], currentExercise.sets);
+      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets);
       setPickSheet({ open: true, rows: [...rows, ...own], muscleGroup, originalName, reason });
     },
-    [bumpActivity, currentExercise.engineName, currentExercise.sets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
+    [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );
 
   // Founder Busy/Missing redesign 2026-06-12 — "Ocupat" = DEFER in-session.
@@ -591,7 +594,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     const missingType = getExerciseMetadata(engineName)?.equipment_type;
     const excludeNames = otherSessionNames();
     const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, currentExercise.sets);
+    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, slotSets);
     const differentEquip = rows.filter(
       (r) => getExerciseMetadata(r.engineName)?.equipment_type !== missingType,
     );
@@ -640,7 +643,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     bumpActivity,
     currentExercise.engineName,
     currentExercise.name,
-    currentExercise.sets,
+    slotSets,
     safeExIdx,
     swapExercise,
     otherSessionNames,

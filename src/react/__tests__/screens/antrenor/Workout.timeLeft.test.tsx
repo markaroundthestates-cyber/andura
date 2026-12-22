@@ -132,6 +132,23 @@ describe('Workout: "Plec in cateva minute"', () => {
     expect(kept()).toEqual([3, 3, 3, 3]);
   });
 
+  it('an exercise replaced after the cut comes back with all its sets on undo', async () => {
+    await openScreen({ exIdx: 2 });
+    await choose(5);
+    await tap('time-left-apply');
+    const short = kept()[2]!;
+    expect(short).toBeLessThan(3);
+    await tap('wv2-ex-action-nuvreau');
+    await tap('swap-pick-row-0');
+    expect(useWorkoutStore.getState().sessionExercises!.list[2]!.engineName).not.toBe('Wide-Grip Lat Pulldown');
+    expect(kept()[2]).toBe(short);
+    act(() => toast.clear());
+    await tap('workout-menu-trigger');
+    await tap('workout-menu-leave-soon');
+    await tap('time-left-undo');
+    expect(kept()[2]).toBe(3);
+  });
+
   it('switched off, the menu is as it was', async () => {
     localStorage.setItem('_devFlags', JSON.stringify({ dp_time_left_v1: false }));
     await openScreen({});

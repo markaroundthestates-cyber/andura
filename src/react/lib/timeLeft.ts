@@ -89,7 +89,11 @@ function byImportance<T extends { row: PlannedExercise; started: boolean }>(open
 
 /** The session as it was before the cut, under the limits (pain, refusals) set since. */
 export function fullSession(list: readonly PlannedExercise[], history: History): readonly PlannedExercise[] {
-  const full = list.map(withoutTimeCut);
+  const full = list.map((e, i) => {
+    const logged = history[i]?.length ?? 0;
+    const was = withoutTimeCut(e);
+    return was !== e && was.sets < logged ? { ...was, sets: logged } : was;
+  });
   return keepLiveSlots(full, sessionListUnderLimits(full, history));
 }
 

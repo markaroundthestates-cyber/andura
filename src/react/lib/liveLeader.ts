@@ -17,7 +17,7 @@ import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { t } from '../../i18n/index.js';
 import { toast } from './toast';
-import { keepTimeCut } from './timeCut';
+import { keepTimeCut, plannedSets } from './timeCut';
 import type { PlannedExercise } from './engineWrappers';
 import type { SlotSwap } from './liveSession';
 
@@ -50,11 +50,11 @@ function mineFor(to: string, idx: number, cur: PlannedExercise, list: readonly P
   if (!(name in EXERCISE_METADATA)) return null; // a lift this app does not know cannot be checked
   const taken = list.map(nameOf);
   if (canDoExercise(name) && !taken.some((n) => sameLiveName(n, name))) {
-    const { swapReason: _r, ...own } = buildSwappedExercise(name, idx, '', cur.sets);
+    const { swapReason: _r, ...own } = buildSwappedExercise(name, idx, '', plannedSets(cur));
     return own;
   }
   if (cur.liveStandIn) return null; // already on an alternative of mine
-  const alt = resolveSwapPickList(name, idx, [...taken, name], [], cur.sets).rows.find((r) => canDoExercise(r.engineName));
+  const alt = resolveSwapPickList(name, idx, [...taken, name], [], plannedSets(cur)).rows.find((r) => canDoExercise(r.engineName));
   return alt ? { ...alt.exercise, swapReason: t('live.altReason'), liveStandIn: true } : null;
 }
 

@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { PlannedExercise } from '../../lib/engineWrappers';
 import { fullSession, isTimeCut, planTimeLeft, weekForTimeLeft, type TimeLeftWeek } from '../../lib/timeLeft';
 import { keepTimeCut, sessionPosition } from '../../lib/timeCut';
-import { hostSwaps, keepLiveSlots } from '../../lib/liveLeader';
+import { followLeaderSwaps, hostSwaps, keepLiveSlots } from '../../lib/liveLeader';
+import { buildSwappedExercise } from '../../lib/scheduleAdapterAggregate';
 import { partnerNowMove } from '../../lib/liveOrder';
 import { timeLeftLines } from '../../routes/screens/antrenor/workout/useTimeLeft';
 import { useOnboardingStore } from '../../stores/onboardingStore';
@@ -124,6 +125,33 @@ describe('the cut on the list', () => {
     const ctx = (list: readonly PlannedExercise[]) => ({ list, safeExIdx: 1, history: { 0: sets(4) }, dropped: {} });
     expect(partnerNowMove(mark, ctx(SESSION), 0)).toEqual({ from: 2, to: 1 });
     expect(partnerNowMove(mark, ctx(cut), 0)).toBeNull();
+  });
+
+  it('a replacement on a cut slot: undo gives what IT was planned with, not the old count', () => {
+    const list = [{ ...row(LEGS, 2, 150), timeCutFrom: 4 }, row(CURL, 3, 60)];
+    const undone = (now: PlannedExercise) => fullSession(keepLiveSlots(list, [now, list[1]!]), {})[0]!;
+    // Planned with 2: the cut's two sets are all of it. With 3: it runs with 2 until the undo.
+    expect(keepLiveSlots(list, [row('Hammer Curl', 2, 60), list[1]!])[0]).not.toHaveProperty('timeCutFrom');
+    expect(undone(row('Hammer Curl', 2, 60)).sets).toBe(2);
+    expect(keepLiveSlots(list, [row('Hammer Curl', 3, 60), list[1]!])[0]).toMatchObject({ sets: 2, timeCutFrom: 3 });
+    expect(undone(row('Hammer Curl', 3, 60)).sets).toBe(3);
+    // The original taken back after the cut was undone comes back whole.
+    expect(keepTimeCut(row(CURL, 3, 60), list[0]!)).toEqual(row(LEGS, 4, 150));
+  });
+
+  it('the host replaces a slot I cut: still short here, whole after the undo', () => {
+    const list = [{ ...row(LEGS, 2, 150), timeCutFrom: 4 }, row(CURL, 3, 60)];
+    let out: readonly PlannedExercise[] = list;
+    followLeaderSwaps('Ana', [{ of: LEGS, to: 'Leg Extension' }], { list, safeExIdx: 1, history: {}, dropped: {} }, false,
+      { setExercises: (fn) => { out = fn(out)!; }, swapExercise: () => {} });
+    expect(out[0]).toMatchObject({ engineName: 'Leg Extension', sets: 2, timeCutFrom: 4 });
+    expect(fullSession(out, {})[0]!.sets).toBe(4);
+    expect(buildSwappedExercise('Leg Extension', 0, '', 4).sets).toBe(4);
+  });
+
+  it('undo never goes under the sets already logged', () => {
+    const over = [{ ...row(LEGS, 3, 150), timeCutFrom: 2 }];
+    expect(fullSession(over, { 0: sets(3) })[0]!.sets).toBe(3);
   });
 
   it('tells the friends in a live session nothing', () => {

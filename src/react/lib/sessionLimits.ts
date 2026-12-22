@@ -6,6 +6,7 @@
 
 import { canDoExercise, isContraindicated, resolveSwapPickList } from './substitution';
 import { keepLiveSlots } from './liveLeader';
+import { plannedSets } from './timeCut';
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { PlannedExercise } from './engineWrappers';
 
@@ -36,7 +37,7 @@ export function sessionListUnderLimits(
     let repl: PlannedExercise | null = null;
     if (logged === 0) {
       const taken = (next ?? list).map((e) => e.engineName ?? e.name);
-      repl = resolveSwapPickList(name, i, taken, [], ex.sets).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
+      repl = resolveSwapPickList(name, i, taken, [], plannedSets(ex)).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
     }
     if (repl === null && !isContraindicated(name)) return;
     next ??= list.slice();

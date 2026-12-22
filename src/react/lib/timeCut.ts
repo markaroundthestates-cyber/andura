@@ -5,9 +5,17 @@
 
 interface Slot { sets: number; timeCutFrom?: number }
 
-/** What a cut slot becomes when another exercise takes its place: still cut. */
+/** The sets a slot was planned with, cut or not. */
+export const plannedSets = (e: Slot): number => e.timeCutFrom ?? e.sets;
+
+/** What a slot becomes when another exercise takes its place: as short as the cut left it,
+ *  marked with what the NEW exercise was planned with. A slot that is not cut (any more)
+ *  takes it whole, also when it comes back from the time of the cut. */
 export function keepTimeCut<T extends Slot>(was: Slot, now: T): T {
-  return was.timeCutFrom === undefined ? now : { ...now, sets: Math.min(was.sets, now.sets), timeCutFrom: was.timeCutFrom };
+  const planned = plannedSets(now);
+  const sets = Math.min(was.sets, now.sets);
+  if (was.timeCutFrom === undefined || sets >= planned) return withoutTimeCut(now);
+  return { ...now, sets, timeCutFrom: planned };
 }
 
 /** The slot as planned. Same object when it was not cut. */
