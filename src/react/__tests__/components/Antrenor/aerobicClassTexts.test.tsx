@@ -1,7 +1,10 @@
 // Audit 2026-12-22 (classes path) — what the class card and the class list say.
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
+import { MemoryRouter } from 'react-router-dom';
+import { Istoric } from '../../../routes/screens/istoric/Istoric';
+import { useWorkoutStore } from '../../../stores/workoutStore';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { AerobicCoach, ClassLogger, TodayClassList } from '../../../components/Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../stores/aerobicStore';
@@ -65,5 +68,20 @@ describe('calorie panel', () => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
     render(<TDEEStrip />);
     expect(screen.queryByTestId('tdee-mesocycle-week')).toBeNull();
+  });
+});
+
+describe('history, classes only', () => {
+  it('counts the classes and does not wait for a first session that already happened', async () => {
+    useWorkoutStore.setState({ sessionsHistory: [] });
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
+    const { unmount } = render(<MemoryRouter><Istoric /></MemoryRouter>);
+    expect(screen.getByText('Prima ta clasa te asteapta')).toBeTruthy();
+    unmount();
+    useAerobicStore.setState({ sessions: [cls(1), cls(2)] });
+    render(<MemoryRouter><Istoric /></MemoryRouter>);
+    expect(screen.getByText('Clasele tale sunt in calendar')).toBeTruthy();
+    expect(screen.queryByText('Prima ta sesiune te asteapta')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('stats-total')).toHaveTextContent('2'));
   });
 });

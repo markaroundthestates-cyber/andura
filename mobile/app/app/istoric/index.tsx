@@ -12,6 +12,8 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { History, Flame, Trophy, ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
+import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
+import { useAerobicStore } from '../../../../src/react/stores/aerobicStore';
 import { getPRHistoryAll, getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
 import { getArchivedSessionCount } from '../../../../src/react/lib/dexieMigration';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
@@ -38,6 +40,11 @@ function formatDate(ts: number): string {
 export default function Istoric() {
   const { colors } = useTheme();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
+  // Classes only: a class is this user's session. null for everyone else.
+  const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
+  const classCount = useAerobicStore((s) => s.sessions.length);
+  const classes = classesOnly ? classCount : null;
+  const emptyKey = classes === null ? 'empty' : classes > 0 ? 'onlyClasses' : 'emptyClasses';
   // Subscribe to streak via selector so the trio re-renders on change.
   useWorkoutStore((s) => s.streak);
 
@@ -90,7 +97,7 @@ export default function Istoric() {
       {/* Streak stats trio — staggered card-rise (volt/aqua/ember). */}
       <View testID="istoric-stats-grid" style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
         <HistStat icon={Flame} color={colors.olive} glow="volt" value={stats.currentStreak} label={t('istoric.landing.statDaysStreak')} testId="stats-streak" delayMs={80} />
-        <HistStat icon={History} color={colors.aquaInk} glow="aqua" value={stats.totalSessions + archivedCount} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
+        <HistStat icon={History} color={colors.aquaInk} glow="aqua" value={stats.totalSessions + archivedCount + (classes ?? 0)} label={t('istoric.landing.statTotalSessions')} testId="stats-total" delayMs={150} />
         <HistStat icon={Trophy} color={colors.emberInk} glow="ember" value={stats.prCount} label={t('istoric.landing.statRecords')} testId="stats-pr" delayMs={220} />
       </View>
 
@@ -213,10 +220,10 @@ export default function Istoric() {
             <History size={28} color={colors.brick} />
           </View>
           <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink, marginBottom: 4, textAlign: 'center' }}>
-            {t('istoric.landing.emptyTitle')}
+            {t(`istoric.landing.${emptyKey}Title`)}
           </Text>
           <Text style={{ fontSize: 14, color: colors.ink2, maxWidth: 280, textAlign: 'center' }}>
-            {t('istoric.landing.emptyBody')}
+            {t(`istoric.landing.${emptyKey}Body`)}
           </Text>
         </Animated.View>
       ) : (

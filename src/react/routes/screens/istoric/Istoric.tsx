@@ -15,6 +15,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { History, Flame, Trophy, ChevronDown, type LucideIcon } from 'lucide-react';
 import { useWorkoutStore } from '../../../stores/workoutStore';
+import { useOnboardingStore } from '../../../stores/onboardingStore';
+import { useAerobicStore } from '../../../stores/aerobicStore';
 import { getPRHistoryAll, getStreakStats } from '../../../lib/prHistoryAggregate';
 import { getArchivedSessionCount } from '../../../lib/dexieMigration';
 import { CalendarHeatmap } from '../../../components/Istoric/CalendarHeatmap';
@@ -45,6 +47,11 @@ function formatDate(ts: number): string {
 export function Istoric(): JSX.Element {
   const navigate = useNavigate();
   const sessionsHistory = useWorkoutStore((s) => s.sessionsHistory);
+  // Classes only: a class is this user's session. null for everyone else.
+  const classesOnly = useOnboardingStore((s) => s.data.trainingType === 'aerobic');
+  const classCount = useAerobicStore((s) => s.sessions.length);
+  const classes = classesOnly ? classCount : null;
+  const emptyKey = classes === null ? 'empty' : classes > 0 ? 'onlyClasses' : 'emptyClasses';
   // Subscribe to streak prin selector pentru re-render on change
   useWorkoutStore((s) => s.streak);
 
@@ -66,7 +73,7 @@ export function Istoric(): JSX.Element {
     getArchivedSessionCount().then((n) => { if (alive) setArchivedCount(n); }).catch(() => {});
     return () => { alive = false; };
   }, []);
-  const totalSessionsLifetime = stats.totalSessions + archivedCount;
+  const totalSessionsLifetime = stats.totalSessions + archivedCount + (classes ?? 0);
 
   // Founder UX 2026-06-06 — which record row is expanded (collapsed by default
   // so the records list stays compact). Single-open accordion; null = all closed.
@@ -288,10 +295,10 @@ export function Istoric(): JSX.Element {
                 <History className="w-7 h-7 text-brick" aria-hidden="true" />
               </div>
               <p className="text-base font-semibold text-ink mb-1">
-                {t('istoric.landing.emptyTitle')}
+                {t(`istoric.landing.${emptyKey}Title`)}
               </p>
               <p className="text-sm text-ink2 max-w-[280px]">
-                {t('istoric.landing.emptyBody')}
+                {t(`istoric.landing.${emptyKey}Body`)}
               </p>
             </div>
           ) : (

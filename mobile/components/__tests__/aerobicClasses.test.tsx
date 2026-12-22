@@ -1,10 +1,12 @@
 // Audit 2026-12-22 (classes path) — RN twin of aerobicClassTexts.test.tsx.
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 // TDEEStrip refreshes on screen focus.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
 import { CalendarHeatmap } from '../Istoric/CalendarHeatmap';
 import { TDEEStrip } from '../Progres/TDEEStrip';
+import Istoric from '../../app/app/istoric';
+import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { BothModeAerobicCard } from '../Antrenor/BothModeAerobicCard';
 import { AerobicCoach, ClassLogger, TodayClassList } from '../Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../src/react/stores/aerobicStore';
@@ -72,5 +74,20 @@ describe('calorie panel', () => {
     useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
     render(<TDEEStrip />);
     expect(screen.queryByTestId('tdee-mesocycle-week')).toBeNull();
+  });
+});
+
+describe('history, classes only', () => {
+  it('counts the classes and does not wait for a first session that already happened', async () => {
+    useWorkoutStore.setState({ sessionsHistory: [] });
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
+    const { unmount } = render(<Istoric />);
+    expect(screen.getByText('Prima ta clasa te asteapta')).toBeTruthy();
+    unmount();
+    useAerobicStore.setState({ sessions: [cls(1), cls(2)] });
+    render(<Istoric />);
+    expect(screen.getByText('Clasele tale sunt in calendar')).toBeTruthy();
+    expect(screen.queryByText('Prima ta sesiune te asteapta')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('stats-total')).toHaveTextContent('2'));
   });
 });
