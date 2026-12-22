@@ -25,7 +25,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 
 export const GYMS_KEY = 'dp-gyms';
 
-/** @typedef {{ id:string, name:string, stacks: Record<string, number[]>, equivalents?: Record<string,string> }} Gym */
+/** @typedef {{ id:string, name:string, stacks: Record<string, number[]>, equivalents?: Record<string,string>, labels?: Record<string,string> }} Gym */
 /** @typedef {{ activeId: string|null, gyms: Record<string, Gym> }} GymsState */
 
 /** Defensive-parsed whole state (never throws; bad shape → empty). @returns {GymsState} */
@@ -231,6 +231,40 @@ export function setGymEquivalent(id, fromName, toName) {
   }
   if (Object.keys(map).length) gym.equivalents = map;
   else delete gym.equivalents;
+  return _save(state);
+}
+
+/** Longest machine name kept (one line on the phone). */
+export const GYM_LABEL_MAX = 40;
+
+/**
+ * What the active gym calls this exercise's machine (founder 2026-12-22: "Chest Fly" is
+ * the M-Torture pec deck at his gym), or null. Display only: logs keep the engine name.
+ * @param {string} engineName @returns {string|null}
+ */
+export function gymLabelFor(engineName) {
+  const map = activeGym()?.labels;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+  const label = Object.prototype.hasOwnProperty.call(map, engineName) ? map[engineName] : null;
+  return typeof label === 'string' && label ? label : null;
+}
+
+/**
+ * Name (or clear, with an empty `label`) the machine an exercise is done on at this gym.
+ * @param {string} id @param {string} engineName @param {string} [label]
+ * @returns {{ok:boolean,error?:string}}
+ */
+export function setGymLabel(id, engineName, label) {
+  const state = getGymsState();
+  if (typeof id !== 'string' || !state.gyms[id]) return { ok: false, error: 'unknown_gym' };
+  if (typeof engineName !== 'string' || !engineName) return { ok: false, error: 'bad_name' };
+  const gym = state.gyms[id];
+  const map = (gym.labels && typeof gym.labels === 'object' && !Array.isArray(gym.labels)) ? gym.labels : {};
+  const clean = typeof label === 'string' ? label.replace(/\s+/g, ' ').trim().slice(0, GYM_LABEL_MAX).trim() : '';
+  if (clean) map[engineName] = clean;
+  else delete map[engineName];
+  if (Object.keys(map).length) gym.labels = map;
+  else delete gym.labels;
   return _save(state);
 }
 

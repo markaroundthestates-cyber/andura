@@ -15,9 +15,11 @@ import {
   setGymStack,
   removeGym,
   setGymEquivalent,
+  setGymLabel,
+  GYM_LABEL_MAX,
 } from '../../../../src/engine/dp/gymProfile.js';
 import { DB } from '../../../../src/db.js';
-import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { libraryDisplay, toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -89,6 +91,12 @@ export default function SalaMea(): React.JSX.Element {
     if (!activeId) return;
     setGymEquivalent(activeId, from, to);
     setOpenEq(null);
+    refresh();
+  }
+
+  function commitLabel(name: string, value: string): void {
+    if (!activeId || value.trim() === (active?.labels?.[name] ?? '')) return;
+    setGymLabel(activeId, name, value);
     refresh();
   }
 
@@ -315,6 +323,38 @@ export default function SalaMea(): React.JSX.Element {
                       placeholder="4.5, 11, 18, 25, ..."
                       placeholderTextColor={colors.ink3}
                       style={[inputStyle, { fontFamily: 'SpaceMono', height: 44 }]} // Android measures a long value as if it wrapped
+                    />
+                  </View>
+                );
+              })}
+            </Card>
+          </View>
+        )}
+        {active && loggedNames.length > 0 && (
+          <View testID="sala-mea-names" style={{ gap: 8 }}>
+            <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.5, color: colors.ink3, paddingHorizontal: 4 }}>
+              {t('gymProfile.machineNamesTitle')}
+            </Text>
+            <Text style={{ fontSize: 12, lineHeight: 18, color: colors.ink3, paddingHorizontal: 4 }}>
+              {t('gymProfile.machineNamesHint')}
+            </Text>
+            <Card style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+              {loggedNames.map((name) => {
+                const usual = libraryDisplay(name).name;
+                return (
+                  <View key={name} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+                    <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink, marginBottom: 6 }}>{usual}</Text>
+                    <TextInput
+                      key={`${activeId}-${active.labels?.[name] ?? ''}`}
+                      testID={`sala-mea-name-${name}`}
+                      defaultValue={active.labels?.[name] ?? ''}
+                      maxLength={GYM_LABEL_MAX}
+                      placeholder={usual}
+                      placeholderTextColor={colors.ink3}
+                      returnKeyType="done"
+                      onEndEditing={(e) => commitLabel(name, e.nativeEvent.text)}
+                      accessibilityLabel={t('gymProfile.machineNameAria', { exercise: usual })}
+                      style={[inputStyle, { height: 44 }]}
                     />
                   </View>
                 );
