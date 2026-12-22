@@ -41,6 +41,7 @@ import { getUserProfileDisplay } from '../../../components/cont/userProfile';
 import { AerobicCoach } from '../../../components/Antrenor/AerobicCoach';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCard';
+import { RejoinLine } from '../../../components/Antrenor/RejoinLine';
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
 import { CoachTodayCard, coachTodayTitle } from '../../../components/Antrenor/CoachTodayCard';
 import { SignatureCoachHero } from '../../../components/Antrenor/SignatureCoachHero';
@@ -365,6 +366,8 @@ export default function Antrenor(): React.JSX.Element {
       {pausedSnap && (
         <ResumeSessionCard snapshot={pausedSnap} onResume={handleResume} onDiscard={() => { void leaveLive(); discardSession(); }} />
       )}
+
+      <RejoinLine />
 
       {showReactivate && lastSession && (
         <ReactivateCard

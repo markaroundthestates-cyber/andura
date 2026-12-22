@@ -23,6 +23,7 @@ import * as live from '../../lib/liveSession';
 import { hardDeleteCloudUser } from '../../lib/accountDeletion';
 import { useLiveTraining, LIVE_POLL_MS } from '../../routes/screens/antrenor/workout/useLiveTraining';
 import PartnerInbox from '../../components/PartnerInbox';
+import { RejoinLine } from '../../components/Antrenor/RejoinLine';
 import { useWorkoutStore } from '../../stores/workoutStore';
 
 let db: FakeRtdb;
@@ -363,6 +364,60 @@ describe('invites', () => {
     fireEvent.click(await screen.findByTestId('live-invite-join'));
     expect(localStorage.getItem('wv2-live-answered')).toBeNull();
     expect(await live.findLiveInvites()).toEqual([]); // not asked again over the preview
+  });
+});
+
+describe('left the session, the host is still in it', () => {
+  async function bobLeft(): Promise<void> {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await lift('Leg Press', 0);
+    await join('bob');
+    await lift('Leg Press', 1);
+    await live.leaveLive();
+    useWorkoutStore.setState(IDLE);
+  }
+  const refresh = (): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(21_000); });
+
+  it('no dialog, one line on the hub, one tap back in', async () => {
+    await bobLeft();
+    expect(await live.findLiveInvites()).toEqual([]);
+    render(<MemoryRouter><RejoinLine /></MemoryRouter>);
+    fireEvent.click(await screen.findByTestId('live-rejoin'));
+    await waitFor(() => expect(useWorkoutStore.getState().liveSession).toMatchObject({ host: 'ana' }));
+    expect(useWorkoutStore.getState().sessionPlanOptions).toMatchObject({ livePlan: { sessionType: 'LOWER' } });
+    expect(live.hasLeft()).toBe(false);
+    await lift('Leg Press', 1);
+    expect(beat('ana', 'bob')).not.toMatchObject({ done: true });
+  });
+
+  it('the line goes away when the host ends', async () => {
+    await bobLeft();
+    render(<MemoryRouter><RejoinLine /></MemoryRouter>);
+    await screen.findByTestId('live-rejoin');
+    db.put('liveSessions/ana/endedAt', Date.now());
+    await refresh();
+    expect(screen.queryByTestId('live-rejoin')).toBeNull();
+  });
+
+  it('ended between the last look and the tap: no workout starts', async () => {
+    await bobLeft();
+    render(<MemoryRouter><RejoinLine /></MemoryRouter>);
+    const line = await screen.findByTestId('live-rejoin');
+    db.put('liveSessions/ana/endedAt', Date.now());
+    fireEvent.click(line);
+    await waitFor(() => expect(screen.queryByTestId('live-rejoin')).toBeNull());
+    expect(useWorkoutStore.getState().liveSession).toBeNull();
+  });
+
+  it('not for a host who went silent, nor for a session he never joined', async () => {
+    await bobLeft();
+    db.put('liveSessions/ana/beats/ana/ts', Date.now() - 20 * 60_000);
+    expect(await live.findLeftSession()).toBeNull();
+    db.put('liveSessions/ana/beats/ana/ts', Date.now());
+    expect(await live.findLeftSession()).not.toBeNull();
+    localStorage.removeItem('wv2-live-left');
+    expect(await live.findLeftSession()).toBeNull();
   });
 });
 

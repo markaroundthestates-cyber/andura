@@ -91,7 +91,7 @@ import { useInactivityWatch } from './workout/useInactivityWatch';
 import { useWorkoutSwap } from './workout/useWorkoutSwap';
 import { useLiveTraining } from './workout/useLiveTraining';
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
-import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../lib/liveSession';
+import { BUSY_SYNC_MS, endLive, noteLeft, type OrderMark } from '../../../lib/liveSession';
 import { followPartnerOrder, markNamesFor, ownMark, sameLiveExercise } from '../../../lib/liveOrder';
 import { toast } from '../../../lib/toast';
 import { debugLog } from '../../../lib/debugLog';
@@ -1812,7 +1812,10 @@ export function Workout(): JSX.Element {
     // clears the transient session/sessionEnergy slice.
     // A live session closes with it (host) / shows me as done (friend).
     const live = useWorkoutStore.getState().liveSession;
-    if (live) void endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt });
+    if (live) {
+      noteLeft(live);
+      void endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt });
+    }
     discardSession();
     navigate(gotoPath('antrenor'));
   }, [pauseSession, workoutTitle, navigate, discardSession]);

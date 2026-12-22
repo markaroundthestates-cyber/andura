@@ -104,7 +104,7 @@ import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coa
 import { whyForExercise, whyLoadFor } from '../../../../src/react/lib/whyReason';
 import { useWorkoutSwap } from '../../../../src/react/routes/screens/antrenor/workout/useWorkoutSwap';
 import { useLiveTraining } from '../../../../src/react/routes/screens/antrenor/workout/useLiveTraining';
-import { BUSY_SYNC_MS, endLive, type OrderMark } from '../../../../src/react/lib/liveSession';
+import { BUSY_SYNC_MS, endLive, noteLeft, type OrderMark } from '../../../../src/react/lib/liveSession';
 import { followPartnerOrder, markNamesFor, ownMark, sameLiveExercise } from '../../../../src/react/lib/liveOrder';
 import { toast } from '../../../../src/react/lib/toast';
 import { debugLog } from '../../../../src/react/lib/debugLog';
@@ -1306,6 +1306,7 @@ function WorkoutScreen(): React.JSX.Element {
       }
       const live = useWorkoutStore.getState().liveSession;
       if (live) {
+        noteLeft(live);
         void endLive(live, {
           exName: '',
           engineName: '',

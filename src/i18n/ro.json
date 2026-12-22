@@ -3120,6 +3120,9 @@
     "orderLater": "{who} a mutat {name} mai tarziu — si la tine.",
     "orderNow": "{who} face acum {name} — l-am adus si la tine.",
     "hostEnded": "Gazda a terminat sesiunea.",
+    "stillOn": "Sesiunea lui {name} e inca pornita",
+    "rejoinCta": "Reintra",
+    "rejoinAria": "Reintra in sesiunea lui {name}",
     "invite": {
       "title": "{name} incepe {what}. Te antrenezi cu el?",
       "body": "Faci aceleasi {count} exercitii, cu greutatile tale. Fiecare isi logheaza seriile lui.",

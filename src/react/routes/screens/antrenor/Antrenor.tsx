@@ -45,6 +45,7 @@ import type { CoachTodayOutput } from '../../../lib/coachDirectorAggregate';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 import { ResumeSessionCard } from '../../../components/Antrenor/ResumeSessionCard';
+import { RejoinLine } from '../../../components/Antrenor/RejoinLine';
 import { ReactivateCard } from '../../../components/Antrenor/ReactivateCard';
 import { CoachTodayCard } from '../../../components/Antrenor/CoachTodayCard';
 // Shown only in a deload week — loaded on demand, out of the main chunk.
@@ -343,6 +344,8 @@ export function Antrenor(): JSX.Element {
           onDiscard={() => { void leaveLive(); discardSession(); }}
         />
       )}
+
+      <RejoinLine />
 
       {showReactivate && lastSession && (
         <ReactivateCard

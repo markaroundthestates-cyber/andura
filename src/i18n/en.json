@@ -3120,6 +3120,9 @@
     "orderLater": "{who} moved {name} later — for you too.",
     "orderNow": "{who} is doing {name} now — brought it up for you too.",
     "hostEnded": "The host finished the session.",
+    "stillOn": "{name}'s session is still on",
+    "rejoinCta": "Rejoin",
+    "rejoinAria": "Rejoin {name}'s session",
     "invite": {
       "title": "{name} is starting {what}. Training with them?",
       "body": "You do the same {count} exercises, with your own weights. Each of you logs your own sets.",

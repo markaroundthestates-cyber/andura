@@ -95,6 +95,17 @@ export function inviteOpen(i: LiveInvite): boolean {
   return !held.has(k) && !answered().includes(k);
 }
 
+// The sessions I joined and left before the end: no dialog asks again, the hub offers the way back.
+const LEFT_KEY = 'wv2-live-left';
+const leftKeys = (): string[] => { try { return JSON.parse(localStorage.getItem(LEFT_KEY) ?? '[]') as string[]; } catch { return []; } };
+const keepLeft = (keys: string[]): void => { try { localStorage.setItem(LEFT_KEY, JSON.stringify(keys.slice(-5))); } catch { /* private mode */ } };
+export const hasLeft = (): boolean => leftKeys().length > 0;
+export const forgetLeft = (i: LiveInvite): void => keepLeft(leftKeys().filter((k) => k !== keyOf(i.host, i.plan)));
+export function noteLeft(live: { host: string; startedAt: number }): void {
+  const k = keyOf(live.host, live);
+  if (live.host !== myUid()) keepLeft([...leftKeys().filter((x) => x !== k), k]);
+}
+
 /** Host: publish today's session for the friends picked on the TimeBudget step. Without
  *  signal it keeps trying while this workout (its picks) is still the one going on. */
 export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids: readonly string[]): Promise<boolean> {
@@ -124,8 +135,13 @@ export async function startLiveSession(workout: PlannedWorkoutOutput, friendUids
   return true;
 }
 
-/** Friend: a live session one of my friends started with me, not answered yet. */
-export async function findLiveInvites(): Promise<LiveInvite[]> {
+/** Friend: a session I left that its host is still in (a phone silent for long is not in it). */
+export async function findLeftSession(): Promise<LiveInvite | null> {
+  return (await findLiveInvites(true)).at(-1) ?? null;
+}
+
+/** Friend: a live session one of my friends started with me, not answered yet (`left`: one I left). */
+export async function findLiveInvites(left = false): Promise<LiveInvite[]> {
   const uid = myUid();
   if (!uid) return [];
   const out: LiveInvite[] = [];
@@ -139,7 +155,8 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
     if (Date.now() - d.startedAt > INVITE_TTL_MS) continue;
     // Already in it on another device of mine.
     const own = d.beats?.[uid];
-    if (own && (own.session === undefined || own.session === d.startedAt)) continue;
+    if (!left && own && (own.session === undefined || own.session === d.startedAt)) continue;
+    if (left && (!leftKeys().includes(`${f.uid}:${d.startedAt}`) || Date.now() - Number(d.beats?.[f.uid]?.ts ?? d.startedAt) > STALE_BEAT_MS)) continue;
     // A plan row without a string name is not a plan the app wrote (Codex fix-review 12-16 auth #2).
     if (!d.plan.every((e) => typeof e?.engineName === 'string')) continue;
     out.push({
@@ -156,7 +173,7 @@ export async function findLiveInvites(): Promise<LiveInvite[]> {
       },
     });
   }
-  return out.filter(inviteOpen);
+  return left ? out : out.filter(inviteOpen);
 }
 
 /** Started with him, or "Nu azi" — either way, don't ask again for this session. */
@@ -232,6 +249,7 @@ export async function leaveLive(republish = false): Promise<void> {
   const live = useWorkoutStore.getState().liveSession;
   if (!live) return;
   useWorkoutStore.getState().setLiveSession(null);
+  noteLeft(live);
   if (republish && live.host === myUid()) return;
   await Promise.race([
     endLive(live, { exName: '', engineName: '', setIdx: 0, sets: 0, restEndsAt: null, joinedAt: live.startedAt }),
