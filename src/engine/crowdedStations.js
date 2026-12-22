@@ -11,6 +11,7 @@ import { activeGym, soleGymId } from './dp/gymProfile.js';
 import { isEnabled } from '../util/featureFlags.js';
 
 export const BUSY_STATIONS_KEY = 'dp-busy-stations';
+const PENDING_KEY = 'dp-busy-pending';
 const DAY_MS = 86400000;
 export const WINDOW_DAYS = 42;
 export const MIN_DAYS = 3;
@@ -34,17 +35,22 @@ function read() {
 
 const dayOf = (/** @type {number} */ ts) => new Date(ts).toDateString();
 
-// Written at the end of the session: a write in the middle would make the plan compose again.
-/** @type {Array<{gym: string, station: string, ts: number}>} */
-let pending = [];
+// Counted at the end of the session: a change in the middle would make the plan compose again.
+// Until then they wait under a key no plan reads (planCache.ts), so an app that dies keeps them.
+/** @returns {Array<{gym: string, station: string, ts: number}>} */
+function readPending() {
+  const v = DB.get(PENDING_KEY);
+  return Array.isArray(v) ? v : [];
+}
 
 /** "Ocupat" pressed on this lift. @param {string} name @param {number} [now] */
 export function noteBusy(name, now = Date.now()) {
-  pending.push({ gym: activeGym()?.id ?? NO_GYM, station: stationOf(name), ts: now });
+  DB.set(PENDING_KEY, [...readPending(), { gym: activeGym()?.id ?? NO_GYM, station: stationOf(name), ts: now }]);
 }
 
 /** Keep what was marked during the session: one time per station and day. */
 export function saveBusy() {
+  const pending = readPending();
   if (!pending.length) return;
   const all = { ...read() };
   for (const { gym, station, ts } of pending) {
@@ -52,8 +58,9 @@ export function saveBusy() {
     if (times.some((t) => dayOf(t) === dayOf(ts))) continue;
     all[gym] = { ...all[gym], [station]: [...times, ts].slice(-KEEP) };
   }
-  pending = [];
+  // In this order: dying in between leaves marks whose day is already counted.
   DB.set(BUSY_STATIONS_KEY, all);
+  DB.set(PENDING_KEY, []);
 }
 
 /**
