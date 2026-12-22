@@ -12,7 +12,12 @@ import type { LastSessionSummary } from '../stores/workoutStore';
 
 export type SessionRating = 'usor' | 'potrivit' | 'greu';
 
+const SAID: Readonly<Record<string, SessionRating>> = { usoara: 'usor', normala: 'potrivit', grea: 'greu' };
+
 export function deriveSessionRating(session: LastSessionSummary): SessionRating | null {
+  // What the user answered at the end wins over what the sets suggest.
+  const said = session.rating && SAID[session.rating];
+  if (said) return said;
   const counts = { usor: 0, potrivit: 0, greu: 0 };
   for (const ex of session.exercises ?? []) {
     for (const s of ex.sets) counts[s.rating]++;

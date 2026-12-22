@@ -35,6 +35,12 @@ describe('deriveSessionRating', () => {
     expect(deriveSessionRating(s)).toBeNull();
   });
 
+  it('the answer given at the end of the session wins over the sets', () => {
+    const s = { ...makeSession(['potrivit', 'potrivit', 'usor']), rating: 'usoara' as const };
+    expect(deriveSessionRating(s)).toBe('usor');
+    expect(deriveSessionRating({ ...s, rating: 'grea' as const })).toBe('greu');
+  });
+
   it('2 sets usor + usor → returns usor (most-frequent)', () => {
     const s = makeSession(['usor', 'usor']);
     expect(deriveSessionRating(s)).toBe('usor');
