@@ -31,6 +31,8 @@
 
 import { DB } from '../../../db.js';
 import { canonicalLoggedName } from '../../dp/logIdentity.js';
+import { EXERCISE_METADATA } from '../../exerciseLibrary.js';
+import { isEnabled } from '../../../util/featureFlags.js';
 
 export const EQUIPMENT_MISSING_EXERCISES_KEY = 'wv2-equipment-missing-exercises';
 // When and from where each entry of the list was excluded (founder 2026-12-22: eight
@@ -58,6 +60,20 @@ export function getMissingEquipmentExercises() {
   return [...new Set(parsed
     .filter(e => typeof e === 'string' && e.length > 0)
     .map(canonicalLoggedName))];
+}
+
+/**
+ * The list as the plan builder needs it (it matches raw library names): every library entry
+ * that is one of the excluded lifts under another name too. Excluding Wide-Grip Lat Pulldown
+ * stores "Lat Pulldown", and Wide-Grip itself kept coming back (dp_exclusion_firm_v1).
+ *
+ * @returns {string[]}
+ */
+export function excludedLibraryNames() {
+  const list = getMissingEquipmentExercises();
+  if (list.length === 0 || !isEnabled('dp_exclusion_firm_v1')) return list;
+  const listed = new Set(list);
+  return [...new Set([...list, ...Object.keys(EXERCISE_METADATA).filter((n) => listed.has(canonicalLoggedName(n)))])];
 }
 
 /**

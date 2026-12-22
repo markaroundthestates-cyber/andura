@@ -4,6 +4,7 @@ import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { gotoPath } from '../../../../lib/navigation';
 import {
+  canDoExercise,
   dedupQueueAfterSwap,
   manualSwapRows,
   resolveSwapPickList,
@@ -509,7 +510,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   );
 
   const origin = origins[currentExercise.id];
-  const backToOriginal = origin && currentSetIdx === 0 ? origin.original : null;
+  // An exercise excluded since it was swapped away is no longer offered back.
+  const backToOriginal = origin && currentSetIdx === 0
+    && (!isEnabled('dp_exclusion_firm_v1') || canDoExercise(origin.original.engineName ?? origin.original.name))
+    ? origin.original : null;
   const handleBackToOriginal = useCallback((): void => {
     if (!origin || currentSetIdx > 0) return;
     bumpActivity();

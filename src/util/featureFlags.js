@@ -3222,6 +3222,11 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_exclusion_firm_v1 (2026-12-22) — a lift he excluded ("Nu pot face asta" / "Aparat lipsa")
+  //   or marked painful never comes back by itself: not as a group's last option, not under
+  //   another name of the same lift, not through a rename, a swap or a shared session.
+  //   sessionBuilder, dp/usedVariant, dp/gymProfile, substitution. Pinned OFF in fp + sims.
+  dp_exclusion_firm_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

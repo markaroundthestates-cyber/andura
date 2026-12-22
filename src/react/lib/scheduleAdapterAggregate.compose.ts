@@ -27,6 +27,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
@@ -1572,6 +1573,12 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
+/** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */
+function mayPlan(name: string, refused: ReturnType<typeof swapExclusions>): boolean {
+  return !isEquipmentMissingExercise(name) && !isHeldForPain(name)
+    && !(refused !== null && isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '', refused));
+}
+
 /** Today's lift proposal: his regular lifts, and only what he may do at his gym. */
 function proposalFor(
   names: string[],
@@ -1595,8 +1602,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n) && !(refusals[n] || pains[n])
-      && !(refused !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refused)),
+    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && mayPlan(n, refused),
     stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
   });
 }
@@ -1767,11 +1773,11 @@ export async function composePlannedWorkoutToday(
       energyDir !== 'NONE' && Number.isFinite(energyMag) && energyMag !== 0
         ? { direction: energyDir as 'UP' | 'DOWN', magnitudePct: energyMag }
         : null;
+    const refusedNow = swapExclusions();
     const stationed = isEnabled('dp_gym_station_name_v1') && isEnabled('dp_gym_exercise_equivalents_v1')
-      ? onGymStations(plan.exercises ?? [])
+      ? onGymStations(plan.exercises ?? [], isEnabled('dp_exclusion_firm_v1') ? (n) => mayPlan(n, refusedNow) : undefined)
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
-    const refusedNow = swapExclusions();
     const usedExercises = isEnabled('dp_used_variant_v1')
       ? onUsedVariants(
         stationed,
@@ -1788,8 +1794,7 @@ export async function composePlannedWorkoutToday(
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
         minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
-        allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n)
-          && !(refusedNow !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refusedNow)),
+        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
       })
       : usedExercises;
     // One step per exercise (each a full DP recommendation): the UI breathes in between.

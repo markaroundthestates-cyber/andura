@@ -331,16 +331,13 @@ describe('resolveSwapPickList — manual pick-list rows', () => {
     expect(after.rows.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('LAST-OPTION guard: keeps an equipment-missing exercise when it is the ONLY option', () => {
-    // Mark EVERY candidate the engine surfaces as equipment-missing → the filter
-    // would empty the list; the guard must keep the unfiltered rows so the user
-    // is never stranded (mirrors buildSession last-option behaviour).
-    const before = resolveSwapPickList('Flat Barbell Bench', 0);
-    const allNames = before.rows.map((r) => r.engineName);
+  it('every candidate excluded → none comes back, the next ones are offered (dp_exclusion_firm_v1)', () => {
+    const allNames = resolveSwapPickList('Flat Barbell Bench', 0).rows.map((r) => r.engineName);
     expect(allNames.length).toBeGreaterThan(0);
     setMissingEquipmentExercises(allNames);
-    const after = resolveSwapPickList('Flat Barbell Bench', 0);
-    expect(after.rows.length).toBeGreaterThan(0);
+    const after = resolveSwapPickList('Flat Barbell Bench', 0).rows.map((r) => r.engineName);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.filter((n) => allNames.includes(n))).toEqual([]);
   });
 });
 

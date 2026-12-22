@@ -8,7 +8,7 @@
 // Loaded lazily by getTodayWorkout only when the session carries a livePlan.
 
 import { buildSwappedExercise, computeEstimatedDurationMin, computePlannedVolumeKg } from './scheduleAdapterAggregate';
-import { canDoExercise, resolveSwapPickList } from './substitution';
+import { canDoExercise, mayOfferExercise, resolveSwapPickList } from './substitution';
 import { t } from '../../i18n/index.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import type { LivePlan } from '../stores/workoutStore';
@@ -20,15 +20,14 @@ export function composeLivePlan(live: LivePlan): PlannedWorkoutOutput {
   const exercises: PlannedExercise[] = [];
   const hostNames = live.exercises.map((e) => e.engineName);
   live.exercises.forEach((e, i) => {
-    if (canDoExercise(e.engineName)) {
+    if (mayOfferExercise(e.engineName)) {
       const { swapReason: _r, ...own } = buildSwappedExercise(e.engineName, i, '', e.sets);
       exercises.push(isEnabled('live_order_sync_v1') ? { ...own, liveOf: e.engineName } : own);
       return;
     }
     const taken = [...hostNames, ...exercises.map((x) => x.engineName ?? x.name)];
-    // The pick-list keeps "Nu pot face asta" rows as a last option when nothing
-    // else is left (a manual swap) — never here: no doable alternative = the slot drops.
-    const alt = resolveSwapPickList(e.engineName, i, taken, [], e.sets).rows.find((r) => canDoExercise(r.engineName));
+    // No doable alternative = the slot drops.
+    const alt = resolveSwapPickList(e.engineName, i, taken, [], e.sets).rows.find((r) => mayOfferExercise(r.engineName));
     if (alt) exercises.push({ ...alt.exercise, swapReason: t('live.altReason'), ...(isEnabled('live_order_sync_v1') ? { liveOf: e.engineName } : {}) });
   });
   return {

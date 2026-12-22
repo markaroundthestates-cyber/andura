@@ -6,6 +6,7 @@
 
 import { canDoExercise, isContraindicated, resolveSwapPickList } from './substitution';
 import { keepLiveSlots } from './liveLeader';
+import { isEnabled } from '../../util/featureFlags.js';
 import { useWorkoutStore } from '../stores/workoutStore';
 import type { PlannedExercise } from './engineWrappers';
 
@@ -20,8 +21,7 @@ export function keptSessionList(): readonly PlannedExercise[] | null {
 /**
  * The same list with every unfinished slot the user can't do changed: not started → his
  * best same-muscle alternative; started, or nothing safe left → it ends at the sets
- * already logged (the screen skips a slot with no work left). Indices never move. A lift
- * that is only missing its machine stays when there is no alternative. Same reference
+ * already logged (the screen skips a slot with no work left). Indices never move. Same reference
  * when nothing changes.
  */
 export function sessionListUnderLimits(
@@ -38,7 +38,7 @@ export function sessionListUnderLimits(
       const taken = (next ?? list).map((e) => e.engineName ?? e.name);
       repl = resolveSwapPickList(name, i, taken, [], ex.sets).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
     }
-    if (repl === null && !isContraindicated(name)) return;
+    if (repl === null && !isContraindicated(name) && !isEnabled('dp_exclusion_firm_v1')) return;
     next ??= list.slice();
     next[i] = repl ?? { ...ex, sets: logged };
   });
