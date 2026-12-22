@@ -41,6 +41,7 @@ const EXERCISES = [
   { id: 'incline-1', name: 'Flexii inclinat', engineName: 'Incline DB Curl', sets: 3, targetKg: 10, targetReps: 10, restSec: 90 },
   { id: 'push-2', name: 'Extensii triceps', engineName: 'Cable Triceps Pushdown Straight Bar', sets: 3, targetKg: 25, targetReps: 12, restSec: 60 },
 ];
+const LAT = { id: 'lat-9', name: 'Helcometru', engineName: 'Lat Pulldown', sets: 3, targetKg: 50, targetReps: 10, restSec: 90 };
 const PLAN = { workoutTitle: 'Arms', sessionType: 'ARMS', estimatedDuration: 40, exerciseCount: 3, volumeKg: 1000, intensityMod: 'normal', exercises: EXERCISES };
 
 const hostBeat = (marks: Record<string, unknown>) => ({
@@ -92,5 +93,32 @@ describe('Workout (native) — the order follows the friend', () => {
     await act(async () => {});
     await waitFor(() => expect(onCurrent('Extensii triceps')).toBe(true), { timeout: 5000 });
     expect(toast.getSnapshot().map((x) => x.message).join(' ')).toMatch(/Daniel face acum Extensii triceps/);
+  });
+
+  it('a mark landing after an exercise I do not have moves mine once, also after the app is killed; a new mark still works', async () => {
+    const names = () => useWorkoutStore.getState().sessionExercises?.list.map((e) => e.engineName);
+    const old = { engineName: 'Hammer Curl', at: Date.now(), after: 'Leg Press' };
+    const once = ['Lat Pulldown', 'Incline DB Curl', 'Hammer Curl', 'Cable Triceps Pushdown Straight Bar'];
+    planSpy.mockResolvedValue({ ...PLAN, exerciseCount: 4, exercises: [LAT, ...EXERCISES] } as never);
+    mockReadLive.mockResolvedValue(hostBeat({ busy: [old] }));
+    const view = render(<Workout />);
+    await act(async () => {});
+    await waitFor(() => expect(names()).toEqual(once), { timeout: 8000 });
+
+    // The app dies: only what was persisted comes back.
+    view.unmount();
+    const disk = localStorage.getItem('wv2-workout-store')!;
+    act(() => useWorkoutStore.getState().reset());
+    localStorage.setItem('wv2-workout-store', disk);
+    await act(async () => { await useWorkoutStore.persist.rehydrate(); });
+    expect(names()).toEqual(once);
+    const polls = mockReadLive.mock.calls.length;
+    render(<Workout />);
+    await waitFor(() => expect(mockReadLive.mock.calls.length).toBeGreaterThan(polls + 1), { timeout: 8000 });
+    await act(async () => {});
+    expect(names()).toEqual(once);
+
+    mockReadLive.mockResolvedValue(hostBeat({ busy: [old, { ...old, at: old.at + 1 }] }));
+    await waitFor(() => expect(names()).toEqual(['Lat Pulldown', 'Incline DB Curl', 'Cable Triceps Pushdown Straight Bar', 'Hammer Curl']), { timeout: 8000 });
   });
 });

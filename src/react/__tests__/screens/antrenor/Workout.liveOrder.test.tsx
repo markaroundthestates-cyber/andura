@@ -57,7 +57,7 @@ const order = (): string[] => (useWorkoutStore.getState().sessionExercises?.list
 const toasts = (): string => toast.getSnapshot().map((x) => x.message).join(' ');
 
 async function renderAndWait() {
-  render(
+  const view = render(
     <MemoryRouter initialEntries={['/app/antrenor/workout']}>
       <Routes>
         <Route path="/app/antrenor/workout" element={<Workout />} />
@@ -66,6 +66,17 @@ async function renderAndWait() {
     </MemoryRouter>,
   );
   await waitFor(() => expect(screen.queryByTestId('workout-loading')).not.toBeInTheDocument());
+  return view;
+}
+
+/** The app dies: only what was persisted comes back. */
+async function killAndReopen(view: { unmount: () => void }) {
+  view.unmount();
+  const disk = localStorage.getItem('wv2-workout-store')!;
+  useWorkoutStore.getState().reset();
+  localStorage.setItem('wv2-workout-store', disk);
+  await useWorkoutStore.persist.rehydrate();
+  return renderAndWait();
 }
 
 beforeEach(() => {
@@ -122,6 +133,24 @@ describe('live session — the order follows the friend (live_order_sync_v1)', (
     await new Promise((r) => setTimeout(r, 50));
     expect(order()).toEqual(['Lat Pulldown', 'Incline DB Curl', 'Hammer Curl', 'Cable Triceps Pushdown Straight Bar']);
   });
+
+  it.each([['reopened', false], ['killed and reopened', true]])('a mark landing after an exercise I do not have moves mine once, also when the workout is %s; a new mark still works', async (_how, kill) => {
+    const old = { engineName: 'Hammer Curl', at: Date.now(), after: 'Leg Press' };
+    const once = ['Lat Pulldown', 'Incline DB Curl', 'Hammer Curl', 'Cable Triceps Pushdown Straight Bar'];
+    readLive.mockResolvedValue(hostBeat({ busy: [old] }));
+    const view = await renderAndWait();
+    await waitFor(() => expect(order()).toEqual(once), { timeout: 5000 });
+
+    const polls = readLive.mock.calls.length;
+    if (kill) await killAndReopen(view);
+    else { view.unmount(); await renderAndWait(); }
+    await waitFor(() => expect(readLive.mock.calls.length).toBeGreaterThan(polls + 1), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(order()).toEqual(once);
+
+    readLive.mockResolvedValue(hostBeat({ busy: [old, { ...old, at: old.at + 1 }] }));
+    await waitFor(() => expect(order()).toEqual(['Lat Pulldown', 'Incline DB Curl', 'Cable Triceps Pushdown Straight Bar', 'Hammer Curl']), { timeout: 5000 });
+  }, 20_000);
 
   it('my "Ocupat" carries where it landed, and my "Fa-l acum" goes out in my beat', async () => {
     readLive.mockResolvedValue(hostBeat());
