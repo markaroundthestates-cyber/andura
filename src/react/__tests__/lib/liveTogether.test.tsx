@@ -159,6 +159,25 @@ describe('the host leaves first', () => {
 });
 
 describe('"your turn"', () => {
+  it('with the host on another machine, the two on this one still take turns', async () => {
+    await befriend('ana', 'bob');
+    await befriend('ana', 'cip');
+    await host('ana', ['bob', 'cip']);
+    await lift('Leg Curl', 0);
+    await join('bob');
+    await lift('Leg Press', 0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await join('cip');
+    await lift('Leg Press', 0);
+    on('bob');
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 0)));
+    await poll();
+    db.put('liveSessions/ana/beats/cip/setIdx', 1);
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
+    bob.unmount();
+  });
+
   it('arriving at a machine where a friend already lifted is not a turn', async () => {
     await befriend('ana', 'bob');
     await host('ana', ['bob']);
@@ -171,6 +190,23 @@ describe('"your turn"', () => {
     bob.rerender({ ex: 'Leg Press' });
     await poll();
     expect(bob.result.current.cue).toBe(false);
+    bob.unmount();
+  });
+
+  it('my own rest ending does not take my turn away', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await lift('Leg Press', 1);
+    await join('bob');
+    useWorkoutStore.setState({ restEndsAt: Date.now() + 60_000 });
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 1)));
+    await poll();
+    db.put('liveSessions/ana/beats/ana/setIdx', 2);
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
+    act(() => useWorkoutStore.setState({ restEndsAt: null }));
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
     bob.unmount();
   });
 });

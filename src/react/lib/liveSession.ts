@@ -183,17 +183,18 @@ export async function endLive(live: { host: string; startedAt?: number }, last?:
 
 /**
  * Whose set comes right before mine: the rotation is the host, then the friends in
- * the order they joined. With two people it is simply the other one. A friend silent for
- * longer than STALE_BEAT_MS (the phone died, the app was closed without a goodbye) leaves
- * the rotation, or the one after him never hears it is his turn.
+ * the order they joined. With two people it is simply the other one. Whoever is done, on
+ * another exercise (`here`) or silent for longer than STALE_BEAT_MS (the phone died, the
+ * app was closed without a goodbye) is passed over, the host too, or the one after him
+ * never hears it is his turn.
  */
 export const STALE_BEAT_MS = 15 * 60_000;
-export function predecessor(host: string, me: string, beats: Record<string, Beat>, now: number = Date.now()): string | null {
-  const friends = Object.entries(beats)
-    .filter(([u, b]) => u !== host && !b.done && (u === me || !(now - Number(b.ts) > STALE_BEAT_MS)))
-    .sort(([, a], [, b]) => a.joinedAt - b.joinedAt)
+export function predecessor(host: string, me: string, beats: Record<string, Beat>, here: (b: Beat) => boolean = () => true): string | null {
+  const now = Date.now();
+  const order = Object.entries(beats)
+    .filter(([u, b]) => u === me || (!b.done && !(now - Number(b.ts) > STALE_BEAT_MS) && here(b)))
+    .sort(([u, a], [v, b]) => Number(v === host) - Number(u === host) || a.joinedAt - b.joinedAt)
     .map(([u]) => u);
-  const order = [host, ...friends.filter((u) => u !== host)];
   if (!order.includes(me) || order.length < 2) return null;
   return order[(order.indexOf(me) - 1 + order.length) % order.length] ?? null;
 }

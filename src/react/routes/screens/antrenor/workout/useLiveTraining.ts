@@ -46,7 +46,7 @@ export function useLiveTraining(
   const restEndsAt = useWorkoutStore((s) => s.restEndsAt);
   const sessionStart = useWorkoutStore((s) => s.sessionStart);
   const [state, setState] = useState<LiveTraining>({ others: [], cue: false, ended: false });
-  const lastPred = useRef<{ uid: string; key: string } | null>(null);
+  const lastSeen = useRef<Record<string, Beat>>({});
   const cueUntil = useRef(0);
   const me = partnerUid();
   // A friend's busy mark is followed once (uid|machine|at), whatever came of it.
@@ -62,6 +62,9 @@ export function useLiveTraining(
   const engineName = current?.engineName ?? '';
   const setIdx = current?.setIdx ?? 0;
   const sets = current?.sets ?? 0;
+
+  const lift = `${engineName}|${setIdx}`;
+  const lastLift = useRef(lift);
 
   // The last beat, until it is delivered: one request at a time (an older one must not
   // land after a newer one), and the poll below sends it again after a lost signal.
@@ -81,7 +84,8 @@ export function useLiveTraining(
   // My beat, on every change that matters to the others.
   useEffect(() => {
     if (!live || !current) return;
-    if (setIdx > 0) cueUntil.current = 0; // I lifted — my turn is used
+    if (lift !== lastLift.current) cueUntil.current = 0; // I lifted or moved on — my turn is used
+    lastLift.current = lift;
     const busy = fresh(myBusy);
     const now = fresh(myNow);
     unsent.current = { live, beat: { exName, engineName, setIdx, sets, restEndsAt: restEndsAt ?? null, joinedAt: sessionStart ?? live.startedAt, ...(busy.length ? { busy } : {}), ...(now.length ? { now } : {}) } };
@@ -97,19 +101,16 @@ export function useLiveTraining(
       if (unsent.current) void flush.current();
       const s = await readLive(live);
       if (!alive || !s) return;
-      const pred = predecessor(live.host, me, s.beats);
+      const pred = predecessor(live.host, me, s.beats, (b) => (isEnabled('live_order_sync_v1') ? sameLiveName(b.engineName, engineName) : b.engineName === engineName));
       const pb = pred ? s.beats[pred] : undefined;
-      if (pred && pb) {
-        const key = `${pb.engineName}|${pb.setIdx}`;
-        const prev = lastPred.current;
-        if (prev && prev.uid === pred && prev.key !== key && (isEnabled('live_order_sync_v1') ? sameLiveName(pb.engineName, engineName) : pb.engineName === engineName) && pb.setIdx > 0) {
-          cueUntil.current = Date.now() + CUE_MS;
-          try { navigator.vibrate?.(200); } catch { /* not supported */ }
-          // Also over the rest card, wherever the screen is scrolled.
-          toast.show({ message: t('live.yourTurn'), variant: 'info' });
-        }
-        lastPred.current = { uid: pred, key };
+      const prev = pred ? lastSeen.current[pred] : undefined;
+      if (pb && prev && prev.engineName === pb.engineName && pb.setIdx > prev.setIdx) {
+        cueUntil.current = Date.now() + CUE_MS;
+        try { navigator.vibrate?.(200); } catch { /* not supported */ }
+        // Also over the rest card, wherever the screen is scrolled.
+        toast.show({ message: t('live.yourTurn'), variant: 'info' });
       }
+      lastSeen.current = s.beats;
       // live_order_sync_v1: a friend's fresh busy / "Fa-l acum" mark → the same order here,
       // on whichever of my exercises it is (the screen matches and moves), oldest first.
       // One move per poll: the next mark is matched against the list that move made.
