@@ -17,7 +17,8 @@ import { gotoPath, goBack } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
 import { PressScale } from '../../../components/Press';
 import { useEntrance } from '../../../lib/motion';
-import { isPerHandLoad } from '../../../../src/react/lib/exerciseDisplay';
+import { isPerHandLoad, toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { answerProposal, startedWith } from '../../../../src/engine/liftProposalStorage.js';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
@@ -229,6 +230,7 @@ export default function WorkoutPreview(): React.JSX.Element {
       ...(userIntensity ? { userIntensity } : {}),
     });
     setSessionPlanOptions(planOptions);
+    startedWith(proposal);
     // Back here from the workout under way (missing machines): the same session goes on.
     const { sessionTrainWith: trainWith, sessionStart: running } = useWorkoutStore.getState();
     if (running === null) {
@@ -245,6 +247,16 @@ export default function WorkoutPreview(): React.JSX.Element {
 
   const hasNoPlan = !loading && (!displayExercises || displayExercises.length === 0);
   const exerciseCount = workout?.exerciseCount ?? displayExercises?.length ?? 5;
+  // "Try X instead of Y?" — not in a session shared with friends or adjusted for pain.
+  const sharedToday = useWorkoutStore((s) => s.sessionTrainWith.length > 0);
+  const [answered, setAnswered] = useState<boolean>(false);
+  const proposal = !hasNoPlan && !loading && !answered && !livePlan && !sharedToday && !painContext ? workout?.liftProposal : undefined;
+  function handleProposal(answer: 'yes' | 'no'): void {
+    if (!proposal) return;
+    answerProposal(proposal, answer);
+    setAnswered(true);
+    if (answer === 'yes') setReloadKey((k) => k + 1);
+  }
 
   const enterHero = useEntrance(0);
   const enterBanner = useEntrance(1);
@@ -365,6 +377,26 @@ export default function WorkoutPreview(): React.JSX.Element {
             <Text testID="preview-budget-honest" style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>
               {t('workout.preview.budgetHonest', { budget: timeBudgetMin, n: duration })}
             </Text>
+          )}
+          {proposal && (
+            <View testID="preview-proposal" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+              <Text style={{ flex: 1, fontSize: 14, color: colors.ink2 }}>
+                {t('workout.preview.proposal.ask', { to: toExerciseDisplay(proposal.to).name, from: toExerciseDisplay(proposal.from).name })}{' '}
+                {t(`workout.preview.proposal.${proposal.reason}`)}
+              </Text>
+              {(['yes', 'no'] as const).map((a) => (
+                <PressScale
+                  key={a}
+                  testID={`preview-proposal-${a}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(`workout.preview.proposal.${a}`)}
+                  onPress={() => handleProposal(a)}
+                  style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: colors.line }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.ink }}>{t(`workout.preview.proposal.${a}`)}</Text>
+                </PressScale>
+              ))}
+            </View>
           )}
         </Animated.View>
         </SkinStrip>

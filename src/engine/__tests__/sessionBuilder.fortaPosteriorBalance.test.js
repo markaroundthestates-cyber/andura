@@ -52,8 +52,9 @@ async function composeWeek(data, floorOff) {
   try {
     // The 2026-12-21 lone-day MEV rules also lift a once-a-week posterior group — held OFF in
     // BOTH arms so the A/B isolates the posterior balance this file measures.
-    // So is dp_no_limit_full_session_v1: the baseline was measured under the default time trim.
-    const held = { dp_no_limit_full_session_v1: false, dp_lone_day_recovery_floor_v1: false, dp_lone_day_mev_delivery_v1: false, dp_lone_day_mev_time_v1: false };
+    // So is dp_no_limit_full_session_v1: the baseline was measured under the default time trim,
+    // and dp_lift_scores_v1: it picks other lifts in both arms.
+    const held = { dp_lift_scores_v1: false, dp_no_limit_full_session_v1: false, dp_lone_day_recovery_floor_v1: false, dp_lone_day_mev_delivery_v1: false, dp_lone_day_mev_time_v1: false };
     localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(floorOff ? { ...held, dp_forta_posterior_balance_v1: false } : held));
   } catch { /* jsdom always has localStorage */ }
   world.useOnboardingStore.setState({

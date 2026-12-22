@@ -34,6 +34,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { stampAfter } from './storeMerge';
 import type { LastSessionSummary, LogEntry, SessionExerciseBreakdown } from '../stores/workoutStore';
 import { enrichExercisesWithPR, refreshPRRecordsFromLogs } from './prRecordsWriteback';
 import { toExerciseDisplay } from './exerciseDisplay';
@@ -358,6 +359,11 @@ export async function sendSessionToFriend(summary: LastSessionSummary, friendUid
     id: `s_${summary.ts}`,
     body: { type: 'session', from: uid, name: myPartnerName(), ts: Date.now(), session: toShared(summary) },
   };
+  // Sent = trained together: what they did is no sign of his own preference (regularLifts.js).
+  useWorkoutStore.setState((s) => ({
+    sessionsHistory: s.sessionsHistory.map((x) => (x.ts === summary.ts && !x.withFriends
+      ? { ...x, withFriends: true, editedAt: stampAfter(x.editedAt) } : x)),
+  }));
   const mark = `${summary.ts}:${friendUid}`;
   write(SENT_KEY, [...read<string[]>(SENT_KEY, []).filter((x) => x !== mark), mark].slice(-100));
   const r = await rest(`partnerInbox/${item.to}/${item.id}`, 'PUT', item.body);

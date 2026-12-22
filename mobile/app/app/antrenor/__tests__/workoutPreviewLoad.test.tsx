@@ -77,3 +77,23 @@ it('the banner never promises other weights after an energy check', async () => 
   await show({}, { intensityMod: 'minus', deloadPctDecrement: 12.5 });
   expect(screen.getByText(t('workout.preview.intensityBanner.deload'))).toBeTruthy();
 });
+
+it('the lift proposal: yes saves the swap, no only goes quiet, never with friends picked', async () => {
+  const liftProposal = { from: 'Overhead Triceps', to: 'Cable Overhead Triceps Extension Rope', reason: 'better' };
+  DB.set('dp-lift-proposals', null);
+  useWorkoutStore.setState({ sessionTrainWith: [] });
+  await show({}, { liftProposal });
+  fireEvent.press(screen.getByTestId('preview-proposal-no'));
+  expect(DB.get('dp-lift-proposals')).toMatchObject({ swaps: [], refusals: 1 });
+  expect(screen.queryByTestId('preview-proposal')).toBeNull();
+  screen.unmount();
+  await show({}, { liftProposal });
+  fireEvent.press(screen.getByTestId('preview-proposal-yes'));
+  expect(DB.get('dp-lift-proposals')).toMatchObject({ swaps: [{ from: liftProposal.from, to: liftProposal.to }] });
+  screen.unmount();
+  useWorkoutStore.setState({ sessionTrainWith: ['uid-friend'] as never });
+  await show({}, { liftProposal });
+  expect(screen.queryByTestId('preview-proposal')).toBeNull();
+  screen.unmount();
+  useWorkoutStore.setState({ sessionTrainWith: [] });
+});

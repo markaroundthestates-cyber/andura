@@ -27,6 +27,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
@@ -38,6 +39,13 @@ import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweigh
 import { getMetricType } from '../../engine/metricType.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
+import { findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
+import { readProposals } from '../../engine/liftProposalStorage.js';
+import type { LiftProposal } from '../../engine/liftProposalStorage.js';
+import { lastDoneByLift } from '../../engine/schedule/returnSets.js';
+import { detectStagnation } from '../../engine/stagnationDetector.js';
+import { exercisePenaltyMap } from '../../engine/dp/exercisePain.js';
+import { getRefusalPenalties } from '../../engine/schedule/scheduleAdapter/refusalFlowStorage.js';
 import { cachedPlan } from './planCache';
 import { composeStep, composeYield, ComposeSuperseded } from '../../engine/composeSteps.js';
 import type { ComposeRun } from '../../engine/composeSteps.js';
@@ -1465,6 +1473,7 @@ export function scaleSetsByEnergy(
   exercises: ReadonlyArray<TrimmableExercise>,
   volumeFactor: number,
   emphasizedGroups?: ReadonlySet<string> | null,
+  returning?: ReadonlySet<string>,
 ): TrimmableExercise[] {
   // 1.0 / non-positive / non-finite guard → identity (byte-identical common case).
   if (!Number.isFinite(volumeFactor) || volumeFactor <= 0 || volumeFactor === 1) {
@@ -1499,7 +1508,8 @@ export function scaleSetsByEnergy(
     // #1 — a non-emphasized tier-1 COMPOUND floors at 3 (main lift keeps its dose in a
     // cut); an emphasized group floors at its pre-cut sets (priority muscle preserved);
     // everything else takes the full cut down to MIN_SETS_PER_EX. KEEP-LOAD intact.
-    const lo = isEmphasized(e) ? e.sets : compoundSetFloor(e);
+    // dp_return_sets_v1 — a compound that comes back with 2 sets is not raised to the floor.
+    const lo = isEmphasized(e) || returning?.has(e.id) ? e.sets : compoundSetFloor(e);
     const sets = Math.max(lo, Math.round(e.sets * volumeFactor));
     return {
       ...e,
@@ -1560,6 +1570,35 @@ export function shiftRirBand(
   // baseline the engine trains toward; the shift moves it from there.
   const [lo, hi] = base ?? [1, 2];
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
+}
+
+/** Today's lift proposal: his regular lifts, and only what he may do at his gym. */
+function proposalFor(
+  names: string[],
+  userState: { recentSessions: ReadonlyArray<unknown> },
+  nowMs: number,
+  refused: ReturnType<typeof swapExclusions>,
+  equipmentOk: (name: string) => boolean,
+): LiftProposal | null {
+  const sessions = userState.recentSessions as ReadonlyArray<{ ts?: number }>;
+  const groupOf = (n: string) => (getExerciseMetadata(n) as { muscle_target_primary?: string } | null)?.muscle_target_primary;
+  const state = readProposals();
+  const refusals = getRefusalPenalties(nowMs) as Record<string, number>;
+  const pains = exercisePenaltyMap(nowMs) as Record<string, number>;
+  const logs = (DB.get('logs') ?? []) as Parameters<typeof detectStagnation>[1];
+  // Holding the load is the goal of a cut, not a plateau.
+  const cut = resolveActivePhase() === 'CUT';
+  return findProposal(names, {
+    nowMs,
+    firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
+    state,
+    regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
+    lastDone: lastDoneByLift(sessions, nowMs),
+    advanced: (userState as { profileTier?: string }).profileTier === 'T2',
+    allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n) && !(refusals[n] || pains[n])
+      && !(refused !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refused)),
+    stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
+  });
 }
 
 /**
@@ -1739,6 +1778,8 @@ export async function composePlannedWorkoutToday(
         (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow),
         // dp_used_variant_equipment_v1 — only a lift his equipment allows (the composer's gate).
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
+        // dp_known_lifts_v1 — what he did with a friend is no preference.
+        isEnabled('dp_known_lifts_v1') ? (userState.recentSessions as Array<{ ts: number }>).filter(isSharedSession).map((s) => s.ts) : undefined,
       )
       : stationed;
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
@@ -1875,6 +1916,8 @@ export async function composePlannedWorkoutToday(
     // stressor governs, never their product). A SURPLUS (energyVol > 1) keeps the prior
     // sequential apply (a surplus must stay MRV-bounded + must NOT cancel a readiness
     // cut). OFF → the prior back-to-back multiply (byte-identical, pinned OFF in fp).
+    // dp_return_sets_v1 — a heavy lift on its first session back keeps its 2-3 sets below.
+    const returningIds = new Set(mapped.filter((_, i) => (planExercises[i] as { returning?: boolean }).returning).map((e) => e.id));
     const readinessVolMult = readinessSetMultiplier(readinessScore, {
       isInCut: readinessInCut, hasHistory: readinessHasHistory,
     });
@@ -1888,7 +1931,7 @@ export async function composePlannedWorkoutToday(
       // Both are cuts → apply the deeper one ONCE via scaleSetsByEnergy (which carries
       // the emphasis/compound floors), starting from the UNSCALED sets so the total cut
       // is MIN(readiness, energy), never their product.
-      energyScaled = scaleSetsByEnergy(mapped, Math.min(readinessVolMult, energyVolFactor), emphasizedRoGroups);
+      energyScaled = scaleSetsByEnergy(mapped, Math.min(readinessVolMult, energyVolFactor), emphasizedRoGroups, returningIds);
     } else {
       // #76 — energy → VOLUME modulation applied AFTER the readiness scale (surplus /
       // single-stressor / flag-OFF path) and BEFORE the time-budget trim. KEEP-LOAD:
@@ -1896,7 +1939,7 @@ export async function composePlannedWorkoutToday(
       // byte-identical to the readiness-scaled session.
       const readinessScaled = scaleSetsByReadiness(mapped, readinessScore, readinessInCut, readinessHasHistory);
       energyScaled = energyMod
-        ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups)
+        ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups, returningIds)
         : readinessScaled;
     }
     // FOCUS-FLOOR DROP-GUARD (dp_split_rebalance_v1) — on a slot-limited FOCUS day the
@@ -2030,10 +2073,10 @@ export async function composePlannedWorkoutToday(
         capMin,
         maxSets: sessionSetCap ?? null,
         setFloor: (e, i) => trimSetFloor(e, i, false),
-        // A lift on its comeback ramp (DP took a set off) keeps the lower count.
+        // A lift on its comeback ramp (DP took a set off, or returnSets did) keeps the lower count.
         isLocked: (e) => {
           const s = builtSets.get(e.id);
-          return s !== undefined && s.got < s.built;
+          return returningIds.has(e.id) || (s !== undefined && s.got < s.built);
         },
         keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
       });
@@ -2197,7 +2240,12 @@ export async function composePlannedWorkoutToday(
       const r = displayRestSec(e.engineName ?? e.name, displayRestRange);
       return r === e.restSec ? e : { ...e, restSec: r };
     });
+    // dp_lift_proposal_v1 — the one accessory swap worth asking about (WorkoutPreview shows it).
+    const liftProposal = isEnabled('dp_lift_proposal_v1') && isEnabled('dp_known_lifts_v1') && isEnabled('dp_lift_scores_v1') && !hasActiveDeload
+      ? proposalFor(outExercises.map((e) => e.engineName ?? e.name), userState, now.getTime(), refusedNow, equipmentOk)
+      : null;
     return {
+      ...(liftProposal ? { liftProposal } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries
       // can show a real per-day title (PUSH/PULL/...) instead of a hardcoded

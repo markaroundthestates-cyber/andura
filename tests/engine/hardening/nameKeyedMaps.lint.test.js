@@ -34,6 +34,7 @@ import {
   EXERCISE_TIER_RANK,
   TIER_SELECTABLE_SA,
 } from '../../../src/engine/exerciseTierRank.js';
+import { CONSENSUS_SCORE } from '../../../src/engine/exerciseConsensus.js';
 
 /** Keys that do not resolve to ANY library entry (name, id, or alias). */
 const deadKeys = (keys) => [...keys].filter((k) => resolveExerciseName(k) === null);
@@ -51,6 +52,7 @@ const SURFACES = [
   ['BACK_EXTENSION_FAMILY', () => BACK_EXTENSION_FAMILY],
   ['EXERCISE_TIER_RANK', () => Object.keys(EXERCISE_TIER_RANK)],
   ['TIER_SELECTABLE_SA', () => [...TIER_SELECTABLE_SA]],
+  ['CONSENSUS_SCORE', () => Object.keys(CONSENSUS_SCORE)],
 ];
 
 describe('hardening LINT — name-keyed curated maps cover the live library', () => {

@@ -77,7 +77,7 @@ async function lumbarWeek(flagOn) {
   const sets = {};
   for (const off of on(HIS_WEEK)) {
     resetWorld();
-    localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ dp_injured_cap_own_days_v1: true, dp_fullbody_rotation_v1: flagOn }));
+    localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify({ dp_injured_cap_own_days_v1: true, dp_lift_scores_v1: false, dp_fullbody_rotation_v1: flagOn }));
     localStorage.setItem('wv2-schedule-store', JSON.stringify({ state: { days: HIS_WEEK.map((a) => (a ? 'training' : 'rest')) } }));
     // Severe (3): since dp_injured_cap_severe_only_v1 only a severe report caps the week.
     DB.set('pain-cdl', [{ type: 'pain', region: 'lombar', intensity: 3, ts: new Date(2026, 11, 21, 7, 0).getTime() }]);

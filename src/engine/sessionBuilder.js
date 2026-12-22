@@ -13,6 +13,8 @@ import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } 
 import { isolationBeforeArms } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
 import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
+import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
+import { orderLifts } from './liftOrder.js';
 import { applyFocusPolicy, deriveExerciseTags, focusRelevantTags, ledgerSetFloors } from './focusPolicy.js';
 import { isoWeek } from '../util/isoWeek.js';
 // R6d-b (2026-06-11) — the curated lumbar-hinge name lists, shared with the
@@ -1007,9 +1009,12 @@ function libraryEntriesOf(group) {
  *   days before dayIdx), derived by buildSession's caller from the active-week split — NOT
  *   Date.now(). Drives which equal-ish unlogged variant leads so consecutive ordinals
  *   differ. Null/absent (flag off / pure-fn callers) → no intra-week rotation (defensive).
- * @returns {Array<{name: string, meta: object}>}
+ * @param {{advanced: boolean, regular: Map<string, number>|null}|null} [liftPick] -
+ *   dp_lift_scores_v1: order by the consensus score (liftOrder.js) instead of the bands;
+ *   `regular` (dp_known_lifts_v1) = the lifts he trains regularly now, which come first.
+ * @returns {Array<{name: string, meta: object, score?: number}>}
  */
-export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal) {
+export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick = null) {
   // ACTIVE visibility gate (Daniel SSOT 2026-06-05, supersedes 2026-06-03 CORE+
   // FALLBACK gate): auto-selection draws ONLY from the curated ACTIVE catalog
   // (CORE_AUTO — see isActiveMeta / ACTIVE_STATUSES) plus PR-history continuity.
@@ -1022,7 +1027,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
   for (const [name, meta] of libraryEntriesOf(group)) {
     if (meta.tier > maxTier) continue;
-    if (meta.status === 'MANUAL') continue; // the user's own pick, never the coach's (history included)
+    // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
+    if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
     if (!equipmentOk(meta, available, name)) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered
@@ -1169,9 +1175,26 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     return seededKey(a.name, seed) - seededKey(b.name, seed);
   };
 
-  if (danielTierSelect) {
+  if (danielTierSelect && liftPick) {
+    // Pain and refusals outrank habit: a penalized lift is not preferred for being regular.
+    const regular = liftPick.regular && penalties
+      ? new Map([...liftPick.regular].filter(([n]) => !((penalties[n] ?? 0) >= 0.5)))
+      : liftPick.regular;
+    const sorted = orderLifts(core, {
+      scoreOf: (name) => consensusScore(name, liftPick.advanced),
+      primacyOf: (e) => squatPrimacy(e.name, e.meta),
+      seedOf: (name) => seededKey(name, seed),
+      logged: prNames,
+      progressing: progressingNames,
+      regular,
+      // A straight-arm pulldown is lat isolation, not a second vertical pull.
+      patternOf: group === 'spate' ? (e) => (/straight-arm/i.test(e.name) ? 'other' : backPullPattern(e.name, e.meta)) : null,
+    });
+    core.length = 0;
+    core.push(...sorted);
+  } else if (danielTierSelect) {
     // dp_daniel_tier_select_v1 — Wave 1.1 SCORE model. PR-history is NO LONGER an
-    // absolute band-0 override: it is a BOUNDED bonus on top of Daniel's selection
+    // absolute band-0 override: it is a BOUNDED bonus on top of the selection
     // band (tierSelectScore), so a logged mediocre lift can't beat a much-higher
     // unlogged one (logged-C 45 < unlogged-S 100; logged-A 90 ~ unlogged-S 100). The
     // PR-continuity SAFETY (a logged lift is never dropped) is preserved upstream by
@@ -1307,6 +1330,12 @@ function rotationScoreOf(name, prNames, danielTierSelect) {
     : -rank(name, prNames); // legacy: lower rank = better → negate so higher = better
 }
 
+/** Interchangeable for a rotation? Pool entries that carry a consensus score: a tie. */
+function equalIsh(a, b, prNames, danielTierSelect) {
+  if (a.score !== undefined && b.score !== undefined) return !clearlyBetter(Math.abs(a.score - b.score), 0);
+  return Math.abs(rotationScoreOf(a.name, prNames, danielTierSelect) - rotationScoreOf(b.name, prNames, danielTierSelect)) <= ROTATION_SCORE_EPSILON;
+}
+
 /**
  * ANCHOR/ACCESSORY rotation head-swap (dp_accessory_rotation_v1).
  *
@@ -1368,9 +1397,7 @@ function rotateAccessoryHead(ordered, ctx) {
   // own history in its weeks) and NEITHER demoted (refusal/structural stays stronger).
   if (!prNames.has(a.name) || !prNames.has(b.name)) return ordered;
   if (isDemoted(a.name) || isDemoted(b.name)) return ordered;
-  const sA = rotationScoreOf(a.name, prNames, danielTierSelect);
-  const sB = rotationScoreOf(b.name, prNames, danielTierSelect);
-  if (Math.abs(sA - sB) > ROTATION_SCORE_EPSILON) return ordered; // not equal-ish → keep quality order
+  if (!equalIsh(a, b, prNames, danielTierSelect)) return ordered; // keep quality order
   // Even week → keep the sorted lead (A first); odd week → swap so B leads. Only the
   // two head slots move; everything else (incl. the rest of the family, which the
   // movement-dedup will collapse anyway) keeps its position.
@@ -1459,11 +1486,8 @@ function rotateIntraWeekHead(ordered, ctx) {
   let out = null; // lazily cloned on the first actual swap (else byte-identical return)
   for (const indices of roleSlots.values()) {
     // The role's lead is its first (highest-ranked) member; keep only the equal-ish run.
-    const leadName = ordered[indices[0]].name;
-    const leadScore = rotationScoreOf(leadName, prNames, danielTierSelect);
-    const slots = indices.filter(
-      (idx) => Math.abs(rotationScoreOf(ordered[idx].name, prNames, danielTierSelect) - leadScore) <= ROTATION_SCORE_EPSILON,
-    );
+    const lead = ordered[indices[0]];
+    const slots = indices.filter((idx) => equalIsh(ordered[idx], lead, prNames, danielTierSelect));
     const k = slots.length;
     if (k < 2) continue; // a single equal-ish equivalent → no rotation (repeat stays)
     // Cyclic shift so the (dayOrdinal mod k)-th equal-ish variant leads; the rest keep
@@ -1752,6 +1776,7 @@ function _movementKey(name, group, deepFamily) {
  *   armsChestFloor?: boolean,
  *   selectionDedup?: boolean,
  *   danielTierSelect?: boolean,
+ *   liftPick?: {advanced: boolean, regular: Map<string, number>|null}|null,
  *   focusPolicy?: boolean,
  *   focusId?: string,
  *   daysPerWeek?: number,
@@ -1850,11 +1875,13 @@ export function buildSession(cluster, ctx) {
   // persisted refusal list. Null / empty tokens (no injury + no refusal — the common
   // case) → poolForGroup removes nothing → byte-identical pool.
   const excludedMovements = ctx?.excludedMovements ?? null;
-  // dp_daniel_tier_select_v1 — when true, poolForGroup orders by Daniel's expert
+  // dp_daniel_tier_select_v1 — when true, poolForGroup orders by the
   // SELECTION band (tierRankOf) as the primary quality key + hard-excludes D-band
   // anti-patterns. Default absent (flag OFF / pure-fn callers) → false → the legacy
   // anchor/common/seeded ordering, no D removal → byte-identical pool.
   const danielTierSelect = ctx?.danielTierSelect === true;
+  // dp_lift_scores_v1 — the consensus score (and his regular lifts) order the pools.
+  const liftPick = danielTierSelect ? ctx?.liftPick ?? null : null;
   // #42 PROGRESSION-CONDITIONED selection bonus (dp_progression_bonus_v1, default
   // OFF → null → no progression term → byte-identical scoring). When ON, the I/O
   // boundary (getDailyWorkout) computes the set of EN names the user is demonstrably
@@ -1893,7 +1920,7 @@ export function buildSession(cluster, ctx) {
   const pools = targets.map((g) => ({
     group: g,
     pool: dropEquipmentMissing(
-      poolForGroup(g, available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
+      poolForGroup(g, available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick),
     ),
   }));
   // dp_leg_day_bodyweight_fill_v1 (Codex fix-review 12-16 prog #1) — refusals / lumbar
@@ -1906,7 +1933,7 @@ export function buildSession(cluster, ctx) {
     if (legPools.length > 0 && legPools.reduce((n, p) => n + p.pool.length, 0) <= 1) {
       for (const p of legPools) {
         p.pool = dropEquipmentMissing(
-          poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal)
+          poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
             .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
         );
       }
@@ -2133,7 +2160,7 @@ export function buildSession(cluster, ctx) {
       const myRank = rank(e.name, prNames);
       // Phase-1 anchor dedup tiebreak. LEGACY (flag OFF) defers a T1 to a
       // strictly-lower-rank (commonness) same-movement variant → byte-identical.
-      // Under dp_daniel_tier_select_v1, preference must follow Daniel's SELECTION
+      // Under dp_daniel_tier_select_v1, preference must follow the SELECTION
       // band (tierSelectScore), NOT commonness — otherwise once the OHP dedup
       // collapses Machine Shoulder Press [S] and DB Shoulder Press [COMMON] onto
       // one movementKey, commonness would defer the S-band press to the B-band
@@ -2145,6 +2172,8 @@ export function buildSession(cluster, ctx) {
       const preferredSameMovement = pool.some((o) =>
         dedupKey(o.name, o.meta) !== mk
           ? false
+          : liftPick
+            ? clearlyBetter(o.score, e.score)
           : danielTierSelect
             ? tierSelectScore(o.name, { hasLog: prNames.has(o.name) }) > myScore
             : rank(o.name, prNames) < myRank,
@@ -2433,6 +2462,7 @@ export function buildSession(cluster, ctx) {
         if (!seen.has(e.name)) { seen.add(e.name); candidatePool.push({ name: e.name, meta: e.meta }); }
       }
     }
+    const poolScore = new Map(pools.flatMap(({ pool }) => pool.map((e) => [e.name, e.score])));
     const focusResolved = applyFocusPolicy(chosen, {
       focusId: ctx?.focusId,
       daysPerWeek: ctx?.daysPerWeek,
@@ -2473,10 +2503,11 @@ export function buildSession(cluster, ctx) {
       // duplicate the dedup just removed. OFF → dedupKey === movementKey → unchanged.
       movementKey: dedupKey,
       getMeta: getExerciseMetadata,
-      // Match the Phase-2 selection score (Daniel tier list when ON, else neutral)
+      // Match the Phase-2 selection score (consensus score, tier list, else neutral)
       // so the resolver's prune/inject tiebreak agrees with how the session was built.
       scoreOf: (name) =>
-        danielTierSelect ? tierSelectScore(name, { hasLog: prNames.has(name) }) : -rank(name, prNames),
+        liftPick ? (poolScore.get(name) ?? consensusScore(name, liftPick.advanced))
+        : danielTierSelect ? tierSelectScore(name, { hasLog: prNames.has(name) }) : -rank(name, prNames),
       // BEGINNER cap: the resolver's inject step is bounded by effectiveCap (5), not
       // SESSION_SIZE (8), so a focus-policy required slot never pushes a novice past
       // the cap (it prefers a SWAP/prune at the cap). OFF → effectiveCap === SESSION_SIZE.
@@ -4047,7 +4078,7 @@ export function buildSession(cluster, ctx) {
     // surplus (>=2 slots, so the swap leaves chest >=1 upper slot + its push-day exposure).
     if ((slotCount.spate || 0) === 1 && (slotCount.piept || 0) >= 2) {
       const backPool = dropEquipmentMissing(
-        poolForGroup('spate', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
+        poolForGroup('spate', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick),
       );
       // A back COMPOUND row/pulldown (vertical_pull or horizontal_row) — the maintenance mover,
       // not a lat-isolation/shrug/lower-back accessory. Not already taken.
@@ -5094,7 +5125,7 @@ export function buildSession(cluster, ctx) {
     const tokens = excludedMovements?.tokens;
     const lumbar = tokens?.has?.(LUMBAR_HINGE_SENTINEL) === true || tokens?.has?.('deadlift') === true;
     const inject = dropEquipmentMissing(
-      poolForGroup('core', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
+      poolForGroup('core', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick),
     ).find((e) => !isTaken(e)
       && (lumbar ? SPINE_NEUTRAL_CORE.has(e.name) : metaOf(e.name).metric_type !== 'time'));
     if (inject) {
@@ -5202,7 +5233,7 @@ export function buildSession(cluster, ctx) {
       exercises = exercises.filter((e) => !isRearIso(e.name));
     } else if (cluster === 'pull' && !exercises.some((e) => isRearIso(e.name))) {
       const rear = dropEquipmentMissing(
-        poolForGroup('umeri', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal),
+        poolForGroup('umeri', available, maxTier, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick),
       ).find((e) => isRearIso(e.name));
       if (rear) exercises = [...exercises, { name: rear.name, sets: ISOLATION_MIN_SETS }];
     }

@@ -110,6 +110,7 @@ import {
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { closeIgnored } from '../../engine/liftProposalStorage.js';
 import { stampAfter } from '../lib/storeMerge';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
 import type { ExerciseHistoryEntry } from './workoutStore.types';
@@ -328,7 +329,13 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
 
       finishSession: (finished) =>
         set((s) => {
-          const summary = ranAsDeload(s, s.sessionStart) ? { ...finished, deload: true as const } : finished;
+          closeIgnored(); // a lift proposal he started past without answering
+          const summary = {
+            ...finished,
+            ...(ranAsDeload(s, s.sessionStart) ? { deload: true as const } : {}),
+            // Trained with a friend: picked before the start, or his plan joined (regularLifts.js).
+            ...((s.sessionTrainWith?.length ?? 0) > 0 || s.sessionPlanOptions?.livePlan || s.liveSession ? { withFriends: true as const } : {}),
+          };
           // CRIT #2 shape-check audit chat 5 — persist per-set logs to DB so
           // engine adapters (readiness/fatigue/adherence/MMI/stagnationDetector)
           // receive real session history from React production path. Pure

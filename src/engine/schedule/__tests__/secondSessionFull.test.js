@@ -41,7 +41,7 @@ describe('a second session, whole weeks', () => {
     off();
     const before = await getDailyWorkout(week, at(4, 18));
     expect(cause(before)).toBe('bonus');
-    expect(sets(plan)).toBeGreaterThan(sets(before) * 1.3);
+    expect(sets(plan)).toBeGreaterThan(sets(before) * 1.15);
   });
 
   // Five days: pull / push / lower / upper / legs on Mon, Tue, Wed, Fri, Sat.

@@ -1,23 +1,25 @@
-// ══ EXERCISE TIER-RANK — Daniel's expert selection tier list (S/A/B/C/D) ═══════
-// Founder's hand-ranked exercise-SELECTION quality per muscle, resolved onto the
+// ══ EXERCISE TIER-RANK — selection bands (S/A/B/C/D) ═════════════════════════
+// Exercise-SELECTION quality per muscle, an AI-written list (2026-06-09) resolved onto the
 // library's canonical `nameEn` keys. This is "WHAT to pick" (orthogonal to the
 // library `tier`, which is compound/isolation = "HOW to sequence + dose").
+// Since dp_lift_scores_v1 the pools are ordered by the consensus score
+// (exerciseConsensus.js); the bands still decide the D exclusion and what is selectable.
 //
 // SOURCE OF TRUTH (vault SSOT, read-only):
-//   - _EXERCISE_TIER_LIST_Daniel_2026-06-09.md  (Daniel's S/A/B/C/D per muscle +
+//   - the 2026-06-09 tier list                   (S/A/B/C/D per muscle +
 //     the 2026-06-09 ADDENDUM tiering the 8 previously-unranked CORE_AUTO entries)
-//   - _TIER_LIST_MAPPING_AUDIT_2026-06-09.md     (forward map Daniel name →
+//   - _TIER_LIST_MAPPING_AUDIT_2026-06-09.md     (forward map list name →
 //     library nameEn: the authoritative EXACT + ALIAS tables used to resolve every
 //     entry below)
-// Bands (Daniel verbatim): S=top · A=foarte bun · B=bun cu minusuri ·
+// Bands: S=top · A=foarte bun · B=bun cu minusuri ·
 //   C=utilizabil inferior · D=slab / EXCLUDE din auto (anti-pattern blocklist).
 //
 // SCOPE — Wave 1: ONLY exercises that already exist in the library are banded.
 // The ~31 MISSING S/A/B/C movements + the adductor MACHINE group are Wave 2 (NOT
-// added here). A library exercise NOT in Daniel's list = UNRANKED (no entry).
+// added here). A library exercise NOT in the list = UNRANKED (no entry).
 //
-// When the SAME library nameEn is rated under multiple muscles / Daniel-names, the
-// BEST (highest) band wins — so an entry Daniel rates well in one muscle is never
+// When the SAME library nameEn is rated under multiple muscles / names, the
+// BEST (highest) band wins — so an entry rated well in one muscle is never
 // excluded because another context lists it lower. D-band entries that resolve to a
 // real library exercise are KEPT (the selection step hard-excludes them), but the
 // numeric rank uses a distinct exclude sentinel (5) so D never sorts as "just worse
@@ -28,7 +30,7 @@
  */
 
 /**
- * Library `nameEn` → Daniel's selection band. Frozen. Entries resolved via the
+ * Library `nameEn` → selection band. Frozen. Entries resolved via the
  * forward audit's EXACT + ALIAS tables (2026-06-09). UNRANKED = absent (no key).
  * @type {Readonly<Record<string, TierBand>>}
  */
@@ -315,7 +317,7 @@ export const EXERCISE_TIER_RANK = Object.freeze({
 export const DEFAULT_UNRANKED_TIER = 'B';
 
 /**
- * Numeric rank for a library nameEn under Daniel's selection bands.
+ * Numeric rank for a library nameEn under the selection bands.
  *   S=0 · A=1 · B=2 · C=3 · D=5 (exclude sentinel)
  * Lower = more preferred. An UNRANKED name (no explicit band — a MAP GAP the
  * unrankedCount===0 test forbids for CORE_AUTO) falls back to DEFAULT_UNRANKED_TIER
@@ -342,18 +344,18 @@ export const TIER_RANK_EXCLUDE = 5;
 // ── hasLog = BOUNDED BONUS, not absolute override (Wave 1.1, dp_daniel_tier_select_v1)
 // The OLD tier-select pool put PR-history as an ABSOLUTE band-0: a logged lift beat
 // ANYTHING (so a logged mediocre C lift outranked a much-higher unlogged S). Wave 1.1
-// makes the log a BOUNDED bonus on top of Daniel's selection band, so quality leads:
+// makes the log a BOUNDED bonus on top of the selection band, so quality leads:
 //   tierScore = { S:100, A:80, B:60, C:35 }   (D excluded upstream, never scored)
 //   score(e)  = tierScore[band] + hasLogBonus(+10) + recentProgressBonus(+5)
 //                                 − stalenessPenalty(−5)
-// Worked examples (the founder's intent): logged-C (45) < unlogged-S (100);
+// Worked examples (intent): logged-C (45) < unlogged-S (100);
 // logged-A (90) competitive with unlogged-S (100); logged-B (70) < unlogged-A (80)
 // but not absurdly. Higher score = picked first. progress / staleness / userPreference
 // are HOOKS (default 0 — no live source threaded yet) so the model is correct +
 // extensible without fabricating signal. Used ONLY on the tier-select path.
 //
-// NOTE (Daniel live coach-review 2026-06-11): the +10 bonus buries an ACTIVE A-band
-// progression under every unlogged-S (90 < 100) — his Cable Curl 23→27→32 displaced
+// NOTE (live coach review 2026-06-11): the +10 bonus buries an ACTIVE A-band
+// progression under every unlogged-S (90 < 100) — a Cable Curl 23→27→32 displaced
 // by 3 cold-start curls; Leg Press 230 by Smith Squat. The CORRECT fix is to make
 // the bonus CONDITIONAL on demonstrated progression (a progressing logged lift earns
 // the extra band step; a stagnant one does not), wired through a progressingNames
@@ -392,7 +394,7 @@ export function tierSelectScore(nameEn, signals) {
 }
 
 // ── FLAG-GATED auto-selectability (dp_daniel_tier_select_v1) ─────────────────
-// PART B intent: Daniel's S/A picks must be REACHABLE by auto-selection. The
+// PART B intent: the S/A picks must be REACHABLE by auto-selection. The
 // forward audit flagged ~44 distinct S/A library entries that are NOT currently
 // CORE_AUTO (e.g. Machine/Smith/Cable Shrug, Cable Wrist Curl, Reverse Cable
 // Crossover, the cable overhead triceps bar, Machine/DB Preacher Curl) — top picks
@@ -408,7 +410,7 @@ export function tierSelectScore(nameEn, signals) {
 /**
  * S/A-band library entries that are NOT currently `status: CORE_AUTO`. Auto-
  * selection admits these ONLY when dp_daniel_tier_select_v1 is ON (poolForGroup) so
- * Daniel's top picks become reachable without a global status flip. Frozen Set.
+ * the top picks become reachable without a global status flip. Frozen Set.
  * @type {ReadonlySet<string>}
  */
 export const TIER_SELECTABLE_SA = Object.freeze(new Set([

@@ -129,7 +129,9 @@ describe('scheduleAdapter — recovery redistributes freed volume to fresh same-
     expect(a).not.toBeNull();
     expect(a.volumeTargets).toEqual(b.volumeTargets);
     expect(a.exercises).toEqual(b.exercises);
-    // Fully-decayed old logs (all-recovered) likewise leave the budget untouched.
+    // Fully-decayed old logs (all-recovered) likewise leave the budget untouched. The lift
+    // itself comes back with fewer sets by its own rule, dp_return_sets_v1: off here.
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_return_sets_v1: false }));
     const longAgo = PUSH_DAY.getTime() - 30 * 24 * 60 * 60 * 1000;
     const oldLogs = await getDailyWorkout(
       buildUserState({ recentSessions: [chestSession(longAgo)] }),

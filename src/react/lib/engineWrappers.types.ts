@@ -207,6 +207,8 @@ export interface PlannedWorkoutOutput {
   // The active deload's origin: the planned 4th week of the block ('scheduled') or
   // accumulated fatigue ('reactive'). null/absent = no active deload.
   deloadKind?: 'scheduled' | 'reactive' | null;
+  // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
+  liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' };
   exercises: PlannedExercise[]; // Phase 4 task_10 — rich aggregate Workout/WorkoutPreview consume
   volumeKg: number; // Phase 4 task_10 — estimated total tonnage planned
   // F-workout-preview/T1 — Engine Warm-up §9.7 blueprint surface (duration_min +

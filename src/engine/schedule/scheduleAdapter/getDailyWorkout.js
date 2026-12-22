@@ -15,7 +15,7 @@ import {
   warmupAdapter,
   deloadAdapter,
 } from '../../../coach/orchestrator/adapters/index.js';
-import { buildSession } from '../../sessionBuilder.js';
+import { buildSession, movementKey } from '../../sessionBuilder.js';
 import { buildExclusionTokens, contraindicatedGroupsFromPainCdl } from '../../movementExclusion.js';
 import { isEnabled } from '../../../util/featureFlags.js';
 import { exercisePenaltyMap } from '../../dp/exercisePain.js';
@@ -89,7 +89,11 @@ import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
 import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
 import { gluteShare } from '../gluteCredit.js';
-import { getExerciseMetadata } from '../../exerciseLibrary.js';
+import { easeReturns, lastDoneByLift } from '../returnSets.js';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
+import { regularLifts } from '../../regularLifts.js';
+import { withAcceptedSwaps } from '../../liftProposal.js';
+import { readProposals } from '../../liftProposalStorage.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1704,13 +1708,24 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // (fp holds — pinned OFF in FLIPPED_FLAGS). The name is historical (the slot-cap
     // lever it once gated was retired for sinking non-focus majors below MEV).
     beginnerEmphasisSlotCap: isEnabled('dp_beginner_volume_v2'),
-    // Daniel expert tier-list SELECTION (dp_daniel_tier_select_v1, default OFF →
+    // Tier-list SELECTION (dp_daniel_tier_select_v1, default OFF →
     // byte-identical). When ON, poolForGroup orders each muscle's auto-pool by
-    // Daniel's hand-ranked S/A/B/C/D selection band (exerciseTierRank.js) as the
-    // PRIMARY quality key + hard-excludes D-band anti-patterns (last-option guarded),
-    // so the engine prescribes from HIS ranked list per muscle ("Andura picks like
-    // Daniel"). PR-history continuity (band 0) + squat-primacy + all gates intact.
+    // the S/A/B/C/D selection band (exerciseTierRank.js) as the PRIMARY quality key +
+    // hard-excludes D-band anti-patterns (last-option guarded). PR-history continuity (band 0) + squat-primacy + all gates intact.
     danielTierSelect: isEnabled('dp_daniel_tier_select_v1'),
+    // dp_lift_scores_v1 — the consensus score orders the pools, near-equal lifts tie;
+    // dp_known_lifts_v1 — the lifts he trains regularly now come first.
+    liftPick: isEnabled('dp_lift_scores_v1')
+      ? {
+        advanced: userState?.profileTier === 'T2',
+        regular: isEnabled('dp_known_lifts_v1')
+          ? withAcceptedSwaps(
+            regularLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary),
+            userState?.recentSessions, isEnabled('dp_lift_proposal_v1') ? readProposals().swaps : [], date.getTime(),
+          )
+          : null,
+      }
+      : null,
     // FINER sub-family selection dedup (dp_selection_dedup_v1, default ON →
     // SWAP-not-add). When ON, the in-session movement dedup keys with deepFamily=true
     // so a "bench" resolves to its chest-press sub-family: two FLAT presses (e.g.
@@ -1871,7 +1886,18 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
   })();
   const session = buildSession(cluster, { ...sessionCtx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
-  const built = session && Array.isArray(session.exercises) ? session.exercises : [];
+  const composed = session && Array.isArray(session.exercises) ? session.exercises : [];
+  // dp_return_sets_v1 — a heavy lift not done for three weeks comes back with 2-3 sets.
+  const built = isEnabled('dp_return_sets_v1')
+    ? easeReturns(composed, {
+      lastDone: lastDoneByLift(userState?.recentSessions, date.getTime()),
+      nowMs: date.getTime(),
+      needs: session?.mevNeeds ?? null,
+      groupOf: groupOfLift,
+      moveOf: (n) => movementKey(n, getExerciseMetadata(n), true),
+      isCompound: (n) => getExerciseMetadata(n)?.tier === 1,
+    })
+    : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });
 
   return {

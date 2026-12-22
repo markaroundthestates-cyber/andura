@@ -11,6 +11,8 @@ import { getChainSubstitutes } from '../exerciseChains.js';
 import { getSimilarityMultiplier } from '../exerciseMapping.js';
 import { movementKey } from '../sessionBuilder.js';
 import { tierSelectScore } from '../exerciseTierRank.js';
+import { consensusScore } from '../exerciseConsensus.js';
+import { isEnabled } from '../../util/featureFlags.js';
 import { classifyPattern, transferCompatibleLifts } from './ceiling.js';
 import { lightLiftTransfer } from './populationPrior.js';
 import { matchedLogs } from './logIdentity.js';
@@ -73,6 +75,7 @@ function easierThan(name, max, { minReps, allowed }) {
   const meta = getExerciseMetadata(name);
   const chain = getChainSubstitutes(name);
   const move = movementKey(name, meta, true);
+  const quality = isEnabled('dp_lift_scores_v1') ? consensusScore : (/** @type {string} */ n) => tierSelectScore(n, {});
   const rank = (/** @type {string} */ n) => {
     const i = chain.indexOf(n);
     return i < 0 ? chain.length : i;
@@ -86,7 +89,7 @@ function easierThan(name, max, { minReps, allowed }) {
       * lightLiftTransfer(n, name);
     const can = (max * ratio) / (1 + (minReps(n) + ROOM_REPS) / 30);
     return atOrAbove(can, lightest(n));
-  }).map(([n]) => n).sort((a, b) => rank(a) - rank(b) || tierSelectScore(b, {}) - tierSelectScore(a, {}) || a.localeCompare(b));
+  }).map(([n]) => n).sort((a, b) => rank(a) - rank(b) || quality(b) - quality(a) || a.localeCompare(b));
 }
 
 /**
