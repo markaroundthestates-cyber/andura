@@ -37,7 +37,7 @@ import { useNutritionStore } from '../../../src/react/stores/nutritionStore';
 import { useAerobicStore, aerobicKcalForDate } from '../../../src/react/stores/aerobicStore';
 import { DB } from '../../../src/db.js';
 import { useTheme } from '../../lib/theme';
-import { t } from '../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../src/i18n/index.js';
 import { scheduleAthleteWidgetRefresh } from '../../lib/athleteWidget';
 
 function todayIso(): string {
@@ -60,7 +60,7 @@ const PHASE_KEY_MAP = {
 } as const;
 
 function fmtNum(n: number): string {
-  return n.toLocaleString('ro-RO').replace(/,/g, ' ');
+  return n.toLocaleString(getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US');
 }
 
 // RESOLVED phase label for the badge. Reads the RAW phase-override (via the

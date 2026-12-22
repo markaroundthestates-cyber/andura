@@ -56,7 +56,7 @@ import { mesocycleWeekNow } from '../../lib/scheduleAdapterAggregate.builder';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useAerobicStore, aerobicKcalForDate } from '../../stores/aerobicStore';
 import { scheduleDesktopFeedPublish } from '../../lib/desktopFeed';
-import { t } from '../../../i18n/index.js';
+import { getCurrentLocale, t } from '../../../i18n/index.js';
 
 function todayIso(): string {
   const d = new Date();
@@ -79,9 +79,9 @@ const PHASE_KEY_MAP = {
   STRENGTH: 'progres.tdee.phases.strength',
 } as const;
 
-// RO thousands separator (dot, ICU ro-RO) — cross-strip parity ("1.850").
+// Thousands separator of the app language: "1.850" in RO, "1,850" in EN.
 function fmtNum(n: number): string {
-  return n.toLocaleString('ro-RO').replace(/,/g, ' ');
+  return n.toLocaleString(getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US');
 }
 
 /**

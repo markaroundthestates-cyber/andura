@@ -16,7 +16,7 @@ import type { Sex } from '../../../src/react/stores/onboardingStore';
 import { getCurrentWeightKg } from '../../../src/react/lib/userTdee';
 import { useCountUp } from '../../lib/useCountUp';
 import { useTheme } from '../../lib/theme';
-import { t } from '../../../src/i18n/index.js';
+import { getCurrentLocale, t } from '../../../src/i18n/index.js';
 
 // Romanian population height averages — BMR fallback ONLY for pre-v3 users with
 // height null. Heuristic surfaces a useful estimate vs no data.
@@ -65,7 +65,7 @@ export function BMRStrip(): React.JSX.Element {
         </Text>
         {bmr !== null ? (
           <Text testID="bmr-value" className="font-bold font-mono" style={{ color: colors.ink, fontSize: 20 }}>
-            {bmrDisplay.toLocaleString('ro-RO').replace(/,/g, ' ')}{' '}
+            {bmrDisplay.toLocaleString(getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US')}{' '}
             <Text className="font-normal" style={{ color: colors.ink2, fontSize: 14 }}>
               {t('bodyComp.bmrStrip.valueSuffix')}
             </Text>

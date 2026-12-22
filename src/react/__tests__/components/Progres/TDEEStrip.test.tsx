@@ -9,6 +9,7 @@ import { useProgresStore } from '../../../stores/progresStore';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { readUserMaintenanceTDEE } from '../../../lib/userTdee';
 import { getNutritionTargetTodayReal } from '../../../lib/bayesianNutritionAggregate';
+import { setLocale } from '../../../../i18n/index.js';
 
 vi.mock('../../../lib/bayesianNutritionAggregate', () => ({
   getNutritionTargetTodayReal: vi.fn(async () => ({
@@ -37,14 +38,24 @@ describe('TDEEStrip — Wave C2 i18n EN default', () => {
     expect(screen.getByText(/Target today/i)).toBeInTheDocument();
   });
 
+  it('writes thousands the Romanian way in Romanian', async () => {
+    setLocale('ro');
+    try {
+      render(<TDEEStrip />);
+      await waitFor(() => expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/));
+    } finally {
+      setLocale('en');
+    }
+  });
+
   it('renders kcal value after async resolve — EN protein label', async () => {
     render(<TDEEStrip />);
     await waitFor(() => {
-      // RO thousands separator (dot, ICU ro-RO) — parity BMRStrip. Hero redesign
+      // Thousands separator of the app language - parity BMRStrip. Hero redesign
       // 2026-05-28 styles the unit smaller in its own <span>, so the number +
       // unit are separate DOM nodes; assert via the strip textContent (they
-      // render together visually as "2.640 kcal").
-      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+      // render together visually as "2,640 kcal").
+      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
     });
     // Wave C2 i18n: EN default → "180 g protein" (was RO "180 g proteine").
     expect(screen.getByText(/180 g protein/)).toBeInTheDocument();
@@ -86,9 +97,9 @@ describe('TDEEStrip — Wave C2 i18n EN default', () => {
     });
     const row = screen.getByTestId('tdee-current-vs-target');
     // RO thousands separator (dot, ICU ro-RO) — parity BMRStrip.
-    expect(row.textContent).toMatch(/2\.800 kcal/);
-    // Wave C2 i18n: EN default → "target 2.640" (was RO "tinta 2.640").
-    expect(row.textContent).toMatch(/target 2\.640/);
+    expect(row.textContent).toMatch(/2,800 kcal/);
+    // Wave C2 i18n: EN default → "target 2,640" (was RO "tinta 2.640").
+    expect(row.textContent).toMatch(/target 2,640/);
     expect(row.textContent).toMatch(/\(\+160\)/);
     // Wave C2 i18n: EN default → "Today vs target" (was RO "Azi vs tinta").
     expect(screen.getByText(/Today vs target/i)).toBeInTheDocument();
@@ -270,8 +281,8 @@ describe('TDEEStrip — aerobic class info line (does NOT move the hero)', () =>
       expect(screen.getByTestId('tdee-aerobic-info')).toBeInTheDocument();
     });
     // Hero = stable engine target 2640 (NOT 2640 + 300).
-    expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
-    expect(screen.getByTestId('tdee-strip').textContent).not.toMatch(/2\.940/);
+    expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
+    expect(screen.getByTestId('tdee-strip').textContent).not.toMatch(/2,940/);
   });
 
   it('the activity info line shows when a class is logged (attributes the burn)', async () => {
@@ -285,7 +296,7 @@ describe('TDEEStrip — aerobic class info line (does NOT move the hero)', () =>
     });
     // Info line attributes the 250 kcal burned; hero stays the stable 2640.
     expect(screen.getByTestId('tdee-aerobic-info').textContent).toMatch(/250/);
-    expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+    expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
   });
 });
 
@@ -399,7 +410,7 @@ describe('TDEEStrip — select-all-on-tap kcal/protein override inputs', () => {
   it('kcal override input is type="text" + inputMode="numeric"; focus selects-all', async () => {
     render(<TDEEStrip />);
     await waitFor(() => {
-      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
     });
     fireEvent.click(screen.getByTestId('nutri-kcal-edit'));
     const input = screen.getByTestId('nutri-kcal-input') as HTMLInputElement;
@@ -415,7 +426,7 @@ describe('TDEEStrip — select-all-on-tap kcal/protein override inputs', () => {
   it('kcal input replaces (not inserts) + sanitizes letters out', async () => {
     render(<TDEEStrip />);
     await waitFor(() => {
-      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
     });
     fireEvent.click(screen.getByTestId('nutri-kcal-edit'));
     const input = screen.getByTestId('nutri-kcal-input') as HTMLInputElement;
@@ -431,7 +442,7 @@ describe('TDEEStrip — select-all-on-tap kcal/protein override inputs', () => {
   it('an emptied kcal field saves nothing (not a day at 0 kcal = a huge fake deficit)', async () => {
     render(<TDEEStrip />);
     await waitFor(() => {
-      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2\.640\s*kcal/);
+      expect(screen.getByTestId('tdee-strip').textContent).toMatch(/2,640\s*kcal/);
     });
     fireEvent.click(screen.getByTestId('nutri-kcal-edit'));
     fireEvent.change(screen.getByTestId('nutri-kcal-input'), { target: { value: '' } });

@@ -23,7 +23,7 @@ import { useProgresStore } from '../../stores/progresStore';
 import type { Sex } from '../../stores/onboardingStore';
 import { getCurrentWeightKg } from '../../lib/userTdee';
 import { useCountUp } from '../../hooks/useCountUp';
-import { t } from '../../../i18n/index.js';
+import { getCurrentLocale, t } from '../../../i18n/index.js';
 
 // Romanian population height averages (INS data ~2020). BMR fallback DOAR
 // pentru useri pre-v3 cu height null (onboarded inainte de P-02). Heuristic
@@ -93,7 +93,7 @@ export function BMRStrip(): JSX.Element {
         </p>
         {bmr !== null ? (
           <p className="text-xl font-bold text-ink font-mono" data-testid="bmr-value">
-            {bmrDisplay.toLocaleString('ro-RO').replace(/,/g, ' ')}{' '}
+            {bmrDisplay.toLocaleString(getCurrentLocale() === 'ro' ? 'ro-RO' : 'en-US')}{' '}
             <span className="text-sm font-normal text-ink2 ml-2">{t('bodyComp.bmrStrip.valueSuffix')}</span>
           </p>
         ) : (
