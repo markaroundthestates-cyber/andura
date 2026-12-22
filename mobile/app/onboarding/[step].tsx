@@ -13,7 +13,7 @@
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useOnboardingStore, validateOnboardingField } from '../../../src/react/stores/onboardingStore';
+import { useOnboardingStore, onboardingSteps, validateOnboardingField } from '../../../src/react/stores/onboardingStore';
 import { useProgresStore } from '../../../src/react/stores/progresStore';
 import { Entrance } from '../../components/motion/Entrance';
 import { PressableScale } from '../../components/motion/PressableScale';
@@ -49,6 +49,10 @@ export default function Onboarding(): React.JSX.Element {
   const finalize = useOnboardingStore((s) => s.finalize);
 
   const isLast = stepNum === TOTAL_STEPS;
+  // The steps this user sees: the URL keeps the step's own number, the dots and the
+  // counter show the place in his list.
+  const steps = onboardingSteps(data.trainingType);
+  const position = steps.findIndex((s) => s >= stepNum) + 1;
 
   function resolveFieldCheck(
     check: ReturnType<typeof validateOnboardingField>,
@@ -102,12 +106,12 @@ export default function Onboarding(): React.JSX.Element {
         toast.show({ message: t('onboarding.toast.completeAll'), variant: 'warning' });
       }
     } else {
-      router.push(`/onboarding/${stepNum + 1}` as never);
+      router.push(`/onboarding/${steps.find((s) => s > stepNum)}` as never);
     }
   }
 
   function back(): void {
-    if (stepNum > 1) router.push(`/onboarding/${stepNum - 1}` as never);
+    if (stepNum > 1) router.push(`/onboarding/${steps.filter((s) => s < stepNum).at(-1)}` as never);
   }
 
   return (
@@ -116,14 +120,14 @@ export default function Onboarding(): React.JSX.Element {
         {/* Progress dots + "N din TOTAL" counter. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 32 }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            {Array.from({ length: TOTAL_STEPS }, (_, i) => {
-              const isCurrent = i + 1 === stepNum;
-              const isDone = i + 1 < stepNum;
+            {Array.from({ length: steps.length }, (_, i) => {
+              const isCurrent = i + 1 === position;
+              const isDone = i + 1 < position;
               return (
                 <View
                   key={i}
                   testID={`progress-dot-${i + 1}`}
-                  accessibilityState={{ selected: i + 1 <= stepNum }}
+                  accessibilityState={{ selected: i + 1 <= position }}
                   style={{
                     width: 8,
                     height: 8,
@@ -136,13 +140,13 @@ export default function Onboarding(): React.JSX.Element {
             })}
           </View>
           <Text className="font-medium" style={{ color: colors.ink3, fontSize: 12 }}>
-            {t('onboarding.progress', { current: stepNum, total: TOTAL_STEPS })}
+            {t('onboarding.progress', { current: position, total: steps.length })}
           </Text>
         </View>
 
         {/* Kicker eyebrow. */}
         <View style={{ marginBottom: 4 }}>
-          <Kicker color={colors.aquaInk}>{t('onboarding.stepKicker', { n: stepNum })}</Kicker>
+          <Kicker color={colors.aquaInk}>{t('onboarding.stepKicker', { n: position })}</Kicker>
         </View>
 
         {/* Active step body. Keyed by stepNum so the entrance (fade + slide-up)
@@ -154,10 +158,10 @@ export default function Onboarding(): React.JSX.Element {
           {stepNum === 3 && <StepTrainingType value={data.trainingType ?? 'gym'} onChange={(v) => setField('trainingType', v)} />}
           {stepNum === 4 && <Step3 value={data.goal} onChange={(v) => setField('goal', v)} />}
           {stepNum === 5 && <Step4 value={data.frequency} onChange={(v) => setField('frequency', v)} trainingType={data.trainingType} />}
-          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} trainingType={data.trainingType} />}
+          {stepNum === 6 && <Step5 value={data.experience} onChange={(v) => setField('experience', v)} />}
           {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} classesOnly={data.trainingType === 'aerobic'} />}
           {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
-          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} trainingType={data.trainingType} />}
+          {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
           {stepNum === 10 && <Step8Summary data={data} />}
         </Entrance>
 

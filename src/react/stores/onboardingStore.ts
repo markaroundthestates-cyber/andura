@@ -46,6 +46,13 @@ export type Experience = 'incepator' | 'intermediar' | 'avansat';
  * 'both' = gym workouts PLUS aerobic class logging.
  */
 export type TrainingType = 'gym' | 'aerobic' | 'both';
+/**
+ * The wizard steps this user sees. Classes only skips experience (6) and injury (9): both
+ * only shape the gym plan (founder 2026-12-22).
+ */
+export function onboardingSteps(trainingType: TrainingType | undefined): number[] {
+  return trainingType === 'aerobic' ? [1, 2, 3, 4, 5, 7, 8, 10] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+}
 /** Onboarding injury step (§D189 #1) — 'none' (default) or a region declared before session 1. */
 export type OnboardingInjury = 'none' | 'lombar' | 'genunchi' | 'umar';
 
@@ -423,6 +430,8 @@ export const useOnboardingStore = create<OnboardingState & OnboardingActions>()(
         ];
         const { data } = useOnboardingStore.getState();
         for (const key of REQUIRED_FIELDS) {
+          // Classes only is never asked the experience (onboardingSteps).
+          if (key === 'experience' && data.trainingType === 'aerobic') continue;
           if (data[key] === null) return;
           const result = validateOnboardingField(key, data[key]);
           if (!result.ok) return;

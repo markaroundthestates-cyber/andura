@@ -56,7 +56,8 @@ export function Step8Summary({ data }: { data: OnboardingData }): React.JSX.Elem
     { Icon: HeartPulse, label: t('onboarding.confirm.fields.trainingType'), value: trainingTypeValue },
     { Icon: Target, label: t('onboarding.confirm.fields.goal'), value: goalValue },
     { Icon: Activity, label: t('onboarding.confirm.fields.frequency'), value: frequencyValue },
-    { Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue },
+    // Classes only is never asked the experience.
+    ...(data.trainingType === 'aerobic' ? [] : [{ Icon: Award, label: t('onboarding.confirm.fields.experience'), value: experienceValue }]),
     { Icon: Scale, label: t('onboarding.confirm.fields.weight'), value: weightValue },
     { Icon: Ruler, label: t('onboarding.confirm.fields.height'), value: heightValue },
   ];

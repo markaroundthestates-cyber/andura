@@ -80,8 +80,8 @@ describe('history, classes only', () => {
     unmount();
     useAerobicStore.setState({ sessions: [cls(1), cls(2)] });
     render(<MemoryRouter><Istoric /></MemoryRouter>);
-    expect(screen.getByText('Clasele tale sunt in calendar')).toBeTruthy();
-    expect(screen.queryByText('Prima ta sesiune te asteapta')).toBeNull();
+    expect(screen.getByTestId('istoric-session-1')).toHaveTextContent('Zumba / Dans');
+    expect(screen.queryByTestId('istoric-empty')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('stats-total')).toHaveTextContent('2'));
   });
 });

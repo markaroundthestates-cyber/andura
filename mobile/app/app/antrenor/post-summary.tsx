@@ -14,6 +14,7 @@ import { useCoachStore } from '../../../../src/react/stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../../src/react/lib/coachVoice';
 import { leaveSessionToHub } from '../../../lib/nav';
 import { sessionMuscles } from '../../../../src/react/lib/sessionTitle';
+import { getStreakStats } from '../../../../src/react/lib/prHistoryAggregate';
 import { t } from '../../../../src/i18n/index.js';
 import { useCountUp } from '../../../lib/useCountUp';
 import { ConfettiBurst } from '../../../components/ConfettiBurst';
@@ -72,7 +73,8 @@ export default function PostSummary(): React.JSX.Element {
   const signed = sig.shape !== 'plain';
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const lastRating = useWorkoutStore((s) => s.lastRating);
-  const streak = useWorkoutStore((s) => s.streak);
+  useWorkoutStore((s) => s.streak);
+  const streak = getStreakStats().currentStreak; // the number History shows (classes counted in)
   const prHit = useWorkoutStore((s) => s.prHit);
   const prData = useWorkoutStore((s) => s.prData);
   const reset = useWorkoutStore((s) => s.reset);

@@ -223,6 +223,8 @@
       "todayKicker": "Today's classes",
       "dayKicker": "Classes on that day",
       "todayItem": "{type} · {minutes} min",
+      "editAria": "Edit this class",
+      "editKicker": "Edit class",
       "deleteAria": "Delete this class",
       "deleteConfirmQuestion": "Delete this class?",
       "deleteConfirmYes": "Delete",
@@ -1276,8 +1278,7 @@
       "emptyBody": "Finish a workout and it'll show up here with all the details.",
       "emptyClassesTitle": "Your first class is waiting",
       "emptyClassesBody": "Log it in Coach and its day will be marked in the calendar above.",
-      "onlyClassesTitle": "Your classes are in the calendar",
-      "onlyClassesBody": "The days with classes are marked above. Tap Log a class in Coach and pick a day to see that day's classes.",
+      "classChip": "Class",
       "recordSummary": "{kg} kg x {reps} (~{oneRM} kg 1RM)",
       "prBadgeAria": "Personal record this session",
       "cardMinutes": "min",
@@ -2731,8 +2732,7 @@
       },
       "6": {
         "title": "How much experience do you have?",
-        "desc": "Calibrates starting volume and progression.",
-        "descAerobic": "We use it if you add gym workouts later."
+        "desc": "Calibrates starting volume and progression."
       },
       "7": {
         "title": "How much do you weigh?",
@@ -2759,8 +2759,7 @@
       },
       "injury": {
         "title": "Does anything hurt?",
-        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout.",
-        "descAerobic": "If you add gym workouts later, we skip the exercises that could make it worse."
+        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout."
       }
     },
     "options": {

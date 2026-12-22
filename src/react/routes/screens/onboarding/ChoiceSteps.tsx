@@ -270,11 +270,11 @@ const EXP_OPTIONS: ReadonlyArray<{ value: Experience; labelKey: string; subtitle
   { value: 'avansat', labelKey: 'onboarding.options.experience.avansat', subtitleKey: 'onboarding.options.experience.avansatSubtitle' },
 ];
 
-export function Step5({ value, onChange, trainingType }: OptionStepProps<Experience> & { trainingType?: TrainingType | undefined }): JSX.Element {
+export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.6.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.6.descAerobic' : 'onboarding.steps.6.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.6.desc')}</p>
       <div className="flex flex-col gap-3">
         {EXP_OPTIONS.map(({ value: v, labelKey, subtitleKey }, idx) => {
           const selected = value === v;
@@ -315,11 +315,11 @@ export function Step5({ value, onChange, trainingType }: OptionStepProps<Experie
 // skips the lifts that could aggravate it from session 1. Same row pattern as experience.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
-export function StepInjury({ value, onChange, trainingType }: OptionStepProps<OnboardingInjury> & { trainingType?: TrainingType | undefined }): JSX.Element {
+export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): JSX.Element {
   return (
     <>
       <h1 className="text-2xl font-bold text-ink mb-2">{t('onboarding.steps.injury.title')}</h1>
-      <p className="text-sm text-ink2 mb-6">{t(trainingType === 'aerobic' ? 'onboarding.steps.injury.descAerobic' : 'onboarding.steps.injury.desc')}</p>
+      <p className="text-sm text-ink2 mb-6">{t('onboarding.steps.injury.desc')}</p>
       <div className="flex flex-col gap-3">
         {INJURY_OPTIONS.map((v, idx) => {
           const selected = value === v;

@@ -14,7 +14,7 @@
 
 import { useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
-import { HeartPulse, Plus, Check, Activity, Trash2 } from 'lucide-react-native';
+import { HeartPulse, Plus, Check, Activity, Trash2, Pencil } from 'lucide-react-native';
 import { PressScale } from '../Press';
 import { Pill } from '../pulse/Pill';
 import { PulseMark } from '../pulse/PulseMark';
@@ -32,6 +32,7 @@ import {
   aerobicMinDateIso,
   clampAerobicDateIso,
   type AerobicClassType,
+  type AerobicSession,
   type SubjectiveReadiness,
 } from '../../../src/react/stores/aerobicStore';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
@@ -50,9 +51,11 @@ function todayIso(): string {
 export function ClassDatePicker({
   value,
   onChange,
+  showHint = true,
 }: {
   value: string;
   onChange: (dateISO: string) => void;
+  showHint?: boolean;
 }): React.JSX.Element {
   const { colors } = useTheme();
   const [draft, setDraft] = useState(value);
@@ -60,6 +63,11 @@ export function ClassDatePicker({
   const today = aerobicTodayIso();
   const isBackdated = value < today;
   const commit = (): void => {
+    // Untouched: an edited class older than the backlog window keeps its day.
+    if (draft === value) {
+      setFocused(false);
+      return;
+    }
     const next = clampAerobicDateIso(draft.trim());
     setDraft(next);
     setFocused(false);
@@ -98,7 +106,7 @@ export function ClassDatePicker({
           fontSize: 16,
         }}
       />
-      <Text
+      {showHint && <Text
         testID="aerobic-date-hint"
         style={{
           fontSize: 12,
@@ -108,7 +116,7 @@ export function ClassDatePicker({
         }}
       >
         {isBackdated ? t('antrenor.aerobic.dateBackdatedHint') : t('antrenor.aerobic.dateTodayHint')}
-      </Text>
+      </Text>}
     </View>
   );
 }
@@ -269,14 +277,12 @@ export function AerobicCoach(): React.JSX.Element {
 }
 
 /**
- * Today's logged classes with per-entry two-tap delete. Renders nothing when no
- * class is logged today. Exported so 'both' mode reuses the same list.
+ * The day's logged classes, each with edit + delete (ClassItem). Renders nothing
+ * when no class is logged that day. Exported so 'both' mode reuses the same list.
  */
 export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Element | null {
   const { colors } = useTheme();
   const sessions = useAerobicStore((s) => s.sessions);
-  const removeSession = useAerobicStore((s) => s.removeSession);
-  const [confirmTs, setConfirmTs] = useState<number | null>(null);
 
   const today = aerobicSessionsForDate(sessions, dateISO);
   if (today.length === 0) return null;
@@ -293,10 +299,6 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
             key={s.ts}
             testID={`aerobic-today-item-${s.ts}`}
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
               padding: 12,
               borderRadius: 12,
               backgroundColor: colors.paper2,
@@ -304,60 +306,86 @@ export function TodayClassList({ dateISO }: { dateISO: string }): React.JSX.Elem
               borderColor: colors.lineStrong,
             }}
           >
-            <Text style={{ flex: 1, fontSize: 14, color: colors.ink }}>
-              {t('antrenor.aerobic.todayItem', {
-                type: t(`antrenor.aerobic.types.${s.type}`),
-                minutes: s.minutes,
-              })}
-            </Text>
-            {confirmTs === s.ts ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <PressScale
-                  testID={`aerobic-delete-cancel-${s.ts}`}
-                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
-                  onPress={() => setConfirmTs(null)}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    backgroundColor: colors.paper,
-                    borderWidth: 1,
-                    borderColor: colors.lineStrong,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.ink }}>
-                    {t('antrenor.aerobic.deleteConfirmNo')}
-                  </Text>
-                </PressScale>
-                <PressScale
-                  testID={`aerobic-delete-accept-${s.ts}`}
-                  hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
-                  onPress={() => {
-                    removeSession(s.ts);
-                    setConfirmTs(null);
-                  }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.paper }}>
-                    {t('antrenor.aerobic.deleteConfirmYes')}
-                  </Text>
-                </PressScale>
-              </View>
-            ) : (
-              <PressScale
-                testID={`aerobic-delete-${s.ts}`}
-                hitSlop={8}
-                accessibilityLabel={t('antrenor.aerobic.deleteAria')}
-                onPress={() => setConfirmTs(s.ts)}
-                style={{ padding: 8, borderRadius: 8 }}
-              >
-                <Trash2 size={16} color={colors.ink2} />
-              </PressScale>
-            )}
+            <ClassItem session={s} />
           </View>
         ))}
       </View>
     </CoachSurface>
+  );
+}
+
+/** One logged class with edit + two-tap delete, on the Coach and in History (PWA). */
+export function ClassItem({ session: s }: { session: AerobicSession }): React.JSX.Element {
+  const { colors } = useTheme();
+  const removeSession = useAerobicStore((st) => st.removeSession);
+  const [confirming, setConfirming] = useState(false);
+  // The day picked in the open edit form; null = not editing.
+  const [editDate, setEditDate] = useState<string | null>(null);
+
+  if (editDate !== null) {
+    return <ClassLogger session={s} dateISO={editDate} onDateChange={setEditDate} onDone={() => setEditDate(null)} />;
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ flex: 1, fontSize: 14, color: colors.ink }}>
+        {t('antrenor.aerobic.todayItem', {
+          type: t(`antrenor.aerobic.types.${s.type}`),
+          minutes: s.minutes,
+        })}
+      </Text>
+      {confirming ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <PressScale
+            testID={`aerobic-delete-cancel-${s.ts}`}
+            hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+            onPress={() => setConfirming(false)}
+            style={{
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 8,
+              backgroundColor: colors.paper,
+              borderWidth: 1,
+              borderColor: colors.lineStrong,
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.ink }}>
+              {t('antrenor.aerobic.deleteConfirmNo')}
+            </Text>
+          </PressScale>
+          <PressScale
+            testID={`aerobic-delete-accept-${s.ts}`}
+            hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
+            onPress={() => removeSession(s.ts)}
+            style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.paper }}>
+              {t('antrenor.aerobic.deleteConfirmYes')}
+            </Text>
+          </PressScale>
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <PressScale
+            testID={`aerobic-edit-${s.ts}`}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 6 }}
+            accessibilityLabel={t('antrenor.aerobic.editAria')}
+            onPress={() => setEditDate(s.date)}
+            style={{ padding: 8, borderRadius: 8 }}
+          >
+            <Pencil size={16} color={colors.ink2} />
+          </PressScale>
+          <PressScale
+            testID={`aerobic-delete-${s.ts}`}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+            accessibilityLabel={t('antrenor.aerobic.deleteAria')}
+            onPress={() => setConfirming(true)}
+            style={{ padding: 8, borderRadius: 8 }}
+          >
+            <Trash2 size={16} color={colors.ink2} />
+          </PressScale>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -370,8 +398,11 @@ export function ClassLogger({
   dateISO,
   onDateChange,
   onDone,
+  session,
 }: {
   dateISO: string;
+  /** The logged class being corrected; absent = a new one. */
+  session?: AerobicSession;
   /** Backward-logging date picker hook — omit to hide the picker (fixed date). */
   onDateChange?: (dateISO: string) => void;
   onDone: () => void;
@@ -379,11 +410,12 @@ export function ClassLogger({
   const { colors } = useTheme();
   const lastDuration = useAerobicStore((s) => s.lastDuration);
   const logClass = useAerobicStore((s) => s.logClass);
+  const updateSession = useAerobicStore((s) => s.updateSession);
   const sessions = useAerobicStore((s) => s.sessions);
   const [confirmAnother, setConfirmAnother] = useState(false);
 
-  const [type, setType] = useState<AerobicClassType>('aerobic');
-  const [minutesDraft, setMinutesDraft] = useState<string>(String(lastDuration));
+  const [type, setType] = useState<AerobicClassType>(session?.type ?? 'aerobic');
+  const [minutesDraft, setMinutesDraft] = useState<string>(String(session?.minutes ?? lastDuration));
 
   const minutes = Number(minutesDraft);
   const minutesValid =
@@ -394,13 +426,14 @@ export function ClassLogger({
   const alreadyLoggedToday = aerobicSessionsForDate(sessions, dateISO).length > 0;
 
   function commit(): void {
-    logClass({ date: dateISO, type, minutes, weightKg });
+    if (session) updateSession(session.ts, { date: dateISO, type, minutes, weightKg });
+    else logClass({ date: dateISO, type, minutes, weightKg });
     onDone();
   }
 
   function handleSave(): void {
     if (!minutesValid) return;
-    if (alreadyLoggedToday && !confirmAnother) {
+    if (!session && alreadyLoggedToday && !confirmAnother) {
       setConfirmAnother(true);
       return;
     }
@@ -409,11 +442,12 @@ export function ClassLogger({
 
   return (
     <CoachSurface tight testID="aerobic-logger" style={{ marginBottom: 16 }} inner={{ padding: 16 }}>
-      <CoachKicker color={colors.aquaInk}>{t('antrenor.aerobic.loggerKicker')}</CoachKicker>
+      <CoachKicker color={colors.aquaInk}>{t(session ? 'antrenor.aerobic.editKicker' : 'antrenor.aerobic.loggerKicker')}</CoachKicker>
 
       {onDateChange && (
         <ClassDatePicker
           value={dateISO}
+          showHint={!session}
           onChange={(next) => {
             setConfirmAnother(false);
             onDateChange(next);

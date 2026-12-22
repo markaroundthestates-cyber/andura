@@ -29,6 +29,8 @@ import { deriveSessionRating } from '../../lib/sessionRating';
 import type { SessionRating } from '../../lib/sessionRating';
 import { formatKg } from '../../lib/format';
 import { sessionDisplayTitle } from '../../lib/sessionTitle';
+import { ClassItem } from '../Antrenor/AerobicCoach';
+import type { AerobicSession } from '../../stores/aerobicStore';
 import { t } from '../../../i18n/index.js';
 
 export interface SessionRow {
@@ -45,7 +47,12 @@ export interface SessionRow {
   // detectie PR pe card. Absent pe sesiuni legacy → fara chip/trofeu.
   // engineName / exerciseName — the group in a generic title ("Workout - Legs").
   exercises?: Array<{ engineName?: string; exerciseName?: string; sets: Array<{ rating: SessionRating; isPR?: boolean }> }>;
+  /** A logged class (classRows): the row edits and deletes it in place. */
+  aerobic?: AerobicSession;
 }
+
+// Two classes logged later for the same day share the noon ts.
+const rowId = (s: SessionRow): number => s.aerobic?.ts ?? s.ts;
 
 interface VirtualSessionListProps {
   sorted: SessionRow[];
@@ -98,7 +105,9 @@ function SessionCard({
   onToggle: () => void;
 }): JSX.Element {
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
-  const chip = rating ? ratingChip(rating) : null;
+  const chip = session.aerobic
+    ? { label: t('istoric.landing.classChip'), color: 'var(--violet)' }
+    : rating ? ratingChip(rating) : null;
   const hasPR = sessionHasPR(session);
   // Rand meta numeric (min · seturi · kg) cand campurile sunt prezente; altfel
   // cade pe string-ul `meta` mostenit (sesiuni legacy fara numerice).
@@ -127,7 +136,7 @@ function SessionCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-display text-[15.5px] font-semibold text-ink truncate">
-                {sessionDisplayTitle(session)}
+                {session.aerobic ? session.title : sessionDisplayTitle(session)}
               </span>
               {hasPR && (
                 <Trophy
@@ -150,7 +159,12 @@ function SessionCard({
           </div>
         </div>
       </button>
-      {open && (
+      {open && session.aerobic && (
+        <div data-testid={`istoric-session-${idx}-detail`} className="px-4 pb-4 -mt-1 animate-fade-in-up">
+          <ClassItem session={session.aerobic} />
+        </div>
+      )}
+      {open && !session.aerobic && (
         <div data-testid={`istoric-session-${idx}-detail`} className="px-4 pb-4 -mt-1 animate-fade-in-up">
           {hasNumeric ? (
             <div className="flex gap-4 text-xs text-ink2">
@@ -273,14 +287,14 @@ export function VirtualSessionList({
         const idx = start + sliceIdx;
         return (
           <SessionCard
-            key={`${session.ts}-${idx}`}
+            key={`${rowId(session)}-${idx}`}
             session={session}
             idx={idx}
             formatDate={formatDate}
             onSelect={onSelect}
-            open={openSession === session.ts}
+            open={openSession === rowId(session)}
             onToggle={() =>
-              setOpenSession((prev) => (prev === session.ts ? null : session.ts))
+              setOpenSession((prev) => (prev === rowId(session) ? null : rowId(session)))
             }
           />
         );

@@ -269,7 +269,7 @@ export function CalendarHeatmap({ onDay, selected, accent }: {
               const ariaLabel = `${cell.day} ${monthGenitive(calM)} ${calY}, ${dayWord}${labelSuffix}`;
               // Only a day with sessions, on a calendar that filters, is a button (Focus); every
               // other cell stays the plain labelled View it always was (no "disabled" announced).
-              const tappable = !!onDay && hasSession && !!cell.key;
+              const tappable = !!onDay && (hasSession || hasAerobic) && !!cell.key;
               const Cell = tappable ? Pressable : View;
               const press = tappable ? {
                 accessibilityRole: 'button' as const,

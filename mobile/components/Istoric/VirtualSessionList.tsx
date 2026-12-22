@@ -17,6 +17,8 @@
 
 import { useState } from 'react';
 import { sessionDisplayTitle } from '../../../src/react/lib/sessionTitle';
+import { ClassItem } from '../Antrenor/AerobicCoach';
+import type { AerobicSession } from '../../../src/react/stores/aerobicStore';
 import { sessionShortTitle } from '../../lib/sessionShortTitle';
 import { useSignature } from '../signature';
 import { Card } from '../cont/fields';
@@ -39,7 +41,12 @@ export interface SessionRow {
   durationMin?: number;
   volumeKg?: number;
   exercises?: Array<{ sets: Array<{ rating: SessionRating; isPR?: boolean }> }>;
+  /** A logged class (classRows): the row edits and deletes it in place. */
+  aerobic?: AerobicSession;
 }
+
+// Two classes logged later for the same day share the noon ts.
+const rowId = (s: SessionRow): number => s.aerobic?.ts ?? s.ts;
 
 interface VirtualSessionListProps {
   sorted: SessionRow[];
@@ -77,7 +84,9 @@ function SessionCard({
   const { colors } = useTheme();
   const signed = useSignature().shape !== 'plain';
   const rating = deriveSessionRating(session as Parameters<typeof deriveSessionRating>[0]);
-  const chip = rating ? ratingChip(rating, colors) : null;
+  const chip = session.aerobic
+    ? { label: t('istoric.landing.classChip'), color: colors.accent.violet }
+    : rating ? ratingChip(rating, colors) : null;
   const hasPR = sessionHasPR(session);
   const hasNumeric =
     session.durationMin !== undefined ||
@@ -106,7 +115,7 @@ function SessionCard({
                   className="font-display"
                   style={{ fontSize: 15.5, fontWeight: '600', color: colors.ink, flexShrink: 1 }}
                 >
-                  {signed ? sessionShortTitle(session) : sessionDisplayTitle(session)}
+                  {session.aerobic ? session.title : signed ? sessionShortTitle(session) : sessionDisplayTitle(session)}
                 </Text>
                 {hasPR && (
                   <View
@@ -125,7 +134,12 @@ function SessionCard({
             <ChevronDown size={20} color={colors.ink2} strokeWidth={1.6} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
           </View>
         </PressScale>
-        {open && (
+        {open && session.aerobic && (
+          <View testID={`istoric-session-${idx}-detail`} style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+            <ClassItem session={session.aerobic} />
+          </View>
+        )}
+        {open && !session.aerobic && (
           <View testID={`istoric-session-${idx}-detail`} style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
             {hasNumeric ? (
               <View style={{ flexDirection: 'row', gap: 16 }}>
@@ -174,14 +188,14 @@ export function VirtualSessionList({
       testID="istoric-list"
       data={sorted}
       scrollEnabled={false}
-      keyExtractor={(session, idx) => `${session.ts}-${idx}`}
+      keyExtractor={(session, idx) => `${rowId(session)}-${idx}`}
       ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       accessibilityLabel={t('istoric.virtualList.ariaLabel')}
       renderItem={({ item, index }) => {
         return (
           <SessionCard
-            open={openSession === item.ts}
-            onToggle={() => setOpenSession((prev) => prev === item.ts ? null : item.ts)}
+            open={openSession === rowId(item)}
+            onToggle={() => setOpenSession((prev) => prev === rowId(item) ? null : rowId(item))}
             session={item}
             idx={index}
             formatDate={formatDate}

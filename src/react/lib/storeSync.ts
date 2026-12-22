@@ -451,9 +451,9 @@ const SYNCED: SyncedStore[] = [
       const remoteDeleted = listOf(d.deletedTs);
       const deletedTs = Array.from(new Set([...localDeleted, ...remoteDeleted]));
       const deletedSet = new Set(deletedTs);
-      // sessions union by ts — every logged class kept (no double-count drop) —
-      // then tombstoned ts removed.
-      const sessions = mergeArrayUnion(local.sessions, d.sessions, 'ts').filter(
+      // sessions union by ts — every logged class kept (no double-count drop), the
+      // last edit of a class wins — then tombstoned ts removed.
+      const sessions = mergeArrayNewest(local.sessions, d.sessions, 'ts', (c) => c.editedAt ?? c.ts).filter(
         (sess) => !deletedSet.has(sess?.ts),
       );
       // lastDuration + each day's readiness: the later write wins, by its own stamp. Local

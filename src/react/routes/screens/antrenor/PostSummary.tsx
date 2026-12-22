@@ -48,6 +48,7 @@ import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../lib/coachVoice';
 import { sessionMuscles } from '../../../lib/sessionTitle';
+import { getStreakStats } from '../../../lib/prHistoryAggregate';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 import { useCountUp } from '../../../hooks/useCountUp';
@@ -124,7 +125,8 @@ export function PostSummary(): JSX.Element {
   const navigate = useNavigate();
   const lastSession = useWorkoutStore((s) => s.lastSession);
   const lastRating = useWorkoutStore((s) => s.lastRating);
-  const streak = useWorkoutStore((s) => s.streak);
+  useWorkoutStore((s) => s.streak);
+  const streak = getStreakStats().currentStreak; // the number History shows (classes counted in)
   const prHit = useWorkoutStore((s) => s.prHit);
   const prData = useWorkoutStore((s) => s.prData);
   const reset = useWorkoutStore((s) => s.reset);

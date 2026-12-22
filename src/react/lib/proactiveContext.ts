@@ -20,7 +20,7 @@ import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useNutritionStore } from '../stores/nutritionStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
-import { useAerobicStore } from '../stores/aerobicStore';
+import { useAerobicStore, classDayTs } from '../stores/aerobicStore';
 import { computeProteinTargetG, readUserWeightKg } from './userProfile';
 import { readPlannedSessionsPerWeek } from './userTdee';
 import { usualKcalBefore } from './fuel';
@@ -87,10 +87,7 @@ export function proactiveContext(nowMs: number = clockNow()): Record<string, unk
 
   // A class is training: it ends a break and keeps a streak. Anchored on its own day
   // (a class can be logged days later).
-  const trained = logs.length === 0 ? logs : [...logs, ...useAerobicStore.getState().sessions.map((c) => {
-    const sameDay = todDate(new Date(c.ts)) === c.date;
-    return { date: c.date, ts: sameDay ? c.ts : new Date(`${c.date}T12:00:00`).getTime() };
-  })];
+  const trained = logs.length === 0 ? logs : [...logs, ...useAerobicStore.getState().sessions.map((c) => ({ date: c.date, ts: classDayTs(c) }))];
 
   return {
     nowMs,

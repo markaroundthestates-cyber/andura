@@ -19,12 +19,16 @@
 import { DB, todTs } from '../../db.js';
 import { listOf } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { useAerobicStore } from '../stores/aerobicStore';
+import { useOnboardingStore } from '../stores/onboardingStore';
 import {
   diffCalendarDays,
   scheduledTrainingDaysMissed,
   resolveStreakActiveWeek,
 } from '../stores/workoutStore.logic';
 import { toExerciseDisplay } from './exerciseDisplay';
+import { inactivityMinDays } from './proactiveContext';
+import { readPlannedSessionsPerWeek } from './userTdee';
 import type { PRRecordEntry } from './prRecordsWriteback';
 import type { LogEntry } from '../stores/workoutStore.types';
 
@@ -135,6 +139,34 @@ export function getPRHistoryAll(): PRRecord[] {
     .sort((a, b) => (b.sessionTs || 0) - (a.sessionTs || 0));
 }
 
+/**
+ * The training days in a row up to today with the classes counted in (founder 2026-12-22).
+ * Read from the history each time, so a class logged late, edited, deleted or synced from
+ * another phone is right without a counter to repair. Between two days the run holds by the
+ * same rule as the gym streak: no scheduled gym day missed. Classes only has no fixed
+ * weekdays: there it holds until the app itself would say "you have not trained for N days".
+ */
+function streakWithClasses(todayIso: string): number {
+  const classes = useAerobicStore.getState().sessions;
+  if (classes.length === 0) return 0;
+  const classesOnly = useOnboardingStore.getState().data.trainingType === 'aerobic';
+  const maxGap = classesOnly ? inactivityMinDays(readPlannedSessionsPerWeek()) : 0;
+  const week = classesOnly ? null : resolveStreakActiveWeek();
+  const gym = useWorkoutStore.getState().sessionsHistory.map((s) => todTs(s.ts - (s.durationMin ?? 0) * 60_000));
+  const days = [...new Set([...gym, ...classes.map((c) => c.date)])].filter((d) => d <= todayIso).sort().reverse();
+  let run = 0;
+  let next = todayIso;
+  for (const day of days) {
+    const holds = classesOnly
+      ? diffCalendarDays(day, next) < maxGap
+      : diffCalendarDays(day, next) <= 1 || scheduledTrainingDaysMissed(week, day, next) === 0;
+    if (!holds) break;
+    run++;
+    next = day;
+  }
+  return run;
+}
+
 /** Compose streak stats. prCount reads the curated pr-records SSOT (same source
  * as the PR widgets) so the "Records" tile matches the PR Wall count exactly. */
 export function getStreakStats(): StreakStats {
@@ -167,7 +199,7 @@ export function getStreakStats(): StreakStats {
     }
   }
   return {
-    currentStreak,
+    currentStreak: Math.max(currentStreak, streakWithClasses(todTs(now))),
     totalSessions: sessions.length,
     prCount,
     thisWeekSessions,
