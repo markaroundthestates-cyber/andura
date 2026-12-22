@@ -3218,6 +3218,10 @@ export const FLAGS = Object.freeze({
   //   "try X instead of Y?" for one regular accessory, with the reason. engine/liftProposal.js.
   //   Needs dp_known_lifts_v1. Pinned OFF in fp + sims.
   dp_lift_proposal_v1: { rollout: 1, default: true },
+  // dp_time_left_v1 (founder 2026-12-22) — "Plec in X minute": the rest of a running session is
+  //   cut to the minutes left, what matters most this week first. react/lib/timeLeft.ts.
+  //   Pinned OFF in fp + sims.
+  dp_time_left_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

@@ -72,6 +72,9 @@ import { SkinScene } from '../../../components/skins/SkinScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
+import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
+import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
@@ -1131,6 +1134,15 @@ function WorkoutScreen(): React.JSX.Element {
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
+  const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
+    exercises,
+    setExercises,
+    safeExIdx,
+    blocked: setLogged || editing,
+    pendingAdvanceRef,
+    onRestLeft: () => { void cancelRestEndNotification(); },
+  });
+
   const handleRestoreExercise = useCallback(
     (slotIdx: number, name: string): void => {
       bumpActivity();
@@ -1444,6 +1456,7 @@ function WorkoutScreen(): React.JSX.Element {
   const nextExercisePerHand =
     !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
 
+  const position = sessionPosition(exercises, safeExIdx);
   const setsTotal =
     exercises.reduce((acc, ex) => acc + ex.sets, 0) +
     Object.entries(history).reduce(
@@ -1466,6 +1479,7 @@ function WorkoutScreen(): React.JSX.Element {
     permanentPrompt.open ||
     pickSheet.open ||
     whyText !== null ||
+    timeLeftSheet.open ||
     prFlash !== null;
 
   const warmupCardShown =
@@ -1488,19 +1502,20 @@ function WorkoutScreen(): React.JSX.Element {
       <SessionTimer
         exerciseName={currentExercise.name}
         workoutTitle={workoutTitle}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         sessionStart={sessionStart}
         onExit={handleOpenExitSheet}
         onPain={handleGoPain}
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
+        onLeaveSoon={openTimeLeft}
         onCancelSession={handleCancelSession}
         onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}
         setsTotal={setsTotal}
-        exerciseCount={safeExIdx + 1}
-        exerciseTotal={exercises.length}
+        exerciseCount={position.n}
+        exerciseTotal={position.total}
       />
 
       {/* A record can only follow the rating tap: its pictures get ready meanwhile. */}
@@ -1530,7 +1545,7 @@ function WorkoutScreen(): React.JSX.Element {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}
             >
               <Kicker color={colors.aquaInk}>
-                {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
+                {t('workout.progress.exercisesLabel_other', { done: position.n, total: position.total })}
               </Kicker>
               <View
                 style={{
@@ -1987,8 +2002,8 @@ function WorkoutScreen(): React.JSX.Element {
 
       <ExitConfirmSheet
         open={exitSheetOpen}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         onChoose={handleExit}
       />
 
@@ -2017,6 +2032,8 @@ function WorkoutScreen(): React.JSX.Element {
           onClose={closePrFlash}
         />
       )}
+
+      <TimeLeftSheet sheet={timeLeftSheet} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}

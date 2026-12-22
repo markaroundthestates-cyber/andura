@@ -93,6 +93,8 @@ export interface PlannedExercise {
   liveHostEx?: string;
   liveStandIn?: boolean;
   sets: number;
+  // dp_time_left_v1 — the sets this slot had before "Plec in X minute" cut it (timeCut.ts).
+  timeCutFrom?: number;
   targetReps: number;
   // R6c (Daniel coach audit 2026-06-10): the per-exercise rep BAND ("10–15") for
   // preview display — the engine now carries class-correct bands (dp_rep_class_v1)

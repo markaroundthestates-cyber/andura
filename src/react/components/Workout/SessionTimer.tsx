@@ -37,7 +37,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { X, MoreHorizontal, AlertCircle, SkipForward, Flag, Volume2, VolumeX, XCircle } from 'lucide-react';
+import { X, MoreHorizontal, AlertCircle, SkipForward, Flag, Timer, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { SessionElapsed } from './SessionElapsed';
 import { t } from '../../../i18n/index.js';
 
@@ -58,6 +58,7 @@ interface SessionTimerProps {
   onPain?: () => void;
   onSkipExercise?: () => void;
   onFinishEarly?: () => void;
+  onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   soundOn?: boolean; // drives Volume2/VolumeX icon + label "Sunet: pornit/oprit"
@@ -89,6 +90,7 @@ function SessionTimerImpl({
   onPain,
   onSkipExercise,
   onFinishEarly,
+  onLeaveSoon,
   onToggleSound,
   onCancelSession,
   soundOn = true,
@@ -300,6 +302,21 @@ function SessionTimerImpl({
                 <span className="block text-xs text-ink2">{t('workout.timer.actions.skipDesc')}</span>
               </span>
             </button>
+
+            {onLeaveSoon && (
+              <button
+                type="button"
+                onClick={() => handleAction(onLeaveSoon)}
+                data-testid="workout-menu-leave-soon"
+                className="w-full flex items-center gap-3 px-3 py-3 text-left text-ink rounded-lg hover:bg-paper2"
+              >
+                <Timer className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">{t('workout.timer.actions.leaveSoon')}</span>
+                  <span className="block text-xs text-ink2">{t('workout.timer.actions.leaveSoonDesc')}</span>
+                </span>
+              </button>
+            )}
 
             <button
               type="button"

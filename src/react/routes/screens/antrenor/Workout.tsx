@@ -64,6 +64,9 @@ import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
+import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { useTimeLeft } from './workout/useTimeLeft';
+import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../components/Workout/WarmupRampCard';
@@ -1666,6 +1669,14 @@ export function Workout(): JSX.Element {
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
 
+  const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
+    exercises,
+    setExercises,
+    safeExIdx,
+    blocked: setLogged || editing,
+    pendingAdvanceRef,
+  });
+
   // Founder swap redesign 2026-06-05 — bring a dropped exercise back (its machine
   // freed up). restoreExercise clears the drop marker + jumps the session to that
   // slot fresh. The dropped exercise's identity is shown in the skipped strip.
@@ -1991,6 +2002,7 @@ export function Workout(): JSX.Element {
   // Codex fix-review 12-16 ww #2 — sets kept from a swapped/dropped lift (archive slots
   // ≥ RETIRED_SLOT_BASE) are done work beyond the plan: they count in the total too, or the
   // bar read "6/6 seturi" with 3 sets left.
+  const position = sessionPosition(exercises, safeExIdx);
   const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
@@ -2020,6 +2032,7 @@ export function Workout(): JSX.Element {
   //   - permanentPrompt.open  3-refusal "Nu-ti mai recomand X deloc?" (MissingEquipmentConfirmSheet variant=refusal, z-50)
   //   - pickSheet.open   swap / "Nu vreau" alternatives picker (SwapPickSheet, z-50)
   //   - whyText !== null "why this exercise?" explainer sheet  (WhyExerciseModal, z-50)
+  //   - timeLeftSheet.open  "Plec in cateva minute"            (TimeLeftSheet, z-50)
   //   - prFlash          mid-session PR celebration burst       (PrFlash, z-48)
   // NOT in this list (deliberate):
   //   - RestOverlay — the REST PHASE itself hides the dock (the dock only renders
@@ -2038,6 +2051,7 @@ export function Workout(): JSX.Element {
     permanentPrompt.open ||
     pickSheet.open ||
     whyText !== null ||
+    timeLeftSheet.open ||
     prFlash !== null;
 
   // ── WARM-UP GATING (founder: "daca user o vede inainte de warmup nu mai face
@@ -2081,8 +2095,8 @@ export function Workout(): JSX.Element {
     >
       <SessionTimer
         exerciseName={currentExercise.name}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         sessionStart={sessionStart}
         onExit={handleOpenExitSheet}
         // P-05 (MED) — wire ⋯ menu actions (SessionTimer construit dar necablat):
@@ -2092,6 +2106,7 @@ export function Workout(): JSX.Element {
         onPain={handleGoPain}
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
+        onLeaveSoon={openTimeLeft}
         onCancelSession={handleCancelSession}
         // Z-WAR (2026-06-12) — mirror the ⋯ menu open/close so the logging dock
         // yields (overlayOpen predicate) while the "Optiuni sesiune" sheet is up.
@@ -2099,8 +2114,8 @@ export function Workout(): JSX.Element {
         // P-11 (LOW) — global progress bar (seturi cumulate + exercitiu curent).
         setsDone={setsDone}
         setsTotal={setsTotal}
-        exerciseCount={safeExIdx + 1}
-        exerciseTotal={exercises.length}
+        exerciseCount={position.n}
+        exerciseTotal={position.total}
       />
 
       {/* Log zone — V2 COACH RAIL (design-pass 2026-06-12, mockup
@@ -2156,8 +2171,8 @@ export function Workout(): JSX.Element {
           <div className="flex items-center justify-between mb-2.5" aria-hidden="true">
             <Kicker color="var(--aqua)">
               {t('workout.progress.exercisesLabel_other', {
-                done: safeExIdx + 1,
-                total: exercises.length,
+                done: position.n,
+                total: position.total,
               })}
             </Kicker>
             <span className="font-mono text-[11px] text-ink3" data-testid="workout-live-volume">
@@ -2681,8 +2696,8 @@ export function Workout(): JSX.Element {
 
       <ExitConfirmSheet
         open={exitSheetOpen}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         onChoose={handleExit}
       />
 
@@ -2718,6 +2733,8 @@ export function Workout(): JSX.Element {
           onClose={() => setPrFlash(null)}
         />
       )}
+
+      <TimeLeftSheet sheet={timeLeftSheet} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}

@@ -1192,20 +1192,23 @@ export function trimSessionToTimeBudget(
   // drop-guard above keeps the focus / maintained-major's last slot present even in the
   // shrunk session. false / omitted → the persona-cap floor (byte-identical pre-fix trim).
   hardCap: boolean = false,
+  // dp_time_left_v1 — the REST of a running session, ordered by what matters most this week
+  // (timeLeft.ts): strictly from the tail, down to one exercise, and that one down to one set.
+  restOfSession: boolean = false,
 ): TrimmableExercise[] {
   const out: TrimmableExercise[] = exercises.map((e) => ({ ...e }));
   if (out.length === 0) return out;
 
   // Hard-cap-aware floors: a USER-stated tight budget pierces the persona floor so the
   // session fits the stated minutes; otherwise the persona floor holds (byte-identical).
-  const minExercises = hardCap ? HARDCAP_MIN_EXERCISES : MIN_EXERCISES_FLOOR;
-  const minSessionMin = hardCap ? HARDCAP_MIN_SESSION_MIN : MIN_SESSION_MIN;
+  const minExercises = restOfSession ? 1 : hardCap ? HARDCAP_MIN_EXERCISES : MIN_EXERCISES_FLOOR;
+  const minSessionMin = restOfSession ? 0 : hardCap ? HARDCAP_MIN_SESSION_MIN : MIN_SESSION_MIN;
 
   // F6c #12 — when ON, the DROP step (3) removes the lowest stimulus/min tail
   // candidate instead of strictly the positional last (denser remaining session).
   // OFF → strict tail-first (out.pop) → byte-identical.
-  const stimulusTrimOn = isEnabled('dp_stimulus_per_min_v1');
-  const noMinimumFirst = isEnabled('dp_trim_no_minimum_first_v1');
+  const stimulusTrimOn = !restOfSession && isEnabled('dp_stimulus_per_min_v1');
+  const noMinimumFirst = !restOfSession && isEnabled('dp_trim_no_minimum_first_v1');
   // No guard supplied (flag OFF / no focus) → a predicate that protects NOTHING, so
   // every branch below is byte-identical to the pre-guard trim.
   const isDropProtected =
@@ -1333,7 +1336,7 @@ export function trimSessionToTimeBudget(
     //    re-balance over the week).
     let shaved = false;
     for (let i = out.length - 1; i >= 0; i -= 1) {
-      const setFloor = trimSetFloor(out[i]!, i, hardCap);
+      const setFloor = restOfSession ? 1 : trimSetFloor(out[i]!, i, hardCap);
       if (out[i]!.sets > setFloor) {
         out[i] = { ...out[i]!, sets: out[i]!.sets - 1 };
         shaved = true;
