@@ -1080,6 +1080,9 @@ export function getLaggingSignal(
 //   - 7+ days = "saptamana trecuta"
 
 const COACH_TODAY_QUOTE_MAX_DAYS = 14; // beyond this, group not "recently trained"
+// A muscle touched lightly reads 'recovered' minutes after the session: "last trained 1h
+// ago, rested today" is not a rest anyone would believe.
+const COACH_TODAY_QUOTE_MIN_HOURS = 12;
 
 /**
  * Composer HIGH-CODE-03 — extract one recovered + recently-trained group as
@@ -1129,10 +1132,10 @@ export function getCoachTodayQuote(
       // guard (days is floored) skipped every group trained <24h ago before
       // `hours` was read, so the formatter's sub-day "{n}h ago" branch could never
       // fire. A `recovered` group is by definition past its recovery threshold, so
-      // any positive elapsed time is a valid "recovered since" window; cap at
+      // a sub-day gap is a valid "recovered since" window; cap at
       // COACH_TODAY_QUOTE_MAX_DAYS (in hours).
       const hours = hoursSinceGroup(logs, group) ?? days * 24;
-      if (hours <= 0 || hours > COACH_TODAY_QUOTE_MAX_DAYS * 24) continue;
+      if (hours < COACH_TODAY_QUOTE_MIN_HOURS || hours > COACH_TODAY_QUOTE_MAX_DAYS * 24) continue;
       if (best === null || hours < best.hours) {
         best = { group, days, hours };
       }

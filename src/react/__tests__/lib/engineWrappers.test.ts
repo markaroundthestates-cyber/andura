@@ -474,6 +474,23 @@ describe('engineWrappers — getCoachTodayQuote plan-gates the recovered pick', 
     expect(getCoachTodayQuote(new Set(['spate']))).toBeNull();
   });
 
+  it('a group trained earlier the same day is not narrated as rested', () => {
+    const at = (h: number) => useWorkoutStore.setState({
+      sessionsHistory: [{
+        title: 'T', meta: '', ts: Date.now() - h * HOUR,
+        exercises: [{
+          exerciseId: 'cable-crunch', exerciseName: 'Cable Crunch Kneeling', engineName: 'Cable Crunch Kneeling',
+          totalVolume: 0, peakOneRM: 0,
+          sets: [{ kg: 30, reps: 12, rating: 'usor', timestamp: Date.now() - h * HOUR }],
+        }],
+      }] as never,
+    });
+    at(1);
+    expect(getCoachTodayQuote(new Set(['core']))).toBeNull();
+    at(20);
+    expect(getCoachTodayQuote(new Set(['core']))).not.toBeNull();
+  });
+
   it('today plan INCLUDES the recovered group → still narrated', () => {
     seedRecoveredCore();
     const quote = getCoachTodayQuote(new Set(['core']));
