@@ -15,7 +15,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { dailyFieldTs } from '../lib/storeMerge';
+import { dailyFieldTs, stampAfter } from '../lib/storeMerge';
 import type { MetabolicEventKind } from '../../engine/metabolic/events';
 
 export interface StoredMetabolicEvent {
@@ -79,10 +79,10 @@ function upsertEntry(
     // An import's stamp must not outrank this later edit (ts is now the newest).
     const { editedAt: _imported, ...kept } = existing;
     next[idx] = {
-      ...kept, ...patch, ts: baseTs,
+      ...kept, ...patch, ts: stampAfter(existing.ts),
       // The untouched value keeps its own time — the bumped ts must not make it look fresh.
-      kcalTs: 'kcal' in patch ? baseTs : dailyFieldTs(existing, 'kcalTs'),
-      proteinTs: 'protein' in patch ? baseTs : dailyFieldTs(existing, 'proteinTs'),
+      kcalTs: 'kcal' in patch ? stampAfter(dailyFieldTs(existing, 'kcalTs')) : dailyFieldTs(existing, 'kcalTs'),
+      proteinTs: 'protein' in patch ? stampAfter(dailyFieldTs(existing, 'proteinTs')) : dailyFieldTs(existing, 'proteinTs'),
     };
   }
   return next;

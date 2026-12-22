@@ -185,6 +185,24 @@ describe('auth — token state + refresh', () => {
     expect(t).toBe('FRESH');
   });
 
+  // Audit 12-22: signed in with the clock 10 h ahead, then the clock was set right: the server
+  // refused the token after its hour, the phone trusted it for 11, and nothing synced.
+  it('getIdToken refreshes a token that claims to live longer than one can', async () => {
+    localStorage.setItem(AUTH_STORAGE_KEYS.uid, 'uid-1');
+    localStorage.setItem(AUTH_STORAGE_KEYS.idToken, 'AHEAD');
+    localStorage.setItem(AUTH_STORAGE_KEYS.refreshToken, 'RT');
+    localStorage.setItem(AUTH_STORAGE_KEYS.expiry, String(Date.now() + 11 * 3_600_000));
+    const net = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('offline'));
+    expect(await getIdToken()).toBe('AHEAD'); // no answer: it may still be good
+    net.mockResolvedValue({
+      ok: true,
+      json: async () => ({ id_token: 'NEW', refresh_token: 'RT2', user_id: 'uid-1', expires_in: '3600' }),
+    });
+    expect(await getIdToken()).toBe('NEW');
+    expect(await getIdToken()).toBe('NEW');
+    expect(net).toHaveBeenCalledTimes(2);
+  });
+
   it('getIdToken triggers refresh when stale', async () => {
     localStorage.setItem(AUTH_STORAGE_KEYS.uid, 'uid-1');
     localStorage.setItem(AUTH_STORAGE_KEYS.idToken, 'STALE');

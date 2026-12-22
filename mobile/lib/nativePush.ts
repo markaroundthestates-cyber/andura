@@ -11,7 +11,7 @@ import { FIREBASE_URL, getUserPath } from '../../src/firebase.js';
 import { getIdToken } from '../../src/auth.js';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
 import { ensureRestNotifPermission } from './restNotification';
-import { syncNotificationPrefs } from '../../src/react/lib/notificationPrefsSync';
+import { adoptNotificationEvents, syncNotificationPrefs } from '../../src/react/lib/notificationPrefsSync';
 
 export type NativePushResult = 'granted' | 'denied' | 'unsupported' | 'no-account' | 'error';
 
@@ -42,7 +42,10 @@ async function ensureServerPrefs(userPath: string): Promise<void> {
   const idToken = await getIdToken().catch(() => null);
   const res = await fetch(`${FIREBASE_URL}/${userPath}/notificationPrefs.json`
     + (idToken ? `?auth=${encodeURIComponent(idToken)}` : ''), { signal: AbortSignal.timeout(15000) });
-  if (res.ok && (await res.json()) === null) await syncNotificationPrefs();
+  if (!res.ok) return;
+  const prefs: unknown = await res.json();
+  if (prefs === null) await syncNotificationPrefs();
+  else if (getUserPath() === userPath) adoptNotificationEvents(prefs);
 }
 const ensureServerPrefsQuiet = (userPath: string): Promise<void> => ensureServerPrefs(userPath).catch(() => {});
 

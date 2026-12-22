@@ -686,6 +686,8 @@ const _FB_READ_FAILED = Symbol('fb_read_failed');
 // Lists the app reads as arrays. RTDB returns one with gaps as {"0":…,"9":…} or with nulls;
 // restored as it came on an empty phone, the log refused every later workout (review 12-20).
 const LIST_KEYS = ['logs', 'pr-records', 'coach-decisions', 'phase-log', 'pain-cdl'];
+/** @param {any} v */
+const _isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** @param {string} k @param {any} v */
 function _asList(k, v) {
   if (!LIST_KEYS.includes(k) || v === null || typeof v !== 'object') return v;
@@ -824,7 +826,19 @@ export async function syncFromFirebase() {
           }
           // This device learned last: keep its copy whole — a stale device's extra
           // entries in the plain node must not be unioned back in.
-          if (typeof stamps[k] === 'number' && LWW_LEARNED_KEYS.includes(k) && DB.get(k) != null) return;
+          if (typeof stamps[k] === 'number' && LWW_LEARNED_KEYS.includes(k) && DB.get(k) != null) {
+            // Unless it never met the account's copy: a reinstalled phone whose first read failed
+            // learned from one session, and that replaced everything learned before (audit 12-22).
+            const mine = DB.get(k);
+            const theirs = r && typeof r === 'object' && typeof r.ts === 'number' ? _fromCloud(k, r.v) : null;
+            if (_lwwSent()[k] === undefined && _isMap(mine) && _isMap(theirs)) {
+              const both = { ...mine };
+              for (const x of Object.keys(theirs)) if (!((mine[x]?.n ?? 0) > (theirs[x]?.n ?? 0))) both[x] = theirs[x];
+              DB.set(k, both);
+              stamps[k] = Math.max(Date.now(), stamps[k] + 1);
+            }
+            return;
+          }
           // The mirror is no newer than this device's own write: its value stands.
           // Falling through to the legacy merge resurrected a cleared setting from
           // the plain node the null push never touches (CUT -> AUTO -> CUT in 45 s).
@@ -893,7 +907,8 @@ export async function syncFromFirebase() {
         if (r.ts >= stamps[k]) sent[k] = stamps[k];
         // The cloud holds an OLDER write than this device's (another device's unsent
         // write landed over it): re-send ours on the next push (Codex fix-review 12-16 sync #5a).
-        else delete sent[k];
+        // 0, not absent: absent = never exchanged with this account (see the learned keys above).
+        else sent[k] = 0;
       });
       _origSet(LWW_SENT_KEY, sent);
     }

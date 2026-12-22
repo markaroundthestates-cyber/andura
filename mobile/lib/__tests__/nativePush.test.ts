@@ -63,6 +63,13 @@ describe('enableNativePush', () => {
     expect(puts).toHaveLength(0);
   });
 
+  it('after a reinstall the phone takes the account\'s event switches', async () => {
+    localStorage.removeItem('wv2-notif-event-daily-coach');
+    mockPrefs.value = { events: { 'daily-coach': false } };
+    expect(await enableNativePush()).toBe('granted');
+    expect(localStorage.getItem('wv2-notif-event-daily-coach')).toBe('0');
+  });
+
   it('registers the device token under the account\'s fcmTokens', async () => {
     expect(await enableNativePush()).toBe('granted');
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, { method: string; body?: string }];

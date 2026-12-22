@@ -108,6 +108,7 @@ import {
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { stampAfter } from '../lib/storeMerge';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
 import type { ExerciseHistoryEntry } from './workoutStore.types';
 
@@ -469,7 +470,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           if (edited === null || edited === s.sessionsHistory[pos]) return {};
           // The correction carries its own time, so the other device and the cloud take it
           // over their older copy of the same session (Codex audit 12-15, sync #8).
-          const editedAt = Date.now();
+          const editedAt = stampAfter(s.sessionsHistory[pos]!.editedAt);
           // Durable engine row — matched by the edited set's own timestamp.
           const setTs = edited.exercises
             ?.find((e) => e.exerciseId === exerciseId)?.sets[setIdx]?.timestamp;
