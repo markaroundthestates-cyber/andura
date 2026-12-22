@@ -119,6 +119,35 @@ const COLDSTART_PATTERN_EQUIP_AXIS_MACHINE_PRESS = Object.freeze({
   'benchpress|machine': 1.10,
 });
 
+// dp_coldstart_light_lifts_v1 (new-user audit 2026-12-22): a few lifts are far lighter than
+// their pattern, or fall into a pattern that is not theirs. A 66 kg beginner opened Cable Glute
+// Kickback at 25 kg on one leg, an 82 kg man Y Raise at 18 kg per hand. The share of the pattern's
+// load each one really carries; everything absent is 1.
+const LIGHT_LIFT_SHARE = /** @type {Record<string, number>} */ (Object.freeze({
+  'Y Raise': 0.25,                     // read as 'generic'; a DB lateral raise at most
+  'Cable Glute Kickback': 0.25,        // read as 'squat'; one leg, straight back
+  'Cable Crossover High-to-Low': 0.45, // read as 'benchpress'; a fly
+  'Pallof Press Cable Standing': 0.4,  // read as 'generic'; anti-rotation at arm's length
+  'Cable Woodchop High-to-Low': 0.5,
+  'Straight-Arm Lat Pulldown': 0.6,    // read as 'pulldown'; no elbow flexors
+  'Cable Triceps Kickback Rope': 0.5,
+  'Seated Calf Raise Machine': 0.6,    // soleus only, against the standing raise
+}));
+const ONE_LEG_RE = /lunge|split squat|step-?up|single-leg|pistol/i;
+const ONE_ARM_RE = /single-arm|one-arm/i;
+const ONE_SIDE_SHARE = 0.55; // same as the transfer's UNILATERAL_SHARE (exerciseMapping.js)
+
+/**
+ * The listed share alone, one-arm stacks included. A dumbbell is already priced per hand.
+ * @param {string} ex @returns {number} in (0, 1]
+ */
+export function lightLiftShare(ex) {
+  if (!isEnabled('dp_coldstart_light_lifts_v1')) return 1;
+  const listed = LIGHT_LIFT_SHARE[ex];
+  if (listed !== undefined) return listed;
+  return ONE_ARM_RE.test(ex) && getExerciseMetadata(ex)?.equipment_type !== 'dumbbell' ? ONE_SIDE_SHARE : 1;
+}
+
 const EXPERIENCE_KEYS = ['beginner', 'intermediate', 'advanced'];
 
 /**
@@ -173,7 +202,9 @@ export function populationPriorE1RM(ex, profile) {
     : (meta && COLDSTART_EQUIP_AXIS[meta.equipment_type] != null)
       ? COLDSTART_EQUIP_AXIS[meta.equipment_type]
       : 0.80; // unknown equipment → the conservative cable-level axis
-  const e1rm = ratio * bw * sexF * ageF * COLDSTART_CONFIDENCE_PENALTY * eqF;
+  const oneLeg = isEnabled('dp_coldstart_light_lifts_v1') && ONE_LEG_RE.test(ex) ? ONE_SIDE_SHARE : 1;
+  const lightF = lightLiftShare(ex) * oneLeg;
+  const e1rm = ratio * bw * sexF * ageF * COLDSTART_CONFIDENCE_PENALTY * eqF * lightF;
   if (!(e1rm > 0)) return null;
   return { e1rm, sigma: POPULATION_SIGMA, pattern };
 }

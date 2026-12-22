@@ -2546,6 +2546,12 @@ export const FLAGS = Object.freeze({
   // unchanged (~18kg, the machine step absorbs it). Pinned OFF in fp + calibration-sim.
   dp_coldstart_machine_press_v1: { rollout: 1, default: true },
 
+  // dp_coldstart_light_lifts_v1 (new-user audit 2026-12-22) — lifts far lighter than their
+  // pattern (Y Raise, cable kickback, one-arm and one-leg work, seated calf) open at their
+  // own share, on the population prior and on the transfer. Lifts with no history only.
+  // Kill-switch: flip default false → the pattern's full load.
+  dp_coldstart_light_lifts_v1: { rollout: 1, default: true },
+
   // F5 cross-day lat-iso dedup (Daniel coach-review 2026-06-10 + the D117 #2
   // "Upper 8→7" intent). The v-taper lat_isolation weekly minimum (1/wk) was
   // translated into a per-session requirement on EVERY qualifying day → Machine
