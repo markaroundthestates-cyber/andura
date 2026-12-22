@@ -402,7 +402,8 @@ describe('Antrenor home — F4 readiness verdict', () => {
     expect(orb).toHaveAttribute('data-empty', 'true');
     expect(orb).toHaveAttribute('data-can-pr', 'false');
     expect(screen.getByTestId('readiness-orb-score')).toHaveTextContent('—');
-    expect(screen.getByTestId('readiness-empty-microcopy')).toBeInTheDocument();
+    // The energy check is what fills the orb, also before the first workout.
+    expect(screen.getByTestId('readiness-empty-microcopy')).toHaveTextContent(/energy check/i);
     // No fabricated readiness verdict + no PR pill in the empty state.
     expect(screen.queryByRole('status', { name: /Verdict readiness|Readiness verdict/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/poti incerca PR|you can try a PR|Primed for a PR|Pregatit de PR/i)).not.toBeInTheDocument();
