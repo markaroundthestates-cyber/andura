@@ -53,6 +53,8 @@ async function openScreen(over: Record<string, unknown>): Promise<void> {
     </MemoryRouter>,
   );
   await screen.findByTestId('workout-menu-trigger');
+  // The plan loads async and moves the screen to its exercise, which closes the demo panel: let that settle before a tap.
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 }
 const tap = async (id: string): Promise<void> => { await act(async () => { fireEvent.click(screen.getByTestId(id)); }); };
 beforeEach(() => {
