@@ -3222,6 +3222,10 @@ export const FLAGS = Object.freeze({
   //   between equally good lifts of a movement the plan takes one that does not need it.
   //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
   dp_crowded_station_v1: { rollout: 1, default: true },
+  // dp_proposal_back_days_v1 (audit R4-111) — back on the old lift for two DAYS undoes an
+  //   accepted swap; two sessions in one day counted as two. engine/liftProposal.js. Pinned
+  //   OFF in fp + sims.
+  dp_proposal_back_days_v1: { rollout: 1, default: true },
   // dp_recovery_extra_work_v1 (audit R4-042) — one more set the next day made a big session
   //   look recovered sooner: the stretch of the recovery window was read from the last day
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
