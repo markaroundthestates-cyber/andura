@@ -25,6 +25,7 @@ import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
 import * as engineWrappers from '../../../../../src/react/lib/engineWrappers';
 import { DB } from '../../../../../src/db.js';
+import { t } from '../../../../../src/i18n/index.js';
 
 const pushMock = router.push as jest.Mock;
 
@@ -256,6 +257,23 @@ describe('Workout flow — log → finish → PostRpe (PWA data parity)', () => 
     parse.mockRestore();
     expect(useWorkoutStore.getState().history[0]).toHaveLength(2);
     expect(logParses).toBe(0);
+  });
+});
+
+describe('Workout flow — fixing a set already logged', () => {
+  it('empty reps: says why and stays open; nothing changes until it is valid', async () => {
+    render(<Workout />);
+    await logOneSet('potrivit');
+    fireEvent.press(screen.getByTestId('rest-skip'));
+    fireEvent.press(screen.getByTestId('set-history-0'));
+    fireEvent.changeText(screen.getByTestId('edit-logged-set-reps'), '');
+    fireEvent.press(screen.getByTestId('edit-logged-set-save'));
+    expect(screen.getByTestId('edit-logged-set-error')).toHaveTextContent(t('setLog.repsError'));
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 10 });
+    fireEvent.changeText(screen.getByTestId('edit-logged-set-reps'), '9');
+    fireEvent.press(screen.getByTestId('edit-logged-set-save'));
+    expect(useWorkoutStore.getState().history[0]![0]).toMatchObject({ kg: 60, reps: 9 });
+    expect(screen.queryByTestId('edit-logged-set')).toBeNull();
   });
 });
 

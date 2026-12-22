@@ -4,8 +4,8 @@
 // the working-set logging dock. Per-session memory prevents resurrection on
 // remount while staying isolated from logs/DP.
 
-import { useEffect, useRef, useState } from 'react';
-import { View, Text } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, View, Text } from 'react-native';
 import { Flame, Check } from 'lucide-react-native';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
@@ -45,6 +45,9 @@ export function WarmupRampCard({
 }: WarmupRampCardProps): React.JSX.Element | null {
   const { colors } = useTheme();
   const [stepIdx, setStepIdx] = useState(0);
+  // The rest runs to an absolute end (null = no rest): Android freezes the timers of a
+  // backgrounded app, so counted ticks ran late.
+  const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [restLeft, setRestLeft] = useState(0);
   const [done, setDone] = useState(() => _doneSessions.has(sessionKey));
   const resolvedNotifiedRef = useRef(_doneSessions.has(sessionKey));
@@ -56,47 +59,45 @@ export function WarmupRampCard({
     }
   }, [done, onResolved]);
 
-  const resting = restLeft > 0;
+  const resting = restEndsAt !== null;
 
+  // Rest over (or skipped) → next primer, or done after the last.
+  const endRest = useCallback((): void => {
+    setRestEndsAt(null);
+    if (stepIdx + 1 >= steps.length) {
+      markDone(sessionKey);
+      setDone(true);
+    } else {
+      setStepIdx(stepIdx + 1);
+    }
+  }, [stepIdx, steps.length, sessionKey]);
+
+  // Each tick reads the clock; a return to the foreground ticks at once.
   useEffect(() => {
-    if (!resting) return undefined;
-    const id = setInterval(() => {
-      setRestLeft((s) => {
-        if (s <= 1) {
-          setStepIdx((i) => {
-            if (i + 1 >= steps.length) {
-              markDone(sessionKey);
-              setDone(true);
-              return i;
-            }
-            return i + 1;
-          });
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [resting, steps.length, sessionKey]);
+    if (restEndsAt === null) return undefined;
+    const tick = (): void => {
+      const left = Math.ceil((restEndsAt - Date.now()) / 1000);
+      if (left > 0) setRestLeft(left);
+      else endRest();
+    };
+    const id = setInterval(tick, 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [restEndsAt, endRest]);
 
   if (done || steps.length === 0) return null;
 
   const step = steps[stepIdx]!;
 
   const completeStep = (): void => {
-    setRestLeft(REST_BY_PCT[step.pct] ?? DEFAULT_REST_SEC);
-  };
-
-  const skipRest = (): void => {
-    setRestLeft(0);
-    setStepIdx((i) => {
-      if (i + 1 >= steps.length) {
-        markDone(sessionKey);
-        setDone(true);
-        return i;
-      }
-      return i + 1;
-    });
+    const sec = REST_BY_PCT[step.pct] ?? DEFAULT_REST_SEC;
+    setRestLeft(sec);
+    setRestEndsAt(Date.now() + sec * 1000);
   };
 
   const dismissAll = (): void => {
@@ -164,7 +165,7 @@ export function WarmupRampCard({
           <Text style={{ fontSize: 14, color: colors.ink2 }}>
             {t('workout.warmupCard.resting', { sec: restLeft })}
           </Text>
-          <PressScale testID="warmup-rest-skip" hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }} accessibilityRole="button" onPress={skipRest}>
+          <PressScale testID="warmup-rest-skip" hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }} accessibilityRole="button" onPress={endRest}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: colors.aquaInk }}>
               {t('workout.warmupCard.skipRest')}
             </Text>

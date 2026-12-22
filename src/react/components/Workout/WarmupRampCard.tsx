@@ -25,7 +25,7 @@
 // A11y: role="group" with a label; the live countdown is role="status" so the
 // transition to the next primer is announced. Token-only styling (Pulse).
 
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { Flame, Check } from 'lucide-react';
 import { t } from '../../../i18n/index.js';
 
@@ -84,10 +84,11 @@ function markDone(sessionKey: number): void {
 
 export function WarmupRampCard({ steps, sessionKey, onResolved }: WarmupRampCardProps): JSX.Element | null {
   const [stepIdx, setStepIdx] = useState(0);
-  // Seconds left in the post-primer rest; 0 = no rest running (logging the step).
+  // The post-primer rest runs to an absolute end (null = no rest, logging the step): a
+  // background tab throttles its timers, so counted ticks ran late.
+  const [restEndsAt, setRestEndsAt] = useState<number | null>(null);
   const [restLeft, setRestLeft] = useState(0);
   const [done, setDone] = useState(() => isDone(sessionKey));
-  const intervalRef = useRef<number | null>(null);
 
   // Z-WAR / warm-up-gating (2026-06-12) — notify the parent the FRAME the card
   // resolves so it can show the logging dock. Fired from a `done`-watching effect
@@ -103,36 +104,34 @@ export function WarmupRampCard({ steps, sessionKey, onResolved }: WarmupRampCard
     }
   }, [done, onResolved]);
 
-  // Whether a post-primer rest is RUNNING. Extracted (not inline in the dep
-  // array) so the effect re-runs only on the boolean FLIP, never per tick —
-  // the interval must survive across countdown updates (lint ratchet 2026-06-12).
-  const resting = restLeft > 0;
+  const resting = restEndsAt !== null;
 
-  // Tick the short rest countdown; when it hits 0 advance to the next primer
-  // (or finish after the last one).
+  // Rest over (or skipped) → next primer, or done after the last.
+  const endRest = useCallback((): void => {
+    setRestEndsAt(null);
+    if (stepIdx + 1 >= steps.length) {
+      markDone(sessionKey);
+      setDone(true);
+    } else {
+      setStepIdx(stepIdx + 1);
+    }
+  }, [stepIdx, steps.length, sessionKey]);
+
+  // Each tick reads the clock; coming back to the tab ticks at once.
   useEffect(() => {
-    if (!resting) return undefined;
-    intervalRef.current = window.setInterval(() => {
-      setRestLeft((s) => {
-        if (s <= 1) {
-          // Rest over → next primer, or done after the last.
-          setStepIdx((i) => {
-            if (i + 1 >= steps.length) {
-              markDone(sessionKey);
-              setDone(true);
-              return i;
-            }
-            return i + 1;
-          });
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
-    return () => {
-      if (intervalRef.current !== null) window.clearInterval(intervalRef.current);
+    if (restEndsAt === null) return undefined;
+    const tick = (): void => {
+      const left = Math.ceil((restEndsAt - Date.now()) / 1000);
+      if (left > 0) setRestLeft(left);
+      else endRest();
     };
-  }, [resting, steps.length, sessionKey]);
+    const id = window.setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [restEndsAt, endRest]);
 
   if (done || steps.length === 0) return null;
 
@@ -141,19 +140,9 @@ export function WarmupRampCard({ steps, sessionKey, onResolved }: WarmupRampCard
   const completeStep = (): void => {
     // Last primer's rest still runs (60s before the working set — the part the
     // founder flagged: short, never the full working rest).
-    setRestLeft(REST_BY_PCT[step.pct] ?? DEFAULT_REST_SEC);
-  };
-
-  const skipRest = (): void => {
-    setRestLeft(0);
-    setStepIdx((i) => {
-      if (i + 1 >= steps.length) {
-        markDone(sessionKey);
-        setDone(true);
-        return i;
-      }
-      return i + 1;
-    });
+    const sec = REST_BY_PCT[step.pct] ?? DEFAULT_REST_SEC;
+    setRestLeft(sec);
+    setRestEndsAt(Date.now() + sec * 1000);
   };
 
   const dismissAll = (): void => {
@@ -214,7 +203,7 @@ export function WarmupRampCard({ steps, sessionKey, onResolved }: WarmupRampCard
           </span>
           <button
             type="button"
-            onClick={skipRest}
+            onClick={endRest}
             className="text-xs font-semibold"
             style={{ color: 'var(--aqua-ink)' }}
             data-testid="warmup-rest-skip"

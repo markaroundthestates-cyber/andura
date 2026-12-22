@@ -31,6 +31,7 @@ import { registerBackgroundHealthImport } from '../lib/backgroundHealth';
 import { installMetabolicLedger } from '../lib/metabolicLedger';
 import { installAthleteWidget, athleteWidgetStale, scheduleAthleteWidgetRefresh } from '../lib/athleteWidget';
 import { installNativePush } from '../lib/nativePush';
+import { installRestAlertCleanup } from '../lib/restNotification';
 import { closeStaleSession } from '../lib/staleSession';
 import { setCrashRoute } from '../lib/crashLog';
 import { installComposeYield } from '../lib/composeYield';
@@ -82,6 +83,7 @@ export default function RootLayout() {
       });
       // Native push: keep this device's FCM token registered, route notification taps.
       step('push', installNativePush);
+      step('restAlert', installRestAlertCleanup);
     }, 0);
     return () => clearTimeout(timer);
   }, []);

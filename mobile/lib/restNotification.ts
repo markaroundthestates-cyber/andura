@@ -17,6 +17,7 @@ import * as Notifications from 'expo-notifications';
 import { t } from '../../src/i18n/index.js';
 import { isNotificationEventOn } from '../../src/react/lib/notificationPrefsSync';
 import { useSettingsStore } from '../../src/react/stores/settingsStore';
+import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 
 // One rest alert at a time, under a FIXED identifier: scheduling again replaces
 // the pending one (Android keys the alarm by identifier) and a cancel reaches an
@@ -114,6 +115,18 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
 export async function cancelRestEndNotification(): Promise<void> {
   if (!isNative) return;
   return serial(() => Notifications.cancelScheduledNotificationAsync(REST_NOTIF_ID));
+}
+
+/**
+ * A rest that stops before its end takes its alert with it, whatever stopped it: sign out,
+ * reset data and an account switch empty the store without the workout screen (the alert
+ * lives in the OS, so it still buzzed). A rest that ran out keeps its alert.
+ */
+export function installRestAlertCleanup(): () => void {
+  return useWorkoutStore.subscribe((s, prev) => {
+    if (prev.phase !== 'rest' || prev.sessionStart === null || (prev.restEndsAt ?? 0) <= Date.now()) return;
+    if (s.phase !== 'rest' || s.sessionStart === null) void cancelRestEndNotification();
+  });
 }
 
 /**
