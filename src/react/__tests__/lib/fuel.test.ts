@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useNutritionStore } from '../../stores/nutritionStore';
 import { useProgresStore } from '../../stores/progresStore';
+import { useOnboardingStore } from '../../stores/onboardingStore';
 import { fuelSummary, readinessWithFuel, usualKcalBefore } from '../../lib/fuel';
 import { fuelLine } from '../../lib/fuelLine';
 
@@ -56,8 +57,32 @@ describe('the line on the energy screen', () => {
     expect(fuelSummary()).toBeNull();
     expect(fuelLine()).toBeNull();
   });
+  const goal = (g: string): void => {
+    useOnboardingStore.setState({
+      data: { age: 36, sex: 'm', frequency: '4', experience: 'intermediar', goal: g, weight: 84, height: 180 }, completed: true, completedAt: 1,
+    } as never);
+  };
+  const phaseSince = (phase: string, daysAgo: number): void =>
+    localStorage.setItem('energy-phase-seen', JSON.stringify({ phase, since: iso(daysAgo) }));
+  const losing = (): void => {
+    useProgresStore.setState({ weightLog: Array.from({ length: 6 }, (_, i) => ({ date: iso(i * 6 + 1), kg: 78 + i * 0.6, ts: 1 })) });
+  };
+
+  it('the scale trend is shown only when the plan counts it (audit R5-011)', () => {
+    losing();
+    goal('slabire');
+    phaseSince('CUT', 90);
+    expect(fuelSummary()?.kgPerWeek).toBe(-0.7);
+    phaseSince('CUT', 5); // the phase changed five days ago: the plan starts over
+    expect(fuelSummary()).toBeNull();
+    goal('mentenanta');
+    phaseSince('MAINTENANCE', 90);
+    expect(fuelSummary()).toBeNull();
+  });
   it('names the low day and the scale trend', () => {
     eat(900);
+    goal('slabire');
+    phaseSince('CUT', 90);
     useProgresStore.setState({ weightLog: Array.from({ length: 6 }, (_, i) => ({ date: iso(i * 6 + 1), kg: 78 + i * 0.6, ts: 1 })) });
     expect(fuelSummary()).toMatchObject({ kcal: 900, food: 'low', kgPerWeek: -0.7 });
     expect(fuelLine()).toMatch(/900/);
