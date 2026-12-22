@@ -19,6 +19,7 @@ import { logger } from '../../../../src/util/logger.js';
 import { kv } from '../../../../src/storage/kv';
 import { useAppStore } from '../../../../src/react/stores/appStore';
 import { resetInMemoryStores } from '../../../../src/react/lib/resetStores';
+import { clearAccountChoices } from '../../../../src/util/dataReset.js';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../src/auth.js';
 import { markAccountForDeletion, readDeletionMarker } from '../../../../src/react/lib/accountDeletion';
 import { disableDesktopFeed } from '../../../../src/react/lib/desktopFeed';
@@ -43,6 +44,7 @@ function wipeAllLocalData(): void {
     // MMKV clearAll() on native (CR-03). Previously the native branch was
     // typeof-guarded → MMKV survived an account delete (GDPR Art. 17 break).
     kv.clearAll();
+    clearAccountChoices(); // the language and theme still in memory
     // RE-S-02 — persist the sync-suppression window ACROSS the clear. Routed via
     // kv (MMKV on native; firebase.js READS it via kv). Set AFTER the clear so a
     // stale syncToFirebase cannot recreate users/{uid} on the next boot.

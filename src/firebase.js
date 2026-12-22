@@ -25,11 +25,11 @@
 import { DB } from './db.js';
 import { toast } from './ui/toast.js';
 import { logger } from './util/logger.js';
-import { COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.js';
+import { ACCOUNT_CHOICE_KEYS, ACCOUNT_CHOICES_EVENT, COACH_RELEVANT_KEYS, DYNAMIC_KEY_PREFIXES } from './util/dataRegistry.js';
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
-import { ownedByAnother } from './util/dataOwner.js';
+import { DATA_OWNER_UID_KEY, ownedByAnother } from './util/dataOwner.js';
 import { activityLogOn, activityLogOffForAccount } from './util/activityLog.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
 
@@ -133,11 +133,20 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'dp-gyms', // dp-gyms — per-gym curated equipment stacks ("Sala mea" 2026-07-02): {activeId, gyms:{[id]:{id,name,stacks:{[equipType]:number[]}}}}. Fixed-shape object; ids are gym_<ts> + equipType tokens (Firebase-safe → NOT name-keyed, like dp-pivot-prompts) — except the nested per-gym `equivalents` name map, encoded by _toCloud; last-write-wins sync (LWW_SYNC_KEYS), per-UID, durable across sessions/devices
   'meso-deload-pull', // meso-deload-pull — dp_deload_pull_latch_v1 {meso, pulled}: this mesocycle's W3 deload pull-forward. Was device-local (Codex fix-review 12-16 prog #3): a second device opened first in W4 had no latch and deloaded again; last-write-wins sync (LWW_SYNC_KEYS), per-UID
   'pain-cdl', // pain-cdl — PainButton append-only pain log [{type:'pain'|'pain-cleared', region, intensity?, ts}] read by exclusions / recovery / the injured day cap. Was device-local (probe midweek1221): a pain told on the phone excluded lifts there but not on the PC. Array union by ts (append-only), sync_pain_cdl_v1, per-UID
+  // Choices that lived only on the phone, so a reinstall lost them (audit 2026-12-22); see MIRROR_ONLY_KEYS.
+  'app-locale', // app-locale — the language the user picked ('en' | 'ro'); i18n reads its own copy, sf.locale
+  'andura-skin', // andura-skin — character theme {id, mode}; a build without that pack shows the classic look and keeps the id
+  'wv2-partner-myname', // wv2-partner-myname — the name friends see
 ];
+
+// Last-write-wins keys kept in the account ONLY as their `_lww_` mirror. No older version
+// knows them, so a plain copy would serve nobody.
+const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname']);
 
 /** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag; the activity log
  *  only while its switch is on. @param {string} k */
-const _flatSynced = (k) => (k !== 'pain-cdl' || isEnabled('sync_pain_cdl_v1')) && (k !== 'debug-recent' || activityLogOn());
+const _flatSynced = (k) => (k !== 'pain-cdl' || isEnabled('sync_pain_cdl_v1')) && (k !== 'debug-recent' || activityLogOn())
+  && (!MIRROR_ONLY_KEYS.includes(k) || isEnabled('sync_lww_settings_v1'));
 
 // RTDB key sanitizer — Firebase Realtime Database forbids `. $ # [ ] /` in node
 // keys (any path/PATCH-body key containing one returns 400 Bad Request). The
@@ -288,7 +297,13 @@ const LWW_UNION_FIRST_KEYS = Object.freeze(['wv2-equipment-missing-exercises']);
 // wins makes a clear stick; a device's map that predates the sync is unioned on the first
 // adopt (like the exclusions), so neither side's pins are lost in the switch.
 const LWW_MAP_KEYS = Object.freeze(['dp-pain-memory', 'readiness', 'dp-nof1-preference', 'dp-log-quarantine']);
-export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', ...LWW_MAP_KEYS]);
+export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date', 'dp-gyms', ...LWW_UNION_FIRST_KEYS, ...LWW_LEARNED_KEYS, 'meso-deload-pull', ...LWW_MAP_KEYS, ...MIRROR_ONLY_KEYS]);
+// Choices made before they were synced carry no write time. They get this one at the first
+// start of a version that syncs them (_claimChoices): sent to an account that has none, beaten
+// by any real change. Two such choices tie: each device keeps its own, the account keeps the
+// first one sent, and the next real change on any device wins everywhere.
+const CLAIMED_KEYS = Object.freeze([...MIRROR_ONLY_KEYS]);
+const BEFORE_SYNC_TS = 1;
 export const LWW_CLOUD_NODES = Object.freeze(LWW_SYNC_KEYS.map((k) => `_lww_${fbKey(k)}`));
 const LWW_TS_KEY = 'sync-lww-ts';
 // The stamp each key's mirror last reached the cloud with (Codex audit 12-15, sync #6).
@@ -641,7 +656,7 @@ async function _pushDoc(overlapping = false) {
     /** @type {Record<string, unknown>} */
     const payload = {};
     SYNC_KEYS.filter(_flatSynced).forEach(k => {
-      const v = DB.get(k);
+      const v = MIRROR_ONLY_KEYS.includes(k) ? null : DB.get(k);
       if (v == null) return;
       // Remote node name must be a valid RTDB key (sanitize forbidden chars,
       // e.g. the dot in `sf.userConfig`). localStorage key `k` stays as-is.
@@ -786,6 +801,7 @@ export async function syncFromFirebase() {
     const lwwOn = isEnabled('sync_lww_settings_v1');
     const stamps = lwwOn ? _lwwStamps() : {};
     let prMerged = false;
+    let choicesMoved = false;
     // Does this device hold something the cloud lacks? Only then is a push owed: the merge
     // used to count as a local write, so every pull re-sent the whole flat document, twice,
     // and two open devices did it to each other every 45 s (audit 12-20 sync-4).
@@ -819,6 +835,7 @@ export async function syncFromFirebase() {
               v = { ...v, ...own };
             }
             DB.set(k, v);
+            if (ACCOUNT_CHOICE_KEYS.includes(k)) choicesMoved = true;
             // A union that added this device's entries is a new write: stamped now, it is
             // not marked sent below and the next push mirrors it (Codex fix-review 12-16 sync #5b).
             stamps[k] = grew ? Date.now() : r.ts;
@@ -898,6 +915,7 @@ export async function syncFromFirebase() {
     _readPath = userPath;
     _readStale = line !== _line;
     if (lwwOn) _origSet(LWW_TS_KEY, stamps);
+    if (choicesMoved) window.dispatchEvent(new CustomEvent(ACCOUNT_CHOICES_EVENT));
     if (lwwOn) {
       // A mirror at or past this device's stamp: the cloud holds that write, nothing to re-send.
       const sent = _lwwSent();
@@ -998,6 +1016,10 @@ export function suppressInvalidations(fn) {
 }
 
 DB.set = function(key, val) {
+  // Saving a form or tapping the option already on is not a change: stamped, it would beat
+  // a real one made on another device.
+  if (!_lwwPulling && CLAIMED_KEYS.includes(key) && _lwwStamps()[key] !== undefined
+    && JSON.stringify(DB.get(key)) === JSON.stringify(val ?? null)) return { ok: true };
   // The storage result goes back to the caller (audit 12-21: a full store failed with no
   // signal); a write that did not land is neither stamped nor pushed.
   const res = _origSet(key, val);
@@ -1021,6 +1043,30 @@ function _schedulePush() {
   // Already sent meanwhile (a pull flushed it)? Then nothing is left to send.
   _syncTimer = setTimeout(flushPendingPush, 3000);
 }
+
+/** Does the data on this device belong to someone who still uses it (an account, or a profile
+ *  made without one)? After a sign-out nothing does. */
+function _dataHasOwner() {
+  const uid = getAuthState()?.uid;
+  if (uid) return !ownedByAnother(uid);
+  if (localStorage.getItem(DATA_OWNER_UID_KEY) !== null) return true;
+  return /** @type {any} */ (DB.get('wv2-onboarding-store'))?.state?.completed === true;
+}
+
+/** Once per start, before any pull: see CLAIMED_KEYS. */
+function _claimChoices() {
+  if (!isEnabled('sync_lww_settings_v1') || !_dataHasOwner()) return;
+  // Versions before the sync kept the language only as i18n's own plain-text copy.
+  const lang = localStorage.getItem('sf.locale');
+  if (DB.get('app-locale') == null && (lang === 'en' || lang === 'ro')) _origSet('app-locale', lang);
+  const stamps = _lwwStamps();
+  const found = CLAIMED_KEYS.filter((k) => stamps[k] === undefined && DB.get(k) != null);
+  if (found.length === 0) return;
+  for (const k of found) stamps[k] = BEFORE_SYNC_TS;
+  _origSet(LWW_TS_KEY, stamps);
+  _schedulePush();
+}
+try { _claimChoices(); } catch { /* storage unavailable: nothing to claim */ }
 
 // Expose suppressInvalidations on DB for call-site convenience.
 /** @type {any} */ (DB).suppressInvalidations = suppressInvalidations;

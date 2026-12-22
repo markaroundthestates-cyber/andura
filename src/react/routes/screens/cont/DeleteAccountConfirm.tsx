@@ -20,6 +20,7 @@ import { logger } from '../../../../util/logger.js';
 import { useAppStore } from '../../../stores/appStore';
 import { SubHeader } from '../../../components/SubHeader';
 import { resetInMemoryStores } from '../../../lib/resetStores';
+import { clearAccountChoices } from '../../../../util/dataReset.js';
 import { isAuthFresh, signOut as authSignOut, getAuthState } from '../../../../auth.js';
 import {
   markAccountForDeletion,
@@ -61,6 +62,7 @@ function wipeAllLocalData(): void {
     // this is full account deletion (nothing to preserve, unlike fullReset
     // which keeps device-id), clear the entire localStorage namespace.
     localStorage.clear();
+    clearAccountChoices(); // the language and theme still in memory
     // RE-S-02 audit fix (REAUDIT-3 MED) — persist the sync-suppression window
     // ACROSS the clear (window._suppressFirebaseSync is set pre-wipe but does
     // not survive a page load). Mirrors fullReset (dataCleanup.js:209): set the

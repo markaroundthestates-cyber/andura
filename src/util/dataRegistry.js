@@ -83,7 +83,14 @@ export const DYNAMIC_KEY_PREFIXES = [
 // local Tier-0 data belongs to; it must survive a reset so the SAME user is not
 // needlessly re-wiped on their next login, while a DIFFERENT uid still triggers
 // the account-switch wipe (see util/dataReset.js enforceDataOwner).
-export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid', 'andura-skin'];
+export const PRESERVE_ON_RESET_KEYS = ['device-id', 'active-theme', 'last-backup', 'data-owner-uid', 'app-locale', 'andura-skin'];
+
+// The account's look: app language + character theme, synced from 2026-12-22. "Reset all
+// data" keeps them (PRESERVE_ON_RESET_KEYS); a sign-out or another account clears them
+// (dataReset.js clearAccountChoices). After either of them changed other than by a tap
+// (a pull, a sign-out), ACCOUNT_CHOICES_EVENT tells i18n and the theme store to read again.
+export const ACCOUNT_CHOICE_KEYS = ['app-locale', 'andura-skin'];
+export const ACCOUNT_CHOICES_EVENT = 'andura:choices';
 
 // Coach Decision Log + derived behavioral state (ADR 011, 013, 014).
 // Semantic: derived behavioral history, not raw input.
@@ -193,6 +200,9 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'dp-gyms': 'mutable',
   'wv2-equipment-missing-exercises': 'mutable',
   'meso-deload-pull': 'mutable', // the mesocycle's deload pull-forward latch (LWW)
+  'app-locale': 'mutable', // app language (LWW)
+  'andura-skin': 'mutable', // character theme {id, mode} (LWW)
+  'wv2-partner-myname': 'mutable', // the name friends see (LWW)
 });
 
 // Returns all currently-stored keys that match a DYNAMIC_KEY_PREFIXES entry

@@ -132,7 +132,10 @@ export function myPartnerName(): string {
 }
 
 export function setMyPartnerName(name: string): void {
-  write(MY_NAME_KEY, name.trim().slice(0, 40));
+  const next = name.trim().slice(0, 40);
+  // Left as it was (the field saves on blur): an empty one on a phone that has not read the
+  // account yet would otherwise count as clearing the name there.
+  if (next !== myPartnerName()) DB.set(MY_NAME_KEY, next);
 }
 
 export function wasSentToFriend(sessionTs: number, friendUid: string): boolean {

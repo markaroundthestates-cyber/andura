@@ -1,7 +1,9 @@
-// Which skin is on, kept on this phone (not in the account: the web app has no packs).
+// Which skin is on. Synced with the account (src/firebase.js SYNC_KEYS); a build without the
+// chosen pack shows the classic look and leaves the choice as it is (packFor).
 // Read synchronously at start, so the first frame already has the right colours.
 import { create } from 'zustand';
-import { kv } from '../../../src/storage/kv';
+import { DB } from '../../../src/db.js';
+import { ACCOUNT_CHOICES_EVENT } from '../../../src/util/dataRegistry.js';
 import { isEnabled } from '../../../src/util/featureFlags.js';
 import { PACKS } from './packs';
 import type { SkinPack } from './types';
@@ -17,21 +19,20 @@ interface SkinState {
 }
 
 function load(): { id: string | null; mode: SkinMode } {
-  try {
-    const v = JSON.parse(kv.getItem(SKIN_KEY) ?? 'null') as { id?: unknown; mode?: unknown } | null;
-    return { id: typeof v?.id === 'string' ? v.id : null, mode: v?.mode === 'lite' ? 'lite' : 'full' };
-  } catch {
-    return { id: null, mode: 'full' };
-  }
+  const v = DB.get<{ id?: unknown; mode?: unknown }>(SKIN_KEY);
+  return { id: typeof v?.id === 'string' ? v.id : null, mode: v?.mode === 'lite' ? 'lite' : 'full' };
 }
 
 export const useSkinStore = create<SkinState>((set, get) => {
   const save = (next: Partial<Pick<SkinState, 'id' | 'mode'>>): void => {
     set(next);
-    kv.setItem(SKIN_KEY, JSON.stringify({ id: get().id, mode: get().mode }));
+    DB.set(SKIN_KEY, { id: get().id, mode: get().mode });
   };
   return { ...load(), pick: (id) => save({ id }), setMode: (mode) => save({ mode }) };
 });
+
+// Picked on another phone, or the account signed out.
+globalThis.addEventListener?.(ACCOUNT_CHOICES_EVENT, () => useSkinStore.setState(load()));
 
 const on = (): boolean => isEnabled('theme_engine_v1');
 

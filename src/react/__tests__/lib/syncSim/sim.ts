@@ -95,7 +95,7 @@ export const CLEAN_NET: Net = { latency: [40, 200], loseRequest: 0, loseResponse
 export const BAD_NET: Net = { latency: [50, 9000], loseRequest: 0.1, loseResponse: 0.1, timeout: 0.05 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr', any>;
+type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr' | 'i18n' | 'friends' | 'rs' | 'auth', any>;
 
 export interface Device {
   id: string;
@@ -163,6 +163,13 @@ export class Sim {
       if (!d.listeners.has(type)) d.listeners.set(type, new Set());
       d.listeners.get(type)!.add(fn);
     }) as never);
+    const dispatch = window.dispatchEvent.bind(window);
+    vi.spyOn(window, 'dispatchEvent').mockImplementation((e: Event) => {
+      const d = cur();
+      if (!d) return dispatch(e);
+      for (const fn of d.listeners.get(e.type) ?? []) fn(e);
+      return true;
+    });
     vi.spyOn(document, 'addEventListener').mockImplementation(((type: string, fn: (e: unknown) => void) => {
       window.addEventListener(type, fn as never);
     }) as never);
@@ -245,14 +252,36 @@ export class Sim {
     this.now = end;
   }
 
-  async addDevice(id: string, skew = 0): Promise<Device> {
+  /** `stored`: what the phone's storage already holds (an app updated over an older version). */
+  async addDevice(id: string, skew = 0, stored: Record<string, string> = {}): Promise<Device> {
     const dev: Device = { id, storage: new MemStorage(), skew, online: true, visible: true, life: 0, listeners: new Map(), mods: {} as Mods };
     dev.storage.setItem('firebase-uid', 'uid-sim');
     dev.storage.setItem('firebase-id-token', 'tok');
     dev.storage.setItem('firebase-id-token-expiry', String(this.now + 10 * 365 * 86_400_000));
+    for (const [k, v] of Object.entries(stored)) dev.storage.setItem(k, v);
     this.devices.push(dev);
     await this.boot(dev);
     return dev;
+  }
+
+  /** Sign in with `uid` on a running app, in the order runPostAuthSync does it. */
+  async signIn(dev: Device, uid: string): Promise<void> {
+    dev.storage.setItem('firebase-uid', uid);
+    dev.storage.setItem('firebase-id-token', 'tok');
+    dev.storage.setItem('firebase-id-token-expiry', String(this.now + 10 * 365 * 86_400_000));
+    await this.on(dev, (m) => {
+      if (m.dr.ownedByAnother(uid)) { m.ss.stopStoreSyncSubscriptions(); m.ss.clearPendingStorePushes(); m.rs.resetInMemoryStores(); }
+      void (async () => {
+        await m.dr.enforceDataOwner(uid);
+        await m.fb.initFirebaseSync(); await m.ss.hydrateStoresFromCloud();
+        m.ss.startStoreSyncSubscriptions();
+      })();
+    });
+  }
+
+  /** LogoutConfirm's sign-out. */
+  async signOut(dev: Device): Promise<void> {
+    await this.on(dev, (m) => { m.auth.signOut(); m.rs.resetInMemoryStores(); void m.dr.wipeUserDataOnLogout(); });
   }
 
   /** Load a fresh module graph over the device's storage, as a cold start does. */
@@ -275,6 +304,10 @@ export class Sim {
         o: (await import('../../../stores/onboardingStore')).useOnboardingStore,
         pr: await import('../../../lib/prRecordsWriteback'),
         dr: await import('../../../../util/dataReset.js'),
+        i18n: await import('../../../../i18n/index.js'),
+        friends: await import('../../../lib/partner'),
+        rs: await import('../../../lib/resetStores'),
+        auth: await import('../../../../auth.js'),
       };
     });
   }
@@ -285,7 +318,7 @@ export class Sim {
     await this.on(dev, (m) => {
       m.ss.startStoreSyncSubscriptions();
       m.ls.startLiveSync();
-      void (async () => { await m.fb.initFirebaseSync(); await m.ss.hydrateStoresFromCloud(); })();
+      void (async () => { await m.dr.enforceDataOwner(m.auth.getAuthState()?.uid); await m.fb.initFirebaseSync(); await m.ss.hydrateStoresFromCloud(); })();
     });
   }
 

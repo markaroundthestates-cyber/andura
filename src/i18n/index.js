@@ -27,6 +27,8 @@
 //   2. Bundle pentru 'en' (default fallback — was 'en' even pre-flip)
 //   3. Key string itself (last-resort, dev visibility)
 
+import { DB } from '../db.js';
+import { ACCOUNT_CHOICES_EVENT } from '../util/dataRegistry.js';
 import { logger } from '../util/logger.js';
 import roBundle from './ro.json';
 import enBundle from './en.json';
@@ -37,6 +39,8 @@ const BUNDLES = Object.freeze({
 });
 
 const LOCALE_STORAGE_KEY = 'sf.locale';
+// The same choice as the account keeps it (firebase.js SYNC_KEYS): written with the one above.
+const ACCOUNT_LOCALE_KEY = 'app-locale';
 const DEFAULT_LOCALE = 'en';
 const FALLBACK_LOCALE = 'en';
 
@@ -133,11 +137,23 @@ export function getCurrentLocale() {
 export function setLocale(locale) {
   const bundles = /** @type {Record<string, any>} */ (BUNDLES);
   if (!bundles[locale]) return false;
+  try { DB.set(ACCOUNT_LOCALE_KEY, locale); } catch { /* ignore */ }
+  _applyLocale(locale);
+  return true;
+}
+
+/** Show the app in `locale`: this device's copy, <html lang>, mounted chrome. @param {'ro' | 'en'} locale */
+function _applyLocale(locale) {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(LOCALE_STORAGE_KEY, locale);
     }
   } catch { /* ignore */ }
+  _showLocale(locale);
+}
+
+/** @param {'ro' | 'en'} locale */
+function _showLocale(locale) {
   _cachedLocale = locale;
   // Sync <html lang> — best-effort; non-DOM env (SSR/jsdom no document) skipped.
   try {
@@ -155,7 +171,19 @@ export function setLocale(locale) {
       window.dispatchEvent(new CustomEvent('andura:localechange', { detail: locale }));
     }
   } catch { /* ignore */ }
-  return true;
+}
+
+// The account's language arrived from another device, or its owner signed out: then nothing
+// is stored any more and the app goes back to the phone's language.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener(ACCOUNT_CHOICES_EVENT, () => {
+    const shown = _cachedLocale;
+    const picked = DB.get(ACCOUNT_LOCALE_KEY);
+    _cachedLocale = null;
+    if (picked === 'en' || picked === 'ro') {
+      if (picked !== shown || getCurrentLocale() !== picked) _applyLocale(picked);
+    } else _showLocale(getCurrentLocale());
+  });
 }
 
 /**
