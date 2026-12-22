@@ -16,7 +16,7 @@
 // + volume redistribution multipliers (recovered=1.00, partial=0.80,
 // fatigued=0.60) cataloged for cross-engine audit gate.
 
-import { getMuscleState, musclesForExercise, MUSCLE_HEADS, learnedRecoveryHours } from './muscleMap.js';
+import { getMuscleState, musclesForExercise, MUSCLE_HEADS, RECOVERY_DECAY_K, learnedRecoveryHours } from './muscleMap.js';
 import { MS_PER_DAY, MS_PER_HOUR } from '../constants.js';
 import { isEnabled } from '../util/featureFlags.js';
 import { openPainEntries } from './injuredDayCap.js';
@@ -80,6 +80,9 @@ const UNACCUSTOMED_FACTOR_MAX = 1.4;
 
 // Total window stretch is clamped so the composed factor can never explode.
 const RECOVERY_SCALE_CAP = 1.8;
+
+// The most stress one set can leave on a head (getMuscleState, primary, rpe 10).
+const SET_STRESS = 22.5;
 
 // Group same-session sets by calendar day (a "session" = one training day). A
 // head touched by N exercise-sets that day = N sets toward that head's dose.
@@ -200,6 +203,45 @@ function _unaccustomedFactor(layoffDays) {
 }
 
 /**
+ * dp_recovery_extra_work_v1 (audit R4-042) — the window stretch, read from every training day
+ * that is still recovering, not from the last one alone: eight chest sets on Monday and one
+ * more on Tuesday read as a light day, and Thursday's plan had MORE chest than without it.
+ * Each day is judged against the days before it and the largest stretch holds. A day right
+ * after a layoff day is still unaccustomed work. PURE.
+ * @param {Map<number, number>|undefined} setsByDay
+ * @param {number} now
+ * @param {number} base recovery hours of the head
+ * @returns {number} multiplier in [1, RECOVERY_SCALE_CAP]
+ */
+function _stretchFromDays(setsByDay, now, base) {
+  if (!setsByDay || setsByDay.size === 0) return 1;
+  const days = [...setsByDay.keys()].sort((a, b) => a - b);
+  const last = days.length - 1;
+  const cutoffDay = _dayKey(now) - DOSE_LOOKBACK_DAYS;
+  // Could the sets of day d alone still read above "recovered"? Counted from the END of the
+  // day, so a set logged in its evening is still inside.
+  const inside = (/** @type {number} */ d, /** @type {number} */ mult) =>
+    (now - (d + 1) * MS_PER_DAY) / MS_PER_HOUR
+      <= (Math.log((SET_STRESS * (setsByDay.get(d) ?? 0)) / PARTIAL_THRESHOLD) / RECOVERY_DECAY_K) * base * mult;
+  const usualDose = (/** @type {number[]} */ l) => (l.length ? _median(l.map((x) => setsByDay.get(x) ?? 0)) : Infinity);
+  const first = days.findIndex((d) => inside(d, RECOVERY_SCALE_CAP));
+  let best = 1;
+  /** @type {number|null} */
+  let layoff = null;
+  for (let i = first < 0 ? last : first; i <= last; i++) {
+    const d = days[i];
+    const before = days.slice(0, i).filter((x) => x >= cutoffDay);
+    // The days still recovering do not raise what counts as usual.
+    const usual = Math.min(usualDose(before), usualDose(before.filter((x) => !inside(x, RECOVERY_SCALE_CAP))));
+    const typical = Math.max(TYPICAL_DOSE_FLOOR, Number.isFinite(usual) ? usual : 0);
+    if (i > 0) layoff = Math.max(d - days[i - 1], layoff ?? 0);
+    const mult = Math.min(RECOVERY_SCALE_CAP, _doseFactor(setsByDay.get(d) ?? 0, typical) * _unaccustomedFactor(layoff));
+    if (i === last || inside(d, mult)) best = Math.max(best, mult);
+  }
+  return best;
+}
+
+/**
  * Build the per-head recovery-hours map for getMuscleState's `learnedHours`
  * arg, applying the dose × unaccustomed window stretch on top of a base-hours
  * source (the learned map when present, else the MUSCLE_HEADS globals). Each
@@ -231,8 +273,10 @@ export function buildDoseScaledRecoveryHours(logs, now = Date.now(), baseHours =
     return seen.get(ex) ?? null;
   };
   const byHead = _setsByDayPerHead(logs, musclesOf);
+  const everyDay = isEnabled('dp_recovery_extra_work_v1');
   for (const m of Object.keys(heads)) {
     const base = baseFor(m);
+    if (everyDay) { out[m] = base * _stretchFromDays(byHead.get(m), now, base); continue; }
     const sig = _signalFromDays(byHead.get(m), now);
     if (!sig) { out[m] = base; continue; }
     const mult = Math.min(

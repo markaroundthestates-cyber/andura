@@ -36,7 +36,7 @@ export const MUSCLE_HEADS = {
 // Easing next morning and Fresh in ~0.8*recoveryHours; today's 11-direct-set
 // shoulder day still reads Loaded tonight (delt_mid ~91). recoveryHours stays
 // the per-head physiology knob; K shapes how hard the tail cuts off.
-const RECOVERY_DECAY_K = 1.8;
+export const RECOVERY_DECAY_K = 1.8;
 
 // The `core` secondary token (loaded compounds below) is NOT a MUSCLE_HEADS
 // bench — it decays at getMuscleState's default 48h rate and aggregates into the
