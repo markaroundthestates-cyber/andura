@@ -11,6 +11,7 @@ import { DB } from '../../db.js';
 import { getNextWeightGym, getPrevWeightGym, roundToEquipmentWeight } from '../../config/weights.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { openZero, zeroTries } from './zeroTry.js';
+import { lastWasRushed } from './shortRest.js';
 
 /** Each lift with the same movement done without help (its logs carry the body weight). */
 const ASSISTED = /** @type {Record<string, string[]>} */ ({
@@ -156,6 +157,7 @@ function assistedPlan(dp, ex, { today, nowMs, phase, holdBack, sex }) {
     return rec(assistedStartKg(dp, ex, { reps: lo, sex: sex ?? null }), lo, 3, 'INIT', '🟡 Pornim conservator', 'Ajutor de pornire. Il recalibram dupa primul set.', 0);
   }
   const { kg, reps } = last;
+  holdBack = holdBack || lastWasRushed(dp.getLogs(ex, 24, true));
   const easier = more(kg, ex), harder = less(kg, ex);
   if (today - last.ts >= dp.RETURN_GAP_MIN_WEEKS * dp._WEEK_MS) {
     return rec(easier, lo, 3, 'RETURN DELOAD', '🟡 Revenire dupa pauza', `Revenire dupa pauza · ${easier} kg ajutor azi, apoi il scadem treptat.`, 0);

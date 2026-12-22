@@ -33,8 +33,8 @@ export function restWasShort({ ts, reps, restSec, prevTs, beforePrevTs }) {
   return !(Number(beforePrevTs) > 0 && (prevTs - Number(beforePrevTs)) / 1000 > 2 * restSec + work);
 }
 
-/** One-rep estimate with the reps he said were left. @param {any} l */
-const strength = (l) => Number(l.w) * (1 + (repsOf(l) + Math.max(0, 10 - (Number(l.rpe) || 7.5))) / 30);
+/** One-rep estimate with the reps he said were left; on a lift logged at 0 kg the reps alone. @param {any} l */
+const strength = (l) => (Number(l.w) || 1) * (1 + (repsOf(l) + Math.max(0, 10 - (Number(l.rpe) || 7.5))) / 30);
 
 let _asBefore = false;
 
@@ -50,6 +50,16 @@ export function withoutShortRest(rows) {
   if (_asBefore || !rows.some((/** @type {any} */ l) => l?.sr === true) || !isEnabled('dp_short_rest_v1')) return rows;
   return rows.filter((/** @type {any} */ l) => l?.sr !== true || !rows.some((/** @type {any} */ r) => r.sr !== true
     && r.session === l.session && r.ex === l.ex && Number(r.ts) < Number(l.ts) && weaker(l, r)));
+}
+
+/**
+ * Did the newest session have a set a short rest made weaker? What is left of it shows what he
+ * can do, not that he is ready for more.
+ * @param {any[]} raw every row of the lift, newest first @returns {boolean}
+ */
+export function lastWasRushed(raw) {
+  const last = raw.filter((l) => l.session === raw[0].session);
+  return withoutShortRest(last).length < last.length;
 }
 
 /**

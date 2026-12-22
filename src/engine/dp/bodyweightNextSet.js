@@ -5,6 +5,8 @@
 // asks for less than he did, easy for more, in between for what he did. Added weight comes
 // off first. Pure.
 
+import { lastWasRushed, withoutShortRest } from './shortRest.js';
+
 /** The smallest plate he can take off a belt. */
 const PLATE_KG = 2.5;
 
@@ -49,12 +51,13 @@ export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps }, t) {
  * @returns {{ reps: number, last: number }|null} null = nothing usable logged
  */
 export function bodyweightNextSession(rows, maxReps) {
-  const done = rows.filter((l) => l.dl !== true && parseInt(String(l.reps), 10) > 0);
-  if (!done.length) return null;
+  const all = rows.filter((l) => l.dl !== true && parseInt(String(l.reps), 10) > 0);
+  if (!all.length) return null;
+  const done = withoutShortRest(all);
   const key = (/** @type {any} */ l) => l.session ?? new Date(Number(l.ts)).toDateString();
   const sets = done.filter((l) => key(l) === key(done[0]));
   const reps = sets.map((l) => parseInt(String(l.reps), 10)).sort((a, b) => a - b);
   const last = /** @type {number} */ (reps[Math.floor((reps.length - 1) / 2)]);
-  const hard = Number(done[0].rpe) >= 8.5;
+  const hard = Number(done[0].rpe) >= 8.5 || lastWasRushed(all);
   return { reps: hard ? last : Math.max(last, Math.min(maxReps, last + 1)), last };
 }
