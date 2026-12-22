@@ -15,9 +15,10 @@ import { Brain } from 'lucide-react';
 interface CoachNoteProps {
   testId: string;
   message: string;
+  actions?: ReadonlyArray<{ id: string; label: string; onPress: () => void }>;
 }
 
-export function CoachNote({ testId, message }: CoachNoteProps): JSX.Element {
+export function CoachNote({ testId, message, actions = [] }: CoachNoteProps): JSX.Element {
   return (
     <div
       className="animate-fade-in-up mb-3 flex items-start gap-2.5 p-3 rounded-2xl font-serif italic text-sm text-ink"
@@ -33,7 +34,20 @@ export function CoachNote({ testId, message }: CoachNoteProps): JSX.Element {
         aria-hidden="true"
         style={{ color: 'var(--volt-deep)' }}
       />
-      <span>{message}</span>
+      <span>
+        {message}
+        {actions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            onClick={action.onPress}
+            data-testid={`${testId}-${action.id}`}
+            className="block min-h-[44px] text-left font-semibold not-italic underline"
+          >
+            {action.label}
+          </button>
+        ))}
+      </span>
     </div>
   );
 }

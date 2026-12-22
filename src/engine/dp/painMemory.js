@@ -21,10 +21,10 @@
 // via clearPainPin. Default-OFF → byte-identical (the caller builds painSwaps:null).
 
 import { DB } from '../../db.js';
-import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../exerciseLibrary.js';
 import { getTransferSources } from '../exerciseMapping.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
-import { canonicalizeNameKeyedMap } from './logIdentity.js';
+import { canonicalizeNameKeyedMap, canonicalLoggedName } from './logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { recordPainCleared, clearedLifts, allPainClearedAt } from '../injuredDayCap.js';
 
@@ -140,6 +140,24 @@ export function getPainPins() {
 export function isPinnedPainful(engineName) {
   if (typeof engineName !== 'string' || !engineName) return false;
   return engineName in _getAll();
+}
+
+/**
+ * dp_exclusion_firm_v1 — library names of the lifts pinned as painful, under any of their
+ * names, whether or not the pin found a substitute. Empty when nothing is pinned.
+ * @returns {string[]}
+ */
+export function painHeldNames() {
+  if (!isEnabled('dp_exclusion_firm_v1') || !isEnabled('dp_pain_memory_v1')) return [];
+  const pinned = new Set(Object.keys(_getAll()).map(canonicalLoggedName));
+  return pinned.size === 0 ? [] : Object.keys(EXERCISE_METADATA).filter((n) => pinned.has(canonicalLoggedName(n)));
+}
+
+/** Is this lift pinned as painful, under any of its names? @param {string} name @returns {boolean} */
+export function isHeldForPain(name) {
+  if (!isEnabled('dp_exclusion_firm_v1') || !isEnabled('dp_pain_memory_v1')) return false;
+  const canon = canonicalLoggedName(name);
+  return Object.keys(_getAll()).some((n) => canonicalLoggedName(n) === canon);
 }
 
 /**

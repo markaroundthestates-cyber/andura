@@ -34,3 +34,72 @@ export function isolationBeforeArms(exercises, group, leading) {
   const rest = exercises.filter((e) => !late.includes(e));
   return [...rest.slice(0, first), ...late, ...rest.slice(first)];
 }
+
+/**
+ * dp_chest_iso_after_press_v1 (founder 2026-12-22, his push day ran press, incline, shoulder
+ * press, lateral raise, pec deck) — the chest is finished in one go: the fly comes right after
+ * the last chest press when shoulder work would separate them. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @param {Iterable<string>} leading groups the session puts first (focus / weak group)
+ * @returns {T[]} the same array when nothing moves
+ */
+export function chestIsoAfterPress(exercises, leading) {
+  const lead = new Set(leading);
+  if (lead.has('umeri') && !lead.has('piept')) return exercises; // a shoulder focus keeps its place
+  const groupOf = (/** @type {string} */ n) => getExerciseMetadata(n)?.muscle_target_primary;
+  const isFly = (/** @type {string} */ n) => RULES.piept.re.test(n) && isIsolationOf(n, 'piept');
+  const press = exercises.findLastIndex((e) => groupOf(e.name) === 'piept' && !isFly(e.name));
+  if (press < 0) return exercises;
+  const shoulder = exercises.findIndex((e, i) => i > press && groupOf(e.name) === 'umeri');
+  if (shoulder < 0) return exercises;
+  const late = exercises.filter((e, i) => i > shoulder && isFly(e.name));
+  if (late.length === 0) return exercises;
+  const rest = exercises.filter((e) => !late.includes(e));
+  return [...rest.slice(0, shoulder), ...late, ...rest.slice(shoulder)];
+}
+
+const REAR_DELT = /rear delt|reverse pec deck|face pull/i;
+
+/**
+ * dp_rear_delt_before_curls_v1 (founder 2026-12-22) — on a day that trains the back, the rear
+ * delts come before the curls: a tired grip or forearm then only costs the curls. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @param {Iterable<string>} leading groups the session puts first (focus / weak group)
+ * @returns {T[]} the same array when nothing moves
+ */
+export function rearDeltBeforeCurls(exercises, leading) {
+  if (new Set(leading).has('biceps')) return exercises; // an arms focus keeps its curls first
+  const curl = exercises.findIndex((e) => isIsolationOf(e.name, 'biceps'));
+  if (curl < 0 || !exercises.some((e) => getExerciseMetadata(e.name)?.muscle_target_primary === 'spate')) return exercises;
+  const late = exercises.filter((e, i) => i > curl && REAR_DELT.test(e.name) && isIsolationOf(e.name, 'umeri'));
+  if (late.length === 0) return exercises;
+  const rest = exercises.filter((e) => !late.includes(e));
+  return [...rest.slice(0, curl), ...late, ...rest.slice(curl)];
+}
+
+const LEGS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese']);
+
+/**
+ * dp_calves_close_legs_v1 (founder 2026-12-22, his leg day split two calf lifts with the hip
+ * abduction) — the calves close the leg work back to back, straight knee before seated. Core
+ * work stays after them. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @param {Iterable<string>} leading groups the session puts first (focus / weak group)
+ * @returns {T[]} the same array when nothing moves
+ */
+export function calvesCloseLegs(exercises, leading) {
+  const lead = new Set(leading);
+  if (lead.has('gambe') && ![...LEGS].some((g) => lead.has(g))) return exercises; // weak calves keep their place
+  const groupOf = (/** @type {string} */ n) => getExerciseMetadata(n)?.muscle_target_primary ?? '';
+  const calves = exercises.filter((e) => groupOf(e.name) === 'gambe');
+  if (calves.length === 0) return exercises;
+  const rest = exercises.filter((e) => !calves.includes(e));
+  const lastLeg = rest.findLastIndex((e) => LEGS.has(groupOf(e.name)));
+  if (lastLeg < 0) return exercises;
+  const seated = (/** @type {T} */ e) => /seated/i.test(e.name);
+  const out = [...rest.slice(0, lastLeg + 1), ...calves.filter((e) => !seated(e)), ...calves.filter(seated), ...rest.slice(lastLeg + 1)];
+  return out.every((e, i) => e === exercises[i]) ? exercises : out;
+}

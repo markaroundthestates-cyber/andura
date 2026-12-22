@@ -43,6 +43,7 @@ import { resolveActivePhase } from '../../../lib/phaseResolution';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
+import { useZeroTry, zeroTriedSince } from '../../../hooks/useZeroTry';
 import { keptSessionList } from '../../../lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../lib/setEdit';
 import { gotoPath } from '../../../lib/navigation';
@@ -64,6 +65,11 @@ import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
+import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
+import { useMachineNote } from './workout/useMachineNote';
+import { useTimeLeft } from './workout/useTimeLeft';
+import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../components/Workout/WarmupRampCard';
@@ -369,7 +375,7 @@ export function Workout(): JSX.Element {
           ...Array.from({ length: Math.max(1, currentExercise.sets - 1) }, () => ({ kg: targetKg, reps: currentExercise.targetReps })),
         ]
         : null;
-  const slotAt = (k: number): { kg: number; reps: number } => {
+  const slotAt = (k: number): { kg: number; reps: number; hold?: true } => {
     const fallback = { kg: targetKg, reps: currentExercise.targetReps };
     if (!setShape) return fallback;
     return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
@@ -1291,14 +1297,14 @@ export function Workout(): JSX.Element {
       // Backing off: the planned back-off, or the engine's ease when that is lower.
       // Codex fix-review 12-16 ww #5 — a reps-only step (50x10 → 50x8) follows the shape too;
       // an engine climb on that set ("usor") still wins.
-      const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
-      if (setShape && (nextSlot.kg !== curSlot.kg || repsStep)) {
+      const repsStep = nextSlot.kg === curSlot.kg && (nextSlot.reps !== curSlot.reps || nextSlot.hold) && adjust.dir !== 'up';
+      if (setShape && !zeroTriedSince(currentExercise.engineName ?? currentExercise.name, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
         if (!(climbing && adjust.dir === 'down')) {
           const work = climbing
             ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
-            : Math.min(nextSlot.kg, engineKg ?? Infinity);
+            : nextSlot.hold && repsInput >= nextSlot.reps ? nextSlot.kg : Math.min(nextSlot.kg, engineKg ?? Infinity);
           // dp_insession_override_follow_v1 — backing off onto the load he already chose, the
           // reps follow what he did there (16x10 → 16x10, not the planned 16x7 back-off).
           const followed = isEnabled('dp_insession_override_follow_v1') && !climbing
@@ -1371,6 +1377,32 @@ export function Workout(): JSX.Element {
     enterRest(currentExercise.restSec, false);
   }
 
+  // 0 reps on a weighted lift (dp_zero_reps_v1): the same set again, lighter, at once.
+  const openEasierRef = useRef<() => void>(() => {});
+  const zeroTry = useZeroTry({
+    engineKey: currentExercise.engineName ?? currentExercise.name,
+    weighted: currentExercise.isBodyweight !== true && !isMetricExercise,
+    setKey: `${safeExIdx}:${currentSetIdx}:${currentExercise.id}`,
+    kg: kgInput,
+    reps: repsInput,
+    recKg,
+    recReps,
+    firstSet: currentSetIdx === 0,
+    openEasier: () => openEasierRef.current(),
+    show: (kg, reps, msg) => {
+      setRecKg(kg);
+      setKgInput(kg);
+      setRepsInput(reps);
+      setKgDirty(false);
+      setAdjustNotice(msg);
+      setSetLogged(false);
+      setEditing(false);
+      if (sessionStart) {
+        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentExercise.engineName ?? currentExercise.name, setIdx: currentSetIdx, base: slotAt(currentSetIdx).kg, kg, reps, msg });
+      }
+    },
+  });
+
   function handleLogSet(rating: SetRating): void {
     bumpActivity();
     // #5/A anomaly / fat-finger guard (runs FIRST — an implausible TYPO is more
@@ -1386,6 +1418,8 @@ export function Workout(): JSX.Element {
       proceedAfterAnomaly(rating);
       return;
     }
+    // An emptied field or 0 reps is not a set (native parity); the field shows why.
+    if (!(repsInput >= 1)) return;
     const engineKeyForGuard = currentExercise.engineName ?? currentExercise.name;
     const priorLogs = DP.getLogs(engineKeyForGuard, 1) as Array<{ w?: number }>;
     const sanity = sanityCheckSet({
@@ -1602,6 +1636,7 @@ export function Workout(): JSX.Element {
     handleOcupat,
     deferCurrentForPartner,
     handleNuVreau: handleRefusalSwap,
+    handleEasier,
     handlePickRow,
     handleDropExercise,
     handleClosePick,
@@ -1629,6 +1664,8 @@ export function Workout(): JSX.Element {
     navigate,
     onBusyDeferred: handleBusyDeferred,
   });
+  openEasierRef.current = handleEasier;
+  const coachNotice = adjustNotice ?? zeroTry.stuckNote;
 
   // P0 (Daniel 2026-06-04) — "Nu vreau" decision split. The refusal SWAP (a
   // fresh same-muscle alternative restarted at set 1) is only honest when the
@@ -1665,6 +1702,15 @@ export function Workout(): JSX.Element {
     }
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
+
+  const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
+    exercises,
+    setExercises,
+    safeExIdx,
+    blocked: setLogged || editing,
+    pendingAdvanceRef,
+  });
 
   // Founder swap redesign 2026-06-05 — bring a dropped exercise back (its machine
   // freed up). restoreExercise clears the drop marker + jumps the session to that
@@ -1991,6 +2037,7 @@ export function Workout(): JSX.Element {
   // Codex fix-review 12-16 ww #2 — sets kept from a swapped/dropped lift (archive slots
   // ≥ RETIRED_SLOT_BASE) are done work beyond the plan: they count in the total too, or the
   // bar read "6/6 seturi" with 3 sets left.
+  const position = sessionPosition(exercises, safeExIdx);
   const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
@@ -2020,6 +2067,8 @@ export function Workout(): JSX.Element {
   //   - permanentPrompt.open  3-refusal "Nu-ti mai recomand X deloc?" (MissingEquipmentConfirmSheet variant=refusal, z-50)
   //   - pickSheet.open   swap / "Nu vreau" alternatives picker (SwapPickSheet, z-50)
   //   - whyText !== null "why this exercise?" explainer sheet  (WhyExerciseModal, z-50)
+  //   - timeLeftSheet.open  "Plec in cateva minute"            (TimeLeftSheet, z-50)
+  //   - machineNote.open  "Reglajele tale"                      (MachineNoteSheet, z-50)
   //   - prFlash          mid-session PR celebration burst       (PrFlash, z-48)
   // NOT in this list (deliberate):
   //   - RestOverlay — the REST PHASE itself hides the dock (the dock only renders
@@ -2038,6 +2087,8 @@ export function Workout(): JSX.Element {
     permanentPrompt.open ||
     pickSheet.open ||
     whyText !== null ||
+    timeLeftSheet.open ||
+    machineNote.open ||
     prFlash !== null;
 
   // ── WARM-UP GATING (founder: "daca user o vede inainte de warmup nu mai face
@@ -2081,8 +2132,8 @@ export function Workout(): JSX.Element {
     >
       <SessionTimer
         exerciseName={currentExercise.name}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         sessionStart={sessionStart}
         onExit={handleOpenExitSheet}
         // P-05 (MED) — wire ⋯ menu actions (SessionTimer construit dar necablat):
@@ -2092,6 +2143,7 @@ export function Workout(): JSX.Element {
         onPain={handleGoPain}
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
+        onLeaveSoon={openTimeLeft}
         onCancelSession={handleCancelSession}
         // Z-WAR (2026-06-12) — mirror the ⋯ menu open/close so the logging dock
         // yields (overlayOpen predicate) while the "Optiuni sesiune" sheet is up.
@@ -2099,8 +2151,8 @@ export function Workout(): JSX.Element {
         // P-11 (LOW) — global progress bar (seturi cumulate + exercitiu curent).
         setsDone={setsDone}
         setsTotal={setsTotal}
-        exerciseCount={safeExIdx + 1}
-        exerciseTotal={exercises.length}
+        exerciseCount={position.n}
+        exerciseTotal={position.total}
       />
 
       {/* Log zone — V2 COACH RAIL (design-pass 2026-06-12, mockup
@@ -2156,8 +2208,8 @@ export function Workout(): JSX.Element {
           <div className="flex items-center justify-between mb-2.5" aria-hidden="true">
             <Kicker color="var(--aqua)">
               {t('workout.progress.exercisesLabel_other', {
-                done: safeExIdx + 1,
-                total: exercises.length,
+                done: position.n,
+                total: position.total,
               })}
             </Kicker>
             <span className="font-mono text-[11px] text-ink3" data-testid="workout-live-volume">
@@ -2213,6 +2265,11 @@ export function Workout(): JSX.Element {
             {currentExercise.sub && (
               <p className="text-sm text-ink2 mt-1" data-testid="wv2-ex-sub">
                 {currentExercise.sub}
+              </p>
+            )}
+            {machineNote.note && (
+              <p className="text-sm text-ink2 mt-1" data-testid="wv2-machine-note">
+                {t('workout.machineNote.line', { note: machineNote.note })}
               </p>
             )}
             {/* Set progress, elevated into the hero (was a faint line above the
@@ -2293,6 +2350,7 @@ export function Workout(): JSX.Element {
                     </p>
                   ) : null;
                 })()}
+                <MachineNoteButton state={machineNote} />
               </div>
             )}
           </div>
@@ -2397,15 +2455,15 @@ export function Workout(): JSX.Element {
               eased/raised the NEXT set's target (reps in masa, weight in STRENGTH)
               from THIS set's rating + performance vs target; surfaced honestly so the
               change is never silent. role="status" announces the recalibration. */}
-          {adjustNotice !== null && (
-            <CoachNote testId="insession-adjust-notice" message={adjustNotice} />
+          {coachNotice !== null && (
+            <CoachNote testId="insession-adjust-notice" message={coachNotice} actions={zeroTry.actions} />
           )}
 
           {/* First-session baseline note. No prior history for this exercise →
               the proposed weights are estimates, so we say they are a starting point
               the user may change. Shown only in the no-history
               case (NOT every set forever); hidden once an adjust notice surfaces. */}
-          {noExerciseHistory && adjustNotice === null && (
+          {noExerciseHistory && coachNotice === null && (
             <CoachNote testId="baseline-note" message={t('workout.adjust.baselineNote')} />
           )}
 
@@ -2609,8 +2667,10 @@ export function Workout(): JSX.Element {
             }}
             {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
             mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
+            zeroOk={zeroTry.allowed}
             onLog={() => {
               bumpActivity();
+              if (zeroTry.pending) return zeroTry.log();
               setSetLogged(true);
             }}
             onEdit={() => {
@@ -2681,8 +2741,8 @@ export function Workout(): JSX.Element {
 
       <ExitConfirmSheet
         open={exitSheetOpen}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         onChoose={handleExit}
       />
 
@@ -2718,6 +2778,9 @@ export function Workout(): JSX.Element {
           onClose={() => setPrFlash(null)}
         />
       )}
+
+      <TimeLeftSheet sheet={timeLeftSheet} />
+      <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}

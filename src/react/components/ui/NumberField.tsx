@@ -47,6 +47,8 @@ interface NumberFieldProps {
   id: string;
   testId: string;
   className: string;
+  /** 0 is a value of its own: shown as 0, and an emptied field reads NaN, not 0. */
+  zeroOk?: boolean;
   required?: boolean | undefined;
   'aria-required'?: 'true' | undefined;
   'aria-invalid'?: 'true' | undefined;
@@ -61,9 +63,12 @@ export function NumberField({
   id,
   testId,
   className,
+  zeroOk = false,
   ...aria
 }: NumberFieldProps): JSX.Element {
-  const [buffer, setBuffer] = useState(() => numToBuffer(value));
+  const empty = zeroOk ? NaN : 0;
+  const show = (n: number): string => (zeroOk && n === 0 ? '0' : numToBuffer(n));
+  const [buffer, setBuffer] = useState(() => show(value));
   // Track the last numeric value WE emitted so an external change (stepper /
   // prefill) can be told apart from the parent simply echoing our own onChange
   // back as a prop — only the former should overwrite an in-progress buffer.
@@ -73,19 +78,20 @@ export function NumberField({
     // Resync only when the parent value diverged from what the buffer currently
     // parses to (external ± / prefill). If they match, the parent is just
     // echoing our keystroke — leave the buffer (keeps a trailing "9." alive).
-    const parsed = buffer === '' ? 0 : Number(buffer);
-    if (value !== parsed && value !== lastEmitted.current) {
-      setBuffer(numToBuffer(value));
+    const parsed = buffer === '' ? empty : Number(buffer);
+    if (!Object.is(value, parsed) && !Object.is(value, lastEmitted.current)) {
+      setBuffer(show(value));
     }
     lastEmitted.current = value;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, buffer]);
 
   function handleChange(e: ChangeEvent<HTMLInputElement>): void {
     const next = sanitizeNum(e.target.value, allowDecimal);
     setBuffer(next);
-    const n = next === '' || next === '.' ? 0 : Number(next);
+    const n = next === '' || next === '.' ? empty : Number(next);
     lastEmitted.current = n;
-    onChange(Number.isFinite(n) ? n : 0);
+    onChange(Number.isFinite(n) ? n : empty);
   }
 
   // SELECT-ALL on tap: with type="text" .select() works → first keystroke

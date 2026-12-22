@@ -30,12 +30,16 @@ import {
 } from '../../engine/schedule/scheduleAdapter/frequencySplit.js';
 import { getCalendarOverride } from '../../engine/schedule/scheduleAdapter/calendarOverrideStorage.js';
 import { activeGym } from '../../engine/dp/gymProfile.js';
+import { dropZeroTries } from '../../engine/dp/zeroTry.js';
+import { restWasShort } from '../../engine/dp/shortRest.js';
 import type {
   SessionIntensityMod,
   EnergyLight,
   LastSessionSummary,
   LogEntry,
   SessionExerciseBreakdown,
+  ExerciseHistoryEntry,
+  WorkoutState,
 } from './workoutStore.types';
 
 // Non-localized paused-session title SENTINEL (NOT user copy). Persisted on the
@@ -135,6 +139,24 @@ export const SESSIONS_HISTORY_MAX = 500;
 // mesocycle weeks count from it). Device-local; another device uses completedAt.
 export const TRAINING_START_KEY = 'training-start-ts';
 
+/** dp_short_rest_v1 — did he start this set well before the prescribed rest was over (dp/shortRest.js)? */
+export function cameTooSoon(
+  s: Pick<WorkoutState, 'history' | 'sessionExercises' | 'sessionStart'>,
+  exIdx: number,
+  entry: ExerciseHistoryEntry,
+): boolean {
+  const prevTs = s.history[exIdx]?.at(-1)?.timestamp;
+  if (!prevTs || entry.durationSec || s.sessionExercises?.sessionStart !== s.sessionStart) return false;
+  const before = Object.values(s.history).flat().map((h) => h.timestamp ?? 0).filter((t) => t < prevTs);
+  return restWasShort({
+    ts: entry.timestamp ?? Date.now(),
+    reps: entry.reps,
+    restSec: s.sessionExercises?.list[exIdx]?.restSec ?? 0,
+    prevTs,
+    beforePrevTs: before.length > 0 ? Math.max(...before) : 0,
+  });
+}
+
 export function buildLogEntriesFromSummary(
   summary: LastSessionSummary,
   sessionStart: number
@@ -184,6 +206,7 @@ export function buildLogEntriesFromSummary(
         // dp_refused_rungs_v1 — the rec shown for this set (dp/loggedRungs refusedRungs).
         ...(typeof s.recKg === 'number' && s.recKg > 0 ? { rk: s.recKg } : {}),
         ...(summary.deload ? { dl: true as const } : {}),
+        ...(s.shortRest ? { sr: true as const } : {}),
         // C17-METRIC-DURATION-LOST — persist the PERFORMED seconds for a
         // time/carry set so the durable log row records the real held work (was
         // lost as reps:0). Absent on reps sets → kg/reps consumers unchanged.
@@ -393,6 +416,9 @@ export function purgeDeletedSessionLogs(
     // can arrive before its rows (two separate requests), and a row pulled after the
     // delete came back for good on every device (audit 12-20 sync-5).
     markTombstones(setTimestamps, 'logs');
+    // The loads he could not lift once in that session go with it (dp_zero_reps_v1).
+    const from = Math.min(...setTimestamps) - 30 * 60_000;
+    dropZeroTries((z) => z.ts >= from && z.ts <= ts);
     if (logs.length === 0) {
       // merge:false — a genuine delete must be able to REMOVE a PR (a merge would
       // re-keep the deleted record, making deletions impossible). Force a rebuild.

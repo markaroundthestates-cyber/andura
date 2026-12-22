@@ -2685,7 +2685,7 @@ describe('Workout — his usual set shape (setTargets)', () => {
   beforeEach(() => {
     resetStore();
   });
-  const withShape = (setTargets: Array<{ kg: number; reps: number }>, targetKg: number, targetReps: number) => ({
+  const withShape = (setTargets: Array<{ kg: number; reps: number; hold?: true }>, targetKg: number, targetReps: number) => ({
     ...PHASE_5_FIXTURE,
     exercises: [
       { id: 'lat-pulldown', name: 'Lat Pulldown', engineName: 'Lat Pulldown', sets: 3, targetReps, targetKg, setTargets, restSec: 120 },
@@ -2720,6 +2720,27 @@ describe('Workout — his usual set shape (setTargets)', () => {
     fireEvent.click(screen.getByTestId('rest-skip'));
     expect(tinta()).toHaveTextContent('70 kg');
     expect(screen.getByTestId('insession-adjust-notice')).toHaveTextContent('70');
+  });
+
+  // dp_big_step_one_set_v1: 24x8 and 24x7 planned; a hard 24x7 used to send set 2 back to a
+  // lighter load, so the second set never moved over.
+  it('a set moving onto the new load stays there after a hard one that made its reps', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(withShape([{ kg: 66, reps: 8 }, { kg: 66, reps: 7, hold: true }, { kg: 59, reps: 11 }], 66, 8));
+    await renderWorkoutAndWait();
+    await waitFor(() => expect(tinta()).toHaveTextContent('66 kg'));
+    logSetWithEdit('Greu', { kg: '66', reps: '7' });
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(tinta()).toHaveTextContent('66 kg');
+    expect(screen.getByTestId('setlog-tinta-reps')).toHaveTextContent('7');
+  });
+
+  it('but not when he fell short of the reps', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValueOnce(withShape([{ kg: 66, reps: 8 }, { kg: 66, reps: 7, hold: true }, { kg: 59, reps: 11 }], 66, 8));
+    await renderWorkoutAndWait();
+    await waitFor(() => expect(tinta()).toHaveTextContent('66 kg'));
+    logSetWithEdit('Greu', { kg: '66', reps: '4' });
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    expect(tinta()).not.toHaveTextContent('66 kg');
   });
 
   // dp_insession_override_follow_v1 (founder 2026-12-14): Dan's hammer curl, 16x10 on an

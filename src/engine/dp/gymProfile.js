@@ -127,16 +127,18 @@ export function gymEquivalentFor(engineName) {
  * equivalent is renamed to its target, so display, rung snap and the logs it
  * writes all belong to the one machine. A rename that would repeat a name already
  * in the session is skipped (two slots stay two entries). No map → same array.
- * @template {{name: string}} T @param {ReadonlyArray<T>} exercises @returns {ReadonlyArray<T>}
+ * @template {{name: string}} T @param {ReadonlyArray<T>} exercises
+ * @param {(name: string) => boolean} [allowed] a station he excluded, refuses or that hurts is no target
+ * @returns {ReadonlyArray<T>}
  */
-export function onGymStations(exercises) {
+export function onGymStations(exercises, allowed) {
   const g = activeGym();
   const map = g && g.equivalents;
   if (!Array.isArray(exercises) || !map || typeof map !== 'object' || Array.isArray(map) || !Object.keys(map).length) return exercises;
   const names = new Set(exercises.map((e) => e && e.name));
   return exercises.map((e) => {
     const to = e && gymEquivalentFor(e.name);
-    if (!to || names.has(to)) return e;
+    if (!to || names.has(to) || (allowed && !allowed(to))) return e;
     names.add(to);
     return { ...e, name: to };
   });

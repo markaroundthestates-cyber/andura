@@ -33,7 +33,7 @@ import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
 import { manualOverrideTarget, overrideReadsLoad } from './dp/inSessionOverride.js';
 import { lookbackBaseE1RM, recentSessionRows, loneLastAnchor, sessionTopSet } from './dp/baseLookback.js';
-import { failedSetTarget, holdFailedPin, holdWorkedLoad } from './dp/failedLoad.js';
+import { failedSetTarget, holdFailedPin, holdWorkedLoad } from './dp/failedLoad.js'; import { holdAfterZero, zeroTries } from './dp/zeroTry.js';
 import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/followRecent.js';
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
@@ -42,7 +42,7 @@ import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
-import { withoutDeload } from './dp/deloadRows.js';
+import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
@@ -2795,7 +2795,7 @@ export const DP = {
       }
     }
     if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) });
-    if (isEnabled('dp_hard_load_follow_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdWorkedLoad(result, this.getLogs(ex, 24), { rMin: rMinSafe, rMax: rMaxSafe, prev: (k) => getPrevWeightGym(k, ex) });
+    if (isEnabled('dp_hard_load_follow_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdWorkedLoad(result, this.getLogs(ex, 24), { rMin: rMinSafe, rMax: rMaxSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (result.kg > 0) holdAfterZero(result, zeroTries(ex), () => this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rMax: rMaxSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_zero_reps_v1
     if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget);
     if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); // dp_prefatigue_relative_v1, after the goal band
     const rTarget = result.repsTarget || rMinSafe;
@@ -2907,7 +2907,7 @@ export const DP = {
     }
     if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
     if (isEnabled('dp_note_matches_reps_v1') && noteRepsStale(result.progressionNote, result.repsTarget)) result.progressionNote = result.progressionNote.replace(/tintim \d+/, `tintim ${result.repsTarget}`);
-    return result;
+    return onlyProtect(result, this.getLogs(ex, 60, true), () => DP.getSmartRecommendation(ex, readinessScore, _muscleState, nowMs, sessionRating, priorExercises, opts)); // dp_short_rest_v1
   }
 };
 

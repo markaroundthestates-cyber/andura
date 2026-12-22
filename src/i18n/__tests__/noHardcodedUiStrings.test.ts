@@ -342,6 +342,8 @@ const KNOWN_ENGINE_RO: ReadonlyArray<{ file: string; includes: string; why: stri
   { file: 'src/engine/deload/constants.js', includes: 'recuperare programata', why: 'pre-existing: WORDING_RO.linear deload banner' },
   { file: 'src/engine/deload/constants.js', includes: 'Reglam intensitatea', why: 'pre-existing: WORDING_RO.aa deload banner' },
   { file: 'src/engine/deload/constants.js', includes: 'Saptamana de recuperare', why: 'pre-existing: buildUiLabel deload UI label' },
+  // src/engine/dp/failedLoad.js — internal DP note; whyReason.ts matches its prefix and prints a key
+  { file: 'src/engine/dp/failedLoad.js', includes: 'Ultima sesiune a fost grea', why: 'internal progressionNote, never printed: whyReason maps it to hardSession' },
   // src/engine/tempo/formCues.js — BASE_LIBRARY_RO cue (resolved to key at render)
   { file: 'src/engine/tempo/formCues.js', includes: 'muschiul tinta', why: 'pre-existing: BASE_LIBRARY_RO isolation cue (tempoCue render-boundary keyed)' },
   // src/engine/warmup/constants.js — RO warmup exercise pools

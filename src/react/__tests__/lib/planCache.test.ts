@@ -3,6 +3,7 @@
 // reads changed; any stored write, a session hint, a new day or 15 min recompose.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cachedPlan, invalidatePlanCache, planFingerprint, PLAN_CACHE_TTL_MS } from '../../lib/planCache';
+import { setMachineNote } from '../../../engine/dp/machineNotes.js';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { composeYield } from '../../../engine/composeSteps.js';
 import type { ComposeRun } from '../../../engine/composeSteps.js';
@@ -118,6 +119,13 @@ describe('planCache', () => {
     localStorage.setItem('andura-engine-signal', '[{"v":1,"t":1}]');
     await cachedPlan('today|{}', compose);
     localStorage.removeItem('andura-unsent');
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(1);
+  });
+
+  it('machine settings written during the workout keep the plan', async () => {
+    await cachedPlan('today|{}', compose);
+    setMachineNote('Leg Press', 'scaun 4, spatar 2');
     await cachedPlan('today|{}', compose);
     expect(compose).toHaveBeenCalledTimes(1);
   });

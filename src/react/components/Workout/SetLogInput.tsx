@@ -174,6 +174,8 @@ interface SetLogInputProps {
   // andura... momentan adauga 0.5kg"): the kg +/- step on THIS machine's ladder
   // (84 → 93 → 102). Absent → the 0.5 kg nudge (bodyweight added load, legacy callers).
   kgStep?: (current: number, dir: 1 | -1) => number;
+  /** 0 reps can be confirmed (a weighted lift he could not move once). */
+  zeroOk?: boolean;
 }
 
 export function SetLogInput({
@@ -194,7 +196,9 @@ export function SetLogInput({
   targetSec,
   perHandLoad = false,
   kgStep,
+  zeroOk = false,
 }: SetLogInputProps): JSX.Element {
+  const zeroTry = zeroOk && reps === 0 && kg > 0;
   // kg +/-: the machine's next / previous rung when the parent knows it, else 0.5 kg.
   const stepKg = (dir: 1 | -1, min: number): number => {
     if (kgStep) {
@@ -514,6 +518,7 @@ export function SetLogInput({
               inputMode="numeric"
               allowDecimal={false}
               value={reps}
+              zeroOk={zeroOk}
               onChange={onRepsChange}
               testId="setlog-tinta-reps-input"
               /* Founder restyle 2026-06-12 (#4/#5) — tile number shrunk to ~61%
@@ -546,13 +551,13 @@ export function SetLogInput({
             haptic(12);
             onLog?.();
           }}
-          disabled={!Number.isFinite(reps) || reps < 1}
+          disabled={!zeroTry && (!Number.isFinite(reps) || reps < 1)}
           data-testid="setlog-tinta-log-btn"
           className="btn-primary-lift btn-grad press-feedback relative overflow-hidden w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-full text-[15px] font-semibold min-h-[44px] disabled:opacity-50"
         >
           <Ripple color="rgba(255,255,255,0.55)" />
-          <Check className="w-4 h-4 relative" aria-hidden="true" />
-          <span className="relative">{t('setLog.confirmSetCta')}</span>
+          {!zeroTry && <Check className="w-4 h-4 relative" aria-hidden="true" />}
+          <span className="relative">{zeroTry ? t('workout.zeroTry.cta') : t('setLog.confirmSetCta')}</span>
         </button>
         {NUMDIAL_SPIN_RESET}
       </div>

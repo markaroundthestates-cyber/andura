@@ -93,6 +93,8 @@ export interface PlannedExercise {
   liveHostEx?: string;
   liveStandIn?: boolean;
   sets: number;
+  // dp_time_left_v1 — the sets this slot had before "Plec in X minute" cut it (timeCut.ts).
+  timeCutFrom?: number;
   targetReps: number;
   // R6c (Daniel coach audit 2026-06-10): the per-exercise rep BAND ("10–15") for
   // preview display — the engine now carries class-correct bands (dp_rep_class_v1)
@@ -108,7 +110,8 @@ export interface PlannedExercise {
   // dp_set_shape_v1 (dp/opener.js setShapeFrom) — his whole usual set shape for today
   // (opener → top → back-offs), one {kg, reps} per planned set; the Workout screen
   // resamples it onto the live set count. Absent for straight-set lifts.
-  setTargets?: ReadonlyArray<{ kg: number; reps: number }>;
+  // hold (dp_big_step_one_set_v1) — a hard set before it, done for its reps, does not lower it.
+  setTargets?: ReadonlyArray<{ kg: number; reps: number; hold?: true }>;
   // For LOADED exercises: the external kg on the bar/stack (the load).
   // For BODYWEIGHT exercises: the ADDED weight (belt/dumbbell; default 0 =
   // pure bodyweight, negative = assisted). The TRAINING load used by

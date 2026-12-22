@@ -10,7 +10,7 @@
 
 import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
-import { isolationBeforeArms } from './schedule/bigMuscleIsoOrder.js';
+import { calvesCloseLegs, chestIsoAfterPress, isolationBeforeArms, rearDeltBeforeCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
 import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
@@ -1053,7 +1053,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   // exercise is NOT the last option for the muscle (never drop a muscle's last
   // exercise — the same anti-ban guard the penalty path relies on). Otherwise the
   // pinned exercise is left in place (the penalty demote below still applies → it
-  // degrades to today's behavior). Null/empty painSwaps → no swap (byte-identical).
+  // degrades to today's behavior; dp_exclusion_firm_v1: buildSession then drops it when others
+  // remain). Null/empty painSwaps → no swap (byte-identical).
   if (painSwaps) {
     for (let i = 0; i < core.length; i++) {
       const name = core[i].name;
@@ -1901,21 +1902,25 @@ export function buildSession(cluster, ctx) {
   // NAME-level hard remove — distinct from the coarse equipment_type availability
   // gate (a missing Leg-Extension machine must drop ONLY Leg Extension, not the
   // whole `machine` bucket) and from the SOFT pain/refusal demote (those reorder;
-  // this removes). Applied as a post-filter on each group's pool with the SAME
-  // last-option guard the #81 / D-band hard removals use: never empty a muscle —
-  // if every option for a group is remembered-missing, the originals are kept
-  // (the user still gets a session; the in-session swap can move it). Empty set
+  // this removes). Applied as a post-filter on each group's pool. Empty set
   // (the common case + every sim) → the predicate is always false → byte-identical.
   const equipmentMissingSet = Array.isArray(ctx?.equipmentMissingNames)
     ? new Set(ctx.equipmentMissingNames.filter((n) => typeof n === 'string' && n.length > 0))
     : null;
+  const painHeld = new Set(ctx?.painHeldNames ?? []);
   const dropEquipmentMissing = (pool) => {
-    if (!equipmentMissingSet || equipmentMissingSet.size === 0) return pool;
-    const kept = pool.filter((e) => !equipmentMissingSet.has(e.name));
-    // Last-option guard — never hand back an empty group (round-robin would just
-    // redistribute its slots, but keeping the originals is the conservative choice
-    // matching the #81/D-band removals above).
-    return kept.length > 0 && kept.length < pool.length ? kept : pool;
+    let out = pool;
+    if (equipmentMissingSet && equipmentMissingSet.size > 0) {
+      const kept = pool.filter((e) => !equipmentMissingSet.has(e.name));
+      // dp_exclusion_firm_v1 — nothing left = the group is absent today and its slots go to
+      // the others; before, the excluded lifts were handed back.
+      if (kept.length > 0 || ctx?.exclusionFirm === true) out = kept;
+    }
+    if (painHeld.size > 0) {
+      const free = out.filter((e) => !painHeld.has(e.name));
+      if (free.length > 0) out = free;
+    }
+    return out;
   };
 
   // Pools per target group (ordered: PR-anchored -> anchor -> new, seeded-stable).
@@ -5267,7 +5272,10 @@ export function buildSession(cluster, ctx) {
 
   const armsLast = (/** @type {typeof exercises} */ list) => {
     const back = ctx?.latIsoFirst === true ? isolationBeforeArms(list, 'spate', surfaceSet) : list;
-    return ctx?.chestIsoFirst === true ? isolationBeforeArms(back, 'piept', surfaceSet) : back;
+    const rear = ctx?.rearDeltFirst === true ? rearDeltBeforeCurls(back, surfaceSet) : back;
+    const chest = ctx?.chestIsoFirst === true ? isolationBeforeArms(rear, 'piept', surfaceSet) : rear;
+    const press = ctx?.chestIsoAfterPress === true ? chestIsoAfterPress(chest, surfaceSet) : chest;
+    return ctx?.calvesCloseLegs === true ? calvesCloseLegs(press, surfaceSet) : press;
   };
   exercises = armsLast(exercises);
 

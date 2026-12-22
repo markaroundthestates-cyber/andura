@@ -47,6 +47,7 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { useZeroTry, zeroTriedSince } from '../../../../src/react/hooks/useZeroTry';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../../src/react/lib/setEdit';
 import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
@@ -73,6 +74,11 @@ import { GymScene } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
+import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
+import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
+import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
+import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { ExerciseActionsRow } from '../../../components/Workout/ExerciseActionsRow';
@@ -291,7 +297,7 @@ function WorkoutScreen(): React.JSX.Element {
           ]
         : null;
 
-  const slotAt = (k: number): { kg: number; reps: number } => {
+  const slotAt = (k: number): { kg: number; reps: number; hold?: true } => {
     const fallback = { kg: targetKg, reps: currentExercise.targetReps };
     if (!setShape) return fallback;
     return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
@@ -616,6 +622,32 @@ function WorkoutScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [safeExIdx, currentEngineKey, currentSetIdx, recKg, recReps]);
 
+  // 0 reps on a weighted lift (dp_zero_reps_v1): the same set again, lighter, at once.
+  const openEasierRef = useRef<() => void>(() => {});
+  const zeroTry = useZeroTry({
+    engineKey: currentEngineKey,
+    weighted: currentExercise.isBodyweight !== true && !isMetricExercise,
+    setKey: `${safeExIdx}:${currentSetIdx}:${currentExercise.id}`,
+    kg: kgInput,
+    reps: repsInput,
+    recKg,
+    recReps,
+    firstSet: currentSetIdx === 0,
+    openEasier: () => openEasierRef.current(),
+    show: (kg, reps, msg) => {
+      setRecKg(kg);
+      setKgInput(kg);
+      setRepsInput(reps);
+      setKgDirty(false);
+      setAdjustNotice(msg);
+      setSetLogged(false);
+      setEditing(false);
+      if (sessionStart) {
+        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx: currentSetIdx, base: slotAt(currentSetIdx).kg, kg, reps, msg });
+      }
+    },
+  });
+
   function enterRest(sec: number, pendingAdvance: boolean): void {
     pendingAdvanceRef.current = pendingAdvance;
     // restSec 0 = no rest (web parity): the rest ends as it starts and the tick
@@ -828,14 +860,14 @@ function WorkoutScreen(): React.JSX.Element {
       // The next set follows his shape (opener → top → back-offs). Climbing: the
       // planned load (or the engine's higher climb); a hard set keeps the engine's
       // ease. Backing off: the planned back-off, or the engine's ease when lower.
-      const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
-      if (setShape && (nextSlot.kg !== curSlot.kg || repsStep)) {
+      const repsStep = nextSlot.kg === curSlot.kg && (nextSlot.reps !== curSlot.reps || nextSlot.hold) && adjust.dir !== 'up';
+      if (setShape && !zeroTriedSince(engineKey, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
         if (!(climbing && adjust.dir === 'down')) {
           const work = climbing
             ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
-            : Math.min(nextSlot.kg, engineKg ?? Infinity);
+            : nextSlot.hold && repsInput >= nextSlot.reps ? nextSlot.kg : Math.min(nextSlot.kg, engineKg ?? Infinity);
           // Backing off onto the load he already chose, the reps follow what he did.
           const followed =
             isEnabled('dp_insession_override_follow_v1') &&
@@ -1088,6 +1120,7 @@ function WorkoutScreen(): React.JSX.Element {
     handleOcupat,
     deferCurrentForPartner,
     handleNuVreau: handleRefusalSwap,
+    handleEasier,
     handlePickRow,
     handleDropExercise,
     handleClosePick,
@@ -1115,6 +1148,8 @@ function WorkoutScreen(): React.JSX.Element {
     navigate: navAdapter as never,
     onBusyDeferred: handleBusyDeferred,
   });
+  openEasierRef.current = handleEasier;
+  const coachNotice = adjustNotice ?? zeroTry.stuckNote;
 
   const handleNuVreau = useCallback((): void => {
     bumpActivity();
@@ -1131,6 +1166,16 @@ function WorkoutScreen(): React.JSX.Element {
     }
     handleRefusalSwap();
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
+
+  const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
+    exercises,
+    setExercises,
+    safeExIdx,
+    blocked: setLogged || editing,
+    pendingAdvanceRef,
+    onRestLeft: () => { void cancelRestEndNotification(); },
+  });
 
   const handleRestoreExercise = useCallback(
     (slotIdx: number, name: string): void => {
@@ -1445,6 +1490,7 @@ function WorkoutScreen(): React.JSX.Element {
   const nextExercisePerHand =
     !!nextExercise && !nextExercise.isBodyweight && isPerHandLoad(nextExercise.engineName ?? nextExercise.name);
 
+  const position = sessionPosition(exercises, safeExIdx);
   const setsTotal =
     exercises.reduce((acc, ex) => acc + ex.sets, 0) +
     Object.entries(history).reduce(
@@ -1467,6 +1513,8 @@ function WorkoutScreen(): React.JSX.Element {
     permanentPrompt.open ||
     pickSheet.open ||
     whyText !== null ||
+    timeLeftSheet.open ||
+    machineNote.open ||
     prFlash !== null;
 
   const warmupCardShown =
@@ -1490,19 +1538,20 @@ function WorkoutScreen(): React.JSX.Element {
       <SessionTimer
         exerciseName={currentExercise.name}
         workoutTitle={workoutTitle}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         sessionStart={sessionStart}
         onExit={handleOpenExitSheet}
         onPain={handleGoPain}
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
+        onLeaveSoon={openTimeLeft}
         onCancelSession={handleCancelSession}
         onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}
         setsTotal={setsTotal}
-        exerciseCount={safeExIdx + 1}
-        exerciseTotal={exercises.length}
+        exerciseCount={position.n}
+        exerciseTotal={position.total}
       />
 
       {/* A record can only follow the rating tap: its pictures get ready meanwhile. */}
@@ -1532,7 +1581,7 @@ function WorkoutScreen(): React.JSX.Element {
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}
             >
               <Kicker color={colors.aquaInk}>
-                {t('workout.progress.exercisesLabel_other', { done: safeExIdx + 1, total: exercises.length })}
+                {t('workout.progress.exercisesLabel_other', { done: position.n, total: position.total })}
               </Kicker>
               <View
                 style={{
@@ -1637,6 +1686,11 @@ function WorkoutScreen(): React.JSX.Element {
                   {currentExercise.sub}
                 </Text>
               ) : null}
+              {machineNote.note ? (
+                <Text testID="wv2-machine-note" style={{ fontSize: 14, color: colors.ink2, marginTop: 4 }}>
+                  {t('workout.machineNote.line', { note: machineNote.note })}
+                </Text>
+              ) : null}
             </View>
             </SkinStrip>
 
@@ -1656,6 +1710,7 @@ function WorkoutScreen(): React.JSX.Element {
                       {t(cueKey)}
                     </Text>
                   ) : null}
+                  <MachineNoteButton state={machineNote} />
                 </View>
               </WorkoutCard>
             )}
@@ -1770,9 +1825,9 @@ function WorkoutScreen(): React.JSX.Element {
               </Text>
             ))}
 
-            {adjustNotice !== null && <CoachNote testID="insession-adjust-notice" message={adjustNotice} />}
+            {coachNotice !== null && <CoachNote testID="insession-adjust-notice" message={coachNotice} actions={zeroTry.actions} />}
 
-            {noExerciseHistory && adjustNotice === null && (
+            {noExerciseHistory && coachNotice === null && (
               <CoachNote testID="baseline-note" message={t('workout.adjust.baselineNote')} />
             )}
 
@@ -1938,8 +1993,10 @@ function WorkoutScreen(): React.JSX.Element {
                 }}
                 {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
                 mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
+                zeroOk={zeroTry.allowed}
                 onLog={() => {
                   bumpActivity();
+                  if (zeroTry.pending) return zeroTry.log();
                   setSetLogged(true);
                 }}
                 onEdit={() => {
@@ -1989,8 +2046,8 @@ function WorkoutScreen(): React.JSX.Element {
 
       <ExitConfirmSheet
         open={exitSheetOpen}
-        exIdx={safeExIdx}
-        totalExercises={exercises.length}
+        exIdx={position.n - 1}
+        totalExercises={position.total}
         onChoose={handleExit}
       />
 
@@ -2019,6 +2076,9 @@ function WorkoutScreen(): React.JSX.Element {
           onClose={closePrFlash}
         />
       )}
+
+      <TimeLeftSheet sheet={timeLeftSheet} />
+      <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt
         open={inactivityPromptOpen}

@@ -98,6 +98,7 @@ import {
   persistSessionLogs,
   archiveOverflowSessions,
   purgeDeletedSessionLogs,
+  cameTooSoon,
   diffCalendarDays,
   nextStreak,
   resolveStreakActiveWeek,
@@ -404,7 +405,11 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             // existing test call sites care nu specifica timestamp.
             [exIdx]: [
               ...(s.history[exIdx] || []),
-              { ...entry, timestamp: entry.timestamp ?? Date.now() },
+              {
+                ...entry,
+                timestamp: entry.timestamp ?? Date.now(),
+                ...(cameTooSoon(s, exIdx, entry) ? { shortRest: true as const } : {}),
+              },
             ],
           },
         })),

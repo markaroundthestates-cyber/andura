@@ -16,7 +16,7 @@ export const USER_DATA_KEYS = [
   // start-over semantic as dp-cal-factors. `tombstones` is the soft-delete ledger
   // (synced) — stale residue after a start-over, cleared for the same parity reason.
   'dp-strength-posterior', 'dp-recovery-constants', 'dp-exercise-pain',
-  'dp-pain-memory', 'dp-log-quarantine', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament',
+  'dp-pain-memory', 'dp-log-quarantine', 'dp-zero-tries', 'dp-equipment-ladder', 'dp-equipment-obs', 'dp-temperament',
   'dp-fatigue-curve', 'dp-learned-volume', 'dp-pivot-prompts',
   'dp-nof1-preference', 'dp-nof1-experiment', 'dp-behavior-tuning', 'dp-gyms', 'tombstones',
   // the user's per-exercise exclusions ("Nu pot face asta" / "Aparat lipsa"), synced
@@ -26,6 +26,8 @@ export const USER_DATA_KEYS = [
   'dp-lift-proposals',
   // dp_crowded_station_v1 — when "Ocupat" was pressed, per gym and station, last-write-wins.
   'dp-busy-stations',
+  // the user's machine settings per gym and exercise, synced last-write-wins.
+  'dp-machine-notes',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
   // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
@@ -192,6 +194,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'dp-exercise-pain': 'mutable',
   'dp-pain-memory': 'mutable',
   'dp-log-quarantine': 'mutable',
+  'dp-zero-tries': 'mutable',
   'dp-equipment-ladder': 'mutable',
   'dp-equipment-obs': 'mutable',
   'dp-temperament': 'mutable',
@@ -211,6 +214,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'wv2-missing-equipment': 'mutable', // missing equipment types (LWW)
   'dp-lift-proposals': 'mutable', // answers to lift proposals (LWW)
   'dp-busy-stations': 'mutable', // busy stations (LWW)
+  'dp-machine-notes': 'mutable', // machine settings per gym and exercise (LWW)
 });
 
 // Returns all currently-stored keys that match a DYNAMIC_KEY_PREFIXES entry

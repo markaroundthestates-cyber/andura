@@ -27,6 +27,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
@@ -34,9 +35,13 @@ import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
+import { bigStepShape } from '../../engine/dp/bigStep.js';
+import { isPinnedPainful } from '../../engine/dp/painMemory.js';
+import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { startBelowZero } from '../../engine/dp/zeroTry.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
 import { findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
@@ -452,7 +457,9 @@ function toPlannedExercise(
     && coldStartCap != null && coldStartCap > 0 && snappedKg > coldStartCap
     && isEnabled('dp_cold_cap_after_snap_v1');
   const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
-  const targetKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
+  const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
+  // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
+  const targetKg = isBw || hasHistory ? startKg : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is
@@ -476,6 +483,18 @@ function toPlannedExercise(
   const opener = !setShape && shapeEligible && isEnabled('dp_opener_set_v1')
     ? openerFrom(shapeLogs, targetKg, snapTo)
     : null;
+  // dp_big_step_one_set_v1 — a large step to the next load: one set there, the others follow as
+  // he can do them (dp/bigStep.js). Not over a lighter opener of his, a comeback or a pain pin.
+  const climbsToTop = opener !== null || (setShape !== null && setShape[0]!.kg < targetKg);
+  const stepShape = shapeEligible && !climbsToTop && !(rec as { returnDeload?: unknown } | null)?.returnDeload && isEnabled('dp_big_step_one_set_v1') && !isPinnedPainful(engineEx.name)
+    ? bigStepShape(shapeLogs, {
+        kg: targetKg, reps: finalTargetReps, sets: engineEx.sets, now: clockNow(),
+        rMin: DP.getPhaseAwareRepRange(engineEx.name, false)[0] ?? 8,
+        prev: (kg) => getPrevWeightGym(kg, engineEx.name),
+        rirOf: (rpe) => DP._rirFromRpe(rpe, engineEx.name),
+      })
+    : null;
+  const setTargets = stepShape ?? setShape;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
   // Only on a lift with history: a cold start has no steps, its load is a seed.
   const recTrace = watched && rec && hasHistory
@@ -515,7 +534,7 @@ function toPlannedExercise(
       ? { repsBand: (rec as unknown as { repsRange: string }).repsRange }
       : {}),
     targetKg,
-    ...(setShape ? { setTargets: setShape } : {}),
+    ...(setTargets ? { setTargets } : {}),
     ...(opener ? { openKg: opener.kg, ...(opener.reps ? { openReps: opener.reps } : {}) } : {}),
     // Fix #4 — rest from the engine rest range (compound=MAX / isolation=MIN),
     // NOT the prior hardcoded 90 for every exercise.
@@ -1192,20 +1211,23 @@ export function trimSessionToTimeBudget(
   // drop-guard above keeps the focus / maintained-major's last slot present even in the
   // shrunk session. false / omitted → the persona-cap floor (byte-identical pre-fix trim).
   hardCap: boolean = false,
+  // dp_time_left_v1 — the REST of a running session, ordered by what matters most this week
+  // (timeLeft.ts): strictly from the tail, down to one exercise, and that one down to one set.
+  restOfSession: boolean = false,
 ): TrimmableExercise[] {
   const out: TrimmableExercise[] = exercises.map((e) => ({ ...e }));
   if (out.length === 0) return out;
 
   // Hard-cap-aware floors: a USER-stated tight budget pierces the persona floor so the
   // session fits the stated minutes; otherwise the persona floor holds (byte-identical).
-  const minExercises = hardCap ? HARDCAP_MIN_EXERCISES : MIN_EXERCISES_FLOOR;
-  const minSessionMin = hardCap ? HARDCAP_MIN_SESSION_MIN : MIN_SESSION_MIN;
+  const minExercises = restOfSession ? 1 : hardCap ? HARDCAP_MIN_EXERCISES : MIN_EXERCISES_FLOOR;
+  const minSessionMin = restOfSession ? 0 : hardCap ? HARDCAP_MIN_SESSION_MIN : MIN_SESSION_MIN;
 
   // F6c #12 — when ON, the DROP step (3) removes the lowest stimulus/min tail
   // candidate instead of strictly the positional last (denser remaining session).
   // OFF → strict tail-first (out.pop) → byte-identical.
-  const stimulusTrimOn = isEnabled('dp_stimulus_per_min_v1');
-  const noMinimumFirst = isEnabled('dp_trim_no_minimum_first_v1');
+  const stimulusTrimOn = !restOfSession && isEnabled('dp_stimulus_per_min_v1');
+  const noMinimumFirst = !restOfSession && isEnabled('dp_trim_no_minimum_first_v1');
   // No guard supplied (flag OFF / no focus) → a predicate that protects NOTHING, so
   // every branch below is byte-identical to the pre-guard trim.
   const isDropProtected =
@@ -1333,7 +1355,7 @@ export function trimSessionToTimeBudget(
     //    re-balance over the week).
     let shaved = false;
     for (let i = out.length - 1; i >= 0; i -= 1) {
-      const setFloor = trimSetFloor(out[i]!, i, hardCap);
+      const setFloor = restOfSession ? 1 : trimSetFloor(out[i]!, i, hardCap);
       if (out[i]!.sets > setFloor) {
         out[i] = { ...out[i]!, sets: out[i]!.sets - 1 };
         shaved = true;
@@ -1572,6 +1594,12 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
+/** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */
+function mayPlan(name: string, refused: ReturnType<typeof swapExclusions>): boolean {
+  return !isEquipmentMissingExercise(name) && !isHeldForPain(name)
+    && !(refused !== null && isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '', refused));
+}
+
 /** Today's lift proposal: his regular lifts, and only what he may do at his gym. */
 function proposalFor(
   names: string[],
@@ -1595,8 +1623,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n) && !(refusals[n] || pains[n])
-      && !(refused !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refused)),
+    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && mayPlan(n, refused),
     stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
   });
 }
@@ -1767,11 +1794,11 @@ export async function composePlannedWorkoutToday(
       energyDir !== 'NONE' && Number.isFinite(energyMag) && energyMag !== 0
         ? { direction: energyDir as 'UP' | 'DOWN', magnitudePct: energyMag }
         : null;
+    const refusedNow = swapExclusions();
     const stationed = isEnabled('dp_gym_station_name_v1') && isEnabled('dp_gym_exercise_equivalents_v1')
-      ? onGymStations(plan.exercises ?? [])
+      ? onGymStations(plan.exercises ?? [], isEnabled('dp_exclusion_firm_v1') ? (n) => mayPlan(n, refusedNow) : undefined)
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
-    const refusedNow = swapExclusions();
     const usedExercises = isEnabled('dp_used_variant_v1')
       ? onUsedVariants(
         stationed,
@@ -1788,8 +1815,7 @@ export async function composePlannedWorkoutToday(
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
         minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
-        allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n)
-          && !(refusedNow !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refusedNow)),
+        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
       })
       : usedExercises;
     // One step per exercise (each a full DP recommendation): the UI breathes in between.

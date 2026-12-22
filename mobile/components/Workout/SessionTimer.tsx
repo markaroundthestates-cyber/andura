@@ -14,6 +14,7 @@ import {
   AlertCircle,
   SkipForward,
   Flag,
+  Timer,
   Volume2,
   VolumeX,
   XCircle,
@@ -34,6 +35,7 @@ interface SessionTimerProps {
   onPain?: () => void;
   onSkipExercise?: () => void;
   onFinishEarly?: () => void;
+  onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   onMenuOpenChange?: (open: boolean) => void;
@@ -81,6 +83,7 @@ function SessionTimerImpl({
   onPain,
   onSkipExercise,
   onFinishEarly,
+  onLeaveSoon,
   onToggleSound,
   onCancelSession,
   onMenuOpenChange,
@@ -289,6 +292,15 @@ function SessionTimerImpl({
                   desc={t('workout.timer.actions.skipDesc')}
                   onPress={() => handleAction(onSkipExercise)}
                 />
+                {onLeaveSoon && (
+                  <MenuRow
+                    testID="workout-menu-leave-soon"
+                    icon={<Timer size={20} color={colors.ink} />}
+                    title={t('workout.timer.actions.leaveSoon')}
+                    desc={t('workout.timer.actions.leaveSoonDesc')}
+                    onPress={() => handleAction(onLeaveSoon)}
+                  />
+                )}
                 <MenuRow
                   testID="workout-menu-finish-early"
                   icon={<Flag size={20} color={colors.ink} />}

@@ -31,7 +31,7 @@ export function rescueAbandonedSession(): void {
           rating: s.rating,
           timestamp: s.timestamp ?? abandoned.sessionStart,
           ...(s.calibration ? { calibration: true } : {}),
-          ...(typeof s.recKg === 'number' && s.recKg > 0 ? { recKg: s.recKg } : {}),
+          ...(typeof s.recKg === 'number' && s.recKg > 0 ? { recKg: s.recKg } : {}), ...(s.shortRest ? { shortRest: true as const } : {}),
           ...(s.durationSec ? { durationSec: s.durationSec } : {}),
         };
       });

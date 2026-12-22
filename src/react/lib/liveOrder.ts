@@ -60,7 +60,7 @@ export function markNamesFor(e: PlannedExercise): { engineName: string; of?: str
   return e.liveOf && e.liveOf !== engineName ? { engineName, of: e.liveOf } : { engineName };
 }
 
-const notStarted = (ctx: OrderCtx, i: number): boolean => !ctx.dropped[i] && (ctx.history[i]?.length ?? 0) === 0;
+const notStarted = (ctx: OrderCtx, i: number): boolean => !ctx.dropped[i] && ctx.list[i]?.sets !== 0 && (ctx.history[i]?.length ?? 0) === 0;
 
 /**
  * A friend deferred `mark`: where it moves on my list. 'current' = it is my current

@@ -17,6 +17,7 @@ import { movementKey, equipmentAllowsLift } from '../sessionBuilder.js';
 import { availableEquipmentFor } from '../schedule/scheduleAdapter/availableEquipment.js';
 import { getMissingEquipment } from '../schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { isEquipmentMissingExercise } from '../schedule/scheduleAdapter/equipmentMemoryStorage.js';
+import { isHeldForPain } from './painMemory.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 const WINDOW_DAYS = 60;
@@ -137,7 +138,7 @@ export function onUsedVariants(exercises, excluded, allowed, sharedEnds) {
     const hinges = excluded && isEnabled('dp_used_compound_v1') ? trainedHinges(e.name, used, excluded) : [];
     for (const t of [...usedVariantTwins(e.name), ...hinges]) {
       const n = used.get(t) ?? 0;
-      if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t)) && !(allowed && !allowed(t))) { best = t; bestN = n; }
+      if (n > bestN && !names.has(t) && !(skipMissing && isEquipmentMissingExercise(t)) && !isHeldForPain(t) && !(allowed && !allowed(t))) { best = t; bestN = n; }
     }
     if (!best) return e;
     names.add(best);

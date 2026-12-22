@@ -4,11 +4,13 @@ import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import { gotoPath } from '../../../../lib/navigation';
 import {
+  canDoExercise,
   dedupQueueAfterSwap,
   manualSwapRows,
   resolveSwapPickList,
   type SwapPickRow,
 } from '../../../../lib/substitution';
+import { easierFirst } from '../../../../lib/easierRows';
 import { excludeExercise } from '../../../../lib/excludeExercise';
 import { toast } from '../../../../lib/toast';
 import { debugLog } from '../../../../lib/debugLog';
@@ -24,6 +26,7 @@ import { getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
 import { getEquipmentType } from '../../../../../config/weights.js';
 import { moveSlot, slotName } from '../../../../lib/liveOrder';
 import { keepLiveSlots } from '../../../../lib/liveLeader';
+import { plannedSets } from '../../../../lib/timeCut';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
 import { noteBusy } from '../../../../../engine/crowdedStations.js';
@@ -124,6 +127,8 @@ export interface UseWorkoutSwap {
    *  (only when not started and something follows; no pick-list). */
   deferCurrentForPartner: (who: string) => boolean;
   handleNuVreau: () => void;
+  /** The replacement list with the easier lifts first; never counted as a refusal. */
+  handleEasier: () => void;
   handlePickRow: (row: SwapPickRow) => void;
   handleDropExercise: () => void;
   handleClosePick: () => void;
@@ -212,6 +217,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
 
   // Names already present in / pending elsewhere in the session — never offered
   // as a swap (no duplicate-in-session). Built fresh per open.
+  // What the slot was planned with: "Plec in cateva minute" may have cut it since.
+  const slotSets = plannedSets(currentExercise);
   const otherSessionNames = useCallback((): string[] => {
     return (exercises ?? [])
       .filter((_, i) => i !== safeExIdx)
@@ -225,7 +232,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // the drop row), so the user is never stranded. No-engineName fixture → legacy
   // navigate fallback so the user is never stranded.
   const openPickList = useCallback(
-    (fallbackPath: 'equipment-swap' | 'ceva-nu-merge'): void => {
+    (fallbackPath: 'equipment-swap' | 'ceva-nu-merge', easier = false): void => {
       bumpActivity();
       const engineName = currentExercise.engineName;
       if (typeof engineName !== 'string' || engineName.length === 0) {
@@ -240,17 +247,17 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         excludeNames,
         triedNames,
         // Keep THIS slot's prescribed set count — a swap must not re-decide volume.
-        currentExercise.sets,
+        slotSets,
       );
       // §C6 audit fix — the busy fallback ('equipment-swap') is a HARD blocker,
       // not a taste refusal; only the 'Nu vreau' path ('ceva-nu-merge') counts as
       // a refusal. handlePickRow reads this to gate incrementRefusal.
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
-      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], currentExercise.sets);
-      setPickSheet({ open: true, rows: [...rows, ...own], muscleGroup, originalName, reason });
+      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets);
+      setPickSheet({ open: true, rows: [...(easier ? easierFirst(rows, engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets) : rows), ...own], muscleGroup, originalName, reason });
     },
-    [bumpActivity, currentExercise.engineName, currentExercise.sets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
+    [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );
 
   // Founder Busy/Missing redesign 2026-06-12 — "Ocupat" = DEFER in-session.
@@ -419,6 +426,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     openPickList('ceva-nu-merge');
   }, [openPickList]);
 
+  // 0 reps on the lightest load (dp_zero_reps_v1): the same list, easier lifts first. Not a
+  // refusal: the lift itself stays in his plans.
+  const handleEasier = useCallback((): void => openPickList('equipment-swap', true), [openPickList]);
+
   const handleClosePick = useCallback((): void => {
     setPickSheet(CLOSED_PICK);
   }, []);
@@ -509,7 +520,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   );
 
   const origin = origins[currentExercise.id];
-  const backToOriginal = origin && currentSetIdx === 0 ? origin.original : null;
+  // An exercise excluded since it was swapped away is no longer offered back.
+  const backToOriginal = origin && currentSetIdx === 0
+    && (!isEnabled('dp_exclusion_firm_v1') || canDoExercise(origin.original.engineName ?? origin.original.name))
+    ? origin.original : null;
   const handleBackToOriginal = useCallback((): void => {
     if (!origin || currentSetIdx > 0) return;
     bumpActivity();
@@ -593,7 +607,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     const missingType = getExerciseMetadata(engineName)?.equipment_type;
     const excludeNames = otherSessionNames();
     const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, currentExercise.sets);
+    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, slotSets);
     const differentEquip = rows.filter(
       (r) => getExerciseMetadata(r.engineName)?.equipment_type !== missingType,
     );
@@ -642,7 +656,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     bumpActivity,
     currentExercise.engineName,
     currentExercise.name,
-    currentExercise.sets,
+    slotSets,
     safeExIdx,
     swapExercise,
     otherSessionNames,
@@ -681,6 +695,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     handleOcupat,
     deferCurrentForPartner,
     handleNuVreau,
+    handleEasier,
     handlePickRow,
     handleDropExercise,
     handleClosePick,

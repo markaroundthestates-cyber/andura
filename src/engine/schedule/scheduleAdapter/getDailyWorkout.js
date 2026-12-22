@@ -23,7 +23,7 @@ import { DP } from '../../dp.js';
 import { progressingNames } from '../../dp/progressionSignal.js';
 import { lumbarDedupPenalties, mergePenalties, weekClustersFor } from './lumbarDedup.js';
 import { getRefusalPenalties } from './refusalFlowStorage.js';
-import { painSwapMap } from '../../dp/painMemory.js';
+import { painSwapMap, painHeldNames } from '../../dp/painMemory.js';
 import { fatigueSetsAdjust } from '../../dp/fatigueCurve.js';
 import { effectiveRepsSetsTrim } from '../../dp/effectiveReps.js';
 import { smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
@@ -39,7 +39,7 @@ import { buildSessionSignalTrace, APPLIED_MAP } from './signalBus.core.js';
 import { mapDateToIndex, getWeekStartIso } from './dateHelpers.js';
 import { getCalendarOverride } from './calendarOverrideStorage.js';
 import { getMissingEquipment } from './missingEquipmentStorage.js';
-import { getMissingEquipmentExercises } from './equipmentMemoryStorage.js';
+import { excludedLibraryNames } from './equipmentMemoryStorage.js';
 import {
   frequencyToSplit,
   activeWeekForFrequency,
@@ -1426,11 +1426,15 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     // barbell + non-Smith machines + cables. 'smith' NOT in the missing set (the
     // default for everyone) → empty union → byte-identical. Flag OFF → no union.
     equipmentMissingNames: [
-      ...(isEnabled('dp_equipment_memory_v1') ? getMissingEquipmentExercises() : []),
+      ...(isEnabled('dp_equipment_memory_v1') ? excludedLibraryNames() : []),
       ...(isEnabled('equipment_smith_avoid_v1') && missingUserIds.includes(SMITH_MISSING_ID)
         ? smithExerciseNames()
         : []),
     ],
+    // dp_exclusion_firm_v1 — an emptied group stays empty, and a painful lift leaves a group
+    // that has anything else, even when its substitute cannot be used.
+    exclusionFirm: isEnabled('dp_exclusion_firm_v1'),
+    painHeldNames: painHeldNames(),
     // F6a #20 per-set fatigue curve (dp_fatigue_curve_v1, default OFF → null →
     // distributeGroupSets applies adjust 0 → byte-identical). When ON, the learned
     // per-exercise drop-off index (persisted dp-fatigue-curve, name-keyed on the EN
@@ -1656,6 +1660,12 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
     latIsoFirst: isEnabled('dp_lat_iso_before_curls_v1'),
     // dp_chest_iso_before_triceps_v1 — the chest fly before the triceps isolations.
     chestIsoFirst: isEnabled('dp_chest_iso_before_triceps_v1'),
+    // dp_chest_iso_after_press_v1 — the chest fly right after the chest presses.
+    chestIsoAfterPress: isEnabled('dp_chest_iso_after_press_v1'),
+    // dp_rear_delt_before_curls_v1 — the rear delts before the curls on a back day.
+    rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
+    // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
+    calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).

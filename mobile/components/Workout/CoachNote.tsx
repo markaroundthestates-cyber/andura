@@ -4,7 +4,7 @@
 // log zone. The parent decides WHICH note to show (mutually-exclusive gating);
 // this is the shell. testID passed through verbatim.
 
-import { View, Text } from 'react-native';
+import { Pressable, View, Text } from 'react-native';
 import { Brain } from 'lucide-react-native';
 import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
@@ -13,9 +13,10 @@ import { useSignature } from '../signature';
 interface CoachNoteProps {
   testID: string;
   message: string;
+  actions?: ReadonlyArray<{ id: string; label: string; onPress: () => void }>;
 }
 
-export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Element {
+export function CoachNote({ testID, message, actions = [] }: CoachNoteProps): React.JSX.Element {
   const { colors } = useTheme();
   const sig = useSignature();
   return (
@@ -35,9 +36,22 @@ export function CoachNote({ testID, message }: CoachNoteProps): React.JSX.Elemen
       }}
     >
       <Brain size={16} color={colors.accent.voltDeep} style={{ marginTop: 2 }} />
-      <Text className="font-serif" style={{ flex: 1, fontStyle: 'italic', fontSize: 14, color: colors.ink }}>
-        {message}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text className="font-serif" style={{ fontStyle: 'italic', fontSize: 14, color: colors.ink }}>
+          {message}
+        </Text>
+        {actions.map((action) => (
+          <Pressable
+            key={action.id}
+            testID={`${testID}-${action.id}`}
+            accessibilityRole="button"
+            onPress={action.onPress}
+            style={{ minHeight: 48, justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '600', textDecorationLine: 'underline', color: colors.ink }}>{action.label}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }

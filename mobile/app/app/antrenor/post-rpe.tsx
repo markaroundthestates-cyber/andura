@@ -169,7 +169,7 @@ export default function PostRpe(): React.JSX.Element {
             rating: s.rating,
             timestamp: s.timestamp ?? Date.now(),
             ...(s.calibration ? { calibration: true } : {}),
-            ...(typeof s.recKg === 'number' && s.recKg > 0 ? { recKg: s.recKg } : {}),
+            ...(typeof s.recKg === 'number' && s.recKg > 0 ? { recKg: s.recKg } : {}), ...(s.shortRest ? { shortRest: true as const } : {}),
             ...(s.durationSec ? { durationSec: s.durationSec } : {}),
           };
         });

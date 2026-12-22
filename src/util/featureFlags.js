@@ -1144,6 +1144,22 @@ export const FLAGS = Object.freeze({
   //   did 72.5 x 8 hard, next 80). It may now come down to the load he really worked with, never
   //   under it. dp/failedLoad.workedAfterHard. Pinned OFF in fp + sims.
   dp_hard_load_follow_v1: { rollout: 1, default: true },
+  // dp_zero_reps_v1 (founder 2026-12-22) — 0 reps can be confirmed on a weighted lift: "I could
+  //   not do even one". It is not a set (history, logs, volume, records never see it): the next
+  //   try comes at once on a clearly lighter pin, and the load stays out of the next sessions
+  //   until his sets since then say he can lift it. dp/zeroTry.js. Pinned OFF in fp + sims.
+  dp_zero_reps_v1: { rollout: 1, default: true },
+  // dp_short_rest_v1 (founder 2026-12-22) — a set started well before the prescribed rest was over
+  //   (40 s instead of 2 min) that came out weaker than one he rested for is not lost strength: it
+  //   does not lower the next session's load or make the lift read as stalled. It never raises
+  //   anything and counts in full everywhere else. dp/shortRest.js. Pinned OFF in fp + sims.
+  dp_short_rest_v1: { rollout: 1, default: true },
+  // dp_big_step_one_set_v1 (founder 2026-12-22) — where the next load is a large step (dumbbells
+  //   20 -> 24, about 10% or more), only the first set goes there and the others stay at the old
+  //   load; each follows when his last session says he can do it there for the reps. Before, all
+  //   the sets jumped at once, and after the first one got there the others stayed behind, easy,
+  //   for good. dp/bigStep.js. Pinned OFF in fp + sims.
+  dp_big_step_one_set_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30
@@ -2263,6 +2279,16 @@ export const FLAGS = Object.freeze({
   // dp_chest_iso_before_triceps_v1 (founder 2026-12-22) — the same for the push day: the
   // chest fly comes before the first triceps isolation. Order only. OFF → pick order.
   dp_chest_iso_before_triceps_v1: { rollout: 1, default: true },
+  // dp_chest_iso_after_press_v1 (founder 2026-12-22) — the chest fly comes right after the
+  // last chest press, before the shoulder work; a shoulder focus keeps its place. Order only.
+  // OFF → the fly only stays ahead of the triceps. Pinned OFF in fp.
+  dp_chest_iso_after_press_v1: { rollout: 1, default: true },
+  // dp_rear_delt_before_curls_v1 (founder 2026-12-22) — on a back day the rear delts come before
+  // the curls, so a failing grip only costs the curls. Order only. OFF → pick order. Pinned OFF in fp.
+  dp_rear_delt_before_curls_v1: { rollout: 1, default: true },
+  // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
+  // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
+  dp_calves_close_legs_v1: { rollout: 1, default: true },
 
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /
@@ -3234,6 +3260,15 @@ export const FLAGS = Object.freeze({
   // dp_plateau_step_done_v1 (2026-12-22) — the plan opened twice during a stall jumped from the
   //   extra set to the drop set with nothing trained between. dp/logIdentity.js. Pinned OFF in fp + sims.
   dp_plateau_step_done_v1: { rollout: 1, default: true },
+  // dp_time_left_v1 (founder 2026-12-22) — "Plec in X minute": the rest of a running session is
+  //   cut to the minutes left, what matters most this week first. react/lib/timeLeft.ts.
+  //   Pinned OFF in fp + sims.
+  dp_time_left_v1: { rollout: 1, default: true },
+  // dp_exclusion_firm_v1 (2026-12-22) — a lift he excluded ("Nu pot face asta" / "Aparat lipsa")
+  //   or marked painful never comes back by itself: not as a group's last option, not under
+  //   another name of the same lift, not through a rename, a swap or a shared session.
+  //   sessionBuilder, dp/usedVariant, dp/gymProfile, substitution. Pinned OFF in fp + sims.
+  dp_exclusion_firm_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

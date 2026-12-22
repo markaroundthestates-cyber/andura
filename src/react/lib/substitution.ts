@@ -37,11 +37,13 @@ import {
 } from '../../engine/equipmentMap.js';
 import {
   getMissingEquipment,
+  getMissingEquipmentExercises,
   isEquipmentMissingExercise,
 } from '../../engine/schedule/scheduleAdapter.js';
 import {
   isExcludedMovement,
 } from '../../engine/movementExclusion.js';
+import { isHeldForPain, painHeldNames } from '../../engine/dp/painMemory.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
@@ -308,28 +310,27 @@ export function resolveSwapPickList(
   prescribedSets?: number,
 ): SwapPickList {
   const originalName = toExerciseDisplay(engineName).name;
+  const firm = isEnabled('dp_exclusion_firm_v1');
   const { items, muscleGroup } = buildSwapPickList(
     engineName,
-    excludeNames as string[],
+    firm ? [...excludeNames, ...barredSiblings(engineName)] : excludeNames as string[],
     triedNames as string[],
   ) as {
     items: Array<{ name: string; prePick: boolean; isBodyweight: boolean }>;
     muscleGroup: string;
   };
 
-  if (muscleGroup === 'unknown' || items.length === 0) {
-    return { rows: [], originalName, muscleGroup: '' };
-  }
+  // The empty sheet still names the group ("Nu am alt exercitiu pentru biceps").
+  const none = { rows: [], originalName, muscleGroup: firm && muscleGroup !== 'unknown' ? muscleGroupLabel(muscleGroup) : '' };
+  if (muscleGroup === 'unknown' || items.length === 0) return none;
 
   // §C6 audit fix — subtract the per-exercise equipment-missing set (the SPECIFIC
   // names the user marked "Aparat lipsa", canonical-aware via
   // isEquipmentMissingExercise) so the swap never re-offers an exercise the
   // composition pipeline (getDailyWorkout under dp_equipment_memory_v1) hard-
-  // excludes. LAST-OPTION guarded, mirroring buildSession: if filtering empties
-  // the pool (the muscle has ONLY equipment-missing candidates), keep the
-  // unfiltered list rather than strand the user with no row.
+  // excludes. Nothing left = an empty list: the user skips the exercise.
   const offerable = items.filter((it) => !isEquipmentMissingExercise(it.name));
-  const usableAny = offerable.length > 0 ? offerable : items;
+  const usableAny = offerable.length > 0 || firm ? offerable : items;
   // The planner's hard exclusion (getDailyWorkout #81) applies to the swap too: a
   // refused pattern (onboarding refusedPatterns) or a pain-contraindicated movement is
   // never offered (founder 2026-10-23 — his friend refuses squat / deadlift / hip
@@ -343,7 +344,7 @@ export function resolveSwapPickList(
   const fits = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
     ? usable.filter((it) => needsNoStation(it.name))
     : usable;
-  if (fits.length === 0) return { rows: [], originalName, muscleGroup: '' };
+  if (fits.length === 0) return none;
 
   const rows: SwapPickRow[] = fits.map((it) => ({
     exercise: buildSwappedExercise(it.name, exIdx, 'Schimbat la cerere', prescribedSets),
@@ -371,7 +372,7 @@ export function manualSwapRows(
   const key = movementKeyOf(engineName);
   return Object.entries(EXERCISE_METADATA)
     .filter(([name, m]) => m.status === 'MANUAL' && name !== engineName && !excludeNames.includes(name)
-      && movementKeyOf(name) === key && canDoExercise(name))
+      && movementKeyOf(name) === key && mayOfferExercise(name))
     .map(([name]) => ({
       exercise: buildSwappedExercise(name, exIdx, 'Schimbat la cerere', prescribedSets),
       engineName: name,
@@ -533,6 +534,21 @@ export function canDoExercise(name: string): boolean {
   return !isEquipmentMissingExercise(name) && !isContraindicated(name);
 }
 
+/** canDoExercise, and not pinned as painful: what a swap or a shared session may bring in. */
+export function mayOfferExercise(name: string): boolean {
+  return canDoExercise(name) && !isHeldForPain(name);
+}
+
+/** The lifts of this muscle he may not get, once he excluded or pinned any: left out before
+ *  the short list is cut, so the next good ones take their rows. */
+function barredSiblings(engineName: string): string[] {
+  if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0) return [];
+  const group = getExerciseMetadata(engineName)?.muscle_target_primary;
+  return Object.entries(EXERCISE_METADATA)
+    .filter(([n, m]) => m.muscle_target_primary === group && !mayOfferExercise(n))
+    .map(([n]) => n);
+}
+
 /**
  * Recompute a planned exercise LIST with a set of coarse equipment types marked
  * temporarily unavailable (EquipmentSwap "busy" preview). Each exercise that can
@@ -569,10 +585,10 @@ export function recomposeWithBusyTypes(
     let altName = res.exercise ?? (Array.isArray(res.exercises) ? res.exercises[0] : undefined);
     // The cascade knows machines, not the user: a refused / painful / missing lift is
     // never the answer to a busy machine (the same filter as the swap sheet).
-    if (typeof altName === 'string' && !canDoExercise(altName)) {
+    if (typeof altName === 'string' && !mayOfferExercise(altName)) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
       altName = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows
-        .find((r) => canDoExercise(r.engineName)
+        .find((r) => mayOfferExercise(r.engineName)
           && (available as string[]).includes(String(getExerciseMetadata(r.engineName)?.equipment_type)))?.engineName;
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;

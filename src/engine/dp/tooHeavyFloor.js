@@ -71,7 +71,7 @@ function lightest(name) {
  * @param {string} name @param {number} max his estimated max on it
  * @param {{ minReps: (name: string) => number, allowed: (name: string) => boolean }} o
  */
-function easierThan(name, max, { minReps, allowed }) {
+export function easierThan(name, max, { minReps, allowed }) {
   const meta = getExerciseMetadata(name);
   const chain = getChainSubstitutes(name);
   const move = movementKey(name, meta, true);

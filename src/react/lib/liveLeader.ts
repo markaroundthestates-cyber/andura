@@ -10,13 +10,14 @@
 // slot last answered him, so each change is answered once. Flag: live_leader_v1.
 
 import { buildSwappedExercise } from './scheduleAdapterAggregate';
-import { canDoExercise, resolveSwapPickList } from './substitution';
+import { mayOfferExercise, resolveSwapPickList } from './substitution';
 import { sameLiveName, type OrderCtx } from './liveOrder';
 import { EXERCISE_METADATA } from '../../engine/exerciseLibrary.js';
 import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { t } from '../../i18n/index.js';
 import { toast } from './toast';
+import { keepTimeCut, plannedSets } from './timeCut';
 import type { PlannedExercise } from './engineWrappers';
 import type { SlotSwap } from './liveSession';
 
@@ -26,12 +27,14 @@ const slotOf = (e: PlannedExercise): string => e.liveOf ?? nameOf(e);
 /** A replacement keeps its slot: every exercise that changed between the two lists (same
  *  indices) stands for the same step of the session as the one it replaced. */
 export function keepLiveSlots(prev: readonly PlannedExercise[], next: readonly PlannedExercise[]): readonly PlannedExercise[] {
-  if (prev === next || !isEnabled('live_leader_v1')) return next;
+  if (prev === next) return next;
+  const live = isEnabled('live_leader_v1');
   return next.map((e, i) => {
     const was = prev[i];
     if (!was || was === e) return e;
+    if (!live) return keepTimeCut(was, e);
     const { liveHostEx: _h, ...own } = e;
-    return { ...own, liveOf: slotOf(was), ...(was.liveHostEx ? { liveHostEx: was.liveHostEx } : {}) };
+    return { ...keepTimeCut(was, own), liveOf: slotOf(was), ...(was.liveHostEx ? { liveHostEx: was.liveHostEx } : {}) };
   });
 }
 
@@ -46,12 +49,12 @@ function mineFor(to: string, idx: number, cur: PlannedExercise, list: readonly P
   const name = to in EXERCISE_METADATA ? to : canonicalLoggedName(to);
   if (!(name in EXERCISE_METADATA)) return null; // a lift this app does not know cannot be checked
   const taken = list.map(nameOf);
-  if (canDoExercise(name) && !taken.some((n) => sameLiveName(n, name))) {
-    const { swapReason: _r, ...own } = buildSwappedExercise(name, idx, '', cur.sets);
+  if (mayOfferExercise(name) && !taken.some((n) => sameLiveName(n, name))) {
+    const { swapReason: _r, ...own } = buildSwappedExercise(name, idx, '', plannedSets(cur));
     return own;
   }
   if (cur.liveStandIn) return null; // already on an alternative of mine
-  const alt = resolveSwapPickList(name, idx, [...taken, name], [], cur.sets).rows.find((r) => canDoExercise(r.engineName));
+  const alt = resolveSwapPickList(name, idx, [...taken, name], [], plannedSets(cur)).rows.find((r) => mayOfferExercise(r.engineName));
   return alt ? { ...alt.exercise, swapReason: t('live.altReason'), liveStandIn: true } : null;
 }
 
@@ -79,7 +82,7 @@ export function followLeaderSwaps(who: string, swaps: readonly SlotSwap[], ctx: 
     const inStep = sameLiveName(nameOf(cur), before) || cur.liveStandIn === true;
     const started = (ctx.history[idx]?.length ?? 0) > 0 || Boolean(ctx.dropped[idx]);
     const next = inStep && !started && !sameLiveName(nameOf(cur), swap.to) ? mineFor(swap.to, idx, cur, list) : null;
-    list[idx] = { ...(next ?? cur), liveOf: slotOf(cur), liveHostEx: swap.to };
+    list[idx] = { ...(next ? keepTimeCut(cur, next) : cur), liveOf: slotOf(cur), liveHostEx: swap.to };
     if (!next) continue;
     ops.swapExercise(idx, { id: next.id, name: next.name, ...(next.engineName ? { engineName: next.engineName } : {}) });
     toast.show({ message: t(next.liveStandIn ? 'live.swapAlt' : 'live.swapFollowed', { who, from: cur.name, name: next.name }), variant: 'info' });
