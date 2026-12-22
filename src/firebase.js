@@ -137,11 +137,12 @@ export const SYNC_KEYS = ['weights','kcals','prots','waters','wellbeing','logs',
   'app-locale', // app-locale — the language the user picked ('en' | 'ro'); i18n reads its own copy, sf.locale
   'andura-skin', // andura-skin — character theme {id, mode}; a build without that pack shows the classic look and keeps the id
   'wv2-partner-myname', // wv2-partner-myname — the name friends see
+  'wv2-missing-equipment', // wv2-missing-equipment — equipment types the user has no access to (Aparate lipsa picker)
 ];
 
 // Last-write-wins keys kept in the account ONLY as their `_lww_` mirror. No older version
 // knows them, so a plain copy would serve nobody.
-const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname']);
+const MIRROR_ONLY_KEYS = Object.freeze(['app-locale', 'andura-skin', 'wv2-partner-myname', 'wv2-missing-equipment']);
 
 /** sync_pain_cdl_v1 — pain-cdl joins the flat sync only with its flag; the activity log
  *  only while its switch is on. @param {string} k */
@@ -304,6 +305,12 @@ export const LWW_SYNC_KEYS = Object.freeze(['phase-override', 'phase-change-date
 // first one sent, and the next real change on any device wins everywhere.
 const CLAIMED_KEYS = Object.freeze([...MIRROR_ONLY_KEYS]);
 const BEFORE_SYNC_TS = 1;
+// Except the missing equipment: two such lists are joined, so neither phone starts offering what
+// its user said is missing. The joined list counts up from BEFORE_SYNC_TS, one per phone, so any
+// real change still beats it, also one that takes an item off.
+const JOINED_BEFORE_SYNC = 'wv2-missing-equipment';
+/** @param {unknown} ts a write time given to choices from before the sync, not by a clock */
+const _isBeforeSync = (ts) => typeof ts === 'number' && ts < 1e6;
 export const LWW_CLOUD_NODES = Object.freeze(LWW_SYNC_KEYS.map((k) => `_lww_${fbKey(k)}`));
 const LWW_TS_KEY = 'sync-lww-ts';
 // The stamp each key's mirror last reached the cloud with (Codex audit 12-15, sync #6).
@@ -822,6 +829,16 @@ export async function syncFromFirebase() {
         const li = lwwOn && _lwwActive(k) ? LWW_SYNC_KEYS.indexOf(k) : -1;
         if (li >= 0) {
           const r = remote[LWW_CLOUD_NODES[li]];
+          if (k === JOINED_BEFORE_SYNC && _isBeforeSync(stamps[k]) && _isBeforeSync(r?.ts)) {
+            const own = /** @type {string[]} */ (DB.get(k) || []);
+            const theirs = Array.isArray(r.v) ? r.v : [];
+            const both = [...new Set([...theirs, ...own])];
+            if (both.length > own.length) DB.set(k, both);
+            const grew = both.length > theirs.length;
+            stamps[k] = grew ? Math.max(r.ts, stamps[k]) + 1 : r.ts;
+            if (grew) owes = true;
+            return;
+          }
           if (r && typeof r === 'object' && typeof r.ts === 'number' && r.ts > (stamps[k] || 0)) {
             let v = r.v == null ? null : _fromCloud(k, r.v);
             const own = DB.get(k);

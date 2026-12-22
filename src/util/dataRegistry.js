@@ -21,7 +21,7 @@ export const USER_DATA_KEYS = [
   'dp-nof1-preference', 'dp-nof1-experiment', 'dp-behavior-tuning', 'dp-gyms', 'tombstones',
   // the user's per-exercise exclusions ("Nu pot face asta" / "Aparat lipsa"), synced
   // last-write-wins from 2026-10-23 (sync_exclusions_lww_v1).
-  'wv2-equipment-missing-exercises',
+  'wv2-equipment-missing-exercises', 'wv2-missing-equipment',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
   // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
@@ -203,6 +203,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'app-locale': 'mutable', // app language (LWW)
   'andura-skin': 'mutable', // character theme {id, mode} (LWW)
   'wv2-partner-myname': 'mutable', // the name friends see (LWW)
+  'wv2-missing-equipment': 'mutable', // missing equipment types (LWW)
 });
 
 // Returns all currently-stored keys that match a DYNAMIC_KEY_PREFIXES entry

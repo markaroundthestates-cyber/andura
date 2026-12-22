@@ -95,7 +95,7 @@ export const CLEAN_NET: Net = { latency: [40, 200], loseRequest: 0, loseResponse
 export const BAD_NET: Net = { latency: [50, 9000], loseRequest: 0.1, loseResponse: 0.1, timeout: 0.05 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr' | 'i18n' | 'friends' | 'rs' | 'auth', any>;
+type Mods = Record<'fb' | 'ss' | 'ls' | 'db' | 'w' | 'p' | 'n' | 'a' | 's' | 'set' | 'o' | 'pr' | 'dr' | 'i18n' | 'friends' | 'rs' | 'auth' | 'gear', any>;
 
 export interface Device {
   id: string;
@@ -308,6 +308,7 @@ export class Sim {
         friends: await import('../../../lib/partner'),
         rs: await import('../../../lib/resetStores'),
         auth: await import('../../../../auth.js'),
+        gear: await import('../../../../engine/schedule/scheduleAdapter.js'),
       };
     });
   }
