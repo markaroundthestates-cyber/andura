@@ -73,6 +73,8 @@ function setFlags(guaranteeOn) {
   // was calibrated on the legacy make-up environment → held there (same pin as the fp/
   // calibration sims) so it isolates the guarantee, not the week make-up.
   o.dp_makeup_through_yesterday_v1 = false;
+  // The 2026-12-22 weekly minimum floor brings the triceps back by itself (same isolation).
+  o.dp_weekly_mev_floor_v1 = false;
   localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(o));
 }
 

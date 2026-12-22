@@ -84,6 +84,8 @@ import { deriveCoachAdaptations } from './coachAdaptations.js';
 import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
+import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
+import { getExerciseMetadata } from '../../exerciseLibrary.js';
 import {
   weekSessionSpreadByGroup,
   computeIntraWeekMakeup,
@@ -1784,7 +1786,23 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       isEnabled('dp_beginner_machines_first_v1') && resolveExperienceId(userState?.user) === 'incepator',
   };
 
-  const session = buildSession(cluster, sessionCtx);
+  // dp_weekly_mev_floor_v1 — what each group needs today for the week to reach its minimum.
+  // Not on a bonus day, when he picked another group, or on a one-day week. A deload keeps the
+  // week's layout (which groups train today) and asks for no sets.
+  const mevFloor = (() => {
+    if (!isEnabled('dp_weekly_mev_floor_v1') || extraCluster || wantDifferentMuscle || !activeWeek[dayIdx]) return null;
+    const week = activeIdxsForOrdinal.map((day) => ({
+      day, cluster: day === dayIdx ? cluster : clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail),
+    }));
+    if (week.length < 2) return null;
+    const maintenanceDose = userState?.user?.goal === 'mentenanta'
+      && (userState.user.age >= 60 || resolveExperienceId(userState.user) === 'incepator');
+    const minimums = weeklyMinimums({ maintenanceDose });
+    const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary);
+    const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
+    return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
+  })();
+  const session = buildSession(cluster, mevFloor ? { ...sessionCtx, mevFloor } : sessionCtx);
 
   return {
     type: 'training',
@@ -1898,6 +1916,9 @@ function planFromPipeline(userState, options, results, { date, dayIdx, wantDiffe
       ] }
       : {}),
     // dp_rotation_day_floor_v1 — the sets a rotated group needs TODAY (MEV / its days).
+    ...(session?.mevNeeds
+      ? { __mevNeeds: session.mevNeeds, __mevAdded: session.mevAdded, __sessionSetCap: sessionCtx.seniorSessionCap }
+      : {}),
     ...(session?.rotationFloors && isEnabled('dp_rotation_day_floor_v1') ? { __dayFloors: session.rotationFloors } : {}),
   };
 }

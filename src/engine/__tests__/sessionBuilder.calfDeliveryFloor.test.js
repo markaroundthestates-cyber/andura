@@ -55,8 +55,8 @@ async function composeWeek(data, floorOff) {
     // calves — held OFF in BOTH arms so the A/B isolates the calf floor this file measures.
     // The 2026-12-14 direct-abs slot (held through the time trim) is held OFF for the same reason.
     // The 2026-12-21 lone-day MEV rules (recovery floor, isolation fill, MEV-safe time trim) too,
-    // and the 2026-12-21 full-body week rotation.
-    const held = { dp_makeup_through_yesterday_v1: false, dp_mev_group_full_budget_v1: false, dp_trim_no_minimum_first_v1: false, dp_lone_mev_four_sets_v1: false, dp_abs_direct_v1: false, dp_lone_day_recovery_floor_v1: false, dp_lone_day_mev_delivery_v1: false, dp_lone_day_mev_time_v1: false, dp_fullbody_rotation_v1: false };
+    // the 2026-12-21 full-body week rotation and the 2026-12-22 weekly minimum floor.
+    const held = { dp_makeup_through_yesterday_v1: false, dp_mev_group_full_budget_v1: false, dp_trim_no_minimum_first_v1: false, dp_lone_mev_four_sets_v1: false, dp_abs_direct_v1: false, dp_lone_day_recovery_floor_v1: false, dp_lone_day_mev_delivery_v1: false, dp_lone_day_mev_time_v1: false, dp_fullbody_rotation_v1: false, dp_weekly_mev_floor_v1: false };
     localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(floorOff ? { ...held, dp_calf_delivery_floor_v1: false } : held));
   } catch { /* jsdom always has localStorage */ }
   world.useOnboardingStore.setState({

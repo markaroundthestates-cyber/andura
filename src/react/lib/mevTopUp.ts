@@ -1,0 +1,102 @@
+// dp_weekly_mev_floor_v1 (2026-12-22) - the last step of the day's set counts. The engine says
+// how many sets each group needs today (schedule/weeklyMevFloor.js); the cuts before this one
+// (de-balloon, recovery, energy, time) may have left fewer. Sets come back while the day fits
+// his minutes, else they move from a group above its need. No exercise is added here. Pure.
+
+import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
+
+interface Row { name: string; engineName?: string; sets: number }
+
+const ISOLATION_MAX = 4;
+const COMPOUND_MAX = 5;
+
+const metaOf = (e: Row) =>
+  getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string; tier?: number } | null;
+const groupOf = (e: Row): string => metaOf(e)?.muscle_target_primary ?? '';
+const setsOf = (xs: ReadonlyArray<Row>, g: string): number =>
+  xs.reduce((n, e) => n + (groupOf(e) === g ? e.sets : 0), 0);
+const total = (xs: ReadonlyArray<Row>): number => xs.reduce((n, e) => n + e.sets, 0);
+
+export interface MevTopUpOptions<T extends Row> {
+  /** Sets needed today per RO group. */
+  needs: Readonly<Record<string, number>>;
+  /** Minutes of a list, same scale as capMin. */
+  duration: (xs: ReadonlyArray<T>) => number;
+  capMin: number;
+  /** Most sets for the whole session (senior / beginner), or null. */
+  maxSets: number | null;
+  /** Fewest sets a row may be left with when it gives one away. */
+  setFloor: (e: T, idx: number) => number;
+  /** Rows that take no extra set (a lift on its comeback ramp). */
+  isLocked: (e: T) => boolean;
+  /** Groups that give no set (the focus). */
+  keepGroups: ReadonlySet<string>;
+}
+
+/**
+ * @param planned - the day before the time trim
+ * @param trimmed - the day after it
+ */
+export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: ReadonlyArray<T>, o: MevTopUpOptions<T>): T[] {
+  const { needs, duration, setFloor } = o;
+  // Never longer than the day already was, unless it stays inside the cap.
+  const cap = Math.max(o.capMin, duration(trimmed));
+  const spare = (xs: ReadonlyArray<T>, e: T): number => setsOf(xs, groupOf(e)) - (needs[groupOf(e)] ?? 0);
+
+  /** Take one set from the last row that can spare it; null when none can. */
+  const giveOne = (xs: ReadonlyArray<T>, not: number): T[] | null => {
+    for (let i = xs.length - 1; i >= 0; i--) {
+      const e = xs[i]!;
+      if (i === not || o.keepGroups.has(groupOf(e)) || spare(xs, e) < 1 || e.sets <= setFloor(e, i)) continue;
+      return xs.map((x, j) => (j === i ? { ...x, sets: x.sets - 1 } : x));
+    }
+    return null;
+  };
+
+  let out = trimmed.map((e) => ({ ...e }));
+
+  // The time trim dropped a needed group's last exercise: bring it back, paid for with
+  // spare sets, then with exercises of groups that keep their need without them.
+  for (const [g, need] of Object.entries(needs)) {
+    if (!(need > 0) || setsOf(out, g) > 0) continue;
+    const back = planned.find((e) => groupOf(e) === g);
+    if (!back) continue;
+    const kept = new Set(out.map((e) => e.name));
+    let next: T[] | null = planned
+      .filter((e) => kept.has(e.name) || e === back)
+      .map((e) => (e === back ? { ...e, sets: 2 } : out.find((x) => x.name === e.name)!));
+    while (next && duration(next) > cap) {
+      const cut: T[] | null = giveOne(next, next.findIndex((e) => e.name === back.name));
+      if (cut) { next = cut; continue; }
+      let d = -1;
+      next.forEach((e, i) => {
+        if (i > 0 && e.name !== back.name && !o.keepGroups.has(groupOf(e)) && spare(next!, e) >= e.sets) d = i;
+      });
+      next = d < 0 ? null : next.filter((_, i) => i !== d);
+    }
+    if (next) out = next;
+  }
+
+  // Sets, one at a time, to the group furthest below its need.
+  const stuck = new Set<string>();
+  for (;;) {
+    let g = '';
+    let low = 1;
+    for (const [k, need] of Object.entries(needs)) {
+      const share = need > 0 ? setsOf(out, k) / need : 1;
+      if (!stuck.has(k) && share > 0 && share < low) { g = k; low = share; }
+    }
+    if (!g) return out;
+    let at = -1;
+    out.forEach((e, i) => {
+      const max = (metaOf(e)?.tier ?? 2) === 1 ? COMPOUND_MAX : ISOLATION_MAX;
+      if (groupOf(e) === g && e.sets < max && !o.isLocked(e) && (at < 0 || e.sets < out[at]!.sets)) at = i;
+    });
+    if (at < 0) { stuck.add(g); continue; }
+    let next: T[] | null = out.map((e, i) => (i === at ? { ...e, sets: e.sets + 1 } : e));
+    const fits = (xs: ReadonlyArray<T>): boolean =>
+      duration(xs) <= cap && (o.maxSets === null || total(xs) <= Math.max(o.maxSets, total(out)));
+    while (next && !fits(next)) next = giveOne(next, at);
+    if (next) out = next; else stuck.add(g);
+  }
+}
