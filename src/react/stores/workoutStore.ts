@@ -311,8 +311,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       deferredExercises: {},
         }),
 
-      finishSession: (summary) =>
+      finishSession: (finished) =>
         set((s) => {
+          const load = s.sessionExercises?.sessionStart === s.sessionStart ? s.sessionExercises?.load : undefined;
+          const summary = load?.intensityMod === 'minus' && (load.deloadPctDecrement ?? 0) > 0 ? { ...finished, deload: true as const } : finished;
           // CRIT #2 shape-check audit chat 5 — persist per-set logs to DB so
           // engine adapters (readiness/fatigue/adherence/MMI/stagnationDetector)
           // receive real session history from React production path. Pure

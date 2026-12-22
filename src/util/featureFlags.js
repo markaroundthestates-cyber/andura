@@ -1044,6 +1044,39 @@ export const FLAGS = Object.freeze({
   //   lift. Founder replay: 0 of 294 recs change (his demonstrated loads beat the ceiling).
   //   Pinned OFF in fp + sims.
   dp_training_age_all_v1: { rollout: 1, default: true },
+  // dp_easy_hit_reserve_v1 (2026-12-22, probe sim12w) — a pre-fatigued slot is shown fewer reps
+  //   than the lift's range (Triceps Press Machine 10-15 shown as 8), so easy sets done as asked
+  //   never counted as "hit" and the load froze (20 kg for 12 weeks at a capacity of ~74). An
+  //   usor set now counts its reserve (never on a cut). dp/easyRun.js. Pinned OFF in fp + sims.
+  dp_easy_hit_reserve_v1: { rollout: 1, default: true },
+  // dp_easy_run_by_session_v1 (2026-12-22, probe sim12w) — the find-your-weight step grows with
+  //   the easy run, but the run counted SETS: one easy session of 4-5 sets took the maximum
+  //   +50% (Seated Calf Raise 80 -> 120, then 1 rep, back to 80, again two weeks later). It now
+  //   grows per whole easy session. dp/easyRun.js. Pinned OFF in fp + sims.
+  dp_easy_run_by_session_v1: { rollout: 1, default: true },
+  // dp_drift_strength_held_v1 (2026-12-22, probe sim12w) — the reactive deload read a rising
+  //   share of hard sets at one load as under-recovery, but double progression makes every load
+  //   end hard: RDL 130x8 easy -> 130x10 -> 130x11 hard is strength going UP. Two such lifts put
+  //   the whole body on -12.5% (26 of 72 sessions for a recovered 5-day lifter). A lift whose
+  //   e1RM held no longer votes. dp/subRecoveryDrift.js. Pinned OFF in fp + sims.
+  dp_drift_strength_held_v1: { rollout: 1, default: true },
+  // dp_deload_rows_apart_v1 (2026-12-22, probe sim12w) — the week after a deload started from
+  //   the deload's own loads (Machine Shrug 70 -> 60, Close-Grip Bench 35 -> 32.5): easy sets at
+  //   -12.5% became the working level, and older hard sets left the window, so the load then
+  //   jumped past them. Sets of a deload session are marked (dl) and left out of DP's reads
+  //   unless hard or heavier than shown. dp/deloadRows.js. Pinned OFF in fp + sims.
+  dp_deload_rows_apart_v1: { rollout: 1, default: true },
+  // dp_rotation_day_floor_v1 (2026-12-22, probe sim12w) — the time trim held every set of a
+  //   group whose day dose is under its WEEKLY MEV. On a rotated full-body week that is every
+  //   group, every day, so nothing could be trimmed: Lat Pulldown 6 sets (back 14 a week, MEV 10)
+  //   on an 81 min day. A rotated group is held at what it needs that day (MEV / its days).
+  //   mevSafeTrim.ts. Pinned OFF in fp + sims.
+  dp_rotation_day_floor_v1: { rollout: 1, default: true },
+  // dp_close_grip_ceiling_v1 (2026-12-22, probe sim12w) — Close-Grip Bench Press took the
+  //   strength ceiling of a triceps pushdown (1.0 x bodyweight, less with a short history), so
+  //   an advanced lifter who could do ~80 kg x 8 was held near 30-47 for 12 weeks. It takes the
+  //   bench press ceiling. dp/ceiling.js. Pinned OFF in fp + sims.
+  dp_close_grip_ceiling_v1: { rollout: 1, default: true },
   // dp_resolved_phase_v1 (audit 2026-12-21) — the engine asked "in a cut?" of the raw
   //   phase-override while nutrition, copy and the badge use resolveActivePhase (override +
   //   target weight + goal): cut toward a lower target with no override → maintenance rep

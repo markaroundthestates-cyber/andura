@@ -1972,6 +1972,7 @@ export async function composePlannedWorkoutToday(
         personaTimeCapMin(personaId),
         pace,
         (plan as { __loneDayGroups?: string[] }).__loneDayGroups,
+        (plan as { __dayFloors?: Record<string, number> }).__dayFloors,
       )
       : fatigueTrimmed;
     // dp_pace_trim_v1 (founder 2026-11-16: "sa nu facem antrenament de 2 ore") — the trim

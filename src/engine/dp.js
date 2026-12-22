@@ -41,6 +41,8 @@ import { shouldProbe, probeSet } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js';
 import { isPinnedPainful } from './dp/painMemory.js';
+import { withoutDeload } from './dp/deloadRows.js';
+import { easyHit, easyHitRun, easyRunGrowth } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
@@ -511,10 +513,11 @@ export const DP = {
 
   /** Last N logs for exercise, newest first (dp_read_memo_v1: memoized in dp/logIdentity).
    * @param {string} ex
-   * @param {number} [n]
+   * @param {number} [n] @param {boolean} [all]
    */
-  getLogs(ex, n=10) {
-    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return memo.slice(0, n).map((l) => ({ ...l }));
+  getLogs(ex, n=10, all=false) { // all: deload sets too (dp/deloadRows.js)
+    const pick = (/** @type {any[]} */ r) => (all ? r.slice(0, n) : withoutDeload(r, n));
+    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return pick(memo).map((l) => ({ ...l }));
     /** @type {Array<{ex?: string, w?: number, reps?: number | string, rpe?: number, ts?: number}>} */
     const logs = /** @type {any} */ (DB.get('logs')) || [];
     // ID-migration Phase 2: match rows by canonical identity (dp/logIdentity.js).
@@ -525,10 +528,9 @@ export const DP = {
     // union + legacy IDB-handover merges don't guarantee it). Entries missing
     // `ts` (legacy logs) fall back to 0 → sort to the end; stable sort keeps
     // their relative insertion order. Sort a copy — never mutate the DB array.
-    return logs
+    return pick(logs
       .filter((l) => matches(l) && Number.isFinite(l.w) && l.w > 0) // F-4: reject negative/NaN weights
-      .sort((a, b) => (b.ts || 0) - (a.ts || 0))
-      .slice(0, n);
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0)));
   },
 
   // ── DEEP ADAPTATION: demonstrated working capacity (Daniel decision #6) ──────
@@ -558,7 +560,7 @@ export const DP = {
   // byte-unchanged for a brand-new user.
   // dp_recent_capacity_floor_v1: "demonstrated" = the last 3 sessions (dp/baseLookback.recentSessionRows).
   /** @param {string} ex */
-  _demoLogs(ex) { const l = readOnlyLogs(ex, 12) ?? this.getLogs(ex, 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
+  _demoLogs(ex) { const l = withoutDeload(readOnlyLogs(ex, 60) ?? this.getLogs(ex, 60, true), 12); return isEnabled('dp_recent_capacity_floor_v1') ? recentSessionRows(l) : l; },
 
   /**
    * @param {string} ex
@@ -653,7 +655,7 @@ export const DP = {
   // ceiling's attainable fraction). Rows are SETS: 12 rows were ~4 days (dp_training_age_all_v1).
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n);
+    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n, true);
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -1315,7 +1317,7 @@ export const DP = {
     const perSession = isEnabled('dp_return_deload_sessions_v1');
     const chain = perSession && isEnabled('dp_return_anchor_chain_v1'); // dp/returnGap.js
     const rows = chain ? 120 : perSession ? 40 : 12;
-    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows); // newest-first, ts DESC
+    const logs = readOnlyLogs(ex, rows) ?? this.getLogs(ex, rows, true); // newest-first, ts DESC
     // Need at least one historical log to anchor the pre-gap working load. The
     // commonest comeback (one logged session, then a long break) is handled by the
     // gap-from-now path below with a single log.
@@ -1333,7 +1335,7 @@ export const DP = {
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
-    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1))) return null;
+    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1, true))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
     const multiplier = multAt(gapMs, session);
@@ -1414,13 +1416,7 @@ export const DP = {
     // but a sustained easy-at-target run proves the rec is below their real working
     // weight and the FIND-YOUR-WEIGHT catch-up (decision #6 part b) should climb in
     // big steps even without a heavier logged load. Resets on a hard / short set.
-    let consecutiveEasyHit = 0;
-    for (const l of logs) {
-      const r = l.rpe || 7;
-      const rp = typeof l.reps === 'string' ? parseInt(l.reps, 10) : Number(l.reps);
-      if (r < 8.5 && Number.isFinite(rp) && rp >= (rMin ?? 8)) consecutiveEasyHit++;
-      else break;
-    }
+    const consecutiveEasyHit = easyHitRun(logs, rMin ?? 8); // dp/easyRun.js
 
     // How many sets at +1 volume
     const exSets = /** @type {Record<string, number>} */ (EX_SETS);
@@ -1783,7 +1779,7 @@ export const DP = {
     // active return-deload window (the comeback intentionally starts light).
     const demoW = this._demoWorkingW(ex, rMin);
     const lastNotHard = lastRPE < 8.5;
-    const hitRepsNow = lastReps >= rMin;
+    const hitRepsNow = lastReps >= rMin || (!isInCut && easyHit(lastReps, lastRPE, rMin)); // a cut never climbs on reserve
     const rdActive = this._returnDeload(ex, nowMs) != null;
     // TWO catch-up triggers:
     //   • belowDemo — the rec sits below a HEAVIER load the user already logged at
@@ -1829,7 +1825,7 @@ export const DP = {
       // follower reaches their working weight in ~2-3 sessions, not ~30. Snap to a
       // real equipment step; guarantee at least one step of progress on a coarse
       // stack. Bounded by the exercise MAX_KG below.
-      let stepFrac = 0.20 + 0.10 * Math.min(3, Math.max(0, consecutiveEasyHit - 2));
+      let stepFrac = 0.20 + 0.10 * easyRunGrowth(this.getLogs(ex, 24), rMin, consecutiveEasyHit);
       // A climb is a NEW-MAX push (not a catch-up to an already-OWNED load) unless a
       // genuinely heavier RAW load was logged. With dp_e1rm_v1 ON, belowDemo can fire
       // from an e1RM ESTIMATE a notch above an usor working load (no heavier log) —
