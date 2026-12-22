@@ -18,6 +18,7 @@
 //
 //   t(key, vars?)        → translated string sau key fallback daca missing
 //   getCurrentLocale()   → 'ro' | 'en' (auto-detect: localStorage → navigator → 'en')
+//   loadActiveBundle()   → web start: waits for the active language (others: already in)
 //   setLocale(locale)    → persist localStorage 'sf.locale' + updates <html lang>
 //   _resetI18nCache()    → clear cache (testing only)
 //
@@ -30,13 +31,9 @@
 import { DB } from '../db.js';
 import { ACCOUNT_CHOICES_EVENT } from '../util/dataRegistry.js';
 import { logger } from '../util/logger.js';
-import roBundle from './ro.json';
-import enBundle from './en.json';
+import { BUNDLES, loadBundle } from './bundles.js';
 
-const BUNDLES = Object.freeze({
-  ro: roBundle,
-  en: enBundle,
-});
+const LOCALES = Object.freeze(['ro', 'en']);
 
 const LOCALE_STORAGE_KEY = 'sf.locale';
 // The same choice as the account keeps it (firebase.js SYNC_KEYS): written with the one above.
@@ -94,12 +91,11 @@ export function t(key, vars = {}) {
  */
 export function getCurrentLocale() {
   if (_cachedLocale) return _cachedLocale;
-  const bundles = /** @type {Record<string, any>} */ (BUNDLES);
 
   // 1. localStorage override (user explicit choice)
   try {
     const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(LOCALE_STORAGE_KEY) : null;
-    if (stored && bundles[stored]) {
+    if (stored && LOCALES.includes(stored)) {
       _cachedLocale = /** @type {'ro' | 'en'} */ (stored);
       return _cachedLocale;
     }
@@ -112,7 +108,7 @@ export function getCurrentLocale() {
     const nav = typeof navigator !== 'undefined' ? navigator.language : null;
     if (nav) {
       const prefix = String(nav).slice(0, 2).toLowerCase();
-      if (AUTO_DETECT_LOCALES.includes(prefix) && bundles[prefix]) {
+      if (AUTO_DETECT_LOCALES.includes(prefix)) {
         _cachedLocale = /** @type {'ro' | 'en'} */ (prefix);
         return _cachedLocale;
       }
@@ -131,15 +127,46 @@ export function getCurrentLocale() {
  * Also syncs `document.documentElement.lang` so a11y tools + SEO crawlers
  * see the right language (browser/screen-reader pronunciation cue).
  *
+ * On the web a language not downloaded yet is applied when it arrives, everything at once;
+ * if it cannot be downloaded nothing changes.
+ *
  * @param {'ro' | 'en'} locale
- * @returns {boolean} true daca applied, false daca unsupported
+ * @returns {boolean} true daca supported, false daca unsupported
  */
 export function setLocale(locale) {
-  const bundles = /** @type {Record<string, any>} */ (BUNDLES);
-  if (!bundles[locale]) return false;
-  try { DB.set(ACCOUNT_LOCALE_KEY, locale); } catch { /* ignore */ }
-  _applyLocale(locale);
+  if (!LOCALES.includes(locale)) return false;
+  _withBundle(locale, () => {
+    try { DB.set(ACCOUNT_LOCALE_KEY, locale); } catch { /* ignore */ }
+    _applyLocale(locale);
+  });
   return true;
+}
+
+/** @type {'ro' | 'en' | null} the language asked for last: an older download must not win */
+let _wanted = null;
+
+/** Run `show` once the texts of `locale` are here. @param {'ro' | 'en'} locale @param {() => void} show */
+function _withBundle(locale, show) {
+  _wanted = locale;
+  const loading = loadBundle(locale);
+  if (loading === null) { show(); return; }
+  loading.then(() => { if (_wanted === locale) show(); }, () => logger.warn(`[i18n] could not load ${locale}`));
+}
+
+/**
+ * Web start: nothing is drawn before the active language is here. When it cannot be downloaded
+ * the other one is shown rather than bare keys. Rejects when neither is available.
+ */
+export async function loadActiveBundle() {
+  const locale = getCurrentLocale();
+  try {
+    await loadBundle(locale);
+  } catch {
+    const other = locale === 'ro' ? 'en' : 'ro';
+    await loadBundle(other);
+    _cachedLocale = other;
+    syncHtmlLang();
+  }
 }
 
 /** Show the app in `locale`: this device's copy, <html lang>, mounted chrome. @param {'ro' | 'en'} locale */
@@ -180,9 +207,11 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
     const shown = _cachedLocale;
     const picked = DB.get(ACCOUNT_LOCALE_KEY);
     _cachedLocale = null;
+    const stored = getCurrentLocale();
+    _cachedLocale = shown;
     if (picked === 'en' || picked === 'ro') {
-      if (picked !== shown || getCurrentLocale() !== picked) _applyLocale(picked);
-    } else _showLocale(getCurrentLocale());
+      if (picked !== shown || stored !== picked) _withBundle(picked, () => _applyLocale(picked));
+    } else _withBundle(stored, () => _showLocale(stored));
   });
 }
 

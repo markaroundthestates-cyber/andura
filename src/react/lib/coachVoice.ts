@@ -29,8 +29,7 @@
 // from the canonical RO bundle (ro.json coachEngine.voice.*), so this source
 // carries ZERO localized copy while the const stays the canonical RO fallback
 // pool the engine-test suites assert against (ro.json IS the canonical RO).
-import { t as tFn, tArray } from '../../i18n/index.js';
-import roBundle from '../../i18n/ro.json';
+import { t as tFn, tArray, _getBundle } from '../../i18n/index.js';
 
 // ── Canonical RO voice pools, sourced from ro.json (NU inline RO copy) ───────
 interface RoVoicePools {
@@ -47,36 +46,37 @@ interface RoVoicePools {
   preview: string[];
   safeFallback: string;
 }
-const RO_VOICE = (roBundle as unknown as { coachEngine: { voice: RoVoicePools } })
-  .coachEngine.voice;
+// Read when used: the web loads one language, after this module (then EN stands in for RO).
+const voice = (): RoVoicePools =>
+  ((_getBundle('ro') ?? _getBundle('en')) as unknown as { coachEngine: { voice: RoVoicePools } }).coachEngine.voice;
 
 export const COACH_VOICE = {
   // before user logs set
-  preset: RO_VOICE.preset,
+  get preset() { return voice().preset; },
   // user rated 🟢 Usor
-  postUsor: RO_VOICE.postUsor,
+  get postUsor() { return voice().postUsor; },
   // 🟡 Potrivit
-  postPotrivit: RO_VOICE.postPotrivit,
+  get postPotrivit() { return voice().postPotrivit; },
   // 🔴 Greu
-  postGreu: RO_VOICE.postGreu,
+  get postGreu() { return voice().postGreu; },
   // during pauza
-  rest: RO_VOICE.rest,
+  get rest() { return voice().rest; },
   // transition phase între exerciții — exercise complete, urmatorul incoming.
   // Phase 4 task_10 §C: rename endExercise → transition (LOCKED Opțiune 1)
   // pentru semantic clarity.
-  transition: RO_VOICE.transition,
+  get transition() { return voice().transition; },
   // post-session by rating (keys match mockup wv2 per-set rating taxonomy).
   // Bundle stores them flat (endSessionUsor/Potrivit/Greu); re-nest here so the
   // COACH_VOICE.endSession[rating] shape the consumers/tests rely on is kept.
   endSession: {
-    usor: RO_VOICE.endSessionUsor,
-    potrivit: RO_VOICE.endSessionPotrivit,
-    greu: RO_VOICE.endSessionGreu,
+    get usor() { return voice().endSessionUsor; },
+    get potrivit() { return voice().endSessionPotrivit; },
+    get greu() { return voice().endSessionGreu; },
   },
   // shown on Antrenor idle post-session
-  reflectie: RO_VOICE.reflectie,
+  get reflectie() { return voice().reflectie; },
   // shown on workout-preview pre-session (task_05 §C)
-  preview: RO_VOICE.preview,
+  get preview() { return voice().preview; },
 } as const;
 
 export type CoachVoiceFlatCategory =
@@ -96,7 +96,7 @@ export type CoachVoiceEndSessionRating = 'usor' | 'potrivit' | 'greu';
  * (idle/rest/transition/postRPE/preview). Sourced from ro.json (canonical RO
  * fallback) so this source carries no inline Romanian copy (i18n leak fix).
  */
-export const COACH_VOICE_SAFE_FALLBACK = RO_VOICE.safeFallback;
+export const coachVoiceSafeFallback = (): string => voice().safeFallback;
 
 /**
  * Lazy Sentry capture — defers @sentry/browser import, no test-time impact
@@ -137,7 +137,7 @@ function captureCoachPickFallback(
  *   coachPick('endSession', 'usor', seed?) → COACH_VOICE.endSession.usor[idx]
  *   coachPick('preset' | 'rest' | ..., undefined, seed?) → flat pool [idx]
  *
- * LOW-CODE-11 fix: returns COACH_VOICE_SAFE_FALLBACK (NU '' empty string)
+ * LOW-CODE-11 fix: returns coachVoiceSafeFallback() (NU '' empty string)
  * când category necunoscut / endSession lipseste rating / pool gol. Sentry
  * captures fallback path pentru observability (catches stale caller drift).
  */
@@ -162,7 +162,7 @@ export function coachPick(
     if (cat === 'endSession') {
       if (!r) return null;
       // Map only the known ratings — any unexpected value returns null so the
-      // outer fallback path (returns COACH_VOICE_SAFE_FALLBACK) fires instead
+      // outer fallback path (returns coachVoiceSafeFallback()) fires instead
       // of silently grabbing a different rating's pool.
       const suffix =
         r === 'usor' ? 'Usor'
@@ -202,7 +202,7 @@ export function coachPick(
     // copy ("Get ready to train.") instead of the canonical RO line.
     const bundleSafe = (() => {
       const v = tFn('coachEngine.voice.safeFallback');
-      return v && v !== 'coachEngine.voice.safeFallback' ? v : COACH_VOICE_SAFE_FALLBACK;
+      return v && v !== 'coachEngine.voice.safeFallback' ? v : coachVoiceSafeFallback();
     })();
     return bundleSafe;
   }
@@ -211,5 +211,5 @@ export function coachPick(
     seed !== undefined
       ? Math.abs(seed) % pool.length
       : Math.floor(Math.random() * pool.length);
-  return pool[idx] ?? COACH_VOICE_SAFE_FALLBACK;
+  return pool[idx] ?? coachVoiceSafeFallback();
 }

@@ -12,7 +12,7 @@ import { applyInitialTheme, ThemeSync } from './react/lib/themeSync';
 import { applyInitialPalette, PaletteSync } from './react/lib/paletteSync';
 import { useSettingsStore } from './react/stores/settingsStore';
 import { runReactBoot } from './react/lib/reactBoot';
-import { syncHtmlLang } from './i18n/index.js';
+import { loadActiveBundle, syncHtmlLang } from './i18n/index.js';
 import { isEnabled } from './util/featureFlags.js';
 import './styles/global.css';
 
@@ -67,6 +67,14 @@ window.addEventListener('error', (event) => {
   }
 });
 
+const rootEl = document.getElementById('root');
+if (!rootEl) {
+  throw new Error('Root element #root not found in index.html');
+}
+
+// The texts of the active language are their own download (i18n/bundles.lazy.js): the boot
+// shell of index.html stays up until they are here, so no key or wrong language is ever drawn.
+function start(root: HTMLElement): void {
 // §S-07 audit fix (AUDIT-3) — wire boot orchestration into the React entry.
 // The D028 vanilla→React swap left schema migrations + tier rotation + cloud
 // restore wired only into the retired src/main.js. Fire-and-forget here so
@@ -76,12 +84,7 @@ window.addEventListener('error', (event) => {
 // invariants. Fresh-login restore is triggered separately in AuthCallback.
 void runReactBoot();
 
-const rootEl = document.getElementById('root');
-if (!rootEl) {
-  throw new Error('Root element #root not found in index.html');
-}
-
-createRoot(rootEl).render(
+createRoot(root).render(
   <StrictMode>
     {/* React Router v7: state updates already run in React.startTransition (the old v7_startTransition flag is the default). */}
     <ThemeSync />
@@ -89,6 +92,15 @@ createRoot(rootEl).render(
     <RouterProvider router={router} />
   </StrictMode>
 );
+}
+void loadActiveBundle().then(() => start(rootEl), () => {
+  // Neither language came: no connection and no cache, or a deploy replaced the files. A
+  // reload fetches the new page; once per tab, then again when the connection is back.
+  window.addEventListener('online', () => window.location.reload());
+  if (sessionStorage.getItem('andura-texts-retry')) return;
+  sessionStorage.setItem('andura-texts-retry', '1');
+  if (navigator.onLine) window.location.reload();
+});
 
 // LOCK V1 D060 + D064 — PWA quadruple optimization §4 modulepreload + hash-agnostic requestIdleCallback pattern (DECISIONS.md §D060 + §D064)
 // Perf chat 5 MODULEPRELOAD-CRITICAL-CHUNKS-FIX (Lighthouse post-lazy

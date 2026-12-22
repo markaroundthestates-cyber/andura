@@ -6,7 +6,7 @@
 // and syncs <html lang>; reload-free swap requires t()-wired consumer screens.
 
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RotateCcw, ChevronRight, RefreshCcw, GitBranch, DownloadCloud, Bug, Download, Monitor, Copy } from 'lucide-react';
 import { useSettingsStore } from '../../../stores/settingsStore';
@@ -50,14 +50,17 @@ export function SettingsPrefs(): JSX.Element {
   // §i18n 2026-05-28 — live language switch. setLocale() persists to
   // localStorage (`sf.locale`), syncs `<html lang>`, and updates the cached
   // locale so t() picks the new bundle on the next render. We mirror the
-  // chosen value into local React state so the UI flips immediately (without
-  // waiting for a full re-render cycle triggered by an external listener).
+  // chosen value into local React state so the UI flips. The value comes from
+  // the change signal: a language not downloaded yet is shown only once it is here.
   const [locale, setLocaleState] = useState<Locale>(() => getCurrentLocale() as Locale);
+  useEffect(() => {
+    const onChange = (): void => setLocaleState(getCurrentLocale() as Locale);
+    window.addEventListener('andura:localechange', onChange);
+    return () => window.removeEventListener('andura:localechange', onChange);
+  }, []);
 
   function handleLocaleChange(next: Locale): void {
-    if (next === locale) return;
     setLocale(next);
-    setLocaleState(next);
   }
 
   // D107 phase 1 — permanent interaction-log controls. The flag lives in
