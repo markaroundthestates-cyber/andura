@@ -36,6 +36,7 @@ import { useScheduleStore } from '../../../stores/scheduleStore';
 import type { LivePlan, SessionPlanOptions } from '../../../stores/workoutStore';
 import { holdInvite, leaveLive, markInviteAnswered, startLiveSession } from '../../../lib/liveSession';
 import { Kicker } from '../../../components/pulse/Kicker';
+import { WhatChanged } from '../../../components/Antrenor/WhatChanged';
 import { t } from '../../../../i18n/index.js';
 import type { IntensityMod } from './EnergyCheck';
 
@@ -528,6 +529,9 @@ export function WorkoutPreview(): JSX.Element {
         </div>
       ) : (
       <>
+      {!loading && workout && displayExercises && !livePlan && (
+        <WhatChanged workout={workout} exercises={displayExercises} pain={!!painContext} userIntensity={userIntensity} />
+      )}
       {/* F-workout-preview/T4 — Exercise list numbered. Mockup parity
           andura-clasic.html#L941-985. Renders engine exercises.
           Each row: numbered badge + name + detail (sets/reps) + dumbbell icon. */}

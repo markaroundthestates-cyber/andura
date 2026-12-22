@@ -34,6 +34,7 @@ import { useGym } from '../../../components/skins/GymScene';
 import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { PulseButton } from '../../../components/pulse/PulseButton';
 import { CoachKicker, CoachSurface, useSignatureOn } from '../../../components/Antrenor/CoachSurface';
+import { WhatChanged } from '../../../components/Antrenor/WhatChanged';
 import { DisplayTitle, SignatureButton } from '../../../components/signature';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme, themeInk } from '../../../lib/theme';
@@ -493,6 +494,9 @@ export default function WorkoutPreview(): React.JSX.Element {
           </CoachSurface>
         ) : (
           <>
+            {workout && displayExercises && !livePlan && (
+              <WhatChanged workout={workout} exercises={displayExercises} pain={!!painContext} userIntensity={userIntensity} />
+            )}
             <View style={{ marginBottom: 10 }}>
               <CoachKicker>{t('workout.preview.exercisesHeading')}</CoachKicker>
             </View>

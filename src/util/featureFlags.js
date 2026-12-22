@@ -1032,6 +1032,10 @@ export const FLAGS = Object.freeze({
   //   main lift went over 8 weeks (up / holding / down, real kg x reps, cut-aware wording).
   //   Read-only narration; the plan is untouched. src/engine/progressTrend.ts.
   progres_lift_trend_v1: { rollout: 1, default: true },
+  // what_changed_v1 (2026-12-23) — one quiet line on the workout preview opens what is different
+  //   from the last session of the same kind, each with the engine's own reason. Read-only
+  //   narration; the plan is untouched. src/react/lib/whatChanged.ts.
+  what_changed_v1: { rollout: 1, default: true },
   // dp_pr_flags_recompute_v1 (2026-12-21, probe istoric1221) — a set corrected in Istoric or
   //   a deleted session refreshed pr-records but left the per-set isPR/prType of the OTHER
   //   sessions as they were (S1 100 -> 110 kept S2's 105 flagged; a typo 200 fixed to 100 left
