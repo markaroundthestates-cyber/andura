@@ -1841,6 +1841,9 @@ export async function composePlannedWorkoutToday(
         allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
       })
       : usedExercises;
+    // The evening half of a workout started in the morning: its sets are the ones still owed.
+    const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
+      .some((a) => a.kind === 'second-session' && a.cause === 'finish');
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
@@ -1991,6 +1994,10 @@ export async function composePlannedWorkoutToday(
         ? scaleSetsByEnergy(readinessScaled, energyMod.volumeFactor, emphasizedRoGroups, returningIds)
         : readinessScaled;
     }
+    // The set minimums above are for a whole day: one owed set came back as three.
+    if (finishing) {
+      energyScaled = energyScaled.map((e, i) => ({ ...e, sets: Math.min(e.sets, planExercises[i]!.sets) }));
+    }
     // FOCUS-FLOOR DROP-GUARD (dp_split_rebalance_v1) — on a slot-limited FOCUS day the
     // BLIND tail-first time-trim dropped the sole maintained leg / sole biceps slot OR
     // the emphasized width work (slot-guarantee + focus-policy place them, but they sit
@@ -2108,7 +2115,8 @@ export async function composePlannedWorkoutToday(
     const { __mevNeeds: mevNeeds, __mevAdded: mevAdded, __sessionSetCap: sessionSetCap } =
       plan as { __mevNeeds?: Record<string, number>; __mevAdded?: string[]; __sessionSetCap?: number | null };
     let trimmedExercises = paceTrimmed;
-    if (mevNeeds && !(readinessVolMult > 0 && readinessVolMult < 1)) {
+    // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
+    if (mevNeeds && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1)) {
       const ownMin = (xs: ReadonlyArray<TrimmableExercise>): number =>
         (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
       const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
