@@ -342,6 +342,9 @@ function WorkoutScreen(): React.JSX.Element {
   const [recKg, setRecKg] = useState<number>(slotTarget.kg);
   const [recReps, setRecReps] = useState<number>(slotTarget.reps);
   const [inputDirty, setInputDirty] = useState(false);
+  // The kg field alone: writing down 3 reps instead of 10 says nothing about the next load,
+  // so the next set still opens on the load the coach announces.
+  const [kgDirty, setKgDirty] = useState(false);
 
   // Seed the rest from the persisted store (app killed / backgrounded / resumed
   // mid-rest) — web parity. pendingAdvance is seeded whenever the session is
@@ -531,6 +534,7 @@ function WorkoutScreen(): React.JSX.Element {
     setSetLogged(false);
     setEditing(false);
     setInputDirty(false);
+    setKgDirty(false);
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
   useEffect(() => {
@@ -809,7 +813,7 @@ function WorkoutScreen(): React.JSX.Element {
         if (typeof adjust.newKg === 'number') nextRec.kg = adjust.newKg;
         if (typeof adjust.newReps === 'number') nextRec.reps = adjust.newReps;
         nextRec.msg = adjust.msg ?? null;
-        if (!inputDirty) {
+        if (!kgDirty) {
           if (typeof adjust.newKg === 'number') setKgInput(adjust.newKg);
           if (typeof adjust.newReps === 'number') setRepsInput(adjust.newReps);
         }
@@ -838,7 +842,7 @@ function WorkoutScreen(): React.JSX.Element {
           const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
           setRecKg(work);
           setRecReps(reps);
-          if (!inputDirty) {
+          if (!kgDirty) {
             setKgInput(work);
             setRepsInput(reps);
           }
@@ -977,6 +981,7 @@ function WorkoutScreen(): React.JSX.Element {
     if (res.field === 'reps') setRepsInput(suggested);
     else setKgInput(suggested);
     setInputDirty(true);
+    if (res.field !== 'reps') setKgDirty(true);
   }
 
   function handleAaForceContinue(): void {
@@ -1897,6 +1902,7 @@ function WorkoutScreen(): React.JSX.Element {
                 onKgChange={(n) => {
                   bumpActivity();
                   setInputDirty(true);
+                  setKgDirty(true);
                   setKgInput(n);
                 }}
                 onRepsChange={(n) => {
