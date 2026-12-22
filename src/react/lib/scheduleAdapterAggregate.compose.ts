@@ -8,7 +8,7 @@
 // the public API is unchanged.
 
 import { logger } from '../../util/logger.js';
-import { getDailyWorkout } from '../../engine/schedule/scheduleAdapter.js';
+import { getDailyWorkout, isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
@@ -27,7 +27,9 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
+import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
@@ -1731,7 +1733,7 @@ export async function composePlannedWorkoutToday(
       : plan.exercises ?? [];
     // dp_used_variant_v1 — a library twin he never trains → the twin he does (dp/usedVariant).
     const refusedNow = swapExclusions();
-    const planExercises = isEnabled('dp_used_variant_v1')
+    const usedExercises = isEnabled('dp_used_variant_v1')
       ? onUsedVariants(
         stationed,
         (n, token) => refusedNow !== null && isExcludedMovement(n, token, refusedNow),
@@ -1739,11 +1741,23 @@ export async function composePlannedWorkoutToday(
         isEnabled('dp_used_variant_equipment_v1') ? usedVariantEquipmentGate(userState.user) : undefined,
       )
       : stationed;
+    // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
+    const equipmentOk = usedVariantEquipmentGate(userState.user);
+    const planExercises: ReadonlyArray<(typeof usedExercises)[number] & { easierOf?: string }> = isEnabled('dp_bottom_rung_swap_v1')
+      ? onEasierLifts(usedExercises, {
+        now: now.getTime(),
+        minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
+        allowed: (n) => equipmentOk(n) && !isEquipmentMissingExercise(n)
+          && !(refusedNow !== null && isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1] ?? '', refusedNow)),
+      })
+      : usedExercises;
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
       const ex = planExercises[idx]!;
-      mapped.push(await composeStep(run, 'exercise', () =>
+      const easierNote = ex.easierOf
+        ? { swapReason: t('workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
+      const step = await composeStep(run, 'exercise', () =>
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the
       // synergist load the earlier compounds already imposed on it (intra-session
@@ -1758,7 +1772,8 @@ export async function composePlannedWorkoutToday(
         planExercises.slice(0, idx),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor },
       ),
-      ));
+      );
+      mapped.push(easierNote ? { ...step, ...easierNote } : step);
     }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same

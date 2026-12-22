@@ -687,6 +687,7 @@
       "warmupRampAriaLabel": "Warm-up sets for the first exercise",
       "exercisesHeading": "Exercises",
       "swappedPrefix": "Swapped · {reason}",
+      "tooHeavyAtBottom": "{original}: its lightest load is still too heavy",
       "exerciseDetail": "{sets} sets - {kg} kg - {reps} reps",
       "exerciseDetailPerHand": "{sets} sets - {kg} kg/hand - {reps} reps",
       "exerciseDetailBodyweight": "{sets} sets - bodyweight - {reps} reps",

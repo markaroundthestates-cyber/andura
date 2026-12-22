@@ -3151,6 +3151,9 @@ export const FLAGS = Object.freeze({
   // dp_glute_squat_credit_v1 (founder 2026-12-22) — a squat, lunge or hinge set counts as half
   // a set toward the weekly glute minimum; at least half of it stays direct. Not on a glute focus.
   dp_glute_squat_credit_v1: { rollout: 1, default: true },
+  // dp_bottom_rung_swap_v1 (founder 2026-12-22) — the lightest load of a lift missed its reps two
+  // sessions in a row (dp/tooHeavyFloor.js): the slot takes an easier lift of the same movement.
+  dp_bottom_rung_swap_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
