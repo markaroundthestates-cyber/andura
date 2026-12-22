@@ -132,6 +132,16 @@ describe('Workout: "Plec in cateva minute"', () => {
     expect(kept()).toEqual([3, 3, 3, 3]);
   });
 
+  it('counts the rest that is running on the screen', async () => {
+    const bench = [{ ...LIST[0]!, sets: 5 }];
+    await openScreen({
+      exIdx: 0, history: { 0: [benchSet, benchSet] }, phase: 'rest', restEndsAt: Date.now() + 180_000, restInitialSec: 180,
+      sessionExercises: { sessionStart: start, list: bench },
+    });
+    await choose(5);
+    expect(screen.getByTestId('time-left-preview').textContent).toContain('Raman: Bench Press (inca 1 set).');
+  });
+
   it('an exercise replaced after the cut comes back with all its sets on undo', async () => {
     await openScreen({ exIdx: 2 });
     await choose(5);

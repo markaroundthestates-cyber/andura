@@ -86,6 +86,24 @@ describe('planTimeLeft', () => {
     expect(planTimeLeft(at(list), week({ emphasized: new Set(['biceps']) }), 5).stays.map((e) => e.name)).toEqual([CURL]);
   });
 
+  it('the rest already running is part of the minutes left', () => {
+    const list = [row(BENCH, 5, 180)];
+    const s = at(list, { 0: sets(2) });
+    // 3 min of rest + a set (50 s) = 3:50. A second one ends at 7:40.
+    expect(planTimeLeft({ ...s, restLeftSec: 180 }, week(), 5).stays).toEqual([{ name: BENCH, sets: 1, started: true }]);
+    expect(planTimeLeft(s, week(), 5).stays[0]!.sets).toBe(2); // 50 s + 180 s + 50 s
+    // A rest longer than the minutes left still leaves one set.
+    expect(planTimeLeft({ ...s, restLeftSec: 400 }, week(), 5).stays[0]!.sets).toBe(1);
+  });
+
+  it('a short rest on an exercise that goes costs nothing on the one that stays', () => {
+    const pulldown = row(PULLDOWN, 4, 120);
+    const alone = planTimeLeft(at([pulldown]), week(), 8).stays;
+    const beside = planTimeLeft(at([pulldown, row(CURL, 3, 30)]), week(), 8);
+    expect(beside.goes.map((e) => e.name)).toEqual([CURL]);
+    expect(beside.stays).toEqual(alone);
+  });
+
   it('time for everything: nothing changes', () => {
     const p = planTimeLeft(at([row(CURL, 2, 60)]), week(), 20);
     expect(p.changed).toBe(false);

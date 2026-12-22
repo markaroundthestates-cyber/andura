@@ -42,6 +42,7 @@ export function useTimeLeft(args: Args): { sheet: TimeLeftSheetState; openSheet:
   const { exercises, safeExIdx } = args;
   const history = useWorkoutStore((s) => s.history);
   const dropped = useWorkoutStore((s) => s.droppedExercises);
+  const restEndsAt = useWorkoutStore((s) => (s.phase === 'rest' ? s.restEndsAt : null));
   const [open, setOpen] = useState(false);
   const [minutes, setMinutes] = useState<number | null>(null);
   const now = useRef(args);
@@ -51,8 +52,9 @@ export function useTimeLeft(args: Args): { sheet: TimeLeftSheetState; openSheet:
 
   const plan = useMemo(() => {
     if (!open || minutes === null || exercises === null) return null;
-    return planTimeLeft({ list: exercises, history, dropped, current: safeExIdx }, weekForTimeLeft({ list: exercises, history }), minutes);
-  }, [open, minutes, exercises, history, dropped, safeExIdx]);
+    const restLeftSec = restEndsAt === null ? 0 : Math.max(0, (restEndsAt - Date.now()) / 1000);
+    return planTimeLeft({ list: exercises, history, dropped, current: safeExIdx, restLeftSec }, weekForTimeLeft({ list: exercises, history }), minutes);
+  }, [open, minutes, exercises, history, dropped, safeExIdx, restEndsAt]);
 
   const close = useCallback((): void => setOpen(false), []);
 

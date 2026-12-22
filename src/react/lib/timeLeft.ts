@@ -29,6 +29,8 @@ export interface TimeLeftSession {
   dropped: Readonly<Record<number, unknown>>;
   /** The slot the screen is on: earlier ones left open were skipped by the user. */
   current: number;
+  /** Seconds left of the rest already running: they pass before the next set. */
+  restLeftSec?: number;
 }
 
 export interface TimeLeftWeek {
@@ -107,13 +109,17 @@ export function planTimeLeft(s: TimeLeftSession, week: TimeLeftWeek, minutes: nu
     return mine && !s.dropped[i] && sets > 0 ? [{ i, started: logged(i) > 0, row: { ...e, sets } }] : [];
   });
   const ranked = byImportance(open, week);
+  const rows = ranked.map((o) => ({ ...o.row, id: String(o.i) }));
   // The estimate counts a rest after every set and a walk to every exercise: he does not
   // rest after the last set, and he already stands at an exercise under way.
-  const spare = open.length === 0 ? 0
-    : (Math.min(...open.map((o) => o.row.restSec || 0)) + (open.some((o) => o.i === s.current && o.started) ? 60 : 0)) / 60;
-  const kept = trimSessionToTimeBudget(
-    ranked.map((o) => ({ ...o.row, id: String(o.i) })), 0, minutes / Math.max(1, week.pace) + spare, undefined, true, true,
-  );
+  const spare = (of: ReadonlyArray<{ id?: string; restSec: number }>): number =>
+    (Math.min(...of.map((e) => e.restSec || 0)) + (logged(s.current) > 0 && of.some((e) => e.id === String(s.current)) ? 60 : 0)) / 60;
+  const cap = Math.max(0, minutes - (s.restLeftSec ?? 0) / 60) / Math.max(1, week.pace);
+  const fit = (extra: number): typeof rows => trimSessionToTimeBudget(rows, 0, cap + extra, undefined, true, true) as typeof rows;
+  // What is spared belongs to what stays, known only after a first cut.
+  let kept = fit(spare(rows));
+  const again = fit(spare(kept));
+  if (spare(again) >= spare(kept)) kept = again;
   const keptSets = new Map(kept.map((e) => [Number(e.id), e.sets]));
   const plan: TimeLeftPlan = { list: full, stays: [], goes: [], changed: false };
   const list = full.slice();
