@@ -60,9 +60,9 @@ interface AllowEntry {
 }
 const ALLOWLIST: readonly AllowEntry[] = [
   // Contact email — identical in every locale, not translatable copy.
-  { file: 'src/react/routes/screens/Privacy.tsx', value: 'privacy@andura.app', why: 'contact email (locale-invariant)' },
-  { file: 'src/react/routes/screens/Terms.tsx', value: 'privacy@andura.app', why: 'contact email (locale-invariant)' },
-  { file: 'src/react/routes/screens/cont/SettingsPrivacy.tsx', value: 'privacy@andura.app', why: 'contact email (locale-invariant)' },
+  { file: 'src/react/routes/screens/Privacy.tsx', value: 'support@andura.app', why: 'contact email (locale-invariant)' },
+  { file: 'src/react/routes/screens/Terms.tsx', value: 'support@andura.app', why: 'contact email (locale-invariant)' },
+  { file: 'src/react/routes/screens/cont/SettingsPrivacy.tsx', value: 'support@andura.app', why: 'contact email (locale-invariant)' },
   // Brand URL shown as link text — brand name, not translatable copy.
   { file: 'src/react/routes/screens/cont/SettingsAbout.tsx', value: 'andura.app', why: 'brand URL link text' },
   // Language picker header renders "<localized> / Language" — the localized

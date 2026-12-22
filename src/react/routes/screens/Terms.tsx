@@ -148,10 +148,10 @@ export function Terms(): JSX.Element {
           <p className="text-xs text-ink2 pt-2">
             {t('legalPage.termsQuestions')}{' '}
             <a
-              href="mailto:privacy@andura.app"
+              href="mailto:support@andura.app"
               className="underline text-brick"
             >
-              privacy@andura.app
+              support@andura.app
             </a>
           </p>
         </article>

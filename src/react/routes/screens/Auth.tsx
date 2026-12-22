@@ -603,7 +603,7 @@ function LegalModal({
           {!isTerms && (
             <>
               {' '}{t('auth.legal.gdprPrefix')}{' '}
-              <a href="mailto:privacy@andura.app" className="underline text-brick">
+              <a href="mailto:support@andura.app" className="underline text-brick">
                 {t('auth.legal.gdprEmail')}
               </a>
             </>

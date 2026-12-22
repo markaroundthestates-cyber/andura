@@ -124,10 +124,10 @@ export function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {
                       seg,
                       <a
                         key={`storage-${i}`}
-                        href="mailto:privacy@andura.app"
+                        href="mailto:support@andura.app"
                         className="text-brick underline"
                       >
-                        privacy@andura.app
+                        support@andura.app
                       </a>,
                     ]
                   : [seg]
@@ -151,10 +151,10 @@ export function SettingsPrivacy({ embedded = false }: { embedded?: boolean } = {
                       seg,
                       <a
                         key={`contact-${i}`}
-                        href="mailto:privacy@andura.app"
+                        href="mailto:support@andura.app"
                         className="text-brick underline"
                       >
-                        privacy@andura.app
+                        support@andura.app
                       </a>,
                     ]
                   : [seg]
