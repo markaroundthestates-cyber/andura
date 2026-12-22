@@ -5,7 +5,7 @@
 //                 logged), against the app's own target (1.8 g/kg, userProfile)
 //   - readiness ← the daily energy answers, scored like the readiness card (the answer
 //                 plus the food of the day before, against what he usually eats)
-//   - logs      ← the training log (streak, inactivity, untrained groups)
+//   - logs      ← the training log plus the logged classes (streak, inactivity, untrained groups)
 //   - groups    ← only the big groups he has trained before, so a group the plan never
 //                 gave him is not "untrained"
 // Not passed on purpose (see getProactiveAlerts): kcals (compared with a flat constant,
@@ -19,6 +19,8 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useNutritionStore } from '../stores/nutritionStore';
+import { useOnboardingStore } from '../stores/onboardingStore';
+import { useAerobicStore } from '../stores/aerobicStore';
 import { computeProteinTargetG, readUserWeightKg } from './userProfile';
 import { readPlannedSessionsPerWeek } from './userTdee';
 import { usualKcalBefore } from './fuel';
@@ -73,7 +75,9 @@ export function proactiveContext(nowMs: number = clockNow()): Record<string, unk
   const logs = Array.isArray(logsRaw) ? (logsRaw as Array<{ ex?: string; baseline?: boolean }>) : [];
   const muscleExercises: Record<string, string[]> = {};
   const seen = new Set<string>();
-  for (const l of logs) {
+  // Classes only: no gym plan, so no lifting group is "untrained".
+  const classesOnly = useOnboardingStore.getState().data.trainingType === 'aerobic';
+  for (const l of classesOnly ? [] : logs) {
     if (!l || typeof l.ex !== 'string' || l.baseline || seen.has(l.ex)) continue;
     seen.add(l.ex);
     const group = getExerciseMetadata(resolveCanonical(l.ex))?.muscle_target_primary;
@@ -81,12 +85,19 @@ export function proactiveContext(nowMs: number = clockNow()): Record<string, unk
     (muscleExercises[group] ??= []).push(l.ex);
   }
 
+  // A class is training: it ends a break and keeps a streak. Anchored on its own day
+  // (a class can be logged days later).
+  const trained = logs.length === 0 ? logs : [...logs, ...useAerobicStore.getState().sessions.map((c) => {
+    const sameDay = todDate(new Date(c.ts)) === c.date;
+    return { date: c.date, ts: sameDay ? c.ts : new Date(`${c.date}T12:00:00`).getTime() };
+  })];
+
   return {
     nowMs,
     user: { weight, proteinTargetG },
     prots: Object.keys(prots).length === 2 ? prots : null,
     readiness,
-    logs,
+    logs: trained,
     muscleExercises,
     undertrainedMinDays: UNTRAINED_MIN_DAYS,
     inactivityMinDays: inactivityMinDays(readPlannedSessionsPerWeek()),
