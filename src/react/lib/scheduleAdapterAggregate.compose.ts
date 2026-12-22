@@ -9,6 +9,7 @@
 
 import { logger } from '../../util/logger.js';
 import { getDailyWorkout, isEquipmentMissingExercise } from '../../engine/schedule/scheduleAdapter.js';
+import { crowdedLifts } from '../../engine/crowdedStations.js';
 import { getReadinessVerdict } from '../../engine/readiness.js';
 import { signalBus, type SessionSignalTrace } from './signalBus';
 import { buildDecisionTrace } from './decisionTrace';
@@ -1636,6 +1637,8 @@ function proposalFor(
   const logs = (DB.get('logs') ?? []) as Parameters<typeof detectStagnation>[1];
   // Holding the load is the goal of a cut, not a plateau.
   const cut = resolveActivePhase() === 'CUT';
+  // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
+  const crowded = isEnabled('dp_crowded_station_v1') ? crowdedLifts(nowMs) : null;
   return findProposal(names, {
     nowMs,
     firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
@@ -1643,7 +1646,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && mayPlan(n, refused),
+    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
     stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
   });
 }
