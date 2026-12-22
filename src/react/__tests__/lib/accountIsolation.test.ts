@@ -66,6 +66,20 @@ afterEach(() => {
 
 const leaked = (): string[] => writes.filter((w) => w.url.includes(`users/${B}`) && w.body.includes(A_SESSION.title)).map((w) => w.url);
 
+describe('retired data', () => {
+  it('a winner of the A/B experiment restored from the account is cleared at boot, here and there', async () => {
+    signIn(A);
+    localStorage.setItem(DATA_OWNER_UID_KEY, A);
+    answers[`users/${A}.json`] = { 'dp-nof1-preference': [{ name: 'Leg Press', arm: 'volume', decidedTs: 1, slopeA: 2, slopeB: 1 }] };
+    await runPostAuthSync();
+    expect(JSON.parse(localStorage.getItem('dp-nof1-preference') ?? 'null')).toBeNull();
+    writes = [];
+    await syncToFirebase();
+    const sent = JSON.parse(writes.find((w) => w.url.includes(`users/${A}.json`))!.body) as Record<string, { ts: number; v: unknown }>;
+    expect(sent['_lww_dp-nof1-preference']).toEqual({ ts: expect.any(Number), v: null });
+  });
+});
+
 describe('late answers', () => {
   it('A\'s workout push waiting on a read never lands in B\'s cloud', async () => {
     signIn(A);

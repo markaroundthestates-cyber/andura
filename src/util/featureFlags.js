@@ -1749,7 +1749,10 @@ export const FLAGS = Object.freeze({
   // advanceExperiment is its core). New persistence: dp-nof1-preference (EN-name-
   // keyed sync) + dp-nof1-experiment (in-flight state, sync). Daniel-flag (the most
   // novel + moat-personalization item).
-  dp_nof1_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
+  // OFF 2026-12-22 (audit R5-151..159): nothing ever varied the sets between arm A and arm B,
+  // so the winner was noise, yet it changed that lift by a set for good. What it stored is
+  // cleared at boot (dp/nof1.js retireNof1).
+  dp_nof1_v1: { rollout: 0, default: false },
 
   // §B027/D-4 audit fix (D046 §3.4 REVERSE FIX+FLIP-ON pre-Beta) — Bayesian
   // Nutrition Kalman 1D enable. Daniel CEO directive verbatim 2026-05-21:

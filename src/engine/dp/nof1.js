@@ -30,9 +30,25 @@
 
 import { DB } from '../../db.js';
 import { now as clockNow } from '../clock.js'; // M-3 audit: injectable clock
+import { isEnabled } from '../../util/featureFlags.js';
 
 export const NOF1_PREFERENCE_KEY = 'dp-nof1-preference';   // EN-name-keyed, synced
 export const NOF1_EXPERIMENT_KEY = 'dp-nof1-experiment';   // single in-flight state, synced
+
+/** The one-shot "you respond better to..." line of the post-session summary (this device only). */
+export const NOF1_NARRATION_KEY = 'dp-nof1-narration';
+
+/**
+ * The experiment is off (audit R5-151): drop the winners it stored. Run after a pull. Written
+ * as null, not removed: the preference syncs last-write-wins, so the clearing reaches the
+ * account and the other devices instead of being undone by their copy.
+ */
+export function retireNof1() {
+  if (isEnabled('dp_nof1_v1')) return;
+  for (const key of [NOF1_PREFERENCE_KEY, NOF1_NARRATION_KEY]) {
+    if (DB.get(key) != null) DB.set(key, null);
+  }
+}
 
 // ── Tunables (sim-swept + Daniel-reviewed; LIVE since dp_nof1_v1 ON 2026-06-14) ─
 export const NOF1_BLOCK_SESSIONS = 3;   // sessions per arm (arm A then arm B)

@@ -44,6 +44,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Trophy, Check } from 'lucide-react';
 import { DB } from '../../../../db.js';
+import { isEnabled } from '../../../../util/featureFlags.js';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { useCoachStore } from '../../../stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../lib/coachVoice';
@@ -141,6 +142,7 @@ export function PostSummary(): JSX.Element {
   // never recomputes / changes the plan. Fail-silent (DB unavailable → no line).
   const [nof1Line] = useState<string | null>(() => {
     try {
+      if (!isEnabled('dp_nof1_v1')) return null;
       const rec = DB.get('dp-nof1-narration') as
         | { exercise?: string; arm?: string }
         | null;
