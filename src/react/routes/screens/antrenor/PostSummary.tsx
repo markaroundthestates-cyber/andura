@@ -49,6 +49,8 @@ import { useCoachStore } from '../../../stores/coachStore';
 import { coachPick, type CoachVoiceEndSessionRating } from '../../../lib/coachVoice';
 import { sessionMuscles } from '../../../lib/sessionTitle';
 import { getStreakStats } from '../../../lib/prHistoryAggregate';
+import { sessionKcal } from '../../../lib/sessionKcal';
+import { getCurrentWeightKg } from '../../../lib/userTdee';
 import { gotoPath } from '../../../lib/navigation';
 import { t } from '../../../../i18n/index.js';
 import { useCountUp } from '../../../hooks/useCountUp';
@@ -162,9 +164,7 @@ export function PostSummary(): JSX.Element {
   const sets = lastSession?.sets ?? parsed.sets;
   const dur = lastSession?.durationMin ?? parsed.dur;
   const volume = lastSession?.volumeKg ?? parsed.volume;
-  // Phase 4 kcal estimate: volume * 0.03 (rough empirical formula).
-  // Phase 5+ wire la BMR + duration based calculation.
-  const kcal = Math.round(volume * 0.03);
+  const kcal = sessionKcal(dur, getCurrentWeightKg());
 
   // Tasteful count-up on the closure stat numbers (2026-05-27). Values are
   // synchronous from the store, so the hook initializes to the real number →
@@ -172,7 +172,7 @@ export function PostSummary(): JSX.Element {
   // in a live browser the numbers roll up. Snaps under reduced motion.
   const setsDisplay = useCountUp(sets);
   const volumeDisplay = useCountUp(volume);
-  const kcalDisplay = useCountUp(kcal);
+  const kcalDisplay = useCountUp(kcal ?? 0);
 
   const coachKey = lastRating ? mapRatingToCoachKey(lastRating as SessionRating) : null;
   const coachLine = coachKey ? coachPick('endSession', coachKey, 0) : '';
@@ -332,7 +332,7 @@ export function PostSummary(): JSX.Element {
         <StatCell label={t('postSummary.statsLabels.duration')} value={t('postSummary.statsLabels.durationValue', { min: dur })} testId="summary-duration" />
         <StatCell label={t('postSummary.statsLabels.setsLogged')} value={setsDisplay.toString()} testId="summary-sets" />
         <StatCell label={t('postSummary.statsLabels.totalVolume')} value={`${formatKg(volumeDisplay)} kg`} testId="summary-volume" />
-        <StatCell label={t('postSummary.statsLabels.kcalEstimate')} value={kcalDisplay.toString()} testId="summary-kcal" />
+        <StatCell label={t('postSummary.statsLabels.kcalEstimate')} value={kcal === null ? '-' : kcalDisplay.toString()} testId="summary-kcal" />
       </div>
 
       {/* §F-post-summary-03 Grupe musculare pills — mockup L1673-1680.
