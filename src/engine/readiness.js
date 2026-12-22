@@ -88,7 +88,7 @@ export function getReadinessVerdict(score, { isInCut = false, hasHistory = true 
   } else {
     // Phase normala / BULK — logica originala. PR-day DOAR cand exista istoric:
     // user fresh (hasHistory=false) primeste 'Sesiune normala', NU 'Zi de PR'.
-    if (score >= READINESS_PR && hasHistory) return { key: 'PR_DAY', label: 'Zi de PR',          color: 'var(--green)',    volumeMultiplier: 1.1,  canPR: true  };
+    if (score >= READINESS_PR && hasHistory) return { key: 'PR_DAY', label: 'Zi de PR',          color: 'var(--green)',    volumeMultiplier: isEnabled('dp_pr_day_normal_sets_v1') ? 1.0 : 1.1, canPR: true };
     if (score >= READINESS_HIGH) return { key: 'NORMAL',   label: 'Sesiune normala',   color: 'var(--accent)',   volumeMultiplier: 1.0,  canPR: false };
     if (score >= READINESS_MED)  return { key: 'MODERATE', label: 'Sesiune moderata',  color: 'var(--accent2)',  volumeMultiplier: 0.85, canPR: false };
     if (score >= READINESS_LOW)  return { key: 'LIGHT',    label: 'Sesiune usoara',    color: 'var(--accent3)',  volumeMultiplier: 0.7,  canPR: false };

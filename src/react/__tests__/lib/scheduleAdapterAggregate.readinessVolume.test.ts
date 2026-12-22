@@ -1,14 +1,14 @@
 // F2 #1 — readiness volumeMultiplier consumption (Path A: sets, not weight).
 //
 // readiness.js getReadinessVerdict() emits a GRADED per-band multiplier
-// (PR_DAY 1.1 / NORMAL 1.0 / MODERATE 0.85 / LIGHT 0.7) that was COMPUTED but
+// (PR_DAY 1.0 / NORMAL 1.0 / MODERATE 0.85 / LIGHT 0.7) that was COMPUTED but
 // DROPPED — the only live readiness effect was the binary dp.js < 60 weight
 // HOLD cliff, so MODERATE vs LIGHT produced ZERO plan difference. This wire
 // scales SETS by the verdict, floored at the trim floor, leaving the weight to
 // the cliff. These tests assert the value now MOVES the plan (the provable
 // dropped -> applied for a non-pipeline engine, per F2 spec §2 Test).
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { scaleSetsByReadiness, scaleSetsByEnergy } from '../../lib/scheduleAdapterAggregate';
 import { getReadinessVerdict } from '../../../engine/readiness.js';
 import type { PlannedExercise } from '../../lib/engineWrappers';
@@ -18,6 +18,9 @@ const MIN_SETS_PER_EX = 2; // mirror of the compose-module floor
 function ex(name: string, sets: number): PlannedExercise {
   return { id: name, name, engineName: name, sets, targetReps: 8, targetKg: 40, restSec: 90 };
 }
+
+// The old PR-day set boost; the cut and no-history gates below only matter with it.
+const boostOn = () => localStorage.setItem('_devFlags', JSON.stringify({ dp_pr_day_normal_sets_v1: false }));
 
 // A 4-exercise session, 3 working sets each (the spec's 4x3 fixture).
 const session = (): PlannedExercise[] => [
@@ -54,10 +57,13 @@ describe('scaleSetsByReadiness — graded readiness ramp on SETS', () => {
     expect(mod[0]!.sets).toBe(3);
   });
 
-  it('PR day (high score, history) -> 1.1 -> MORE sets', () => {
-    // 4 * 1.1 = 4.4 -> round 4 (no change on small counts); 10 * 1.1 = 11 -> +1
-    const pr = scaleSetsByReadiness([ex('Squat', 10)], 95);
-    expect(pr[0]!.sets).toBe(11);
+  it('PR day (high score, history) -> the planned sets', () => {
+    expect(scaleSetsByReadiness([ex('Squat', 5), ex('Leg Curl', 3)], 95).map((e) => e.sets)).toEqual([5, 3]);
+  });
+
+  it('dp_pr_day_normal_sets_v1 off -> the old +10%: 5 sets became 6', () => {
+    boostOn();
+    expect(scaleSetsByReadiness([ex('Squat', 5), ex('Leg Curl', 3)], 95).map((e) => e.sets)).toEqual([6, 3]);
   });
 
   it('floor: never below MIN_SETS_PER_EX even at the lightest band', () => {
@@ -93,6 +99,7 @@ describe('scaleSetsByReadiness — graded readiness ramp on SETS', () => {
 // the exact case the readiness model suppresses (getReadinessVerdict's isInCut path
 // maps a CUT-high to SOLID 1.0). The isInCut param threads the cut state through.
 describe('scaleSetsByReadiness — no PR-day set boost during a CUT', () => {
+  beforeEach(boostOn);
   it('CUT user at PR readiness (95) → no ×1.1 boost (SOLID 1.0 → sets unchanged)', () => {
     // 10 sets × 1.1 = 11 when NOT in cut; in a cut the verdict is SOLID (1.0) → 10.
     const inCut = scaleSetsByReadiness([ex('Squat', 10)], 95, true);
@@ -121,6 +128,7 @@ describe('scaleSetsByReadiness — no PR-day set boost during a CUT', () => {
 // (+1 set on >=5-set lifts) while the card (getReadiness, which DOES thread
 // hasHistory) showed NORMAL. The hasHistory param mirrors the card's gate.
 describe('scaleSetsByReadiness — hasHistory gates the PR-day boost', () => {
+  beforeEach(boostOn);
   it('NO history at PR readiness (95) → no ×1.1 boost (NORMAL → sets unchanged)', () => {
     // 11 working sets × 1.1 = 12.1 → 12 WITH history; with NO history the verdict is
     // NORMAL (1.0) → 11 (no phantom boost while the card reads NORMAL).
