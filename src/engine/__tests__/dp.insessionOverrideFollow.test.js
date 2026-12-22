@@ -52,6 +52,14 @@ describe('a load he chose himself — the next set follows him', () => {
     expect(adjust('Cable Curl', P, { kg: 18, reps: 11 }, { kg: 23, reps: 10 }).newReps).toBeUndefined();
   });
 
+  it('the lightest load done as shown is not a lighter choice (dp_override_bottom_rung_v1, audit R5-063)', () => {
+    // 8 kg is the lightest dumbbell here.
+    expect(adjust('Hammer Curl', P, { kg: 8, reps: 12 }, { kg: 8, reps: 8 })).toMatchObject({ adjust: true, newReps: 8, holdKg: 8 });
+    expect(adjust('Hammer Curl', U, { kg: 8, reps: 12 }, { kg: 8, reps: 13 })).toMatchObject({ adjust: true, dir: 'up', newReps: 13 });
+    flags({ dp_override_bottom_rung_v1: false });
+    expect(adjust('Hammer Curl', P, { kg: 8, reps: 12 }, { kg: 8, reps: 8 })).toEqual({ adjust: false });
+  });
+
   it('Dan, Incline DB Curl: 12x10 shown, 14x8 potrivit → stays on 14, and is not called easy', () => {
     const r = adjust('Incline DB Curl', P, { kg: 12, reps: 10 }, { kg: 14, reps: 8 });
     if (r.adjust) expect(r.msg).not.toMatch(/usor|easy/i);

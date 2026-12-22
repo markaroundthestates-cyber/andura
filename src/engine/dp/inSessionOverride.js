@@ -74,7 +74,7 @@ const E1RM_UP_MARGIN = 1.10;
  * @returns {({adjust:boolean, dir?:string, newKg?:number, msg?:string})|null}
  */
 export function manualOverrideDownTarget(
-  { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep = false, loggedReps, recReps, followReps = false },
+  { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep = false, loggedReps, recReps, followReps = false, strictBelow = false },
   { getPrevWeight, roundToStep, t },
 ) {
   if (wasManualOverride !== true || !haveRec) return null;
@@ -89,7 +89,8 @@ export function manualOverrideDownTarget(
   // 73 for all three ("nu tine cont de cat bag eu"). A deliberate pin down IS the
   // signal; the noise band only made sense for sub-step differences.
   const below = followOneStep ? logged <= getPrevWeight(rec, ex) + 1e-9 : logged < getPrevWeight(rec, ex);
-  if (!below) return null;
+  // strictBelow (dp_override_bottom_rung_v1): on the lightest load the step below is itself.
+  if (!below || (strictBelow && logged >= rec)) return null;
   // followOneStep: the next set's REPS also follow what he just did when he fell
   // short at the lighter load (66x8 on a 73x10 rec → next 66x8, not 66x10).
   const reps = Number(loggedReps);
@@ -173,7 +174,7 @@ export function overrideReadsLoad({ wasManualOverride, loggedKg, recKg, isStreng
  * @returns {({adjust:boolean, dir?:string, newKg?:number, msg?:string})|null}
  */
 export function manualOverrideTarget(
-  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false, followReps = false, upReps = false },
+  { wasManualOverride, haveRec, loggedKg, loggedReps, recKg, recReps, lastRPE, ex, followOneStep = false, followReps = false, upReps = false, strictBelow = false },
   { getPrevWeight, getNextWeight, roundToStep, e1RMForSet, t },
 ) {
   if (wasManualOverride !== true || !haveRec) return null;
@@ -183,7 +184,7 @@ export function manualOverrideTarget(
 
   // LOWER override → the existing DOWN anchor (unchanged semantics).
   const down = manualOverrideDownTarget(
-    { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep, loggedReps, recReps, followReps },
+    { wasManualOverride, haveRec, loggedKg, recKg, lastRPE, ex, followOneStep, loggedReps, recReps, followReps, strictBelow },
     { getPrevWeight, roundToStep, t },
   );
   if (down) return down;

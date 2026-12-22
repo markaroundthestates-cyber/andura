@@ -944,6 +944,10 @@ export const FLAGS = Object.freeze({
   //   the reps of the lighter one: 14 x 9 on a 9 x 11 target asked for 14 x 11. On his load the
   //   reps are his; one rung past it, never more than he did. Pinned OFF in fp + sims.
   dp_override_up_reps_v1: { rollout: 1, default: true },
+  // dp_override_bottom_rung_v1 (audit R5-063) — on the lightest load nothing is one step below, so
+  //   the prescribed load itself read as a lighter choice: 8 of 12 there asked for 12 again. Only a
+  //   load under the prescribed one is a lighter choice. Pinned OFF in fp + sims.
+  dp_override_bottom_rung_v1: { rollout: 1, default: true },
   // dp_energy_scale_v1 (founder 2026-12-14: "andura nu stie sa isi dea seama in ce deficit
   // sunt mereu?") — the energy magnitude behind the cut volume/RIR/deload reads the deficit
   // the scale shows (6-week Theil-Sen trend, 14-day settle after a phase change, stale/
