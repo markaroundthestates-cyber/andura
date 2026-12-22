@@ -2574,6 +2574,12 @@ export const FLAGS = Object.freeze({
   // Kill-switch: flip default false → the pattern's full load.
   dp_coldstart_light_lifts_v1: { rollout: 1, default: true },
 
+  // dp_one_arm_cable_unit_v1 (founder 2026-12-22) — a cable isolation done with one hand on
+  // one stack (laterals, rear delt, one-arm curls and extensions) starts from a dumbbell at
+  // the same unit, not at 2.2x; and a dumbbell from it not at 0.45x. No history only.
+  // Pinned OFF in fp + calibration-sim. Kill-switch: flip default false.
+  dp_one_arm_cable_unit_v1: { rollout: 1, default: true },
+
   // F5 cross-day lat-iso dedup (Daniel coach-review 2026-06-10 + the D117 #2
   // "Upper 8→7" intent). The v-taper lat_isolation weekly minimum (1/wk) was
   // translated into a per-session requirement on EVERY qualifying day → Machine

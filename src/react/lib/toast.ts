@@ -25,6 +25,11 @@ import type { ReactNode } from 'react';
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'error' | 'critical';
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
 export interface ToastInput {
   message: ReactNode;
   variant?: ToastVariant;
@@ -32,6 +37,8 @@ export interface ToastInput {
   dismissible?: boolean;
   /** Override auto-dismiss duration ms. 0 = never. */
   durationMs?: number;
+  /** One button on the toast ("Anuleaza"); pressing it also closes the toast. */
+  action?: ToastAction;
 }
 
 export interface ToastItem {
@@ -41,6 +48,7 @@ export interface ToastItem {
   dismissible: boolean;
   durationMs: number;
   createdAt: number;
+  action?: ToastAction;
 }
 
 type Listener = (items: readonly ToastItem[]) => void;
@@ -80,7 +88,8 @@ function show(input: ToastInput): string {
   // §32-M5 audit fix — suppress rapid-fire duplicate: if an identical
   // message+variant is already visible, return its id instead of stacking.
   const dup = items.find((t) => t.message === input.message && t.variant === variant);
-  if (dup) return dup.id;
+  // With an action the new one replaces it: its undo belongs to the latest change.
+  if (dup && !input.action) return dup.id;
   const id = `t${++nextId}`;
   const item: ToastItem = {
     id,
@@ -89,12 +98,17 @@ function show(input: ToastInput): string {
     dismissible,
     durationMs,
     createdAt: Date.now(),
+    ...(input.action ? { action: input.action } : {}),
   };
   // Cap visible — §32-H3: evict oldest NON-critical first; only if all
   // remaining are critical, evict the oldest overall.
-  const next = [...items, item];
+  // One still offering an action goes after the plain ones.
+  const next = [...items.filter((t) => t !== dup), item];
   if (next.length > MAX_VISIBLE) {
-    const evictIdx = next.findIndex((t) => t.variant !== 'critical');
+    const plainIdx = next.findIndex((t) => t.variant !== 'critical' && !t.action);
+    const evictIdx = plainIdx >= 0 && plainIdx < next.length - 1
+      ? plainIdx
+      : next.findIndex((t) => t.variant !== 'critical');
     if (evictIdx >= 0 && evictIdx < next.length - 1) {
       next.splice(evictIdx, 1);
     } else {

@@ -212,6 +212,7 @@ describe('(b) sync round-trip guard (#41) — reversible encode, byte-identical'
       'dp-temperament',
       'dp-fatigue-curve',
       'dp-nof1-preference',
+      'wv2-exclusion-info',
     ];
     for (const k of expected) {
       expect(NAME_KEYED_SYNC_KEYS.includes(k), `${k} missing from NAME_KEYED_SYNC_KEYS`).toBe(true);

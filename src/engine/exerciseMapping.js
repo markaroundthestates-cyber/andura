@@ -42,6 +42,7 @@ export const SIMILAR_EXERCISES = {
   'DB Lateral Raise': ['Cable Lateral Raise', 'Machine Lateral Raise'],
   'Cable Lateral Raise': ['DB Lateral Raise', 'Machine Lateral Raise'],
   'Machine Lateral Raise': ['DB Lateral Raise', 'Cable Lateral Raise'],
+  'Egyptian Lateral Raise': ['Cable Lateral Raise', 'DB Lateral Raise', 'Machine Lateral Raise'],
   'Cable Rear Delt Fly': ['DB Rear Delt Fly', 'Reverse Pec Deck', 'Face Pull'],
   'DB Rear Delt Fly': ['Cable Rear Delt Fly', 'Reverse Pec Deck', 'Face Pull'],
   'Face Pull': ['Cable Rear Delt Fly', 'DB Rear Delt Fly'],
@@ -215,6 +216,27 @@ const PATTERN_CONVERSION = /** @type {Record<string, number>} */ ({
 const UNILATERAL_RE = /lunge|split squat|step-?up|single-leg|pistol/i;
 const UNILATERAL_SHARE = 0.55;
 
+// dp_one_arm_cable_unit_v1 (founder 2026-12-22: Cable Lateral Raise opened at 18 kg on one
+// arm off his DB Lateral Raise 8 x 12). The 2.20 / 0.45 above are for a stack pulled by both
+// hands. On these each hand has its own handle and its own stack, so the pin and the
+// dumbbell are the same unit: the same-equipment default applies, both ways.
+const ONE_ARM_CABLE = new Set([
+  'Cable Lateral Raise', 'Lateral Raises (cable)', 'Behind-the-Back Cable Lateral', 'Egyptian Lateral Raise',
+  'Cable Rear Delt Fly', 'Rear Delt Cable', 'Standing Cable Rear Delt', 'Single-Arm Rear Delt',
+  'Reverse Cable Crossover', 'Single-Arm Face Pull', 'Single-Arm Cable Fly',
+  'Bayesian Curl', 'Cable Curl Single-Arm', 'Cable Curl Cross-Body Single', 'Cable Concentration Curl',
+  'Cable Triceps Pushdown Single-Arm', 'Cable Single-Arm Overhead Triceps Extension',
+  'Cable Triceps Kickback Single-Arm',
+]);
+
+/**
+ * True for a cable isolation where one hand holds one stack (flag dp_one_arm_cable_unit_v1).
+ * @param {string} name @returns {boolean}
+ */
+export function isOneArmCable(name) {
+  return ONE_ARM_CABLE.has(name) && isEnabled('dp_one_arm_cable_unit_v1');
+}
+
 export function getSimilarityMultiplier(target, source, getEquipType, getPattern) {
   const ratios = /** @type {Record<string, number>} */ (SIMILARITY_RATIO);
   const curated = ratios[target + '_' + source];
@@ -244,7 +266,8 @@ export function getSimilarityMultiplier(target, source, getEquipType, getPattern
     if (tEq && sEq && tEq !== sEq) {
       if (tEq === 'barbell' && sEq === 'machine' && !/smith/i.test(source) && isEnabled('dp_machine_to_free_discount_v1')) return MACHINE_TO_BARBELL * oneLeg;
       const conv = EQUIP_CONVERSION[tEq + '_' + sEq];
-      if (typeof conv === 'number') return conv * oneLeg;
+      const perHand = (tEq === 'dumbbell' && isOneArmCable(source)) || (sEq === 'dumbbell' && isOneArmCable(target));
+      if (typeof conv === 'number' && !perHand) return conv * oneLeg;
     }
   }
   return (ratios['default'] || 0.9) * oneLeg; // (4) legacy default

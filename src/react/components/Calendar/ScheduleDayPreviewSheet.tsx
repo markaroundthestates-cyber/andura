@@ -46,7 +46,7 @@ import {
   resolveSessionTitle,
   dateForWeekdayIndex,
 } from '../../lib/engineWrappers';
-import { addMissingEquipmentExercise } from '../../../engine/schedule/scheduleAdapter.js';
+import { excludeExercise } from '../../lib/excludeExercise';
 import type { PlannedWorkoutOutput, PlannedExercise } from '../../lib/engineWrappers';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../lib/scheduleAdapterAggregate';
 import { useWorkoutStore } from '../../stores/workoutStore';
@@ -275,7 +275,10 @@ export function ScheduleDayPreviewSheet({
   // by getDailyWorkout, same store as the library + in-session "Aparat lipsa"). Then
   // bump reloadKey so the proposal recomputes and the engine swaps in an alternative.
   function handleCantDo(ex: PlannedExercise): void {
-    addMissingEquipmentExercise(ex.engineName ?? ex.name);
+    excludeExercise(ex.engineName ?? ex.name, ex.name, 'calendar', () => {
+      setSwappedName(null);
+      setReloadKey((k) => k + 1);
+    });
     setSwappedName(ex.name);
     setExpandedIdx(null);
     setReloadKey((k) => k + 1);

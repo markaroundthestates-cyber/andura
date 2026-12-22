@@ -131,6 +131,7 @@ function toMediaSlug(engineName: string): string {
 const ALIAS_OVERRIDE: Readonly<Record<string, string>> = {
   'Lateral Raises': 'DB Lateral Raise',
   'Lateral Raises (cable)': 'Cable Lateral Raise',
+  'Egyptian Lateral Raise': 'Cable Lateral Raise',
   'Rear Delt Fly': 'DB Rear Delt Fly',
   'Rear Delt Cable': 'Cable Rear Delt Fly',
   'Overhead Triceps': 'Cable Overhead Triceps Extension Rope',

@@ -9600,6 +9600,48 @@
     "status": "CORE_AUTO",
     "id": "cable-lateral-raise"
   },
+  "Egyptian Lateral Raise": {
+    "nameRo": "Ridicari laterale egiptene la cablu",
+    "nameEn": "Egyptian Lateral Raise",
+    "equipment_type": "cable",
+    "equipment_alternatives": [
+      "Cable Lateral Raise",
+      "DB Lateral Raise",
+      "Machine Lateral Raise"
+    ],
+    "force_demand": "medium",
+    "tier": 2,
+    "muscle_target_primary": "umeri",
+    "muscle_target_secondary": [],
+    "skill_level": "beginner",
+    "fallback_cascade": [
+      {
+        "type": "easier_machine",
+        "exercise_id": "Machine Lateral Raise"
+      },
+      {
+        "type": "assisted_variant",
+        "exercise_id": "DB Lateral Raise"
+      },
+      {
+        "type": "muscle_group_compose",
+        "exercise_ids": [
+          "DB Lateral Raise",
+          "Hammer Strength Lateral"
+        ]
+      },
+      {
+        "type": "bodyweight",
+        "exercise_id": "Pike Push-up"
+      },
+      {
+        "type": "light_variant",
+        "exercise_id": "Wall Pike Push-up"
+      }
+    ],
+    "status": "MANUAL",
+    "id": "egyptian-lateral-raise"
+  },
   "Machine Lateral Raise": {
     "nameRo": "Ridicari laterale la aparat",
     "nameEn": "Machine Lateral Raise",

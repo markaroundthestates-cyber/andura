@@ -17,6 +17,7 @@
 
 import { classifyPattern } from './ceiling.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { isOneArmCable } from '../exerciseMapping.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 // ── POPULATION PRIOR (spec §9) — LIVE: dp_population_prior_v1 is ON (rollout 1) ──
@@ -183,6 +184,9 @@ export function lightLiftShare(ex) {
  * @returns {number} 0..1
  */
 export function lightLiftTransfer(ex, src) {
+  // A one-arm cable off a per-hand dumbbell is already one arm to one arm. A bell held in
+  // both hands is a total, so there the one-side share still applies.
+  if (isOneArmCable(ex) && getExerciseMetadata(src)?.equipment_type === 'dumbbell' && !/two-hand/i.test(src)) return 1;
   return Math.min(1, lightLiftShare(ex) / lightLiftShare(src));
 }
 

@@ -47,6 +47,8 @@ export {
 
 export {
   EQUIPMENT_MISSING_EXERCISES_KEY,
+  EXCLUSION_INFO_KEY,
+  getExclusionInfo,
   getMissingEquipmentExercises,
   setMissingEquipmentExercises,
   addMissingEquipmentExercise,
@@ -64,6 +66,7 @@ export {
   getRefusalCounter,
   incrementRefusal,
   resetRefusalCounter,
+  restoreRefusal,
   undoRefusal,
 } from './scheduleAdapter/refusalFlowStorage.js';
 

@@ -65,6 +65,8 @@ export type CascadeStepType =
  *                      draws from (kills esoteric variants reaching a normal user).
  *   - FALLBACK:        used only when equipment forces it (no CORE_AUTO fits).
  *   - MANUAL_ADVANCED: in the library, never auto-recommended (skill/risk).
+ *   - MANUAL:          the user picks it (library, swap sheet) and logs it; the coach
+ *                      never proposes it, not even once it has history.
  *   - ALIAS:           alternative name for the same movement.
  *   - MODIFIER:        a technique over an exercise, not a separate exercise.
  *   - DEPRECATED:      removed from selection entirely.
@@ -74,6 +76,7 @@ export type ExerciseStatus =
   | 'CORE_AUTO'
   | 'FALLBACK'
   | 'MANUAL_ADVANCED'
+  | 'MANUAL'
   | 'ALIAS'
   | 'MODIFIER'
   | 'DEPRECATED';
@@ -157,6 +160,7 @@ const EXERCISE_STATUSES: ReadonlySet<string> = new Set([
   'CORE_AUTO',
   'FALLBACK',
   'MANUAL_ADVANCED',
+  'MANUAL',
   'ALIAS',
   'MODIFIER',
   'DEPRECATED',

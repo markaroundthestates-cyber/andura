@@ -27,12 +27,12 @@ import {
   getMissingEquipment,
   saveMissingEquipment,
   getMissingEquipmentExercises,
-  addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
 } from '../../../../src/engine/schedule/scheduleAdapter.js';
 import { EXERCISE_METADATA } from '../../../../src/engine/exerciseLibrary.js';
 import { translateMissingToCoarse } from '../../../../src/engine/equipmentMap.js';
 import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { excludeExercise, exclusionNotes } from '../../../../src/react/lib/excludeExercise';
 import { useTheme } from '../../../lib/theme';
 import { radius, withAlpha } from '../../../lib/tokens';
 import { t } from '../../../../src/i18n/index.js';
@@ -89,6 +89,8 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
   // exercise stays out of future sessions until removed here (= got the machine).
   const [missingExercises, setMissingExercises] = useState<readonly string[]>(() => getMissingEquipmentExercises());
 
+  const notes = exclusionNotes();
+
   function removeExercise(engineName: string): void {
     setMissingExercises(removeMissingEquipmentExercise(engineName));
   }
@@ -108,7 +110,8 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
   }, [addQuery, missingExercises]);
 
   function addExercise(engineName: string): void {
-    setMissingExercises(addMissingEquipmentExercise(engineName));
+    setMissingExercises(excludeExercise(engineName, toExerciseDisplay(engineName).name, 'equipment',
+      () => setMissingExercises(getMissingEquipmentExercises())));
     setAddQuery('');
   }
 
@@ -268,9 +271,16 @@ export default function AparateLipsa({ embedded = false }: { embedded?: boolean 
                     testID={`equip-missing-row-${engineName}`}
                     style={[rowStyle, { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, paddingLeft: 14, paddingRight: 4 }]}
                   >
-                    <Text numberOfLines={1} className="font-sans font-semibold" style={{ flex: 1, fontSize: 14, color: colors.ink2 }}>
-                      {name}
-                    </Text>
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} className="font-sans font-semibold" style={{ fontSize: 14, color: colors.ink2 }}>
+                        {name}
+                      </Text>
+                      {notes[engineName] && (
+                        <Text testID={`equip-missing-note-${engineName}`} style={{ fontSize: 12, color: colors.ink3 }}>
+                          {notes[engineName]}
+                        </Text>
+                      )}
+                    </View>
                     <PressScale
                       testID={`equip-missing-remove-${engineName}`}
                       hitSlop={{ top: 6, bottom: 6 }}

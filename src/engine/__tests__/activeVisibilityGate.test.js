@@ -62,8 +62,8 @@ describe('ACTIVE visibility gate — single source of truth', () => {
     // The canonical leg press the engine anchors IS the 45deg sled identity.
     expect(EXERCISE_METADATA['Leg Press'].status).toBe('CORE_AUTO');
     expect(EXERCISE_METADATA['Leg Press'].nameRo).toBe('Presa de picioare la 45 grade');
-    // Full library untouched (reversibility): all 657 still present (+ Adduction Machine 2026-10-10).
-    expect(Object.keys(EXERCISE_METADATA).length).toBe(658);
+    // Full library untouched (reversibility): all 657 still present (+ Adduction Machine 2026-10-10, Egyptian Lateral Raise 2026-12-22).
+    expect(Object.keys(EXERCISE_METADATA).length).toBe(659);
   });
 });
 

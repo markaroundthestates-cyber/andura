@@ -21,7 +21,7 @@ export const USER_DATA_KEYS = [
   'dp-nof1-preference', 'dp-nof1-experiment', 'dp-behavior-tuning', 'dp-gyms', 'tombstones',
   // the user's per-exercise exclusions ("Nu pot face asta" / "Aparat lipsa"), synced
   // last-write-wins from 2026-10-23 (sync_exclusions_lww_v1).
-  'wv2-equipment-missing-exercises', 'wv2-missing-equipment',
+  'wv2-equipment-missing-exercises', 'wv2-exclusion-info', 'wv2-missing-equipment',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
   // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
@@ -199,6 +199,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'dp-behavior-tuning': 'mutable',
   'dp-gyms': 'mutable',
   'wv2-equipment-missing-exercises': 'mutable',
+  'wv2-exclusion-info': 'mutable', // when and from where each exclusion was made (LWW)
   'meso-deload-pull': 'mutable', // the mesocycle's deload pull-forward latch (LWW)
   'app-locale': 'mutable', // app language (LWW)
   'andura-skin': 'mutable', // character theme {id, mode} (LWW)

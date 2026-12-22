@@ -24,7 +24,8 @@ const LIB = exercisesData;
 /** @param {string} name */
 function isActive(name) {
   const m = LIB[name];
-  return !!m && ACTIVE_STATUSES.has(/** @type {string} */ (m.status));
+  // MANUAL (Egyptian Lateral Raise, 2026-12-22): never auto-picked, but the user logs it.
+  return !!m && (m.status === 'MANUAL' || ACTIVE_STATUSES.has(/** @type {string} */ (m.status)));
 }
 
 describe('F-1: every tuning-table key names a LIVE active CORE_AUTO exercise', () => {

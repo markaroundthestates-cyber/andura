@@ -39,12 +39,12 @@ import {
   getMissingEquipment,
   saveMissingEquipment,
   getMissingEquipmentExercises,
-  addMissingEquipmentExercise,
   removeMissingEquipmentExercise,
 } from '../../../../engine/schedule/scheduleAdapter.js';
 import { EXERCISE_METADATA } from '../../../../engine/exerciseLibrary.js';
 import { translateMissingToCoarse } from '../../../../engine/equipmentMap.js';
 import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { excludeExercise, exclusionNotes } from '../../../lib/excludeExercise';
 
 interface EquipmentItem {
   /** Stable persistence/engine id (wv2-missing-equipment); label localized
@@ -93,6 +93,8 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
     () => getMissingEquipmentExercises()
   );
 
+  const notes = exclusionNotes();
+
   function removeExercise(engineName: string): void {
     setMissingExercises(removeMissingEquipmentExercise(engineName));
   }
@@ -102,7 +104,7 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
   // for the in-session "Aparat lipsa" confirm, he can pre-exclude it here. Search
   // is a typeahead over the SAME library source the Biblioteca uses (CORE_AUTO),
   // by RO display name; selecting one writes the EN canonical engineName to the
-  // SAME store (addMissingEquipmentExercise) so the existing list + next-compose
+  // SAME store (excludeExercise) so the existing list + next-compose
   // exclusion pick it up. Built once (the library is static).
   const [addQuery, setAddQuery] = useState('');
   const addOptions = useMemo<readonly { engineName: string; display: string }[]>(() => {
@@ -128,7 +130,8 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
   }, [addQuery, addOptions, missingExercises]);
 
   function addExercise(engineName: string): void {
-    setMissingExercises(addMissingEquipmentExercise(engineName));
+    setMissingExercises(excludeExercise(engineName, toExerciseDisplay(engineName).name, 'equipment',
+      () => setMissingExercises(getMissingEquipmentExercises())));
     setAddQuery('');
   }
 
@@ -315,8 +318,15 @@ export function AparateLipsa({ embedded = false }: { embedded?: boolean } = {}):
                 data-testid={`equip-missing-row-${engineName}`}
                 className="pulse-card pulse-card-tight flex items-center gap-3 p-3.5"
               >
-                <span className="flex-1 text-sm font-semibold text-ink2 truncate">
-                  {toExerciseDisplay(engineName).name}
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-ink2 truncate">
+                    {toExerciseDisplay(engineName).name}
+                  </span>
+                  {notes[engineName] && (
+                    <span className="block text-xs text-ink3" data-testid={`equip-missing-note-${engineName}`}>
+                      {notes[engineName]}
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"

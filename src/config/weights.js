@@ -170,6 +170,7 @@ export const EXERCISE_EQUIPMENT_MAP = {
   'DB Lateral Raise':      'light_iso_db',
   'Leaning Lateral Raise': 'light_iso_db',
   'Cable Lateral Raise':   'light_iso_cable',
+  'Egyptian Lateral Raise': 'light_iso_cable',
   'Machine Lateral Raise': 'light_iso_cable',
   'Leg Extension':         'leg_machine',
   'Leg Curl':              'leg_machine',

@@ -197,6 +197,7 @@ export const EXERCISE_TIER_RANK = Object.freeze({
   "Curtsy Lunge": 'B',
   "DB Hip Thrust": 'B',
   "DB Lateral Raise": 'B',
+  "Egyptian Lateral Raise": 'B', // MANUAL: never auto-selected; not S/A, which TIER_SELECTABLE_SA would admit
   "DB Lunge": 'B',
   "DB Pullover": 'B',
   "DB Shoulder Press": 'B',

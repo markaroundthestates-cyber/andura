@@ -51,6 +51,7 @@ const BASE_WEIGHTS = {
   'Reverse Pec Deck': 8,
   'DB Lateral Raise': 5,
   'Cable Lateral Raise': 5,
+  'Egyptian Lateral Raise': 5,
   'Machine Lateral Raise': 7,
   'Leaning Lateral Raise': 5,
   'Leg Press': 80,
@@ -168,6 +169,7 @@ const BW_FRACTION = /** @type {Record<string, number>} */ ({
   'Reverse Pec Deck': 0.15,
   'DB Lateral Raise': 0.075,
   'Cable Lateral Raise': 0.075,
+  'Egyptian Lateral Raise': 0.075,
   'Machine Lateral Raise': 0.10,
   'Leaning Lateral Raise': 0.075,
 });
