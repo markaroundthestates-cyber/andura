@@ -2230,6 +2230,9 @@ export const FLAGS = Object.freeze({
   // no Behind-the-Back Cable Lateral / Dip on any focus/freq, lateral routes to the safe
   // scapular-plane variant) + the movementExclusion regression test.
   dp_shoulder_safe_v1: { rollout: 1, default: true },
+  // dp_shoulder_incline_v1 (founder 2026-12-22) — the same shoulder report also takes the
+  // incline presses out until the pain is cleared. Selection only. OFF → previous plan.
+  dp_shoulder_incline_v1: { rollout: 1, default: true },
 
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /
