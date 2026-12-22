@@ -41,8 +41,8 @@ export interface ChangeLine {
 }
 
 export interface WhatChanged {
-  /** When the session compared with was done. */
-  since: number;
+  /** When the session compared with was done; null when a load told here was last done on another day. */
+  since: number | null;
   lines: ChangeLine[];
 }
 
@@ -148,7 +148,7 @@ export function whatChanged(input: WhatChangedInput): WhatChanged | null {
   const why = (key: string, vars: Record<string, string | number> = {}): string => text(`why.${key}`, vars);
 
   // ── Loads, each against the last time he did that lift ──
-  const loads: Array<ChangeLine & { share: number; dir: number; returning: boolean; assisted: boolean; afterDeload: boolean }> = [];
+  const loads: Array<ChangeLine & { share: number; dir: number; returning: boolean; assisted: boolean; afterDeload: boolean; otherDay: boolean }> = [];
   for (const [lift, ex] of today) {
     // A bodyweight lift is saved with the body in its kg: the added weight is not known back.
     if (!base.lifts.has(lift) || ex.isBodyweight) continue;
@@ -169,9 +169,14 @@ export function whatChanged(input: WhatChangedInput): WhatChanged | null {
       returning: ex.recReason?.status === 'RETURN DELOAD',
       assisted,
       afterDeload: last.s.deload === true,
+      otherDay: last.s !== base.s,
     });
   }
-  const moved = (dir: number): boolean => loads.some((l) => l.dir === dir && !l.assisted);
+  const count = (dir: number): number => loads.filter((l) => l.dir === dir && !l.assisted).length;
+  const moved = (dir: number): boolean => count(dir) > 0;
+  /** What most weights do today; nothing when as many go the other way. */
+  const allLoads = (dir: number, reason: string): ChangeLine[] => (count(dir) > count(-dir)
+    ? [{ text: text(`${moved(-dir) ? 'mostly' : 'all'}${dir > 0 ? 'Heavier' : 'Lighter'}`), why: reason }] : []);
   const setsThen = countSets(base.lifts);
   const sizeStep = (sets: number): number => (Math.abs(todaySets - sets) >= Math.max(LENGTH_SETS, sets * LENGTH_SHARE) ? Math.sign(todaySets - sets) : 0);
   // Two leg days a week can have their own lengths: only one unlike all of them is told.
@@ -187,15 +192,15 @@ export function whatChanged(input: WhatChangedInput): WhatChanged | null {
   if (load === 'deload') {
     if (!wasDeload && (moved(-1) || longer < 0)) lines.push({ text: text('lighterWeek'), why: deloadKind ? why(deloadKind) : null });
   } else if (load === 'harder') {
-    if (moved(1)) lines.push({ text: text('heavier'), why: why('harder') });
+    lines.push(...allLoads(1, why('harder')));
   } else if (load !== null) {
-    if (moved(-1)) lines.push({ text: text('lighter'), why: why(load) });
+    lines.push(...allLoads(-1, why(load)));
   } else if (back) {
-    lines.push({ text: text('lighter'), why: why('back') });
+    lines.push(...allLoads(-1, why('back')));
   } else if (ramp) {
-    lines.push({ text: text('heavier'), why: why('ramp') });
+    lines.push(...allLoads(1, why('ramp')));
   } else if (wasDeload && loads.some((l) => l.afterDeload && l.dir > 0 && !l.assisted)) {
-    lines.push({ text: text('heavier'), why: why('afterLighterWeek') });
+    lines.push(...allLoads(1, why('afterLighterWeek')));
   }
 
   // ── Another lift in the place of one from last time ──
@@ -238,13 +243,12 @@ export function whatChanged(input: WhatChangedInput): WhatChanged | null {
     lines.push({ text: text(longer < 0 ? 'shorter' : 'longer', { now: todaySets, was: setsThen }), why: byTime ? why('time', { min }) : null });
   }
 
-  if (load === null && !back) {
-    lines.push(...loads
-      .filter((l) => l.share > 0 && !l.afterDeload && !(ramp && l.returning && !l.assisted))
-      .sort((a, b) => Number(b.why !== null) - Number(a.why !== null) || b.share - a.share)
-      .map((l) => ({ text: l.text, why: l.why })));
-  }
-  return lines.length > 0 ? { since: base.s.ts, lines: lines.slice(0, MAX_LINES) } : null;
+  const each = load !== null || back ? [] : loads
+    .filter((l) => l.share > 0 && !l.afterDeload && !(ramp && l.returning && !l.assisted))
+    .sort((a, b) => Number(b.why !== null) - Number(a.why !== null) || b.share - a.share)
+    .slice(0, Math.max(0, MAX_LINES - lines.length));
+  lines.push(...each.map((l) => ({ text: l.text, why: l.why })));
+  return lines.length > 0 ? { since: each.some((l) => l.otherDay) ? null : base.s.ts, lines: lines.slice(0, MAX_LINES) } : null;
 }
 
 /** "Fata de antrenamentul din 12 decembrie." */

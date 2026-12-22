@@ -199,6 +199,20 @@ describe('the whole session', () => {
     expect(told({ sessions: [session(daysAgo(14), LEGS), week] })).toEqual(['Azi ai greutati mai mari. | Data trecuta era o saptamana mai usoara.']);
     expect(run({ sessions: [week], exercises: plan().map((e) => ({ ...e, targetKg: e.targetKg * 0.85 })), load: 'deload' })).toBeNull();
   });
+  it('after a lighter week, with one lift down: most weights, not all; as many down as up says nothing of all', () => {
+    const week = session(daysAgo(7), Object.fromEntries(Object.entries(LEGS).map(([n, s]) => [n, s.map(([kg, r]) => [kg * 0.85, r] as const)])), { deload: true });
+    const curl = lift('Leg Curl', 3, 25);
+    expect(told({ sessions: [session(daysAgo(14), LEGS), week], exercises: plan({ 'Leg Curl': curl }) }))
+      .toEqual(['Cele mai multe greutati sunt mai mari azi. | Data trecuta era o saptamana mai usoara.']);
+    const same = (n: string) => lift(n, 3, week.exercises!.find((e) => e.engineName === n)!.sets[0]!.kg);
+    expect(told({ sessions: [week], exercises: plan({ 'Leg Curl': curl, 'Leg Press': lift('Leg Press', 4, 102), 'Romanian Deadlift': same('Romanian Deadlift'), 'Calf Raises': same('Calf Raises') }) })).toEqual([]);
+  });
+  it('a load last done on another day: no date over the list', () => {
+    const push = session(daysAgo(3), { 'Flat DB Press': [[30, 10], [30, 10], [30, 10]], 'Leg Curl': [[30, 12]] });
+    const up = plan({ 'Leg Curl': lift('Leg Curl', 3, 35, inc(35)) });
+    expect(run({ sessions: [push, session(daysAgo(7), LEGS)], exercises: up })?.since).toBeNull();
+    expect(run({ sessions: [session(daysAgo(7), LEGS)], exercises: plan({ 'Leg Curl': lift('Leg Curl', 3, 40, inc(40)) }) })?.since).toBe(daysAgo(7));
+  });
   it('back after weeks away: one line', () => {
     const back = plan().map((e) => ({ ...e, targetKg: e.targetKg * 0.8, recReason: { status: 'RETURN DELOAD', note: `Pauza de ~5 saptamani · pornim usor la ${e.targetKg * 0.8} kg si urcam treptat, fara PR azi.` } }));
     const w = run({ exercises: back, sessions: [session(daysAgo(35), LEGS)] })!;

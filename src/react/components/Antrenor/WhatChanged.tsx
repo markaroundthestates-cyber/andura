@@ -32,7 +32,7 @@ export function WhatChanged({ workout, exercises, pain, userIntensity }: Props):
       </button>
       {open && (
         <div className="pulse-card p-3.5 flex flex-col gap-3" data-testid="preview-changed-details">
-          <p className="text-sm text-ink2">{changedSince(changed.since)}</p>
+          {changed.since !== null && <p className="text-sm text-ink2">{changedSince(changed.since)}</p>}
           {changed.lines.map((line) => (
             <div key={line.text} data-testid="preview-changed-line">
               <p className="text-base text-ink">{line.text}</p>

@@ -42,7 +42,7 @@ export function WhatChanged({ workout, exercises, pain, userIntensity }: Props):
       </PressScale>
       {open && (
         <CoachSurface testID="preview-changed-details" inner={{ padding: 14, gap: 12 }}>
-          <Text style={{ fontSize: 14, color: colors.ink2 }}>{changedSince(changed.since)}</Text>
+          {changed.since !== null && <Text style={{ fontSize: 14, color: colors.ink2 }}>{changedSince(changed.since)}</Text>}
           {changed.lines.map((line) => (
             <View key={line.text} testID="preview-changed-line">
               <Text style={{ fontSize: 15, lineHeight: 21, color: colors.ink }}>{line.text}</Text>
