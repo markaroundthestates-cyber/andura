@@ -315,6 +315,24 @@ export function Step5({ value, onChange }: OptionStepProps<Experience>): JSX.Ele
 // skips the lifts that could aggravate it from session 1. Same row pattern as experience.
 const INJURY_OPTIONS: ReadonlyArray<OnboardingInjury> = ['none', 'lombar', 'genunchi', 'umar'];
 
+/** "No problems", with pain still stored from before: delete it or keep it (lib/storedPain). */
+export function StoredPainQuestion({ labels, onDelete, onKeep }: { labels: string[]; onDelete: () => void; onKeep: () => void }): JSX.Element {
+  return (
+    <div className="mt-6 p-4 rounded-2xl border border-brick bg-paper2" data-testid="onb-stored-pain">
+      <h2 className="text-base font-semibold text-ink mb-1">{t('onboarding.steps.injury.storedTitle')}</h2>
+      <p className="text-sm text-ink2 mb-4">{t('onboarding.steps.injury.storedBody', { list: labels.join(', ') })}</p>
+      <div className="flex flex-col gap-2">
+        <button type="button" onClick={onDelete} data-testid="onb-stored-pain-delete" className="press-feedback min-h-[44px] px-4 py-3 rounded-xl border border-lineStrong text-sm font-semibold text-ink">
+          {t('onboarding.steps.injury.storedDelete')}
+        </button>
+        <button type="button" onClick={onKeep} data-testid="onb-stored-pain-keep" className="press-feedback min-h-[44px] px-4 py-3 rounded-xl border border-lineStrong text-sm font-semibold text-ink">
+          {t('onboarding.steps.injury.storedKeep')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function StepInjury({ value, onChange }: OptionStepProps<OnboardingInjury>): JSX.Element {
   return (
     <>

@@ -31,7 +31,8 @@ import { Kicker } from '../../components/pulse/Kicker';
 import { toast } from '../../lib/toast';
 import { t } from '../../../i18n/index.js';
 import { Step1, Step6, Step7Height } from './onboarding/NumericSteps';
-import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury } from './onboarding/ChoiceSteps';
+import { Step2, StepTrainingType, Step3, Step4, Step5, StepInjury, StoredPainQuestion } from './onboarding/ChoiceSteps';
+import { storedPainLabels, deleteStoredPain, keepStoredPain } from '../../lib/storedPain';
 import { Step8Summary } from './onboarding/Step8Summary';
 
 /** Local ISO YYYY-MM-DD (date-only) — mirror LogWeight.todayIso (date-tz local). */
@@ -64,6 +65,8 @@ export function Onboarding(): JSX.Element {
   // counter show the place in his list.
   const steps = onboardingSteps(data.trainingType);
   const position = steps.findIndex((s) => s >= stepNum) + 1;
+  // "No problems" while pain from before is still stored: Continue waits for his answer.
+  const storedPain = stepNum === 9 && (data.injury ?? 'none') === 'none' ? storedPainLabels() : [];
 
   // §30-C1 Big 6 bounds gate — keystroke commits allowed (UX: user types
   // "1" → "16" → "32" without blocking each digit); validation gate fires
@@ -107,6 +110,7 @@ export function Onboarding(): JSX.Element {
       if (data.height === null) return { ok: false, reason: t('onboarding.toast.completeHeight') };
       return resolveFieldCheck(validateOnboardingField('height', data.height));
     }
+    if (stepNum === 9 && storedPain.length > 0) return { ok: false, reason: t('onboarding.steps.injury.storedAnswer') };
     return { ok: true };
   }
 
@@ -143,8 +147,12 @@ export function Onboarding(): JSX.Element {
         toast.show({ message: t('onboarding.toast.completeAll'), variant: 'warning' });
       }
     } else {
-      navigate(`/onboarding/${steps.find((s) => s > stepNum)}`);
+      goNext();
     }
+  }
+
+  function goNext(): void {
+    navigate(`/onboarding/${steps.find((s) => s > stepNum)}`);
   }
 
   function back(): void {
@@ -203,6 +211,13 @@ export function Onboarding(): JSX.Element {
         {stepNum === 7 && <Step6 value={data.weight} onChange={(v) => setField('weight', v)} classesOnly={data.trainingType === 'aerobic'} />}
         {stepNum === 8 && <Step7Height value={data.height} onChange={(v) => setField('height', v)} />}
         {stepNum === 9 && <StepInjury value={data.injury ?? 'none'} onChange={(v) => setField('injury', v)} />}
+        {storedPain.length > 0 && (
+          <StoredPainQuestion
+            labels={storedPain}
+            onDelete={() => { deleteStoredPain(); goNext(); }}
+            onKeep={() => { keepStoredPain(); goNext(); }}
+          />
+        )}
         {stepNum === 10 && (
           <Step8Summary
             data={data}

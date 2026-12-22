@@ -2759,7 +2759,12 @@
       },
       "injury": {
         "title": "Does anything hurt?",
-        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout."
+        "desc": "If you have a problem, we skip the exercises that could make it worse from your first workout.",
+        "storedTitle": "Delete the pain you told us about before?",
+        "storedBody": "You told us about: {list}. As long as we keep it, the coach avoids exercises that could make it worse.",
+        "storedDelete": "Delete it, it no longer hurts",
+        "storedKeep": "Keep it",
+        "storedAnswer": "Choose whether to delete or keep the pain you told us about before"
       }
     },
     "options": {
