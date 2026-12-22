@@ -111,6 +111,7 @@ import {
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { closeIgnored } from '../../engine/liftProposalStorage.js';
+import { saveBusy } from '../../engine/crowdedStations.js';
 import { stampAfter } from '../lib/storeMerge';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
 import type { ExerciseHistoryEntry } from './workoutStore.types';
@@ -330,6 +331,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       finishSession: (finished) =>
         set((s) => {
           closeIgnored(); // a lift proposal he started past without answering
+          saveBusy(); // the machines he found busy today
           const summary = {
             ...finished,
             ...(ranAsDeload(s, s.sessionStart) ? { deload: true as const } : {}),

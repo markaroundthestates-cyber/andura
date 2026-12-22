@@ -28,11 +28,14 @@ const hisFirst = (/** @type {Cand} */ a, /** @type {Cand} */ b) =>
  *   progressing?: Set<string>|null,
  *   regular?: Map<string, number>|null,
  *   patternOf?: ((e: T) => 'vertical'|'row'|'other')|null,
- * }} o regular = days done per lift in the recent window; patternOf = back only
+ *   crowded?: ((name: string) => boolean)|null,
+ *   moveOf?: (e: T) => string,
+ * }} o regular = days done per lift in the recent window; patternOf = back only;
+ *   crowded = its station always has a queue (crowdedStations.js), needs moveOf
  * @returns {Array<T & {score: number}>} best first; `score` never rises along the list and
  *   is equal inside a tie
  */
-export function orderLifts(entries, { scoreOf, primacyOf, seedOf, logged, progressing, regular, patternOf }) {
+export function orderLifts(entries, { scoreOf, primacyOf, seedOf, logged, progressing, regular, patternOf, crowded, moveOf }) {
   /** @type {Cand[]} */
   const left = entries.map((e, i) => ({
     i,
@@ -71,6 +74,15 @@ export function orderLifts(entries, { scoreOf, primacyOf, seedOf, logged, progre
         if (c.primacy !== primacy || clearlyBetter(lead, score(c))) continue;
         if (!pick || c.known > pick.known || (c.known === pick.known && c.seed < pick.seed)) pick = c;
       }
+    }
+    // Always a queue there: an equally good lift of the same movement goes first.
+    if (pick && crowded?.(entries[pick.i].name) && moveOf) {
+      const { base, primacy, times, i } = pick;
+      const move = moveOf(entries[i]);
+      const free = left.filter((c) => !c.wait && c.primacy === primacy && (c.times > 0) === (times > 0)
+        && !clearlyBetter(base, c.base) && moveOf(entries[c.i]) === move && !crowded(entries[c.i].name));
+      free.sort(times > 0 ? hisFirst : (a, b) => (b.known - a.known) || (a.seed - b.seed));
+      pick = free[0] ?? pick;
     }
     const taken = /** @type {Cand} */ (pick);
     left.splice(left.indexOf(taken), 1);

@@ -3203,6 +3203,10 @@ export const FLAGS = Object.freeze({
   //   "try X instead of Y?" for one regular accessory, with the reason. engine/liftProposal.js.
   //   Needs dp_known_lifts_v1. Pinned OFF in fp + sims.
   dp_lift_proposal_v1: { rollout: 1, default: true },
+  // dp_crowded_station_v1 (founder 2026-12-22) — "Ocupat" on 3 days in 6 weeks at one station:
+  //   between equally good lifts of a movement the plan takes one that does not need it.
+  //   engine/crowdedStations.js. Needs dp_lift_scores_v1. Pinned OFF in fp + sims.
+  dp_crowded_station_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

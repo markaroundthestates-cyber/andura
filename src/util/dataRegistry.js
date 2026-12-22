@@ -24,6 +24,8 @@ export const USER_DATA_KEYS = [
   'wv2-equipment-missing-exercises', 'wv2-exclusion-info', 'wv2-missing-equipment',
   // dp_lift_proposal_v1 — answers to "try X instead of Y?", synced last-write-wins.
   'dp-lift-proposals',
+  // dp_crowded_station_v1 — when "Ocupat" was pressed, per gym and station, last-write-wins.
+  'dp-busy-stations',
   // dp_abs_direct_v1 — the direct-abs deficit gate's last state (device-local hysteresis).
   'abs-gate-open',
   // dp_behavioral_tier_v1 — when the behavioral tier first moved off the self-report, and
@@ -208,6 +210,7 @@ export const SYNC_CLASSIFICATION = Object.freeze({
   'wv2-partner-myname': 'mutable', // the name friends see (LWW)
   'wv2-missing-equipment': 'mutable', // missing equipment types (LWW)
   'dp-lift-proposals': 'mutable', // answers to lift proposals (LWW)
+  'dp-busy-stations': 'mutable', // busy stations (LWW)
 });
 
 // Returns all currently-stored keys that match a DYNAMIC_KEY_PREFIXES entry

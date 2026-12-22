@@ -25,6 +25,7 @@ import { getEquipmentType } from '../../../../../config/weights.js';
 import { moveSlot } from '../../../../lib/liveOrder';
 import { musclesForExercise } from '../../../../../engine/muscleMap.js';
 import { isEnabled } from '../../../../../util/featureFlags.js';
+import { noteBusy } from '../../../../../engine/crowdedStations.js';
 import { t } from '../../../../../i18n/index.js';
 
 // ── Busy-defer muscle-safety helper (founder 2026-06-12) ─────────────────────
@@ -393,6 +394,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
 
   const handleOcupat = useCallback((): void => {
     bumpActivity();
+    if (currentExercise.engineName) noteBusy(currentExercise.engineName);
     if (!deferCurrent(t('workout.swap.deferred', { name: currentExercise.name }))) {
       openPickList('equipment-swap');
       return;
