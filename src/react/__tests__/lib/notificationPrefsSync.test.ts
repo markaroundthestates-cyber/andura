@@ -77,14 +77,11 @@ describe('syncNotificationPrefs — RTDB write', () => {
   it('autenticat → PUT la users/<uid>/notificationPrefs cu ?auth=<idToken>', async () => {
     mockGetUserPath.mockReturnValue('users/abc123');
     mockGetIdToken.mockResolvedValue('tok-xyz');
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(null, { status: 200 }),
-    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('null', { status: 200 }));
 
     await syncNotificationPrefs();
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchSpy.mock.calls[0]!;
+    const [url, init] = fetchSpy.mock.calls.at(-1)!;
     expect(String(url)).toContain('users/abc123/notificationPrefs.json');
     expect(String(url)).toContain('auth=tok-xyz');
     expect(init?.method).toBe('PUT');
@@ -94,6 +91,23 @@ describe('syncNotificationPrefs — RTDB write', () => {
     expect(body).toHaveProperty('days');
     expect(body).toHaveProperty('time');
     expect(body).toHaveProperty('events');
+  });
+
+  // Audit 12-22: after a reinstall every switch reads as its default, and one change made on
+  // this screen sent all the defaults over the account's switches.
+  it('after a reinstall one change keeps the switches the account already had', async () => {
+    mockGetUserPath.mockReturnValue('users/abc123');
+    mockGetIdToken.mockResolvedValue('tok-xyz');
+    const account = { events: { 'daily-coach': false, 'session-missed': true, 'rest-timer': false } };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(account), { status: 200 }));
+    localStorage.setItem('wv2-notif-event-rest-timer', '1'); // the change just made here
+
+    await syncNotificationPrefs();
+
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    expect(JSON.parse(String(put[1]?.body)).events).toEqual({
+      'session-reminder': true, 'rest-timer': true, 'session-missed': true, 'daily-coach': false, 'weekly-summary': true,
+    });
   });
 
   it('NU arunca daca fetch rejecteaza (best-effort)', async () => {

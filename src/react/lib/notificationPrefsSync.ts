@@ -70,6 +70,20 @@ export function buildNotificationPrefs(): NotificationPrefs {
 }
 
 /**
+ * The event switches live on the device and in the account's notificationPrefs. After a
+ * reinstall this device has none: it takes the account's, or the next change made here would
+ * send the defaults over them (audit 12-22). Switches already set here are left alone.
+ */
+export function adoptNotificationEvents(prefs: unknown): void {
+  const events = (prefs as { events?: Record<string, unknown> } | null)?.events;
+  if (!events || typeof events !== 'object') return;
+  for (const { key } of EVENT_DEFAULTS) {
+    const name = `wv2-notif-event-${key}`;
+    if (typeof events[key] === 'boolean' && localStorage.getItem(name) === null) localStorage.setItem(name, events[key] ? '1' : '0');
+  }
+}
+
+/**
  * Fire-and-forget: scrie notificationPrefs la RTDB users/<uid>/
  * notificationPrefs via REST PUT autenticat. Anonim → no-op silent.
  * NU arunca niciodata (best-effort, mirror pushNotifications.ts).
@@ -79,13 +93,17 @@ export async function syncNotificationPrefs(): Promise<void> {
     const userPath = getUserPath();
     if (!userPath) return; // anonim → nimic de sincronizat server-side
 
-    const prefs = buildNotificationPrefs();
     const idToken = await getIdToken();
     const url = `${FIREBASE_URL}/${userPath}/notificationPrefs.json`
       + (idToken ? `?auth=${encodeURIComponent(idToken)}` : '');
+    if (EVENT_DEFAULTS.some((ev) => localStorage.getItem(`wv2-notif-event-${ev.key}`) === null)) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok || getUserPath() !== userPath) return;
+      adoptNotificationEvents(await res.json());
+    }
     await fetch(url, {
       method: 'PUT',
-      body: JSON.stringify(prefs),
+      body: JSON.stringify(buildNotificationPrefs()),
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(15000), // _fbFetch idiom: never hang
     });
