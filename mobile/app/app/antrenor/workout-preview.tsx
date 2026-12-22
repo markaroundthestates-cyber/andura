@@ -97,6 +97,9 @@ function parseJsonParam<T>(raw: string | string[] | undefined): T | null {
 export default function WorkoutPreview(): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const signature = useSignatureOn();
+  // Over a character strip the stats cross the picture: full ink and a shadow, as on Coach.
+  const statColor = signature ? colors.ink : colors.ink2;
+  const statText = { fontSize: 14, color: statColor, ...(signature ? { textShadowColor: 'rgba(0,0,0,0.9)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 } : {}) };
   const params = useLocalSearchParams<{
     intensityMod?: string;
     overrideKind?: string;
@@ -338,18 +341,18 @@ export default function WorkoutPreview(): React.JSX.Element {
           {!hasNoPlan && !loading && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, columnGap: 16, rowGap: 6 }}>
               <View testID="preview-duration" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Clock size={14} color={colors.ink2} />
-                <Text style={{ fontSize: 14, color: colors.ink2 }}>~ {duration} min</Text>
+                <Clock size={14} color={statColor} />
+                <Text style={statText}>~ {duration} min</Text>
               </View>
               <View testID="preview-exercise-count" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Layers size={14} color={colors.ink2} />
-                <Text style={{ fontSize: 14, color: colors.ink2 }}>
+                <Layers size={14} color={statColor} />
+                <Text style={statText}>
                   {t('workout.preview.exercisesCount', { n: exerciseCount })}
                 </Text>
               </View>
               <View testID="preview-volume" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <TrendingUp size={14} color={colors.ink2} />
-                <Text style={{ fontSize: 14, color: colors.ink2 }}>{formatVolume(volume)} kg</Text>
+                <TrendingUp size={14} color={statColor} />
+                <Text style={statText}>{formatVolume(volume)} kg</Text>
               </View>
             </View>
           )}
