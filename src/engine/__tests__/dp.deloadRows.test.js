@@ -64,4 +64,11 @@ describe('workoutStore.finishSession', () => {
     expect(useWorkoutStore.getState().sessionsHistory[0].deload).toBe(true);
     expect(finish({ intensityMod: 'normal', energyAdjustment: null, deloadPctDecrement: null }).dl).toBeUndefined();
   });
+  it('"harder today" in a deload week is not a deload, unless pain lightened it', () => {
+    const load = { intensityMod: 'minus', energyAdjustment: null, deloadPctDecrement: 12.5 };
+    useWorkoutStore.setState({ sessionContext: { intensityMod: 'normal', userIntensity: 'plus' } });
+    expect(finish(load).dl).toBeUndefined();
+    useWorkoutStore.setState({ sessionContext: { intensityMod: 'minus', userIntensity: 'plus', painContext: { region: 'umar-drept', intensity: 1 } } });
+    expect(finish(load).dl).toBe(true);
+  });
 });
