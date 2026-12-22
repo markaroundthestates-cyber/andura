@@ -1,6 +1,7 @@
 // Audit 2026-12-22 (classes path) — what the class card and the class list say.
 import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { TDEEStrip } from '../../../components/Progres/TDEEStrip';
 import { BothModeAerobicCard } from '../../../components/Antrenor/BothModeAerobicCard';
 import { AerobicCoach, ClassLogger, TodayClassList } from '../../../components/Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../stores/aerobicStore';
@@ -53,5 +54,16 @@ describe('a screen left open past midnight', () => {
     expect(screen.queryByTestId('aerobic-today-list')).toBeNull();
     fireEvent.click(screen.getByTestId('aerobic-logger-save'));
     expect(useAerobicStore.getState().sessions.map((s) => s.date)).toEqual(['2026-06-09', '2026-06-10']);
+  });
+});
+
+describe('calorie panel', () => {
+  it('shows the gym cycle week only to someone with a gym plan', () => {
+    const { unmount } = render(<TDEEStrip />);
+    expect(screen.getByTestId('tdee-mesocycle-week')).toBeTruthy();
+    unmount();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
+    render(<TDEEStrip />);
+    expect(screen.queryByTestId('tdee-mesocycle-week')).toBeNull();
   });
 });

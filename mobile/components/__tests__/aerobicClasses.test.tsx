@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 // TDEEStrip refreshes on screen focus.
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: () => {} }));
 import { CalendarHeatmap } from '../Istoric/CalendarHeatmap';
+import { TDEEStrip } from '../Progres/TDEEStrip';
 import { BothModeAerobicCard } from '../Antrenor/BothModeAerobicCard';
 import { AerobicCoach, ClassLogger, TodayClassList } from '../Antrenor/AerobicCoach';
 import { aerobicTodayIso, useAerobicStore } from '../../../src/react/stores/aerobicStore';
@@ -60,5 +61,16 @@ describe('calendar', () => {
     render(<CalendarHeatmap />);
     const label = screen.getByLabelText(/clasa aerobic/).props.accessibilityLabel as string;
     expect(label).not.toMatch(/zi libera/);
+  });
+});
+
+describe('calorie panel', () => {
+  it('shows the gym cycle week only to someone with a gym plan', () => {
+    const { unmount } = render(<TDEEStrip />);
+    expect(screen.getByTestId('tdee-mesocycle-week')).toBeTruthy();
+    unmount();
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, trainingType: 'aerobic' } }));
+    render(<TDEEStrip />);
+    expect(screen.queryByTestId('tdee-mesocycle-week')).toBeNull();
   });
 });
