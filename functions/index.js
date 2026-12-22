@@ -20,6 +20,8 @@ const {
   isSessionMissedDue,
   DAILY_REMINDER,
   WEEKLY_SUMMARY,
+  WEEKLY_SUMMARY_CLASSES,
+  trainingInputs,
   DAILY_COACH,
   SESSION_MISSED,
 } = require('./scheduler');
@@ -113,9 +115,8 @@ exports.scheduledPushNotifications = onSchedule(
 
       // logs is a SYNC_KEY (users/{uid}/logs) — needed for the session-missed
       // signal. Array of session rows, each carrying a 'date' ('YYYY-MM-DD').
-      const logs = Array.isArray(user.logs) ? user.logs : [];
-      // The training calendar of this week (a rest day gets no training nudge).
-      const schedule = user.wv2 && user.wv2.schedule ? user.wv2.schedule.data : undefined;
+      // schedule: the training calendar of this week (a rest day gets no training nudge).
+      const { logs, schedule, classesOnly } = trainingInputs(user);
 
       // else-if chain: never double-notify a user in the same tick. The fixed
       // slots cannot collide (daily-coach 07:30 vs weekly-summary Sun 19:00 vs
@@ -131,7 +132,7 @@ exports.scheduledPushNotifications = onSchedule(
         jobs.push(sendAndPrune(uid, tokens, SESSION_MISSED));
       } else if (isWeeklySummaryDue(prefs, now)) {
         dueWeekly++;
-        jobs.push(sendAndPrune(uid, tokens, WEEKLY_SUMMARY));
+        jobs.push(sendAndPrune(uid, tokens, classesOnly ? WEEKLY_SUMMARY_CLASSES : WEEKLY_SUMMARY));
       }
     }
 
