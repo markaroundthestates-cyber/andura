@@ -1916,6 +1916,7 @@ function planFromPipeline(userState, options, results, pre) {
       groupOf: groupOfLift,
       moveOf: (n) => movementKey(n, getExerciseMetadata(n), true),
       isCompound: (n) => getExerciseMetadata(n)?.tier === 1,
+      cutFirst: isEnabled('dp_return_sets_order_v1'),
     })
     : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });

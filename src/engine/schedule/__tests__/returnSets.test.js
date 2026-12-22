@@ -51,6 +51,19 @@ describe('the first session back', () => {
   });
 });
 
+describe('two lifts of a group back on the same day (dp_return_sets_order_v1)', () => {
+  const PRESS = 'Leg Press';
+  const back = [session(33, [SQUAT, PRESS]), session(4, ['Leg Curl'])];
+  const run = (day, cutFirst) => setsOf(easeReturns(day, { ...HOW, lastDone: lastDoneByLift(back, NOW), needs: { 'picioare-quads': 6 }, cutFirst }));
+  const day = [{ name: SQUAT, sets: 4 }, { name: PRESS, sets: 4 }];
+
+  it('four sets each and six needed: three and three, in any order', () => {
+    expect(run(day, true)).toEqual({ [SQUAT]: 3, [PRESS]: 3 });
+    expect(run([...day].reverse(), true)).toEqual({ [SQUAT]: 3, [PRESS]: 3 });
+    expect(run(day, false)).toEqual({ [SQUAT]: 2, [PRESS]: 3 });
+  });
+});
+
 describe('nobody else', () => {
   it('no history, or a lift he has never done: the same list', () => {
     expect(eased([])).toBe(LEG_DAY);
