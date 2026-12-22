@@ -163,7 +163,7 @@ export function AerobicCoach(): JSX.Element {
           <p className="num-display text-3xl font-bold text-ink mt-1" data-testid="aerobic-week-val">
             {weeklyTarget != null
               ? t('antrenor.aerobic.weekCountTarget', { count: classesThisWeek, target: weeklyTarget })
-              : t('antrenor.aerobic.weekCount', { count: classesThisWeek })}
+              : t(classesThisWeek === 1 ? 'antrenor.aerobic.weekCount_one' : 'antrenor.aerobic.weekCount_other', { count: classesThisWeek })}
           </p>
         </div>
       </div>

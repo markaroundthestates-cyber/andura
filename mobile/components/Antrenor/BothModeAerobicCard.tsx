@@ -13,7 +13,6 @@ import { PressScale } from '../Press';
 import { CoachKicker, CoachSurface } from './CoachSurface';
 import { ClassLogger, TodayClassList } from './AerobicCoach';
 import { useAerobicStore, countClassesThisWeek } from '../../../src/react/stores/aerobicStore';
-import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';
 
@@ -25,16 +24,12 @@ function todayIso(): string {
 export function BothModeAerobicCard(): React.JSX.Element {
   const { colors } = useTheme();
   const sessions = useAerobicStore((s) => s.sessions);
-  const frequency = useOnboardingStore((s) => s.data.frequency);
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(() => todayIso());
 
   const classesThisWeek = countClassesThisWeek(sessions, new Date());
-  const weeklyTarget = frequency != null ? Number(frequency) : null;
-  const weekText =
-    weeklyTarget != null
-      ? t('antrenor.aerobic.weekCountTarget', { count: classesThisWeek, target: weeklyTarget })
-      : t('antrenor.aerobic.weekCount', { count: classesThisWeek });
+  // Count only: in this mode the onboarding frequency is the GYM days.
+  const weekText = t(classesThisWeek === 1 ? 'antrenor.aerobic.weekCount_one' : 'antrenor.aerobic.weekCount_other', { count: classesThisWeek });
 
   return (
     <CoachSurface tight testID="both-aerobic-card" style={{ marginVertical: 16 }} inner={{ padding: 16 }}>

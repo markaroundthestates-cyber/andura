@@ -138,7 +138,7 @@ export function AerobicCoach(): React.JSX.Element {
   const weekText =
     weeklyTarget != null
       ? t('antrenor.aerobic.weekCountTarget', { count: classesThisWeek, target: weeklyTarget })
-      : t('antrenor.aerobic.weekCount', { count: classesThisWeek });
+      : t(classesThisWeek === 1 ? 'antrenor.aerobic.weekCount_one' : 'antrenor.aerobic.weekCount_other', { count: classesThisWeek });
 
   return (
     <View

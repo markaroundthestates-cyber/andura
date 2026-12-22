@@ -2,8 +2,8 @@
 //
 // Rendered on the Antrenor tab when onboarding.trainingType === 'both': the gym
 // experience stays fully intact above, and this card adds the ability to log an
-// aerobic class too. It shows "Clase saptamana asta" (count vs the onboarding
-// frequency target) + a CTA that opens the SAME class logger as the aerobic-only
+// aerobic class too. It shows "Clase saptamana asta" (count only: in this
+// mode the onboarding frequency is the GYM days) + a CTA that opens the SAME class logger as the aerobic-only
 // dashboard (reused, not duplicated).
 
 import type { JSX } from 'react';
@@ -12,7 +12,6 @@ import { Plus, HeartPulse } from 'lucide-react';
 import { Kicker } from '../pulse/Kicker';
 import { ClassLogger, TodayClassList } from './AerobicCoach';
 import { useAerobicStore, countClassesThisWeek, aerobicTodayIso } from '../../stores/aerobicStore';
-import { useOnboardingStore } from '../../stores/onboardingStore';
 import { t } from '../../../i18n/index.js';
 
 function todayIso(): string {
@@ -21,7 +20,6 @@ function todayIso(): string {
 
 export function BothModeAerobicCard(): JSX.Element {
   const sessions = useAerobicStore((s) => s.sessions);
-  const frequency = useOnboardingStore((s) => s.data.frequency);
   const [loggerOpen, setLoggerOpen] = useState(false);
   // Day a class is logged for — defaults to today, the picker can backdate it
   // (backward logging, decision #45). The day's list mirrors it.
@@ -37,7 +35,6 @@ export function BothModeAerobicCard(): JSX.Element {
   }, [loggerOpen]);
 
   const classesThisWeek = countClassesThisWeek(sessions, new Date());
-  const weeklyTarget = frequency != null ? Number(frequency) : null;
 
   return (
     <div
@@ -50,9 +47,7 @@ export function BothModeAerobicCard(): JSX.Element {
           <Kicker color="var(--aqua-ink)">{t('antrenor.aerobic.weekKicker')}</Kicker>
         </div>
         <span className="text-sm font-semibold text-ink" data-testid="both-aerobic-week-val">
-          {weeklyTarget != null
-            ? t('antrenor.aerobic.weekCountTarget', { count: classesThisWeek, target: weeklyTarget })
-            : t('antrenor.aerobic.weekCount', { count: classesThisWeek })}
+          {t(classesThisWeek === 1 ? 'antrenor.aerobic.weekCount_one' : 'antrenor.aerobic.weekCount_other', { count: classesThisWeek })}
         </span>
       </div>
 
