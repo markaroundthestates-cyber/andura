@@ -108,7 +108,8 @@ export interface PlannedExercise {
   // dp_set_shape_v1 (dp/opener.js setShapeFrom) — his whole usual set shape for today
   // (opener → top → back-offs), one {kg, reps} per planned set; the Workout screen
   // resamples it onto the live set count. Absent for straight-set lifts.
-  setTargets?: ReadonlyArray<{ kg: number; reps: number }>;
+  // hold (dp_big_step_one_set_v1) — a hard set before it, done for its reps, does not lower it.
+  setTargets?: ReadonlyArray<{ kg: number; reps: number; hold?: true }>;
   // For LOADED exercises: the external kg on the bar/stack (the load).
   // For BODYWEIGHT exercises: the ADDED weight (belt/dumbbell; default 0 =
   // pure bodyweight, negative = assisted). The TRAINING load used by

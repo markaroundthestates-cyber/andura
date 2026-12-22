@@ -1154,6 +1154,12 @@ export const FLAGS = Object.freeze({
   //   does not lower the next session's load or make the lift read as stalled. It never raises
   //   anything and counts in full everywhere else. dp/shortRest.js. Pinned OFF in fp + sims.
   dp_short_rest_v1: { rollout: 1, default: true },
+  // dp_big_step_one_set_v1 (founder 2026-12-22) — where the next load is a large step (dumbbells
+  //   20 -> 24, about 10% or more), only the first set goes there and the others stay at the old
+  //   load; each follows when his last session says he can do it there for the reps. Before, all
+  //   the sets jumped at once, and after the first one got there the others stayed behind, easy,
+  //   for good. dp/bigStep.js. Pinned OFF in fp + sims.
+  dp_big_step_one_set_v1: { rollout: 1, default: true },
   // dp_gym_own_loads_v1 (2026-12-22, probe edge1222) — on a lift tied to a station by guess
   //   (Cable Lateral Raise, Cable Overhead Triceps Extension EZ-bar), the loads of the OTHER
   //   gym decided that the active gym's measured stack was not his: a hotel with 10 / 20 / 30

@@ -291,7 +291,7 @@ function WorkoutScreen(): React.JSX.Element {
           ]
         : null;
 
-  const slotAt = (k: number): { kg: number; reps: number } => {
+  const slotAt = (k: number): { kg: number; reps: number; hold?: true } => {
     const fallback = { kg: targetKg, reps: currentExercise.targetReps };
     if (!setShape) return fallback;
     return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
@@ -854,14 +854,14 @@ function WorkoutScreen(): React.JSX.Element {
       // The next set follows his shape (opener → top → back-offs). Climbing: the
       // planned load (or the engine's higher climb); a hard set keeps the engine's
       // ease. Backing off: the planned back-off, or the engine's ease when lower.
-      const repsStep = nextSlot.kg === curSlot.kg && nextSlot.reps !== curSlot.reps && adjust.dir !== 'up';
+      const repsStep = nextSlot.kg === curSlot.kg && (nextSlot.reps !== curSlot.reps || nextSlot.hold) && adjust.dir !== 'up';
       if (setShape && !zeroTriedSince(engineKey, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
         const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
         const climbing = nextSlot.kg > curSlot.kg;
         if (!(climbing && adjust.dir === 'down')) {
           const work = climbing
             ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
-            : Math.min(nextSlot.kg, engineKg ?? Infinity);
+            : nextSlot.hold && repsInput >= nextSlot.reps ? nextSlot.kg : Math.min(nextSlot.kg, engineKg ?? Infinity);
           // Backing off onto the load he already chose, the reps follow what he did.
           const followed =
             isEnabled('dp_insession_override_follow_v1') &&

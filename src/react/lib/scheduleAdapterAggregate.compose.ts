@@ -34,6 +34,9 @@ import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
 import { roundToEquipmentWeight, getPrevWeightGym } from '../../config/weights.js';
 import { openerFrom, setShapeFrom } from '../../engine/dp/opener.js';
+import { bigStepShape } from '../../engine/dp/bigStep.js';
+import { isPinnedPainful } from '../../engine/dp/painMemory.js';
+import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
@@ -479,6 +482,18 @@ function toPlannedExercise(
   const opener = !setShape && shapeEligible && isEnabled('dp_opener_set_v1')
     ? openerFrom(shapeLogs, targetKg, snapTo)
     : null;
+  // dp_big_step_one_set_v1 — a large step to the next load: one set there, the others follow as
+  // he can do them (dp/bigStep.js). Not over a lighter opener of his, a comeback or a pain pin.
+  const climbsToTop = opener !== null || (setShape !== null && setShape[0]!.kg < targetKg);
+  const stepShape = shapeEligible && !climbsToTop && !(rec as { returnDeload?: unknown } | null)?.returnDeload && isEnabled('dp_big_step_one_set_v1') && !isPinnedPainful(engineEx.name)
+    ? bigStepShape(shapeLogs, {
+        kg: targetKg, reps: finalTargetReps, sets: engineEx.sets, now: clockNow(),
+        rMin: DP.getPhaseAwareRepRange(engineEx.name, false)[0] ?? 8,
+        prev: (kg) => getPrevWeightGym(kg, engineEx.name),
+        rirOf: (rpe) => DP._rirFromRpe(rpe, engineEx.name),
+      })
+    : null;
+  const setTargets = stepShape ?? setShape;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
   // Only on a lift with history: a cold start has no steps, its load is a seed.
   const recTrace = watched && rec && hasHistory
@@ -518,7 +533,7 @@ function toPlannedExercise(
       ? { repsBand: (rec as unknown as { repsRange: string }).repsRange }
       : {}),
     targetKg,
-    ...(setShape ? { setTargets: setShape } : {}),
+    ...(setTargets ? { setTargets } : {}),
     ...(opener ? { openKg: opener.kg, ...(opener.reps ? { openReps: opener.reps } : {}) } : {}),
     // Fix #4 — rest from the engine rest range (compound=MAX / isolation=MIN),
     // NOT the prior hardcoded 90 for every exercise.
