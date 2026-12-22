@@ -19,6 +19,7 @@ import { setMissingEquipmentExercises } from '../../../engine/schedule/scheduleA
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { isExcludedMovement, buildExclusionTokens } from '../../../engine/movementExclusion.js';
 import type { PlannedExercise } from '../../lib/engineWrappers';
+import { setLocale } from '../../../i18n/index.js';
 
 beforeEach(() => {
   localStorage.clear();
@@ -296,6 +297,14 @@ describe('resolveSwapPickList — manual pick-list rows', () => {
     const { rows } = resolveSwapPickList('Flat Barbell Bench', 0, inSession, tried);
     const names = rows.map((r) => r.engineName);
     for (const n of [...inSession, ...tried]) expect(names).not.toContain(n);
+  });
+
+  it('names the muscle group in the app language', () => {
+    setLocale('en');
+    expect(resolveSwapPickList('Pendulum Squat', 0).muscleGroup).toBe('quads');
+    setLocale('ro');
+    expect(resolveSwapPickList('Pendulum Squat', 0).muscleGroup).toBe('cvadriceps');
+    setLocale('en');
   });
 
   it('honest empty rows when the exercise has no metadata (UI falls to skip)', () => {

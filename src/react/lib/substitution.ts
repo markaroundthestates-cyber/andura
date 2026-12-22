@@ -43,6 +43,7 @@ import {
   isExcludedMovement,
 } from '../../engine/movementExclusion.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
 import { buildSwappedExercise } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
@@ -175,6 +176,11 @@ const MUSCLE_GROUP_RO: Readonly<Record<string, string>> = {
 };
 
 function muscleGroupLabel(key: string): string {
+  if (getCurrentLocale() !== 'ro') {
+    const i18nKey = `coachEngine.muscleGroupsBare.${key}`;
+    const label = t(i18nKey);
+    if (label !== i18nKey) return label.toLowerCase();
+  }
   return MUSCLE_GROUP_RO[key] ?? key.replace(/-/g, ' ');
 }
 
