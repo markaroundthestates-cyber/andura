@@ -769,7 +769,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // Pre-session TIME budget — EnergyCheck "How much time today?" choice.
       // composePlannedWorkoutToday reads it to SHRINK the persona-derived cap.
       // Cleared (null) on session teardown so it never leaks to the next session.
-      setSessionTimeBudgetMin: (min) => set({ sessionTimeBudgetMin: min }),
+      setSessionTimeBudgetMin: (min) => set({ sessionTimeBudgetMin: min, sessionTimeBudgetAt: min === null ? null : Date.now() }),
 
       // Vacation / no-gym pick (TimeBudget step, founder 2026-10-23 "de sunt in
       // concediu... light session de bodyweight"): today's session uses only what
@@ -921,6 +921,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         // user's picks that shape it (time budget) or its loads (intensity / pain).
         sessionPlanOptions: state.sessionPlanOptions,
         sessionTimeBudgetMin: state.sessionTimeBudgetMin,
+        sessionTimeBudgetAt: state.sessionTimeBudgetAt,
         sessionBodyweightOnly: state.sessionBodyweightOnly,
         sessionTrainWith: state.sessionTrainWith,
         liveSession: state.liveSession,

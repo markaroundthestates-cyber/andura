@@ -47,6 +47,7 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
+import { leftForNextText } from '../../../../src/react/lib/leftForNext';
 import { useZeroTry, zeroTriedSince } from '../../../../src/react/hooks/useZeroTry';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../../src/react/lib/setEdit';
@@ -191,6 +192,7 @@ function WorkoutScreen(): React.JSX.Element {
   const [engineIntensityMod, setEngineIntensityMod] = useState<PlannedWorkoutOutput['intensityMod']>(keptLoad?.intensityMod ?? 'normal');
   const [energyAdjustment, setEnergyAdjustment] = useState<PlannedWorkoutOutput['energyAdjustment']>(keptLoad?.energyAdjustment ?? null);
   const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(keptLoad?.deloadPctDecrement ?? null);
+  const [leftLine, setLeftLine] = useState<string | null>(null);
   const [warmupSets, setWarmupSets] = useState<ReadonlyArray<WarmupStep>>([]);
   const [warmupResolved, setWarmupResolved] = useState<boolean>(() =>
     isWarmupResolved(useWorkoutStore.getState().sessionStart),
@@ -218,6 +220,7 @@ function WorkoutScreen(): React.JSX.Element {
         setEngineIntensityMod(planned?.intensityMod ?? 'normal');
         setEnergyAdjustment(planned?.energyAdjustment ?? null);
         setDeloadPctDecrement(planned?.deloadPctDecrement ?? null);
+        setLeftLine(leftForNextText(planned));
       }
     });
     return () => {
@@ -1580,6 +1583,11 @@ function WorkoutScreen(): React.JSX.Element {
               />
             )}
 
+            {leftLine && loggedSoFar === 0 && (
+              <Text testID="workout-left-for-next" style={{ fontSize: 14, color: colors.ink2, marginBottom: 10 }}>
+                {leftLine}
+              </Text>
+            )}
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"

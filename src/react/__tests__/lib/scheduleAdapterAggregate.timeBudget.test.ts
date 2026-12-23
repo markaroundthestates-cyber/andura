@@ -652,9 +652,9 @@ describe('composePlannedWorkoutToday — user pre-session TIME budget', () => {
     // rounding overshoot is tolerated, but never the old ~50%-over stub). 180s-rest
     // compounds at 3 ex × 2 sets ≈ 28min — the hard cap is genuinely met.
     expect(limited.estimatedDuration!).toBeLessThanOrEqual(35);
-    // Hard-cap floor — never gutted below a real compound-dense session (3 ex / 2 sets).
-    expect(limited.exercises.length).toBeGreaterThanOrEqual(3);
-    for (const e of limited.exercises) expect(e.sets).toBeGreaterThanOrEqual(2);
+    // dp_picked_time_rotates_v1 (founder 2026-12-23): fewer lifts with real sets, not 3 lifts of 2.
+    expect(limited.exercises.length).toBeGreaterThanOrEqual(2);
+    for (const e of limited.exercises) expect(e.sets).toBeGreaterThanOrEqual(3);
     expect(limited.estimatedDuration!).toBeGreaterThanOrEqual(20);
   });
 
@@ -1017,7 +1017,8 @@ describe('a picked time budget fits in the pace of the user (Codex audit 12-15)'
 
   async function compose(budget: number | null, flagOn: boolean) {
     localStorage.setItem('_devFlags', JSON.stringify({
-      dp_user_cap_own_pace_v1: flagOn, ...(budget === null ? { dp_no_limit_full_session_v1: false } : {}),
+      // The rotation keeps his own pace by itself: the before is the older trim.
+      dp_user_cap_own_pace_v1: flagOn, dp_picked_time_rotates_v1: flagOn, ...(budget === null ? { dp_no_limit_full_session_v1: false } : {}),
     }));
     useOnboardingStore.setState({
       data: { age: 25, sex: 'm', goal: 'masa', frequency: '5', experience: 'avansat', weight: 90, height: 185 },

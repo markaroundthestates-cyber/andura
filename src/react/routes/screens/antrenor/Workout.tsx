@@ -41,6 +41,7 @@ import { coachPick } from '../../../lib/coachVoice';
 import { isPerHandLoad } from '../../../lib/exerciseDisplay';
 import { resolveActivePhase } from '../../../lib/phaseResolution';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
+import { leftForNextText } from '../../../lib/leftForNext';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
 import { useZeroTry, zeroTriedSince } from '../../../hooks/useZeroTry';
@@ -203,6 +204,7 @@ export function Workout(): JSX.Element {
   // engine's magnitude, not the flat legacy x0.8 (which ran every deload set-1
   // 7.5pp lighter than intended). null = no active deload.
   const [deloadPctDecrement, setDeloadPctDecrement] = useState<number | null>(null);
+  const [leftLine, setLeftLine] = useState<string | null>(null);
   // EDIT-LOG (founder 2026-07-15) — inline editor for a set already logged THIS
   // session (mis-log correction). Opens from a done SetHistoryChips tap; saving
   // routes through editSessionSet. Loaded reps exercises only (bodyweight kg is
@@ -239,6 +241,7 @@ export function Workout(): JSX.Element {
         setEngineIntensityMod(planned?.intensityMod ?? 'normal');
         setEnergyAdjustment(planned?.energyAdjustment ?? null);
         setDeloadPctDecrement(planned?.deloadPctDecrement ?? null);
+        setLeftLine(leftForNextText(planned));
       }
     });
     return () => { cancelled = true; };
@@ -2210,6 +2213,9 @@ export function Workout(): JSX.Element {
               perf isolation stay intact. aria-hidden: the number is ambient
               motivation, not a screen-reader announcement (sets/reps already
               read). */}
+          {leftLine && loggedSoFar === 0 && (
+            <p className="text-sm text-ink2 mb-2.5" data-testid="workout-left-for-next">{leftLine}</p>
+          )}
           <div className="flex items-center justify-between mb-2.5" aria-hidden="true">
             <Kicker color="var(--aqua)">
               {t('workout.progress.exercisesLabel_other', {
