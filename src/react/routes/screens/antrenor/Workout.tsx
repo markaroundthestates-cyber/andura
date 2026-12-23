@@ -71,6 +71,8 @@ import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAft
 import { nextAfterEdit } from '../../../lib/nextAfterEdit';
 import { useUndoSet } from './workout/useUndoSet';
 import { useTypedSet } from './workout/useTypedSet';
+import { useHoldTimer } from './workout/useHoldTimer';
+import { haptic } from '../../../lib/motion';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { useLateSet } from './workout/useLateSet';
 import { useMoveSet } from './workout/useMoveSet';
@@ -861,6 +863,18 @@ export function Workout(): JSX.Element {
     // in — a pending rating must not land on it (Codex audit 12-15, session #3).
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
+  // A lift measured in seconds: the clock fills them in.
+  const holdTimer = useHoldTimer({
+    sessionStart,
+    ex: !hasWorkout ? undefined : isMetricExercise ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    targetSec: currentExercise.targetSec ?? 30,
+    onHeld: (seconds) => {
+      setInputDirty(true);
+      setDurationInput(seconds);
+    },
+    buzz: () => haptic(250),
+  });
   // Typed but not logged: the numbers are still there after the app is killed.
   const dropTypedSet = useTypedSet({
     sessionStart,
@@ -2660,6 +2674,7 @@ export function Workout(): JSX.Element {
             {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
             mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
             zeroOk={zeroTry.allowed}
+            hold={holdTimer}
             onLog={() => {
               bumpActivity();
               if (zeroTry.pending) return zeroTry.log();

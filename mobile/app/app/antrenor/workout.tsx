@@ -80,6 +80,8 @@ import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/reac
 import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
 import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
+import { useHoldTimer } from '../../../../src/react/routes/screens/antrenor/workout/useHoldTimer';
+import { buzzHoldTarget, buzzHoldTargetIn } from '../../../lib/holdBuzz';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { useLateSet } from '../../../../src/react/routes/screens/antrenor/workout/useLateSet';
 import { useMoveSet } from '../../../../src/react/routes/screens/antrenor/workout/useMoveSet';
@@ -520,6 +522,7 @@ function WorkoutScreen(): React.JSX.Element {
     return () => {
       const s = useWorkoutStore.getState();
       if (s.phase !== 'rest' || s.sessionStart === null) void cancelRestEndNotification();
+      if (s.sessionStart === null) buzzHoldTargetIn(null);
     };
   }, []);
 
@@ -550,6 +553,19 @@ function WorkoutScreen(): React.JSX.Element {
     setKgDirty(false);
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
+  // A lift measured in seconds: the clock fills them in.
+  const holdTimer = useHoldTimer({
+    sessionStart,
+    ex: !hasWorkout ? undefined : isMetricExercise ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    targetSec: currentExercise.targetSec ?? 30,
+    onHeld: (seconds) => {
+      setInputDirty(true);
+      setDurationInput(seconds);
+    },
+    buzz: buzzHoldTarget,
+    buzzIn: buzzHoldTargetIn,
+  });
   // Typed but not logged: the numbers are still there after the app is killed.
   const dropTypedSet = useTypedSet({
     sessionStart,
@@ -1999,6 +2015,7 @@ function WorkoutScreen(): React.JSX.Element {
                 {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
                 mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
                 zeroOk={zeroTry.allowed}
+                hold={holdTimer}
                 onLog={() => {
                   bumpActivity();
                   if (zeroTry.pending) return zeroTry.log();

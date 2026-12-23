@@ -9,10 +9,12 @@
 
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput } from 'react-native';
-import { Check, Pencil, Minus, Plus } from 'lucide-react-native';
+import { Check, Pencil, Minus, Plus, Timer } from 'lucide-react-native';
 import { PressScale } from '../Press';
 import { SIGNATURE_FONTS, SIGNATURE_METRICS, displayTitleStyle, useSignature } from '../signature';
-import { WorkoutCard, WorkoutCta } from './SignatureSurface';
+import { WorkoutCard, WorkoutCta, useSignatureShapes } from './SignatureSurface';
+import { HoldClock } from './HoldClock';
+import type { HoldTimer } from '../../../src/react/routes/screens/antrenor/workout/useHoldTimer';
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { haptic } from '../../lib/motion';
@@ -236,6 +238,8 @@ interface SetLogInputProps {
   kgStep?: (current: number, dir: 1 | -1) => number;
   /** 0 reps can be confirmed (a weighted lift he could not move once). */
   zeroOk?: boolean;
+  /** The clock of a lift measured in seconds. */
+  hold?: HoldTimer | undefined;
 }
 
 export function SetLogInput({
@@ -258,8 +262,10 @@ export function SetLogInput({
   assisted = false,
   kgStep,
   zeroOk = false,
+  hold,
 }: SetLogInputProps): React.JSX.Element {
   const { colors } = useTheme();
+  const shapes = useSignatureShapes();
   const zeroTry = zeroOk && reps === 0 && kg > 0;
   const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
 
@@ -339,6 +345,21 @@ export function SetLogInput({
             </View>
           </>
         )}
+        {isTinta && hold && hold.startedAt !== null ? <HoldClock timer={hold} /> : (<>
+        {isTinta && hold && (
+          <PressScale
+            testID="hold-start"
+            accessibilityRole="button"
+            onPress={hold.start}
+            style={{
+              minHeight: 56, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 14, borderRadius: 14,
+              borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.paper2, ...shapes.button,
+            }}
+          >
+            <Timer size={20} color={colors.ink} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: colors.ink }}>{t('setLog.hold.start')}</Text>
+          </PressScale>
+        )}
         <Text className="font-mono uppercase" style={{ fontSize: 10.5, letterSpacing: 1.8, color: colors.ink2, marginBottom: 8, textAlign: 'center' }}>
           {askLabel}
         </Text>
@@ -386,6 +407,7 @@ export function SetLogInput({
             onPress={() => onLog?.()}
           />
         )}
+        </>)}
       </WorkoutCard>
     );
   }

@@ -3405,6 +3405,9 @@ export const FLAGS = Object.freeze({
   // move_set_v1 — a set logged on the wrong lift is moved to the one it was done on; the record, the
   //   engine's notes and both next sets come out as if it had been logged there. lib/moveSet.ts.
   move_set_v1: { rollout: 1, default: true },
+  // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
+  //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
+  hold_timer_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

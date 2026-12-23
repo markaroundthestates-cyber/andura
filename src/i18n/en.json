@@ -1714,6 +1714,14 @@
     "clearPinToast": "Got it - this exercise is back to normal."
   },
   "setLog": {
+    "hold": {
+      "start": "Start timer",
+      "stop": "Stop",
+      "left": "seconds left",
+      "held": "seconds held",
+      "notifTitle": "Target reached",
+      "notifBody": "Hold as long as you can, then tap Stop."
+    },
     "targetLabel": "Target",
     "targetReps": "reps",
     "kgPerHand": "{kg} kg/hand",

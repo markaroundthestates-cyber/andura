@@ -1714,6 +1714,14 @@
     "clearPinToast": "Am inteles - exercitiul revine la normal."
   },
   "setLog": {
+    "hold": {
+      "start": "Porneste cronometrul",
+      "stop": "Stop",
+      "left": "secunde ramase",
+      "held": "secunde tinute",
+      "notifTitle": "Ai ajuns la tinta",
+      "notifBody": "Tine cat poti, apoi apasa Stop."
+    },
     "targetLabel": "Tinta",
     "targetReps": "repetari",
     "kgPerHand": "{kg} kg/mana",
