@@ -30,6 +30,9 @@ export function fitsFirstSet(ex) {
   return isEnabled('dp_first_set_fit_v1') && !!type && type !== 'bodyweight' && type !== 'band' && !isAssisted(ex) && getMetricType(ex) === 'reps';
 }
 
+/** "Keep going if it feels easy" may be said before the first set: a failed rep costs nothing. @param {string} ex */
+export const mayGoOn = (ex) => fitsFirstSet(ex) && failRisk(ex) === 'drops' && !hurts(ex, clockNow());
+
 /**
  * The set after one done on a lift with no history, or null when the usual rules decide.
  * @param {string} ex
