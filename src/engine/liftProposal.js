@@ -10,6 +10,7 @@ import { consensusScore, clearlyBetter, isReviewed, SCORE_TIE } from './exercise
 import { isSharedSession, WINDOW_DAYS } from './regularLifts.js';
 import { usedVariantTwins } from './dp/usedVariant.js';
 import { isEnabled } from '../util/featureFlags.js';
+import { isAssisted } from './dp/assistedLift.js';
 
 const DAY_MS = 86400000;
 const HISTORY_DAYS = 42;
@@ -34,11 +35,46 @@ export function withAcceptedSwaps(regular, sessions, swaps, nowMs) {
       && s.exercises?.some((/** @type {any} */ e) => (e?.engineName ?? e?.exerciseName) === from && e.sets?.length > 0));
     // Two sessions in one day are one day (dp_proposal_back_days_v1, audit R4-111).
     const times = isEnabled('dp_proposal_back_days_v1') ? new Set(back.map((s) => new Date(Number(s.ts)).toDateString())).size : back.length;
-    if (times >= 2) continue;
+    // dp_assisted_to_free_v1 — back to the assisted one is one session, by him or because the
+    // free one gave two reps at most.
+    const easyBack = isAssisted(from) && isEnabled('dp_assisted_to_free_v1');
+    if (times >= (easyBack ? 1 : 2) || (easyBack && tooEarly(sessions, to, at))) continue;
     out.set(to, Math.max(out.get(to) ?? 0, out.get(from) ?? 2));
     out.delete(from);
   }
   return out;
+}
+
+/** His newest session with the free lift since the yes had no set over two reps. @param {ReadonlyArray<any>} sessions @param {string} to @param {number} at */
+function tooEarly(sessions, to, at) {
+  const sets = (Array.isArray(sessions) ? sessions : []).filter((s) => Number(s?.ts) > at)
+    .sort((a, b) => Number(b.ts) - Number(a.ts))
+    .map((s) => s.exercises?.find((/** @type {any} */ e) => (e?.engineName ?? e?.exerciseName) === to)?.sets)
+    .find((x) => x?.length > 0);
+  return sets !== undefined && Math.max(...sets.map((/** @type {any} */ x) => Number(x.reps) || 0)) <= 2;
+}
+
+/** Is it time for a question at all? @param {number} nowMs @param {number} firstMs @param {ProposalState} state */
+const mayAsk = (nowMs, firstMs, state) => nowMs - firstMs >= HISTORY_DAYS * DAY_MS
+  && nowMs - state.lastAt >= EVERY_DAYS * DAY_MS * (1 + state.refusals);
+
+/**
+ * dp_assisted_to_free_v1 — the free dip / pull-up for the assisted one of today, or null. PURE.
+ * @param {ReadonlyArray<string>} today
+ * @param {{
+ *   nowMs: number, firstMs: number, state: ProposalState, regular: Map<string, number>, lastDone: Map<string, number>,
+ *   allowed: (name: string) => boolean, readyFor: (name: string) => string[],
+ * }} o readyFor = the free versions he is ready for (dp/freeLift.js)
+ * @returns {LiftProposal|null}
+ */
+export function findFreeProposal(today, { nowMs, firstMs, state, regular, lastDone, allowed, readyFor }) {
+  if (!mayAsk(nowMs, firstMs, state)) return null;
+  for (const from of today) {
+    const to = readyFor(from).find((n) => !today.includes(n) && !regular.has(n) && !state.refused.includes(n)
+      && nowMs - (lastDone.get(n) ?? 0) >= WINDOW_DAYS * DAY_MS && allowed(n));
+    if (to) return { from, to, reason: 'free' };
+  }
+  return null;
 }
 
 /**
@@ -52,8 +88,7 @@ export function withAcceptedSwaps(regular, sessions, swaps, nowMs) {
  * @returns {LiftProposal|null}
  */
 export function findProposal(today, { nowMs, firstMs, state, regular, lastDone, advanced, allowed, stalledWeeks, maxedOut }) {
-  if (!(nowMs - firstMs >= HISTORY_DAYS * DAY_MS)) return null;
-  if (nowMs - state.lastAt < EVERY_DAYS * DAY_MS * (1 + state.refusals)) return null;
+  if (!mayAsk(nowMs, firstMs, state)) return null;
   /** @type {(LiftProposal & {gain: number})|null} */
   let best = null;
   for (const from of today) {

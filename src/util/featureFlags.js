@@ -3407,6 +3407,11 @@ export const FLAGS = Object.freeze({
   //   (20 on a big compound, 30 elsewhere), then another lift is offered. Without an entered stack
   //   the end of the generic list is no limit. dp/stackTop.js, config/weights.js. Pinned OFF in fp + sims.
   dp_stack_top_v1: { rollout: 1, default: true },
+  // dp_assisted_to_free_v1 (2026-12-23) — assisted dips / pull-ups never led to the free ones:
+  //   three sessions with help under a fifth of his weight that promise five free reps bring the
+  //   lift proposal; the first free session asks for 3-6 reps with no added weight, and one session
+  //   back on the assisted one undoes the swap. dp/freeLift.js, liftProposal.js. Pinned OFF in fp + sims.
+  dp_assisted_to_free_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

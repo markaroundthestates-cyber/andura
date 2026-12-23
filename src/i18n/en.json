@@ -732,6 +732,7 @@
         "better": "It works the same muscle better.",
         "stalled": "You haven't progressed on it for a few weeks.",
         "top": "You're at the top of the machine and already doing a lot of reps.",
+        "free": "You need very little help now. We start with a few reps, and you can go back anytime.",
         "yes": "Yes",
         "no": "No"
       },
