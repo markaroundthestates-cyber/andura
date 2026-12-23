@@ -72,6 +72,7 @@ import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { LateSetSheet } from '../../../components/Workout/LateSetSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
@@ -79,6 +80,7 @@ import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
 import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
+import { useLateSet } from '../../../../src/react/routes/screens/antrenor/workout/useLateSet';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -1120,6 +1122,7 @@ function WorkoutScreen(): React.JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -1460,7 +1463,7 @@ function WorkoutScreen(): React.JSX.Element {
 
   const position = sessionPosition(exercises, safeExIdx);
   const setsTotal =
-    exercises.reduce((acc, ex) => acc + ex.sets, 0) +
+    exercises.reduce((acc, ex, i) => acc + Math.max(ex.sets, history[i]?.length ?? 0), 0) +
     Object.entries(history).reduce(
       (acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc),
       0,
@@ -1595,6 +1598,7 @@ function WorkoutScreen(): React.JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    lateSetSheet.open ||
     machineNote.open ||
     prFlash !== null;
 
@@ -1627,6 +1631,7 @@ function WorkoutScreen(): React.JSX.Element {
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
+        onLateSet={openLateSet}
         onCancelSession={handleCancelSession}
         onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}
@@ -2020,7 +2025,7 @@ function WorkoutScreen(): React.JSX.Element {
       {phase === 'rest' && currentSetIdx > 0 && (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
           <SetHistoryChips
-            totalSets={currentExercise.sets}
+            totalSets={Math.max(currentExercise.sets, currentSetIdx)}
             loggedSets={history[safeExIdx] ?? []}
             currentSetIdx={currentSetIdx}
             isBodyweight={currentExercise.isBodyweight ?? false}
@@ -2087,6 +2092,7 @@ function WorkoutScreen(): React.JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <LateSetSheet sheet={lateSetSheet} />
       <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt

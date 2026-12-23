@@ -37,7 +37,7 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { X, MoreHorizontal, AlertCircle, SkipForward, Flag, Timer, Volume2, VolumeX, XCircle } from 'lucide-react';
+import { X, MoreHorizontal, AlertCircle, SkipForward, Flag, ListPlus, Timer, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { SessionElapsed } from './SessionElapsed';
 import { t } from '../../../i18n/index.js';
 
@@ -59,6 +59,7 @@ interface SessionTimerProps {
   onSkipExercise?: () => void;
   onFinishEarly?: () => void;
   onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
+  onLateSet?: (() => void) | undefined; // the row shows only when a set could have been forgotten
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   soundOn?: boolean; // drives Volume2/VolumeX icon + label "Sunet: pornit/oprit"
@@ -91,6 +92,7 @@ function SessionTimerImpl({
   onSkipExercise,
   onFinishEarly,
   onLeaveSoon,
+  onLateSet,
   onToggleSound,
   onCancelSession,
   soundOn = true,
@@ -302,6 +304,21 @@ function SessionTimerImpl({
                 <span className="block text-xs text-ink2">{t('workout.timer.actions.skipDesc')}</span>
               </span>
             </button>
+
+            {onLateSet && (
+              <button
+                type="button"
+                onClick={() => handleAction(onLateSet)}
+                data-testid="workout-menu-late-set"
+                className="w-full flex items-center gap-3 px-3 py-3 text-left text-ink rounded-lg hover:bg-paper2"
+              >
+                <ListPlus className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">{t('workout.timer.actions.lateSet')}</span>
+                  <span className="block text-xs text-ink2">{t('workout.timer.actions.lateSetDesc')}</span>
+                </span>
+              </button>
+            )}
 
             {onLeaveSoon && (
               <button

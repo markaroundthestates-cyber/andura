@@ -1,0 +1,90 @@
+// RN twin of src/react/components/Workout/LateSetSheet.tsx ("Am uitat un set").
+
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { OverlayModal } from '../OverlayModal';
+import { PressScale } from '../Press';
+import { useTheme } from '../../lib/theme';
+import { useSignatureShapes } from './SignatureSurface';
+import { SetLogInput } from './SetLogInput';
+import { SetRatingButtons } from './SetRatingButtons';
+import { isAssisted } from '../../../src/engine/dp/assistedLift.js';
+import { isPerHandLoad } from '../../../src/react/lib/exerciseDisplay';
+import type { LateSetSheetState } from '../../../src/react/routes/screens/antrenor/workout/useLateSet';
+import { t } from '../../../src/i18n/index.js';
+
+export function LateSetSheet({ sheet }: { sheet: LateSetSheetState }): React.JSX.Element | null {
+  const { colors } = useTheme();
+  const shapes = useSignatureShapes();
+  const { lift, others, choose, numbers, change, kgStep, error, add, close } = sheet;
+  if (!lift) return null;
+  const row = { minHeight: 48, justifyContent: 'center', borderRadius: 14, marginTop: 8, ...shapes.button } as const;
+
+  return (
+    <OverlayModal onRequestClose={close}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Pressable
+          testID="late-set-backdrop"
+          accessible={false}
+          onPress={close}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(5, 7, 14, 0.68)' }]}
+        />
+        <View
+          testID="late-set-sheet"
+          accessibilityViewIsModal
+          style={{
+            maxHeight: '85%',
+            backgroundColor: colors.surface.sheet,
+            borderTopLeftRadius: 22,
+            borderTopRightRadius: 22,
+            borderTopWidth: 1,
+            borderColor: colors.line,
+            ...shapes.sheet,
+          }}
+        >
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 16, paddingBottom: 24 }}>
+            <Text style={{ fontSize: 13, color: colors.ink2 }}>{t('workout.lateSet.title')}</Text>
+            <Text testID="late-set-lift" accessibilityRole="header" style={{ fontSize: 18, fontWeight: '700', color: colors.ink, marginBottom: 12 }}>
+              {lift.name}
+            </Text>
+            <SetLogInput
+              key={lift.engineName}
+              mode="editable"
+              kg={numbers.kg}
+              reps={numbers.reps}
+              durationSec={numbers.durationSec}
+              onKgChange={(kg) => change({ kg })}
+              onRepsChange={(reps) => change({ reps })}
+              onDurationChange={(durationSec) => change({ durationSec })}
+              metricType={lift.metricType}
+              isBodyweight={lift.isBodyweight}
+              perHandLoad={isPerHandLoad(lift.engineName)}
+              assisted={isAssisted(lift.engineName)}
+              {...(lift.isBodyweight ? {} : { kgStep })}
+            />
+            {error !== null && (
+              <Text testID="late-set-error" accessibilityRole="alert" style={{ fontSize: 13, color: colors.brickDark, marginBottom: 8 }}>{error}</Text>
+            )}
+            <SetRatingButtons onRate={add} />
+            {others.length > 0 && (
+              <Text style={{ fontSize: 13, color: colors.ink2, marginTop: 14 }}>{t('workout.lateSet.other')}</Text>
+            )}
+            {others.map((o) => (
+              <PressScale
+                key={o.engineName}
+                testID={`late-set-other-${o.engineName}`}
+                accessibilityRole="button"
+                onPress={() => choose(o)}
+                style={{ ...row, paddingHorizontal: 14, backgroundColor: colors.paper2, borderWidth: 1, borderColor: colors.lineStrong }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '600', color: colors.ink }}>{o.name}</Text>
+              </PressScale>
+            ))}
+            <PressScale testID="late-set-close" accessibilityRole="button" onPress={close} style={{ ...row, alignItems: 'center' }}>
+              <Text style={{ fontSize: 14, color: colors.ink2 }}>{t('workout.timeLeft.back')}</Text>
+            </PressScale>
+          </ScrollView>
+        </View>
+      </View>
+    </OverlayModal>
+  );
+}

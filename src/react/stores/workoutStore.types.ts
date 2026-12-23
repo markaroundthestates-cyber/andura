@@ -112,6 +112,8 @@ export interface ExerciseHistoryEntry {
   recReps?: number;
   // dp_short_rest_v1 — he started it well before the prescribed rest was over (row `sr`).
   shortRest?: true;
+  /** Added afterwards (forgotten_set_v1): its time is a guess, no rest is measured from it. */
+  late?: true;
   // CALIBRATION set (gym-log arc 2026-06-11): a benchmark over a cold-start rec
   // OR a massive manual jump (>= 1.5x rec) — a level-set, NOT a beaten record.
   // Rides into the durable `logs` row so detectPR (prEngine) excludes it from

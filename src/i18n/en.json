@@ -506,6 +506,8 @@
         "finishEarlyDesc": "The partial session is saved, you don't lose progress",
         "leaveSoon": "I have to leave soon",
         "leaveSoonDesc": "Pick how long you have and I keep what matters most",
+        "lateSet": "I forgot a set",
+        "lateSetDesc": "Add it now, your rest keeps going",
         "soundOn": "Sound: on",
         "soundOff": "Sound: off",
         "soundDesc": "Vibration + ding at end of rest",
@@ -820,6 +822,11 @@
       "subtitle": "Check the equipment you don't have. The coach avoids those exercises and removes them from the list in Account.",
       "saveCta": "Save",
       "closeCta": "Close"
+    },
+    "lateSet": {
+      "title": "Forgotten set on",
+      "other": "Another exercise",
+      "added": "Set added to {name}"
     },
     "undoSet": {
       "saved": "Set {n} saved",

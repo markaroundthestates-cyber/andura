@@ -14,7 +14,7 @@ import {
   AlertCircle,
   SkipForward,
   Flag,
-  Timer,
+  ListPlus, Timer,
   Volume2,
   VolumeX,
   XCircle,
@@ -36,6 +36,7 @@ interface SessionTimerProps {
   onSkipExercise?: () => void;
   onFinishEarly?: () => void;
   onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
+  onLateSet?: (() => void) | undefined; // the row shows only when a set could have been forgotten
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   onMenuOpenChange?: (open: boolean) => void;
@@ -84,6 +85,7 @@ function SessionTimerImpl({
   onSkipExercise,
   onFinishEarly,
   onLeaveSoon,
+  onLateSet,
   onToggleSound,
   onCancelSession,
   onMenuOpenChange,
@@ -292,6 +294,15 @@ function SessionTimerImpl({
                   desc={t('workout.timer.actions.skipDesc')}
                   onPress={() => handleAction(onSkipExercise)}
                 />
+                {onLateSet && (
+                  <MenuRow
+                    testID="workout-menu-late-set"
+                    icon={<ListPlus size={20} color={colors.ink} />}
+                    title={t('workout.timer.actions.lateSet')}
+                    desc={t('workout.timer.actions.lateSetDesc')}
+                    onPress={() => handleAction(onLateSet)}
+                  />
+                )}
                 {onLeaveSoon && (
                   <MenuRow
                     testID="workout-menu-leave-soon"

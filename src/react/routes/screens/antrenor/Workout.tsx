@@ -63,6 +63,7 @@ import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { LateSetSheet } from '../../../components/Workout/LateSetSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from './workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAfterSet';
@@ -70,6 +71,7 @@ import { nextAfterEdit } from '../../../lib/nextAfterEdit';
 import { useUndoSet } from './workout/useUndoSet';
 import { useTypedSet } from './workout/useTypedSet';
 import { useTimeLeft } from './workout/useTimeLeft';
+import { useLateSet } from './workout/useLateSet';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -1656,6 +1658,7 @@ export function Workout(): JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -1991,7 +1994,7 @@ export function Workout(): JSX.Element {
   // ≥ RETIRED_SLOT_BASE) are done work beyond the plan: they count in the total too, or the
   // bar read "6/6 seturi" with 3 sets left.
   const position = sessionPosition(exercises, safeExIdx);
-  const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
+  const setsTotal = exercises.reduce((acc, ex, i) => acc + Math.max(ex.sets, history[i]?.length ?? 0), 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
   // The lift he was resting for was skipped: the rest now leads to this one.
@@ -2101,6 +2104,7 @@ export function Workout(): JSX.Element {
   //   - pickSheet.open   swap / "Nu vreau" alternatives picker (SwapPickSheet, z-50)
   //   - whyText !== null "why this exercise?" explainer sheet  (WhyExerciseModal, z-50)
   //   - timeLeftSheet.open  "Plec in cateva minute"            (TimeLeftSheet, z-50)
+  //   - lateSetSheet.open   "Am uitat un set"                   (LateSetSheet, z-50)
   //   - machineNote.open  "Reglajele tale"                      (MachineNoteSheet, z-50)
   //   - prFlash          mid-session PR celebration burst       (PrFlash, z-48)
   // NOT in this list (deliberate):
@@ -2121,6 +2125,7 @@ export function Workout(): JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    lateSetSheet.open ||
     machineNote.open ||
     prFlash !== null;
 
@@ -2177,6 +2182,7 @@ export function Workout(): JSX.Element {
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
+        onLateSet={openLateSet}
         onCancelSession={handleCancelSession}
         // Z-WAR (2026-06-12) — mirror the ⋯ menu open/close so the logging dock
         // yields (overlayOpen predicate) while the "Optiuni sesiune" sheet is up.
@@ -2681,7 +2687,7 @@ export function Workout(): JSX.Element {
       {phase === 'rest' && currentSetIdx > 0 && (
         <div className="px-6 pt-4">
           <SetHistoryChips
-            totalSets={currentExercise.sets}
+            totalSets={Math.max(currentExercise.sets, currentSetIdx)}
             loggedSets={history[safeExIdx] ?? []}
             currentSetIdx={currentSetIdx}
             isBodyweight={currentExercise.isBodyweight ?? false}
@@ -2771,6 +2777,7 @@ export function Workout(): JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <LateSetSheet sheet={lateSetSheet} />
       <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt

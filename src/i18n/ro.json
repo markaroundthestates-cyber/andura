@@ -506,6 +506,8 @@
         "finishEarlyDesc": "Sesiunea partiala se inregistreaza, NU pierzi progresul",
         "leaveSoon": "Plec in cateva minute",
         "leaveSoonDesc": "Alegi cat timp mai ai si pastrez ce conteaza cel mai mult",
+        "lateSet": "Am uitat un set",
+        "lateSetDesc": "Il adaugi acum, pauza merge mai departe",
         "soundOn": "Sunet: pornit",
         "soundOff": "Sunet: oprit",
         "soundDesc": "Vibratie + ding la finalul pauzei",
@@ -820,6 +822,11 @@
       "subtitle": "Bifeaza aparatele pe care nu le ai. Coach-ul evita exercitiile lor si le scoate din lista din Cont.",
       "saveCta": "Salveaza",
       "closeCta": "Inchide"
+    },
+    "lateSet": {
+      "title": "Set uitat la",
+      "other": "Alt exercitiu",
+      "added": "Set adaugat la {name}"
     },
     "undoSet": {
       "saved": "Set {n} salvat",
