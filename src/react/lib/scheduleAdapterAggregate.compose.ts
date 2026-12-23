@@ -78,7 +78,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
-import { mevTopUp } from './mevTopUp';
+import { mevTopUp, shaveToMinutes } from './mevTopUp';
 import { withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
@@ -2146,6 +2146,12 @@ export async function composePlannedWorkoutToday(
         },
         keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
       });
+      // dp_lower_focus_upper_75_v1 - the upper days of a 5-day lower focus stay within 75 minutes.
+      const days = (plan as { __activeWeek?: boolean[] }).__activeWeek?.filter(Boolean).length;
+      if (isEnabled('dp_lower_focus_upper_75_v1') && !hasUserTimeCap && days === 5
+        && guardFocusPreset === 'lower' && guardDayType === 'UPPER') {
+        trimmedExercises = shaveToMinutes(trimmedExercises, { needs: mevNeeds, duration: ownMin, capMin: MEV_TOPUP_MAX_MIN });
+      }
     }
     // ══ PERSONA-AWARE MRV CEILING (dp_mrv_ceiling_v1, 2026-06-15) ══════════════════════
     // No muscle's TRUE DELIVERED weekly hard-set total may exceed its persona MRV. The

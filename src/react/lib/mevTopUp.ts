@@ -34,6 +34,27 @@ export interface MevTopUpOptions<T extends Row> {
 }
 
 /**
+ * dp_lower_focus_upper_75_v1 - sets above today's needs go until the day fits, from the lift with the
+ * most sets first (the later one of two); no lift under two sets.
+ */
+export function shaveToMinutes<T extends Row>(
+  list: ReadonlyArray<T>,
+  { needs, duration, capMin }: Pick<MevTopUpOptions<T>, 'needs' | 'duration' | 'capMin'>,
+): T[] {
+  let out = [...list];
+  while (duration(out) > capMin) {
+    let at = -1;
+    out.forEach((e, i) => {
+      const g = groupOf(e);
+      if (e.sets > 2 && setsOf(out, g) > (needs[g] ?? 0) && (at < 0 || e.sets >= out[at]!.sets)) at = i;
+    });
+    if (at < 0) break;
+    out = out.map((e, i) => (i === at ? { ...e, sets: e.sets - 1 } : e));
+  }
+  return out;
+}
+
+/**
  * @param planned - the day before the time trim
  * @param trimmed - the day after it
  */
