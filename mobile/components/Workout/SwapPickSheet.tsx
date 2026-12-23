@@ -3,11 +3,13 @@
 // backdrop Pressable (never nested Pressable) so Android Modal touch responder
 // delivers taps reliably on every row.
 
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { OverlayModal } from '../OverlayModal';
 import Animated from 'react-native-reanimated';
 import { Check, Dumbbell, Trash2 } from 'lucide-react-native';
 import type { SwapPickRow } from '../../../src/react/lib/substitution';
+import { knownKgText } from '../../../src/react/lib/knownKg';
 import { PulseCard } from '../pulse/PulseCard';
 import { PressScale } from '../Press';
 import { withAlpha } from '../../lib/tokens';
@@ -36,6 +38,7 @@ export function SwapPickSheet({
 }: SwapPickSheetProps): React.JSX.Element | null {
   const { colors, isDark } = useTheme();
   const shapes = useSignatureShapes();
+  const lastKg = useMemo(() => new Map(rows.map((r) => [r.engineName, knownKgText(r.engineName)])), [rows]);
   if (!open) return null;
 
   return (
@@ -91,6 +94,7 @@ export function SwapPickSheet({
               <ScrollView style={{ maxHeight: 310, marginBottom: 14 }} contentContainerStyle={{ gap: 8 }}>
                 {rows.map((row, idx) => {
                   const isPre = row.prePick;
+                  const note = [isPre ? t('workout.swap.pickRecommended') : row.isBodyweight ? t('workout.swap.pickBodyweight') : null, lastKg.get(row.engineName)].filter(Boolean).join(' · ');
                   return (
                     <PressScale
                       key={row.engineName}
@@ -117,7 +121,7 @@ export function SwapPickSheet({
                               {row.displayName}
                             </Text>
                             <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 2 }}>
-                              {t('workout.swap.pickRecommended')}
+                              {note}
                             </Text>
                           </View>
                         </View>
@@ -132,9 +136,9 @@ export function SwapPickSheet({
                             <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '500', color: colors.ink }}>
                               {row.displayName}
                             </Text>
-                            {row.isBodyweight && (
+                            {note !== '' && (
                               <Text style={{ fontSize: 12, color: colors.ink3, marginTop: 2 }}>
-                                {t('workout.swap.pickBodyweight')}
+                                {note}
                               </Text>
                             )}
                           </View>

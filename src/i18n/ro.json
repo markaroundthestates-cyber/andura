@@ -664,6 +664,7 @@
       "pickSubtitle": "Inlocuiesti {original}",
       "pickRecommended": "Recomandat",
       "pickBodyweight": "Greutate corporala",
+      "pickLastKg": "Ultima data {load}",
       "pickDrop": "Nu vreau sa fac asta",
       "pickDropHint": "Scoate exercitiul din sesiunea de azi",
       "pickCancel": "Inapoi",

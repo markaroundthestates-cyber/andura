@@ -664,6 +664,7 @@
       "pickSubtitle": "Replacing {original}",
       "pickRecommended": "Recommended",
       "pickBodyweight": "Bodyweight",
+      "pickLastKg": "Last time {load}",
       "pickDrop": "I don't want to do this",
       "pickDropHint": "Remove it from today's session",
       "pickCancel": "Back",

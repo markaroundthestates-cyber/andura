@@ -19,6 +19,7 @@ import { Workout } from '../../../routes/screens/antrenor/Workout';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { getTodayWorkout } from '../../../lib/engineWrappers';
 import { toast } from '../../../lib/toast';
+import { DB } from '../../../../db.js';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
 
 const st = () => useWorkoutStore.getState();
@@ -98,6 +99,16 @@ describe('live workout — the machine is lost mid-exercise', () => {
     tap('wv2-ex-action-nuvreau');
     expect(names().length).toBeGreaterThan(2);
     expect(names().filter((n) => /^(Wide-Grip )?Lat Pulldown/.test(n!))).toEqual([]);
+  });
+
+  it('the list says the kg he last used, only on the lifts he has done', async () => {
+    const session = Date.now() - 4 * 86_400_000;
+    DB.set('logs', [22.5, 24].map((w, i) => ({ ex: 'Incline DB Press', w, reps: 9, rpe: 7.5, ts: session + i * 180_000, session, set: i + 1 })));
+    await open({ history: {} });
+    tap('wv2-ex-action-nuvreau');
+    const rows = screen.getAllByTestId(/^swap-pick-row-/).map((r) => r.textContent!);
+    expect(rows.filter((r) => /Ultima data/.test(r))).toEqual([expect.stringMatching(/Incline.*Ultima data 24 kg\/mana/)]);
+    expect(rows.length).toBeGreaterThan(2);
   });
 
   it('nothing done yet (a warm-up is not a set): the replacement takes all of them', async () => {
