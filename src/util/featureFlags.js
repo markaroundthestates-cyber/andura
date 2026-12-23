@@ -3550,6 +3550,11 @@ export const FLAGS = Object.freeze({
   //   a leg press, sat in the middle of what people manage. ON: it keeps the 0.9 margin the same
   //   equipment had (exerciseMapping.js firstLoadMargin). Pinned OFF in fp + sims.
   dp_first_load_margin_v1: { rollout: 1, default: true },
+  // dp_coldstart_lighter_starts_v1 (2026-12-23) — with nothing logged, Cable Lateral Raise opened one
+  //   arm at a face pull's multiplier (12.5 kg for a 78 kg man), Bayesian Curl at the two-arm curl's
+  //   load, the overhead rope extension at the pushdown's. ON: each opens lighter, the last two for
+  //   beginners and women (dp/populationPrior.js lighterStartShare). Pinned OFF in fp + sims.
+  dp_coldstart_lighter_starts_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on
