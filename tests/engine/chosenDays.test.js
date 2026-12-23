@@ -1,10 +1,12 @@
 // dp_chosen_days_kept_v1 (founder 2026-12-23): the days he chose are respected. 60+ was held to three
 // days, maintenance and beginners to four, and the days over that had no workout behind them.
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { composeOn, firstWeek, groupOf, seed, weekSets } from './plan-check/person.js';
+import { composeOn, finish, firstWeek, groupOf, seed, weekSets } from './plan-check/person.js';
 import { getTodayWorkout } from '../../src/react/lib/engineWrappers';
 import { invalidatePlanCache } from '../../src/react/lib/planCache';
 import { recordPainReport } from '../../src/engine/injuredDayCap.js';
+import { useScheduleStore, weekStartIso } from '../../src/react/stores/scheduleStore';
+import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 
 const OLD = { dp_chosen_days_kept_v1: false };
 const MIN = { piept: 8, spate: 10, 'picioare-quads': 8, 'picioare-hamstrings': 6, umeri: 8, biceps: 8, triceps: 6, gambe: 8 };
@@ -87,6 +89,26 @@ describe('over 60 on four days: the weekly minimum of the big groups', () => {
     expect(under(await firstWeek(man(data), FEW, { log: true }))).not.toEqual([]);
     for (const w of week) expect(setsOf(w)).toBeLessThanOrEqual(22);
     expect(longest(week)).toBeLessThanOrEqual(90);
+  }, 60000);
+
+  // Strength rests are over four minutes; from the second week, in his own pace, a leg day was 100 minutes
+  // and an upper one 105 (112 for a slower man).
+  it.each([
+    ['man of 75, lower focus', 'm', 'lower', { 'picioare-quads': 8, 'picioare-hamstrings': 6, fese: 6, piept: 8, umeri: 8 }],
+    ['woman of 75, lower focus', 'f', 'lower', { 'picioare-quads': 8, 'picioare-hamstrings': 6, fese: 6 }],
+    ['man of 75, upper focus', 'm', 'upper', { piept: 8, spate: 9, umeri: 6, 'picioare-quads': 8, 'picioare-hamstrings': 6 }],
+  ])('strength, %s: no day over 90 minutes in his own pace', async (_n, sex, focusPreset, min) => {
+    const first = await firstWeek({ days: 4, sex, data: { age: 75, weight: sex === 'm' ? 82 : 68, goal: 'forta', focusPreset } }, undefined, { log: true });
+    useWorkoutStore.setState((s) => ({ sessionsHistory: s.sessionsHistory.map((x, i) => ({ ...x, durationMin: first[i].estimatedDuration })) }));
+    vi.setSystemTime(new Date(2026, 8, 14, 8));
+    useScheduleStore.setState({ weekStartISO: weekStartIso(), days: useScheduleStore.getState().days });
+    const week = [];
+    for (const d of START[4]) { const w = await composeOn(7 + d); week.push(w); finish(w); }
+    expect(longest(week)).toBeLessThanOrEqual(90);
+    expect(longest(week)).toBeGreaterThan(80);
+    const sets = weekSets(week);
+    for (const [g, n] of Object.entries(min)) expect([g, sets[g] >= n]).toEqual([g, true]);
+    for (const g of ['spate', 'biceps', 'triceps', 'gambe', 'core']) expect([g, sets[g] > 0]).toEqual([g, true]);
   }, 60000);
 
   it.each([

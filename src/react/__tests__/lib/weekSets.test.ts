@@ -20,9 +20,9 @@ const MONDAY = new Date('2026-10-05T00:00:00').getTime();
 const at = (day: number, hour: number): number => MONDAY + (day * 24 + hour) * 3600_000;
 
 /** Does the day's plan as written, one hour long; `keep` = only its first exercises. */
-async function train(day: number, keep = 99): Promise<void> {
+async function train(day: number, keep = 99, options = {}): Promise<void> {
   vi.setSystemTime(at(day, 18));
-  const plan = (await getTodayWorkout())!;
+  const plan = (await getTodayWorkout(options))!;
   const exercises = plan.exercises.slice(0, keep).map((e, i) => ({
     exerciseId: e.id, exerciseName: e.name, engineName: e.engineName!, totalVolume: 1, peakOneRM: 1,
     sets: Array.from({ length: e.sets }, (_, k) => ({ kg: e.targetKg || 10, reps: e.targetReps, rating: 'potrivit' as const, timestamp: at(day, 18) + (i * 8 + k * 2) * 60_000 })),
@@ -88,6 +88,16 @@ describe('week sets', () => {
     const plan = await getTodayWorkout();
     expect(plan?.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
     expect(await loadLeft()).toEqual(byGroup([plan, ...await Promise.all([1, 3, 4].map(getWorkoutForDay))]));
+  });
+
+  // dp_other_group_relay_v1: the card said 11 back sets left, Friday had 6.
+  it('another group on Thursday: its workout is on Friday, counted once', async () => {
+    for (const day of [0, 1]) await train(day);
+    await train(3, 99, { differentMuscle: true, differentMuscleCluster: 'legs' });
+    const friday = await getWorkoutForDay(4);
+    expect(friday!.sessionType).toBe('UPPER');
+    const left = await loadLeft();
+    expect(left).toEqual(byGroup([friday]));
   });
 
   it('a rest day has no plan of its own: the days ahead still count', async () => {

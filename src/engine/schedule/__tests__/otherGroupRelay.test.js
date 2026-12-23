@@ -105,6 +105,51 @@ describe('another group on a training day', () => {
   });
 });
 
+describe('the evening after another group', () => {
+  const who = { frequency: 4 };
+  /** @param {any[]} week @param {number} day */
+  const tonight = async (week, day) => {
+    const p = await getDailyWorkout({
+      user: { frequency: 4, experience: 'intermediar', goal: 'hipertrofie', age: 28, noDirectCore: true },
+      recentSessions: week, weights: {}, profileTier: 'T1', flags: {}, meta: {},
+    }, at(day, 21), {});
+    return { cause: p?.coachAdaptations.find((/** @type {any} */ a) => a.kind === 'second-session')?.cause, type: p?.sessionType, p };
+  };
+  const MONTUE = [...FOUR_BEFORE, session(UPPER, 0), session(LOWER, 1)];
+  beforeEach(() => calendar(FOUR));
+
+  it('legs on Thursday, upper moved to Friday: tonight does not offer the upper day again', async () => {
+    const week = [...MONTUE, session(LOWER, 3)];
+    expect(await type(week, 4, who)).toBe('UPPER');
+    const { cause, type: offered, p } = await tonight(week, 3);
+    expect(cause).not.toBe('finish');
+    expect(offered).not.toBe('UPPER');
+    expect(sets(p, 'spate') + sets(p, 'piept')).toBe(0);
+    off();
+    expect(await tonight(week, 3)).toMatchObject({ cause: 'finish', type: 'UPPER' });
+  });
+
+  it('half of the legs he picked: tonight is the rest of them', async () => {
+    const legs = (/** @type {number} */ n) => LOWER.map(([name]) => [name, n]);
+    const half = legs(2).filter(([name]) => name !== 'Smith Hip Thrust');
+    const week = [session(UPPER, -7), session(legs(3), -6), session(UPPER, -4), session(legs(3), -3), session(UPPER, 0), session(legs(3), 1), session(half, 3)];
+    expect(await type(week, 4, who)).toBe('UPPER');
+    const { cause, type: offered, p } = await tonight(week, 3);
+    expect([cause, offered]).toEqual(['finish', 'LOWER']);
+    expect(sets(p, 'fese')).toBeGreaterThanOrEqual(2);
+    expect(sets(p, 'spate')).toBe(0);
+  });
+
+  it('no day left for the upper work (Friday, the last day): the offer stays', async () => {
+    const week = [...MONTUE, session(LOWER, 3), session(LOWER, 4)];
+    expect(await tonight(week, 4)).toMatchObject({ cause: 'finish', type: 'UPPER' });
+  });
+
+  it('his planned workout stopped early is still offered to finish', async () => {
+    expect(await tonight([...MONTUE, session(UPPER.slice(0, 2), 3)], 3)).toMatchObject({ cause: 'finish', type: 'UPPER' });
+  });
+});
+
 describe('the plan is unchanged', () => {
   it.each([['five days', FIVE, FIVE_BEFORE, [UPPER, LOWER, null, PUSH, PULL, LEGS]], ['four days', FOUR, FOUR_BEFORE, [UPPER, LOWER, null, UPPER, LOWER]]])('trained as planned, %s', async (_n, days, before, lifts) => {
     calendar(days);
