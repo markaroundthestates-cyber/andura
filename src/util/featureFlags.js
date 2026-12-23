@@ -3451,6 +3451,12 @@ export const FLAGS = Object.freeze({
   //   before 90 x 9 is no anchor either; and the first cut of a compound rounds down when a pin would pass 70%.
   //   dp/returnGap.js, dp/liftBack.js. Pinned OFF in fp + sims.
   dp_pregap_top_set_v1: { rollout: 1, default: true },
+  // dp_return_ramp_shown_v1 (2026-12-23) — the ramp after a gap ignored the sessions back: squats
+  //   at 80 before 32 days off, 80 x 6 on the first day back, then told 65. ON: from the second
+  //   session it starts from what those sessions showed, up to the load before the gap; not with
+  //   open pain, nor after a session back with every set failed or very hard. dp/liftBack.js
+  //   shownKg. Pinned OFF in fp + sims.
+  dp_return_ramp_shown_v1: { rollout: 1, default: true },
   // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
   //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the
