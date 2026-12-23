@@ -6,8 +6,11 @@
 // Thu legs (4 days), Fri push (3 days), Sat pull (3 days).
 // The template stands after a small bonus, after an extra day the engine picked (extraDay.js
 // already keeps clear of the coming days), and when no other order is better.
+// dp_other_group_relay_v1 (2026-12-23) - the same on a training day: he picked pull on push day and
+// Friday was the pull again, the push lost.
 // PURE (sessions, plan and the engine's own pick injected).
 
+import { CLUSTER_BIG6_TO_BIG11_WEIGHT } from '../../periodization/constants.js';
 import { mainGroups, notDone, sameWork, tooSoon, WHOLE_SESSION } from './secondSessionWeek.js';
 
 /** @typedef {import('./secondSessionWeek.js').WeekSession} WeekSession */
@@ -21,16 +24,22 @@ const WHOLE_SETS_UNKNOWN = 12;
  *  day this week, and a planned day dropped. */
 const UNTRAINED_GROUP = 20;
 const DROPPED_DAY = 8;
+/** Another group on a training day adds no session to the week: a day dropped after it leaves its muscles
+ *  under their minimum, so an owed day two days in a row (10) stands. */
+const DROPPED_NO_EXTRA = 12;
 /** A small gain is not worth another order. */
 const MOVED_DAY = 1;
 
+/** On a training day the session is the day's own, shorter when its muscles worked two days before. */
+const TRAINING_DAY_SHARE = 0.5;
+
 /** As many sets as he usually does: a bonus is 60% (extraDay.js).
- *  @param {WeekSession} s @param {WeekSession[]} sessions */
-function isWhole(s, sessions) {
+ *  @param {WeekSession} s @param {WeekSession[]} sessions @param {number} [share] */
+function isWhole(s, sessions, share = WHOLE_SESSION) {
   const others = sessions.filter((o) => o.ts < s.ts && o.cluster);
   const same = others.filter((o) => sameWork(o.cluster, s.cluster));
   const totals = (same.length ? same : others).map((o) => o.total).sort((a, b) => a - b);
-  return s.total >= (totals.length ? WHOLE_SESSION * totals[totals.length >> 1] : WHOLE_SETS_UNKNOWN);
+  return s.total >= (totals.length ? share * totals[totals.length >> 1] : WHOLE_SETS_UNKNOWN);
 }
 
 /** The planned cluster a session did, its extra groups counted against: a beginner's upper day has no
@@ -58,6 +67,20 @@ function covers(s, cluster) {
   return hit >= 2 && hit >= want.length - 1;
 }
 
+/** A push is no upper day done: its back and biceps are still owed. A beginner's upper without arms is.
+ *  @param {WeekSession} s */
+const doesMost = (s) => Object.entries(CLUSTER_BIG6_TO_BIG11_WEIGHT[s.cluster ?? ''] ?? {})
+  .reduce((sum, [g, w]) => sum + (s.groups.includes(g) ? w : 0), 0) >= 0.6;
+
+/** Another planned cluster than the day's own: a group missed or one worked on top does not count, nor
+ *  a full-body session that did both.
+ *  @param {WeekSession} s @param {string} own @param {string[]} groups all he worked */
+function otherThan(s, own, groups) {
+  const want = mainGroups(own);
+  const both = ['upper', 'lower'].every((c) => mainGroups(c).filter((g) => groups.includes(g)).length >= 2);
+  return !sameWork(s.cluster, own) && !both && !(covers(s, own) && s.groups.filter((g) => !want.includes(g)).length < 2);
+}
+
 /**
  * The planned days from `from` on, laid out again around a rest-day session; null = the plan stands.
  * @param {object} a
@@ -65,19 +88,30 @@ function covers(s, cluster) {
  * @param {WeekSession[]} a.sessions
  * @param {number} a.from first weekday still to be trained; earlier planned days without a session were skipped
  * @param {(day: number) => string|null} a.enginePick the cluster the engine offers on that rest day
+ * @param {boolean} [a.otherGroup] a training day that did another planned day's work counts too
+ * @param {number} [a.otherBefore] only such days before this weekday
  * @returns {Record<number, {cluster: string, fromDay: number}> | null} fromDay: the day it is planned as (week make-up)
  */
-export function relayAfterRestDay({ plan, sessions, from, enginePick }) {
+export function relayAfterRestDay({ plan, sessions, from, enginePick, otherGroup = false, otherBefore = 7 }) {
   const clusters = plan.map((p) => p.cluster).filter((c, i, all) => all.findIndex((o) => sameWork(o, c)) === i);
   const past = sessions.filter((s) => s.day < from).map((s) => named(s, clusters));
-  const onRest = past.filter((s) => s.day >= 0 && s.cluster && !plan.some((p) => p.day === s.day));
-  if (!onRest.length) return null;
+  /** @param {WeekSession} s */
+  const own = (s) => plan.find((p) => p.day === s.day);
+  const onRest = past.filter((s) => s.day >= 0 && s.cluster && !own(s));
+  // A day that did its own work too has two sessions: relayWeek (secondSessionWeek.js).
+  const didOther = (/** @type {WeekSession} */ s) => otherThan(s, own(s)?.cluster ?? '', sessions.find((o) => o.ts === s.ts)?.groups ?? s.groups);
+  const other = otherGroup ? past.filter((s) => s.day >= 0 && s.day < otherBefore && s.cluster && own(s)
+    && past.every((o) => o.day !== s.day || !o.cluster || didOther(o))) : [];
+  if (!onRest.length && !other.length) return null;
   const his = onRest.filter((s) => isWhole(s, past) && !sameWork(enginePick(s.day), s.cluster));
-  if (!his.some((s) => plan.some((p) => p.day > s.day && p.day - s.day <= TOO_CLOSE_DAYS && covers(s, p.cluster)))) return null;
+  const tooClose = (/** @type {WeekSession} */ s) => plan.some((p) => p.day > s.day
+    && p.day - s.day <= TOO_CLOSE_DAYS && covers(s, p.cluster));
+  if (![...his, ...other.filter((s) => isWhole(s, past, TRAINING_DAY_SHARE))].some(tooClose)) return null;
+  const dropped = his.length ? DROPPED_DAY : DROPPED_NO_EXTRA;
 
   const ahead = plan.filter((p) => p.day >= from);
   // A bonus is no planned day, but its muscles still count as worked.
-  const left = notDone(plan, past.map((s) => (onRest.includes(s) && !his.includes(s) ? { ...s, cluster: null } : s)));
+  const left = notDone(plan, past.map((s) => ((onRest.includes(s) && !his.includes(s)) || (other.includes(s) && !doesMost(s)) ? { ...s, cluster: null } : s)));
   const trained = new Set(past.filter((s) => s.day >= 0).flatMap((s) => s.groups));
   const untrained = [...new Set(plan.flatMap((p) => mainGroups(p.cluster)))].filter((g) => !trained.has(g));
   /** @type {Record<string, number>} */
@@ -95,7 +129,7 @@ export function relayAfterRestDay({ plan, sessions, from, enginePick }) {
         const i = over.findIndex((p) => sameWork(p.cluster, c));
         if (i >= 0) over.splice(i, 1);
       }
-      const total = cost + DROPPED_DAY * over.length
+      const total = cost + dropped * over.length
         + UNTRAINED_GROUP * untrained.filter((g) => !picks.some((c) => mainGroups(c).includes(g))).length;
       if (total < bestCost - 1e-9) { best = picks; bestCost = total; }
       return;
