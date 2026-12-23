@@ -3322,6 +3322,11 @@ export const FLAGS = Object.freeze({
   //   set only in a deload stay on the ladder but no longer set its step. dp/loggedRungs.js +
   //   dp/stationLadder.js. Pinned OFF in fp + sims.
   dp_deload_step_apart_v1: { rollout: 1, default: true },
+  // dp_fail_asked_range_v1 (2026-12-23) — on a lift asked for 6-10 (bench, chest press, squat),
+  //   6-7 hard reps read as a failed set (under a flat 8), so somebody who rates everything hard
+  //   stayed on one load. A hard set fails under the bottom of the range it was asked for.
+  //   dp/repRange.js failedUnder. Pinned OFF in fp + sims.
+  dp_fail_asked_range_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

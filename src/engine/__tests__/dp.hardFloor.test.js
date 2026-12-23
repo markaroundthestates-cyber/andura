@@ -43,8 +43,8 @@ describe('a hard session is not followed by a heavier one', () => {
     expect(rec('Barbell Back Squat (High Bar)', squat, { on: false })).toBe('110x9');
     expect(rec('Barbell Back Squat (High Bar)', squat)).toBe('105x9');
   });
-  it('fewer reps than the week before, hard: the load stays, the target comes down', () => {
-    expect(rec(PRESS, [[90, 8, OK], [95, 9, OK], [95, 9, OK], [95, 7, HARD]])).toBe('95x7');
+  it('fewer reps than the week before, hard: the load stays, the target is one more than done', () => {
+    expect(rec(PRESS, [[90, 8, OK], [95, 9, OK], [95, 9, OK], [95, 7, HARD]])).toBe('95x8');
   });
   it('a load off the stack keeps the pin it reads as, not a whole pin lower', () => {
     // 18.9 logged on pins 14 / 18 / 23: the floor may not read as a drop either.
