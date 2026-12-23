@@ -30,6 +30,7 @@ import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
 import { laterRow } from './util/correctedRow.js';
+import { applyTombstoneFilter, liveTombstones } from './util/tombstones.js';
 import { DATA_OWNER_UID_KEY, ownedByAnother } from './util/dataOwner.js';
 import { activityLogOn, activityLogOffForAccount, newestActivityChoice, nobodyLoggedSince, OLD_COPY_DELETED_KEY } from './util/activityLog.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
@@ -938,6 +939,16 @@ export async function syncFromFirebase() {
           // the plain node the null push never touches (CUT -> AUTO -> CUT in 45 s).
           if (typeof stamps[k] === 'number' && r && typeof r === 'object' && typeof r.ts === 'number') return;
         }
+        // Deletion marks past their use leave here and are not taken back from the cloud.
+        if (k === 'tombstones') {
+          const mine = _isMap(DB.get(k)) ? DB.get(k) : {};
+          const theirs = _isMap(remote[rk]) ? remote[rk] : {};
+          const live = liveTombstones({ ...theirs, ...mine });
+          const ids = Object.keys(live);
+          if (ids.length !== Object.keys(mine).length || ids.some((x) => !(x in mine))) DB.set(k, live);
+          if (Object.keys(live).some((x) => !(x in theirs))) owes = true;
+          return;
+        }
         if (remote[rk] == null) { if (li < 0 && _cloudKeeps(DB.get(k))) owes = true; return; }
         // Name-keyed maps were pushed as an array-of-{name,...} (forbidden-char
         // safe). Decode back to the exact {name -> value} object BEFORE the merge
@@ -1046,8 +1057,10 @@ export async function syncFromFirebase() {
       if (!Array.isArray(mine)) return;
       const cloudBy = new Map(theirs.filter(e => e != null).map(e => [e.ts, e]));
       const mineTs = new Set(mine.map(e => e?.ts));
+      // A row deleted here that an older client keeps sending back is not answered.
+      const alive = applyTombstoneFilter([...cloudBy.values()]);
       owes = mine.some(e => !cloudBy.has(e?.ts) || (Number(e?.editedAt) || 0) > (Number(cloudBy.get(e?.ts)?.editedAt) || 0))
-        || [...cloudBy.keys()].some(ts => !mineTs.has(ts));
+        || alive.some(e => !mineTs.has(e.ts));
     });
     if (owes) _schedulePush();
 

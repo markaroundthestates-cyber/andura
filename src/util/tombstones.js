@@ -31,6 +31,28 @@ export const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 // by `ts` (timestamp ms). These are the consumers wired through the
 // tombstone filter on Firebase sync. Logs/CDL/sessions all share the
 // `ts`-indexed array convention.
+/** The key of one set deleted on its own. A deleted session is also listed in the history
+ *  (deletedSessionTs), but this mark is all that keeps a single set out: it does not expire. */
+export const DELETED_SET_KEY = 'logs:set';
+const SET_MARKS_MAX = 500;
+
+/** @param {{ deletedAt: number, key?: string }} entry @param {number} now */
+const _expired = (entry, now) => entry.key !== DELETED_SET_KEY && now - entry.deletedAt > TOMBSTONE_RETENTION_MS;
+
+/**
+ * The marks still worth keeping: those not expired, and the newest SET_MARKS_MAX deleted sets
+ * (about 40 KB). Every device cuts the same joined map the same way.
+ *
+ * @param {Record<string, { deletedAt: number, key?: string, source?: string }>} map
+ * @param {number} [now]
+ */
+export function liveTombstones(map, now = Date.now()) {
+  const live = Object.entries(map ?? {}).filter(([, e]) => e && typeof e.deletedAt === 'number' && !_expired(e, now));
+  const sets = live.filter(([, e]) => e.key === DELETED_SET_KEY).sort(([a, x], [b, y]) => y.deletedAt - x.deletedAt || (a < b ? -1 : 1));
+  const old = new Set(sets.slice(SET_MARKS_MAX).map(([id]) => id));
+  return Object.fromEntries(live.filter(([id]) => !old.has(id)));
+}
+
 const TS_INDEXED_KEYS = Object.freeze(['logs', 'coach-decisions', 'pr-records']);
 
 /**
@@ -132,7 +154,7 @@ export function isTombstoned(entryId, storage, now) {
   const entry = map[String(entryId)];
   if (!entry) return false;
   const t = typeof now === 'number' ? now : Date.now();
-  return (t - entry.deletedAt) <= TOMBSTONE_RETENTION_MS;
+  return !_expired(entry, t);
 }
 
 /**
@@ -156,7 +178,7 @@ export function applyTombstoneFilter(entries, storage) {
     const ts = map[id];
     if (!ts) return true;
     // Expired tombstone → entry survives (caller may re-populate from remote).
-    return (now - ts.deletedAt) > TOMBSTONE_RETENTION_MS;
+    return _expired(ts, now);
   });
 }
 
@@ -265,7 +287,7 @@ export function gcTombstones(storage, now) {
       removed++;
       continue;
     }
-    if ((t - entry.deletedAt) > TOMBSTONE_RETENTION_MS) {
+    if (_expired(entry, t)) {
       delete map[id];
       removed++;
     }

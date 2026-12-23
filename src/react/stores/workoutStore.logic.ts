@@ -17,7 +17,7 @@ import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs, enrichExercisesWithPR, savedBefore } from '../lib/prRecordsWriteback';
-import { getTombstones, markTombstones } from '../../util/tombstones.js';
+import { DELETED_SET_KEY, getTombstones, markTombstones } from '../../util/tombstones.js';
 import { correctionMark } from '../../util/correctedRow.js';
 import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
@@ -721,11 +721,6 @@ export function applySetDeleteToSummary(
       : exercises.filter((_, i) => i !== exPos),
   };
 }
-
-/** The tombstone key of one deleted set. The log filter reads only the id (the set's ts);
- *  this key tells a deleted SET from the rows of a deleted session, which can share their
- *  timestamps with a second saved copy of that session. */
-const DELETED_SET_KEY = 'logs:set';
 
 /** The durable half of a set delete: its log row + tombstone + the records, as for a deleted
  *  session, then the numbers of the sets left in that exercise. */

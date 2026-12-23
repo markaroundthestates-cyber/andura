@@ -41,6 +41,8 @@ const badges = (d: Device) => sim.on(d, (m) => ({
   logs: ((m.db.get('logs') ?? []) as LogEntry[]).filter((r) => r.isPR).map((r) => r.w),
 }));
 const records = (d: Device) => sim.on(d, (m) => ((m.db.get('pr-records') ?? []) as Array<{ kg: number }>).map((r) => r.kg));
+/** Time goes by with the app in the background on every device. */
+const days = async (ms: number) => { for (const d of sim.devices) await sim.setVisible(d, false); await sim.advance(ms); for (const d of sim.devices) await sim.setVisible(d, true); };
 const quiet = async () => { const n = sim.server.patches.length; await sim.advance(60 * MIN); return sim.server.patches.length - n; };
 
 describe('corrections made on two devices', () => {
@@ -107,7 +109,7 @@ describe('agreeWithLogs', () => {
 describe('a badge worked out again is not a correction', () => {
   it('an older session corrected later does not undo a correction of a newer one', async () => {
     const [a, b] = await two();
-    const first = await train(a, [[100, 10]]); await sim.advance(2 * DAY);
+    const first = await train(a, [[100, 10]]); await days(2 * DAY);
     const second = await train(a, [[120, 10]]); await sim.advance(3 * MIN);
     await sim.setOnline(b, false);
     await fix(b, second, 0, 102); await sim.advance(MIN);
@@ -122,7 +124,7 @@ describe('a badge worked out again is not a correction', () => {
 
   it('the other device works the badges out too', async () => {
     const [a, b] = await two();
-    const first = await train(a, [[100, 10]]); await sim.advance(DAY);
+    const first = await train(a, [[100, 10]]); await days(DAY);
     await train(a, [[105, 10]]); await sim.advance(3 * MIN);
     expect(await badges(b)).toEqual({ history: [105], logs: [105] });
     await fix(a, first, 0, 110); await sim.advance(5 * MIN);
@@ -184,7 +186,7 @@ describe('a clock that ran five hours ahead', () => {
 describe('two devices settle, then stop writing', () => {
   it('a deleted session and a correction: the same record on both', async () => {
     const [a, b] = await two();
-    const first = await train(a, [[80, 8]]); await sim.advance(DAY);
+    const first = await train(a, [[80, 8]]); await days(DAY);
     const second = await train(a, [[85, 8]]); await sim.advance(3 * MIN);
     await sim.setOnline(b, false);
     await sim.on(a, (m) => m.w.getState().deleteSession(second)); await sim.advance(MIN);
@@ -213,10 +215,10 @@ describe('two devices settle, then stop writing', () => {
 describe('the streak of workouts split between two devices', () => {
   it('Mon, Tue and an offline Thu on the phone, Fri on the web: 4', async () => {
     const [a, b] = await two(); // plan: Mon Tue Thu Fri
-    await train(a, [[100, 10]]); await sim.advance(DAY);
-    await train(a, [[100, 10]]); await sim.advance(2 * DAY);
+    await train(a, [[100, 10]]); await days(DAY);
+    await train(a, [[100, 10]]); await days(2 * DAY);
     await sim.setOnline(a, false);
-    await train(a, [[100, 10]]); await sim.advance(DAY);
+    await train(a, [[100, 10]]); await days(DAY);
     await train(b, [[100, 10]]);
     await sim.setOnline(a, true); await sim.advance(5 * MIN);
     for (const d of [a, b]) expect(await sim.on(d, (m) => [m.w.getState().streak, m.w.getState().lastStreakDate])).toEqual([4, '2026-12-11']);
@@ -235,5 +237,25 @@ describe('streakOfBoth', () => {
   });
   it('a history that no longer goes back that far keeps the older count', () => {
     expect(streakOfBoth({ streak: 1, date: '2026-12-11' }, { streak: 30, date: '2026-12-10' }, on('2026-12-10', '2026-12-11'), false, week)).toBe(31);
+  });
+});
+
+describe('a device closed for months', () => {
+  it('does not bring back a set deleted meanwhile; the old marks leave and nobody argues', async () => {
+    const [a, b] = await two();
+    const ts = await train(a, [[80, 8], [85, 8], [140, 8]]); await sim.advance(3 * MIN);
+    const gone = await train(a, [[60, 8]]); await sim.advance(3 * MIN);
+    b.life++; b.listeners.clear(); // closed
+    await sim.on(a, (m) => { m.w.getState().deleteHistorySet(ts, 'ex-0', 2); m.w.getState().deleteSession(gone); });
+    await sim.advance(MIN);
+    a.life++; a.listeners.clear();
+    await sim.advance(95 * DAY);
+    await sim.restart(a); await sim.advance(5 * MIN);
+    await sim.restart(b); await sim.advance(5 * MIN);
+    for (const d of [a, b]) {
+      expect(await kgs(d)).toEqual({ history: [80, 85], logs: [80, 85] });
+      expect(await sim.on(d, (m) => Object.values(m.db.get('tombstones')).map((x) => (x as { key: string }).key))).toEqual(['logs:set']);
+    }
+    expect(await quiet()).toBe(0);
   });
 });
