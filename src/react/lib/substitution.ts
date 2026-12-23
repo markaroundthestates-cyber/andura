@@ -387,7 +387,7 @@ export function manualSwapRows(
  * sessionBuilder so the swap layer dedups movements the SAME way the session
  * builder does. Unknown metadata falls back to a name-unique key.
  */
-function movementKeyOf(engineName: string): string {
+export function movementKeyOf(engineName: string): string {
   return movementKey(engineName, getExerciseMetadata(engineName) ?? {});
 }
 

@@ -821,6 +821,12 @@
       "saveCta": "Save",
       "closeCta": "Close"
     },
+    "undoSet": {
+      "saved": "Set {n} saved",
+      "undo": "Undo",
+      "removed": "Set {n} taken back",
+      "putBack": "Put it back"
+    },
     "editSet": {
       "title": "Fix set {n}",
       "kgAria": "Corrected weight (kg)",

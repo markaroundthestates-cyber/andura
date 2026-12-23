@@ -46,3 +46,8 @@ export async function deleteBefore(t) {
 export async function clearEvents() {
   _exec(_db(), `DELETE FROM ${TABLE}`);
 }
+
+/** @param {string[]} ids */
+export async function deleteEvents(ids) {
+  for (const id of ids) _exec(_db(), `DELETE FROM ${TABLE} WHERE id = ?`, [String(id)]);
+}
