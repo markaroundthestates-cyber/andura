@@ -503,7 +503,7 @@ const SYNCED: SyncedStore[] = [
       // (audit 12-20 sync-3). Unstamped on both sides → local stays.
       // A client older than the stamps sends none: its value beats a default nobody chose here.
       const untouched = !local.lastDurationAt && local.lastDuration === useAerobicStore.getInitialState().lastDuration;
-      const lastDuration = untouched && d.lastDurationAt === undefined && typeof d.lastDuration === 'number'
+      const lastDuration = untouched && !d.lastDurationAt && typeof d.lastDuration === 'number'
         ? d.lastDuration
         : mergeLastWriteWins(local.lastDuration, d.lastDuration, local.lastDurationAt, d.lastDurationAt);
       const lastDurationAt = Math.max(local.lastDurationAt ?? 0, d.lastDurationAt ?? 0);

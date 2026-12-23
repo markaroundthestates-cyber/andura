@@ -259,3 +259,30 @@ describe('a device closed for months', () => {
     expect(await quiet()).toBe(0);
   });
 });
+
+describe('values nobody chose', () => {
+  it('a class logged before the stamps: its duration on both, then silence', async () => {
+    sim = new Sim(1, T0); sim.install();
+    const a = await sim.addDevice('phone', 0, { 'wv2-aerobic-store': JSON.stringify({ state: { sessions: [{ date: '2026-02-01', type: 'zumba', minutes: 45, kcal: 200, ts: T0 - 300 * DAY }], lastDuration: 45 }, version: 1 }) });
+    await onboard(sim, a); await sim.advance(MIN);
+    const b = await sim.addDevice('web'); await sim.advance(2 * MIN);
+    for (const d of [a, b]) expect(await sim.on(d, (m) => m.a.getState().lastDuration)).toBe(45);
+    expect(await quiet()).toBe(0);
+  });
+
+  it('the onboarding weight never replaces a weigh-in of that morning', async () => {
+    const [a] = await two();
+    await sim.on(a, (m) => m.p.getState().addWeightEntry({ kg: 81.4, date: '2026-12-07' })); await sim.advance(MIN);
+    let down = true;
+    sim.failGet = (d) => down && d.id === 'new';
+    const n = await sim.addDevice('new'); await sim.advance(10_000);
+    await onboard(sim, n);
+    await sim.on(n, (m) => m.p.getState().seedFromProfileIfEmpty(85, '2026-12-07'));
+    await sim.advance(20_000);
+    down = false; await sim.advance(3 * MIN);
+    for (const d of [a, n]) expect(await sim.on(d, (m) => m.p.getState().weightLog.map((e: { kg: number }) => e.kg))).toEqual([81.4]);
+    // A weigh-in typed over the onboarding weight counts as usual.
+    await sim.on(n, (m) => m.p.getState().addWeightEntry({ kg: 81.2, date: '2026-12-07' })); await sim.advance(MIN);
+    expect(await sim.on(a, (m) => m.p.getState().weightLog[0].kg)).toBe(81.2);
+  });
+});
