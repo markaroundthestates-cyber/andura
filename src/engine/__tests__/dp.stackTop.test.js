@@ -127,7 +127,7 @@ describe('no entered stack, no top', () => {
 });
 
 // The plan itself: src/react/__tests__/lib/ordinaryPlans.e2e.test.ts.
-it.each(['dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1'])('%s: 48 ordinary histories get the same recommendation as before', (flag) => {
+it.each(['dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1', 'dp_return_ramp_shown_v1'])('%s: 48 ordinary histories get the same recommendation as before', (flag) => {
   const all = ordinaryHistories();
   expect(all).toHaveLength(48);
   for (const { ex, sessions, rows, now, setup } of all) {

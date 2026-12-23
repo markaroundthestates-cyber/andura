@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare, shownKg } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1312,7 +1312,7 @@ export const DP = {
   /**
    * @param {string} ex
    * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
-   * @param {{ kg?: number, cutOnly?: boolean }} [held] receives the pre-gap load on a first session back another lift excused; cutOnly = only a look-alike was trained: the cut may lower, never raise
+   * @param {{ kg?: number, cutOnly?: boolean, to?: number }} [held] receives the pre-gap load on a first session back another lift excused; cutOnly = only a look-alike was trained: the cut may lower, never raise
    * @returns {{ multiplier:number, preGapW:number, gapWeeks:number, session:number, done:boolean, cut?:number } | null} cut = the ordinary part, when only the lift was away (dp/liftBack.js)
    */
   _returnDeload(ex, nowMs, held = {}) {
@@ -1337,7 +1337,7 @@ export const DP = {
     };
     const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null, failedUnder((/** @type {Record<string, number[]>} */ (this.REP_RANGES)[ex] || [8])[0], this.getPhaseAwareRepRange(ex, false), this.getPhaseAwareRepRange(ex, true)));
     if (!found) return null;
-    const { gapMs, preGapW, session } = found;
+    const { gapMs, preGapW, session } = found; held.to = found.to;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
     const rowsOf = (/** @type {string} */ n, k = 400) => readOnlyLogs(n, k) ?? this.getLogs(n, k, true), strict = isEnabled('dp_return_sibling_loaded_v1');
     if (isEnabled('dp_return_deload_sibling_v1') && (strict && isCompound(ex) ? movementKept(ex, found, logs, gapMinMs, this._loggedExerciseNames(), rowsOf) : samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1)))) { if (strict && firstBack(found, ms)) held.kg = preGapW; return null; } held.cutOnly = strict && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1));
@@ -2674,14 +2674,14 @@ export const DP = {
     // PRE-GAP working load (not the gated rec), so the comeback is a true fraction
     // of what the user actually trained before the gap. NO-OP when there is no
     // qualifying gap (cold start / single log / gap < 3 weeks) → byte-unchanged.
-    const held = /** @type {{ kg?: number, cutOnly?: boolean }} */ ({}), rd = this._returnDeload(ex, nowMs, held);
+    const held = /** @type {{ kg?: number, cutOnly?: boolean, to?: number }} */ ({}), rd = this._returnDeload(ex, nowMs, held);
     if (rd?.multiplier === 1) oldLoadAgain(result, rd.preGapW, this.getLogs(ex, 60), this._climbNote(ex, rd.preGapW)); else if (rd && Number.isFinite(result.kg) && result.kg > 0) {
       const target = rd.preGapW * (rd.cut ?? rd.multiplier);
       // NO PR on the comeback: never prescribe at/above the pre-gap working load
       // (cap intensity). The deload target is already below it, but the cap also
       // guards the ramp's final sessions from snapping back up to / past it.
       const cappedTarget = Math.min(target, getPrevWeight(rd.preGapW, ex));
-      const cutKg = underShare(ex, this.roundToStep(Math.max(0, cappedTarget), ex), rd, this.RETURN_DELOAD_MILD, (k) => getPrevWeightGym(k, ex)), deloadKg = rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex));
+      const shown = shownKg(this, ex, rd, held.to ?? 0, result.repsTarget || 8, nowMs ?? clockNow(), (k) => getPrevWeightGym(k, ex)), cutKg = underShare(ex, this.roundToStep(Math.max(0, cappedTarget), ex), rd, this.RETURN_DELOAD_MILD, (k) => getPrevWeightGym(k, ex)), deloadKg = Math.max(shown, rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex)));
       // The return window is AUTHORITATIVE on the load: it both deloads the first
       // session back AND ramps each subsequent session toward (but never up to)
       // the pre-gap working load — faster than DP's one-step climb, and capped
@@ -2696,7 +2696,7 @@ export const DP = {
         const wk = Math.round(rd.gapWeeks);
         result.progressionNote = rd.session === 0
           ? rd.cut !== undefined ? t('why.note.liftBack', { weeks: wk, kg: deloadKg }) : `Pauza de ~${wk} saptamani · pornim usor la ${deloadKg} kg si urcam treptat, fara PR azi.`
-          : `Revenire in crestere · ${deloadKg} kg azi, continuam sa urcam catre nivelul de dinainte.`;
+          : deloadKg >= rd.preGapW ? this._climbNote(ex, deloadKg) : `Revenire in crestere · ${deloadKg} kg azi, continuam sa urcam catre nivelul de dinainte.`;
         // Set-trim on the comeback — the schedule layer applies this against its
         // own recovery-aware MIN floor (never below 1 working set).
         result.setsAdjust = -this.RETURN_SET_TRIM;
