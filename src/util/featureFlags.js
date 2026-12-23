@@ -3675,6 +3675,11 @@ export const FLAGS = Object.freeze({
   //   often too. ON: the first load of press machines, Smith presses and the horizontal leg press follows
   //   what those carry against the bar, for women and men (dp/machineStart.js). Pinned OFF in fp + sims.
   dp_machine_start_v1: { rollout: 1, default: true },
+  // dp_pike_careful_v1 (2026-12-23) — a failed pike push-up ends head first on the floor. ON: never with a
+  //   painful shoulder (movementExclusion.js); a beginner or someone of 60+ gets the one against the wall
+  //   in the plan, and it is never pre-picked in a swap, until he has done a set of 8 (dp/barReady.js).
+  //   Pinned OFF in fp + sims.
+  dp_pike_careful_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

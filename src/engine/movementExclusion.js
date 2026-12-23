@@ -369,6 +369,10 @@ export function isExcludedMovement(name, movementToken, excl) {
     || (movementToken === 'press' && getExerciseMetadata(name)?.muscle_target_primary === 'umeri'))) {
     return true;
   }
+  // dp_pike_careful_v1 — with a painful shoulder too, not only refused.
+  if (excl.tokens.has(OVERHEAD_PRESS_SENTINEL) && OHP_REFUSED_EXTRA_RE.test(lower) && isEnabled('dp_pike_careful_v1')) {
+    return true;
+  }
   if (excl.tokens.has(LUMBAR_REFUSED_SENTINEL) && BENT_OVER_ROW_RE.test(lower) && !/chest.?supported/.test(lower)) {
     return true;
   }

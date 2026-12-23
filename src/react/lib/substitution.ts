@@ -50,6 +50,7 @@ import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
+import { wallVersion } from '../../engine/dp/barReady.js';
 import { buildSwappedExercise, mayPickBar } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
 import { useOnboardingStore } from '../stores/onboardingStore';
@@ -634,9 +635,11 @@ export function recomposeWithBusyTypes(
     // never the answer to a busy machine (the same filter as the swap sheet).
     if (typeof altName === 'string' && !(mayOfferExercise(altName) && mayPickBar(altName))) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
-      altName = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows
-        .find((r) => mayOfferExercise(r.engineName)
-          && (available as string[]).includes(String(getExerciseMetadata(r.engineName)?.equipment_type)))?.engineName;
+      const usable = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows.map((r) => r.engineName)
+        .filter((n) => mayOfferExercise(n) && (available as string[]).includes(String(getExerciseMetadata(n)?.equipment_type)));
+      // A press head down goes to the wall before it goes to a bar he cannot lift (dp/barReady.js).
+      const wall = [altName, ...usable].map(wallVersion).find(Boolean);
+      altName = usable.find(mayPickBar) ?? (wall && !taken.includes(wall) && mayOfferExercise(wall) ? wall : usable[0]);
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
     const originalName = toExerciseDisplay(engineName).name;
