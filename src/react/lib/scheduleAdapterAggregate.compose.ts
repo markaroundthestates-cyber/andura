@@ -678,7 +678,7 @@ export function buildSwappedExercise(
 // Secunde estimate per set de lucru (timp sub tensiune + re-rack/cretat/micro-
 // pauze/check forma). Calibrat 2026-06-10 pe sesiunile reale Daniel: 40s subevalua
 // executia reala a unui set; 50s aduce 7ex in 55-70 min si 8ex in 65-80 min.
-const SET_WORK_SEC = 50;
+export const SET_WORK_SEC = 50;
 // Tranzitie/setup per EXERCITIU (mers la aparat, schimbat greutatile, reglat
 // banca, gasit un loc liber). SET_WORK_SEC + restSec acopera doar timpul DIN
 // cadrul unui exercitiu; aceasta constanta adauga timpul DINTRE exercitii pe care
@@ -760,12 +760,13 @@ export function computeEstimatedDurationMin(
  * dp_pace_duration_v1 (founder 2026-11-16: Andura said 49 min for his Monday, he took
  * 72) — the user's own pace: the median of real durationMin / this estimator's minutes
  * over his last 8 logged sessions (each re-estimated from its logged sets with today's
- * rest band). Needs 4 usable sessions (≥15 min, ≥6 sets); clamped to [0.8, 1.8]; else 1.
+ * rest band). Needs 4 usable sessions (≥15 min, ≥6 sets); clamped to [0.8, 1.8]; else `unknown`.
  * Display only — the time-budget trim keeps the standard estimate. Pure.
  */
 export function personalPaceFactor(
   sessions: ReadonlyArray<{ durationMin?: number; exercises?: ReadonlyArray<{ engineName?: string; exerciseName?: string; sets?: ReadonlyArray<unknown> }> }>,
   restRange: readonly [number, number] | null,
+  unknown: number = 1,
 ): number {
   const ratios: number[] = [];
   for (const s of sessions.slice(-8)) {
@@ -778,7 +779,7 @@ export function personalPaceFactor(
     const est = computeEstimatedDurationMin(exs);
     if (est !== null && est > 0) ratios.push(real / est);
   }
-  if (ratios.length < 4) return 1;
+  if (ratios.length < 4) return unknown;
   ratios.sort((a, b) => a - b);
   const mid = Math.floor(ratios.length / 2);
   const median = ratios.length % 2 ? ratios[mid]! : (ratios[mid - 1]! + ratios[mid]!) / 2;

@@ -5,7 +5,7 @@
 // simply not logged: the next days see the group short of its weekly minimum and bring it
 // back, exactly as after a planned time trim. It is no refusal and no skip.
 
-import { personalPaceFactor, trimSessionToTimeBudget } from './scheduleAdapterAggregate';
+import { computeEstimatedDurationMin, personalPaceFactor, trimSessionToTimeBudget } from './scheduleAdapterAggregate';
 import { keepLiveSlots } from './liveLeader';
 import { sessionListUnderLimits } from './sessionLimits';
 import { withoutTimeCut } from './timeCut';
@@ -18,6 +18,8 @@ import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { DB } from '../../db.js';
 import type { PlannedExercise } from './engineWrappers';
+
+export { SET_WORK_SEC } from './scheduleAdapterAggregate';
 
 export const TIME_LEFT_CHOICES = [5, 10, 15, 20] as const;
 
@@ -99,6 +101,26 @@ export function fullSession(list: readonly PlannedExercise[], history: History):
   return keepLiveSlots(full, sessionListUnderLimits(full, history));
 }
 
+/** What the estimate counts and he does not do: it has a rest after every set and a walk to
+ *  every exercise, but he does not rest after the last set and stands at one under way. */
+const spareMin = (of: ReadonlyArray<{ id?: string; restSec: number }>, underWay: number | null): number =>
+  (Math.min(...of.map((e) => e.restSec || 0)) + (of.some((e) => e.id === String(underWay)) ? 60 : 0)) / 60;
+
+/** Minutes of the session still to do at the standard pace; null = nothing left. */
+export function minutesLeft({ list, history, dropped, current }: TimeLeftSession): number | null {
+  const logged = (i: number): number => history[i]?.length ?? 0;
+  const open = list.flatMap((e, i) => ((i >= current || e.timeCutFrom !== undefined) && !dropped[i] && e.sets > logged(i)
+    ? [{ id: String(i), sets: e.sets - logged(i), restSec: e.restSec }] : []));
+  const minutes = computeEstimatedDurationMin(open);
+  return minutes === null ? null : Math.max(0, minutes - spareMin(open, logged(current) > 0 ? current : null));
+}
+
+/** His real minutes for one estimated minute; null = too few workouts to know. */
+export function ownPace(sessions: Parameters<typeof personalPaceFactor>[0] | undefined): number | null {
+  const pace = personalPaceFactor(sessions ?? [], null, NaN);
+  return Number.isNaN(pace) ? null : pace;
+}
+
 /** The session cut to the minutes left, from the plan as it was before any earlier cut. */
 export function planTimeLeft(s: TimeLeftSession, week: TimeLeftWeek, minutes: number): TimeLeftPlan {
   const full = fullSession(s.list, s.history);
@@ -110,10 +132,7 @@ export function planTimeLeft(s: TimeLeftSession, week: TimeLeftWeek, minutes: nu
   });
   const ranked = byImportance(open, week);
   const rows = ranked.map((o) => ({ ...o.row, id: String(o.i) }));
-  // The estimate counts a rest after every set and a walk to every exercise: he does not
-  // rest after the last set, and he already stands at an exercise under way.
-  const spare = (of: ReadonlyArray<{ id?: string; restSec: number }>): number =>
-    (Math.min(...of.map((e) => e.restSec || 0)) + (logged(s.current) > 0 && of.some((e) => e.id === String(s.current)) ? 60 : 0)) / 60;
+  const spare = (of: ReadonlyArray<{ id?: string; restSec: number }>): number => spareMin(of, logged(s.current) > 0 ? s.current : null);
   const cap = Math.max(0, minutes - (s.restLeftSec ?? 0) / 60) / Math.max(1, week.pace);
   const fit = (extra: number): typeof rows => trimSessionToTimeBudget(rows, 0, cap + extra, undefined, true, true) as typeof rows;
   // What is spared belongs to what stays, known only after a first cut.

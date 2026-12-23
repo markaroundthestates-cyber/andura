@@ -30,6 +30,8 @@ const _shared = new Map();
 let _scope = null;
 // Snapshot identity (DB.scopeGen): moves when a scope opens and on every DB.set inside one.
 let _scopeGen = 0;
+// Inside DB.rehearse a write stays in the scope and never reaches storage.
+let _dry = false;
 
 /** localStorage.getItem, served from the active read scope when there is one. */
 function _readItem(/** @type {string} */ k) {
@@ -73,6 +75,12 @@ export const DB = {
     _scopeGen++;
     try { return fn(); } finally { outer?.clear(); _scope = outer; _scopeGen++; }
   },
+  /** Run synchronous engine work on storage (with `seed` over it) and keep nothing it writes. */
+  rehearse: (fn, seed = []) => {
+    const was = _dry;
+    _dry = true;
+    try { return DB.readScope(fn, seed); } finally { _dry = was; }
+  },
   /**
    * Identity of the current read-scope snapshot: 0 outside a scope, else a number that
    * changes when a scope opens and on every DB.set inside it. A value derived only from
@@ -81,6 +89,7 @@ export const DB = {
   scopeGen: () => (_scope === null ? 0 : _scopeGen),
   set: (k, v) => {
     try {
+      if (_dry && _scope !== null) { _scope.set(k, JSON.stringify(v)); _scopeGen++; return { ok: true }; }
       if (_scope !== null) { _scope.delete(k); _scopeGen++; }
       localStorage.setItem(k, JSON.stringify(v));
       return { ok: true };

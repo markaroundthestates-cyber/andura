@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore, retiredSetsOf } from '../../../../stores/workoutStore';
+import type { SwapOrigin } from '../../../../stores/workoutStore.types';
 import { gotoPath } from '../../../../lib/navigation';
 import {
   canDoExercise,
@@ -86,7 +87,7 @@ export interface UseWorkoutSwapArgs {
   currentExercise: PlannedExercise;
   refusalTriedByEx: Record<number, readonly string[]>;
   markRefusalTried: (exIdx: number, name: string) => void;
-  swapExercise: (exIdx: number, ex: { id: string; name: string; engineName?: string }, resume?: boolean) => void;
+  swapExercise: (exIdx: number, ex: { id: string; name: string; engineName?: string }, resume?: boolean, origin?: SwapOrigin) => void;
   dropExercise: (exIdx: number, identity: { id: string; name: string; engineName?: string }) => void;
   // Founder Busy/Missing redesign 2026-06-12 — reorder the index-keyed store maps
   // when the screen moves the busy exercise to a later slot (defer).
@@ -214,7 +215,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // pick-list substitute remembers the exercise the slot STARTED as (a chain A → B → C
   // still leads back to A) and whether leaving A counted as a refusal. Keyed by the
   // substitute's id, which is unique per slot, so a later defer / reorder can't misalign it.
-  const [origins, setOrigins] = useState<Record<string, { original: PlannedExercise; refused: boolean; busy: boolean }>>({});
+  // Kept with the session: the way back is still there after the app is killed.
+  const origin = useWorkoutStore((s) => (s.swapOrigins?.sessionStart === s.sessionStart ? s.swapOrigins?.byId[currentExercise.id] : undefined));
   // The open list came from "Ocupat", so its mark goes if he takes the press back.
   const busyPick = useRef<boolean>(false);
 
@@ -487,10 +489,6 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const swapped = row.exercise;
       const busy = busyPick.current;
       busyPick.current = false;
-      setOrigins((o) => ({
-        ...o,
-        [swapped.id]: o[currentExercise.id] ?? { original: currentExercise, refused: pickSheet.reason === 'refusal', busy },
-      }));
       setExercises((prev) => {
         if (prev === null) return prev;
         const next = prev.slice();
@@ -504,7 +502,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         id: swapped.id,
         name: swapped.name,
         ...(swapped.engineName !== undefined ? { engineName: swapped.engineName } : {}),
-      });
+      }, false, origin ?? { original: currentExercise, refused: pickSheet.reason === 'refusal', busy });
       // D107 phase 1 — permanent interaction-log: the manual swap the user made
       // (from original → chosen alternative). No-op when flag OFF; never throws.
       debugLog.event(
@@ -536,10 +534,9 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         });
       }
     },
-    [bumpActivity, currentExercise, markRefusalTried, safeExIdx, setExercises, swapExercise, leftOf, pickSheet.originalName, pickSheet.reason],
+    [bumpActivity, currentExercise, markRefusalTried, safeExIdx, setExercises, swapExercise, leftOf, origin, pickSheet.originalName, pickSheet.reason],
   );
 
-  const origin = origins[currentExercise.id];
   // An exercise excluded since it was swapped away is no longer offered back.
   // A busy machine may free up after a set on the replacement: the way back stays open.
   const canGoBack = currentSetIdx === 0 || (origin?.busy === true && isEnabled('swap_remaining_sets_v1'));

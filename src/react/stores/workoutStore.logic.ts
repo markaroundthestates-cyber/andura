@@ -146,9 +146,10 @@ export function cameTooSoon(
   exIdx: number,
   entry: ExerciseHistoryEntry,
 ): boolean {
-  const prevTs = s.history[exIdx]?.at(-1)?.timestamp;
-  if (!prevTs || entry.durationSec || s.sessionExercises?.sessionStart !== s.sessionStart) return false;
-  const before = Object.values(s.history).flat().map((h) => h.timestamp ?? 0).filter((t) => t < prevTs);
+  const prev = s.history[exIdx]?.at(-1);
+  const prevTs = prev?.timestamp;
+  if (!prevTs || prev.late || entry.durationSec || s.sessionExercises?.sessionStart !== s.sessionStart) return false;
+  const before = Object.values(s.history).flat().filter((h) => !h.late).map((h) => h.timestamp ?? 0).filter((t) => t < prevTs);
   return restWasShort({
     ts: entry.timestamp ?? Date.now(),
     reps: entry.reps,

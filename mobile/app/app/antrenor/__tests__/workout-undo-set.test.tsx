@@ -9,6 +9,17 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
 }));
 
+const mockWriteBeat = jest.fn((..._a: unknown[]) => Promise.resolve());
+jest.mock('../../../../../src/react/lib/liveSession', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/liveSession'),
+  readLive: () => Promise.resolve(null),
+  writeBeat: (...a: unknown[]) => mockWriteBeat(...a),
+}));
+jest.mock('../../../../../src/react/lib/partner', () => ({
+  ...jest.requireActual('../../../../../src/react/lib/partner'),
+  partnerUid: () => 'me',
+}));
+
 import { router } from 'expo-router';
 import Workout from '../workout';
 import { ToastViewport } from '../../../../components/Toast';
@@ -69,6 +80,44 @@ it('one tap takes the set back whole; one more puts it back with its rest', asyn
   fireEvent.press(screen.getByText('Put it back'));
   await settle();
   expect(whole()).toEqual(after);
+});
+
+it('an assisted lift, where the kg is help: the set and what was learned from it are gone', async () => {
+  const EN = 'Assisted Dip Machine';
+  jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue({ ...PLAN, exercises: [{ id: 'ex-1', name: EN, engineName: EN, sets: 3, targetKg: 35, targetReps: 8, restSec: 120 }] } as never);
+  DB.set('logs', [3, 7, 10].map((d) => ({ ex: EN, w: 35, reps: 8, rpe: 8, ts: Date.now() - d * DAY, session: Date.now() - d * DAY, set: 1 })));
+  render(<><Workout /><ToastViewport /></>);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  await settle();
+  const before = whole();
+  await rate('greu');
+  const after = whole();
+  expect(st().liveRec!.kg).toBeGreaterThan(35); // hard: more help on the next one
+  fireEvent.press(screen.getByText('Undo'));
+  await settle();
+  expect(whole()).toEqual(before);
+  fireEvent.press(screen.getByText('Put it back'));
+  await settle();
+  expect(whole()).toEqual(after);
+});
+
+it.each([['the host', 'me'], ['a guest', 'friend']])('live, %s: the friend is told the set is not done any more', async (_who, host) => {
+  useWorkoutStore.setState({ liveSession: { host, startedAt: Date.now() } });
+  render(<><Workout /><ToastViewport /></>);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  const sent = () => mockWriteBeat.mock.calls.at(-1)![1];
+  const first = sent();
+  expect(first).toMatchObject({ setIdx: 0, restEndsAt: null });
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  await settle();
+  await rate('potrivit');
+  expect(sent()).toMatchObject({ setIdx: 1, restEndsAt: expect.any(Number) });
+  fireEvent.press(screen.getByText('Undo'));
+  await settle();
+  expect(sent()).toEqual(first);
 });
 
 it('the last set of the workout: back from the rating screen', async () => {

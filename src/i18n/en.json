@@ -512,6 +512,8 @@
         "finishEarlyDesc": "The partial session is saved, you don't lose progress",
         "leaveSoon": "I have to leave soon",
         "leaveSoonDesc": "Pick how long you have and I keep what matters most",
+        "lateSet": "I forgot a set",
+        "lateSetDesc": "Add it now, your rest keeps going",
         "soundOn": "Sound: on",
         "soundOff": "Sound: off",
         "soundDesc": "Vibration + ding at end of rest",
@@ -828,6 +830,17 @@
       "subtitle": "Check the equipment you don't have. The coach avoids those exercises and removes them from the list in Account.",
       "saveCta": "Save",
       "closeCta": "Close"
+    },
+    "lateSet": {
+      "title": "Forgotten set on",
+      "other": "Another exercise",
+      "added": "Set added to {name}"
+    },
+    "moveSet": {
+      "cta": "Move to another exercise",
+      "to": "Move to",
+      "logged": "Sets logged here (tap one to move it)",
+      "moved": "Set moved to {name}"
     },
     "undoSet": {
       "saved": "Set {n} saved",
@@ -1709,6 +1722,14 @@
     "clearPinToast": "Got it - this exercise is back to normal."
   },
   "setLog": {
+    "hold": {
+      "start": "Start timer",
+      "stop": "Stop",
+      "left": "seconds left",
+      "held": "seconds held",
+      "notifTitle": "Target reached",
+      "notifBody": "Hold as long as you can, then tap Stop."
+    },
     "targetLabel": "Target",
     "targetReps": "reps",
     "kgPerHand": "{kg} kg/hand",
@@ -3020,7 +3041,8 @@
     "liveLabel": "{exercise} · {min} min"
   },
   "workoutHeader": {
-    "exerciseProgress": "Ex {n}/{total}"
+    "exerciseProgress": "Ex {n}/{total}",
+    "finishAt": "Done at {time}"
   },
   "tdeeStrip": {
     "healthyFloorMsg": "You're below a healthy weight — let's grow gradually and healthily. Today's target has a small surplus, not a deficit. If you're losing weight unintentionally, it's worth a word with a doctor."

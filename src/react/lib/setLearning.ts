@@ -15,6 +15,19 @@ export function readSetLearning(): SetLearning {
   return Object.fromEntries(SET_LEARNING_KEYS.map((k) => [k, DB.get<Entries>(k)]));
 }
 
+// The notes as this workout found them: a set moved to another lift is learned again from here.
+const START_KEY = 'set-learning-base';
+interface AtStart { sessionStart: number; notes: SetLearning }
+
+export function noteStart(sessionStart: number, notes: SetLearning): void {
+  DB.set(START_KEY, { sessionStart, notes } satisfies AtStart);
+}
+
+export function learningAtStart(sessionStart: number | null): SetLearning | null {
+  const kept = DB.get<AtStart>(START_KEY);
+  return kept?.sessionStart === sessionStart ? kept.notes : null;
+}
+
 // What the engine learned from the last rated set, while the app stays open.
 let lesson: { ts: number | undefined; before: SetLearning } | null = null;
 
