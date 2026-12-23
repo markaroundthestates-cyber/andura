@@ -2845,7 +2845,7 @@ export const DP = {
       }
     }
 
-    if (!result.returnDeload && result.kg > 0) limitClimb(result, this.getState(ex), this.getLogs(ex, 60), { rMin: rMinSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_climb_known_limit_v1
+    if (!result.returnDeload && result.kg > 0) limitClimb(result, this.getState(ex), this.getLogs(ex, 60), { ex, rMin: rMinSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_climb_known_limit_v1
     // F2 §3 / F3 #6 — intensity corridor (e1RM band) as the LAST load step, after every
     // gate. Bounds implied %1RM into the goal band. EXEMPT during a return-deload comeback
     // (F2 §3b, never fight the ramp). Goal scope: dp_intensity_corridor_v1 opens it for

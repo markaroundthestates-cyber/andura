@@ -3583,6 +3583,11 @@ export const FLAGS = Object.freeze({
   //   machine, Smith or dumbbell lift of the same movement takes the slot until his strength says the
   //   bar fits (dp/barReady.js). His own lifts stay. Pinned OFF in fp + sims.
   dp_bar_ready_v1: { rollout: 1, default: true },
+  // dp_trapped_step_by_reps_v1 (founder 2026-12-23) — easy sessions raised the bench as they raise a
+  //   curl: 60 x 8 "easy" twice went to 70. ON, on a lift that can trap him: more than one pin only when
+  //   the reps he did cover the new load for the reps asked, one to spare (dp/easyRun.js). Pinned OFF in
+  //   fp + sims.
+  dp_trapped_step_by_reps_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on
