@@ -69,7 +69,7 @@ export function resetStore() {
     /* jsdom always provides localStorage */
   }
   // Audit R5 (2026-12-22) — learning fixes, OFF for the same reason as the flags above.
-  const r5 = ['dp_skip_decay_v1', 'dp_probe_cap_v1', 'dp_rating_evidence_v1', 'dp_refused_same_visit_v1', 'dp_pivot_main_lifts_v1', 'dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1', 'dp_return_ramp_shown_v1', 'dp_finisher_sets_v1', 'dp_own_scale_v1'];
+  const r5 = ['dp_skip_decay_v1', 'dp_probe_cap_v1', 'dp_rating_evidence_v1', 'dp_refused_same_visit_v1', 'dp_pivot_main_lifts_v1', 'dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1', 'dp_return_ramp_shown_v1', 'dp_finisher_sets_v1', 'dp_first_load_margin_v1', 'dp_own_scale_v1'];
   const pinned = JSON.parse(localStorage.getItem('_devFlags') || '{}');
   localStorage.setItem('_devFlags', JSON.stringify({ ...pinned, ...Object.fromEntries(r5.map((f) => [f, false])) }));
 }

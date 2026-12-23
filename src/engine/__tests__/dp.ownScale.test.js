@@ -1,5 +1,5 @@
-// dp_own_scale_v1 — the first curl or rear-delt load listens to the pulls he logged, and a first
-// load worked out across equipment stays under the middle.
+// dp_own_scale_v1 (off by default) — the first curl or rear-delt load listens to the pulls he logged.
+// dp_first_load_margin_v1 — a first load worked out across equipment stays under the middle.
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../dp.js';
@@ -11,7 +11,7 @@ const SHE = { bodyweightKg: 62, sex: 'f', experience: 'beginner', age: 30 };
 /** One session of 3 sets. @param {string} ex @param {number} w @param {number} reps */
 const did = (ex, w, reps, rpe = 7.5, daysAgo = 2) => [0, 1, 2].map((i) => ({ ex, w, reps, rpe, ts: now - daysAgo * DAY + i * 180000, session: now - daysAgo * DAY }));
 const log = (/** @type {any[]} */ ...sessions) => localStorage.setItem('logs', JSON.stringify(sessions.flat()));
-const flag = (/** @type {boolean} */ on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_own_scale_v1: on }));
+const flag = (/** @type {boolean} */ on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_own_scale_v1: on, dp_first_load_margin_v1: on }));
 /** @param {string} ex */
 const start = (ex, who = HE) => [false, true].map((on) => { flag(on); return DP.coldStartPopulationSeed(ex, 10, who)?.kg ?? 0; });
 
@@ -27,6 +27,13 @@ describe('the pulls speak for the curls', () => {
     }
     // Under what lifters of his strength curl for ten (23 kg one-rep max at the median).
     expect(start('DB Hammer Curl Standing')[1]).toBeLessThan(16);
+  });
+
+  it('is off by default: more first loads came out too heavy', () => {
+    log(did('Lat Pulldown', 64, 10));
+    const [was] = start('Cable Curl');
+    localStorage.removeItem('_devFlags');
+    expect(DP.coldStartPopulationSeed('Cable Curl', 10, HE)?.kg).toBe(was);
   });
 
   it('a weak pull lowers it', () => {
@@ -89,6 +96,13 @@ describe('a first load across equipment stays under the middle', () => {
     const [was, is] = moved(ex);
     expect(is).toBeLessThan(was);
     expect(is).toBeGreaterThan(was * 0.8);
+  });
+
+  it('is on by default', () => {
+    log(did('Flat DB Press', 30, 8));
+    const [, is] = moved('Flat Barbell Bench');
+    localStorage.removeItem('_devFlags');
+    expect(DP.coldStartTransfer('Flat Barbell Bench', 8)?.kg).toBe(is);
   });
 
   it('the same equipment, a hand-set pair and machine to bar already had theirs', () => {
