@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calvesCloseLegs, chestIsoAfterPress, isolationBeforeArms, rearDeltBeforeCurls } from '../schedule/bigMuscleIsoOrder.js';
+import { calvesCloseLegs, chestIsoAfterPress, isolationBeforeArms, rearDeltBeforeCurls, shrugAfterCurls } from '../schedule/bigMuscleIsoOrder.js';
 
 const ex = (...names) => names.map((name) => ({ name, sets: 2 }));
 const names = (list) => list.map((e) => e.name);
@@ -102,6 +102,27 @@ describe('rear delts before the curls on a back day (founder 2026-12-22)', () =>
     expect(rearDeltBeforeCurls(arms, [])).toBe(arms);
     const lateral = ex('Lat Pulldown', 'Hammer Curl', 'DB Lateral Raise');
     expect(rearDeltBeforeCurls(lateral, [])).toBe(lateral);
+  });
+});
+
+describe('the shrug after the curls (founder 2026-12-23: it tires the grip without straps)', () => {
+  it('his pull day of 23.12: the shrug goes behind the last curl, the rest keeps its order', () => {
+    const day = ex('Lat Pulldown', 'Chest-Supported Row', LAT, 'DB Shrug', 'Reverse Pec Deck', 'Hammer Curl', 'Bayesian Curl');
+    const out = shrugAfterCurls(day);
+    expect(names(out)).toEqual(['Lat Pulldown', 'Chest-Supported Row', LAT, 'Reverse Pec Deck', 'Hammer Curl', 'Bayesian Curl', 'DB Shrug']);
+    expect(shrugAfterCurls(out)).toBe(out);
+  });
+
+  it('what follows the curls stays behind it', () => {
+    const day = ex('Lat Pulldown', 'BB Shrug', 'Hammer Curl', 'Cable Crunch Kneeling');
+    expect(names(shrugAfterCurls(day))).toEqual(['Lat Pulldown', 'Hammer Curl', 'BB Shrug', 'Cable Crunch Kneeling']);
+  });
+
+  it('no curls, or no shrug: nothing moves', () => {
+    const noCurls = ex('Lat Pulldown', 'DB Shrug', 'Reverse Pec Deck');
+    expect(shrugAfterCurls(noCurls)).toBe(noCurls);
+    const noShrug = ex('Lat Pulldown', 'Hammer Curl');
+    expect(shrugAfterCurls(noShrug)).toBe(noShrug);
   });
 });
 

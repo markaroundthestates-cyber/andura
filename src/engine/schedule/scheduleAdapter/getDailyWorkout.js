@@ -1733,6 +1733,8 @@ function planFromPipeline(userState, options, results, pre) {
     chestPressFirst: isEnabled('dp_chest_iso_after_all_presses_v1'),
     // dp_rear_delt_before_curls_v1 — the rear delts before the curls on a back day.
     rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
+    // dp_shrug_after_curls_v1 - the shrug after the curls, so a tired grip does not cost them.
+    shrugAfterCurls: isEnabled('dp_shrug_after_curls_v1'),
     // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
     calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
     // dp_floor_spare_focus_lift_v1 - the 3rd lift of a focus group may seat a group with none.

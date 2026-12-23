@@ -2362,6 +2362,9 @@ export const FLAGS = Object.freeze({
   // dp_rear_delt_before_curls_v1 (founder 2026-12-22) — on a back day the rear delts come before
   // the curls, so a failing grip only costs the curls. Order only. OFF → pick order. Pinned OFF in fp.
   dp_rear_delt_before_curls_v1: { rollout: 1, default: true },
+  // dp_shrug_after_curls_v1 (founder 2026-12-23) - the shrug comes after the curls: without straps it
+  // tires the grip first. Order only. OFF -> pick order. Pinned OFF in fp.
+  dp_shrug_after_curls_v1: { rollout: 1, default: true },
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },

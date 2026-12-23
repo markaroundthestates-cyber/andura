@@ -131,6 +131,22 @@ export function rearDeltBeforeCurls(exercises, leading) {
   return [...rest.slice(0, curl), ...late, ...rest.slice(curl)];
 }
 
+/**
+ * dp_shrug_after_curls_v1 (founder 2026-12-23) - a heavy shrug hangs from the fingers: before the curls
+ * it tires the grip and the forearms of anyone who trains without straps. It goes right after the last
+ * curl. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @returns {T[]} the same array when nothing moves
+ */
+export function shrugAfterCurls(exercises) {
+  const lastCurl = exercises.findLastIndex((e) => isIsolationOf(e.name, 'biceps'));
+  const early = exercises.filter((e, i) => i < lastCurl && /\bshrug\b/i.test(e.name) && isIsolationOf(e.name, 'spate'));
+  if (early.length === 0) return exercises;
+  const upToCurl = exercises.slice(0, lastCurl + 1).filter((e) => !early.includes(e));
+  return [...upToCurl, ...early, ...exercises.slice(lastCurl + 1)];
+}
+
 const LEGS = new Set(['picioare-quads', 'picioare-hamstrings', 'fese']);
 
 /**
