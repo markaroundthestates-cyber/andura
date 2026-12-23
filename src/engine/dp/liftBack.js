@@ -22,6 +22,7 @@ import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { storedPainReports } from '../injuredDayCap.js';
 import { isPinnedPainful, isHeldForPain } from './painMemory.js';
 import { keepsLoaded, isCompound } from './movementLoad.js';
+import { isFirstBackSet } from './firstBackSet.js';
 import { LONG_RETURN_DAYS } from '../schedule/returnSets.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -31,6 +32,8 @@ const RECENT_MS = LONG_RETURN_DAYS * 86400000;
 const MIN_SETS = 2;
 /** What he trained earlier on the comeback day itself does not count: the load must not move mid-session. */
 const SAME_DAY_MS = 12 * 3600000;
+/** A pin this much over the shown load is still it; further up it is the next one. */
+const ROUND_UP = 1.05;
 
 /** Does this lift load the lower back? The engine's own list for a back injury or refusal. @param {string} ex */
 export const loadsLowerBack = (ex) => isExcludedMovement(
@@ -142,6 +145,34 @@ export function liftBackShare(ex, gap, logs, { now, breakMs, step, cutAt, names,
     if (top >= preGapW) return session === 1 ? 1 : Infinity;
   }
   return share < 1 ? share : share - step < 1 ? 1 : Infinity;
+}
+
+/**
+ * What the sessions since the gap already showed, as a load for today's reps, never over the load
+ * before the gap (dp_return_ramp_shown_v1). DP's own estimate over those sessions, lone typo left
+ * out. 0 = nothing to add to the ramp: still the first session back, open pain, or a session
+ * back with every working set failed or very hard.
+ * @param {any} dp @param {string} ex @param {{ preGapW: number, session: number }} rd
+ * @param {number} to the first session back @param {number} reps @param {number} now
+ * @param {(kg: number) => number} prev one pin down
+ */
+export function shownKg(dp, ex, rd, to, reps, now, prev) {
+  if (!isEnabled('dp_return_ramp_shown_v1') || firstBack({ session: rd.session, to }, now) || hurts(ex, now)) return 0;
+  const asked = dp.getState(ex).failMin ?? 8;
+  const rows = dp.getLogs(ex, 60, true);
+  /** @type {Map<unknown, boolean>} */
+  const went = new Map(); // session -> did a working set go well
+  rows.forEach((/** @type {any} */ r, /** @type {number} */ i) => {
+    if (Number(r.ts) < to || isFirstBackSet(rows, i)) return;
+    const key = r.session ?? new Date(Number(r.ts)).toDateString();
+    went.set(key, went.get(key) || (Number(r.rpe || 7) < 8.5 && parseInt(String(r.reps), 10) >= asked));
+  });
+  if (went.size === 0 || [...went.values()].includes(false)) return 0;
+  // Counted from the fewest reps of a full set (80 x 6), then turned into today's reps.
+  const shown = dp._demonstratedWorkingW_e1rm(ex, asked, true) * dp._kgFromE1RM(1, reps) / dp._kgFromE1RM(1, asked);
+  let kg = shown > 0 ? dp.roundToStep(shown, ex) : 0;
+  if (kg > shown * ROUND_UP) kg = prev(kg);
+  return Math.min(kg, rd.preGapW);
 }
 
 /**
