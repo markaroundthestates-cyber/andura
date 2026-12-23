@@ -1270,17 +1270,18 @@
       "title": "Seriile saptamanii",
       "toCome": "Vezi ce urmeaza saptamana asta",
       "soFar": "Serii facute: {done}",
-      "soFarOf": "Serii facute: {done} din {total}",
+      "soFarOf": "Serii facute: {done}, urmeaza cam {left}",
       "one": "1 serie",
       "few": "{n} serii",
       "many": "{n} de serii",
-      "part": "{done} din {sets}, inca {left}",
-      "next": "urmeaza {sets}",
+      "partOne": "1 serie facuta, urmeaza cam {left}",
+      "part": "{sets} facute, urmeaza cam {left}",
+      "next": "urmeaza cam {sets}",
       "did": "ai facut {sets}",
       "thisWeek": "{sets} saptamana asta",
       "loading": "Calculez ce urmeaza...",
       "noPlan": "Nu am putut calcula ce urmeaza.",
-      "note": "Planul se adapteaza dupa fiecare antrenament, asa ca numerele se pot schimba putin."
+      "note": "Planul se adapteaza dupa fiecare antrenament, asa ca numerele se pot schimba."
     },
     "weekSummary": {
       "title": "Saptamana incheiata",

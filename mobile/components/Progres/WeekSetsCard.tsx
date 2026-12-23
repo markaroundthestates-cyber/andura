@@ -58,12 +58,12 @@ export function WeekSetsCard(): React.JSX.Element | null {
   if (doneTotal === 0 && !daysLeft) return null;
 
   const rows = weekSetsRows(done, plan?.left ?? {});
-  const total = rows.reduce((n, r) => n + r.done + r.left, 0);
+  const leftTotal = rows.reduce((n, r) => n + r.left, 0);
   const title = t('bodyComp.weekSets.title');
   const line = doneTotal === 0
     ? t('bodyComp.weekSets.toCome')
-    : open && total > doneTotal
-      ? t('bodyComp.weekSets.soFarOf', { done: doneTotal, total })
+    : open && leftTotal > 0
+      ? t('bodyComp.weekSets.soFarOf', { done: doneTotal, left: leftTotal })
       : t('bodyComp.weekSets.soFar', { done: doneTotal });
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
@@ -94,7 +94,7 @@ export function WeekSetsCard(): React.JSX.Element | null {
               ? t(reached ? 'bodyComp.weekSets.did' : 'bodyComp.weekSets.thisWeek', { sets: setsText(r.done) })
               : r.done === 0
                 ? t('bodyComp.weekSets.next', { sets: setsText(r.left) })
-                : t('bodyComp.weekSets.part', { done: r.done, sets: setsText(r.done + r.left), left: r.left });
+                : t(r.done === 1 ? 'bodyComp.weekSets.partOne' : 'bodyComp.weekSets.part', { sets: setsText(r.done), left: r.left });
             return (
               <View key={r.group} testID={`week-sets-${r.group}`} accessible accessibilityLabel={`${label}: ${text}`}>
                 {/* A long name or a large font moves the count to its own line. */}
@@ -115,7 +115,7 @@ export function WeekSetsCard(): React.JSX.Element | null {
           })}
           {plan === undefined && <Text testID="week-sets-loading" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.loading')}</Text>}
           {plan === null && <Text testID="week-sets-no-plan" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.noPlan')}</Text>}
-          {plan && total > doneTotal && <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('bodyComp.weekSets.note')}</Text>}
+          {plan && leftTotal > 0 && <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('bodyComp.weekSets.note')}</Text>}
         </View>
       )}
     </ProgresCard>

@@ -1270,17 +1270,18 @@
       "title": "This week's sets",
       "toCome": "See what is coming this week",
       "soFar": "Sets done: {done}",
-      "soFarOf": "Sets done: {done} of {total}",
+      "soFarOf": "Sets done: {done}, about {left} to go",
       "one": "1 set",
       "few": "{n} sets",
       "many": "{n} sets",
-      "part": "{done} of {sets}, {left} to go",
-      "next": "{sets} coming up",
+      "partOne": "1 set done, about {left} to go",
+      "part": "{sets} done, about {left} to go",
+      "next": "about {sets} coming up",
       "did": "{sets} done",
       "thisWeek": "{sets} this week",
       "loading": "Working out what is coming...",
       "noPlan": "Could not work out what is coming.",
-      "note": "The plan adapts after every workout, so the numbers can change a little."
+      "note": "The plan adapts after every workout, so the numbers can change."
     },
     "weekSummary": {
       "title": "The week you finished",

@@ -60,12 +60,12 @@ it('folded: the sets done so far, and no plan is composed until it is opened', (
 it('open: part way, done and still to come, each in plain words', async () => {
   render(<WeekSetsCard />);
   await open();
-  expect(line()).toBe('Serii facute: 11 din 43');
-  expect(label('piept')).toBe('Pieptul: 6 din 16 serii, inca 10');
+  expect(line()).toBe('Serii facute: 11, urmeaza cam 32');
+  expect(label('piept')).toBe('Pieptul: 6 serii facute, urmeaza cam 10');
   expect(label('spate')).toBe('Spatele: ai facut 5 serii');
   expect(screen.getByTestId('week-sets-check-spate')).toBeTruthy();
-  expect(label('picioare-quads')).toBe('Quadricepsul: urmeaza 21 de serii');
-  expect(label('biceps')).toBe('Bicepsul: urmeaza 1 serie');
+  expect(label('picioare-quads')).toBe('Quadricepsul: urmeaza cam 21 de serii');
+  expect(label('biceps')).toBe('Bicepsul: urmeaza cam 1 serie');
   // Not planned and not done (an excluded muscle): no row, not a zero.
   expect(screen.queryByTestId('week-sets-triceps')).toBeNull();
 });
@@ -75,9 +75,11 @@ it('the same in English', async () => {
   render(<WeekSetsCard />);
   expect(line()).toBe('Sets done: 11');
   await open();
-  expect(label('piept')).toMatch(/: 6 of 16 sets, 10 to go$/);
+  expect(line()).toBe('Sets done: 11, about 32 to go');
+  expect(label('piept')).toMatch(/: 6 sets done, about 10 to go$/);
+  expect(screen.getByText('The plan adapts after every workout, so the numbers can change.')).toBeTruthy();
   expect(label('spate')).toMatch(/: 5 sets done$/);
-  expect(label('biceps')).toMatch(/: 1 set coming up$/);
+  expect(label('biceps')).toMatch(/: about 1 set coming up$/);
 });
 
 // His week of 14 December: one leg day, eight calf sets planned, two done, Sunday.
@@ -101,12 +103,21 @@ it('a muscle short of its week has no tick and no blame, one that reached it has
   expect(label('gambe')).toMatch(/: 2 sets this week$/);
 });
 
+it('one set done is in the singular, twenty take "de"', async () => {
+  seed([session('05', [['Flat DB Press', 1], ['Leg Press', 20]])]);
+  render(<WeekSetsCard />);
+  await open();
+  expect(label('piept')).toBe('Pieptul: 1 serie facuta, urmeaza cam 10');
+  expect(label('picioare-quads')).toBe('Quadricepsul: 20 de serii facute, urmeaza cam 21');
+  expect(screen.getByText('Planul se adapteaza dupa fiecare antrenament, asa ca numerele se pot schimba.')).toBeTruthy();
+});
+
 it('a new week invites instead of counting zeros', async () => {
   seed([]);
   render(<WeekSetsCard />);
   expect(line()).toBe('Vezi ce urmeaza saptamana asta');
   await open();
-  expect(label('piept')).toBe('Pieptul: urmeaza 10 serii');
+  expect(label('piept')).toBe('Pieptul: urmeaza cam 10 serii');
 });
 
 it('nothing done and no training day left this week: no card', () => {
