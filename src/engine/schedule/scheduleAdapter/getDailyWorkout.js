@@ -98,6 +98,7 @@ import { crowdedLifts } from '../../crowdedStations.js';
 import { isAssisted } from '../../dp/assistedLift.js';
 import {
   weekSessionSpreadByGroup,
+  firstDayOfWeek,
   computeIntraWeekMakeup,
   applyMakeupToVolumeBudget,
 } from './intraWeekMakeup.js';
@@ -379,9 +380,10 @@ function planFromPipeline(userState, options, results, pre) {
   // dp_second_session_full_v1 — this week's sessions against its plan, and the days left laid
   // out again after a day with two whole sessions (secondSessionWeek.js).
   const groupOfLift = (/** @type {string} */ n) => getExerciseMetadata(n)?.muscle_target_primary;
+  const startedOn = isEnabled('dp_week_from_first_session_v1') ? firstDayOfWeek(recoveryLogs, date, dayIdx) : 0;
   const fullSecond = isEnabled('dp_second_session_v1') && isEnabled('dp_second_session_full_v1');
   const weekPlan = fullSecond
-    ? [0, 1, 2, 3, 4, 5, 6].filter((d) => activeWeek[d])
+    ? [0, 1, 2, 3, 4, 5, 6].filter((d) => activeWeek[d] && d >= startedOn)
       .map((day) => ({ day, cluster: clusterForDay(activeWeek, day, focusPreset, splitRebalance, owedClusters, weekTail) }))
     : [];
   const weekDone = fullSecond ? weekSessions(userState?.recentSessions, date, dayIdx, weekPlan, groupOfLift) : [];
@@ -965,7 +967,7 @@ function planFromPipeline(userState, options, results, pre) {
           ? weekContext.volumeDone
           : {},
         split,
-        weekSessionSpreadByGroup(activeWeek, doneEarly ? doneEarly.fromDay : dayIdx, focusPreset, splitRebalance, owedClusters, isEnabled('dp_makeup_through_yesterday_v1'), weekTail),
+        weekSessionSpreadByGroup(activeWeek, doneEarly ? doneEarly.fromDay : dayIdx, focusPreset, splitRebalance, owedClusters, isEnabled('dp_makeup_through_yesterday_v1'), weekTail, startedOn),
       )
     : { added: {}, behind: {} };
   const madeUpTargets = applyMakeupToVolumeBudget(balancedTargets, intraWeekMakeup.added);

@@ -545,6 +545,11 @@ export const FLAGS = Object.freeze({
   // (Upper Row 4 vs Pull Row 2). ON: the deficit is measured over PAST days only and
   // spread over today + the rest. Pinned OFF in fp + calibration sims (compose path).
   dp_makeup_through_yesterday_v1: { rollout: 1, default: true },
+  // dp_week_from_first_session_v1 (2026-12-23) — someone who started on Thursday got Monday's and
+  // Tuesday's work on top (26 sets instead of 22) and "Am adaugat putin ... ca sa prinzi ritmul".
+  // ON: days before his first session are not owed; a day skipped by someone who trained in the
+  // two weeks before still is. Pinned OFF in fp + calibration sims (compose path).
+  dp_week_from_first_session_v1: { rollout: 1, default: true },
   // dp_home_day_volume_v1 (2026-10-01, founder "un antrenament de 27 minute... mi se
   // pare cam scurt") — the weekly budget was divided by the plain COUNT of days that
   // train a group, so his back split 7 Pull + 7 Upper and the day named for the muscle

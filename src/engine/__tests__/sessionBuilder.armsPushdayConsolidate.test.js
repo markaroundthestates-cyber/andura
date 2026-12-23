@@ -57,6 +57,8 @@ function setFlags(swapOn) {
   // The tally reads the TEMPLATE order (split[di]); keep the template day mapping
   // (dp_split_layout_spacing_v1 reorders for recovery — covered in its own tests).
   o.dp_split_layout_spacing_v1 = false;
+  // A synthetic week logs nothing, so each later day would read as the day he starts.
+  o.dp_week_from_first_session_v1 = false;
   localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(o));
 }
 
