@@ -56,10 +56,11 @@ export const MAKEUP_PER_SESSION_CAP_FRACTION = 0.30;
  *   (founder replay 2026-10-01), and each group's last day of the week inflated most.
  * @param {ReadonlyArray<{cluster: string, daysBefore: number}>|null} [weekTail=null] - last
  *   week's real tail (dp_week_tail_spacing_v1), so the spread matches the planned days
+ * @param {number} [fromDay=0] - days before it are not counted (firstDayOfWeek)
  * @returns {{ elapsed: Record<string, number>, remaining: Record<string, number> }}
  *   per-RO-group session counts (PAST+TODAY / TODAY+FUTURE)
  */
-export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = [], throughYesterday = false, weekTail = null) {
+export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'balanced', rebalance = false, owedClusters = [], throughYesterday = false, weekTail = null, fromDay = 0) {
   /** @type {Record<string, number>} */
   const elapsed = {};
   /** @type {Record<string, number>} */
@@ -71,11 +72,29 @@ export function weekSessionSpreadByGroup(activeWeek, todayIdx, focusPreset = 'ba
     // Per-group membership of a SINGLE training day = the cluster's weight-map keys.
     const groupsThisDay = weeklySessionsPerGroup([cluster]);
     for (const roGroup of Object.keys(groupsThisDay)) {
-      if (throughYesterday ? day < todayIdx : day <= todayIdx) elapsed[roGroup] = (elapsed[roGroup] || 0) + 1;
+      if (day >= fromDay && (throughYesterday ? day < todayIdx : day <= todayIdx)) elapsed[roGroup] = (elapsed[roGroup] || 0) + 1;
       if (day >= todayIdx) remaining[roGroup] = (remaining[roGroup] || 0) + 1;
     }
   }
   return { elapsed, remaining };
+}
+
+const REST_BEFORE_START_DAYS = 14;
+
+/**
+ * dp_week_from_first_session_v1 — the weekday his training began: whoever starts (or comes back
+ * after two weeks) on a Thursday did not miss Monday. 0 for anyone who trained in the two weeks
+ * before: his empty Monday was skipped. Pure.
+ * @param {ReadonlyArray<{ts: number}>} recoveryLogs @param {Date} date @param {number} dayIdx today, Monday = 0
+ * @returns {number} days before it are nobody's debt
+ */
+export function firstDayOfWeek(recoveryLogs, date, dayIdx) {
+  const midnight = (/** @type {number} */ back) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - back).getTime();
+  const from = midnight(dayIdx + REST_BEFORE_START_DAYS);
+  const times = recoveryLogs.map((r) => r.ts).filter((ts) => ts >= from && ts <= date.getTime());
+  if (!times.length) return dayIdx;
+  const first = Math.min(...times);
+  return first < midnight(dayIdx) ? 0 : (new Date(first).getDay() + 6) % 7;
 }
 
 /**

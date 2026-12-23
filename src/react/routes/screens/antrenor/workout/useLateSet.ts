@@ -85,6 +85,8 @@ export function useLateSet(exercises: readonly PlannedExercise[] | null): { shee
       }
     }
     const before = useWorkoutStore.getState();
+    // A double tap: the first one already added it.
+    if (before.history !== history && isEnabled('set_double_tap_v1')) return;
     const mark = debugLog.mark();
     const entry = lateEntry(lift, { ...numbers, rating }, lateSetTime(before, lift, Date.now()));
     const after = { ...before.history, [lift.slot]: [...(before.history[lift.slot] ?? []), entry] };

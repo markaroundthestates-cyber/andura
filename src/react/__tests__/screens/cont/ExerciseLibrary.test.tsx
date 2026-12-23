@@ -139,3 +139,43 @@ describe('ExerciseLibrary — "Nu pot face asta" per-exercise exclude', () => {
     expect(isEquipmentMissingExercise('Flat Barbell Bench')).toBe(false);
   });
 });
+
+describe('ExerciseLibrary — search', () => {
+  const find = (q: string): string[] => {
+    fireEvent.change(screen.getByTestId('exercise-library-search'), { target: { value: q } });
+    return screen.queryAllByTestId(/^exercise-library-item-/).map((r) => r.getAttribute('data-testid')!.replace('exercise-library-item-', ''));
+  };
+
+  it('Romanian words, with or without diacritics, in any order, and English names; the names stay English', () => {
+    renderScreen();
+    expect(find('fluturări')).toEqual(find('fluturari'));
+    expect(find('fluturari')).toContain('Pec Deck / Cable Fly');
+    expect(find('ÎMPINS înclinat').length).toBeGreaterThan(0);
+    expect(find('înclinat împins')).toEqual(find('impins inclinat'));
+    expect(find('pulldown lat')).toContain('Lat Pulldown');
+    expect(find('tracțiuni').length).toBeGreaterThan(0);
+    expect(find('genuflexiune')).toEqual(find('genuflexiuni'));
+    expect(find('biceps').length).toBeGreaterThan(5);
+    find('fluturari');
+    expect(screen.getByTestId('exercise-library-item-Pec Deck / Cable Fly').textContent).toMatch(/^Chest Fly/);
+  });
+
+  it('a result opens where it is; nothing found says so; an empty field shows the groups again', () => {
+    renderScreen();
+    find('leg press');
+    expect(screen.queryByTestId('exercise-library-group-piept')).toBeNull();
+    fireEvent.click(screen.getByTestId('exercise-library-item-Leg Press'));
+    expect(screen.getByTestId('exercise-library-detail-Leg Press')).toBeInTheDocument();
+    expect(find('zzzz')).toEqual([]);
+    expect(screen.getByTestId('exercise-library-search-empty').textContent).toBe('Nu am gasit niciun exercitiu cu numele asta.');
+    find('');
+    expect(screen.getByTestId('exercise-library-group-piept')).toBeInTheDocument();
+  });
+
+  it('a lift he took out is found, with its mark, and stays out', () => {
+    localStorage.setItem('wv2-equipment-missing-exercises', JSON.stringify(['Leg Press']));
+    renderScreen();
+    expect(find('leg press')).toContain('Leg Press');
+    expect(isEquipmentMissingExercise('Leg Press')).toBe(true);
+  });
+});

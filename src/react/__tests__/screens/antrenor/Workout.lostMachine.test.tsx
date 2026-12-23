@@ -1,7 +1,7 @@
 // The machine is lost after some sets are done: the replacement takes only the sets left, the
 // done ones stay on their own lift, and going back finds them. Real Workout + store + swap list.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const BENCH = {
@@ -19,6 +19,7 @@ import { Workout } from '../../../routes/screens/antrenor/Workout';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { getTodayWorkout } from '../../../lib/engineWrappers';
 import { toast } from '../../../lib/toast';
+import { DB } from '../../../../db.js';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
 
 const st = () => useWorkoutStore.getState();
@@ -77,6 +78,37 @@ describe('live workout — the machine is lost mid-exercise', () => {
     expect(list()[0]!.sets).toBe(3);
     expect(allSets().map((s) => s.engineName)).toEqual(['Incline Barbell Bench']);
     expect(slotTotal()).toBe(4);
+  });
+
+  it('the list never offers a lift of today under its other name', async () => {
+    const CABLE = { ...ROW, name: 'Cable Row', engineName: 'Cable Row' };
+    const PULLDOWN = { ...ROW, id: 'pull-1', name: 'Lat Pulldown', engineName: 'Lat Pulldown' };
+    const names = (): Array<string | null> => screen.getAllByTestId(/^swap-pick-row-/).map((r) => r.textContent);
+    vi.mocked(getTodayWorkout).mockResolvedValue({ ...PLAN, exercises: [CABLE, BENCH] } as never);
+    // Done today, then left for another machine: in no slot of the plan any more.
+    const pulled = [{ kg: 55, reps: 10, rating: 'potrivit', timestamp: Date.now() - 400_000, engineName: 'Lat Pulldown', exerciseName: 'Lat Pulldown' }];
+    await open({ history: { 1000: pulled } });
+    tap('wv2-ex-action-nuvreau');
+    expect(names().length).toBeGreaterThan(2);
+    expect(names().filter((n) => /^(Wide-Grip )?Lat Pulldown/.test(n!))).toEqual([]);
+    cleanup();
+    // Planned later today.
+    vi.mocked(getTodayWorkout).mockResolvedValue({ ...PLAN, exercises: [CABLE, PULLDOWN] } as never);
+    useWorkoutStore.setState({ ...useWorkoutStore.getInitialState() });
+    await open({ history: {} });
+    tap('wv2-ex-action-nuvreau');
+    expect(names().length).toBeGreaterThan(2);
+    expect(names().filter((n) => /^(Wide-Grip )?Lat Pulldown/.test(n!))).toEqual([]);
+  });
+
+  it('the list says the kg he last used, only on the lifts he has done', async () => {
+    const session = Date.now() - 4 * 86_400_000;
+    DB.set('logs', [22.5, 24].map((w, i) => ({ ex: 'Incline DB Press', w, reps: 9, rpe: 7.5, ts: session + i * 180_000, session, set: i + 1 })));
+    await open({ history: {} });
+    tap('wv2-ex-action-nuvreau');
+    const rows = screen.getAllByTestId(/^swap-pick-row-/).map((r) => r.textContent!);
+    expect(rows.filter((r) => /Ultima data/.test(r))).toEqual([expect.stringMatching(/Incline.*Ultima data 24 kg\/mana/)]);
+    expect(rows.length).toBeGreaterThan(2);
   });
 
   it('nothing done yet (a warm-up is not a set): the replacement takes all of them', async () => {

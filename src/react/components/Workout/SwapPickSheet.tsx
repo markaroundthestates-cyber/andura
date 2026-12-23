@@ -14,9 +14,10 @@
 // / ExitConfirmSheet (a11y parity). NO_DIACRITICS_RULE on all copy.
 
 import type { JSX } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Check, Dumbbell, Trash2 } from 'lucide-react';
 import type { SwapPickRow } from '../../lib/substitution';
+import { knownKgText } from '../../lib/knownKg';
 import { t } from '../../../i18n/index.js';
 
 interface SwapPickSheetProps {
@@ -65,6 +66,7 @@ export function SwapPickSheet({
     };
   }, [open, onClose]);
 
+  const lastKg = useMemo(() => new Map(rows.map((r) => [r.engineName, knownKgText(r.engineName)])), [rows]);
   if (!open) return null;
 
   return (
@@ -96,6 +98,7 @@ export function SwapPickSheet({
           <div className="flex flex-col gap-2 mb-4">
             {rows.map((row, idx) => {
               const isPre = row.prePick;
+              const note = [isPre ? t('workout.swap.pickRecommended') : row.isBodyweight ? t('workout.swap.pickBodyweight') : null, lastKg.get(row.engineName)].filter(Boolean).join(' · ');
               return (
                 <button
                   key={row.engineName}
@@ -119,13 +122,7 @@ export function SwapPickSheet({
                   )}
                   <span className="flex-1 min-w-0">
                     <span className="block text-sm font-medium truncate">{row.displayName}</span>
-                    {(isPre || row.isBodyweight) && (
-                      <span className="block text-xs text-ink3">
-                        {isPre
-                          ? t('workout.swap.pickRecommended')
-                          : t('workout.swap.pickBodyweight')}
-                      </span>
-                    )}
+                    {note !== '' && <span className="block text-xs text-ink3">{note}</span>}
                   </span>
                 </button>
               );

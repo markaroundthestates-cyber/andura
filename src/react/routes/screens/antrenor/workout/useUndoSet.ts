@@ -95,6 +95,8 @@ export function useUndoSet({ exercises, form, show, toWorkout }: Args): (n: numb
   /** Run `write` (which logs set `n`) and offer to take it back. */
   return (n, write) => {
     const before = useWorkoutStore.getState();
+    // A double tap: this touch still comes from the screen of the set just saved.
+    if (before.history !== history && isEnabled('set_double_tap_v1')) return;
     const learnedBefore = readSetLearning();
     if (before.sessionStart !== null && Object.keys(before.history).length === 0 && isEnabled('move_set_v1')) noteStart(before.sessionStart, learnedBefore);
     const mark = debugLog.mark();

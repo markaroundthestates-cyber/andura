@@ -670,6 +670,7 @@
       "pickSubtitle": "Replacing {original}",
       "pickRecommended": "Recommended",
       "pickBodyweight": "Bodyweight",
+      "pickLastKg": "Last time {load}",
       "pickDrop": "I don't want to do this",
       "pickDropHint": "Remove it from today's session",
       "pickCancel": "Back",
@@ -3131,6 +3132,8 @@
     "dismissCta": "Later"
   },
   "exerciseLibrary": {
+    "search": "Search for an exercise",
+    "searchEmpty": "No exercise found with that name.",
     "title": "Exercise library",
     "groupsIntro": "Pick a muscle group to see its exercises.",
     "empty": "No exercises available yet.",

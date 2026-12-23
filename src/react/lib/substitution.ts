@@ -44,6 +44,7 @@ import {
   isExcludedMovement,
 } from '../../engine/movementExclusion.js';
 import { isHeldForPain, painHeldNames } from '../../engine/dp/painMemory.js';
+import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
@@ -355,6 +356,16 @@ export function resolveSwapPickList(
   }));
 
   return { rows, originalName, muscleGroup: muscleGroupLabel(muscleGroup) };
+}
+
+/**
+ * `names` with every library name of the same lifts (swap_alias_known_v1): a pulldown already in
+ * the workout is not offered again as "Wide-Grip Lat Pulldown", nor a machine his gym has once.
+ */
+export function withAliases(names: readonly string[]): string[] {
+  if (names.length === 0 || !isEnabled('swap_alias_known_v1')) return [...names];
+  const lifts = new Set(names.map((n) => canonicalLoggedName(n)));
+  return [...new Set([...names, ...Object.keys(EXERCISE_METADATA).filter((n) => lifts.has(canonicalLoggedName(n)))])];
 }
 
 /**

@@ -211,10 +211,13 @@ describe('applyMakeupToVolumeBudget — additive, MRV-capped, pure', () => {
 // ── B. WIRED plan (getDailyWorkout reads userState.weekContext) ──────────────
 describe('getDailyWorkout — intra-week makeup wired into the daily plan', () => {
   it('(a) skipped group earlier this week → makeup ADDED on a later day, ≤+30%, ≤MRV', async () => {
-    const baseline = await getDailyWorkout(buildUserState(), WEDNESDAY_2026_05_20);
+    // He trained before this week, so Monday was skipped, not before his start.
+    const ts = new Date(2026, 4, 10, 9).getTime();
+    const recentSessions = [{ ts, exercises: [{ exerciseName: 'Leg Extension', sets: [{ kg: 40, reps: 10, timestamp: ts }] }] }];
+    const baseline = await getDailyWorkout(buildUserState({ recentSessions }), WEDNESDAY_2026_05_20);
     // chest skipped (done 0) but elapsed on upper → a real deficit on the push day.
     const withDeficit = await getDailyWorkout(
-      buildUserState({ weekContext: weekContext({ chest: 0 }, MONDAY_2026_05_18.getTime()) }),
+      buildUserState({ recentSessions, weekContext: weekContext({ chest: 0 }, MONDAY_2026_05_18.getTime()) }),
       WEDNESDAY_2026_05_20,
     );
     expect(baseline).not.toBeNull();

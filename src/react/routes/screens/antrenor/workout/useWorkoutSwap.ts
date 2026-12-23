@@ -9,6 +9,7 @@ import {
   dedupQueueAfterSwap,
   manualSwapRows,
   resolveSwapPickList,
+  withAliases,
   type SwapPickRow,
 } from '../../../../lib/substitution';
 import { easierFirst } from '../../../../lib/easierRows';
@@ -232,11 +233,14 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     ...(e.timeCutFrom !== undefined ? { timeCutFrom: e.timeCutFrom - doneHere } : {}),
   }))), [doneHere, safeExIdx]);
   const otherSessionNames = useCallback((): string[] => {
-    return (exercises ?? [])
+    const planned = (exercises ?? [])
       .filter((_, i) => i !== safeExIdx)
       .map((ex) => ex.engineName ?? ex.name)
       .filter((n): n is string => typeof n === 'string' && n.length > 0);
-  }, [exercises, safeExIdx]);
+    // Done today and no longer in the list: left for another lift halfway.
+    const done = isEnabled('swap_alias_known_v1') ? Object.values(useWorkoutStore.getState().history).flat().flatMap((h) => (h.engineName ? [h.engineName] : [])) : [];
+    return withAliases([...planned, ...done.filter((n) => n !== currentExercise.engineName)]);
+  }, [exercises, safeExIdx, currentExercise.engineName]);
 
   // Open the manual pick-list for the CURRENT exercise. `triedNames` (the per-
   // slot refusal-tried set) drives the engine's diversify-modality ranking. Empty

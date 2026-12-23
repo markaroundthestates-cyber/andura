@@ -31,9 +31,11 @@ describe('the ab work closes the day', () => {
 
   it.each([['dumbbells only', { equipmentProfile: ['dumbbell'] }], ['full gym, lower back pain', { injury: 'lombar' }]])('composed week, %s: abs last, the same lifts and sets', async (_name, data) => {
     const p = { days: 4, sex: 'm', data: { age: 45, ...data } };
-    const off = await firstWeek(p, { dp_core_closes_day_v1: false });
-    const on = await firstWeek(p);
-    const early = (week) => week.filter((w) => {
+    // Nothing is logged between these days, so without this every day would count as his first.
+    const week = { dp_week_from_first_session_v1: false };
+    const off = await firstWeek(p, { ...week, dp_core_closes_day_v1: false });
+    const on = await firstWeek(p, week);
+    const early = (days) => days.filter((w) => {
       const g = w.exercises.map(groupOf);
       return g.includes('core') && g.slice(g.indexOf('core')).some((x) => x !== 'core' && x !== 'antebrate');
     }).length;
