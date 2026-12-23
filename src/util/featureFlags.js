@@ -3588,6 +3588,10 @@ export const FLAGS = Object.freeze({
   //   the reps he did cover the new load for the reps asked, one to spare (dp/easyRun.js). Pinned OFF in
   //   fp + sims.
   dp_trapped_step_by_reps_v1: { rollout: 1, default: true },
+  // dp_ordinary_gym_lists_v1 (founder 2026-12-23) — one gym's machines were everyone's default. ON: an EZ or
+  //   short fixed bar starts at 10 kg, not 20; a leg machine no list names loads like its movement (a 45-degree leg press stopped at 80). A gym list he
+  //   entered still wins (config/weights.js). Pinned OFF in fp + sims.
+  dp_ordinary_gym_lists_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on
