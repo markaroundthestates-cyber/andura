@@ -3446,6 +3446,31 @@ export const FLAGS = Object.freeze({
   //   that keep kg x reps (45 kg x 8 -> 40 x 9 first); no set more, and only on a lift with three
   //   sets or more that day. The day's first lift keeps its warm-up ramp. dp/firstBackSet.js. Pinned OFF in fp + sims.
   dp_first_back_set_v1: { rollout: 1, default: true },
+  // dp_return_lift_only_v1 (2026-12-23) — the return-after-gap cut (60-70%) also fell on a lift
+  //   left out for weeks while its muscle was trained all along (RDL 90 x 9, leg curls every week,
+  //   36 days later 60). Then half the cut (about 85%), or one ramp step less on a lift that loads
+  //   the lower back (about 80%), and full load after one or two good sessions. Away altogether,
+  //   muscle not trained, or open pain around it: as before. dp/liftBack.js. Pinned OFF in fp + sims.
+  dp_return_lift_only_v1: { rollout: 1, default: true },
+  // dp_return_sibling_loaded_v1 (2026-12-23) — one log of any lift filed under the same pattern
+  //   cancelled the comeback cut: Back Squat 100 x 8, eight weeks off with hip abductions, came
+  //   back as 110 x 6. Only the same movement of the same muscle, a compound for a compound, at
+  //   80% of its strength or more and trained through the gap cancels it now, and that first
+  //   session never goes over the load before. An isolation is excused as before, with that same
+  //   limit (Leg Curl 100 x 8, 22 days off: told 73, did 118 x 9 easily). dp/movementLoad.js,
+  //   dp/liftBack.js. Pinned OFF in fp + sims.
+  dp_return_sibling_loaded_v1: { rollout: 1, default: true },
+  // dp_pregap_top_set_v1 (2026-12-23) — the return cut started from the last row before the gap,
+  //   the back-off of a top set + back-off session: squats at 80 x 7 then 60 x 8 came back from
+  //   60. ON: from the heaviest set of that session done for the reps asked, so a triple at 120
+  //   before 90 x 9 is no anchor either; and the first cut of a compound rounds down when a pin would pass 70%.
+  //   dp/returnGap.js, dp/liftBack.js. Pinned OFF in fp + sims.
+  dp_pregap_top_set_v1: { rollout: 1, default: true },
+  // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
+  //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
+  //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the
+  //   next related lift or the ordinary start does. dp/movementLoad.js. Pinned OFF in fp + sims.
+  dp_transfer_isolation_wall_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

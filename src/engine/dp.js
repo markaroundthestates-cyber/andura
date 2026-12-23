@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { repsPastTop } from './dp/stackTop.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1168,7 +1168,7 @@ export const DP = {
     // skip a same-muscle wrong-MOVEMENT source (rear-delt fly → Smith OHP, cable fly →
     // chest press) so its meaningless cross-movement e1RM cannot seed the load.
     for (const src of sources) {
-      if (!transferCompatibleLifts(ex, src)) continue;
+      if (!transferCompatibleLifts(ex, src) || !sharesScale(ex, src)) continue;
       const srcE1RM = this._bestE1RM(src, rt);
       if (srcE1RM <= 0) continue;
       // #11 equipment_type accessor (unit-aware cross-equipment) + #12 classifyPattern
@@ -1312,9 +1312,10 @@ export const DP = {
   /**
    * @param {string} ex
    * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
-   * @returns {{ multiplier:number, preGapW:number, gapWeeks:number, session:number, done:boolean } | null}
+   * @param {{ kg?: number, cutOnly?: boolean }} [held] receives the pre-gap load on a first session back another lift excused; cutOnly = only a look-alike was trained: the cut may lower, never raise
+   * @returns {{ multiplier:number, preGapW:number, gapWeeks:number, session:number, done:boolean, cut?:number } | null} cut = the ordinary part, when only the lift was away (dp/liftBack.js)
    */
-  _returnDeload(ex, nowMs) {
+  _returnDeload(ex, nowMs, held = {}) {
     const ms = nowMs == null ? clockNow() : nowMs;
     // dp_return_deload_sessions_v1 (Codex audit 12-15, weight #3/#9) — see dp/returnGap.js.
     const perSession = isEnabled('dp_return_deload_sessions_v1');
@@ -1334,17 +1335,16 @@ export const DP = {
       const frac = Math.min(1, Math.max(0, (gMs / this._WEEK_MS - this.RETURN_GAP_MIN_WEEKS) / span));
       return Math.min(1, this.RETURN_DELOAD_MILD - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP) + n * this.RETURN_RAMP_STEP);
     };
-    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null);
+    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null, failedUnder((/** @type {Record<string, number[]>} */ (this.REP_RANGES)[ex] || [8])[0], this.getPhaseAwareRepRange(ex, false), this.getPhaseAwareRepRange(ex, true)));
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
-    if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1, true))) return null;
-
-    const gapWeeks = gapMs / this._WEEK_MS;
-    const multiplier = multAt(gapMs, session);
+    const rowsOf = (/** @type {string} */ n, k = 400) => readOnlyLogs(n, k) ?? this.getLogs(n, k, true), strict = isEnabled('dp_return_sibling_loaded_v1');
+    if (isEnabled('dp_return_deload_sibling_v1') && (strict && isCompound(ex) ? movementKept(ex, found, logs, gapMinMs, this._loggedExerciseNames(), rowsOf) : samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1)))) { if (strict && firstBack(found, ms)) held.kg = preGapW; return null; } held.cutOnly = strict && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1));
+    const gapWeeks = gapMs / this._WEEK_MS, lift = liftBackShare(ex, found, logs, { now: ms, breakMs: gapMinMs, step: this.RETURN_RAMP_STEP, cutAt: multAt, names: () => this._loggedExerciseNames(), rowsOf }), multiplier = lift ?? multAt(gapMs, session);
     // Window complete once the multiplier has climbed back to (≈) full.
-    if (multiplier >= 1) return null;
-    return { multiplier, preGapW, gapWeeks, session, done: false };
+    if (multiplier >= 1 && multiplier !== lift || multiplier > 1) return null;
+    return { multiplier, preGapW, gapWeeks, session, done: false, ...(lift === null ? {} : { cut: multAt(gapMs, session) }) };
   },
 
   // Get progression state for exercise
@@ -2674,28 +2674,28 @@ export const DP = {
     // PRE-GAP working load (not the gated rec), so the comeback is a true fraction
     // of what the user actually trained before the gap. NO-OP when there is no
     // qualifying gap (cold start / single log / gap < 3 weeks) → byte-unchanged.
-    const rd = this._returnDeload(ex, nowMs);
-    if (rd && Number.isFinite(result.kg) && result.kg > 0) {
-      const target = rd.preGapW * rd.multiplier;
+    const held = /** @type {{ kg?: number, cutOnly?: boolean }} */ ({}), rd = this._returnDeload(ex, nowMs, held);
+    if (rd?.multiplier === 1) oldLoadAgain(result, rd.preGapW, this.getLogs(ex, 60), this._climbNote(ex, rd.preGapW)); else if (rd && Number.isFinite(result.kg) && result.kg > 0) {
+      const target = rd.preGapW * (rd.cut ?? rd.multiplier);
       // NO PR on the comeback: never prescribe at/above the pre-gap working load
       // (cap intensity). The deload target is already below it, but the cap also
       // guards the ramp's final sessions from snapping back up to / past it.
       const cappedTarget = Math.min(target, getPrevWeight(rd.preGapW, ex));
-      const deloadKg = this.roundToStep(Math.max(0, cappedTarget), ex);
+      const cutKg = underShare(ex, this.roundToStep(Math.max(0, cappedTarget), ex), rd, this.RETURN_DELOAD_MILD, (k) => getPrevWeightGym(k, ex)), deloadKg = rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex));
       // The return window is AUTHORITATIVE on the load: it both deloads the first
       // session back AND ramps each subsequent session toward (but never up to)
       // the pre-gap working load — faster than DP's one-step climb, and capped
       // below PR. So it overrides whatever the normal path produced (which on the
       // ramp is the slow climb from the already-low comeback lastW). It only ever
       // sits BELOW the pre-gap load (the cap), so it never pushes past PR.
-      if (deloadKg > 0) {
+      if (deloadKg > 0 && !(held.cutOnly && deloadKg > result.kg)) {
         result.kg = deloadKg;
         result.status = 'RETURN DELOAD';
         result.statusColor = 'var(--accent2)';
         result.statusLabel = '🟡 Revenire dupa pauza';
         const wk = Math.round(rd.gapWeeks);
         result.progressionNote = rd.session === 0
-          ? `Pauza de ~${wk} saptamani · pornim usor la ${deloadKg} kg si urcam treptat, fara PR azi.`
+          ? rd.cut !== undefined ? t('why.note.liftBack', { weeks: wk, kg: deloadKg }) : `Pauza de ~${wk} saptamani · pornim usor la ${deloadKg} kg si urcam treptat, fara PR azi.`
           : `Revenire in crestere · ${deloadKg} kg azi, continuam sa urcam catre nivelul de dinainte.`;
         // Set-trim on the comeback — the schedule layer applies this against its
         // own recovery-aware MIN floor (never below 1 working set).
@@ -2706,7 +2706,7 @@ export const DP = {
           multiplier: rd.multiplier,
           preGapKg: rd.preGapW,
           gapWeeks: rd.gapWeeks,
-          session: rd.session,
+          session: rd.session, ...(rd.cut === undefined ? {} : { lift: true }),
         };
       }
     }
@@ -2905,7 +2905,7 @@ export const DP = {
         result.nof1Bias = bias;
       }
     }
-    if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
+    if (held.kg) capFirstBack(result, held.kg, this.getLogs(ex, 60), this._climbNote(ex, held.kg)); if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
     if (isEnabled('dp_note_matches_reps_v1') && noteRepsStale(result.progressionNote, result.repsTarget)) result.progressionNote = result.progressionNote.replace(/tintim \d+/, `tintim ${result.repsTarget}`);
     return onlyProtect(result, this.getLogs(ex, 60, true), () => DP.getSmartRecommendation(ex, readinessScore, _muscleState, nowMs, sessionRating, priorExercises, opts)); // dp_short_rest_v1
   }
