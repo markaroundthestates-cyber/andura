@@ -27,7 +27,7 @@ const NO_LOAD = {
  * @param {any} DP @param {string} ex @param {number} reps @param {BarProfile} profile @returns {number}
  */
 function workedOut(DP, ex, reps, profile) {
-  return DP.coldStartTransfer(ex, reps)?.raw ?? DP.coldStartPopulationSeed(ex, reps, profile)?.raw
+  return DP.coldStartTransfer(ex, reps, profile.sex)?.raw ?? DP.coldStartPopulationSeed(ex, reps, profile)?.raw
     ?? suggestStartWeight(ex, profile.experience, profile);
 }
 

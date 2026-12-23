@@ -71,7 +71,7 @@ afterAll(() => {
 
 describe('the evening half of the workout', () => {
   it('asks for the sets still owed, not for a lift\'s whole-day minimum', async () => {
-    expect(find(morning, PRESS)).toMatchObject({ sets: 3, targetKg: 95, targetReps: 8 });
+    expect(find(morning, PRESS)).toMatchObject({ sets: 3, targetKg: 85, targetReps: 8 });
     const w = await planAt(EVENING, [...past, partOfTheDay()]);
     expect(w.coachAdaptations?.find((a) => a.kind === 'second-session')?.cause).toBe('finish');
     const owed = (await getDailyWorkout(buildUserStateForPipeline(), EVENING))!.exercises as Array<{ name: string; sets: number }>;
@@ -103,7 +103,7 @@ describe('the load of the evening half', () => {
       expect(e, m.name).toMatchObject({ targetKg: m.targetKg, targetReps: m.targetReps });
     }
     expect(same).toBeGreaterThan(1);
-    expect(find(w, PRESS)).toMatchObject({ sets: 1, targetKg: 95, targetReps: 8 });
+    expect(find(w, PRESS)).toMatchObject({ sets: 1, targetKg: 85, targetReps: 8 });
   }, 60000);
 
   it('easy does not raise it, hard takes one pin off, short reps are what he can do', async () => {
