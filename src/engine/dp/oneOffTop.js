@@ -6,8 +6,11 @@
 //
 // Not one of these: a load asked for, a second set there, a climb that ends on its top, a set
 // that felt easy, a load he also used in his sessions around it, his first session of the lift.
+// Rushed or dropped sets after it are lighter sets all the same, so this reads the session before
+// those are taken out. Only pump sets after it, or a drop at the end of a climb, leave it the last one.
 
 import { isEnabled } from '../../util/featureFlags.js';
+import { PUMP_REPS, withoutFinishers } from './finishers.js';
 
 /** Sessions around it that can confirm the load: as far back as the capacity floors read. */
 const SESSIONS = 3;
@@ -17,14 +20,18 @@ const SAME = 0.25;
 const kgOf = (/** @type {any} */ l) => Number(l.w) || 0;
 const topOf = (/** @type {any[]} */ sets) => Math.max(...sets.map(kgOf));
 
-/** The set of a session nothing confirms, or null. @param {any[]} sets oldest first */
-function loneAbove(sets) {
+/** The set of a session nothing confirms, or null.
+ *  @param {any[]} sets oldest first @param {() => Set<any>} working the rows that are no finishers */
+function loneAbove(sets, working) {
   const kg = topOf(sets);
   const at = sets.findIndex((l) => kgOf(l) >= kg - SAME);
   const top = sets[at];
   if (!(Number(top.ts) > 0) || at === sets.length - 1 || sets.slice(at + 1).some((l) => kgOf(l) >= kg - SAME)) return null;
   const asked = Number(top.rk) > 0 && kg <= Number(top.rk) + SAME;
-  return !asked && (Number(top.rpe) || 7) > 6.5 ? top : null;
+  if (asked || !((Number(top.rpe) || 7) > 6.5)) return null;
+  const after = sets.slice(at + 1);
+  const drop = at === 0 && after.some((l) => (parseInt(String(l.reps), 10) || 0) < PUMP_REPS);
+  return drop || after.some((l) => working().has(l)) ? top : null;
 }
 
 /**
@@ -41,11 +48,17 @@ export function withoutOneOffTop(rows) {
   }
   const sessions = [...bySession.values()];
   const drop = new Set();
+  /** @type {Set<any> | null} */
+  let own = null;
+  const working = () => (own ??= new Set(withoutFinishers(rows)));
   sessions.forEach((sets, i) => {
-    // His first session of the lift is still finding the load.
-    const top = i < sessions.length - 1 ? loneAbove(sets) : null;
+    const top = i < sessions.length - 1 ? loneAbove(sets, working) : null;
     if (!top) return;
-    const around = [...sessions.slice(0, i), ...sessions.slice(i + 1, i + 1 + SESSIONS)];
+    // A light set done on the side is no session of the lift.
+    const older = sessions.slice(i + 1).filter((s) => s.some((l) => working().has(l)));
+    // His first session of the lift is still finding the load.
+    if (!older.length) return;
+    const around = [...sessions.slice(0, i), ...older.slice(0, SESSIONS)];
     if (!around.some((s) => topOf(s) >= kgOf(top) - SAME)) drop.add(top);
   });
   return drop.size ? rows.filter((l) => !drop.has(l)) : rows;
