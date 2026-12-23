@@ -38,7 +38,7 @@ import { onLadders, ownRepsOf } from '../../engine/dp/bodyweightLadder.js';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
 import { getMissingEquipment } from '../../engine/schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
-import { barFits, onReadyBars } from '../../engine/dp/barReady.js';
+import { barFits, headDown, onReadyBars } from '../../engine/dp/barReady.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
@@ -1626,9 +1626,9 @@ function barReps(name: string, firstLoadReps?: number | null): number {
   return Math.max(DP.getPhaseAwareRepRange(name, false)[0] ?? 8, firstLoadReps ?? 0);
 }
 
-/** A lift the coach may put in front of him: not a bar he cannot lift yet (dp/barReady.js). */
+/** A lift the coach may put in front of him: not a bar he cannot lift yet, nor a press head down he never did (dp/barReady.js). */
 export function mayPickBar(name: string): boolean {
-  return !isEnabled('dp_bar_ready_v1') || barFits(DP, name, barReps(name), barProfile());
+  return !isEnabled('dp_bar_ready_v1') || (barFits(DP, name, barReps(name), barProfile()) && !headDown(DP, name, barProfile()));
 }
 
 /** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */

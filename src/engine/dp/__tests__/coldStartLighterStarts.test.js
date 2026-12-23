@@ -10,6 +10,8 @@ const EGYPTIAN = 'Egyptian Lateral Raise';
 const REAR = 'Cable Rear Delt Fly';
 const CURL = 'Bayesian Curl';
 const OVERHEAD = 'Cable Overhead Triceps Extension Rope';
+const OVERHEAD_EZ = 'Cable Overhead Triceps Extension EZ-bar';
+const BEHIND = 'Behind-the-Back Cable Lateral';
 const who = (sex, experience, bodyweightKg = sex === 'm' ? 78 : 66) => ({ bodyweightKg, sex, experience, age: 30 });
 const flag = (on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_coldstart_lighter_starts_v1: on }));
 const both = (fn) => [false, true].map((on) => { flag(on); return fn(); });
@@ -31,6 +33,10 @@ describe('lighter first loads', () => {
     [OVERHEAD, 10, who('m', 'beginner'), 14, 9],
     [OVERHEAD, 10, who('f', 'beginner'), 9, 5],
     [OVERHEAD, 10, who('f', 'intermediate'), 14, 9],
+    [OVERHEAD_EZ, 10, who('m', 'beginner'), 14, 9],
+    [OVERHEAD_EZ, 10, who('f', 'intermediate', 60), 14, 9],
+    [BEHIND, 12, who('m', 'beginner'), 9, 5],
+    [BEHIND, 12, who('f', 'intermediate'), 9, 5],
   ])('%s x %i, %o: %d -> %d kg', (ex, reps, profile, was, is) => {
     const kg = () => DP.coldStartPopulationSeed(ex, reps, profile)?.kg;
     expect(both(kg)).toEqual([was, is]);
@@ -39,7 +45,7 @@ describe('lighter first loads', () => {
   });
 
   it('a trained man keeps his curl and overhead start', () => {
-    for (const ex of [CURL, OVERHEAD]) for (const level of LEVELS.slice(1)) {
+    for (const ex of [CURL, OVERHEAD, OVERHEAD_EZ]) for (const level of LEVELS.slice(1)) {
       const [was, is] = both(() => populationPriorE1RM(ex, who('m', level)).e1rm);
       expect(is, `${ex} ${level}`).toBe(was);
     }
@@ -54,7 +60,7 @@ describe('lighter first loads', () => {
 
   it('nothing opens heavier, whatever the body weight, and no neighbour moves', () => {
     for (const sex of ['m', 'f']) for (const level of LEVELS) for (const bw of [48, 60, 75, 95, 125]) {
-      for (const ex of [LATERAL, EGYPTIAN, REAR, CURL, OVERHEAD]) {
+      for (const ex of [LATERAL, EGYPTIAN, BEHIND, REAR, CURL, OVERHEAD, OVERHEAD_EZ]) {
         const [was, is] = both(() => DP.coldStartPopulationSeed(ex, 10, who(sex, level, bw)).kg);
         expect(is, `${ex} ${sex} ${level} ${bw}`).toBeLessThanOrEqual(was);
         expect(is).toBeGreaterThan(0);

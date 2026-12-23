@@ -3678,6 +3678,19 @@ export const FLAGS = Object.freeze({
   //   often too. ON: the first load of press machines, Smith presses and the horizontal leg press follows
   //   what those carry against the bar, for women and men (dp/machineStart.js). Pinned OFF in fp + sims.
   dp_machine_start_v1: { rollout: 1, default: true },
+  // dp_press_to_extension_v1 (2026-12-23) — a lying triceps extension never done, worked out from the
+  //   close-grip bench, opened at 37.5 x 10 over the face for a man who presses 50 x 10. ON: extensions and
+  //   pushdowns take half of a triceps press, not 0.9 (exerciseMapping.js). Pinned OFF in fp + sims.
+  dp_press_to_extension_v1: { rollout: 1, default: true },
+  // dp_pike_careful_v1 (2026-12-23) — a failed pike push-up ends head first on the floor. ON: never with a
+  //   painful shoulder (movementExclusion.js); a beginner or someone of 60+ gets the one against the wall
+  //   in the plan, and it is never pre-picked in a swap, until he has done a set of 8 (dp/barReady.js).
+  //   Pinned OFF in fp + sims.
+  dp_pike_careful_v1: { rollout: 1, default: true },
+  // dp_first_set_go_on_v1 (2026-12-23) — the screen says to go on while it is easy, then more than 3 times
+  //   the asked reps was read as a typo and the load stayed. ON: where that line is shown up to 30 reps
+  //   count, over 60 is a typo (dp/firstSet.js). Pinned OFF in fp + sims.
+  dp_first_set_go_on_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

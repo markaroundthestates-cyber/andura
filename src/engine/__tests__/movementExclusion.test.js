@@ -524,3 +524,22 @@ describe('dp_shoulder_safe_v1 — shoulder impingement → joint-friendly substi
     }
   });
 });
+
+describe('a painful shoulder does not press upside down (dp_pike_careful_v1)', () => {
+  const FAMILY = ['Pike Push-up', 'Wall Pike Push-up', 'Slow Pike Push-up', 'Handstand Push-up', 'Wall-Supported Handstand Push-up'];
+  const out = (name, excl) => isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1], excl);
+  afterEach(() => localStorage.removeItem('_devFlags'));
+
+  it('pain and refusal alike; the push-ups stay', () => {
+    for (const excl of [buildExclusionTokens(['umeri'], []), buildExclusionTokens([], ['overhead-press'])]) {
+      for (const n of FAMILY) expect(out(n, excl), n).toBe(true);
+      for (const n of ['Push-up', 'Knee Push-up', 'DB Lateral Raise', 'Stability Ball Pike']) expect(out(n, excl), n).toBe(false);
+    }
+  });
+
+  it('no shoulder report: offered; flag off: as before', () => {
+    expect(out('Pike Push-up', buildExclusionTokens(['spate', 'triceps'], ['squat']))).toBe(false);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_pike_careful_v1: false }));
+    expect(out('Pike Push-up', buildExclusionTokens(['umeri'], []))).toBe(false);
+  });
+});

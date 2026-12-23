@@ -19,7 +19,7 @@ import { DB } from '../../../../../src/db.js';
 import { pinPain } from '../../../../../src/engine/dp/painMemory.js';
 import { setLocale } from '../../../../../src/i18n/index.js';
 
-const HINT = { ro: 'Prima data: daca e usor, continua pana mai poti 2.', en: 'First time: if it feels easy, stop with 2 left.' };
+const HINT = { ro: 'Prima data: daca e usor, continua pana mai poti 2.', en: 'First time: if easy, keep going until you have 2 left.' };
 const ex = (engineName: string, targetKg: number, extra = {}) => ({ id: engineName, name: engineName, engineName, sets: 3, targetKg, targetReps: 10, restSec: 90, ...extra });
 const settle = async () => { for (let i = 0; i < 5; i++) await act(async () => {}); };
 const press = async (id: string) => { fireEvent.press(screen.getByTestId(id)); await settle(); };

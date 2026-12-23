@@ -55,6 +55,26 @@ describe('first set of a new lift', () => {
     expect(set(ROW, 35, 10, 15, EASY).newKg).toBeUndefined();
   });
 
+  it('told to go on while it is easy: many reps raise the load (dp_first_set_go_on_v1)', () => {
+    const PRESS = 'Flat Chest Press Machine';
+    const run = (did, plan = 8, rpes = []) => set(PRESS, 20, plan, did, EASY, {}, rpes).newKg;
+    const off = (fn) => { flags({ dp_first_set_go_on_v1: false }); const r = fn(); flags({}); return r; };
+    expect(off(() => run(36))).toBeUndefined();
+    expect(run(36)).toBe(30); // two pins at most
+    expect(run(60)).toBe(30);
+    expect(run(24)).toBe(25);
+    expect(off(() => run(16, 5))).toBeUndefined();
+    expect(run(16, 5)).toBe(25); // 14 spare = 27 kg
+    expect(run(88)).toBeUndefined(); // 8 typed twice
+    expect(run(36, 8, [EASY])).toBeUndefined(); // the line is shown before the first set only
+    expect(run(36, 8, [HARD])).toBeUndefined();
+  });
+
+  it('no such line on a bench: three times the reps is still a typo', () => {
+    expect(set(BENCH, 60, 8, 25, EASY).newKg).toBeUndefined();
+    expect(set('Leg Press', 80, 10, 36, EASY).newKg).toBeUndefined();
+  });
+
   it('not on a deload or adjusted day: no planned reps, today\'s rules', () => {
     expect(set(ROW, 35, 10, 15, EASY, { planReps: undefined }).newKg).toBeUndefined();
   });
