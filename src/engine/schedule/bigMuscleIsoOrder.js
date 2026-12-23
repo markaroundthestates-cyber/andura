@@ -59,6 +59,24 @@ export function chestIsoAfterPress(exercises, leading) {
   return [...rest.slice(0, shoulder), ...late, ...rest.slice(shoulder)];
 }
 
+/**
+ * dp_chest_iso_after_all_presses_v1 (plan check 2026-12-23) - a chest press behind the first chest fly
+ * (a push-up on a dumbbell day) moves right ahead of it. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @returns {T[]} the same array when nothing moves
+ */
+export function chestPressFirst(exercises) {
+  const isChest = (/** @type {T} */ e) => getExerciseMetadata(e.name)?.muscle_target_primary === 'piept';
+  const isFly = (/** @type {T} */ e) => RULES.piept.re.test(e.name) && isIsolationOf(e.name, 'piept');
+  const fly = exercises.findIndex(isFly);
+  if (fly < 0) return exercises;
+  const late = exercises.filter((e, i) => i > fly && isChest(e) && !isFly(e));
+  if (late.length === 0) return exercises;
+  const rest = exercises.filter((e) => !late.includes(e));
+  return [...rest.slice(0, fly), ...late, ...rest.slice(fly)];
+}
+
 const REAR_DELT = /rear delt|reverse pec deck|face pull/i;
 
 /**

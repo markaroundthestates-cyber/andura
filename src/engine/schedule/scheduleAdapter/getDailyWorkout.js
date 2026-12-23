@@ -1681,6 +1681,8 @@ function planFromPipeline(userState, options, results, pre) {
     chestIsoFirst: isEnabled('dp_chest_iso_before_triceps_v1'),
     // dp_chest_iso_after_press_v1 — the chest fly right after the chest presses.
     chestIsoAfterPress: isEnabled('dp_chest_iso_after_press_v1'),
+    // dp_chest_iso_after_all_presses_v1 - no chest fly ahead of a chest press.
+    chestPressFirst: isEnabled('dp_chest_iso_after_all_presses_v1'),
     // dp_rear_delt_before_curls_v1 — the rear delts before the curls on a back day.
     rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
     // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
