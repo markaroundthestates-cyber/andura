@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale } from './dp/movementLoad.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1340,7 +1340,7 @@ export const DP = {
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
     const rowsOf = (/** @type {string} */ n, k = 400) => readOnlyLogs(n, k) ?? this.getLogs(n, k, true), strict = isEnabled('dp_return_sibling_loaded_v1');
-    if (isEnabled('dp_return_deload_sibling_v1') && (strict ? movementKept(ex, found, logs, gapMinMs, this._loggedExerciseNames(), rowsOf) : samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1)))) { if (strict && firstBack(found, ms)) held.kg = preGapW; return null; } held.cutOnly = strict && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1));
+    if (isEnabled('dp_return_deload_sibling_v1') && (strict && isCompound(ex) ? movementKept(ex, found, logs, gapMinMs, this._loggedExerciseNames(), rowsOf) : samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1)))) { if (strict && firstBack(found, ms)) held.kg = preGapW; return null; } held.cutOnly = strict && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => rowsOf(n, 1));
     const gapWeeks = gapMs / this._WEEK_MS, lift = liftBackShare(ex, found, logs, { now: ms, breakMs: gapMinMs, step: this.RETURN_RAMP_STEP, cutAt: multAt, names: () => this._loggedExerciseNames(), rowsOf }), multiplier = lift ?? multAt(gapMs, session);
     // Window complete once the multiplier has climbed back to (≈) full.
     if (multiplier >= 1 && multiplier !== lift || multiplier > 1) return null;

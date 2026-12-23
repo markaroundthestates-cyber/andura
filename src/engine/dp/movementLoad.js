@@ -32,6 +32,14 @@ export function sharesScale(target, src) {
   return isAccessory(target) === isAccessory(src) || (isAccessory(target) && lightLiftShare(target) < 1);
 }
 
+// Presses, a row and a lunge that classifyPattern files with the isolations ('tricep', 'lateral').
+const MISFILED_RE = /iso-lateral|lateral lunge|close-grip bench|jm press|floor press|triceps dip/i;
+/** A press, row, pull, hinge, squat or thrust, whatever pattern it is filed under. @param {string} ex */
+export function isCompound(ex) {
+  const p = classifyPattern(ex);
+  return MISFILED_RE.test(ex) || (!!MOVEMENT_FAMILY[p] && p !== 'legiso' && !isAccessory(ex));
+}
+
 /** Part of the lift's own strength a stand-in must show to have kept it. */
 const KEPT_SHARE = 0.8;
 
@@ -44,10 +52,9 @@ const isLoaded = (ex) => type(ex) !== 'bodyweight' && type(ex) !== 'band';
 const strength = (r) => Number(r.w) * (1 + (parseInt(String(r.reps), 10) || 0) / 30);
 
 /**
- * Which sets of `other` kept `ex` loaded while it was away (dp_return_sibling_loaded_v1): the
- * same movement of the same muscle, a compound for a compound, and then heavy enough once turned
- * into kg of `ex`. Isolations pass on the muscle alone: their stacks share no scale, and a leg
- * curl or a pushdown is not what a comeback hurts. Null = no set of it does.
+ * Which sets of `other` kept the compound `ex` loaded while it was away
+ * (dp_return_sibling_loaded_v1): the same movement of the same muscle, another compound, heavy
+ * enough once turned into kg of `ex`. Null = no set of it does.
  * @param {string} ex @param {string} other
  * @param {{ w: number|string, reps: number|string }} had a set of `ex` before the gap
  * @returns {((row: any) => boolean) | null}
@@ -55,13 +62,9 @@ const strength = (r) => Number(r.w) * (1 + (parseInt(String(r.reps), 10) || 0) /
 export function keepsLoaded(ex, other, had) {
   const p = classifyPattern(ex);
   if (other === ex || p === 'generic' || classifyPattern(other) !== p) return null;
-  const compound = !!MOVEMENT_FAMILY[p] && p !== 'legiso' && !isAccessory(ex);
-  if (compound === isAccessory(other) && MOVEMENT_FAMILY[p]) return null;
-  if (isAssisted(other) || isLoaded(ex) !== isLoaded(other)) return null;
+  if (!isCompound(other) || isAssisted(other) || isLoaded(ex) !== isLoaded(other)) return null;
   const [a, b] = [ex, other].map((n) => musclesForExercise(n)?.primary[0]);
-  // Side and rear raises share the pattern 'lateral': there the head itself has to match.
-  if (!a || !b || (p === 'lateral' ? a !== b : headToBig11(a) !== headToBig11(b))) return null;
-  if (!compound) return () => true;
+  if (!a || !b || headToBig11(a) !== headToBig11(b)) return null;
   const ratio = getSimilarityMultiplier(ex, other, type, classifyPattern) * lightLiftTransfer(ex, other);
   const need = strength(had) * KEPT_SHARE;
   return (row) => strength(row) * ratio >= need;

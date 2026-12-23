@@ -3441,7 +3441,9 @@ export const FLAGS = Object.freeze({
   //   cancelled the comeback cut: Back Squat 100 x 8, eight weeks off with hip abductions, came
   //   back as 110 x 6. Only the same movement of the same muscle, a compound for a compound, at
   //   80% of its strength or more and trained through the gap cancels it now, and that first
-  //   session never goes over the load before. dp/movementLoad.js, dp/liftBack.js. Pinned OFF in fp + sims.
+  //   session never goes over the load before. An isolation is excused as before, with that same
+  //   limit (Leg Curl 100 x 8, 22 days off: told 73, did 118 x 9 easily). dp/movementLoad.js,
+  //   dp/liftBack.js. Pinned OFF in fp + sims.
   dp_return_sibling_loaded_v1: { rollout: 1, default: true },
   // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
   //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip

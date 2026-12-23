@@ -102,12 +102,30 @@ describe('the same movement, really loaded, still cancels it', () => {
   });
 });
 
+describe('an isolation is excused by any lift of its pattern, up to the old load', () => {
+  it.each([
+    ['Leg Curl', 100, 8, 22, 'Leg Extension', 93, 8],
+    ['Cable Overhead Triceps Extension Rope', 32, 10, 24, 'Cable Triceps Pushdown Rope', 32, 10],
+    ['Hip Abduction Machine', 59, 14, 30, 'Adduction Machine', 52, 12],
+  ])('%s %s x %s, %s days off, one session of %s', (ex, w, reps, gap, mate, mateKg, mateReps) => {
+    const rows = [...before(ex, gap, w, reps), ...visit(mate, 6, mateKg, mateReps)];
+    const [off, on] = both(ex, rows);
+    expect(off.status).not.toBe('RETURN DELOAD');
+    expect(on.kg).toBe(Math.min(off.kg, w));
+    // Nothing of its pattern meanwhile: the cut, as before.
+    expect(rec(ex, before(ex, gap, w, reps)).status).toBe('RETURN DELOAD');
+  });
+  it('a press filed with the triceps is still a press', () => {
+    const [off, on] = both('Close-Grip Bench Press', [...before('Close-Grip Bench Press', 30, 70, 8), ...visit('Cable Triceps Pushdown Rope', 6, 32, 10)]);
+    expect([off.status === 'RETURN DELOAD', on.status]).toEqual([false, 'RETURN DELOAD']);
+  });
+});
+
 describe('keepsLoaded', () => {
   const had = { w: 1e-9, reps: 8 };
-  it('isolations pass on the muscle, a compound never on an isolation', () => {
-    expect(keepsLoaded('Leg Curl', 'Seated Leg Curl', had)).not.toBeNull();
-    expect(keepsLoaded('Leg Curl', 'Leg Extension', had)).toBeNull();
-    expect(keepsLoaded('DB Lateral Raise', 'Face Pull', had)).toBeNull();
+  it('a compound never on an isolation', () => {
+    expect(keepsLoaded('Close-Grip Bench Press', 'JM Press', had)).not.toBeNull();
+    expect(keepsLoaded('Close-Grip Bench Press', 'Triceps Press Machine', had)).toBeNull();
     expect(keepsLoaded('Leg Press', 'Leg Press Calf Raise', had)).toBeNull();
     expect(keepsLoaded('Barbell Glute Bridge', 'Hip Abduction Machine', had)).toBeNull();
     expect(keepsLoaded('Flat DB Press', 'Assisted Dip Machine', had)).toBeNull();
