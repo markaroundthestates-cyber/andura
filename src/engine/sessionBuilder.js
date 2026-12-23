@@ -1025,7 +1025,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   // variant ever surfaces over a common lift). Hidden exercises stay in the
   // library, just never auto-offered; widen ACTIVE_STATUSES (one place) to revert.
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
-  for (const [name, meta] of libraryEntriesOf(group)) {
+  for (const [name] of libraryEntriesOf(group)) {
+    const meta = getExerciseMetadata(name);
     if (meta.tier > maxTier) continue;
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;

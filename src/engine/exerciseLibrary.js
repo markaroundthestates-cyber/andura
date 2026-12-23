@@ -19,6 +19,7 @@
 // Cross-ref: ADR_SMART_ROUTING_EQUIPMENT_v2.md LOCK V2 + v1 LOCKED V1 (ranking-based fallback).
 
 import { logger } from '../util/logger.js';
+import { isEnabled } from '../util/featureFlags.js';
 import exercisesData from './exercises.json';
 import { validateLibrary } from './exerciseSchema';
 
@@ -92,6 +93,14 @@ export function isActiveMeta(meta) {
   }
 }
 
+// dp_calf_raise_isolation_v1 - calf raises the library tags tier 1 / high force: same entry, read as
+// the isolation it is (the other calf raises were re-tagged on 2026-06-08).
+/** @type {Record<string, ExerciseMetadata>} */
+const CALF_ISOLATIONS = Object.fromEntries(
+  ['Hack Squat Calf Raise', 'Donkey Calf Raise', 'Smith Donkey Calf Raise', 'Standing Barbell Calf Raise']
+    .map((name) => [name, { ...EXERCISE_METADATA[name], tier: 2, force_demand: 'medium' }]),
+);
+
 /**
  * Lookup metadata for an exercise by canonical name. Returns a conservative 'machine'/tier-2
  * fallback with muscle_target_primary='unknown' (NOT canonical V1 — sentinel for "not found"
@@ -100,6 +109,8 @@ export function isActiveMeta(meta) {
  * @returns {ExerciseMetadata}
  */
 export function getExerciseMetadata(exerciseName) {
+  const calf = CALF_ISOLATIONS[exerciseName];
+  if (calf && isEnabled('dp_calf_raise_isolation_v1')) return calf;
   return EXERCISE_METADATA[exerciseName] || {
     equipment_type: 'machine',
     equipment_alternatives: [],
