@@ -56,7 +56,7 @@ import { pickAlternativeCluster } from './alternativeCluster.js';
 import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
 import { injuredCapApplies } from '../../injuredDayCap.js';
 import { loggedToday, planSecondSession, restOfDay, secondSessionExercises } from './secondSession.js';
-import { mainGroups, owedTonight, relayWeek, weekSessions } from './secondSessionWeek.js';
+import { mainGroups, owedTonight, relayWeek, sameWork, weekSessions } from './secondSessionWeek.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { relayAfterRestDay } from './restDaySwap.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
@@ -2019,6 +2019,9 @@ function planFromPipeline(userState, options, results, pre) {
     })
     : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });
+  // Abs may leave a day that is too long only when another day of the week trains them.
+  const coreDue = keptMinimum && !recoveryLogs.some((r) => r.ts >= midnight(0) && r.ts < midnight(dayIdx) && groupOfLift(r.ex) === 'core')
+    && !activeIdxsForOrdinal.some((d) => d > dayIdx && sameWork(plannedCluster(d), cluster));
   const gentleReps = isEnabled('dp_strength_reps_gentle_v1')
     ? gentleStrengthReps(blueprints.goalAdaptation?.rep_range_modifier, { beginner: resolveExperienceId(userState?.user) === 'incepator', age: userState?.user?.age })
     : null;
@@ -2128,7 +2131,7 @@ function planFromPipeline(userState, options, results, pre) {
     // only — never read by the prescription hash). The React MRV-ceiling seam reads
     // these to re-compose the week's sibling days for the exact delivered recompute.
     __activeWeek: activeWeek,
-    ...(keptMinimum ? { __dayMaxMin: keptBeginner ? 75 : 90 } : {}),
+    ...(keptMinimum ? { __dayMaxMin: keptBeginner ? 75 : 90, __coreDue: coreDue } : {}),
     __dayIdx: dayIdx,
     // dp_lone_day_mev_time_v1 — groups trained once a week (the React time trim keeps
     // them at their MEV dose, mevSafeTrim).

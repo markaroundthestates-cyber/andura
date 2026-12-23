@@ -55,6 +55,42 @@ export function shaveToMinutes<T extends Row>(
 }
 
 /**
+ * dp_kept_days_minimum_v1 - a day kept under capMin, whatever the needs. Sets above today's needs go first;
+ * when that is not enough, the lifts mayGo names (abs trained on another day) and the small lifts their
+ * group can spare go before them. Only then sets under a need, the one that takes longest first, and single
+ * sets for somebody very slow. A main lift stays, and so does each group's last one.
+ */
+export function holdToMinutes<T extends Row>(
+  list: ReadonlyArray<T>,
+  { mayGo, ...o }: Pick<MevTopUpOptions<T>, 'needs' | 'duration' | 'capMin'> & { mayGo: (e: T) => boolean },
+): T[] {
+  let out = shaveToMinutes(list, o);
+  const over = (): boolean => o.duration(out) > o.capMin;
+  const isMain = (e: T): boolean => (metaOf(e)?.tier ?? 2) === 1;
+  const dropLast = (can: (e: T) => boolean): void => {
+    for (let i = out.length - 1; i >= 0 && over(); i--) if (can(out[i]!)) out = out.filter((_, j) => j !== i);
+  };
+  const hasMate = (e: T): boolean => setsOf(out, groupOf(e)) > e.sets;
+  const shave = (can: (e: T) => boolean): void => {
+    while (over()) {
+      const shorter = out.flatMap((e, i) => (can(e) ? [out.map((x, j) => (j === i ? { ...x, sets: x.sets - 1 } : x))] : []));
+      if (!shorter.length) return;
+      out = shorter.reduce((a, b) => (o.duration(b) <= o.duration(a) ? b : a));
+    }
+  };
+  if (!over()) return out;
+  out = [...list];
+  dropLast(mayGo);
+  dropLast((e) => !isMain(e) && hasMate(e) && setsOf(out, groupOf(e)) - e.sets >= (o.needs[groupOf(e)] ?? 0));
+  out = shaveToMinutes(out, o);
+  shave((e) => e.sets > 2);
+  dropLast((e) => !isMain(e) && hasMate(e));
+  shave((e) => e.sets > 1 && !isMain(e));
+  shave((e) => e.sets > 1);
+  return out;
+}
+
+/**
  * @param planned - the day before the time trim
  * @param trimmed - the day after it
  */

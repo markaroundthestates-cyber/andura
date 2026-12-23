@@ -2411,8 +2411,9 @@ export const FLAGS = Object.freeze({
   // limits of dp_maintenance_freq_reshape_v1 / dp_lowcap_effective_freq_v1. Pinned OFF in fp and calibration.
   dp_chosen_days_kept_v1: { rollout: 1, default: true },
   // dp_kept_days_minimum_v1 (final review 2026-12-23) - over 60 on four kept days chest ended at 4 of 8 sets
-  // and back at 4 of 10: the sets and minutes of a day stayed those of a three-day week. OFF -> 17-18 sets
-  // and the persona's minutes. Pinned OFF in fp and calibration.
+  // and back at 4 of 10: the sets and minutes of a day stayed those of a three-day week. No day goes over
+  // 90 minutes for it (mevTopUp.ts, holdToMinutes). OFF -> 17-18 sets and the persona's minutes. Pinned OFF in
+  // fp and calibration.
   dp_kept_days_minimum_v1: { rollout: 1, default: true },
   // dp_rest_day_session_swap_v1 (founder 2026-12-23) - pull on Wednesday, a calendar rest day, and Thursday
   // still planned the whole pull again. A whole session he chose on a rest day now does the planned day it

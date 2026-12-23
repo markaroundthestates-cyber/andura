@@ -90,7 +90,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
-import { mevTopUp, shaveToMinutes } from './mevTopUp';
+import { holdToMinutes, mevTopUp, shaveToMinutes } from './mevTopUp';
 import { gluteShare, withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
@@ -878,6 +878,7 @@ const DEFAULT_PERSONA_TIME_CAP_MIN = PERSONA_TIME_CAP_MIN.gigica ?? 75;
 // legacy hardcode — kept only as the honest unknown case, see buildSwappedExercise).
 const SWAP_FALLBACK_SETS = 3;
 const MEV_TOPUP_MAX_MIN = 75;  // founder: no day over ~75 min in his own pace
+const KEPT_DAY_MAX_MIN = 90;  // over 60 on four kept days: no day over this, the weekly minimums included
 const MIN_EXERCISES_FLOOR = 4; // never below ~4 exercises
 const MIN_SETS_PER_EX = 2;     // never below MIN_SETS (matches chassis clamp)
 const MIN_SESSION_MIN = 25;    // never trim below a ~25min session
@@ -2217,12 +2218,21 @@ export async function composePlannedWorkoutToday(
       });
       leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
     }
+    const keptDay = plan as { __dayMaxMin?: number; __coreDue?: boolean };
+    if (keptDay.__dayMaxMin !== undefined && !hasUserTimeCap) {
+      trimmedExercises = holdToMinutes(paceTrimmed, {
+        needs: !mevNeeds || gluteFocus ? mevNeeds ?? {} : withGluteCredit(mevNeeds, paceTrimmed),
+        duration: inHisMinutes,
+        capMin: KEPT_DAY_MAX_MIN,
+        mayGo: (e) => !keptDay.__coreDue && hasNoWeeklyMinimum(e),
+      });
+    }
     if (!shortDay && mevNeeds && mayTopUp) {
       const ownMin = inHisMinutes;
       const capMin = hasUserTimeCap ? timeCapMin : usualCapMin;
       // An exercise the floor added on top goes first when the day does not fit.
       const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
-      const fitted = !noTimeLimit && ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
+      const fitted = !noTimeLimit && ownMin(trimmedExercises) > capMin ? trimmedExercises.filter((e) => !isAdded(e)) : trimmedExercises;
       trimmedExercises = mevTopUp(energyScaled, fitted, {
         ...topUpLimits, capMin, needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, fitted),
       });
