@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_static_holds_time_v1 (plan check 2026-12-23) - Wall Sit and Copenhagen Plank are holds, but the
+  // library has no metric for them: they were prescribed as 15 and 12 reps. They get seconds, like
+  // the plank. OFF -> reps. Pinned OFF in fp and calibration.
+  dp_static_holds_time_v1: { rollout: 1, default: true },
   // dp_calf_raise_isolation_v1 (plan check 2026-12-23) - four calf raises are tagged as compounds in
   // the library: they led the leg day ahead of the squat and got triples on a strength goal. They
   // count as the isolations they are. OFF -> the library tag. Pinned OFF in fp and calibration.
