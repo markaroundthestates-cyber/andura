@@ -3429,6 +3429,11 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // dp_light_secondary_v1 (founder 2026-12-23) — two Machine Pullover sets on the pull day read
+  //   the chest partly tired and took sets off the next day's presses. Fewer than three
+  //   assisting sets a day from single-joint lifts no longer do; rows, presses and deadlifts
+  //   protect as before. muscleRecovery.js. Pinned OFF in fp + sims.
+  dp_light_secondary_v1: { rollout: 1, default: true },
   // swap_remaining_sets_v1 — a lift replaced after one of its three sets came back with all
   //   three on the replacement: four sets for the muscle instead of three. The replacement
   //   takes only the sets left, and going back to the first lift (or adding a skipped one

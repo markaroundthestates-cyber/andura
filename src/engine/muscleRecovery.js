@@ -17,6 +17,7 @@
 // fatigued=0.60) cataloged for cross-engine audit gate.
 
 import { getMuscleState, musclesForExercise, MUSCLE_HEADS, RECOVERY_DECAY_K, learnedRecoveryHours } from './muscleMap.js';
+import { getExerciseMetadata } from './exerciseLibrary.js';
 import { MS_PER_DAY, MS_PER_HOUR } from '../constants.js';
 import { isEnabled } from '../util/featureFlags.js';
 import { openPainEntries } from './injuredDayCap.js';
@@ -305,6 +306,53 @@ const PAIN_RECENCY_DAYS = 3;
 const STATE_RANK = { recovered: 0, partial: 1, fatigued: 2 };
 const STATE_BY_RANK = ['recovered', 'partial', 'fatigued'];
 
+// ══ LIGHT SECONDARY WORK (dp_light_secondary_v1, founder 2026-12-23) ══════════════════
+// Two Machine Pullover sets on Monday's pull day read the chest partly tired and took three
+// sets off Tuesday's presses. A day with fewer than LIGHT_SECONDARY_SETS sets where the muscle
+// only assists no longer does that, when those sets are single-joint lifts. The library's tier
+// cannot say which lifts are: cable rows, dips and push-ups are tier 2 as well, so the names
+// are listed and any other lift keeps protecting.
+const LIGHT_SECONDARY_SETS = 3;
+const SINGLE_JOINT_RE = /pullover|\bfly\b|pec deck|crossover|\bcurl\b|front raise|lateral raise|db lateral|\b[yt] raise|y-t-w|kickback|pushdown|overhead triceps/i;
+const _isSingleJoint = (/** @type {string} */ ex) => SINGLE_JOINT_RE.test(ex) && (getExerciseMetadata(ex)?.tier ?? 1) > 1;
+
+/**
+ * The rows that load these heads, without the light days of single-joint assistance. All the
+ * day's assisting sets count toward the limit, compounds included. Null when nothing is dropped.
+ * @param {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} logs
+ * @param {string[]} heads
+ */
+function _withoutLightSecondary(logs, heads) {
+  /** @type {Map<string, 'direct'|'assist'|null>} */
+  const roles = new Map();
+  const dayOf = (/** @type {{ts?: number, date?: string}} */ l) => new Date(l.ts || (l.date ?? '')).toDateString();
+  const rows = [];
+  let anyLight = false;
+  for (const l of logs) {
+    if (!l || l.baseline || !l.ex) continue;
+    let role = roles.get(l.ex);
+    if (role === undefined) {
+      const ms = musclesForExercise(l.ex);
+      role = ms?.primary?.some((h) => heads.includes(h)) ? 'direct' : ms?.secondary?.some((h) => heads.includes(h)) ? 'assist' : null;
+      roles.set(l.ex, role);
+      if (role === 'assist' && _isSingleJoint(l.ex)) anyLight = true;
+    }
+    if (!role) continue;
+    rows.push(l);
+  }
+  if (!anyLight) return null;
+  /** @type {Map<string, number>} */
+  const assistSets = new Map();
+  for (const l of rows) {
+    if (roles.get(/** @type {string} */ (l.ex)) === 'assist') assistSets.set(dayOf(l), (assistSets.get(dayOf(l)) ?? 0) + 1);
+  }
+  const kept = rows.filter((l) => {
+    const ex = /** @type {string} */ (l.ex);
+    return roles.get(ex) === 'direct' || !_isSingleJoint(ex) || (assistSets.get(dayOf(l)) ?? 0) >= LIGHT_SECONDARY_SETS;
+  });
+  return kept.length < rows.length ? kept : null;
+}
+
 /**
  * Build per-group recovery state map.
  * @param {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} logs — workout logs (db.js logs shape)
@@ -321,13 +369,16 @@ export function getRecoveryByGroup(logs, painEntries, now = Date.now(), opts) {
   // per-muscle map when dp_learned_recovery_v1 is on (passing scaledHours as the
   // learnedHours arg SHADOWS getMuscleState's internal learned read — without
   // this the dose path would silently drop the learned hours), else globals.
-  const scaledHours =
-    opts?.doseScaling && isEnabled('dp_recovery_dose_v1')
-      ? buildDoseScaledRecoveryHours(logs, now, learnedRecoveryHours())
-      : undefined;
-  const headState = /** @type {Record<string, number>} */ (
-    scaledHours ? getMuscleState(logs, now, scaledHours) : getMuscleState(logs, now)
-  );
+  const stateOf = (/** @type {Array<{ex?: string, baseline?: boolean, ts?: number, date?: string}>} */ rows) => {
+    const scaledHours =
+      opts?.doseScaling && isEnabled('dp_recovery_dose_v1')
+        ? buildDoseScaledRecoveryHours(rows, now, learnedRecoveryHours())
+        : undefined;
+    return /** @type {Record<string, number>} */ (
+      scaledHours ? getMuscleState(rows, now, scaledHours) : getMuscleState(rows, now)
+    );
+  };
+  const headState = stateOf(logs);
   /** @type {{[group:string]: 'recovered'|'partial'|'fatigued'}} */
   const groupState = {};
   const headMap = /** @type {Record<string, string[]>} */ (GROUP_HEAD_MAP);
@@ -340,6 +391,13 @@ export function getRecoveryByGroup(logs, painEntries, now = Date.now(), opts) {
     if (max >= FATIGUED_THRESHOLD)      groupState[group] = 'fatigued';
     else if (max >= PARTIAL_THRESHOLD)  groupState[group] = 'partial';
     else                                groupState[group] = 'recovered';
+    // Only 'partial' can be lifted, and before the pain below, which stands on its own. The
+    // recovery hours are read without those rows too: light days made a usual press day look big.
+    if (groupState[group] === 'partial' && isEnabled('dp_light_secondary_v1')) {
+      const kept = _withoutLightSecondary(logs, heads);
+      const without = kept && stateOf(kept);
+      if (without && heads.every((h) => (without[h] ?? 0) < PARTIAL_THRESHOLD)) groupState[group] = 'recovered';
+    }
   }
   applyPainEscalation(groupState, painEntries, now);
   return groupState;
