@@ -32,6 +32,24 @@ describe('planCache', () => {
     expect((await cachedPlan('today|{}', compose)).exercises[0]!.name).toBe('Machine Shoulder Press');
   });
 
+  it('the same minutes picked on another day are not the plan of yesterday\'s pick', async () => {
+    const pick = (min: number | null): void => useWorkoutStore.getState().setSessionTimeBudgetMin(min);
+    vi.setSystemTime(new Date(2026, 9, 11, 20, 0));
+    pick(30);
+    vi.setSystemTime(new Date(2026, 9, 12, 8, 0));
+    const old = await cachedPlan('today|{}', compose);
+    pick(null);
+    vi.setSystemTime(new Date(2026, 9, 12, 8, 2));
+    pick(30);
+    expect(await cachedPlan('today|{}', compose)).not.toEqual(old);
+    // Picked again today, minutes later: the same plan.
+    vi.setSystemTime(new Date(2026, 9, 12, 8, 4));
+    pick(30);
+    await cachedPlan('today|{}', compose);
+    expect(compose).toHaveBeenCalledTimes(2);
+    pick(null);
+  });
+
   it('concurrent pages share one compose', async () => {
     await Promise.all([cachedPlan('today|{}', compose), cachedPlan('today|{}', compose), cachedPlan('today|{}', compose)]);
     expect(compose).toHaveBeenCalledTimes(1);

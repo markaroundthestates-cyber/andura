@@ -117,7 +117,9 @@ export function planFingerprint(): string | null {
     _histRaw = histRaw;
     _histHash = _hash(histRaw, 5381);
   }
-  return `${h >>> 0}.${count}|${_histHash >>> 0}|${w.sessionTimeBudgetMin ?? ''}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
+  // The same minutes picked on another day are another plan: that day's pick is over.
+  const picked = w.sessionTimeBudgetMin === null ? '' : `${w.sessionTimeBudgetMin}@${w.sessionTimeBudgetAt ? _localDay(new Date(w.sessionTimeBudgetAt)) : ''}`;
+  return `${h >>> 0}.${count}|${_histHash >>> 0}|${picked}|${w.lastSession?.rating ?? w.lastRating ?? ''}|${w.sessionBodyweightOnly ? 'bw' : ''}`;
 }
 
 function _localDay(d: Date): string {
