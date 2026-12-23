@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_lower_focus_two_upper_v1 (plan check 2026-12-23) - lower focus on 5 days was legs / upper / lower /
+  // push / legs: one day for back and biceps, which ended at 4-6 of 10 and 4 of 8 sets. The push day is a
+  // second upper day. OFF -> the push day. Pinned OFF in fp and calibration.
+  dp_lower_focus_two_upper_v1: { rollout: 1, default: true },
   // dp_light_pin_keeps_reps_v1 (plan check 2026-12-23) - held at 10 kg because 15 was too heavy, the reps
   // grew to 16; on a day the load came out as 10 by itself they fell back to 3. They keep growing until
   // the next pin is earned. OFF -> only when the failed pin is about to be asked. Pinned OFF in fp and calibration.
