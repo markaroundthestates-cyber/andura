@@ -1170,6 +1170,7 @@ export function ledgerSetFloors(focusId, daysPerWeek, ledger) {
  * @param {Object} ctx - resolver context (threaded from the call site)
  * @param {string} ctx.focusId - FOCUS_RULES key (e.g. 'v-taper')
  * @param {number} [ctx.daysPerWeek] - training days/week (for the 1.3-C hook only)
+ * @param {boolean} [ctx.chestTwoBack] - dp_chest_focus_two_back_v1
  * @param {string} [ctx.cluster] - the day's cluster (push/pull/legs/upper/lower/...)
  * @param {Array<{name: string, meta: object}>} [ctx.pool] - remaining available candidates
  *        (already past ALL upstream HARD excludes — injuries/refusal/equipment/D-band)
@@ -1369,7 +1370,8 @@ export function applyFocusPolicy(chosen, ctx) {
   // visited here even though `caps` does not list it).
   const capKeys = new Set([...Object.keys(caps), ...ledgerAdj.capOverrides.keys()]);
   for (const capKey of capKeys) {
-    const ruleCapVal = caps[capKey];
+    // dp_chest_focus_two_back_v1 - one lat lift a day left the back under its weekly minimum.
+    const ruleCapVal = capKey === 'maxBackLatWork' && rule.id === 'chest' && ctx?.chestTwoBack === true ? 2 : caps[capKey];
     const hasOverride = ledgerAdj.capOverrides.has(capKey);
     // CONTRACT GATE — a focus-contracts-arc cap (shrug/close-grip/arm-OHP) is applied
     // only when the flag is ON. Pre-arc caps are untouched → byte-identical when off.

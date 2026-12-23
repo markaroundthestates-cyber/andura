@@ -2360,6 +2360,48 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_chest_focus_two_back_v1 (plan check 2026-12-23) - a chest focus allows one lat lift a day; on 5 days
+  // the back ended at 8-9 of its 10 weekly sets on short pull days. Two are allowed there. OFF -> one.
+  // Pinned OFF in fp and calibration.
+  dp_chest_focus_two_back_v1: { rollout: 1, default: true },
+  // dp_lower_focus_two_upper_v1 (plan check 2026-12-23) - lower focus on 5 days was legs / upper / lower /
+  // push / legs: one day for back and biceps, which ended at 4-6 of 10 and 4 of 8 sets. The push day is a
+  // second upper day. OFF -> the push day. Pinned OFF in fp and calibration.
+  dp_lower_focus_two_upper_v1: { rollout: 1, default: true },
+  // dp_light_pin_keeps_reps_v1 (plan check 2026-12-23) - held at 10 kg because 15 was too heavy, the reps
+  // grew to 16; on a day the load came out as 10 by itself they fell back to 3. They keep growing until
+  // the next pin is earned. OFF -> only when the failed pin is about to be asked. Pinned OFF in fp and calibration.
+  dp_light_pin_keeps_reps_v1: { rollout: 1, default: true },
+  // dp_strength_reps_gentle_v1 (plan check 2026-12-23) - the strength goal asked everybody for triples,
+  // a first-week beginner and a 65-year-old included. They work at 5-8 reps, the first load priced for
+  // it; trained lifters under 60 keep the low reps. OFF -> the goal band. Pinned OFF in fp and calibration.
+  dp_strength_reps_gentle_v1: { rollout: 1, default: true },
+  // dp_home_calf_raise_v1 (plan check 2026-12-23) - with only his own body to load, the calves got the
+  // Tibialis Raise, a shin lift: the easy calf raise was not in the automatic pool. It is there now, on
+  // such days only. OFF -> the old pool. Pinned OFF in fp and calibration.
+  dp_home_calf_raise_v1: { rollout: 1, default: true },
+  // dp_floor_spare_focus_lift_v1 (plan check 2026-12-23) - a beginner with a chest focus got three chest
+  // lifts of two sets on both upper days and no shoulder lift all week. The third lift of a focus group
+  // may give its place to a group with none. OFF -> focus lifts are never given. Pinned OFF in fp and calibration.
+  // Off since the re-check of the same day: it gave shoulders back (weeks at 0 sets 8 to 5) but took the
+  // biceps to 0 in more weeks (95 to 101 of 253).
+  dp_floor_spare_focus_lift_v1: { rollout: 0, default: false },
+  // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
+  // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
+  // order. Pinned OFF in fp and calibration.
+  dp_core_closes_day_v1: { rollout: 1, default: true },
+  // dp_chest_iso_after_all_presses_v1 (plan check 2026-12-23) - without a chest machine or bar the
+  // press is a push-up, an isolation in the library like the fly, so the fly could come first. It
+  // follows the last chest press. Order only. OFF -> pick order. Pinned OFF in fp and calibration.
+  dp_chest_iso_after_all_presses_v1: { rollout: 1, default: true },
+  // dp_static_holds_time_v1 (plan check 2026-12-23) - Wall Sit and Copenhagen Plank are holds, but the
+  // library has no metric for them: they were prescribed as 15 and 12 reps. They get seconds, like
+  // the plank. OFF -> reps. Pinned OFF in fp and calibration.
+  dp_static_holds_time_v1: { rollout: 1, default: true },
+  // dp_calf_raise_isolation_v1 (plan check 2026-12-23) - four calf raises are tagged as compounds in
+  // the library: they led the leg day ahead of the squat and got triples on a strength goal. They
+  // count as the isolations they are. OFF -> the library tag. Pinned OFF in fp and calibration.
+  dp_calf_raise_isolation_v1: { rollout: 1, default: true },
 
   // #HAMS hypertrophy/strength hamstring floor (orphaned-hamstrings fix 2026-06-14)
   // (RISK LOW — selection only, never kg). A MASS-BUILDING / STRENGTH program (goal masa /

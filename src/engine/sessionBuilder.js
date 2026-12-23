@@ -10,7 +10,7 @@
 
 import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exerciseLibrary.js';
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
-import { calvesCloseLegs, chestIsoAfterPress, isolationBeforeArms, rearDeltBeforeCurls } from './schedule/bigMuscleIsoOrder.js';
+import { calvesCloseLegs, chestIsoAfterPress, chestPressFirst, isolationBeforeArms, rearDeltBeforeCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
 import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
@@ -73,6 +73,10 @@ const NO_STATION_EXTRAS = new Set([
   'Inverted Row Table Low', 'Superman', 'Prone Y Raise', 'Prone T Raise',
   'Single-Leg RDL Bodyweight', 'Wall Sit Static', 'Slider Hamstring Curl', 'Bench Dip',
 ]);
+// dp_home_calf_raise_v1 - nothing to load a calf with (ctx.equipment.homeCalfRaise): the plain calf
+// raise joins the pool, else the only pick is a shin raise. Marker, like NO_STATION.
+const HOME_CALF = '__home_calf__';
+const HOME_CALF_RAISE = 'Calf Raise Bodyweight';
 const NEEDS_STATION_RE = /pull-up|chin-up|hanging|dead hang|toes-to-bar|bar hang|inverted row bar|parallel bars|^dip\b|^weighted|band-assisted|hyperextension|reverse hyper|glute-ham|nordic|razor curl|inverse curl|towel hang|garhammer|windshield|dragon flag|muscle-up/i;
 
 // Known engine names that exist as library keys AND carry user PR history
@@ -1025,7 +1029,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   // variant ever surfaces over a common lift). Hidden exercises stay in the
   // library, just never auto-offered; widen ACTIVE_STATUSES (one place) to revert.
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
-  for (const [name, meta] of libraryEntriesOf(group)) {
+  for (const [name] of libraryEntriesOf(group)) {
+    const meta = getExerciseMetadata(name);
     if (meta.tier > maxTier) continue;
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
@@ -1040,7 +1045,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       isActiveMeta(meta) ||
       prNames.has(name) ||
       (danielTierSelect && TIER_SELECTABLE_SA.has(name)) ||
-      (available.has(NO_STATION) && NO_STATION_EXTRAS.has(name))
+      (available.has(NO_STATION) && NO_STATION_EXTRAS.has(name)) ||
+      (name === HOME_CALF_RAISE && available.has(HOME_CALF))
     ) {
       core.push({ name, meta });
     }
@@ -1832,7 +1838,8 @@ export function buildSession(cluster, ctx) {
   // session at SESSION_SIZE before the cap trims). OFF → sessionSize === sessionSizeRaw.
   const sessionSize = Math.min(sessionSizeRaw, effectiveCap);
   const noStation = ctx?.equipment?.noStation === true;
-  const available = new Set([...(ctx?.equipment?.available ?? []), ...(noStation ? [NO_STATION] : [])]);
+  const available = new Set([...(ctx?.equipment?.available ?? []), ...(noStation ? [NO_STATION] : []),
+    ...(ctx?.equipment?.homeCalfRaise === true ? [HOME_CALF] : [])]);
   const maxTier = noStation ? 3 : tierCeiling(ctx?.profileTier);
   const maxSkill = skillCeiling(ctx?.profileTier);
   const prNames = new Set(ctx?.prNames ?? []);
@@ -2477,6 +2484,7 @@ export function buildSession(cluster, ctx) {
       // arm-work injection + shrug/close-grip/arm-OHP sub-bucket caps) inside the
       // resolver. OFF → the resolver is byte-identical to the pre-arc behavior.
       contractsOn: ctx?.focusContracts === true,
+      chestTwoBack: ctx?.chestTwoBack === true,
       // dp_arms_signature_v1 — gate the arms-only signature additions inside the
       // resolver (back-lat maintenance cap + raised direct-arm per-session minimums) so
       // biceps + triceps lead the week's volume. OFF → the arms rule is byte-identical.
@@ -5274,7 +5282,8 @@ export function buildSession(cluster, ctx) {
     const back = ctx?.latIsoFirst === true ? isolationBeforeArms(list, 'spate', surfaceSet) : list;
     const rear = ctx?.rearDeltFirst === true ? rearDeltBeforeCurls(back, surfaceSet) : back;
     const chest = ctx?.chestIsoFirst === true ? isolationBeforeArms(rear, 'piept', surfaceSet) : rear;
-    const press = ctx?.chestIsoAfterPress === true ? chestIsoAfterPress(chest, surfaceSet) : chest;
+    const pressFirst = ctx?.chestPressFirst === true ? chestPressFirst(chest) : chest;
+    const press = ctx?.chestIsoAfterPress === true ? chestIsoAfterPress(pressFirst, surfaceSet) : pressFirst;
     return ctx?.calvesCloseLegs === true ? calvesCloseLegs(press, surfaceSet) : press;
   };
   exercises = armsLast(exercises);
@@ -5300,7 +5309,9 @@ export function buildSession(cluster, ctx) {
       cap: effectiveCap,
       groupOf,
       isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
-      isHeld: (name) => emphSet.has(groupOf(name)) || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
+      isHeld: (name) => (emphSet.has(groupOf(name))
+          && !(ctx?.spareFocusLift === true && exercises.filter((e) => groupOf(e.name) === groupOf(name)).length > 2))
+        || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
       pickFor: (g, taken) => {
         const moves = new Set([...taken].map((n) => dedupKey(n, metaOf(n))));
         return (pools.find((p) => p.group === g)?.pool ?? [])

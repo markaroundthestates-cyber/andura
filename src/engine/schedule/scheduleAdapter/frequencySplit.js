@@ -425,6 +425,8 @@ function reshapeSplitForFocus(split, preset) {
       preset.emphasize.includes('picioare-quads') ||
       preset.emphasize.includes('picioare-hamstrings'));
   if (emphLower) {
+    // dp_lower_focus_two_upper_v1 - the weekly floor seats the shoulders on an upper day now.
+    if (split.length === 5 && isEnabled('dp_lower_focus_two_upper_v1')) return ['legs', 'upper', 'lower', 'upper', 'legs'];
     const lowerEmph = FOCUS_LOWER_EMPH_SPLITS[split.length];
     return lowerEmph ? [...lowerEmph] : split;
   }

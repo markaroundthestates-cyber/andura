@@ -41,6 +41,7 @@ import { isPinnedPainful } from '../../engine/dp/painMemory.js';
 import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
+import { coreLast } from '../../engine/schedule/bigMuscleIsoOrder.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { openLighter } from '../../engine/dp/firstBackSet.js';
 import { stackMaxedOut } from '../../engine/dp/stackTop.js';
@@ -314,6 +315,8 @@ function toPlannedExercise(
     // getSmartRecommendation opts; behind dp_intensity_corridor_v1 (default OFF) it
     // bounds the prescribed kg's implied %1RM. null/omitted → DP no-op.
     intensityCorridor?: { floor: number; ceiling: number } | null;
+    // dp_strength_reps_gentle_v1 - the first load is priced for at least this many reps.
+    firstLoadReps?: number | null;
     // As planned before this moment: today's own session is not the last one (restOfLift).
     before?: number;
   } = {},
@@ -391,13 +394,14 @@ function toPlannedExercise(
   // load — see logSet — but the recommendation tracks the same axis), so we
   // keep it; cold-start added = 0.
   const isBw = isBodyweightExercise(engineEx.name);
+  const seedReps = Math.max(targetReps, goalModifiers.firstLoadReps ?? 0);
   // F3 #4 — cross-exercise transfer cold-start (flag dp_transfer_coldstart_v1,
   // default OFF → null → today's suggestStartWeight path, byte-identical). For a
   // NEW external-load lift with no history, seed from a RELATED lift the user has
   // e1RM for (normalizing the rep scheme) before falling to the population prior.
   const transferSeed =
     !isBw && !hasHistory && isEnabled('dp_transfer_coldstart_v1')
-      ? DP.coldStartTransfer(engineEx.name, targetReps)
+      ? DP.coldStartTransfer(engineEx.name, seedReps)
       : null;
   // F6c #33 — population-prior cold-start (flag dp_population_prior_v1, default OFF
   // → null → byte-identical). Fires ONLY when transfer found NO related lift: seed
@@ -407,7 +411,7 @@ function toPlannedExercise(
   // collection. Chain: transfer → population prior → suggestStartWeight.
   const populationSeed =
     !isBw && !hasHistory && !transferSeed && isEnabled('dp_population_prior_v1')
-      ? DP.coldStartPopulationSeed(engineEx.name, targetReps, {
+      ? DP.coldStartPopulationSeed(engineEx.name, seedReps, {
           bodyweightKg: csProfile?.bodyweightKg ?? null,
           sex: csProfile?.sex ?? null,
           experience: experienceEn,
@@ -1847,7 +1851,7 @@ export async function composePlannedWorkoutToday(
         restRange,
         coldStartProfile,
         planExercises.slice(0, idx),
-        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, ...(before !== undefined ? { before } : {}) },
+        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, ...(before !== undefined ? { before } : {}) },
       );
       return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
       });
@@ -2197,6 +2201,9 @@ export async function composePlannedWorkoutToday(
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
       }
     }
+    // dp_core_closes_day_v1 - on the finished list, so the seat and trim steps above (which read
+    // positions) keep the same lifts and sets: order only.
+    if (!finishing && isEnabled('dp_core_closes_day_v1')) exercises = coreLast(exercises, (e) => e.engineName ?? e.name);
     // WARM-UP RAMP (dp_warmup_ramp_v1, default OFF). The session-level warm-up LINE
     // above ("Incalzire ~X min") is what a clipboard says; a real coach also ramps
     // the day's OPENING compound with ascending primer sets (50/70/90% of the working

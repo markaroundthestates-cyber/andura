@@ -1,0 +1,61 @@
+// PLAN CHECK (2026-12-23) - whole first weeks of a few synthetic people, composed the way the app
+// does it with the shipped flags, against the product rules that hold for everybody. The wide grid
+// (302 people, 6 weeks) found the cases; this is the part that is fast and has no exceptions.
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { firstWeek, groupOf, weekSets } from './plan-check/person.js';
+import { getExerciseMetadata } from '../../src/engine/exerciseLibrary.js';
+import { canDoExercise } from '../../src/react/lib/substitution';
+import { getTodayWorkout } from '../../src/react/lib/engineWrappers';
+import { invalidatePlanCache } from '../../src/react/lib/planCache';
+
+const PEOPLE = {
+  'beginner woman, 3 days': { days: 3, sex: 'f', data: { experience: 'incepator', age: 25 } },
+  'beginner, 4 days, chest focus': { days: 4, sex: 'm', data: { experience: 'incepator', age: 25, focusPreset: 'chest' },
+    none: ['umeri'] }, // known gap: dp_floor_spare_focus_lift_v1 is off
+  'intermediate man, 4 days': { days: 4, sex: 'm' },
+  'intermediate woman, 5 days, lower focus, fat loss': { days: 5, sex: 'f', data: { goal: 'slabire', focusPreset: 'lower' } },
+  'advanced man, 5 days, v-taper': { days: 5, sex: 'm', data: { experience: 'avansat', focusPreset: 'v-taper' } },
+  'advanced man, strength, 4 days': { days: 4, sex: 'm', data: { experience: 'avansat', goal: 'forta', age: 45 } },
+  'woman of 65, maintenance, 3 days': { days: 3, sex: 'f', data: { age: 65, goal: 'mentenanta' } },
+  'dumbbells, no shoulder press, 5 days': { days: 5, sex: 'f', data: { age: 45, equipmentProfile: ['dumbbell'], refusedPatterns: ['overhead-press'] }, only: ['dumbbell', 'bodyweight'] },
+  'no equipment, lower back pain, 3 days': { days: 3, sex: 'm', data: { age: 45, equipmentProfile: ['bodyweight'], injury: 'lombar' }, only: ['bodyweight'] },
+};
+const FLY = /\bfly\b|pec deck|crossover/i;
+const MAJORS = ['piept', 'spate', 'umeri', 'picioare-quads'];
+const brief = (w) => JSON.stringify(w.exercises.map((e) => [e.engineName, e.sets, e.targetReps, e.targetKg]));
+
+afterAll(() => { vi.useRealTimers(); localStorage.clear(); });
+
+describe('plan check: the first week', () => {
+  it.each(Object.entries(PEOPLE))('%s', async (_name, p) => {
+    const week = await firstWeek(p);
+    expect(week.length).toBeGreaterThanOrEqual(2);
+    const wrong = [];
+    for (const w of week) {
+      const say = (what) => wrong.push(`${w.sessionType}: ${what} | ${w.exercises.map((e) => e.engineName).join(', ')}`);
+      const g = w.exercises.map(groupOf);
+      const at = (test) => w.exercises.flatMap((e, i) => (test(e, i) ? [i] : []));
+      if (w.exercises.length < 3) say('fewer than 3 lifts');
+      if (new Set(w.exercises.map((e) => e.engineName)).size !== w.exercises.length) say('the same lift twice');
+      for (const e of w.exercises) {
+        const m = getExerciseMetadata(e.engineName);
+        if (!canDoExercise(e.engineName)) say(`${e.engineName} is refused or painful`);
+        if (p.only && !p.only.includes(m.equipment_type)) say(`${e.engineName} needs ${m.equipment_type}`);
+        if (!(e.targetReps > 0 || e.targetSec > 0)) say(`${e.engineName} has no reps or seconds`);
+        if (e.targetReps > 0 && !e.isBodyweight && !(e.targetKg > 0)) say(`${e.engineName} has no load`);
+        if (e.sets < 2 || e.sets > 5) say(`${e.engineName} ${e.sets} sets`);
+      }
+      const core = g.indexOf('core');
+      if (core >= 0 && g.slice(core).some((x) => x !== 'core' && x !== 'antebrate')) say('ab work is not last');
+      const fly = at((e, i) => g[i] === 'piept' && FLY.test(e.engineName));
+      const press = at((e, i) => g[i] === 'piept' && !FLY.test(e.engineName));
+      if (fly.length && press.some((i) => i > fly[0])) say('a fly ahead of a chest press');
+    }
+    expect(wrong).toEqual([]);
+    if (!p.only) expect(MAJORS.filter((g) => !(weekSets(week)[g] > 0))).toEqual(p.none ?? []);
+
+    // The last day once more: the same plan.
+    invalidatePlanCache();
+    expect(brief(await getTodayWorkout({}))).toBe(brief(week.at(-1)));
+  }, 30000);
+});

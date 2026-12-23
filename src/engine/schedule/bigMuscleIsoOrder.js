@@ -59,6 +59,24 @@ export function chestIsoAfterPress(exercises, leading) {
   return [...rest.slice(0, shoulder), ...late, ...rest.slice(shoulder)];
 }
 
+/**
+ * dp_chest_iso_after_all_presses_v1 (plan check 2026-12-23) - a chest press behind the first chest fly
+ * (a push-up on a dumbbell day) moves right ahead of it. PURE reorder.
+ * @template {{name: string}} T
+ * @param {T[]} exercises
+ * @returns {T[]} the same array when nothing moves
+ */
+export function chestPressFirst(exercises) {
+  const isChest = (/** @type {T} */ e) => getExerciseMetadata(e.name)?.muscle_target_primary === 'piept';
+  const isFly = (/** @type {T} */ e) => RULES.piept.re.test(e.name) && isIsolationOf(e.name, 'piept');
+  const fly = exercises.findIndex(isFly);
+  if (fly < 0) return exercises;
+  const late = exercises.filter((e, i) => i > fly && isChest(e) && !isFly(e));
+  if (late.length === 0) return exercises;
+  const rest = exercises.filter((e) => !late.includes(e));
+  return [...rest.slice(0, fly), ...late, ...rest.slice(fly)];
+}
+
 const REAR_DELT = /rear delt|reverse pec deck|face pull/i;
 
 /**
@@ -102,4 +120,20 @@ export function calvesCloseLegs(exercises, leading) {
   const seated = (/** @type {T} */ e) => /seated/i.test(e.name);
   const out = [...rest.slice(0, lastLeg + 1), ...calves.filter((e) => !seated(e)), ...calves.filter(seated), ...rest.slice(lastLeg + 1)];
   return out.every((e, i) => e === exercises[i]) ? exercises : out;
+}
+
+/**
+ * dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves; only
+ * grip work may follow it. A tired trunk ahead of a squat, hinge or row costs the bigger lift, so
+ * no weak-group exception here. PURE reorder.
+ * @template T
+ * @param {T[]} exercises
+ * @param {(e: T) => string} nameOf the library (English) name
+ * @returns {T[]} the same array when nothing moves
+ */
+export function coreLast(exercises, nameOf) {
+  const groupOf = (/** @type {T} */ e) => getExerciseMetadata(nameOf(e))?.muscle_target_primary;
+  const rank = (/** @type {T} */ e) => (groupOf(e) === 'antebrate' ? 2 : groupOf(e) === 'core' ? 1 : 0);
+  if (!exercises.some((e, i) => rank(e) === 1 && exercises.slice(i + 1).some((x) => rank(x) === 0))) return exercises;
+  return [0, 1, 2].flatMap((r) => exercises.filter((e) => rank(e) === r));
 }

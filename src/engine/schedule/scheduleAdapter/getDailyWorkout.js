@@ -28,6 +28,7 @@ import { fatigueSetsAdjust } from '../../dp/fatigueCurve.js';
 import { effectiveRepsSetsTrim } from '../../dp/effectiveReps.js';
 import { smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
 import { availableEquipmentFor } from './availableEquipment.js';
+import { gentleStrengthReps } from '../../goalAdaptation/trainingModifiers.js';
 import {
   getRecoveryByGroup,
   insideRecoveryHours,
@@ -1208,7 +1209,12 @@ function planFromPipeline(userState, options, results, pre) {
     }
   }
   const sessionCtx = {
-    equipment: { available: availableCoarse, ...(noStation ? { noStation: true } : {}) },
+    equipment: {
+      available: availableCoarse,
+      ...(noStation ? { noStation: true } : {}),
+      // dp_home_calf_raise_v1 - only his own body to train with.
+      ...(availableCoarse.every((t) => t === 'bodyweight') && isEnabled('dp_home_calf_raise_v1') ? { homeCalfRaise: true } : {}),
+    },
     weakGroups,
     profileTier: userState?.profileTier ?? null,
     // W-Split GAP 4 — SENIOR / COLD-START per-session VOLUME CAP (dp_split_rebalance_v1,
@@ -1681,10 +1687,14 @@ function planFromPipeline(userState, options, results, pre) {
     chestIsoFirst: isEnabled('dp_chest_iso_before_triceps_v1'),
     // dp_chest_iso_after_press_v1 — the chest fly right after the chest presses.
     chestIsoAfterPress: isEnabled('dp_chest_iso_after_press_v1'),
+    // dp_chest_iso_after_all_presses_v1 - no chest fly ahead of a chest press.
+    chestPressFirst: isEnabled('dp_chest_iso_after_all_presses_v1'),
     // dp_rear_delt_before_curls_v1 — the rear delts before the curls on a back day.
     rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
     // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
     calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
+    // dp_floor_spare_focus_lift_v1 - the 3rd lift of a focus group may seat a group with none.
+    spareFocusLift: isEnabled('dp_floor_spare_focus_lift_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).
@@ -1790,6 +1800,8 @@ function planFromPipeline(userState, options, results, pre) {
     // (applyFocusVolumeContracts above); this is the SLOT-side half. OFF → the
     // resolver is byte-identical to the pre-arc behavior.
     focusContracts: isEnabled('dp_focus_contracts_v1'),
+    // dp_chest_focus_two_back_v1 - a 5-day chest focus may keep two lat lifts on a day.
+    chestTwoBack: isEnabled('dp_chest_focus_two_back_v1') && activeWeek.filter(Boolean).length === 5,
     // dp_arms_signature_v1 — gates the resolver's arms-only signature additions (back-lat
     // maintenance cap + raised direct-arm per-session minimums). OFF → the arms rule is
     // byte-identical to the pre-flag table; only the `arms` focus reads it.
@@ -1936,6 +1948,9 @@ function planFromPipeline(userState, options, results, pre) {
     })
     : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });
+  const gentleReps = isEnabled('dp_strength_reps_gentle_v1')
+    ? gentleStrengthReps(blueprints.goalAdaptation?.rep_range_modifier, { beginner: resolveExperienceId(userState?.user) === 'incepator', age: userState?.user?.age })
+    : null;
 
   return {
     type: 'training',
@@ -1997,7 +2012,10 @@ function planFromPipeline(userState, options, results, pre) {
     // mode) rep band; rir_target_modifier [min,max] the intended RIR band. Both
     // were computed but dropped here (only rest_time_modifier was read). null when
     // the blueprint is absent (empty user) → DP keeps its phase-aware default band.
-    repRangeModifier: blueprints.goalAdaptation?.rep_range_modifier ?? null,
+    // dp_strength_reps_gentle_v1 - beginners and 60+ on a strength goal: 5-8, never triples.
+    repRangeModifier: gentleReps ?? blueprints.goalAdaptation?.rep_range_modifier ?? null,
+    // Their first load is one for the top of the band (8), asked for 5.
+    firstLoadReps: gentleReps ? gentleReps[1] : null,
     rirTargetModifier: blueprints.goalAdaptation?.rir_target_modifier ?? null,
     // W-Meso — the periodization mesocycle phase (LOAD/LOAD+/PEAK/DELOAD) for the
     // current week-in-block (periodization/index.js blueprint mesocycle_phase).

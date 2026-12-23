@@ -16,10 +16,14 @@
 // identical to today — reading metric_type alone changes nothing.
 
 import { EXERCISE_METADATA } from './exerciseLibrary.js';
+import { isEnabled } from '../util/featureFlags.js';
 
 /** @typedef {'reps'|'time'|'distance'|'carry'} MetricType */
 
 const VALID = /** @type {ReadonlySet<string>} */ (new Set(['reps', 'time', 'distance', 'carry']));
+
+/** dp_static_holds_time_v1 - holds the plans pick that have no metric_type in the library. */
+const STATIC_HOLDS = new Set(['Wall Sit Static', 'Copenhagen Plank']);
 
 /**
  * The prescription metric for an exercise. Reads the library `metric_type` field;
@@ -29,6 +33,7 @@ const VALID = /** @type {ReadonlySet<string>} */ (new Set(['reps', 'time', 'dist
  */
 export function getMetricType(exerciseName) {
   if (typeof exerciseName !== 'string') return 'reps';
+  if (STATIC_HOLDS.has(exerciseName) && isEnabled('dp_static_holds_time_v1')) return 'time';
   const meta = EXERCISE_METADATA[exerciseName];
   const m = meta && meta.metric_type;
   return typeof m === 'string' && VALID.has(m) ? /** @type {MetricType} */ (m) : 'reps';
