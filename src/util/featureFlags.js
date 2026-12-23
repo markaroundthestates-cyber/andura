@@ -3567,6 +3567,11 @@ export const FLAGS = Object.freeze({
   //   two of his. A list entered for the gym still wins (config/weights.js, dp/stationLadder.js).
   //   Pinned OFF in fp + sims.
   dp_dumbbells_from_one_v1: { rollout: 1, default: true },
+  // dp_curl_transfer_careful_v1 (2026-12-23) — a curl never done, worked out from another curl, opened
+  //   too heavy for a quarter of the lifters in the published tables; a one-arm cable curl off a bar
+  //   took the load of both arms. ON: one more 0.9 margin and the pin under, one arm's share for the
+  //   one-arm cable (dp/curlTransfer.js). Pinned OFF in fp + sims.
+  dp_curl_transfer_careful_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

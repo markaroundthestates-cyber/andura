@@ -10,10 +10,10 @@ const did = (ex, w, reps = 12) => {
   DB.set('logs', [{ ex, w, reps, rpe: 7.5, set: 1, ts, session: ts }]);
 };
 const start = (ex) => getInitialRecommendation(ex, { bodyweightKg: 80, sex: 'm', experience: 'intermediate' }).kg;
-const off = () => localStorage.setItem('_devFlags', JSON.stringify({ dp_one_arm_cable_unit_v1: false, dp_first_load_margin_v1: false }));
+const off = () => localStorage.setItem('_devFlags', JSON.stringify({ dp_one_arm_cable_unit_v1: false, dp_first_load_margin_v1: false, dp_curl_transfer_careful_v1: false }));
 
 beforeEach(() => {
-  localStorage.clear(); localStorage.setItem('_devFlags', JSON.stringify({ dp_first_load_margin_v1: false })); // its own margin: dp.ownScale.test.js
+  localStorage.clear(); localStorage.setItem('_devFlags', JSON.stringify({ dp_first_load_margin_v1: false, dp_curl_transfer_careful_v1: false })); // its own margin: dp.ownScale.test.js
   localStorage.setItem('dp-gyms', JSON.stringify({
     activeId: 'g', gyms: { g: { id: 'g', name: 'G', stacks: { matrix_cable: STACK } } },
   }));

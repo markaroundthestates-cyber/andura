@@ -161,7 +161,7 @@ describe('DP.coldStartTransfer — dumbbell↔cable unit + movement-family guard
     const seed = DP.coldStartTransfer('Hammer Curl', 10);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Cable Curl');
-    expect(seed.ratio).toBeCloseTo(0.45 * 0.9); // firstLoadMargin (dp_first_load_margin_v1)
+    expect(seed.ratio).toBeCloseTo(0.45 * 0.9 * 0.9); // firstLoadMargin, curlShare
     expect(seed.kg).toBeGreaterThanOrEqual(10);
     expect(seed.kg).toBeLessThanOrEqual(16); // his real DB hammer band, not a 27.5 ego load
   });
