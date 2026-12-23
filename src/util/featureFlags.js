@@ -3561,6 +3561,12 @@ export const FLAGS = Object.freeze({
   //   those, and the hinges, thrusts, lunges and Smith lifts, open 15% lower, on the pin under
   //   (dp/failRisk.js). Only a lift never logged. Pinned OFF in fp + sims.
   dp_first_load_by_risk_v1: { rollout: 1, default: true },
+  // dp_dumbbells_from_one_v1 (founder 2026-12-23) — the dumbbell list began at 7 kg, the lightest one
+  //   he used, so every new user's curl, raise or press opened at 7 or more. ON: it begins at 1 kg, and
+  //   the ladder read from someone's logs keeps the ordinary dumbbells under his lightest and between
+  //   two of his. A list entered for the gym still wins (config/weights.js, dp/stationLadder.js).
+  //   Pinned OFF in fp + sims.
+  dp_dumbbells_from_one_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

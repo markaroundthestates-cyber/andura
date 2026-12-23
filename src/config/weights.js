@@ -34,6 +34,7 @@ function _snapToUserLadder(weight, exerciseName, fallback) {
   if (!Number.isFinite(weight) || typeof exerciseName !== 'string' || !exerciseName) return fallback;
   const ladder = learnedUserLadder(exerciseName);
   if (!Array.isArray(ladder) || ladder.length < 1) return fallback;
+  if (weight < ladder[0] && _everyDumbbell(getEquipmentType(exerciseName))) return fallback;
   return _nearestRung(weight, ladder);
 }
 
@@ -79,8 +80,9 @@ export const EQUIPMENT_WEIGHTS = {
   // Leg Press cu discuri olimpice (bara ~20kg + discuri per parte)
   'leg_press_plates': [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 240, 260, 280, 300, 320],
 
-  // Gantere fixe cu etichete galbene — incremente 1kg mic, 2.5kg mare
-  'dumbbell': [7, 8, 9, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5, 50],
+  // Fixed dumbbells: 1 kg steps to 10, 2.5 above. The list started at 7 until 2026-12-23, the lightest
+  // one the founder used; his gym has them from 1 kg (dp_dumbbells_from_one_v1).
+  'dumbbell': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 32.5, 35, 37.5, 40, 42.5, 45, 47.5, 50],
 
   // ── TINY ISOLATIONS — light DB ladder (rear-delt fly, lateral raise) ─────────
   // Gigel sim 2026-06-06 (Target 3): rear-delt / lateral-raise true working loads
@@ -90,7 +92,7 @@ export const EQUIPMENT_WEIGHTS = {
   // pec_deck floor (+40% to +400% overshoot). A fly priced at a row's load wasted
   // the whole movement for 24-48 sessions. These get a fine DB ladder from 2kg so
   // the (already-correct low 0.06 BW fraction) is not clamped up to a machine floor.
-  'light_iso_db': [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22.5, 25],
+  'light_iso_db': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22.5, 25],
 
   // Tiny cable isolations (Cable Rear Delt Fly, Cable Lateral Raise) — fine pulley
   // stack from ~2.5kg. Same intent as light_iso_db, on the finer cable increments.
@@ -403,10 +405,20 @@ function _ladderPhase(ex, lo, step) {
   return best;
 }
 
+/** First rung of the dumbbell lists before dp_dumbbells_from_one_v1. @type {Record<string, number>} */
+const OLD_LIGHTEST = { dumbbell: 7, light_iso_db: 2 };
+/** A rack holds every ordinary dumbbell, also the ones he never picked up. @param {string} type */
+const _everyDumbbell = (type) => type in OLD_LIGHTEST && isEnabled('dp_dumbbells_from_one_v1');
+
+/** The default list of a station type. @param {string} type @returns {number[]|undefined} */
+function _gridOf(type) {
+  const list = /** @type {Record<string, number[]>} */ (EQUIPMENT_WEIGHTS)[type];
+  return type in OLD_LIGHTEST && !_everyDumbbell(type) ? list?.filter((w) => w >= /** @type {number} */ (OLD_LIGHTEST[type])) : list;
+}
+
 function getList(exerciseName) {
-  const equipWeights = /** @type {Record<string, number[]>} */ (EQUIPMENT_WEIGHTS);
   const equipType = getEquipmentType(exerciseName);
-  const hardCoded = equipWeights[equipType] || equipWeights['bailib_stack'] || [];
+  const hardCoded = _gridOf(equipType) || _gridOf('bailib_stack') || [];
   // F4 #10 learned per-gym ladder (dp_learned_ladder_v1, default OFF → hardCoded →
   // byte-identical). When ON + a learned step exists for this exercise, refine the
   // ladder GRANULARITY: keep the hard-coded floor/ceiling (the safe bounds) but
@@ -420,7 +432,7 @@ function getList(exerciseName) {
       // Only refine when the learned step is FINER than the hard-coded spacing
       // (never coarsen below the equipment table — a coarser learned step would
       // throw away rungs the gym actually has). Span lo→hi at the learned step.
-      const hardSpan = (hi - lo) / (hardCoded.length - 1);
+      const hardSpan = _everyDumbbell(equipType) ? hi - hardCoded[hardCoded.length - 2] : (hi - lo) / (hardCoded.length - 1);
       if (step < hardSpan) {
         const ladder = [];
         for (let w = lo + _ladderPhase(exerciseName, lo, step); w <= hi + 1e-9; w += step) ladder.push(Math.round(w * 100) / 100);
@@ -674,6 +686,7 @@ function _stationLadder(ex) {
     stackIsGuess: !(_legStationSteps(ex) || (exMap[ex] && activeGymStepsForType(exMap[ex]))),
     // The pec-deck list is the pulley's pins cut off at 59, below what both of them press.
     grid: getEquipmentType(ex) === 'pec_deck' ? EQUIPMENT_WEIGHTS.matrix_cable : _typeGrid(ex),
+    everyRung: _everyDumbbell(getEquipmentType(ex)),
     plates: getExerciseMetadata(ex)?.equipment_type === 'barbell' || /smith|plate-loaded|leg press/i.test(ex),
   });
   return l && { ...l, rungs: withoutRefused(l.rungs, _refused(ex)) };
@@ -682,8 +695,7 @@ function _stationLadder(ex) {
 /** The hard-coded grid of the lift's station type (no learned refinement — that may be
  *  an old gym's). @param {string} ex @returns {number[]} */
 function _typeGrid(ex) {
-  const grids = /** @type {Record<string, number[]>} */ (EQUIPMENT_WEIGHTS);
-  return grids[getEquipmentType(ex)] || [];
+  return _gridOf(getEquipmentType(ex)) || [];
 }
 
 /**
@@ -855,6 +867,7 @@ function _roundToEquipmentWeight(weight, exerciseName, ctx) {
       for (let k = 1; hi + (k - 1) * st <= weight + st; k++) ext.push(hi + k * st);
       return _nearestRung(weight, [hi, ...ext, ..._typeGrid(exerciseName).filter((w) => w > hi)].sort((a, b) => a - b));
     }
+    if (weight < lo && _everyDumbbell(getEquipmentType(exerciseName))) return _nearestRung(weight, [...list.filter((w) => w < lo), lo]);
     if (st > 0 && weight < lo - st / 2) return Math.max(st, lo - Math.round((lo - weight) / st) * st);
     // Above his range: the chain may go up, never clamp below a load he uses.
     if (weight > hi) return Math.max(legacy, hi);

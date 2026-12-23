@@ -64,7 +64,7 @@ function trustedStep(gaps, min) {
 }
 
 /**
- * @param {{ own: number[], used: number[], deload?: number[], stack: number[]|null, stackIsGuess: boolean, grid: number[], plates?: boolean }} p
+ * @param {{ own: number[], used: number[], deload?: number[], stack: number[]|null, stackIsGuess: boolean, grid: number[], plates?: boolean, everyRung?: boolean }} p
  *   own   distinct loads the user set recently, ascending
  *   used  the ones set at least twice
  *   deload the ones set only in a deload week: real pins, but picked by a percentage, so the
@@ -73,9 +73,11 @@ function trustedStep(gaps, min) {
  *         is not mapped to that station by name
  *   grid  the generic grid of the station type
  *   plates a bar / Smith: any load on the grid can be built, whatever he logged
+ *   everyRung dumbbells: the rack also holds the ones he never used, under his lightest and
+ *         between two of his
  * @returns {StationLadder|null} null → not enough evidence, the caller keeps its chain
  */
-export function buildStationLadder({ own: loads, used, deload = [], stack, stackIsGuess, grid, plates }) {
+export function buildStationLadder({ own: loads, used, deload = [], stack, stackIsGuess, grid, plates, everyRung }) {
   if (stack && stack.length >= 2 && (!stackIsGuess || loads.length < 2 || share(loads, stack) >= 0.5)) {
     return { rungs: asc([...stack, ...used]), own: [], minMove: 0.4 * median(gapsOf(stack)) };
   }
@@ -103,7 +105,7 @@ export function buildStationLadder({ own: loads, used, deload = [], stack, stack
   const down = edge(gaps[0] ?? gridGap);
 
   const out = [...own];
-  const clear = (/** @type {number} */ w) => own.every((r) => Math.abs(r - w) >= gridGap / 2 - 1e-9);
+  const clear = (/** @type {number} */ w) => own.every((r) => Math.abs(r - w) >= (everyRung ? 1 : gridGap / 2) - 1e-9);
   const gridBetween = (/** @type {number} */ a, /** @type {number} */ b) => grid.filter((w) => w > a && w < b && clear(w));
 
   if (plates || share(base, grid) > 0.5) {
@@ -117,11 +119,14 @@ export function buildStationLadder({ own: loads, used, deload = [], stack, stack
       const k = step ? Math.round((b - a) / step) : 0;
       if (k >= 2 && Math.abs(b - a - k * step) < 0.01) {
         for (let j = 1; j < k; j++) out.push(round05(a + j * step));
-      } else if (b - a > 2 * gridGap) {
+      } else if (b - a > (everyRung ? gridGap : 2 * gridGap)) {
         out.push(...gridBetween(a, b));
       }
     }
-    for (let k = 1; k <= EXTEND && lo - k * down > 0; k++) out.push(round05(lo - k * down));
+    // His own step goes on down to 10 kg when a rack can have it; the rest is the ordinary rack.
+    const walked = !everyRung || (step > 0 && step <= gridGap);
+    for (let k = 1; walked && k <= EXTEND && lo - k * down > (everyRung ? 10 : 0); k++) out.push(round05(lo - k * down));
+    if (everyRung) out.push(...gridBetween(0, lo).filter((w) => !walked || w <= 10));
   }
   // Nothing above his heaviest yet, or the grid ends: go on at the machine's step.
   let top = Math.max(...out);
