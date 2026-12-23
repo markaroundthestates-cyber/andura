@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_light_pin_keeps_reps_v1 (plan check 2026-12-23) - held at 10 kg because 15 was too heavy, the reps
+  // grew to 16; on a day the load came out as 10 by itself they fell back to 3. They keep growing until
+  // the next pin is earned. OFF -> only when the failed pin is about to be asked. Pinned OFF in fp and calibration.
+  dp_light_pin_keeps_reps_v1: { rollout: 1, default: true },
   // dp_strength_reps_gentle_v1 (plan check 2026-12-23) - the strength goal asked everybody for triples,
   // a first-week beginner and a 65-year-old included. They work at 5-8 reps, the first load priced for
   // it; trained lifters under 60 keep the low reps. OFF -> the goal band. Pinned OFF in fp and calibration.

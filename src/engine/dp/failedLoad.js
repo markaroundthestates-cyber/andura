@@ -4,6 +4,7 @@
 import { recentSessionRows, loneTopSet } from './baseLookback.js';
 import { repsReachedAt } from './followRecent.js';
 import { scopedGymId } from './gymProfile.js';
+import { isEnabled } from '../../util/featureFlags.js';
 
 const repsOf = (/** @type {any} */ l) => parseInt(String(l?.reps), 10) || 0;
 
@@ -68,9 +69,21 @@ export function holdBelowFailed(rows, kg, { now, rMin, rirOf, prev }) {
   return { kg: to, reps: Math.min(MAX_REPS, Math.max(1, reps)), failedKg: kg };
 }
 
-/** holdBelowFailed onto the recommendation. @param {any} result @param {Array<any>} rows @param {Parameters<typeof holdBelowFailed>[2]} o */
+/**
+ * dp_light_pin_keeps_reps_v1 - the load is already the pin under a failed one: same growing reps.
+ * @param {any} result @param {Array<any>} rows @param {Parameters<typeof holdBelowFailed>[2] & { next?: (kg: number) => number }} o
+ */
+function holdAtLightPin(result, rows, o) {
+  // Who trains with triples keeps them.
+  const up = o.next && o.rMin >= READY_REPS ? o.next(result.kg) : 0;
+  const hold = up > result.kg ? holdBelowFailed(rows, up, o) : null;
+  return hold && Math.abs(hold.kg - result.kg) <= 0.01 && hold.reps > result.repsTarget ? hold : null;
+}
+
+/** holdBelowFailed onto the recommendation. @param {any} result @param {Array<any>} rows @param {Parameters<typeof holdAtLightPin>[2]} o */
 export function holdFailedPin(result, rows, o) {
-  const hold = holdBelowFailed(rows, result.kg, o);
+  const hold = holdBelowFailed(rows, result.kg, o)
+    ?? (isEnabled('dp_light_pin_keeps_reps_v1') ? holdAtLightPin(result, rows, o) : null);
   if (!hold) return;
   Object.assign(result, {
     kg: hold.kg, repsTarget: hold.reps, status: 'CONSOLIDATE', statusColor: 'var(--accent)', statusLabel: '🟡 Consolidam',
