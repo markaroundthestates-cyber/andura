@@ -5,10 +5,13 @@
 // asks for less than he did, easy for more, in between for what he did. Added weight comes
 // off first. Pure.
 
+import { isEnabled } from '../../util/featureFlags.js';
 import { lastWasRushed, withoutShortRest } from './shortRest.js';
 
 /** The smallest plate he can take off a belt. */
 const PLATE_KG = 2.5;
+/** A target under this only when his best set was. */
+const FEW = 5;
 
 /**
  * @param {{ reps: number, recReps: number, rpe: number, addedKg: number, maxReps: number }} s
@@ -48,6 +51,9 @@ export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps }, t) {
  * 0 kg, from the last one: the middle set, one rep more until the top of the range. A last
  * set that was hard holds the reps (rested, he can do them again; taking one off every time
  * would only walk him down). More than the range stays what he does. Pure.
+ * dp_bodyweight_hard_holds_v1 — bodyweightNextSet asks for one rep less after each hard set, so
+ * 12, 11, 10, 9 all done and all hard is a day of 12s: that easing is put back first. Never under
+ * the few reps (`FEW`) his best set shows he has.
  * @param {ReadonlyArray<any>} rows newest-first SET rows of the lift
  * @param {number} maxReps
  * @returns {{ reps: number, last: number }|null} null = nothing usable logged
@@ -58,8 +64,15 @@ export function bodyweightNextSession(rows, maxReps) {
   const done = withoutShortRest(all);
   const key = (/** @type {any} */ l) => l.session ?? new Date(Number(l.ts)).toDateString();
   const sets = done.filter((l) => key(l) === key(done[0]));
-  const reps = sets.map((l) => parseInt(String(l.reps), 10)).sort((a, b) => a - b);
-  const last = /** @type {number} */ (reps[Math.floor((reps.length - 1) / 2)]);
+  const middle = (/** @type {number[]} */ r) => /** @type {number} */ (r.sort((a, b) => a - b)[Math.floor((r.length - 1) / 2)]);
+  const did = sets.map((l) => parseInt(String(l.reps), 10));
+  const best = Math.max(...did);
+  const last = middle([...did]);
   const hard = Number(done[0].rpe) >= 8.5 || lastWasRushed(all);
-  return { reps: hard ? last : Math.max(last, Math.min(maxReps, last + 1)), last };
+  const next = hard ? last : Math.max(last, Math.min(maxReps, last + 1));
+  if (!isEnabled('dp_bodyweight_hard_holds_v1')) return { reps: next, last };
+  const day = all.filter((l) => key(l) === key(done[0]));
+  const eased = (/** @type {any} */ l) => day.slice(day.indexOf(l) + 1).filter((b) => Number(b.rpe) >= 8.5 && !(Number(b.addedKg) > 0)).length;
+  const held = Math.max(middle(sets.map((l, i) => Math.min(best, /** @type {number} */ (did[i]) + eased(l)))), Math.min(FEW, best));
+  return { reps: Math.max(next, held), last: Math.max(last, held) };
 }

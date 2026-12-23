@@ -2389,6 +2389,10 @@ export const FLAGS = Object.freeze({
   // the back ended at 8-9 of its 10 weekly sets on short pull days. Two are allowed there. OFF -> one.
   // Pinned OFF in fp and calibration.
   dp_chest_focus_two_back_v1: { rollout: 1, default: true },
+  // dp_bodyweight_hard_holds_v1 (beginner month 2026-12-23) - every set done but rated hard: within the
+  // workout the next one asks for a rep less, and the next session read those lower reps as his level,
+  // down to one. The easing is put back first. OFF -> the middle set as logged. Pinned OFF in fp and calibration.
+  dp_bodyweight_hard_holds_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.

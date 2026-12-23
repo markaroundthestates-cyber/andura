@@ -35,9 +35,10 @@ describe('dp_bodyweight_reps_progress_v1', () => {
     expect(plan('Hanging Leg Raise').targetReps).toBe(10);
   });
 
-  it('after a hard last set the reps hold', () => {
+  // 8, 7, 6 all hard: each hard set asks the next for one less, so that was a day of eights.
+  it('after hard sets the reps hold', () => {
     log('Hanging Leg Raise', [[3, [8, 7, 6], HARD], [7, [12, 12, 12], EASY]]);
-    expect(plan('Hanging Leg Raise').targetReps).toBe(7);
+    expect(plan('Hanging Leg Raise').targetReps).toBe(8);
   });
 
   it('a light week does not set the target, and no history is still a first day', () => {
