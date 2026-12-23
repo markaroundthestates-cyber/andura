@@ -189,8 +189,8 @@ describe('DP return-after-gap — golden-safe no-ops', () => {
 describe('return deload — the movement was not laid off (dp_return_deload_sibling_v1)', () => {
   const seed = () => {
     store['logs'] = [
-      { ex: 'Machine Shoulder Press', w: 60, reps: 9, rpe: 7.5, ts: NOW - 4 * DAY },
-      { ex: 'Machine Shoulder Press', w: 60, reps: 9, rpe: 7.5, ts: NOW - 4 * DAY - 60_000 },
+      ...Array.from({ length: 17 }, (_, i) => NOW - 4 * DAY - i * WEEK).flatMap((ts) => [ts, ts - 60_000]
+        .map((at) => ({ ex: 'Machine Shoulder Press', w: 60, reps: 9, rpe: 7.5, ts: at }))),
       { ex: 'Smith OHP', w: 25, reps: 8, rpe: 7.5, ts: NOW - 17 * WEEK },
       { ex: 'Smith OHP', w: 25, reps: 7, rpe: 7.5, ts: NOW - 17 * WEEK - 60_000 },
     ];

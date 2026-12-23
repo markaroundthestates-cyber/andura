@@ -3437,6 +3437,12 @@ export const FLAGS = Object.freeze({
   //   the lower back (about 80%), and full load after one or two good sessions. Away altogether,
   //   muscle not trained, or open pain around it: as before. dp/liftBack.js. Pinned OFF in fp + sims.
   dp_return_lift_only_v1: { rollout: 1, default: true },
+  // dp_return_sibling_loaded_v1 (2026-12-23) — one log of any lift filed under the same pattern
+  //   cancelled the comeback cut: Back Squat 100 x 8, eight weeks off with hip abductions, came
+  //   back as 110 x 6. Only the same movement of the same muscle, a compound for a compound, at
+  //   80% of its strength or more and trained through the gap cancels it now, and that first
+  //   session never goes over the load before. dp/movementLoad.js, dp/liftBack.js. Pinned OFF in fp + sims.
+  dp_return_sibling_loaded_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

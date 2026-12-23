@@ -21,6 +21,7 @@ import { movementKey } from '../sessionBuilder.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { storedPainReports } from '../injuredDayCap.js';
 import { isPinnedPainful, isHeldForPain } from './painMemory.js';
+import { keepsLoaded } from './movementLoad.js';
 import { LONG_RETURN_DAYS } from '../schedule/returnSets.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -45,22 +46,22 @@ function hurts(ex, now) {
 }
 
 /**
- * Was the lift's muscle trained all through the gap?
- * @param {string} ex @param {number} from last session of the lift before the gap @param {number} to the comeback
+ * Did he train it all through the gap, by the sets `counts` lets in?
+ * @param {number} from last session of the lift before the gap @param {number} to the comeback
  * @param {number} breakMs a hole this long is a break @param {Iterable<string>} names logged lifts
  * @param {(name: string) => ReadonlyArray<any>} rowsOf newest-first SET rows
+ * @param {(name: string) => ((row: any) => boolean) | null} counts which sets of a lift count, null = none
  */
-function muscleKept(ex, from, to, breakMs, names, rowsOf) {
-  const lead = musclesForExercise(ex)?.primary[0];
-  if (!lead) return false;
+function keptThrough(from, to, breakMs, names, rowsOf, counts) {
   /** @type {Map<unknown, { ts: number, sets: number }>} */
   const sessions = new Map();
   for (const n of names) {
-    if (!musclesForExercise(n)?.primary.includes(lead)) continue;
+    const ok = counts(n);
+    if (!ok) continue;
     for (const r of rowsOf(n)) {
       const ts = Number(r.ts);
       if (ts <= from) break;
-      if (r.dl === true || ts > to - SAME_DAY_MS) continue;
+      if (r.dl === true || ts > to - SAME_DAY_MS || !ok(r)) continue;
       const key = r.session ?? new Date(ts).toDateString();
       const s = sessions.get(key) ?? { ts, sets: 0 };
       s.sets += 1;
@@ -70,6 +71,48 @@ function muscleKept(ex, from, to, breakMs, names, rowsOf) {
   const days = [...sessions.values()].filter((s) => s.sets >= MIN_SETS).map((s) => s.ts).sort((a, b) => a - b);
   return days.filter((ts) => to - ts <= RECENT_MS).length >= MIN_SESSIONS
     && [...days, to].every((ts, i) => ts - (days[i - 1] ?? from) < breakMs);
+}
+
+// Filed under 'glute' like the hip thrust, but they move the leg sideways.
+const SIDEWAYS_RE = /abduction|adduction|clamshell|fire hydrant/i;
+const everySet = () => true;
+
+/** Lifts that train the leading muscle of `ex` as their main work. @param {string} ex */
+function trainsMuscleOf(ex) {
+  const lead = musclesForExercise(ex)?.primary[0];
+  const strict = isEnabled('dp_return_sibling_loaded_v1');
+  return (/** @type {string} */ n) => {
+    if (!lead || !musclesForExercise(n)?.primary.includes(lead)) return null;
+    // Bodyweight squats and wall sits do not keep a squat.
+    if (strict && (SIDEWAYS_RE.test(n) || getExerciseMetadata(n)?.force_demand === 'low')) return null;
+    return everySet;
+  };
+}
+
+/**
+ * Another lift kept this movement loaded all through the gap: no comeback at all
+ * (dp_return_sibling_loaded_v1). One light or lone set of a look-alike does not.
+ * @param {string} ex @param {{ preGapW: number, from: number, to: number }} gap
+ * @param {ReadonlyArray<any>} logs the lift's rows, newest first
+ * @param {number} breakMs @param {Iterable<string>} names @param {(name: string) => ReadonlyArray<any>} rowsOf
+ */
+export function movementKept(ex, { preGapW, from, to }, logs, breakMs, names, rowsOf) {
+  const had = logs.find((r) => Number(r.ts) < to && Math.abs(Number(r.w) - preGapW) < 0.01) ?? { w: preGapW, reps: 0 };
+  return keptThrough(from, to, breakMs, names, rowsOf, (n) => keepsLoaded(ex, n, had));
+}
+
+/** Is this still the first session back? @param {{ session: number, to: number }} gap @param {number} now */
+export const firstBack = ({ session, to }, now) => session === 0 || now - to < SAME_DAY_MS;
+
+/**
+ * The first session back without a cut: never over the load before the gap.
+ * @param {any} result @param {number|undefined} kg that load @param {ReadonlyArray<any>} rows the lift's rows, newest first @param {string} note
+ */
+export function capFirstBack(result, kg, rows, note) {
+  if (!(kg !== undefined && result.kg > kg)) return;
+  oldLoadAgain(result, kg, rows, note);
+  delete result.activeProbe;
+  delete result.mpc;
 }
 
 /**
@@ -87,7 +130,7 @@ export function liftBackShare(ex, gap, logs, { now, breakMs, step, cutAt, names,
   if (!isEnabled('dp_return_lift_only_v1')) return null;
   const { gapMs, preGapW, session, from, to } = gap;
   if (session > 0 && cutAt(gapMs, session - 1) >= 1) return null; // the ordinary way back is over, this one too
-  if (!muscleKept(ex, from, to, breakMs, names(), rowsOf) || hurts(ex, now)) return null;
+  if (!keptThrough(from, to, breakMs, names(), rowsOf, trainsMuscleOf(ex)) || hurts(ex, now)) return null;
   const first = loadsLowerBack(ex) ? cutAt(gapMs, 0) + step : 1 - (1 - cutAt(gapMs, 0)) / 2;
   const share = first + session * step;
   if (session > 0) {

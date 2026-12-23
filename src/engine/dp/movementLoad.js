@@ -1,0 +1,55 @@
+// ══ MOVEMENT LOAD — same pattern is not the same movement ════════════════════════════════
+// classifyPattern files every glute and chest lift with no better name under 'squat' and
+// 'benchpress': hip abductions, kickbacks, push-ups and pullovers next to the squat and the bench.
+// Whoever reads "same pattern" as "he kept doing this" or "the kg can be carried over" asks here.
+//
+// The library's force_demand does not tell them apart: Kettlebell Swing, Hyperextension Machine
+// and Glute-Ham Raise are 'high', V-Bar Cable Row is 'medium'.
+
+import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { musclesForExercise } from '../muscleMap.js';
+import { headToBig11 } from '../muscleGroupMap.js';
+import { getSimilarityMultiplier } from '../exerciseMapping.js';
+import { classifyPattern, MOVEMENT_FAMILY } from './ceiling.js';
+import { lightLiftTransfer } from './populationPrior.js';
+import { isAssisted } from './assistedLift.js';
+
+const ACCESSORY_RE = /abduction|adduction|kickback|clamshell|fire hydrant|donkey kick|hip extension|frog pump|bridge (bodyweight|march)|marching|pull-through|pullover|straight-arm|crossover|push-up|swing|hyper|glute-ham|crunch|sit-up|curl|leg extension|calf|scapular|plank|\bwall\b/i;
+
+/** A single-joint, floor or conditioning lift: its kg says nothing about a press, a row or a squat. @param {string} ex */
+export const isAccessory = (ex) => ACCESSORY_RE.test(ex);
+
+/** Part of the lift's own strength a stand-in must show to have kept it. */
+const KEPT_SHARE = 0.8;
+
+/** @param {string} ex */
+const type = (ex) => getExerciseMetadata(ex)?.equipment_type;
+/** Kg is the whole load, not something added to the body. @param {string} ex */
+const isLoaded = (ex) => type(ex) !== 'bodyweight' && type(ex) !== 'band';
+
+/** @param {{ w: number|string, reps: number|string }} r */
+const strength = (r) => Number(r.w) * (1 + (parseInt(String(r.reps), 10) || 0) / 30);
+
+/**
+ * Which sets of `other` kept `ex` loaded while it was away (dp_return_sibling_loaded_v1): the
+ * same movement of the same muscle, a compound for a compound, and then heavy enough once turned
+ * into kg of `ex`. Isolations pass on the muscle alone: their stacks share no scale, and a leg
+ * curl or a pushdown is not what a comeback hurts. Null = no set of it does.
+ * @param {string} ex @param {string} other
+ * @param {{ w: number|string, reps: number|string }} had a set of `ex` before the gap
+ * @returns {((row: any) => boolean) | null}
+ */
+export function keepsLoaded(ex, other, had) {
+  const p = classifyPattern(ex);
+  if (other === ex || p === 'generic' || classifyPattern(other) !== p) return null;
+  const compound = !!MOVEMENT_FAMILY[p] && p !== 'legiso' && !isAccessory(ex);
+  if (compound === isAccessory(other) && MOVEMENT_FAMILY[p]) return null;
+  if (isAssisted(other) || isLoaded(ex) !== isLoaded(other)) return null;
+  const [a, b] = [ex, other].map((n) => musclesForExercise(n)?.primary[0]);
+  // Side and rear raises share the pattern 'lateral': there the head itself has to match.
+  if (!a || !b || (p === 'lateral' ? a !== b : headToBig11(a) !== headToBig11(b))) return null;
+  if (!compound) return () => true;
+  const ratio = getSimilarityMultiplier(ex, other, type, classifyPattern) * lightLiftTransfer(ex, other);
+  const need = strength(had) * KEPT_SHARE;
+  return (row) => strength(row) * ratio >= need;
+}
