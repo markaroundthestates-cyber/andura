@@ -473,7 +473,8 @@ function reshapeSplitForFocus(split, preset) {
  *
  * @param {number} n - active training days that week
  * @param {string} [focusPreset='balanced'] - focus preset id
- * @param {boolean} [rebalance=false] - W-Split flag (dp_split_rebalance_v1)
+ * @param {boolean|'in-turn'} [rebalance=false] - W-Split flag (dp_split_rebalance_v1); 'in-turn' =
+ *   on 4+ days upper and lower take turns, so no group works two days in a row (dp_chosen_days_kept_v1)
  * @param {string[]} [owedClusters=[]] - clusters to front-load (dp_carryover_balance_v1)
  * @returns {string[]} ordered Big-6 cluster ids
  */
@@ -481,6 +482,10 @@ export function frequencyToSplit(n, focusPreset = 'balanced', rebalance = false,
   const clamped = Math.min(7, Math.max(1, Number.isFinite(n) ? Math.round(n) : 1));
   const base = [...(FREQUENCY_SPLITS[clamped] || FREQUENCY_SPLITS[1])];
   const preset = resolveFocusPreset(focusPreset);
+  if (rebalance === 'in-turn' && clamped >= 4) {
+    const lowerFirst = ['picioare-quads', 'picioare-hamstrings', 'fese'].some((g) => preset.emphasize.includes(g));
+    return reorderSplitForCarryover(Array.from({ length: clamped }, (_, i) => ((i % 2 === 0) === lowerFirst ? 'lower' : 'upper')), owedClusters);
+  }
   const split = rebalance ? rebalanceSplit(clamped, base, preset) : reshapeSplitForFocus(base, preset);
   // Cross-week carryover front-load (applied AFTER focus/rebalance). Empty owed →
   // reorderSplitForCarryover returns the split unchanged → byte-identical.

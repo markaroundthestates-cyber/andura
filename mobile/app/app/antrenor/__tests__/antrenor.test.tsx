@@ -155,7 +155,7 @@ describe('WorkoutPreview (W3a)', () => {
   });
 
   it('renders honest preview-empty when engine returns null (no fake Push demo)', async () => {
-    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValueOnce(null);
+    const spy = jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue(null);
     render(<WorkoutPreview />);
     expect(screen.getByTestId('workout-preview')).toBeTruthy();
     expect(screen.getByTestId('preview-hero')).toBeTruthy();

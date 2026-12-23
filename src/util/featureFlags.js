@@ -2397,6 +2397,11 @@ export const FLAGS = Object.freeze({
   // week: two weeks of rest in a row. The scheduled one is skipped (deload/lightWeekGap.js); a missed
   // day changes nothing. Pinned OFF in fp and calibration.
   dp_deload_after_week_off_v1: { rollout: 1, default: true },
+  // dp_chosen_days_kept_v1 (founder 2026-12-23) - 60+ was held to 3 days, maintenance and beginners to 4:
+  // the days over that stood empty under a normal Coach card. Every chosen day has a workout now, the same
+  // work over more, shorter sessions; only a severe reported pain still takes days away. OFF -> the
+  // limits of dp_maintenance_freq_reshape_v1 / dp_lowcap_effective_freq_v1. Pinned OFF in fp and calibration.
+  dp_chosen_days_kept_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.

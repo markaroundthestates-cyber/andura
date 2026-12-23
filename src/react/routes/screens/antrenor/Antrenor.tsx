@@ -65,6 +65,7 @@ import { getUserProfileDisplay } from '../cont/userProfile';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { Pill } from '../../../components/pulse/Pill';
 import { getTodayReadiness } from '../../../../engine/readiness.js';
+import { todTs } from '../../../../db.js';
 import { Zap, ArrowRight } from 'lucide-react';
 
 const FOURTEEN_DAYS_MS = 14 * 86400000;
@@ -160,6 +161,9 @@ export function Antrenor(): JSX.Element {
   // can still tap Incepe antrenament.
   const [coach, setCoach] = useState<CoachTodayOutput | null>(null);
   const [coachError, setCoachError] = useState<boolean>(false);
+  // A day planned in the calendar for which the engine has no workout: a rest day then, not a
+  // card with made-up minutes. Read when the plan arrives, so a day toggled later still swaps at once.
+  const [noPlanToday, setNoPlanToday] = useState<boolean>(false);
   const loggedClasses = useAerobicStore((s) => (trainingType === 'both' ? s.sessions : null));
   useEffect(() => {
     // PERF (founder live 2026-08-28: "dau click pe editare zile si se incarca in
@@ -176,7 +180,9 @@ export function Antrenor(): JSX.Element {
     let cancelled = false;
     getCoachToday()
       .then((c) => {
-        if (!cancelled) setCoach(c);
+        if (cancelled) return;
+        setCoach(c);
+        setNoPlanToday(c.isRestDay && scheduleDays[(new Date().getDay() + 6) % 7] === 'training');
       })
       .catch(() => {
         if (!cancelled) setCoachError(true);
@@ -222,13 +228,14 @@ export function Antrenor(): JSX.Element {
   //                     (workout title/plan + restReason) on whichever card shows.
   // Monday-first today index (JS Sun=0 → Mon=0..Sun=6), matching Calendar7Day.
   const todayIdx = (new Date().getDay() + 6) % 7;
+  const trainedToday = sessionsHistory.some((s) => Number.isFinite(s.ts) && todTs(s.ts) === todTs(Date.now()));
   const liveTodayIsRest = scheduleDays[todayIdx] === 'rest';
   // §B018 audit fix (CODE-REVIEW L-8) — extract ternary readability. Live
   // calendar is authoritative for the card swap; the coach aggregate / store
   // schedContext only feed when the live store is unavailable (defensive).
   const showWorkoutCard =
     Array.isArray(scheduleDays) && scheduleDays.length === 7
-      ? !liveTodayIsRest
+      ? !liveTodayIsRest && (!noPlanToday || trainedToday)
       : coach !== null
         ? !coach.isRestDay
         : schedContext === 'workout';

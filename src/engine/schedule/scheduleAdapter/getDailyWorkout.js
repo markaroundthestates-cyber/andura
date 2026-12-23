@@ -284,7 +284,6 @@ function planFromPipeline(userState, options, results, pre) {
   // W-Split (dp_split_rebalance_v1) — gate the week-level split rebalance
   // (minimal-freq full-body + focus day-mix lean + back≥chest antagonist floor).
   // OFF → frequencyToSplit/clusterForDay run their legacy reshape → byte-identical.
-  const splitRebalance = isEnabled('dp_split_rebalance_v1');
   const resolvedActiveWeek =
     activeWeekFromOverride(override) ??
     activeWeekFromScheduleStore() ??
@@ -313,12 +312,13 @@ function planFromPipeline(userState, options, results, pre) {
   // contraindication exclusion uses (date.getTime() clock). The EFFECTIVE cap is the TIGHTER
   // of the maintenance/older cap and the low-capacity cap. OFF / capable trainee → null →
   // requested freq honored → byte-identical.
+  // dp_injured_cap_severe_only_v1 — only a severe, uncleared report caps the week (injuredDayCap.js).
+  const injured = isEnabled('dp_lowcap_effective_freq_v1') && (isEnabled('dp_injured_cap_severe_only_v1')
+    ? injuredCapApplies(date.getTime())
+    : contraindicatedGroupsFromPainCdl(date.getTime()).length > 0);
   const lowCapMaxDays = isEnabled('dp_lowcap_effective_freq_v1')
     ? lowCapacityMaxDays({
-      // dp_injured_cap_severe_only_v1 — only a severe, uncleared report caps the week (injuredDayCap.js).
-      injured: isEnabled('dp_injured_cap_severe_only_v1')
-        ? injuredCapApplies(date.getTime())
-        : contraindicatedGroupsFromPainCdl(date.getTime()).length > 0,
+      injured,
       beginner: resolveExperienceId(userState?.user) === 'incepator',
     })
     : null;
@@ -329,16 +329,25 @@ function planFromPipeline(userState, options, results, pre) {
       : lowCapMaxDays === null
         ? maintMaxDays
         : Math.min(maintMaxDays, lowCapMaxDays);
+  // dp_chosen_days_kept_v1 (founder 2026-12-23) - every day he chose has a workout. Age, goal and
+  // experience no longer take days away: the weekly bands below spread the same work over more,
+  // shorter sessions. Only a severe reported pain still does.
+  const keepDays = effectiveMaxDays !== null && isEnabled('dp_chosen_days_kept_v1');
+  const maxDays = keepDays ? (injured ? lowCapacityMaxDays({ injured }) : null) : effectiveMaxDays;
   const activeWeek =
-    effectiveMaxDays !== null
-      ? (isEnabled('dp_injured_cap_own_days_v1') ? reshapeWithinActiveDays : reshapeMaintenanceWeek)(resolvedActiveWeek, effectiveMaxDays)
+    maxDays !== null
+      ? (isEnabled('dp_injured_cap_own_days_v1') ? reshapeWithinActiveDays : reshapeMaintenanceWeek)(resolvedActiveWeek, maxDays)
       : resolvedActiveWeek;
+  const keptWeek = keepDays && maxDays === null && resolvedActiveWeek.filter(Boolean).length > effectiveMaxDays;
+  const splitRebalance = isEnabled('dp_split_rebalance_v1') && (keptWeek ? 'in-turn' : true);
+  const keptCap = (/** @type {number|null} */ cap) => (keptWeek && cap !== null && activeWeek.filter(Boolean).length === 4 ? Math.max(cap, 17) : cap);
   // A day the reshape turned from nominal-training into REST is now a real rest day:
   // return null (the same contract the calendar-override rest-day check uses above).
   // When the flag is OFF / not applicable, activeWeek === resolvedActiveWeek and this
   // never fires for a day that was active → byte-identical.
   if (
-    effectiveMaxDays !== null &&
+    maxDays !== null &&
+    !trainAnyway &&
     resolvedActiveWeek[dayIdx] === true &&
     activeWeek[dayIdx] !== true
   ) {
@@ -1230,8 +1239,9 @@ function planFromPipeline(userState, options, results, pre) {
     // When ON, a senior (age ≥60) and/or beginner gets a MAX total working-sets ceiling
     // (age × experience) so session 1 is not ~20+ sets; buildSession trims down to it,
     // never below the per-exercise MEV floor. A trained adult → null → no cap.
+    // Four kept days need 17 sets on an upper day for the weekly minimums (dp_chosen_days_kept_v1).
     seniorSessionCap: splitRebalance
-      ? seniorSessionVolumeCap(userState?.user?.age, resolveExperienceId(userState?.user))
+      ? keptCap(seniorSessionVolumeCap(userState?.user?.age, resolveExperienceId(userState?.user)))
       : null,
     // LOW-CAPACITY WEEKLY-BAND CLAMP (dp_lowcap_weekly_band_v1, 2026-06-14, default ON).
     // A MAINTENANCE-goal (goal 'mentenanta') or OLDER (age >=60) trainee must NOT get
@@ -1298,7 +1308,7 @@ function planFromPipeline(userState, options, results, pre) {
     // never lands). When ON, buildSession guarantees each major muscle this cluster
     // trains at least one exercise so a de-emphasized region is MAINTAINED at MEV,
     // never zeroed.
-    maintenanceFloorGuarantee: splitRebalance,
+    maintenanceFloorGuarantee: !!splitRebalance,
     prNames: Array.isArray(userState?.prNames) ? userState.prNames : [],
     seed,
     // Periodization volume signal (sets/week per Big-11 group, varies by

@@ -339,7 +339,7 @@ describe('Coach first-frame snapshot', () => {
     // A plan input changed (today's energy-check): the stale plan is not shown.
     DB.set('readiness', { [tod()]: 55 });
     render(<Antrenor />);
-    expect(screen.getByTestId('coach-today-duration').props.children).not.toBe(
+    expect(screen.queryByTestId('coach-today-duration')?.props.children).not.toBe(
       t('coachToday.durationRange', { lo: 30, hi: 50 }),
     );
   });
@@ -355,7 +355,7 @@ describe('Coach first-frame snapshot', () => {
 
     spy.mockImplementation(() => new Promise(() => {}));
     render(<Antrenor />);
-    expect(screen.getByTestId('coach-today-duration').props.children).not.toBe(
+    expect(screen.queryByTestId('coach-today-duration')?.props.children).not.toBe(
       t('coachToday.durationRange', { lo: 30, hi: 50 }),
     );
   });

@@ -166,7 +166,10 @@ export function WorkoutPreview(): JSX.Element {
   // Founder 2026-11-08: reaching the preview on a calendar rest day means the user
   // chose to train (the rest card's "Sesiune usoara", a Start after moving days) —
   // the engine composes it instead of an empty "Can't build the full plan".
-  const todayIsRest = useScheduleStore((s) => s.days[(new Date().getDay() + 6) % 7] === 'rest');
+  const calendarRest = useScheduleStore((s) => s.days[(new Date().getDay() + 6) % 7] === 'rest');
+  // The engine keeps this planned day free: ask as for a rest day, once, not "Reincearca" for good.
+  const [engineRest, setEngineRest] = useState<boolean>(false);
+  const todayIsRest = calendarRest || engineRest;
   const planOptions = useMemo<SessionPlanOptions | null>(() => (livePlan
     ? { livePlan }
     : todayIsRest
@@ -209,7 +212,8 @@ export function WorkoutPreview(): JSX.Element {
     setError(false);
     getTodayWorkout(planOptions ?? {})
       .then((w) => {
-        if (!cancelled) {
+        if (!cancelled && w === null && !livePlan && !todayIsRest) setEngineRest(true);
+        else if (!cancelled) {
           setWorkout(w);
           setLoading(false);
         }
@@ -221,7 +225,7 @@ export function WorkoutPreview(): JSX.Element {
         }
       });
     return () => { cancelled = true; };
-  }, [planOptions, reloadKey]);
+  }, [planOptions, reloadKey, livePlan, todayIsRest]);
   // i18n bridge — same engine fallback sentinel handling as CoachTodayCard.
   // scheduleAdapterAggregate seeds workoutTitle with the non-localized sentinel
   // ENGINE_WORKOUT_TITLE_FALLBACK when the plan has no real title; treat it (and
