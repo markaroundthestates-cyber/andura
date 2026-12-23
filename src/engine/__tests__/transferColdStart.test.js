@@ -161,7 +161,7 @@ describe('DP.coldStartTransfer — dumbbell↔cable unit + movement-family guard
     const seed = DP.coldStartTransfer('Hammer Curl', 10);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Cable Curl');
-    expect(seed.ratio).toBe(0.45);
+    expect(seed.ratio).toBeCloseTo(0.45 * 0.9); // firstLoadMargin (dp_own_scale_v1)
     expect(seed.kg).toBeGreaterThanOrEqual(10);
     expect(seed.kg).toBeLessThanOrEqual(16); // his real DB hammer band, not a 27.5 ego load
   });
@@ -202,7 +202,7 @@ describe('DP.coldStartTransfer — dumbbell↔cable unit + movement-family guard
     const seed = DP.coldStartTransfer('Barbell Back Squat (High Bar)', 7);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Leg Press');
-    expect(seed.ratio).toBe(0.45);
+    expect(seed.ratio).toBeCloseTo(0.45 * 0.9); // firstLoadMargin (dp_own_scale_v1)
     expect(seed.kg).toBeGreaterThanOrEqual(80);
     expect(seed.kg).toBeLessThanOrEqual(110); // a number Gigel survives, NOT 220
   });
@@ -215,7 +215,7 @@ describe('DP.coldStartTransfer — dumbbell↔cable unit + movement-family guard
     const seed = DP.coldStartTransfer('Hack Squat Machine', 7);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Leg Press');
-    expect(seed.ratio).toBe(0.45);
+    expect(seed.ratio).toBeCloseTo(0.45 * 0.9); // firstLoadMargin (dp_own_scale_v1)
     expect(seed.kg).toBeLessThan(160); // materially below the pre-fix 200
   });
 

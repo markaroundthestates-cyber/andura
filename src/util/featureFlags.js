@@ -3546,6 +3546,12 @@ export const FLAGS = Object.freeze({
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the
   //   next related lift or the ordinary start does. dp/movementLoad.js. Pinned OFF in fp + sims.
   dp_transfer_isolation_wall_v1: { rollout: 1, default: true },
+  // dp_own_scale_v1 (2026-12-23) — a curl never done opened at the population start however strong
+  //   the pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls
+  //   and the rear delts move half way toward what his recent pulls say (dp/ownScale.js), and a first
+  //   load worked out across equipment, or a squat from a leg press, keeps the 0.9 margin the same
+  //   equipment had (exerciseMapping.js firstLoadMargin). Pinned OFF in fp + sims.
+  dp_own_scale_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

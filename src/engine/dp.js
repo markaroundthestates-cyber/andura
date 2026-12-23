@@ -4,7 +4,7 @@
 import { DB } from '../db.js';
 import { COMPOUND_EX, EX_SETS, EX_REPS as _EX_REPS } from '../constants.js';
 import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym, getNextWeightGym, getEquipmentType } from '../config/weights.js';
-import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
+import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources, firstLoadMargin } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
 import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
@@ -27,7 +27,7 @@ import {
   NOF1_ARMS,
 } from './dp/nof1.js';
 import { ceilingE1RM, gainDecay, deficitClimbFactor, tendonLoadRateCap, classifyPattern, transferCompatibleLifts, samePatternTrainedSince } from './dp/ceiling.js';
-import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js';
+import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
@@ -1176,7 +1176,7 @@ export const DP = {
       // machine_barbell 1.00 that seeded Back Squat 220 off a 230 leg press, founder P0).
       const ratio = getSimilarityMultiplier(ex, src,
         (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n))
-        * lightLiftTransfer(ex, src);
+        * lightLiftTransfer(ex, src) * firstLoadMargin(ex, src, (n) => getExerciseMetadata(n)?.equipment_type, classifyPattern);
       const seededE1RM = srcE1RM * ratio;
       const kg = this.roundToStep(this._kgFromE1RM(seededE1RM, rt), ex);
       if (kg > 0) return { kg, source: src, ratio };
@@ -1205,7 +1205,7 @@ export const DP = {
     const prior = populationPriorE1RM(ex, profile || {});
     if (!prior || !(prior.e1rm > 0)) return null;
     const rt = repTarget ?? 10;
-    const kg = this.roundToStep(this._kgFromE1RM(prior.e1rm, rt), ex);
+    const kg = this.roundToStep(this._kgFromE1RM(ownStart(this, ex, prior.e1rm, profile?.sex, clockNow()), rt), ex); // his other lifts (dp/ownScale.js)
     if (!(kg > 0)) return null;
     return { kg, pattern: prior.pattern, sigma: prior.sigma };
   },

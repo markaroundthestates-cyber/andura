@@ -11,7 +11,7 @@ const DAY = 86400000;
 const NOW = new Date('2026-11-05T18:00:00').getTime();
 const did = (/** @type {string} */ ex, /** @type {number} */ w, /** @type {number} */ reps) => localStorage.setItem('logs', JSON.stringify(
   [2, 9].flatMap((d) => [2, 1, 0].map((i) => ({ ex, w, reps, rpe: 7.5, ts: NOW - d * DAY + i * 180000, session: NOW - d * DAY })))));
-const flags = (/** @type {boolean} */ on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_transfer_isolation_wall_v1: on }));
+const flags = (/** @type {boolean} */ on) => localStorage.setItem('_devFlags', JSON.stringify({ dp_transfer_isolation_wall_v1: on, dp_own_scale_v1: false }));
 const seeds = (/** @type {string} */ ex) => [false, true].map((on) => { flags(on); return DP.coldStartTransfer(ex, 8)?.kg ?? null; });
 
 beforeEach(() => localStorage.clear());
