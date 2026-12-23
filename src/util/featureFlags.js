@@ -2365,6 +2365,26 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_picked_time_rotates_v1 (founder 2026-12-23) - picked minutes are kept: when the whole day does not fit,
+  // fewer lifts with real sets, and what stays out goes first next time (from the logs). The old trim never
+  // dropped a group's last lift, so 30 minutes came out at 40-45. No minutes picked, or a day that fits ->
+  // nothing changes. react/lib/pickedTime.ts. Pinned OFF in fp and calibration.
+  dp_picked_time_rotates_v1: { rollout: 1, default: true },
+  // dp_time_pick_one_day_v1 (founder 2026-12-23) - the minutes picked on the time screen belong to that day.
+  // Left there without a workout and with the app open, they shortened the next day too, and the other days
+  // of the week were counted as short ones. react/lib/pickedTime.ts. OFF -> until the next session ends.
+  // Pinned OFF in fp and calibration.
+  dp_time_pick_one_day_v1: { rollout: 1, default: true },
+  // dp_lower_focus_upper_75_v1 (plan check 2026-12-23) - the second upper day of a 5-day lower focus came out
+  // at 77 minutes. Sets above the weekly minimum go, one at a time, until it is 75. Not when he picked his
+  // own minutes. OFF -> as built. Pinned OFF in fp and calibration.
+  dp_lower_focus_upper_75_v1: { rollout: 1, default: true },
+  // dp_beginner_upper_one_each_v1 (plan check 2026-12-23) - a beginner's upper day has five lifts and 18 sets.
+  // Two back lifts or three presses left the biceps or the shoulders with 0 sets all week. One lift for each
+  // of chest, back, shoulders, triceps and biceps; a focus keeps its second lift on the first upper day. What
+  // 18 sets cannot cover is taken from the biceps, which every row works too. OFF -> the pick order.
+  // Pinned OFF in fp and calibration.
+  dp_beginner_upper_one_each_v1: { rollout: 1, default: true },
   // dp_chest_focus_two_back_v1 (plan check 2026-12-23) - a chest focus allows one lat lift a day; on 5 days
   // the back ended at 8-9 of its 10 weekly sets on short pull days. Two are allowed there. OFF -> one.
   // Pinned OFF in fp and calibration.

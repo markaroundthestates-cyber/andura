@@ -14,6 +14,7 @@ import { movementKey } from '../../engine/sessionBuilder.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { pickedMinutes } from './pickedTime';
 import type { LastSessionSummary } from '../stores/workoutStore';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers.types';
 import { isPerHandLoad, savedLiftName, toExerciseDisplay } from './exerciseDisplay';
@@ -266,7 +267,7 @@ export function readWhatChanged(
 ): WhatChanged | null {
   if (!isEnabled('what_changed_v1')) return null;
   try {
-    const { sessionsHistory, sessionTimeBudgetMin } = useWorkoutStore.getState();
+    const { sessionsHistory } = useWorkoutStore.getState();
     if (sessionsHistory.length === 0) return null;
     const logged = new Set((loggedExerciseNames() ?? []).map(liftOf));
     return whatChanged({
@@ -278,7 +279,7 @@ export function readWhatChanged(
         : workout.intensityMod === 'minus' ? 'deload' : null,
       deloadKind: workout.deloadKind ?? null,
       estimatedMin: workout.estimatedDuration,
-      timeBudgetMin: sessionTimeBudgetMin,
+      timeBudgetMin: pickedMinutes(),
       swaps: readProposals().swaps,
       isExcluded: isEquipmentMissingExercise,
       isPainful: isHeldForPain,

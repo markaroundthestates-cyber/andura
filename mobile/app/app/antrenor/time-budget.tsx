@@ -20,6 +20,7 @@ import {
   partnerEnabled,
   type Friend,
 } from '../../../../src/react/lib/partner';
+import { dropOldPick } from '../../../../src/react/lib/pickedTime';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
@@ -28,6 +29,7 @@ const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 export default function TimeBudget(): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  useEffect(dropOldPick, []);
   const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
   const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
   const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);

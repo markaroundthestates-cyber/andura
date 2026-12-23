@@ -213,6 +213,9 @@ export interface PlannedWorkoutOutput {
   // The active deload's origin: the planned 4th week of the block ('scheduled') or
   // accumulated fatigue ('reactive'). null/absent = no active deload.
   deloadKind?: 'scheduled' | 'reactive' | null;
+  // dp_picked_time_rotates_v1 — RO groups the picked minutes left out today, and those minutes.
+  leftForNext?: string[];
+  pickedMin?: number;
   // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
   liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' | 'top' | 'free' };
   // No exercises today because he excluded every lift of the day.

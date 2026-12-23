@@ -461,12 +461,13 @@ describe('scheduleAdapterAggregate — C1 DP/cold-start weight wiring', () => {
       completed: true,
       completedAt: Date.now(),
     });
-    const begOut = await composePlannedWorkoutToday(MONDAY_2026_05_18);
+    // A beginner's Monday has one back lift, the row; the pulldown is on his second upper day, Thursday.
+    const begOut = await composePlannedWorkoutToday(new Date(MONDAY_2026_05_18.getTime() + 3 * 86400000));
     // tier-select anchor (2026-06-09): the no-log back::pulldown anchor follows the
-    // SELECTION band, which is experience-scored — beginner leads with the S-band
-    // 'Wide-Grip Lat Pulldown', advanced with the higher-band 'Single-Arm Lat Pulldown'
-    // (both same pulldown movement, both out-ranking the plain 'Lat Pulldown').
-    const begLat = findByEnSlug(begOut!.exercises, 'Wide-Grip Lat Pulldown');
+    // SELECTION band, which is experience-scored — the beginner's Thursday has
+    // the plain 'Lat Pulldown', advanced has the higher-band 'Single-Arm Lat Pulldown'
+    // (both same pulldown movement, the advanced one out-ranking the plain one).
+    const begLat = findByEnSlug(begOut!.exercises, 'Lat Pulldown');
 
     useOnboardingStore.setState({
       data: { age: 30, sex: 'm', goal: 'masa', frequency: '4', experience: 'avansat', weight: 75, height: 175 },

@@ -26,6 +26,8 @@ import { isPerHandLoad, toExerciseDisplay } from '../../../lib/exerciseDisplay';
 import { answerProposal, startedWith } from '../../../../engine/liftProposalStorage.js';
 import { coachPick } from '../../../lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../lib/engineWrappers';
+import { leftForNextText } from '../../../lib/leftForNext';
+import { pickedMinutes } from '../../../lib/pickedTime';
 import type { PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { ENGINE_WORKOUT_TITLE_FALLBACK, computePlannedVolumeKg } from '../../../lib/scheduleAdapterAggregate';
 import { exercisesUnderLoad, warmupUnderLoad } from '../../../lib/sessionLoad';
@@ -143,7 +145,7 @@ export function WorkoutPreview(): JSX.Element {
   // here. Read STORE-FIRST; fall back to location.state for the legacy override
   // entry points (schedule-override / pain-button still push state directly).
   const sessionEnergy = useWorkoutStore((s) => s.sessionEnergy);
-  const timeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
+  const timeBudgetMin = useWorkoutStore(() => pickedMinutes());
   const {
     intensityMod: stateIntensityMod,
     overrideKind,
@@ -253,6 +255,7 @@ export function WorkoutPreview(): JSX.Element {
   // The engine already sized the session (a deload cuts its sets), so the minutes are
   // its own number, the same one the Coach card shows.
   const duration = workout?.estimatedDuration ?? 0;
+  const leftLine = livePlan || loading ? null : leftForNextText(workout);
   const coachLine = coachPick('preview', undefined, 0);
 
   // WP-5 moat — when EquipmentSwap forwarded busy coarse types, recompose the
@@ -402,6 +405,9 @@ export function WorkoutPreview(): JSX.Element {
           <p className="text-sm text-ink2 mt-2" data-testid="preview-budget-honest">
             {t('workout.preview.budgetHonest', { budget: timeBudgetMin, n: duration })}
           </p>
+        )}
+        {leftLine && (
+          <p className="text-sm text-ink2 mt-2" data-testid="preview-left-for-next">{leftLine}</p>
         )}
         {proposal && (
           <div className="flex items-center gap-2 mt-2" data-testid="preview-proposal">

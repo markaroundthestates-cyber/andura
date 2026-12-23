@@ -16,7 +16,7 @@
 //   - DECISIONS.md §D-LEGACY-064 Romanian no-diacritics rule
 //   - ADR 025 skippable pre-session time budget (engine tail-first trim)
 
-import type { JSX } from 'react';
+import { useEffect, type JSX } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { gotoPath } from '../../../lib/navigation';
@@ -25,6 +25,7 @@ import { useWorkoutStore } from '../../../stores/workoutStore';
 import { t } from '../../../../i18n/index.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { cachedFriends, partnerEnabled } from '../../../lib/partner';
+import { dropOldPick } from '../../../lib/pickedTime';
 
 // Optional pre-session TIME budget chips. Skippable per ADR 025 — leaving
 // "No limit" (null, the default) keeps the persona-derived session byte-identical.
@@ -34,6 +35,7 @@ const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 export function TimeBudget(): JSX.Element {
   const navigate = useNavigate();
+  useEffect(dropOldPick, []);
   const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
   const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
   const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);

@@ -797,6 +797,8 @@
         }
       },
       "budgetHonest": "Ai {budget} min; azi iti ajung ~{n}. Andura nu umple timpul cu volum in plus.",
+      "leftForNext": "Azi, in {min} de minute, raman pe data viitoare: {groups}.",
+      "leftForNextMore": "Azi, in {min} de minute, raman pe data viitoare: {groups} si inca {n}.",
       "intensityBanner": {
         "ariaLabel": "Intensitate sesiune",
         "plus": "Azi lucrezi mai greu: greutatile din lista sunt deja urcate.",

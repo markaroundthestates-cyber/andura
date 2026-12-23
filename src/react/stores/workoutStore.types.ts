@@ -373,6 +373,8 @@ export interface WorkoutState {
   // than the one the logged sets are index-aligned to); cleared on session
   // teardown so it never leaks to the next session.
   sessionTimeBudgetMin: number | null;
+  /** When it was picked: it counts for that day only (pickedTime.ts). */
+  sessionTimeBudgetAt?: number | null;
   // Vacation / no-gym pick for today's session (TimeBudget step) — only exercises
   // that need no bar, bench or machine. Cleared with the time budget.
   sessionBodyweightOnly: boolean;

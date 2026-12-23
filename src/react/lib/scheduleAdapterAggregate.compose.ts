@@ -17,6 +17,8 @@ import { buildRecTrace, watchRec } from '../../engine/recTrace';
 import type { RecLike } from '../../engine/recTrace';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
+import { weeklyMinimums } from '../../engine/schedule/weeklyMevFloor.js';
+import { daysWithout, fitPickedTime, groupsByTurn, leftForNextTime, pickedMinutes, setsDone } from './pickedTime';
 import { COMPOUND_EX } from '../../constants.js';
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import type { PlannedExercise, PlannedWorkoutOutput, CoachAdaptation } from './engineWrappers';
@@ -84,7 +86,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
-import { mevTopUp } from './mevTopUp';
+import { mevTopUp, shaveToMinutes } from './mevTopUp';
 import { withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
@@ -1913,7 +1915,7 @@ export async function composePlannedWorkoutToday(
     // can't blow past the realistic load the persona model allows). null / unset
     // → byte-identical to the prior persona+fatigue-derived cap. The trim floor
     // (>=4 ex / >=2 sets / >=25 min) still protects an impossibly-short pick.
-    const userTimeMin = useWorkoutStore.getState().sessionTimeBudgetMin;
+    const userTimeMin = pickedMinutes(now);
     const hasUserTimeCap =
       typeof userTimeMin === 'number' && Number.isFinite(userTimeMin) && userTimeMin > 0;
     // dp_user_time_budget_extends_v1 — the stated budget governs in BOTH directions.
@@ -2123,8 +2125,29 @@ export async function composePlannedWorkoutToday(
     const { __mevNeeds: mevNeeds, __mevAdded: mevAdded, __sessionSetCap: sessionSetCap } =
       plan as { __mevNeeds?: Record<string, number>; __mevAdded?: string[]; __sessionSetCap?: number | null };
     let trimmedExercises = paceTrimmed;
+    // dp_picked_time_rotates_v1 — the day is longer than the minutes he picked: fewer lifts, in turn.
+    const inHisMinutes = (xs: ReadonlyArray<TrimmableExercise>): number =>
+      (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
+    const shortDay = hasUserTimeCap && isEnabled('dp_picked_time_rotates_v1') && inHisMinutes(energyScaled) > timeCapMin;
+    let leftForNext: string[] = [];
+    if (shortDay) {
+      const { goal, age, experience, focusPreset } = useOnboardingStore.getState().data;
+      const minimums = weeklyMinimums({ maintenanceDose: goal === 'mentenanta' && (Number(age) >= 60 || experience === 'incepator') });
+      const rows = (DB.get('logs') as Array<{ ex: string; ts: number }> | null) ?? [];
+      const focus = resolveEmphasizedGroups(focusPreset);
+      const groups = [...new Set(energyScaled.map((e) =>
+        (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary ?? ''))];
+      trimmedExercises = fitPickedTime(energyScaled, {
+        turn: groupsByTurn(groups, {
+          without: daysWithout(rows, now.getTime(), groups), isFocus: (g) => focus.has(g), minimums, done: setsDone(rows, now, 'monday'),
+        }),
+        duration: inHisMinutes,
+        capMin: timeCapMin,
+      });
+      leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
+    }
     // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
-    if (mevNeeds && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1)) {
+    if (!shortDay && mevNeeds && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1)) {
       const ownMin = (xs: ReadonlyArray<TrimmableExercise>): number =>
         (computeEstimatedDurationMin(xs, warmup?.durationMin ?? 0) ?? 0) * Math.max(1, pace);
       const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
@@ -2145,6 +2168,12 @@ export async function composePlannedWorkoutToday(
         },
         keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
       });
+      // dp_lower_focus_upper_75_v1 - the upper days of a 5-day lower focus stay within 75 minutes.
+      const days = (plan as { __activeWeek?: boolean[] }).__activeWeek?.filter(Boolean).length;
+      if (isEnabled('dp_lower_focus_upper_75_v1') && !hasUserTimeCap && days === 5
+        && guardFocusPreset === 'lower' && guardDayType === 'UPPER') {
+        trimmedExercises = shaveToMinutes(trimmedExercises, { needs: mevNeeds, duration: ownMin, capMin: MEV_TOPUP_MAX_MIN });
+      }
     }
     // ══ PERSONA-AWARE MRV CEILING (dp_mrv_ceiling_v1, 2026-06-15) ══════════════════════
     // No muscle's TRUE DELIVERED weekly hard-set total may exceed its persona MRV. The
@@ -2318,6 +2347,7 @@ export async function composePlannedWorkoutToday(
       : null;
     return {
       ...(liftProposal ? { liftProposal } : {}),
+      ...(leftForNext.length > 0 ? { leftForNext, pickedMin: timeCapMin } : {}),
       ...((plan as { emptiedByExclusions?: boolean }).emptiedByExclusions ? { emptiedByExclusions: true } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries

@@ -2,7 +2,8 @@
 // toward the glute minimum, so the direct glute lifts stop short of the full six sets.
 // Quads and hamstrings keep their sets. 50 minutes picked: the credit shows when time is
 // short (with no limit nothing has to give). Real plan path, on the lifts it was measured
-// with (dp_lift_scores_v1 picks others).
+// with (dp_lift_scores_v1 picks others) and with the older trim: dp_picked_time_rotates_v1 shares
+// a short day out by turns, and the credit has nothing to give there.
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
@@ -15,7 +16,7 @@ const day = (offset: number) => new Date(MONDAY.getTime() + offset * 86400000);
 
 async function plan(on: boolean, now: Date, focusPreset: string) {
   localStorage.clear();
-  localStorage.setItem('_devFlags', JSON.stringify({ dp_glute_squat_credit_v1: on, dp_lift_scores_v1: false }));
+  localStorage.setItem('_devFlags', JSON.stringify({ dp_glute_squat_credit_v1: on, dp_lift_scores_v1: false, dp_picked_time_rotates_v1: false }));
   useWorkoutStore.setState({ history: {}, sessionsHistory: [], lastSession: null, sessionTimeBudgetMin: 50 });
   useOnboardingStore.setState({
     data: { age: 30, sex: 'm', goal: 'masa', frequency: '5', experience: 'avansat', weight: 85, height: 180,

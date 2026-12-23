@@ -21,6 +21,8 @@ import { isPerHandLoad, toExerciseDisplay } from '../../../../src/react/lib/exer
 import { answerProposal, startedWith } from '../../../../src/engine/liftProposalStorage.js';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
 import { getTodayWorkout, resolveSessionTitle } from '../../../../src/react/lib/engineWrappers';
+import { leftForNextText } from '../../../../src/react/lib/leftForNext';
+import { pickedMinutes } from '../../../../src/react/lib/pickedTime';
 import type { PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
 import { ENGINE_WORKOUT_TITLE_FALLBACK, computePlannedVolumeKg } from '../../../../src/react/lib/scheduleAdapterAggregate';
 import { exercisesUnderLoad, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
@@ -117,7 +119,7 @@ export default function WorkoutPreview(): React.JSX.Element {
   const setSessionContext = useWorkoutStore((s) => s.setSessionContext);
   const setSessionPlanOptions = useWorkoutStore((s) => s.setSessionPlanOptions);
   const sessionEnergy = useWorkoutStore((s) => s.sessionEnergy);
-  const timeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
+  const timeBudgetMin = useWorkoutStore(() => pickedMinutes());
 
   const stateIntensityMod = params.intensityMod as IntensityMod | undefined;
   const overrideKind = params.overrideKind as 'easier' | 'harder' | 'different-muscle' | undefined;
@@ -200,6 +202,7 @@ export default function WorkoutPreview(): React.JSX.Element {
   // The engine already sized the session (a deload cuts its sets), so the minutes are
   // its own number, the same one the Coach card shows.
   const duration = workout?.estimatedDuration ?? 0;
+  const leftLine = livePlan || loading ? null : leftForNextText(workout);
   const coachLine = coachPick('preview', undefined, 0);
 
   const listed =
@@ -382,6 +385,11 @@ export default function WorkoutPreview(): React.JSX.Element {
           {!hasNoPlan && !loading && timeBudgetMin !== null && duration < timeBudgetMin - 5 && (
             <Text testID="preview-budget-honest" style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>
               {t('workout.preview.budgetHonest', { budget: timeBudgetMin, n: duration })}
+            </Text>
+          )}
+          {leftLine && (
+            <Text testID="preview-left-for-next" style={{ fontSize: 14, color: colors.ink2, marginTop: 8 }}>
+              {leftLine}
             </Text>
           )}
           {proposal && (
