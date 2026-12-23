@@ -33,6 +33,7 @@ import { activeGym } from '../../engine/dp/gymProfile.js';
 import { dropZeroTries } from '../../engine/dp/zeroTry.js';
 import { withoutFinishers } from '../../engine/dp/finishers.js';
 import { restWasShort } from '../../engine/dp/shortRest.js';
+import { flatDoneFirst } from '../../engine/dp/pressOrder.js';
 import { loadOf } from '../../engine/dp/assistedLift.js';
 import type {
   SessionIntensityMod,
@@ -221,7 +222,10 @@ export function buildLogEntriesFromSummary(
       });
     }
   }
-  return entries;
+  // dp_own_press_order_v1 — the plan had the incline press first, he did the flat one first.
+  const planned = isEnabled('dp_own_press_order_v1') && isEnabled('dp_incline_first_v1') && useOnboardingStore.getState().data.goal !== 'forta';
+  const first = planned ? flatDoneFirst(entries) : null;
+  return first?.size ? entries.map((e) => (first.has(e.ex) ? { ...e, ff: true as const } : e)) : entries;
 }
 
 export function persistSessionLogs(

@@ -48,6 +48,7 @@ import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { coreLast, inclineFirst } from '../../engine/schedule/bigMuscleIsoOrder.js';
+import { ownPressOrder } from '../../engine/dp/pressOrder.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { openLighter } from '../../engine/dp/firstBackSet.js';
 import { stackMaxedOut } from '../../engine/dp/stackTop.js';
@@ -1858,7 +1859,9 @@ export async function composePlannedWorkoutToday(
     // dp_incline_first_v1 — the list keeps its places until it is finished (the trims read positions);
     // the loads are priced for the order he will train in.
     const inclineLeads = !finishing && isEnabled('dp_incline_first_v1') && useOnboardingStore.getState().data.goal !== 'forta';
-    const trainedOrder = inclineLeads ? inclineFirst(planExercises, (e) => e.name) : planExercises;
+    const inTrainedOrder = <T,>(xs: ReadonlyArray<T>, nameOf: (e: T) => string): ReadonlyArray<T> => (inclineLeads
+      ? ownPressOrder(inclineFirst(xs, nameOf), nameOf, (DB.get('logs') as unknown[] | null) ?? []) : xs);
+    const trainedOrder = inTrainedOrder(planExercises, (e) => e.name);
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
