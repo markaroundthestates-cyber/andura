@@ -41,6 +41,7 @@ import { isPinnedPainful } from '../../engine/dp/painMemory.js';
 import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
+import { coreLast } from '../../engine/schedule/bigMuscleIsoOrder.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
 import { assistedStartKg, helpAboveZero, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
@@ -2217,6 +2218,9 @@ export async function composePlannedWorkoutToday(
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
       }
     }
+    // dp_core_closes_day_v1 - on the finished list, so the seat and trim steps above (which read
+    // positions) keep the same lifts and sets: order only.
+    if (!finishing && isEnabled('dp_core_closes_day_v1')) exercises = coreLast(exercises, (e) => e.engineName ?? e.name);
     // WARM-UP RAMP (dp_warmup_ramp_v1, default OFF). The session-level warm-up LINE
     // above ("Incalzire ~X min") is what a clipboard says; a real coach also ramps
     // the day's OPENING compound with ascending primer sets (50/70/90% of the working

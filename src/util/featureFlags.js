@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
+  // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
+  // order. Pinned OFF in fp and calibration.
+  dp_core_closes_day_v1: { rollout: 1, default: true },
   // dp_chest_iso_after_all_presses_v1 (plan check 2026-12-23) - without a chest machine or bar the
   // press is a push-up, an isolation in the library like the fly, so the fly could come first. It
   // follows the last chest press. Order only. OFF -> pick order. Pinned OFF in fp and calibration.

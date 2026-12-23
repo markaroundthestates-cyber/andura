@@ -121,3 +121,19 @@ export function calvesCloseLegs(exercises, leading) {
   const out = [...rest.slice(0, lastLeg + 1), ...calves.filter((e) => !seated(e)), ...calves.filter(seated), ...rest.slice(lastLeg + 1)];
   return out.every((e, i) => e === exercises[i]) ? exercises : out;
 }
+
+/**
+ * dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves; only
+ * grip work may follow it. A tired trunk ahead of a squat, hinge or row costs the bigger lift, so
+ * no weak-group exception here. PURE reorder.
+ * @template T
+ * @param {T[]} exercises
+ * @param {(e: T) => string} nameOf the library (English) name
+ * @returns {T[]} the same array when nothing moves
+ */
+export function coreLast(exercises, nameOf) {
+  const groupOf = (/** @type {T} */ e) => getExerciseMetadata(nameOf(e))?.muscle_target_primary;
+  const rank = (/** @type {T} */ e) => (groupOf(e) === 'antebrate' ? 2 : groupOf(e) === 'core' ? 1 : 0);
+  if (!exercises.some((e, i) => rank(e) === 1 && exercises.slice(i + 1).some((x) => rank(x) === 0))) return exercises;
+  return [0, 1, 2].flatMap((r) => exercises.filter((e) => rank(e) === r));
+}
