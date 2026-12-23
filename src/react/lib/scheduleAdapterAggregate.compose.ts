@@ -50,6 +50,7 @@ import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { coreLast, inclineFirst } from '../../engine/schedule/bigMuscleIsoOrder.js';
+import { ownPressOrder } from '../../engine/dp/pressOrder.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { openLighter } from '../../engine/dp/firstBackSet.js';
 import { stackMaxedOut } from '../../engine/dp/stackTop.js';
@@ -1887,10 +1888,11 @@ export async function composePlannedWorkoutToday(
     // dp_incline_first_v1 — the list keeps its places until it is finished (the trims read positions);
     // the loads are priced for the order he will train in.
     const inclineLeads = !finishing && isEnabled('dp_incline_first_v1') && useOnboardingStore.getState().data.goal !== 'forta';
-    const trainedOrder = inclineLeads ? inclineFirst(planExercises, (e) => e.name) : planExercises;
+    const inTrainedOrder = <T,>(xs: ReadonlyArray<T>, nameOf: (e: T) => string): ReadonlyArray<T> => (inclineLeads
+      ? ownPressOrder(inclineFirst(xs, nameOf), nameOf, (DB.get('logs') as unknown[] | null) ?? []) : xs);
+    const trainedOrder = inTrainedOrder(planExercises, (e) => e.name);
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
-    const mapped: PlannedExercise[] = [];
-    for (let idx = 0; idx < planExercises.length; idx++) {
+    const priced = async (idx: number, prior: ReadonlyArray<{ name: string; sets: number }>): Promise<PlannedExercise> => {
       const ex = planExercises[idx]!;
       const easierNote = ex.easierOf
         ? { swapReason: t(ex.ownReps ? 'workout.preview.tooHardVariant' : 'workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
@@ -1906,12 +1908,16 @@ export async function composePlannedWorkoutToday(
         readinessScore,
         restRange,
         coldStartProfile,
-        trainedOrder.slice(0, trainedOrder.indexOf(ex)),
+        prior,
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, ...(before !== undefined ? { before } : {}) },
       );
       return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
       });
-      mapped.push(easierNote ? { ...step, ...easierNote } : step);
+      return easierNote ? { ...step, ...easierNote } : step;
+    };
+    const mapped: PlannedExercise[] = [];
+    for (let idx = 0; idx < planExercises.length; idx++) {
+      mapped.push(await priced(idx, trainedOrder.slice(0, trainedOrder.indexOf(planExercises[idx]!))));
     }
     // Persona-aware TIME budget — bound the session by a realistic, rest-
     // inclusive duration. resolvePersonaId reads user.persona / age (the same
@@ -2170,22 +2176,6 @@ export async function composePlannedWorkoutToday(
       return weeklyMinimums({ maintenanceDose: goal === 'mentenanta' && (Number(age) >= 60 || experience === 'incepator') });
     };
     const loggedRows = (): Array<{ ex: string; ts: number }> => (DB.get('logs') as Array<{ ex: string; ts: number }> | null) ?? [];
-    if (shortDay) {
-      const { focusPreset } = useOnboardingStore.getState().data;
-      const minimums = weekMinimums();
-      const rows = loggedRows();
-      const focus = resolveEmphasizedGroups(focusPreset);
-      const groups = [...new Set(energyScaled.map((e) =>
-        (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary ?? ''))];
-      trimmedExercises = fitPickedTime(energyScaled, {
-        turn: groupsByTurn(groups, {
-          without: daysWithout(rows, now.getTime(), groups), isFocus: (g) => focus.has(g), minimums, done: setsDone(rows, now, 'monday'),
-        }),
-        duration: inHisMinutes,
-        capMin: timeCapMin,
-      });
-      leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
-    }
     // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
     const mayTopUp = mevNeeds !== undefined && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1);
     const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
@@ -2200,9 +2190,32 @@ export async function composePlannedWorkoutToday(
       },
       keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
     };
+    const usualCapMin = Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
+    if (shortDay) {
+      const { focusPreset } = useOnboardingStore.getState().data;
+      const minimums = weekMinimums();
+      const rows = loggedRows();
+      const focus = resolveEmphasizedGroups(focusPreset);
+      const groups = [...new Set(energyScaled.map((e) =>
+        (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary ?? ''))];
+      // Never more sets on a lift than on the whole day: there some went to a group short of its week.
+      const whole = new Map((mevNeeds && mayTopUp ? mevTopUp(energyScaled, energyScaled, {
+        ...topUpLimits, capMin: usualCapMin, needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, energyScaled),
+      }) : []).map((e) => [e.id, e.sets]));
+      const most = energyScaled.map((e) => ({ ...e, sets: Math.min(e.sets, whole.get(e.id) ?? e.sets) }));
+      // In the order he will train in: of two chest presses the incline one stays.
+      trimmedExercises = fitPickedTime(inclineLeads ? inclineFirst(most, (e) => e.engineName ?? e.name) : most, {
+        turn: groupsByTurn(groups, {
+          without: daysWithout(rows, now.getTime(), groups), isFocus: (g) => focus.has(g), minimums, done: setsDone(rows, now, 'monday'),
+        }),
+        duration: inHisMinutes,
+        capMin: timeCapMin,
+      });
+      leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
+    }
     if (!shortDay && mevNeeds && mayTopUp) {
       const ownMin = inHisMinutes;
-      const capMin = hasUserTimeCap ? timeCapMin : Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
+      const capMin = hasUserTimeCap ? timeCapMin : usualCapMin;
       // An exercise the floor added on top goes first when the day does not fit.
       const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
       const fitted = !noTimeLimit && ownMin(paceTrimmed) > capMin ? paceTrimmed.filter((e) => !isAdded(e)) : paceTrimmed;
@@ -2318,6 +2331,16 @@ export async function composePlannedWorkoutToday(
     // positions) keep the same lifts and sets: order only.
     if (inclineLeads) exercises = inclineFirst(exercises, (e) => e.engineName ?? e.name);
     if (!finishing && isEnabled('dp_core_closes_day_v1')) exercises = coreLast(exercises, (e) => e.engineName ?? e.name);
+    // The lifts left out to fit his minutes tire nothing: the loads follow the ones that stay.
+    if (shortDay && options._mrvRecompute !== true) {
+      const order = inTrainedOrder(exercises, (e) => e.engineName ?? e.name);
+      const follow: TrimmableExercise[] = [];
+      for (const e of exercises) {
+        const before = order.slice(0, order.indexOf(e)).map((x) => ({ name: x.engineName ?? x.name, sets: x.sets }));
+        follow.push({ ...await priced(mapped.findIndex((m) => m.id === e.id), before), sets: e.sets, restSec: e.restSec });
+      }
+      exercises = follow;
+    }
     // WARM-UP RAMP (dp_warmup_ramp_v1, default OFF). The session-level warm-up LINE
     // above ("Incalzire ~X min") is what a clipboard says; a real coach also ramps
     // the day's OPENING compound with ascending primer sets (50/70/90% of the working

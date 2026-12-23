@@ -3467,6 +3467,10 @@ export const FLAGS = Object.freeze({
   //   day with both, a strength goal excepted. Order only; the incline, now fresh, asks at most
   //   one step above what he did lately. bigMuscleIsoOrder.js. Pinned OFF in fp + sims.
   dp_incline_first_v1: { rollout: 1, default: true },
+  // dp_own_press_order_v1 (audit 2026-12-23) — two workouts in a row with the flat press done before
+  //   the incline one the plan had first: the loads follow his order, the list stays. Until then the
+  //   flat press was held a step down for work done after it. dp/pressOrder.js. Pinned OFF in fp + sims.
+  dp_own_press_order_v1: { rollout: 1, default: true },
   // dp_one_off_top_v1 (founder 2026-12-23) — one set above the load asked for, with only lighter
   //   sets after it, no longer sets the next session's load (80x6 by mistake at 70 asked, then
   //   70x7, 60x7 → 3x7 at 80). It counts once he lifts that load again. dp/oneOffTop.js. Pinned

@@ -12,5 +12,5 @@ import { skipDeloadSets } from './deloadSets.js';
  * @template T @param {T[]} rows newest-first @param {number} n @returns {T[]}
  */
 export function withoutDeload(rows, n) {
-  return skipDeloadSets(withoutOneOffTop(withoutShortRest(withoutFinishers(rows))), n);
+  return skipDeloadSets(withoutShortRest(withoutFinishers(withoutOneOffTop(rows))), n);
 }

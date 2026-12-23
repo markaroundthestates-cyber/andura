@@ -6,6 +6,7 @@
 
 import { isEnabled } from '../../util/featureFlags.js';
 import { skipDeloadSets } from './deloadSets.js';
+import { withoutOneOffTop } from './oneOffTop.js';
 
 /** Seconds one rep takes. */
 const REP_SEC = 3;
@@ -66,13 +67,14 @@ export function lastWasRushed(raw) {
 /**
  * Only a protection: leaving the weak sets out never gives less than they would have, and never
  * asks for more than the best set he rested for. A deload week's load is not that set: the one
- * from the last session before it is.
+ * from the last session before it is. Nor is a heavier set done once by mistake.
  * @param {any} result the recommendation without the weak sets
- * @param {any[]} raw every row of the lift, newest first
+ * @param {any[]} logged every row of the lift, newest first
  * @param {() => any} asBefore the recommendation again
  * @returns {any}
  */
-export function onlyProtect(result, raw, asBefore) {
+export function onlyProtect(result, logged, asBefore) {
+  const raw = withoutOneOffTop(logged);
   if (_asBefore || !raw.length) return result;
   const last = raw.filter((l) => l.session === raw[0].session);
   const kept = withoutShortRest(last);

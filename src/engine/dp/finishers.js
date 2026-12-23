@@ -12,7 +12,7 @@ import { allLoggedRows } from './logIdentity.js';
 
 /** Under this share of the working load a set of many reps is for the pump. */
 const LIGHT = 0.7;
-const PUMP_REPS = 20;
+export const PUMP_REPS = 20;
 const PUMP_MORE = 1.7;
 /** On a lift of its own day: fewer reps are enough, there is no working set beside it. */
 const SIDE_REPS = 15;

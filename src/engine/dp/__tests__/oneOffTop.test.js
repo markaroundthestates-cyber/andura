@@ -42,6 +42,26 @@ describe('a set above what was asked', () => {
     expect(next(29)[0]).toBeLessThan(80);
   });
 
+  it('the same when the sets after it were rushed, hard or a drop set', () => {
+    /** The sets 75 s apart and marked as rushed, or 30 s apart. */
+    const quick = (sets, gapSec, mark) => session(12, 22, sets).map((l, i) => ({ ...l, ts: at(12, 22) + i * gapSec * 1000, ...(mark && i ? { sr: true } : {}) }));
+    for (const sets of [[[70, 6, 70, 8.5], [60, 6, 70, 8.5]], [[70, 6, 70, 8.5], [70, 5, 70, 8.5]], [[70, 6, 70, 8.5]]]) {
+      seed(...before, quick([[80, 6, 70], ...sets], 75, true));
+      expect(next()).toEqual([70, 7]);
+    }
+    seed(...before, quick([[80, 6, 70], [70, 7, 70], [60, 7, 70]], 30, false));
+    expect(next()).toEqual([70, 8]);
+  });
+
+  it('a climb to 80 still counts with a drop set or a pump set behind it', () => {
+    const climb = session(12, 22, [[70, 8, 70], [70, 8, 70], [80, 6, 70], [64, 8, 70], [48, 8, 70]]);
+    const dropped = climb.map((l, i) => (i > 2 ? { ...l, ts: climb[2].ts + (i - 2) * 30000 } : l));
+    seed(...before, dropped);
+    expect(next()[0]).toBe(80);
+    seed(...before, session(12, 22, [[70, 8, 70], [70, 8, 70], [80, 6, 70], [35, 30, 70]]));
+    expect(next()[0]).toBe(80);
+  });
+
   it('counts once he lifts it again', () => {
     seed(...before, mistake, session(12, 25, [[80, 6, 70], [70, 7, 70], [70, 7, 70]]));
     expect(next(29)[0]).toBe(80);

@@ -78,6 +78,26 @@ export function chestPressFirst(exercises) {
 }
 
 const INCLINE = /incline/i;
+/** The two chest presses that trade places; decline presses, dips and push-ups are neither.
+ *  @param {string} name @returns {'incline' | 'flat' | null} */
+export function chestPressKind(name) {
+  if (getExerciseMetadata(name)?.muscle_target_primary !== 'piept' || !/press|bench/i.test(name) || /decline|push-up/i.test(name)) return null;
+  return INCLINE.test(name) ? 'incline' : 'flat';
+}
+
+/** The chest presses in each other's places, those of one kind first. PURE reorder.
+ * @template T @param {ReadonlyArray<T>} exercises @param {(e: T) => string} nameOf @param {'incline' | 'flat'} first
+ * @returns {T[]} the same array when nothing moves */
+export function pressesByKind(exercises, nameOf, first) {
+  const list = /** @type {T[]} */ (exercises);
+  const presses = list.filter((e) => chestPressKind(nameOf(e)) !== null);
+  const isFirst = (/** @type {T} */ e) => chestPressKind(nameOf(e)) === first;
+  const inOrder = [...presses.filter(isFirst), ...presses.filter((e) => !isFirst(e))];
+  if (inOrder.every((e, i) => e === presses[i])) return list;
+  let next = 0;
+  return list.map((e) => (presses.includes(e) ? /** @type {T} */ (inOrder[next++]) : e));
+}
+
 /**
  * dp_incline_first_v1 (founder 2026-12-23) - on a day with a flat and an incline press the incline
  * comes first. They trade places, so what stands between them (a row on an upper day) stays there.
@@ -88,13 +108,7 @@ const INCLINE = /incline/i;
  * @returns {T[]} the same array when nothing moves
  */
 export function inclineFirst(exercises, nameOf) {
-  const list = /** @type {T[]} */ (exercises);
-  const presses = list.filter((e) => getExerciseMetadata(nameOf(e))?.muscle_target_primary === 'piept'
-    && /press|bench/i.test(nameOf(e)) && !/decline|push-up/i.test(nameOf(e)));
-  const inOrder = [...presses.filter((e) => INCLINE.test(nameOf(e))), ...presses.filter((e) => !INCLINE.test(nameOf(e)))];
-  if (inOrder.every((e, i) => e === presses[i])) return list;
-  let next = 0;
-  return list.map((e) => (presses.includes(e) ? /** @type {T} */ (inOrder[next++]) : e));
+  return pressesByKind(exercises, nameOf, 'incline');
 }
 
 const REAR_DELT =/rear delt|reverse pec deck|face pull/i;
