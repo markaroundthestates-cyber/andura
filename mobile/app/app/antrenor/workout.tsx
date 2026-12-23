@@ -1004,38 +1004,40 @@ function WorkoutScreen(): React.JSX.Element {
 
   const handleSkipExercise = useCallback((): void => {
     bumpActivity();
-    debugLog.event(
-      'skip',
-      { from: currentExercise.name },
-      undefined,
-      sessionStart ?? undefined,
-      currentExercise.engineName ?? currentExercise.name,
-    );
     // During the rest between exercises the card already shows the NEXT one: that is the
     // exercise being skipped, not the one just finished (audit 12-21).
-    const nextIdx = nextActiveIdxRef.current;
-    if (useWorkoutStore.getState().phase === 'rest' && pendingAdvanceRef.current && exercises && nextIdx >= 0) {
-      const skipped = exercises[nextIdx]!;
-      recordExerciseSkip(skipped.engineName ?? skipped.name);
+    const nextIdx = !exercises || useWorkoutStore.getState().phase !== 'rest' ? -1
+      : pendingAdvanceRef.current ? nextActiveIdxRef.current
+      : currentSetIdx === 0 ? safeExIdx : -1;
+    const skipped = exercises?.[nextIdx] ?? currentExercise;
+    debugLog.event(
+      'skip',
+      { from: skipped.name },
+      undefined,
+      sessionStart ?? undefined,
+      skipped.engineName ?? skipped.name,
+    );
+    recordExerciseSkip(skipped.engineName ?? skipped.name);
+    if (exercises && nextIdx >= 0) {
       let after = -1;
       for (let i = nextIdx + 1; i < exercises.length; i++) {
         if (!exercises[i] || droppedExercises[i]) continue;
         if ((history[i]?.length ?? 0) < exercises[i]!.sets) { after = i; break; }
       }
-      void cancelRestEndNotification();
       pendingAdvanceRef.current = false;
-      clearRestState();
       if (after < 0) {
+        void cancelRestEndNotification();
+        clearRestState();
         leavingToRatingRef.current = true;
         router.push(gotoPath('post-rpe') as never);
         return;
       }
-      advanceExercise(after);
+      // He still needs the rest: it goes on, for the exercise after the skipped one.
+      advanceExercise(after, true);
       return;
     }
-    recordExerciseSkip(currentExercise.engineName ?? currentExercise.name);
     advanceOrFinish();
-  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart, exercises, droppedExercises, history, clearRestState, advanceExercise]);
+  }, [bumpActivity, advanceOrFinish, currentExercise, currentSetIdx, safeExIdx, sessionStart, exercises, droppedExercises, history, clearRestState, advanceExercise]);
 
   const navAdapter = useCallback((to: string | number): void => {
     if (typeof to === 'string') {
@@ -1449,6 +1451,8 @@ function WorkoutScreen(): React.JSX.Element {
   const setsDone = Math.min(setsTotal, loggedSoFar + (isMidSet ? 1 : 0));
 
   const showLogZone = phase === 'logging' || phase === 'idle' || phase === 'rating';
+  // The lift he was resting for was skipped: the rest now leads to this one.
+  const restForUnstarted = phase === 'rest' && !pendingAdvanceRef.current && currentSetIdx === 0;
   const setEditor = editingSet !== null && (
       <WorkoutCard
         tight
@@ -2012,8 +2016,8 @@ function WorkoutScreen(): React.JSX.Element {
           countdownSec={restCountdown}
           initialRestSec={restInitialSec}
           onSkip={handleSkipRest}
-          currentExerciseName={currentExercise.name}
-          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : undefined}
+          {...(restForUnstarted ? {} : { currentExerciseName: currentExercise.name })}
+          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : restForUnstarted ? currentExercise.name : undefined}
           nextSetKg={pendingAdvanceRef.current ? nextExerciseOpenKg : recKg}
           nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? nextExercise?.targetReps : recReps}
           nextSetIsBodyweight={

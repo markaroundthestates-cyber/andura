@@ -1525,20 +1525,38 @@ export function Workout(): JSX.Element {
   // useCallback: passed to memoized SessionTimer — stable ref keeps memo intact.
   const handleSkipExercise = useCallback((): void => {
     bumpActivity();
+    // During the rest between exercises the card already shows the NEXT one: that is the
+    // exercise being skipped, not the one just finished.
+    const nextIdx = !exercises || useWorkoutStore.getState().phase !== 'rest' ? -1
+      : pendingAdvanceRef.current ? nextActiveIdxRef.current
+      : currentSetIdx === 0 ? safeExIdx : -1;
+    const skipped = exercises?.[nextIdx] ?? currentExercise;
     // D107 — record the skip (no-op when collect gate OFF; never throws).
     debugLog.event(
       'skip',
-      { from: currentExercise.name },
+      { from: skipped.name },
       undefined,
       sessionStart ?? undefined,
-      currentExercise.engineName ?? currentExercise.name,
+      skipped.engineName ?? skipped.name,
     );
     // #8/D — durable, SYNCED per-exercise skip counter (dp-exercise-pain). Additive
     // state (always written, like dp-cal-factors); only the READ in poolForGroup is
     // flag-gated (dp_pain_deprioritize_v1). Quota-guarded, never throws.
-    recordExerciseSkip(currentExercise.engineName ?? currentExercise.name);
+    recordExerciseSkip(skipped.engineName ?? skipped.name);
+    if (exercises && nextIdx >= 0) {
+      const after = exercises.findIndex((e, i) => i > nextIdx && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets);
+      pendingAdvanceRef.current = false;
+      if (after < 0) {
+        clearRestState();
+        navigate(gotoPath('post-rpe'));
+        return;
+      }
+      // He still needs the rest: it goes on, for the exercise after the skipped one.
+      advanceExercise(after, true);
+      return;
+    }
     advanceOrFinish();
-  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart]);
+  }, [bumpActivity, advanceOrFinish, currentExercise, currentSetIdx, safeExIdx, sessionStart, exercises, droppedExercises, history, clearRestState, advanceExercise, navigate]);
 
   // Founder swap redesign 2026-06-05 — in-session substitution for the CURRENT
   // exercise. "Aparat ocupat" + "Nu vreau" open a SHORT manual pick-list sheet
@@ -1957,6 +1975,8 @@ export function Workout(): JSX.Element {
   const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
+  // The lift he was resting for was skipped: the rest now leads to this one.
+  const restForUnstarted = phase === 'rest' && !pendingAdvanceRef.current && currentSetIdx === 0;
   const setEditor = editingSet !== null && (
     <div
       className="pulse-card pulse-card-tight p-3 mb-4 flex flex-wrap items-center gap-2"
@@ -2660,11 +2680,11 @@ export function Workout(): JSX.Element {
           // §F-pass2-restoverlay-03 (MED Wave 11) — pass current exercise
           // name pentru contextual cue "Pauza · {name} recupereaza" mockup
           // pattern. Empty fallback when ai un workout fara nume (defensive).
-          currentExerciseName={currentExercise.name}
+          {...(restForUnstarted ? {} : { currentExerciseName: currentExercise.name })}
           // BUG preview (2026-06-03) — on the inter-exercise rest (last set just
           // logged, pendingAdvanceRef set) show the NEXT exercise so the user knows
           // what's coming; intermediate-set rests pass undefined (no spurious next).
-          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : undefined}
+          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : restForUnstarted ? currentExercise.name : undefined}
           // Founder UX #2 (2026-06-12) — the next set's prescribed load under the
           // timer. INTER-EXERCISE rest → the NEXT exercise's opening recommendation
           // (nextExerciseOpenKg/targetReps, scaled like the live target); folded into

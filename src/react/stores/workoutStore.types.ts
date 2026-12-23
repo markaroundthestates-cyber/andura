@@ -540,7 +540,8 @@ export interface WorkoutActions {
   // Bug 4 — optional explicit target slot. No arg keeps the raw exIdx+1 advance;
   // callers pass nextActiveIdx so the cursor skips dropped / already-completed
   // slots and never lands a spurious rest before finish.
-  advanceExercise: (toIdx?: number) => void;
+  /** `keepRest`: a running rest goes on, now for the exercise at `toIdx`. */
+  advanceExercise: (toIdx?: number, keepRest?: boolean) => void;
   markPRHit: (data?: PRData) => void;
   setLastRating: (rating: 'usoara' | 'normala' | 'grea') => void;
   setLiveRec: (rec: Exclude<WorkoutState['liveRec'], undefined>) => void;

@@ -1,4 +1,4 @@
-// The native screen: a machine lost mid-exercise, and a set corrected during the rest.
+// The native screen: a machine lost mid-exercise, a set corrected during the rest, the next lift skipped during it.
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -66,4 +66,17 @@ it('a set corrected during the rest: new kg, reps and rating, and the next set f
   expect(st().liveRec!.kg < 60 || st().liveRec!.reps < 8).toBe(true);
   expect(st()).toMatchObject({ phase: 'rest', restEndsAt: rest });
   expect(screen.getByTestId('rest-overlay')).toBeTruthy();
+});
+
+it('the next lift skipped during the rest: the same rest, now for the one after it', async () => {
+  const restEndsAt = Date.now() + 70_000;
+  await open({ history: { 0: done(4) }, phase: 'rest', restEndsAt, restInitialSec: 90, pendingAdvance: true });
+  await press('workout-menu-trigger');
+  await press('workout-menu-skip');
+  expect(Object.keys(DB.get('dp-exercise-pain') as object)).toEqual(['Seated Cable Row']);
+  expect(st()).toMatchObject({ exIdx: 2, phase: 'rest', restEndsAt, pendingAdvance: false });
+  expect(screen.getByTestId('rest-up-next')).toHaveTextContent(/Leg Press.*120 kg/);
+  expect(screen.queryByTestId('rest-context-line')).toBeNull();
+  await press('rest-skip');
+  expect(st()).toMatchObject({ exIdx: 2, setIdx: 0, phase: 'logging' });
 });

@@ -134,3 +134,25 @@ describe('live workout — correct a logged set', () => {
   });
 });
 
+
+describe('live workout — skip the next lift during the rest', () => {
+  it('the same rest goes on and leads to the lift after it; then a second skip ends the session', async () => {
+    const done = [1, 2, 3].map((i) => ({ kg: 60, reps: 8, rating: 'potrivit', timestamp: Date.now() - (4 - i) * 200_000, engineName: EN, exerciseName: EN }));
+    const endsAt = Date.now() + 70_000;
+    await fresh({ history: { 0: done }, phase: 'rest', restEndsAt: endsAt, restInitialSec: 90, pendingAdvance: true });
+    expect(screen.getByTestId('rest-overlay').textContent).toContain('Seated Cable Row');
+    tap('workout-menu-trigger');
+    tap('workout-menu-skip');
+    await settle();
+    expect(st()).toMatchObject({ exIdx: 2, phase: 'rest', restEndsAt: endsAt, restInitialSec: 90, pendingAdvance: false });
+    expect(screen.getByTestId('rest-overlay').textContent).toContain('Leg Press');
+    expect(screen.getByTestId('rest-overlay').textContent).toContain('120 kg');
+    expect(screen.getByTestId('rest-overlay').textContent).not.toContain('recupereaza');
+    expect(Object.keys(DB.get('dp-exercise-pain') as object)).toEqual(['Seated Cable Row']);
+    tap('workout-menu-trigger');
+    tap('workout-menu-skip');
+    await settle();
+    expect(screen.getByTestId('elsewhere')).toBeTruthy();
+    expect(st().restEndsAt).toBeNull();
+  });
+});

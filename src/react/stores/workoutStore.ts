@@ -438,16 +438,19 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // the raw exIdx+1 advance, byte-identical to before; callers pass
       // nextActiveIdx so the cursor skips dropped / already-completed slots and
       // never lands a spurious rest before finish.
-      advanceExercise: (toIdx) =>
+      advanceExercise: (toIdx, keepRest = false) =>
         set((s) => ({
           exIdx: typeof toIdx === 'number' && toIdx >= 0 ? toIdx : s.exIdx + 1,
           setIdx: 0,
-          phase: 'logging',
+          // The lift he was resting for was skipped: the rest is the same one.
+          ...(keepRest && s.phase === 'rest' ? { pendingAdvance: false } : {
+          phase: 'logging' as WorkoutPhase,
           // A rest left behind kept the partner's strip on "rest mm:ss" while training
           // the next exercise (audit 12-21).
           restEndsAt: null,
           restInitialSec: 0,
           pendingAdvance: false,
+          }),
         })),
 
       // WP-5 moat substitution — swap exercise at exIdx for an alternative. The
