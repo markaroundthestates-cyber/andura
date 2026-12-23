@@ -2422,8 +2422,9 @@ export const FLAGS = Object.freeze({
   dp_rest_day_session_swap_v1: { rollout: 1, default: true },
   // dp_other_group_relay_v1 (final review 2026-12-23) - another group picked on a training day ("Different
   // group"), or a rest day switched on for it: the next day was the same workout again and the skipped one
-  // was lost. The days left are laid out again as after a rest-day session (scheduleAdapter/restDaySwap.js).
-  // OFF -> only rest days. Pinned OFF in fp and calibration.
+  // was lost. The days left are laid out again as after a rest-day session (scheduleAdapter/restDaySwap.js),
+  // and the evening no longer offers to finish a workout that has a later day. OFF -> only rest days.
+  // Pinned OFF in fp and calibration.
   dp_other_group_relay_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a

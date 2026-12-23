@@ -45,7 +45,7 @@ function isWhole(s, sessions, share = WHOLE_SESSION) {
 /** The planned cluster a session did, its extra groups counted against: a beginner's upper day has no
  *  arm lifts, and back + chest + shoulders is upper, not push.
  *  @param {WeekSession} s @param {string[]} clusters @returns {WeekSession} */
-function named(s, clusters) {
+export function named(s, clusters) {
   if (!s.cluster) return s;
   let cluster = s.cluster;
   let best = -Infinity;
