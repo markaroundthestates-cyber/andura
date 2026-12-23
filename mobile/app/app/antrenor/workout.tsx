@@ -84,6 +84,7 @@ import { useHoldTimer } from '../../../../src/react/routes/screens/antrenor/work
 import { buzzHoldTarget, buzzHoldTargetIn } from '../../../lib/holdBuzz';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { useLateSet } from '../../../../src/react/routes/screens/antrenor/workout/useLateSet';
+import { useFinishTime } from '../../../../src/react/routes/screens/antrenor/workout/useFinishTime';
 import { useMoveSet } from '../../../../src/react/routes/screens/antrenor/workout/useMoveSet';
 import { recFor } from '../../../../src/react/lib/moveSet';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
@@ -1134,6 +1135,7 @@ function WorkoutScreen(): React.JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const finish = useFinishTime(exercises);
   const moveLoggedSet = useMoveSet({ exercises, slotAt, showNext, pendingAdvanceRef });
   const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
@@ -1653,6 +1655,7 @@ function WorkoutScreen(): React.JSX.Element {
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
         onLateSet={openLateSet}
+        finish={finish}
         onCancelSession={handleCancelSession}
         onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}

@@ -39,6 +39,8 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { X, MoreHorizontal, AlertCircle, SkipForward, Flag, ListPlus, Timer, Volume2, VolumeX, XCircle } from 'lucide-react';
 import { SessionElapsed } from './SessionElapsed';
+import { FinishTime } from './FinishTime';
+import type { Finish } from '../../routes/screens/antrenor/workout/useFinishTime';
 import { t } from '../../../i18n/index.js';
 
 interface SessionTimerProps {
@@ -60,6 +62,8 @@ interface SessionTimerProps {
   onFinishEarly?: () => void;
   onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
   onLateSet?: (() => void) | undefined; // the row shows only when a set could have been forgotten
+  /** Next to the clock; null = not known yet. */
+  finish?: Finish | null;
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   soundOn?: boolean; // drives Volume2/VolumeX icon + label "Sunet: pornit/oprit"
@@ -93,6 +97,7 @@ function SessionTimerImpl({
   onFinishEarly,
   onLeaveSoon,
   onLateSet,
+  finish = null,
   onToggleSound,
   onCancelSession,
   soundOn = true,
@@ -195,6 +200,7 @@ function SessionTimerImpl({
           <p className="text-sm text-ink2" data-testid="workout-progress">
             {t('workoutHeader.exerciseProgress', { n: exIdx + 1, total: totalExercises })}{' '}
             <SessionElapsed startedAt={sessionStart} />
+            <FinishTime finish={finish} />
           </p>
         </div>
         <div className="flex items-center gap-1">

@@ -3408,6 +3408,9 @@ export const FLAGS = Object.freeze({
   // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
   //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
   hold_timer_v1: { rollout: 1, default: true },
+  // finish_time_v1 — "Termini la 19:42" next to the workout clock, from the duration estimate and
+  //   his own pace. Display only. useFinishTime.ts.
+  finish_time_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

@@ -3033,7 +3033,8 @@
     "liveLabel": "{exercise} · {min} min"
   },
   "workoutHeader": {
-    "exerciseProgress": "Ex {n}/{total}"
+    "exerciseProgress": "Ex {n}/{total}",
+    "finishAt": "Termini la {time}"
   },
   "tdeeStrip": {
     "healthyFloorMsg": "Esti sub greutatea sanatoasa — hai sa crestem treptat, sanatos. Tinta de azi are un mic surplus, nu deficit. Daca slabesti fara sa vrei, merita o vorba cu un medic."

@@ -3033,7 +3033,8 @@
     "liveLabel": "{exercise} · {min} min"
   },
   "workoutHeader": {
-    "exerciseProgress": "Ex {n}/{total}"
+    "exerciseProgress": "Ex {n}/{total}",
+    "finishAt": "Done at {time}"
   },
   "tdeeStrip": {
     "healthyFloorMsg": "You're below a healthy weight — let's grow gradually and healthily. Today's target has a small surplus, not a deficit. If you're losing weight unintentionally, it's worth a word with a doctor."

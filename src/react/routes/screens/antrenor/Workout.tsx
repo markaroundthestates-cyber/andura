@@ -75,6 +75,7 @@ import { useHoldTimer } from './workout/useHoldTimer';
 import { haptic } from '../../../lib/motion';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { useLateSet } from './workout/useLateSet';
+import { useFinishTime } from './workout/useFinishTime';
 import { useMoveSet } from './workout/useMoveSet';
 import { recFor } from '../../../lib/moveSet';
 import { sessionPosition } from '../../../lib/timeCut';
@@ -1672,6 +1673,7 @@ export function Workout(): JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const finish = useFinishTime(exercises);
   const moveLoggedSet = useMoveSet({ exercises, slotAt, showNext, pendingAdvanceRef });
   const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
@@ -2206,6 +2208,7 @@ export function Workout(): JSX.Element {
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
         onLateSet={openLateSet}
+        finish={finish}
         onCancelSession={handleCancelSession}
         // Z-WAR (2026-06-12) — mirror the ⋯ menu open/close so the logging dock
         // yields (overlayOpen predicate) while the "Optiuni sesiune" sheet is up.
