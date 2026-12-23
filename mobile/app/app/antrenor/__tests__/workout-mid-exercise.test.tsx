@@ -63,6 +63,13 @@ it('"Ocupat" after 1 of 4 sets: 3 on the replacement; back again: the lift, its 
   expect(list()[0]).toMatchObject({ engineName: EN, sets: 4 });
   expect(st().history).toEqual({ 0: [expect.objectContaining({ kg: 60, engineName: EN })] });
 });
+it('the swap list never offers a lift planned today under its other name', async () => {
+  jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue({ ...PLAN, exercises: [ex('b', 'Cable Row', 50), ex('d', 'Lat Pulldown', 55)] } as never);
+  await open({ history: {} });
+  await press('wv2-ex-action-nuvreau');
+  expect(screen.getAllByTestId(/^swap-pick-row-/).length).toBeGreaterThan(2);
+  expect(screen.queryByText(/^(Wide-Grip )?Lat Pulldown$/)).toBeNull();
+});
 it('swapped, then the app is killed: "Back to" is still there and brings the lift and its set back', async () => {
   const view = await open({ history: { 0: done(1) } });
   await press('wv2-ex-action-ocupat');

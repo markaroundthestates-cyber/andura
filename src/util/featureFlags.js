@@ -3413,6 +3413,9 @@ export const FLAGS = Object.freeze({
   // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
   //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
   hold_timer_v1: { rollout: 1, default: true },
+  // swap_alias_known_v1 — the swap list compared names, so a lift already done or planned today
+  //   came back under its other name. withAliases in substitution.ts.
+  swap_alias_known_v1: { rollout: 1, default: true },
   // finish_time_v1 — "Termini la 19:42" next to the workout clock, from the duration estimate and
   //   his own pace. Display only. useFinishTime.ts.
   finish_time_v1: { rollout: 1, default: true },
