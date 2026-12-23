@@ -31,6 +31,11 @@ export function isAssisted(name) {
   return typeof name === 'string' && NAMES.has(name) && isEnabled('dp_assisted_lifts_v1');
 }
 
+/** @param {string} ex an assisted lift @returns {string[]} the same movement without help */
+export const freeVersionsOf = (ex) => ASSISTED[ex] ?? [];
+/** @param {string} ex a free lift @returns {string[]} its versions with help */
+export const assistedVersionsOf = (ex) => Object.keys(ASSISTED).filter((n) => ASSISTED[n]?.includes(ex));
+
 /** The kg that counts as strength and tonnage: none of the help. @param {string|null|undefined} name @param {number} kg */
 export function loadOf(name, kg) {
   return isAssisted(name) ? 0 : kg;
@@ -109,7 +114,7 @@ export function helpAboveZero(ex, kg, reps, rows, now, hi = Infinity) {
  * His sessions on the lift, newest first: the help he ended on, the middle set and how the
  * last one felt. @param {ReadonlyArray<any>} rows newest-first SET rows
  */
-function sessionsOf(rows) {
+export function sessionsOf(rows) {
   /** @type {Map<unknown, any[]>} */
   const by = new Map();
   for (const l of rows) {
@@ -159,7 +164,9 @@ function assistedPlan(dp, ex, { today, nowMs, phase, holdBack, sex }) {
   const { kg, reps } = last;
   holdBack = holdBack || lastWasRushed(dp.getLogs(ex, 24, true));
   const easier = more(kg, ex), harder = less(kg, ex);
-  if (today - last.ts >= dp.RETURN_GAP_MIN_WEEKS * dp._WEEK_MS) {
+  // Free ones in between are no break (dp_assisted_to_free_v1): he goes on with the help he had.
+  const lately = isEnabled('dp_assisted_to_free_v1') ? Math.max(last.ts, ...freeVersionsOf(ex).map((n) => Number(dp.getLogs(n, 1)[0]?.ts) || 0)) : last.ts;
+  if (today - lately >= dp.RETURN_GAP_MIN_WEEKS * dp._WEEK_MS) {
     return rec(easier, lo, 3, 'RETURN DELOAD', '🟡 Revenire dupa pauza', `Revenire dupa pauza · ${easier} kg ajutor azi, apoi il scadem treptat.`, 0);
   }
   const missed = reps < lo;

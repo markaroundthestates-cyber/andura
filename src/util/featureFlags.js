@@ -3416,6 +3416,21 @@ export const FLAGS = Object.freeze({
   //   stayed on one load. A hard set fails under the bottom of the range it was asked for.
   //   dp/repRange.js failedUnder. Pinned OFF in fp + sims.
   dp_fail_asked_range_v1: { rollout: 1, default: true },
+  // dp_stack_top_v1 (2026-12-23) — at the last pin of the stack he entered the target stayed
+  //   80 kg x 12 for good and was called stagnant after three sessions: from there the reps go on
+  //   (20 on a big compound, 30 elsewhere), then another lift is offered. Without an entered stack
+  //   the end of the generic list is no limit. dp/stackTop.js, config/weights.js. Pinned OFF in fp + sims.
+  dp_stack_top_v1: { rollout: 1, default: true },
+  // dp_assisted_to_free_v1 (2026-12-23) — assisted dips / pull-ups never led to the free ones:
+  //   three sessions with help under a fifth of his weight that promise five free reps bring the
+  //   lift proposal; the first free session asks for 3-6 reps with no added weight, and one session
+  //   back on the assisted one undoes the swap. dp/freeLift.js, liftProposal.js. Pinned OFF in fp + sims.
+  dp_assisted_to_free_v1: { rollout: 1, default: true },
+  // dp_first_back_set_v1 (2026-12-23) — on the first day back after three weeks off a main lift
+  //   opened on its working load. One of its sets is now a lighter one at the start, with the reps
+  //   that keep kg x reps (45 kg x 8 -> 40 x 9 first); no set more, and only on a lift with three
+  //   sets or more that day. The day's first lift keeps its warm-up ramp. dp/firstBackSet.js. Pinned OFF in fp + sims.
+  dp_first_back_set_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */
