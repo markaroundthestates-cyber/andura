@@ -65,3 +65,36 @@ describe('every chosen day has a workout', () => {
     expect((await getTodayWorkout({ trainOnRestDay: true })).exercises.length).toBeGreaterThan(0);
   }, 60000);
 });
+
+// dp_kept_days_minimum_v1 (final review 2026-12-23): the four days kept the sets and minutes of a day of
+// the three-day week: strength at 65 was at chest 5 of 8 and back 6 of 10, then 4 and 4 from the second week.
+describe('over 60 on four days: the weekly minimum of the big groups', () => {
+  const FEW = { dp_kept_days_minimum_v1: false };
+  const BIG = { piept: 8, spate: 10, umeri: 8, 'picioare-quads': 8, 'picioare-hamstrings': 6 };
+  const man = (/** @type {object} */ data) => ({ days: 4, sex: 'm', data: { age: 65, weight: 80, ...data } });
+  const under = (/** @type {any[]} */ week) => {
+    const sets = weekSets(week);
+    return Object.entries(BIG).filter(([g, n]) => (sets[g] ?? 0) < n).map(([g]) => `${g} ${sets[g] ?? 0}`);
+  };
+  const longest = (/** @type {any[]} */ week) => Math.max(...week.map((w) => w.estimatedDuration));
+
+  it.each([
+    ['strength, intermediate', { goal: 'forta', experience: 'intermediar' }],
+    ['muscle gain, advanced', { goal: 'masa', experience: 'avansat' }],
+  ])('%s', async (_n, data) => {
+    const week = await firstWeek(man(data), undefined, { log: true });
+    expect(under(week)).toEqual([]);
+    expect(under(await firstWeek(man(data), FEW, { log: true }))).not.toEqual([]);
+    for (const w of week) expect(setsOf(w)).toBeLessThanOrEqual(22);
+    expect(longest(week)).toBeLessThanOrEqual(90);
+  }, 60000);
+
+  it.each([
+    ['a beginner of 65, muscle gain, keeps 17 sets', { days: 4, sex: 'm', data: { age: 65, experience: 'incepator' } }],
+    ['three days at 65', { days: 3, sex: 'm', data: { age: 65, goal: 'forta' } }],
+    ['four days at 45', { days: 4, sex: 'm', data: { age: 45, goal: 'forta' } }],
+  ])('%s: the same week', async (_n, p) => {
+    const brief = (/** @type {any[]} */ x) => JSON.stringify(x.map((w) => w.exercises.map((e) => [e.engineName, e.sets, e.targetReps, e.targetKg])));
+    expect(brief(await firstWeek(p))).toBe(brief(await firstWeek(p, FEW)));
+  }, 60000);
+});

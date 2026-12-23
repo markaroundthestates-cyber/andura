@@ -56,7 +56,7 @@ import { pickAlternativeCluster } from './alternativeCluster.js';
 import { reshapeWithinActiveDays } from './injuredCapOwnDays.js';
 import { injuredCapApplies } from '../../injuredDayCap.js';
 import { loggedToday, planSecondSession, restOfDay, secondSessionExercises } from './secondSession.js';
-import { owedTonight, relayWeek, weekSessions } from './secondSessionWeek.js';
+import { mainGroups, owedTonight, relayWeek, weekSessions } from './secondSessionWeek.js';
 import { pickExtraDayCluster, extraDaySets } from './extraDay.js';
 import { relayAfterRestDay } from './restDaySwap.js';
 import { weeklySessionsPerGroup, homeDayDivisors } from './weeklySessions.js';
@@ -341,7 +341,12 @@ function planFromPipeline(userState, options, results, pre) {
       : resolvedActiveWeek;
   const keptWeek = keepDays && maxDays === null && resolvedActiveWeek.filter(Boolean).length > effectiveMaxDays;
   const splitRebalance = isEnabled('dp_split_rebalance_v1') && (keptWeek ? 'in-turn' : true);
-  const keptCap = (/** @type {number|null} */ cap) => (keptWeek && cap !== null && activeWeek.filter(Boolean).length === 4 ? Math.max(cap, 17) : cap);
+  // dp_kept_days_minimum_v1 - over 60 on four kept days an upper day needs 20 sets for the weekly minimums, 22 with abs
+  // (a beginner's arms wait: 17), and as many minutes as his longest day had when three days did the work.
+  const keptFour = keptWeek && activeWeek.filter(Boolean).length === 4;
+  const keptBeginner = resolveExperienceId(userState?.user) === 'incepator';
+  const keptMinimum = keptFour && isEnabled('dp_kept_days_minimum_v1');
+  const keptCap = (/** @type {number|null} */ cap) => (keptFour && cap !== null ? Math.max(cap, keptMinimum && !keptBeginner ? 22 : 17) : cap);
   // A day the reshape turned from nominal-training into REST is now a real rest day:
   // return null (the same contract the calendar-override rest-day check uses above).
   // When the flag is OFF / not applicable, activeWeek === resolvedActiveWeek and this
@@ -406,9 +411,10 @@ function planFromPipeline(userState, options, results, pre) {
   // today and the previewed one is still to come, not skipped.
   const midnight = (/** @type {number} */ d) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - dayIdx + d).getTime();
   const realIdx = userState?.weekContext?.weekStartMs === midnight(0) ? userState.weekContext.todayIdx ?? dayIdx : dayIdx;
-  const relayFrom = (/** @type {number} */ from) => (restSwap ? relayAfterRestDay({
+  const otherGroup = isEnabled('dp_other_group_relay_v1');
+  const relayFrom = (/** @type {number} */ from, otherBefore = 7, sessions = weekDone) => (restSwap ? relayAfterRestDay({
     plan: weekPlan,
-    sessions: weekDone,
+    sessions,
     from,
     enginePick: (d) => pickExtraDayCluster({
       activeWeek,
@@ -419,6 +425,8 @@ function planFromPipeline(userState, options, results, pre) {
       owedClusters,
       weekTail,
     }),
+    otherGroup,
+    otherBefore,
   }) : null);
   const trainedOn = (/** @type {number} */ d) => weekDone.some((s) => s.day === d);
   const restRelay = relayFrom(realIdx < dayIdx && trainedOn(realIdx) ? realIdx + 1 : Math.min(realIdx, dayIdx));
@@ -479,7 +487,10 @@ function planFromPipeline(userState, options, results, pre) {
     ? planSecondSession({
       done: doneToday,
       dayCluster: activeWeek[dayIdx] ? doneEarly?.cluster ?? plannedCluster(dayIdx) : null,
-      tomorrowCluster: activeWeek[(dayIdx + 1) % 7] ? plannedCluster((dayIdx + 1) % 7) : null,
+      // Another group this morning: tomorrow is laid out again once the day is over.
+      tomorrowCluster: activeWeek[(dayIdx + 1) % 7]
+        ? (otherGroup && !relaidNext ? relayFrom(dayIdx + 1, dayIdx)?.[dayIdx + 1]?.cluster ?? clusterForDay(activeWeek, (dayIdx + 1) % 7, focusPreset, splitRebalance, owedClusters, weekTail) : plannedCluster((dayIdx + 1) % 7))
+        : null,
       bonusCluster,
       tired: fullSecond ? Object.keys(recoveryNow).filter((g) => recoveryNow[g] === 'fatigued') : [],
       picked: userPick,
@@ -1958,9 +1969,15 @@ function planFromPipeline(userState, options, results, pre) {
   // Not on a bonus day, when he picked another group, or on a one-day week. A deload keeps the
   // week's layout (which groups train today) and asks for no sets.
   const mevFloor = (() => {
-    if (!isEnabled('dp_weekly_mev_floor_v1') || extraCluster || wantDifferentMuscle || !activeWeek[dayIdx] || (second && second.mode !== 'finish')) return null;
+    if (!isEnabled('dp_weekly_mev_floor_v1') || extraCluster || !activeWeek[dayIdx] || (second && second.mode !== 'finish')) return null;
+    // dp_other_group_relay_v1 - he picked another group and the days left will change places for it: his
+    // pick is a day of the week like any other.
+    const picked = wantDifferentMuscle && otherGroup && !second
+      ? relayFrom(dayIdx + 1, 7, [...weekDone, { day: dayIdx, ts: date.getTime(), groups: mainGroups(cluster), total: Infinity, cluster }])
+      : null;
+    if (wantDifferentMuscle && !picked) return null;
     const week = activeIdxsForOrdinal.map((day) => ({
-      day, cluster: day === dayIdx ? cluster : plannedCluster(day),
+      day, cluster: day === dayIdx ? cluster : picked?.[day]?.cluster ?? plannedCluster(day),
     }));
     if (week.length < 2) return null;
     const maintenanceDose = userState?.user?.goal === 'mentenanta'
@@ -2111,6 +2128,7 @@ function planFromPipeline(userState, options, results, pre) {
     // only — never read by the prescription hash). The React MRV-ceiling seam reads
     // these to re-compose the week's sibling days for the exact delivered recompute.
     __activeWeek: activeWeek,
+    ...(keptMinimum ? { __dayMaxMin: keptBeginner ? 75 : 90 } : {}),
     __dayIdx: dayIdx,
     // dp_lone_day_mev_time_v1 — groups trained once a week (the React time trim keeps
     // them at their MEV dose, mevSafeTrim).
