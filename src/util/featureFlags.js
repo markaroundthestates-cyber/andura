@@ -3370,6 +3370,11 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // swap_remaining_sets_v1 — a lift replaced after one of its three sets came back with all
+  //   three on the replacement: four sets for the muscle instead of three. The replacement
+  //   takes only the sets left, and going back to the first lift (or adding a skipped one
+  //   back) finds the sets already done on it. useWorkoutSwap.ts, workoutStore.ts.
+  swap_remaining_sets_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

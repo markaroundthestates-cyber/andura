@@ -134,6 +134,26 @@ function retireSlotSets(
   return { ...rest, [slot]: retired };
 }
 
+const retiredOf = (history: Record<number, ExerciseHistoryEntry[]>, name: string | undefined) =>
+  Object.entries(history).filter(([k, sets]) => Number(k) >= RETIRED_SLOT_BASE && name !== undefined && sets[0]?.engineName === name);
+
+/** Sets done on `name` before its slot was given to another lift. */
+export const retiredSetsOf = (history: Record<number, ExerciseHistoryEntry[]>, name: string | undefined): number =>
+  retiredOf(history, name).reduce((n, [, sets]) => n + sets.length, 0);
+
+/** The other way: the sets done on `name` before its slot was given away are back in it. */
+function resumeSlotSets(
+  history: Record<number, ExerciseHistoryEntry[]>,
+  exIdx: number,
+  name: string | undefined,
+): Record<number, ExerciseHistoryEntry[]> {
+  if (!name || !isEnabled('swap_remaining_sets_v1')) return history;
+  const mine = retiredOf(history, name);
+  if (mine.length === 0) return history;
+  const rest = Object.fromEntries(Object.entries(history).filter((e) => !mine.some(([k]) => k === e[0])));
+  return { ...rest, [exIdx]: mine.flatMap(([, sets]) => sets).sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0)) };
+}
+
 // The kept session list (Workout re-mount source) with slot `fromIdx` moved to
 // `toIdx` — the same move the screen makes on its local list. Left as-is when
 // it belongs to another session or the indices fall outside it.
@@ -436,11 +456,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // when swapping the CURRENT exercise, reset setIdx/phase so the new
       // movement starts fresh at set 1. Never touches sessionStart/streak/
       // lastSession/sessionsHistory/other-index history (safety contract §8.5).
-      swapExercise: (exIdx, performed) =>
+      swapExercise: (exIdx, performed, resume = false) =>
         set((s) => {
           const isCurrent = s.exIdx === exIdx;
+          const retired = retireSlotSets(s.history, exIdx);
           return {
-            history: retireSlotSets(s.history, exIdx),
+            history: resume ? resumeSlotSets(retired, exIdx, performed?.engineName) : retired,
             // Record the substitute actually performed at this slot so the saved
             // session (PostRpe) reflects what was DONE, not the original plan
             // (history-records-recommendation bug 2026-06-03).
@@ -648,8 +669,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       restoreExercise: (exIdx) =>
         set((s) => {
           if (!s.droppedExercises[exIdx]) return {};
-          const { [exIdx]: _restored, ...rest } = s.droppedExercises;
+          const { [exIdx]: restored, ...rest } = s.droppedExercises;
           return {
+            history: resumeSlotSets(s.history, exIdx, restored?.engineName),
             droppedExercises: rest,
             exIdx,
             setIdx: 0,

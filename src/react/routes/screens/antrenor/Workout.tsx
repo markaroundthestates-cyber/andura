@@ -824,7 +824,7 @@ export function Workout(): JSX.Element {
     // startSlot reads the set index at the exercise change only (a resumed mid-exercise
     // session starts on its own slot); the post-log handler moves each next set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeExIdx, targetKg, currentExercise.targetReps, currentExercise.targetSec, shapeKey]);
+  }, [safeExIdx, currentExercise.id, targetKg, currentExercise.targetReps, currentExercise.targetSec, shapeKey]);
 
   // §F-pass2-setloginput-02 — each new set begins at pre-log `tinta`. Keyed on
   // exercise (safeExIdx) + set index (currentSetIdx bumps when a set logs into

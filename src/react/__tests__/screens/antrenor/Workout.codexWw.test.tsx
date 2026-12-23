@@ -87,7 +87,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); toast.clear(); _resetI18nCache(); });
 
 describe('#2 progress bar after a mid-exercise swap', () => {
-  it('2 sets kept from the swapped lift count in the total: 6/8, not 6/6 with 3 sets left', async () => {
+  it('2 sets kept from the swapped lift count in the total: 4/6, not 4/4 with 3 sets left', async () => {
     renderWorkout();
     await waitLoaded();
     act(() => { useWorkoutStore.setState({ history: { 0: [set(60), set(60)] } }); });
@@ -95,9 +95,9 @@ describe('#2 progress bar after a mid-exercise swap', () => {
     fireEvent.click(await screen.findByTestId('swap-pick-row-0'));
     await waitFor(() => expect(screen.getByTestId('wv2-exname').textContent).not.toContain('inclinat cu bara'));
     const hist = useWorkoutStore.getState().history;
-    act(() => { useWorkoutStore.setState({ history: { ...hist, 0: [set(50), set(50), set(50)] }, exIdx: 1, phase: 'logging' }); });
+    act(() => { useWorkoutStore.setState({ history: { ...hist, 0: [set(50)] }, exIdx: 1, phase: 'logging' }); });
     await waitFor(() => expect(screen.getByTestId('wv2-exname').textContent).toContain('Impins inclinat'));
-    expect(screen.getByTestId('workout-progress-sets').textContent).toMatch(/6\D+8/);
+    expect(screen.getByTestId('workout-progress-sets').textContent).toMatch(/4\D+6/);
   });
 });
 

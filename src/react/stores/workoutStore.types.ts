@@ -589,7 +589,12 @@ export interface WorkoutActions {
    *     returns to 'logging' at setIdx 0 (the new exercise starts fresh).
    * A swap on a NOT-yet-started exercise (no sets logged) is a no-op on history.
    */
-  swapExercise: (exIdx: number, performed?: { id: string; name: string; engineName?: string }) => void;
+  swapExercise: (
+    exIdx: number,
+    performed?: { id: string; name: string; engineName?: string },
+    /** Back to a lift this slot already had: the sets done on it come back with it. */
+    resume?: boolean,
+  ) => void;
   /**
    * EDIT-LOG (founder 2026-07-15) — correct a mis-logged set's kg/reps.
    *
