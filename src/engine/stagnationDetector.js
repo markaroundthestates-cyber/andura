@@ -7,6 +7,8 @@ import { isoWeek } from '../util/isoWeek.js';
 import { isAssisted } from './dp/assistedLift.js';
 import { loggedNameMatchesCI } from './dp/logIdentity.js';
 import { withoutShortRest } from './dp/shortRest.js';
+import { enteredStackTop } from '../config/weights.js';
+import { isEnabled } from '../util/featureFlags.js';
 
 /**
  * @typedef {Object} StagnationLog
@@ -63,6 +65,21 @@ export function weeklyProgression(exerciseName, logs) {
 }
 
 /**
+ * dp_stack_top_v1 — his newest session has a set of 12+ on the last pin of the stack he entered:
+ * the load cannot rise, and the estimate above does not read more than 12 reps.
+ * @param {string} exerciseName @param {Array<StagnationLog>} logs
+ */
+function fullAtStackTop(exerciseName, logs) {
+  const top = isEnabled('dp_stack_top_v1') ? enteredStackTop(exerciseName) : 0;
+  if (!(top > 0)) return false;
+  const matches = loggedNameMatchesCI(exerciseName);
+  const mine = logs.filter((l) => matches(l.ex) && Number(l.ts) > 0);
+  const day = new Date(Math.max(...mine.map((l) => Number(l.ts)))).toDateString();
+  return mine.some((l) => new Date(Number(l.ts)).toDateString() === day
+    && Math.abs(Number(l.w) - top) <= 0.25 && parseInt(String(l.reps), 10) >= 12);
+}
+
+/**
  * Numara saptamanile consecutive de stagnare la final de serie.
  * Stagnare = crestere < 1% fata de saptamana precedenta.
  * @param {string} exerciseName
@@ -71,6 +88,7 @@ export function weeklyProgression(exerciseName, logs) {
  */
 export function detectStagnation(exerciseName, logs) {
   const found = stagnationOf(weeklyProgression(exerciseName, logs));
+  if (found.stagnationWeeks && fullAtStackTop(exerciseName, logs)) return { ...found, stagnationWeeks: 0 };
   // dp_short_rest_v1 — a week is not flat because he rushed a rest (dp/shortRest.js).
   const rested = withoutShortRest(logs);
   if (rested === logs || !found.stagnationWeeks) return found;

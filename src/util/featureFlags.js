@@ -3402,6 +3402,11 @@ export const FLAGS = Object.freeze({
   //   stayed on one load. A hard set fails under the bottom of the range it was asked for.
   //   dp/repRange.js failedUnder. Pinned OFF in fp + sims.
   dp_fail_asked_range_v1: { rollout: 1, default: true },
+  // dp_stack_top_v1 (2026-12-23) — at the last pin of the stack he entered the target stayed
+  //   80 kg x 12 for good and was called stagnant after three sessions: from there the reps go on
+  //   (20 on a big compound, 30 elsewhere), then another lift is offered. Without an entered stack
+  //   the end of the generic list is no limit. dp/stackTop.js, config/weights.js. Pinned OFF in fp + sims.
+  dp_stack_top_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

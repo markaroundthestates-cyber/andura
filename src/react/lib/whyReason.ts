@@ -67,6 +67,9 @@ const WHY_REASON_KEY: Readonly<Record<string, string>> = {
   TECHNIQUE: 'why.reason.plateau',
   'SCALE BACK': 'why.reason.technique',
   'RETURN DELOAD': 'why.reason.returnDeload',
+  'TOP REPS': 'why.reason.stackTop',
+  'TOP HOLD': 'why.reason.hardSession',
+  'TOP SLOW': 'why.reason.stackTopSlow',
 };
 
 /** The set of distinct why.reason.* keys (for the no-jargon ban test). */

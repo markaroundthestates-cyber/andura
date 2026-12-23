@@ -47,11 +47,11 @@ export function withAcceptedSwaps(regular, sessions, swaps, nowMs) {
  * @param {{
  *   nowMs: number, firstMs: number, state: ProposalState, regular: Map<string, number>,
  *   lastDone: Map<string, number>, advanced: boolean, allowed: (name: string) => boolean,
- *   stalledWeeks: (name: string) => number,
+ *   stalledWeeks: (name: string) => number, maxedOut?: (name: string) => boolean,
  * }} o firstMs = his first session
  * @returns {LiftProposal|null}
  */
-export function findProposal(today, { nowMs, firstMs, state, regular, lastDone, advanced, allowed, stalledWeeks }) {
+export function findProposal(today, { nowMs, firstMs, state, regular, lastDone, advanced, allowed, stalledWeeks, maxedOut }) {
   if (!(nowMs - firstMs >= HISTORY_DAYS * DAY_MS)) return null;
   if (nowMs - state.lastAt < EVERY_DAYS * DAY_MS * (1 + state.refusals)) return null;
   /** @type {(LiftProposal & {gain: number})|null} */
@@ -62,7 +62,8 @@ export function findProposal(today, { nowMs, firstMs, state, regular, lastDone, 
     const move = movementKey(from, meta, true);
     const mine = consensusScore(from, advanced);
     const twins = usedVariantTwins(from);
-    const stalled = stalledWeeks(from) >= STALLED_WEEKS;
+    const maxed = maxedOut?.(from) === true; // the machine has no more to give (dp/stackTop.js)
+    const stalled = maxed || stalledWeeks(from) >= STALLED_WEEKS;
     for (const [to, m] of Object.entries(EXERCISE_METADATA)) {
       if (m.status !== 'CORE_AUTO' || !isReviewed(to) || m.tier !== meta.tier || m.muscle_target_primary !== meta.muscle_target_primary) continue;
       if (to === from || today.includes(to) || regular.has(to) || twins.includes(to) || state.refused.includes(to)) continue;
@@ -71,7 +72,7 @@ export function findProposal(today, { nowMs, firstMs, state, regular, lastDone, 
       const better = isReviewed(from) && clearlyBetter(score, mine);
       if (!better && !(stalled && mine - score < SCORE_TIE)) continue;
       const gain = score - mine;
-      if (!best || gain > best.gain || (gain === best.gain && to < best.to)) best = { from, to, reason: better ? 'better' : 'stalled', gain };
+      if (!best || gain > best.gain || (gain === best.gain && to < best.to)) best = { from, to, reason: better ? 'better' : maxed ? 'top' : 'stalled', gain };
     }
   }
   return best && { from: best.from, to: best.to, reason: best.reason };

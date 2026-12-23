@@ -42,6 +42,7 @@ import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { stackMaxedOut } from '../../engine/dp/stackTop.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
 import { assistedStartKg, helpAboveZero, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
 import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
@@ -1652,6 +1653,7 @@ function proposalFor(
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
     allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
     stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
+    maxedOut: (n) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
   });
 }
 

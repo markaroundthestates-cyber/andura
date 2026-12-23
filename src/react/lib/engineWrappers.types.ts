@@ -211,7 +211,7 @@ export interface PlannedWorkoutOutput {
   // accumulated fatigue ('reactive'). null/absent = no active deload.
   deloadKind?: 'scheduled' | 'reactive' | null;
   // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
-  liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' };
+  liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' | 'top' };
   // No exercises today because he excluded every lift of the day.
   emptiedByExclusions?: boolean;
   exercises: PlannedExercise[]; // Phase 4 task_10 — rich aggregate Workout/WorkoutPreview consume
