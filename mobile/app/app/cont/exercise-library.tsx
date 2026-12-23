@@ -1,15 +1,16 @@
 // ══ EXERCISE LIBRARY (RN port, route '/app/cont/exercise-library') ══════════
 // RN twin of src/react/routes/screens/cont/ExerciseLibrary.tsx.
 import { useMemo, useState } from 'react';
-import { ScrollView, View, Text } from 'react-native';
-import { ChevronRight, ChevronDown, Ban, RotateCcw } from 'lucide-react-native';
+import { ScrollView, View, Text, TextInput } from 'react-native';
+import { ChevronRight, ChevronDown, Ban, RotateCcw, Search } from 'lucide-react-native';
 import { EXERCISE_METADATA } from '../../../../src/engine/exerciseLibrary.js';
 import {
   removeMissingEquipmentExercise,
   getMissingEquipmentExercises,
 } from '../../../../src/engine/schedule/scheduleAdapter.js';
 import type { ExerciseMetadata } from '../../../../src/engine/exerciseSchema';
-import { toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { liftMatches, textMatches, toExerciseDisplay } from '../../../../src/react/lib/exerciseDisplay';
+import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { excludeExercise } from '../../../../src/react/lib/excludeExercise';
 import { goto } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
@@ -78,6 +79,12 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
 
   const groups = useMemo(() => buildGroups(), []);
   const current = selectedGroup ? groups.find((g) => g.key === selectedGroup) ?? null : null;
+  const [query, setQuery] = useState('');
+  // The open group, or everything that matches the search.
+  const searching = current === null && query.trim().length >= 2;
+  const shown = searching
+    ? { key: 'search', items: groups.flatMap((g) => g.items).filter((i) => liftMatches(i.engineName, query) || textMatches(muscleLabel(i.primary), query)) }
+    : current;
 
   function handleBack(): void {
     if (selectedGroup) {
@@ -95,8 +102,27 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
       {(!embedded || selectedGroup !== null) && (
         <SubHeader title={title} onBack={handleBack} testIdBack="exercise-library-back" />
       )}
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
-        {current === null ? (
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
+        {current === null && isEnabled('library_search_v1') && (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
+            <Search size={18} color={colors.ink3} />
+            <TextInput
+              testID="exercise-library-search"
+              value={query}
+              onChangeText={(q) => {
+                setQuery(q);
+                setExpanded(null);
+              }}
+              placeholder={t('exerciseLibrary.search')}
+              placeholderTextColor={colors.ink3}
+              accessibilityLabel={t('exerciseLibrary.search')}
+              autoCorrect={false}
+              returnKeyType="search"
+              style={{ flex: 1, minHeight: 48, fontSize: 16, color: colors.ink }}
+            />
+          </Card>
+        )}
+        {shown === null ? (
           <>
             <Text className="font-mono uppercase" style={{ fontSize: 11, letterSpacing: 1.4, color: colors.ink3, marginBottom: 4 }}>
               {t('exerciseLibrary.groupsIntro')}
@@ -143,9 +169,13 @@ export default function ExerciseLibrary({ embedded = false }: { embedded?: boole
               </Card>
             )}
           </>
+        ) : shown.items.length === 0 ? (
+          <Text testID="exercise-library-search-empty" style={{ fontSize: 14, color: colors.ink2 }}>
+            {t('exerciseLibrary.searchEmpty')}
+          </Text>
         ) : (
-          <View testID={`exercise-library-list-${current.key}`} style={{ gap: 10 }}>
-            {current.items.map((item) => {
+          <View testID={`exercise-library-list-${shown.key}`} style={{ gap: 10 }}>
+            {shown.items.map((item) => {
               const display = toExerciseDisplay(item.engineName);
               const meta = LIBRARY[item.engineName];
               const isOpen = expanded === item.engineName;

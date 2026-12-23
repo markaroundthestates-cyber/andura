@@ -3123,6 +3123,8 @@
     "dismissCta": "Mai tarziu"
   },
   "exerciseLibrary": {
+    "search": "Cauta un exercitiu",
+    "searchEmpty": "Nu am gasit niciun exercitiu cu numele asta.",
     "title": "Biblioteca de exercitii",
     "groupsIntro": "Alege o grupa musculara pentru a vedea exercitiile.",
     "empty": "Nu sunt exercitii disponibile inca.",

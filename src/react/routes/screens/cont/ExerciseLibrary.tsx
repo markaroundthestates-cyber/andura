@@ -22,14 +22,15 @@
 import type { JSX } from 'react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, ChevronDown, Ban, RotateCcw } from 'lucide-react';
+import { ChevronRight, ChevronDown, Ban, RotateCcw, Search } from 'lucide-react';
 import { EXERCISE_METADATA } from '../../../../engine/exerciseLibrary.js';
 import {
   removeMissingEquipmentExercise,
   getMissingEquipmentExercises,
 } from '../../../../engine/schedule/scheduleAdapter.js';
 import type { ExerciseMetadata } from '../../../../engine/exerciseSchema';
-import { toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { liftMatches, textMatches, toExerciseDisplay } from '../../../lib/exerciseDisplay';
+import { isEnabled } from '../../../../util/featureFlags.js';
 import { excludeExercise } from '../../../lib/excludeExercise';
 import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
@@ -111,6 +112,12 @@ export function ExerciseLibrary({ embedded = false }: { embedded?: boolean } = {
 
   const groups = useMemo(() => buildGroups(), []);
   const current = selectedGroup ? groups.find((g) => g.key === selectedGroup) ?? null : null;
+  const [query, setQuery] = useState('');
+  // The open group, or everything that matches the search.
+  const searching = current === null && query.trim().length >= 2;
+  const shown = searching
+    ? { key: 'search', items: groups.flatMap((g) => g.items).filter((i) => liftMatches(i.engineName, query) || textMatches(muscleLabel(i.primary), query)) }
+    : current;
 
   // Back: in-screen drill-up when a group is open; otherwise leave to Cont.
   const handleBack = (): void => {
@@ -136,7 +143,22 @@ export function ExerciseLibrary({ embedded = false }: { embedded?: boolean } = {
       )}
 
       <div className={embedded ? 'p-5' : 'flex-1 overflow-y-auto p-5'}>
-        {current === null ? (
+        {current === null && isEnabled('library_search_v1') && (
+          <div className="relative mb-4">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink3 pointer-events-none" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => { setQuery(e.target.value); setExpanded(null); }}
+              data-testid="exercise-library-search"
+              placeholder={t('exerciseLibrary.search')}
+              aria-label={t('exerciseLibrary.search')}
+              autoComplete="off"
+              className="pulse-card pulse-card-tight w-full pl-9 pr-3 py-3 text-base text-ink bg-transparent placeholder:text-ink3"
+            />
+          </div>
+        )}
+        {shown === null ? (
           // ── LEVEL 1 — muscle-group list ──────────────────────────────────
           <>
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink3 mb-4">
@@ -170,15 +192,17 @@ export function ExerciseLibrary({ embedded = false }: { embedded?: boolean } = {
               </div>
             )}
           </>
+        ) : shown.items.length === 0 ? (
+          <p className="text-sm text-ink2" data-testid="exercise-library-search-empty">{t('exerciseLibrary.searchEmpty')}</p>
         ) : (
           // ── LEVEL 2 — exercises for the selected group ───────────────────
-          <div className="pulse-card p-1 overflow-hidden animate-card-rise" data-testid={`exercise-library-list-${current.key}`}>
-            {current.items.map((entry, idx) => {
+          <div className="pulse-card p-1 overflow-hidden animate-card-rise" data-testid={`exercise-library-list-${shown.key}`}>
+            {shown.items.map((entry, idx) => {
               const display = toExerciseDisplay(entry.engineName);
               const meta = LIBRARY[entry.engineName];
               const isOpen = expanded === entry.engineName;
               const isMissing = missingList.includes(entry.engineName);
-              const isLast = idx === current.items.length - 1;
+              const isLast = idx === shown.items.length - 1;
               const secondary = (meta?.muscle_target_secondary ?? [])
                 .map((m) => muscleLabel(m))
                 .join(', ');
