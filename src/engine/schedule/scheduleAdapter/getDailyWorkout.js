@@ -341,7 +341,12 @@ function planFromPipeline(userState, options, results, pre) {
       : resolvedActiveWeek;
   const keptWeek = keepDays && maxDays === null && resolvedActiveWeek.filter(Boolean).length > effectiveMaxDays;
   const splitRebalance = isEnabled('dp_split_rebalance_v1') && (keptWeek ? 'in-turn' : true);
-  const keptCap = (/** @type {number|null} */ cap) => (keptWeek && cap !== null && activeWeek.filter(Boolean).length === 4 ? Math.max(cap, 17) : cap);
+  // dp_kept_days_minimum_v1 - over 60 on four kept days an upper day needs 20 sets for the weekly minimums, 22 with abs
+  // (a beginner's arms wait: 17), and as many minutes as his longest day had when three days did the work.
+  const keptFour = keptWeek && activeWeek.filter(Boolean).length === 4;
+  const keptBeginner = resolveExperienceId(userState?.user) === 'incepator';
+  const keptMinimum = keptFour && isEnabled('dp_kept_days_minimum_v1');
+  const keptCap = (/** @type {number|null} */ cap) => (keptFour && cap !== null ? Math.max(cap, keptMinimum && !keptBeginner ? 22 : 17) : cap);
   // A day the reshape turned from nominal-training into REST is now a real rest day:
   // return null (the same contract the calendar-override rest-day check uses above).
   // When the flag is OFF / not applicable, activeWeek === resolvedActiveWeek and this
@@ -2121,6 +2126,7 @@ function planFromPipeline(userState, options, results, pre) {
     // only — never read by the prescription hash). The React MRV-ceiling seam reads
     // these to re-compose the week's sibling days for the exact delivered recompute.
     __activeWeek: activeWeek,
+    ...(keptMinimum ? { __dayMaxMin: keptBeginner ? 75 : 90 } : {}),
     __dayIdx: dayIdx,
     // dp_lone_day_mev_time_v1 — groups trained once a week (the React time trim keeps
     // them at their MEV dose, mevSafeTrim).

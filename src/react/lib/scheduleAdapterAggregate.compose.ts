@@ -2190,7 +2190,8 @@ export async function composePlannedWorkoutToday(
       },
       keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
     };
-    const usualCapMin = Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN);
+    // dp_kept_days_minimum_v1 - four kept days over 60 may take longer than the persona's cap for the minimums.
+    const usualCapMin = Math.max(Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN), (plan as { __dayMaxMin?: number }).__dayMaxMin ?? 0);
     if (shortDay) {
       const { focusPreset } = useOnboardingStore.getState().data;
       const minimums = weekMinimums();
