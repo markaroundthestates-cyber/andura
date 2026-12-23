@@ -416,6 +416,14 @@ function buildDeloadTriggerTelemetry(
   return out;
 }
 
+/** Local Monday 00:00 of the training week `now` is in. */
+export function weekStartMsAt(now: number): number {
+  // dp_week_start_local_v1 — a date-only string parses as UTC midnight: the week opened at
+  // 02:00-03:00 on Monday in Romania and on Sunday evening in America.
+  const day = getWeekStartIso(new Date(now));
+  return new Date(isEnabled('dp_week_start_local_v1') ? `${day}T00:00:00` : day).getTime();
+}
+
 /**
  * Build the userState aggregate consumed by getDailyWorkout pipeline.
  * Primary-source slice fields verified (anti-recurrence D027 §5):
@@ -719,10 +727,7 @@ export function buildUserStateForPipeline(): {
   // in [weekStartMs, now]. Threaded into getDailyWorkout via userState.weekContext,
   // where it is prorated + capped into TODAY's budget (recovery still overrides).
   // Cold start (no sessions this week) → volumeDone {} → makeup no-op downstream.
-  // dp_week_start_local_v1 — a date-only string parses as UTC midnight: the week opened at
-  // 02:00-03:00 on Monday in Romania and on Sunday evening in America.
-  const weekStartDay = getWeekStartIso(new Date(now));
-  const weekStartMs = new Date(isEnabled('dp_week_start_local_v1') ? `${weekStartDay}T00:00:00` : weekStartDay).getTime();
+  const weekStartMs = weekStartMsAt(now);
   const weekContext = {
     volumeDone: doneVolumeByGroupThisWeek(sessionsHistory, weekStartMs, now) as Record<
       string,

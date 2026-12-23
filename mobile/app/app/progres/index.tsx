@@ -24,6 +24,7 @@ import { WeekSummaryCard } from '../../../components/Progres/WeekSummaryCard';
 import { BodyFatStrip } from '../../../components/Progres/BodyFatStrip';
 import { useMuscleRecoveryGroups } from '../../../components/Progres/MuscleRecoveryGrid';
 import { MuscleBodyMap } from '../../../components/Progres/MuscleBodyMap';
+import { WeekSetsCard } from '../../../components/Progres/WeekSetsCard';
 import { ObiectivCard } from '../../../components/Progres/ObiectivCard';
 import { ObiectivGoalCard } from '../../../components/Progres/ObiectivGoalCard';
 import { GoalPivotBanner } from '../../../components/Progres/GoalPivotBanner';
@@ -194,6 +195,7 @@ export default function Progres(): React.JSX.Element {
           <ZoneHeading testID="progres-zone-recovery-heading">{t('progres.zone.recuperare')}</ZoneHeading>
       </>)}
           <MuscleBodyMap />
+          <WeekSetsCard />
         </Animated.View>
       )}
 

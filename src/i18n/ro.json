@@ -1266,6 +1266,21 @@
       "projectedBfSuffix": "(~{pct}% grasime)",
       "disclaimer": "Estimare la ritmul curent, nu o promisiune."
     },
+    "weekSets": {
+      "title": "Seriile saptamanii",
+      "toCome": "Vezi ce urmeaza saptamana asta",
+      "soFar": "Serii facute: {done}",
+      "soFarOf": "Serii facute: {done} din {total}",
+      "one": "1 serie",
+      "few": "{n} serii",
+      "many": "{n} de serii",
+      "part": "{done} din {sets}, inca {left}",
+      "next": "urmeaza {sets}",
+      "did": "ai facut {sets}",
+      "loading": "Calculez ce urmeaza...",
+      "noPlan": "Nu am putut calcula ce urmeaza.",
+      "note": "Planul se adapteaza dupa fiecare antrenament, asa ca numerele se pot schimba putin."
+    },
     "weekSummary": {
       "title": "Saptamana incheiata",
       "summary": "Antrenamente: {sessions} · recorduri pe 4 saptamani: {best} · la fel: {held}",

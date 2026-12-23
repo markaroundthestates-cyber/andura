@@ -260,6 +260,8 @@ export interface PlannedWorkoutOutput {
     added: Record<string, number>;
     behind: Record<string, number>;
   };
+  // This week's sets per muscle: Big-11 RO group → {weekday (Monday = 0) → sets}, training days only.
+  weekSets?: Record<string, Record<number, number>>;
   // A2.1 — consolidated HONEST decision trace: a structured array of the REAL
   // multi-factor reasons that shaped THIS session's plan (phase / readiness /
   // recovery cut / emphasis / deload / focus / time budget / DP load tally /

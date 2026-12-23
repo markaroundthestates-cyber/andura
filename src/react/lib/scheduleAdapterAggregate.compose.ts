@@ -88,6 +88,7 @@ import {
   recomputeWeeklyDelivered,
   resolveMrvCeilingDirective,
   applyMrvCeilingScale,
+  plannedSetsByDay,
 } from '../../engine/schedule/scheduleAdapter/mrvCeiling.js';
 
 // Engine workout-title fallback SENTINEL — a non-localized machine marker the
@@ -2144,6 +2145,7 @@ export async function composePlannedWorkoutToday(
     // null → trimmedExercises is returned unchanged (byte-identical). _mrvRecompute pass →
     // skipped (returns the pre-ceiling delivered). Flag OFF → skipped → byte-identical.
     let exercises = trimmedExercises;
+    let weekSets: Record<string, Record<number, number>> | null = null;
     if (isEnabled('dp_mrv_ceiling_v1') && options._mrvRecompute !== true) {
       const planActiveWeek = (plan as { __activeWeek?: boolean[] }).__activeWeek;
       const planDayIdx = (plan as { __dayIdx?: number }).__dayIdx;
@@ -2199,6 +2201,7 @@ export async function composePlannedWorkoutToday(
         await composeYield(run);
         const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
+        weekSets = plannedSetsByDay(weekDelivered, dayTargets);
       }
     }
     // dp_core_closes_day_v1 - on the finished list, so the seat and trim steps above (which read
@@ -2348,6 +2351,8 @@ export async function composePlannedWorkoutToday(
       // Defaults to empty maps when a (pre-this-feature) plan shape omits it.
       weekMakeup: (plan as { weekMakeup?: { added: Record<string, number>; behind: Record<string, number> } }).weekMakeup
         ?? { added: {}, behind: {} },
+      // The week's sets per muscle and day, already summed for the ceiling above (Progres).
+      ...(weekSets ? { weekSets } : {}),
       // A2.1 — additive honest decision trace (spread-conditional: omitted entirely
       // when the flag is OFF, exactOptionalPropertyTypes-safe). Never read by any
       // current consumer (A2.2 owns the UX surface) → does not change the plan.
