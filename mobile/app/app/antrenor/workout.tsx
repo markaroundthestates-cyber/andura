@@ -77,6 +77,7 @@ import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/wo
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
 import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
+import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -552,6 +553,23 @@ function WorkoutScreen(): React.JSX.Element {
     setKgDirty(false);
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
+  // Typed but not logged: the numbers are still there after the app is killed.
+  const dropTypedSet = useTypedSet({
+    sessionStart,
+    ex: hasWorkout ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    seededBy: `${safeExIdx}|${currentExercise.id}|${targetKg}|${currentExercise.targetReps}|${currentExercise.targetSec}|${shapeKey}`,
+    typed: { kg: kgInput, reps: repsInput, durationSec: durationInput, kgDirty },
+    dirty: inputDirty,
+    show: (typed) => {
+      setKgInput(typed.kg);
+      setRepsInput(typed.reps);
+      setDurationInput(typed.durationSec);
+      setInputDirty(true);
+      setKgDirty(typed.kgDirty);
+    },
+  });
+
   useEffect(() => {
     const interval = setInterval(() => {
       const idleMin = (Date.now() - lastActivityAt) / 60_000;
@@ -717,6 +735,7 @@ function WorkoutScreen(): React.JSX.Element {
   }
 
   function writeSet(rating: SetRating, userConfirmed: boolean): void {
+    dropTypedSet();
     // Web parity (Workout.tsx performLogSet): the SAME entry shape reaches
     // history → PostRpe → the durable engine `logs` row. Bodyweight: kgInput is
     // the ADDED load; the logged `kg` is the EFFECTIVE load (bodyweight x

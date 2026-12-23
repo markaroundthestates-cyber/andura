@@ -3396,6 +3396,9 @@ export const FLAGS = Object.freeze({
   //   answered to 95. The next recommendation is worked out again from the corrected set.
   //   lib/nextAfterEdit.ts.
   edit_recomputes_next_v1: { rollout: 1, default: true },
+  // typed_set_kept_v1 — kg and reps typed but not logged were lost when the app was killed.
+  //   They come back on the same set of the same lift of the same workout. useTypedSet.ts.
+  typed_set_kept_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

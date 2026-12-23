@@ -68,6 +68,7 @@ import { useMachineNote } from './workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAfterSet';
 import { nextAfterEdit } from '../../../lib/nextAfterEdit';
 import { useUndoSet } from './workout/useUndoSet';
+import { useTypedSet } from './workout/useTypedSet';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -859,6 +860,23 @@ export function Workout(): JSX.Element {
     // in — a pending rating must not land on it (Codex audit 12-15, session #3).
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
 
+  // Typed but not logged: the numbers are still there after the app is killed.
+  const dropTypedSet = useTypedSet({
+    sessionStart,
+    ex: hasWorkout ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    seededBy: `${safeExIdx}|${currentExercise.id}|${targetKg}|${currentExercise.targetReps}|${currentExercise.targetSec}|${shapeKey}`,
+    typed: { kg: kgInput, reps: repsInput, durationSec: durationInput, kgDirty },
+    dirty: inputDirty,
+    show: (typed) => {
+      setKgInput(typed.kg);
+      setRepsInput(typed.reps);
+      setDurationInput(typed.durationSec);
+      setInputDirty(true);
+      setKgDirty(typed.kgDirty);
+    },
+  });
+
   // D107 phase 1 — permanent interaction-log: record the engine recommendation
   // SHOWN for the current set (the recKg/recReps the user sees in SetLogInput).
   // Fires on exercise/set change and whenever autoreg bumps the shared rec. The
@@ -1037,6 +1055,7 @@ export function Workout(): JSX.Element {
   }
 
   function writeSet(rating: SetRating, userConfirmed: boolean): void {
+    dropTypedSet();
     // Bodyweight model: kgInput is the ADDED weight (belt/dumbbell, default 0).
     // The TRAINING load that PR/volume/progression must use is the EFFECTIVE
     // load = bodyweight x fraction + added. We persist `kg` = effective so every
