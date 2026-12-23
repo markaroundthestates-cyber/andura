@@ -11,6 +11,8 @@
 // PURE given the rows + the ladder passed in (no dp.js import → no cycle).
 
 import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { isEnabled } from '../../util/featureFlags.js';
+import { getNextWeightGym, getPrevWeightGym } from '../../config/weights.js';
 import { PREFATIGUE_CAP, fatiguedReps, priorWorkOn, referencePrior, sessionsOf } from './preFatigue.js';
 
 /** Sessions older than this say nothing about the load he holds there now. */
@@ -87,4 +89,12 @@ export function limitFreshPress(result, ex, prior, rows, rack) {
   if (!(done > 0) || result.kg <= limit) return;
   result.kg = limit;
   result.pressAfterPress = true;
+}
+
+/** Both rules on the real rungs of the lift. @param {any} result @param {string} ex
+ *  @param {Prior|undefined} prior @param {ReadonlyArray<any>} rows @param {number} nowMs */
+export function adjustPress(result, ex, prior, rows, nowMs) {
+  const rack = { nowMs, prev: (/** @type {number} */ k) => getPrevWeightGym(k, ex), next: (/** @type {number} */ k) => getNextWeightGym(k, ex) };
+  if (isEnabled('dp_press_after_press_v1')) lightenPressAfterPress(result, ex, prior, rows, rack);
+  if (isEnabled('dp_incline_first_v1')) limitFreshPress(result, ex, prior, rows, rack);
 }
