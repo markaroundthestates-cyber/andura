@@ -15,6 +15,7 @@ import { consensusScore } from '../exerciseConsensus.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { classifyPattern, transferCompatibleLifts } from './ceiling.js';
 import { lightLiftTransfer } from './populationPrior.js';
+import { sharesScale } from './movementLoad.js';
 import { matchedLogs } from './logIdentity.js';
 import { isAssisted } from './assistedLift.js';
 import { getPrevWeightGym } from '../../config/weights.js';
@@ -85,7 +86,7 @@ export function easierThan(name, max, { minReps, allowed }) {
     if (n === name || m.status !== 'CORE_AUTO' || m.tier !== meta.tier || m.muscle_target_primary !== meta.muscle_target_primary) return false;
     if (m.equipment_type === 'bodyweight' || m.equipment_type === 'band' || isAssisted(n)) return false;
     if (!chain.includes(n) && movementKey(n, m, true) !== move) return false;
-    if (!transferCompatibleLifts(n, name) || !allowed(n)) return false;
+    if (!transferCompatibleLifts(n, name) || !sharesScale(n, name) || !allowed(n)) return false;
     const ratio = getSimilarityMultiplier(n, name, (x) => getExerciseMetadata(x)?.equipment_type, (x) => classifyPattern(x))
       * lightLiftTransfer(n, name);
     const can = (max * ratio) / (1 + (minReps(n) + ROOM_REPS) / 30);

@@ -3443,6 +3443,11 @@ export const FLAGS = Object.freeze({
   //   80% of its strength or more and trained through the gap cancels it now, and that first
   //   session never goes over the load before. dp/movementLoad.js, dp/liftBack.js. Pinned OFF in fp + sims.
   dp_return_sibling_loaded_v1: { rollout: 1, default: true },
+  // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
+  //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
+  //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the
+  //   next related lift or the ordinary start does. dp/movementLoad.js. Pinned OFF in fp + sims.
+  dp_transfer_isolation_wall_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

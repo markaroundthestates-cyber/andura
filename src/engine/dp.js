@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1168,7 +1168,7 @@ export const DP = {
     // skip a same-muscle wrong-MOVEMENT source (rear-delt fly → Smith OHP, cable fly →
     // chest press) so its meaningless cross-movement e1RM cannot seed the load.
     for (const src of sources) {
-      if (!transferCompatibleLifts(ex, src)) continue;
+      if (!transferCompatibleLifts(ex, src) || !sharesScale(ex, src)) continue;
       const srcE1RM = this._bestE1RM(src, rt);
       if (srcE1RM <= 0) continue;
       // #11 equipment_type accessor (unit-aware cross-equipment) + #12 classifyPattern
