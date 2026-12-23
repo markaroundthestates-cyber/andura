@@ -274,16 +274,24 @@ function _rowsMatching(matches) {
   return hit ?? [];
 }
 
+const _firstRows = /** @type {WeakMap<object, Map<number, Array<{ex?: string, w?: number, ts?: number}>>>} */ (new WeakMap());
+
 /**
  * The first n rows matchedLogs holds for ex, WITHOUT the per-row copies DP.getLogs makes,
  * for DP's read-only internal readers (return deload, capacity floors, training age, cap
  * yield). Perf (2026-12-19, A13): ~20k row copies per cold plan. Callers must never mutate
- * the rows nor hand them out. Null when the memo is off / nothing is stored (the caller
+ * the rows nor hand them out. The same array each time while the log is unchanged: what the
+ * readers keep by array (withoutFinishers, withoutOneOffTop) is then worked out once. Null when the memo is off / nothing is stored (the caller
  * then reads DP.getLogs). @param {string} ex @param {number} n
  */
 export function readOnlyLogs(ex, n) {
   const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null;
-  return memo ? memo.slice(0, n) : null;
+  if (!memo) return null;
+  let cut = _firstRows.get(memo);
+  if (!cut) _firstRows.set(memo, cut = new Map());
+  let rows = cut.get(n);
+  if (!rows) cut.set(n, rows = memo.slice(0, n));
+  return rows;
 }
 
 let _namesKey = /** @type {string|null} */ (null);

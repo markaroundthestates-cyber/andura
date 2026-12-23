@@ -261,6 +261,9 @@ const METRIC_DEFAULT_SEC: Readonly<Record<'time' | 'carry', number>> = {
   carry: 40,
 };
 
+/** The whole log, parsed once per stored value and shared: read only, never change it. */
+const sharedLog = (): unknown[] => ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as unknown[] | null) ?? [];
+
 /** All rows of a lift newest-first, the 0 kg ones included (DP.getLogs keeps only kg > 0). */
 function zeroKgRows(name: string): Array<{ ts?: number }> {
   const all = (allLoggedRows() ?? DB.get('logs') ?? []) as ReadonlyArray<{ ex?: string; ts?: number }>;
@@ -1647,7 +1650,7 @@ function proposalFor(
   const state = readProposals();
   const refusals = getRefusalPenalties(nowMs) as Record<string, number>;
   const pains = exercisePenaltyMap(nowMs) as Record<string, number>;
-  const logs = (DB.get('logs') ?? []) as Parameters<typeof detectStagnation>[1];
+  const logs = sharedLog() as Parameters<typeof detectStagnation>[1];
   // Holding the load is the goal of a cut, not a plateau.
   const cut = resolveActivePhase() === 'CUT';
   // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
@@ -1889,7 +1892,7 @@ export async function composePlannedWorkoutToday(
     // the loads are priced for the order he will train in.
     const inclineLeads = !finishing && isEnabled('dp_incline_first_v1') && useOnboardingStore.getState().data.goal !== 'forta';
     const inTrainedOrder = <T,>(xs: ReadonlyArray<T>, nameOf: (e: T) => string): ReadonlyArray<T> => (inclineLeads
-      ? ownPressOrder(inclineFirst(xs, nameOf), nameOf, (DB.get('logs') as unknown[] | null) ?? []) : xs);
+      ? ownPressOrder(inclineFirst(xs, nameOf), nameOf, sharedLog()) : xs);
     const trainedOrder = inTrainedOrder(planExercises, (e) => e.name);
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const priced = async (idx: number, prior: ReadonlyArray<{ name: string; sets: number }>): Promise<PlannedExercise> => {
@@ -2175,7 +2178,7 @@ export async function composePlannedWorkoutToday(
       const { goal, age, experience } = useOnboardingStore.getState().data;
       return weeklyMinimums({ maintenanceDose: goal === 'mentenanta' && (Number(age) >= 60 || experience === 'incepator') });
     };
-    const loggedRows = (): Array<{ ex: string; ts: number }> => (DB.get('logs') as Array<{ ex: string; ts: number }> | null) ?? [];
+    const loggedRows = (): Array<{ ex: string; ts: number }> => sharedLog() as Array<{ ex: string; ts: number }>;
     // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
     const mayTopUp = mevNeeds !== undefined && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1);
     const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));

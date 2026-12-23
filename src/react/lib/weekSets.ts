@@ -10,7 +10,9 @@ import { BIG11_RO_TO_EN_MAP } from '../../engine/periodization/constants.js';
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { useScheduleStore } from '../stores/scheduleStore';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { getTodayWorkout, getWorkoutForDay } from './engineWrappers';
+import { dateForWeekdayIndex, getTodayWorkout, getWorkoutForDay } from './engineWrappers';
+import type { PlannedWorkoutOutput } from './engineWrappers';
+import { hasUsualMinutes, pickedMinutes } from './pickedTime';
 import { weekStartMsAt } from './scheduleAdapterAggregate.builder';
 
 /** Big-11 RO group → sets. */
@@ -61,6 +63,41 @@ function weekGoal(weekSets: Record<string, Record<number, number>>): GroupSets {
   return out;
 }
 
+const isShort = (d: number): boolean => pickedMinutes(dateForWeekdayIndex(d)) !== null;
+
+/**
+ * dp_time_per_day_v1 — a day without a limit is planned as if no day had one, so its view of the week
+ * is whole workouts: from `from` on, each day counts its own plan instead (the plan cache keeps it).
+ * The days before come from a day that has minutes, which sees the others with theirs.
+ */
+async function insideMinutes(plan: PlannedWorkoutOutput, from: number, planDay: number): Promise<Record<string, Record<number, number>>> {
+  const planned = plan.weekSets!;
+  const ahead = useScheduleStore.getState().days.flatMap((kind, d) => ((kind === 'training' || d === planDay) && d >= from ? [d] : []));
+  if (!hasUsualMinutes() || !ahead.some(isShort)) return planned;
+  let before = isShort(planDay) ? planned : null;
+  const own: Record<number, GroupSets> = {};
+  for (const d of ahead) {
+    const p = d === planDay ? plan : await getWorkoutForDay(d);
+    if (!p) continue;
+    if (isShort(d)) before ??= p.weekSets ?? null;
+    own[d] = {};
+    for (const e of p.exercises) {
+      const ro = (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary;
+      if (ro) own[d][ro] = (own[d][ro] ?? 0) + e.sets;
+    }
+  }
+  const out: Record<string, Record<number, number>> = {};
+  for (const ro of new Set([...Object.keys(before ?? planned), ...Object.values(own).flatMap((g) => Object.keys(g))])) {
+    out[ro] = { ...(before ?? planned)[ro] };
+    for (const d of ahead) {
+      if (!own[d]) continue;
+      if (own[d][ro]) out[ro][d] = own[d][ro];
+      else delete out[ro][d];
+    }
+  }
+  return out;
+}
+
 /**
  * Sets the plan still gives this week, per muscle, and each muscle's goal. Shares the Coach
  * tab's plan cache: ready at once when nothing changed since, else it composes the week. Null when
@@ -71,6 +108,7 @@ export async function loadWeekPlan(now: number = Date.now()): Promise<WeekPlanSe
   const { days } = useScheduleStore.getState();
   let plan = await getTodayWorkout();
   let from = today;
+  let planDay = today;
   let expected = days[today] === 'training';
   // Trained today: the plan is now a second session. It counts only as the rest of an unfinished one.
   const second = plan?.coachAdaptations?.find((a) => a.kind === 'second-session');
@@ -84,17 +122,21 @@ export async function loadWeekPlan(now: number = Date.now()): Promise<WeekPlanSe
     if (days[d] !== 'training') continue;
     expected = true;
     plan = await getWorkoutForDay(d);
+    planDay = d;
   }
   if (!plan && expected) return null;
-  // Nothing ahead: the last training day still tells what the week meant to give.
+  // Nothing ahead: the last training day still tells what the week meant to give (one with minutes
+  // sees the others with theirs).
   if (!plan) {
-    const last = days.lastIndexOf('training');
-    plan = last >= 0 ? await getWorkoutForDay(last) : null;
+    const training = days.flatMap((kind, d) => (kind === 'training' ? [d] : []));
+    const last = training.filter(isShort).pop() ?? training.pop();
+    plan = last !== undefined ? await getWorkoutForDay(last) : null;
     from = 7;
   }
   if (!plan?.weekSets) return from === 7 ? { left: {}, goal: {} } : null;
+  const weekSets = await insideMinutes(plan, from, planDay);
   const left: GroupSets = {};
-  for (const [ro, perDay] of Object.entries(plan.weekSets)) {
+  for (const [ro, perDay] of Object.entries(weekSets)) {
     let ahead = Object.keys(perDay).map(Number).filter((d) => d >= from);
     if (ro === 'core') {
       const { count, lastTs } = absSessionsBefore(useWorkoutStore.getState().sessionsHistory, weekStartMsAt(now), now, getExerciseMetadata);
@@ -103,7 +145,7 @@ export async function loadWeekPlan(now: number = Date.now()): Promise<WeekPlanSe
     const sets = ahead.reduce((n, d) => n + (perDay[d] ?? 0), 0);
     if (sets > 0) left[ro] = sets;
   }
-  return { left, goal: weekGoal(plan.weekSets) };
+  return { left, goal: weekGoal(weekSets) };
 }
 
 /** The muscles with sets done or planned, in the order the recovery map lists them. */

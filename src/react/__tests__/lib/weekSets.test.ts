@@ -5,11 +5,16 @@ import { DB } from '../../../db.js';
 import { getTodayWorkout, getWorkoutForDay } from '../../lib/engineWrappers';
 import { loadWeekPlan, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../lib/weekSets';
 import { doneVolumeByGroupThisWeek } from '../../../engine/schedule/intraWeekVolume.js';
-import { commitCalendarEdit } from '../../../engine/schedule/scheduleAdapter.js';
+import { commitCalendarEdit, getDailyWorkout } from '../../../engine/schedule/scheduleAdapter.js';
 import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { defaultWeekForFrequency, useScheduleStore } from '../../stores/scheduleStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
+
+vi.mock('../../../engine/schedule/scheduleAdapter.js', async (original) => {
+  const real = await original<typeof import('../../../engine/schedule/scheduleAdapter.js')>();
+  return { ...real, getDailyWorkout: vi.fn(real.getDailyWorkout) };
+});
 
 const MONDAY = new Date('2026-10-05T00:00:00').getTime();
 const at = (day: number, hour: number): number => MONDAY + (day * 24 + hour) * 3600_000;
@@ -114,6 +119,38 @@ describe('week sets', () => {
     expect(done.piept).toBeGreaterThan(0);
     expect(goal.piept).toBe(8);
     expect(done.piept).toBeLessThan(goal.piept!);
+  });
+
+  describe('usual minutes on some days only (dp_time_per_day_v1)', () => {
+    beforeEach(() => {
+      useOnboardingStore.setState((s) => ({ data: { ...s.data, age: 31, frequency: '5', experience: 'avansat', weight: 84, usualMinutes: { mon: 60, wed: 30, sat: 45 } } }) as never);
+      useScheduleStore.setState({ days: ['training', 'training', 'training', 'rest', 'training', 'training', 'rest'] });
+    });
+
+    it('a day without a limit does not promise whole workouts on the short ones', async () => {
+      vi.setSystemTime(at(1, 9)); // Tuesday, Monday skipped
+      const { left, goal } = (await loadWeekPlan())!;
+      expect(left).toEqual(byGroup(await Promise.all([1, 2, 4, 5].map(getWorkoutForDay))));
+      const week = (sets: Record<string, number>): number => Object.values(sets).reduce((a, b) => a + b, 0);
+      const whole = Object.values((await getTodayWorkout())!.weekSets!)
+        .reduce((n, perDay) => n + [1, 2, 4, 5].reduce((m, d) => m + (perDay[d] ?? 0), 0), 0);
+      expect(week(left)).toBeLessThan(whole);
+      for (const [g, n] of Object.entries(goal)) expect(n, g).toBeGreaterThan(0);
+    });
+
+    it('a short day counts what it gives inside its own minutes', async () => {
+      vi.setSystemTime(at(2, 9)); // Wednesday, 30 minutes
+      expect((await loadWeekPlan())!.left).toEqual(byGroup(await Promise.all([2, 4, 5].map(getWorkoutForDay))));
+    });
+
+    it('opened again with nothing changed, no day is composed again', async () => {
+      vi.setSystemTime(at(1, 9));
+      await loadWeekPlan(); // the first plan ever writes what it learnt: one more after it
+      const first = await loadWeekPlan();
+      vi.mocked(getDailyWorkout).mockClear();
+      expect(await loadWeekPlan()).toEqual(first);
+      expect(getDailyWorkout).not.toHaveBeenCalled();
+    });
   });
 
   it('last week does not count, and a muscle with nothing done or planned has no row', () => {
