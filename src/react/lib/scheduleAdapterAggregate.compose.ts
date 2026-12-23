@@ -32,6 +32,7 @@ import { firstLoadByRisk } from '../../engine/dp/failRisk.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
+import { barFits, onReadyBars } from '../../engine/dp/barReady.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
@@ -1598,6 +1599,21 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
+function barProfile(): { bodyweightKg: number | null; sex: string | null; experience: string; age: number | null } {
+  const { sex, experience, age } = useOnboardingStore.getState().data;
+  return { bodyweightKg: getCurrentWeightKg(), sex, experience: experienceToEngine(experience), age: typeof age === 'number' ? age : null };
+}
+
+/** The reps a first load is worked out for. */
+function barReps(name: string, firstLoadReps?: number | null): number {
+  return Math.max(DP.getPhaseAwareRepRange(name, false)[0] ?? 8, firstLoadReps ?? 0);
+}
+
+/** A lift the coach may put in front of him: not a bar he cannot lift yet (dp/barReady.js). */
+export function mayPickBar(name: string): boolean {
+  return !isEnabled('dp_bar_ready_v1') || barFits(DP, name, barReps(name), barProfile());
+}
+
 /** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */
 function mayPlan(name: string, refused: ReturnType<typeof swapExclusions>): boolean {
   return !isEquipmentMissingExercise(name) && !isHeldForPain(name)
@@ -1629,7 +1645,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
+    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && mayPickBar(n),
     stalledWeeks: (n: string) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
     maxedOut: (n: string) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
   };
@@ -1823,13 +1839,23 @@ export async function composePlannedWorkoutToday(
       : stationed;
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
     const equipmentOk = usedVariantEquipmentGate(userState.user);
-    const planExercises: ReadonlyArray<(typeof usedExercises)[number] & { easierOf?: string }> = isEnabled('dp_bottom_rung_swap_v1')
+    const mayTake = (n: string) => equipmentOk(n) && mayPlan(n, refusedNow);
+    const lighterExercises: ReadonlyArray<(typeof usedExercises)[number] & { easierOf?: string }> = isEnabled('dp_bottom_rung_swap_v1')
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
         minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
-        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
+        allowed: mayTake,
       })
       : usedExercises;
+    // dp_bar_ready_v1 — an empty bar over his load → a lift of the same movement that starts lower.
+    const planExercises = isEnabled('dp_bar_ready_v1')
+      ? onReadyBars(DP, lighterExercises, {
+        profile: barProfile(),
+        repsOf: (n) => barReps(n, plan.firstLoadReps),
+        allowed: mayTake,
+        chosen: new Set(readProposals().swaps.map((s) => s.to)),
+      })
+      : lighterExercises;
     // The evening half of a workout started in the morning: its sets are the ones still owed.
     const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
       .some((a) => a.kind === 'second-session' && a.cause === 'finish');

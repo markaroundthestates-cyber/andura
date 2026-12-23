@@ -36,7 +36,7 @@ export function failRisk(ex) {
 }
 
 /** Share of the worked-out first load such a lift opens at. */
-const CAREFUL_SHARE = 0.85;
+export const CAREFUL_SHARE = 0.85;
 
 /**
  * The first load of a lift never done (dp_first_load_by_risk_v1): where a failed rep has a price it
