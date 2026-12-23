@@ -498,6 +498,12 @@ export const FLAGS = Object.freeze({
   // named with the number; the held copy only when it held. Banner-only (no engine
   // path) → no sim pin needed.
   patterns_cut_honest_decline_v1: { rollout: 1, default: true },
+  // patterns_stagnation_recent_v1 (audit R5-171/172/174/175) — the Home line "strength has
+  //   not gone up for N weeks" read the whole history (an accessory dropped in June), and
+  //   counted +0.9% a week and a 15% drop as standing still. It reads the window of
+  //   getCutStrengthDecline, without probes, and only a lift that really stayed in place.
+  //   Banner-only (no engine path) → no sim pin needed.
+  patterns_stagnation_recent_v1: { rollout: 1, default: true },
   // dp_energy_perf_aware_v1 (2026-08-28) — the energy modulation read ONLY the kcal
   // deficit, so a deep cut pinned every knob at MAXIMUM (−30% volume, +2 RIR,
   // deloadBias 1.0 → deload pulled forward every mesocycle) regardless of how the
@@ -1429,6 +1435,12 @@ export const FLAGS = Object.freeze({
   // PROPOSALS (spec §7) — Daniel's product/UX call before flip. The live render-
   // surface wiring (the banner/modal consumer) is a UX moment DEFERRED for Daniel.
   dp_auto_pivot_v1: { rollout: 1, default: true }, // ON 2026-06-14 (Wave C/D activation)
+  // dp_pivot_main_lifts_v1 (audit R5-161/166) — "3 main lifts near the ceiling" counted every
+  //   lift, so a curl, a raise and a leg extension proposed a new goal, on a stagnation from
+  //   any lift of any year. Only main lifts of the window count, for both, and on goal Auto
+  //   the direction it already follows is not offered as a change. react/lib/
+  //   engineWrappers.ts. Pinned OFF in fp + sims.
+  dp_pivot_main_lifts_v1: { rollout: 1, default: true },
 
   // V5 #27 trajectory planner (RISK LOW-MED — read-only narration; the module never
   // alters a prescription). goalForecast.projectLiftStrength already projects a per-
@@ -3380,6 +3392,16 @@ export const FLAGS = Object.freeze({
   //   top of the range done twice still takes the next pin, at the bottom of the range.
   //   dp/hardFloor.js. Pinned OFF in fp + sims.
   dp_hard_no_raise_v1: { rollout: 1, default: true },
+  // dp_deload_step_apart_v1 (2026-12-23) — base 60 kg, a deload week at 52, and the next pin up
+  //   read 68: the gap to a load picked by a percentage was taken for the machine's step. Loads
+  //   set only in a deload stay on the ladder but no longer set its step. dp/loggedRungs.js +
+  //   dp/stationLadder.js. Pinned OFF in fp + sims.
+  dp_deload_step_apart_v1: { rollout: 1, default: true },
+  // dp_fail_asked_range_v1 (2026-12-23) — on a lift asked for 6-10 (bench, chest press, squat),
+  //   6-7 hard reps read as a failed set (under a flat 8), so somebody who rates everything hard
+  //   stayed on one load. A hard set fails under the bottom of the range it was asked for.
+  //   dp/repRange.js failedUnder. Pinned OFF in fp + sims.
+  dp_fail_asked_range_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

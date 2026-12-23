@@ -230,10 +230,11 @@ export const RECENT_MIN_SETS = 6;
 
 /**
  * Distinct recent loads on `ex` (`own`) and the ones set at least USED_MIN_SETS times
- * (`used`), ascending. PURE given the rows.
+ * (`used`), ascending. dp_deload_step_apart_v1: `deload` = the ones set only in a deload
+ * week (absent when none). PURE given the rows.
  * @param {Array<{ex?: string, w?: number, ts?: number}>} rows @param {string} ex
  * @param {RowScan} [scan] internal: the stored log's index
- * @returns {{own: number[], used: number[]}}
+ * @returns {{own: number[], used: number[], deload?: number[]}}
  */
 export function recentLoadsFromRows(rows, ex, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return { own: [], used: [] };
@@ -242,15 +243,18 @@ export function recentLoadsFromRows(rows, ex, scan = _scanRows) {
     && Number(l.w) > 0);
   const recent = within(RECENT_DAYS);
   const counts = new Map();
+  const worked = new Set();
   for (const l of recent.length >= RECENT_MIN_SETS ? recent : within(USED_WINDOW_DAYS)) {
     const w = round05(Number(l.w));
     counts.set(w, (counts.get(w) || 0) + 1);
+    if (l.dl !== true) worked.add(w);
   }
   const own = [...counts.keys()].sort((a, b) => a - b);
-  return { own, used: own.filter((w) => counts.get(w) >= USED_MIN_SETS) };
+  const deload = isEnabled('dp_deload_step_apart_v1') ? own.filter((w) => !worked.has(w)) : [];
+  return { own, used: own.filter((w) => counts.get(w) >= USED_MIN_SETS), ...(deload.length ? { deload } : {}) };
 }
 
-/** @type {Map<string, {own: number[], used: number[]}>} */
+/** @type {Map<string, {own: number[], used: number[], deload?: number[]}>} */
 let _recentCache = new Map();
 let _recentRaw = /** @type {string|null|undefined} */ (undefined);
 
