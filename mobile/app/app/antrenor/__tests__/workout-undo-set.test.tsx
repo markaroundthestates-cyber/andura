@@ -1,5 +1,6 @@
 // "Set 1 saved · Undo" on the real native screen: one tap and the session, the stored
 // learning and the numbers on screen are what they were before the rating.
+import { Keyboard } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -159,4 +160,16 @@ it('a double tap saves one set, never one with a rating he did not choose', asyn
   await settle();
   expect(st().history[0]).toEqual([expect.objectContaining({ rating: 'usor' })]);
   expect(screen.getByText('Undo')).toBeTruthy();
+});
+
+it('confirming a set puts the keyboard away', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  render(<Workout />);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  fireEvent.changeText(screen.getByTestId('setlog-tinta-kg-input'), '62.5');
+  expect(dismiss).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('setrating-potrivit')).toBeTruthy();
 });

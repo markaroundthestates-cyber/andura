@@ -159,6 +159,14 @@ describe('live workout — undo the last set', () => {
     expect(st().history[0]).toEqual([expect.objectContaining({ rating: 'usor' })]);
   });
 
+  it('confirming a set leaves the field, so the keyboard closes', async () => {
+    await open();
+    screen.getByTestId('setlog-tinta-kg-input').focus();
+    expect(document.activeElement?.tagName).toBe('INPUT');
+    tap('setlog-tinta-log-btn');
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+  });
+
   it('a mistaken undo: "Pune-l la loc" brings the same set and the same rest back', async () => {
     await open();
     await log('usor');

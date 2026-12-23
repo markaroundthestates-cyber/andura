@@ -3413,7 +3413,10 @@ export const FLAGS = Object.freeze({
   // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
   //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
   hold_timer_v1: { rollout: 1, default: true },
-  // set_double_tap_v1 — a double tap on "Set done" or on a rating saves one set, not two (or not
+  // confirm_closes_keyboard_v1 — native: confirming a set puts the keyboard away, so the rating
+  //   under it can be seen (on the web the field goes away and takes the keyboard with it).
+  confirm_closes_keyboard_v1: { rollout: 1, default: true },
+  // set_saved_once_v1 — a double tap on "Set done" or on a rating saves one set, not two (or not
   //   one with a rating nobody chose). useDoubleTap.ts, useUndoSet.ts, useLateSet.ts.
   set_double_tap_v1: { rollout: 1, default: true },
   // library_search_v1 — a search field above the groups of the exercise library.

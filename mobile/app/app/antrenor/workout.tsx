@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   AppState,
   BackHandler,
+  Keyboard,
   ScrollView,
   Text,
   TextInput,
@@ -2025,6 +2026,7 @@ function WorkoutScreen(): React.JSX.Element {
                 hold={holdTimer}
                 onLog={() => {
                   bumpActivity();
+                  if (isEnabled('confirm_closes_keyboard_v1')) Keyboard.dismiss();
                   if (zeroTry.pending) return zeroTry.log();
                   setSetLogged(true);
                 }}
