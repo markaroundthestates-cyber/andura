@@ -1421,7 +1421,7 @@ describe('Workout — why-exercise help button (F-workout-05)', async () => {
     vi.mocked(getTodayWorkout).mockResolvedValueOnce({ ...PHASE_5_FIXTURE, intensityMod: 'minus' });
     await renderWorkoutAndWait();
     fireEvent.click(screen.getByTestId('wv2-why-trigger'));
-    expect(screen.getByTestId('why-modal')).toHaveTextContent(/saptamana de deload|deload week/i);
+    expect(screen.getByTestId('why-modal')).toHaveTextContent(/saptamana mai usoara|lighter week/i);
   });
 
   // U-04 (MED) — focus management paritate ExitConfirmSheet (WCAG 2.1.1/2.4.3).

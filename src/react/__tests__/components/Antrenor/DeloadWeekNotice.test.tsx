@@ -46,7 +46,7 @@ describe('DeloadWeekNotice', () => {
   it('a reactive deload says it comes from fatigue and ends when it clears', () => {
     render(<DeloadWeekNotice workout={plan({ deloadKind: 'reactive' })} />);
     const body = screen.getByTestId('deload-notice-body').textContent ?? '';
-    expect(body).toContain('accumulated fatigue');
+    expect(body).toContain('tiredness has built up');
     expect(body).not.toContain('It lasts one week');
   });
 
