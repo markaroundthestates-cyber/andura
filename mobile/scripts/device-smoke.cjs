@@ -61,11 +61,20 @@ function activeTheme() {
   const m = dump().match(/resource-id="skin-([a-z-]+)"[^>]*selected="true"|resource-id="skin-([a-z-]+)"[^>]*checked="true"/);
   return m ? (m[1] || m[2]) : null;
 }
-function pickTheme(id) {
+// Full/Lite as the owner had it. The switch shows only under a character theme, so it is read
+// at the first one and put back before leaving the last one.
+let ownMode = null;
+let lastSkin = null;
+function pickTheme(id, mode = LITE ? 'lite' : 'full') {
   open('cont/settings-appearance', 3000);
   if (!tapId(`skin-${id}`)) { sh('input swipe 360 1200 360 500 300'); sleep(800); if (!tapId(`skin-${id}`)) return false; }
   sleep(2500);
-  if (id !== 'andura') tapId(LITE ? 'skin-mode-lite' : 'skin-mode-full');
+  if (id !== 'andura') {
+    lastSkin = id;
+    if (!ownMode) ownMode = (dump().match(/resource-id="skin-mode-(full|lite)"[^>]*checked="true"/) || [])[1]
+      || (dump().match(/checked="true"[^>]*resource-id="skin-mode-(full|lite)"/) || [])[1] || null;
+    if (mode) tapId(`skin-mode-${mode}`);
+  }
   sleep(1500);
   return true;
 }
@@ -109,7 +118,9 @@ async function diff(a, b) {
       process.stdout.write('.');
     }
   }
-  if (before) pickTheme(before);
+  if (lastSkin && ownMode) pickTheme(lastSkin, ownMode);
+  else if (lastSkin) console.log('\nWARNING: could not read Full/Lite, check it by hand');
+  if (before) pickTheme(before, ownMode);
   const endPid = pid();
   // Only the app's own process: other apps' noise (and this very grep) stay out.
   const errors = endPid ? sh(`logcat -d -v brief --pid=${endPid} | grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|ReactNativeJS.*(Error|TypeError)" | head -40 || true`) : 'app died';
