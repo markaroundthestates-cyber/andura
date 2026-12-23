@@ -11,6 +11,7 @@ import {
   type SwapPickRow,
 } from '../../../../lib/substitution';
 import { easierFirst } from '../../../../lib/easierRows';
+import { freeFirst } from '../../../../lib/busyToday';
 import { excludeExercise } from '../../../../lib/excludeExercise';
 import { toast } from '../../../../lib/toast';
 import { debugLog } from '../../../../lib/debugLog';
@@ -250,21 +251,22 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       }
       const excludeNames = otherSessionNames();
       const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-      const { rows, muscleGroup, originalName } = resolveSwapPickList(
-        engineName,
-        safeExIdx,
-        excludeNames,
-        triedNames,
+      const { rows: all, muscleGroup, originalName } = freeFirst((without) => {
+        const left = [...excludeNames, ...without];
         // Keep THIS slot's prescribed set count — a swap must not re-decide volume.
-        slotSets,
-      );
+        const found = resolveSwapPickList(engineName, safeExIdx, left, triedNames, slotSets);
+        // The lifts only he can choose stay under the coach's own.
+        return { ...found, rows: [
+          ...(easier ? easierFirst(found.rows, engineName, safeExIdx, [...left, ...triedNames], slotSets) : found.rows),
+          ...manualSwapRows(engineName, safeExIdx, [...left, ...triedNames], slotSets),
+        ] };
+      });
       // §C6 audit fix — the busy fallback ('equipment-swap') is a HARD blocker,
       // not a taste refusal; only the 'Nu vreau' path ('ceva-nu-merge') counts as
       // a refusal. handlePickRow reads this to gate incrementRefusal.
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
-      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets);
-      setPickSheet({ open: true, rows: [...(easier ? easierFirst(rows, engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets) : rows), ...own], muscleGroup, originalName, reason });
+      setPickSheet({ open: true, rows: all, muscleGroup, originalName, reason });
     },
     [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );
@@ -639,7 +641,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     const missingType = getExerciseMetadata(engineName)?.equipment_type;
     const excludeNames = otherSessionNames();
     const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, slotSets);
+    const { rows, originalName } = freeFirst((without) =>
+      resolveSwapPickList(engineName, safeExIdx, [...excludeNames, ...without], triedNames, slotSets));
     const differentEquip = rows.filter(
       (r) => getExerciseMetadata(r.engineName)?.equipment_type !== missingType,
     );

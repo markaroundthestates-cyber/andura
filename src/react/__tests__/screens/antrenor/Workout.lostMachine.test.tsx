@@ -135,6 +135,22 @@ describe('live workout — the machine is lost mid-exercise', () => {
     expect(list()[0]).toMatchObject({ sets: 2, timeCutFrom: 4 });
   });
 
+  it('the pulley is busy: the list opens on lifts that do not need it, and the busy one never comes back today', async () => {
+    const PUSHDOWN = { ...ROW, id: 'push-0', name: 'Cable Triceps Pushdown Rope', engineName: 'Cable Triceps Pushdown Rope', targetKg: 25 };
+    const CURL = { ...ROW, id: 'over-1', name: 'Overhead Triceps', engineName: 'Overhead Triceps', targetKg: 20 };
+    vi.mocked(getTodayWorkout).mockResolvedValue({ ...PLAN, exercises: [CURL, PUSHDOWN] } as never);
+    await open({ exIdx: 1, history: { 0: done(3, 20, { engineName: 'Overhead Triceps' }) } });
+    const offered = () => screen.getAllByTestId(/^swap-pick-row-\d+$/).map((r) => r.textContent!);
+    tap('wv2-ex-action-ocupat');
+    const names = st().sessionExercises!.list.map((e) => e.engineName);
+    expect(names).toContain('Cable Triceps Pushdown Rope');
+    expect(offered()[0]).not.toMatch(/Cable|Rope|Pushdown/);
+    tap('swap-pick-row-0');
+    await settle();
+    tap('wv2-ex-action-ocupat');
+    expect(offered().some((r) => r.startsWith('Cable Triceps Pushdown Rope'))).toBe(false);
+  });
+
   it('skipped after a set, then added back: the done set is still there', async () => {
     await open({ history: { 0: done(1) } });
     tap('wv2-ex-action-nuvreau');

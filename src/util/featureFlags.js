@@ -3375,6 +3375,11 @@ export const FLAGS = Object.freeze({
   //   takes only the sets left, and going back to the first lift (or adding a skipped one
   //   back) finds the sets already done on it. useWorkoutSwap.ts, workoutStore.ts.
   swap_remaining_sets_v1: { rollout: 1, default: true },
+  // busy_today_v1 — a machine marked busy came back in the next replacement list of the same
+  //   workout, and a busy cable station offered the other lifts of that station first. Today's
+  //   busy lifts leave the list, the ones on the same station go last; both stay when nothing
+  //   else is left. lib/busyToday.ts.
+  busy_today_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.
