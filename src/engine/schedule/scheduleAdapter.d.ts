@@ -46,6 +46,8 @@ export interface WorkoutPlan {
   // Optional so pre-feature plan-shape fixtures stay valid (additive);
   // getDailyWorkout always emits them (null on absent blueprint).
   repRangeModifier?: readonly [number, number] | null;
+  // dp_strength_reps_gentle_v1 - reps the first load of a lift is priced for (null = the asked reps).
+  firstLoadReps?: number | null;
   rirTargetModifier?: readonly [number, number] | null;
   // W-Meso — periodization mesocycle phase for the current week-in-block.
   // Optional/additive; getDailyWorkout emits it (null on absent blueprint).

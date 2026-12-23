@@ -159,3 +159,18 @@ export function computeModePhaseMultipliers({ phase: _phase, mode }) {
 
   return { volumeMul, intensityMul, ceilingApplied };
 }
+
+/** dp_strength_reps_gentle_v1 - the strength band of a beginner or a lifter of 60+. */
+const GENTLE_STRENGTH_REPS = [5, 8];
+
+/**
+ * dp_strength_reps_gentle_v1 (plan check 2026-12-23) - no triples for a beginner or from the age of 60.
+ * @param {readonly [number, number]|null|undefined} band goal rep band
+ * @param {{ beginner: boolean, age: unknown }} who
+ * @returns {readonly [number, number]|null} null = the band stays as it is
+ */
+export function gentleStrengthReps(band, { beginner, age }) {
+  if (!Array.isArray(band) || !(band[0] < GENTLE_STRENGTH_REPS[0])) return null;
+  if (!beginner && !(typeof age === 'number' && age >= 60)) return null;
+  return [GENTLE_STRENGTH_REPS[0], Math.max(GENTLE_STRENGTH_REPS[1], band[1])];
+}

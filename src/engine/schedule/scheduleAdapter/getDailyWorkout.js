@@ -28,6 +28,7 @@ import { fatigueSetsAdjust } from '../../dp/fatigueCurve.js';
 import { effectiveRepsSetsTrim } from '../../dp/effectiveReps.js';
 import { smithExerciseNames, SMITH_MISSING_ID } from '../../equipmentMap.js';
 import { availableEquipmentFor } from './availableEquipment.js';
+import { gentleStrengthReps } from '../../goalAdaptation/trainingModifiers.js';
 import {
   getRecoveryByGroup,
   insideRecoveryHours,
@@ -1945,6 +1946,9 @@ function planFromPipeline(userState, options, results, pre) {
     })
     : composed;
   if (second) coachAdaptations.push({ kind: 'second-session', cause: second.mode });
+  const gentleReps = isEnabled('dp_strength_reps_gentle_v1')
+    ? gentleStrengthReps(blueprints.goalAdaptation?.rep_range_modifier, { beginner: resolveExperienceId(userState?.user) === 'incepator', age: userState?.user?.age })
+    : null;
 
   return {
     type: 'training',
@@ -2006,7 +2010,10 @@ function planFromPipeline(userState, options, results, pre) {
     // mode) rep band; rir_target_modifier [min,max] the intended RIR band. Both
     // were computed but dropped here (only rest_time_modifier was read). null when
     // the blueprint is absent (empty user) → DP keeps its phase-aware default band.
-    repRangeModifier: blueprints.goalAdaptation?.rep_range_modifier ?? null,
+    // dp_strength_reps_gentle_v1 - beginners and 60+ on a strength goal: 5-8, never triples.
+    repRangeModifier: gentleReps ?? blueprints.goalAdaptation?.rep_range_modifier ?? null,
+    // Their first load is one for the top of the band (8), asked for 5.
+    firstLoadReps: gentleReps ? gentleReps[1] : null,
     rirTargetModifier: blueprints.goalAdaptation?.rir_target_modifier ?? null,
     // W-Meso — the periodization mesocycle phase (LOAD/LOAD+/PEAK/DELOAD) for the
     // current week-in-block (periodization/index.js blueprint mesocycle_phase).
