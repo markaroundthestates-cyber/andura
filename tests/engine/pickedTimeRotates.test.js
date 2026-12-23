@@ -54,6 +54,32 @@ describe('no minutes picked: the same plan, byte for byte', () => {
 });
 
 describe('minutes picked', () => {
+  it('no lift gets more sets than on the whole day', async () => {
+    // Two weeks as planned. In the second one the whole day moves sets from a group that has enough to
+    // one short of its week, and the short day was built from the counts before that.
+    const people = {
+      'beginner woman, 3 days': [{ days: 3, sex: 'f', data: { experience: 'incepator', age: 36, weight: 62 } }, [0, 2, 4]],
+    };
+    const wrong = [];
+    for (const [who, [p, second]] of Object.entries(people)) {
+      await firstWeek(p, undefined, { log: true });
+      for (const d of second) {
+        const full = await composeOn(7 + d);
+        const most = new Map(full.exercises.map((e) => [e.engineName, e.sets]));
+        for (const min of [30, 45, 60]) {
+          pick(min);
+          const short = await getTodayWorkout({});
+          if (full.estimatedDuration > min) for (const e of short.exercises) {
+            if (e.sets > (most.get(e.engineName) ?? 9)) wrong.push(`${who}, day ${d + 1}, ${min} min: ${e.engineName} ${e.sets} > ${most.get(e.engineName)}`);
+          }
+        }
+        pick(null);
+        finish(full);
+      }
+    }
+    expect(wrong).toEqual([]);
+  }, 60000);
+
   it.each(Object.entries(PEOPLE).filter((_, i) => i % 2 === 0))('%s: inside 30, 45, 60 and 90', async (_name, p) => {
     const full = await firstWeek(p);
     const wrong = [];
@@ -66,6 +92,10 @@ describe('minutes picked', () => {
         const plain = new Map(full[i].exercises.map((e) => [e.engineName, e]));
         for (const e of w.exercises) {
           if (e.sets < Math.min(2, plain.get(e.engineName)?.sets ?? 2)) say(`${e.engineName} ${e.sets} sets`);
+        }
+        // Fewer sets, never more of them on one lift than the whole day has.
+        if (full[i].estimatedDuration > min) for (const e of w.exercises) {
+          if (e.sets > (plain.get(e.engineName)?.sets ?? 9)) say(`${e.engineName} ${e.sets} sets, ${plain.get(e.engineName).sets} on the whole day`);
         }
         // The whole day fits: nothing changes.
         if (full[i].estimatedDuration <= min && planOf(w) !== planOf(off[i])) say('changed though it fits');
