@@ -88,7 +88,7 @@ describe('the plan', () => {
     const at = off.findIndex((e) => e.name === 'Chest-Supported Row');
     expect(at).toBeGreaterThanOrEqual(0);
     expect(on.length).toBe(off.length);
-    expect(on[at]).toMatchObject({ name: 'Cable Row', sets: off[at]!.sets });
+    expect(on[at]).toMatchObject({ name: 'DB Row', sets: off[at]!.sets });
     expect(on[at]!.reason).toMatch(/cea mai mica greutate|lightest load/);
     expect(on.filter((_, i) => i !== at).map((e) => e.name)).toEqual(off.filter((_, i) => i !== at).map((e) => e.name));
   });

@@ -3594,6 +3594,43 @@ export const FLAGS = Object.freeze({
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the
   //   next related lift or the ordinary start does. dp/movementLoad.js. Pinned OFF in fp + sims.
   dp_transfer_isolation_wall_v1: { rollout: 1, default: true },
+  // dp_first_load_margin_v1 (2026-12-23) — a first load worked out across equipment, or a squat from
+  //   a leg press, sat in the middle of what people manage. ON: it keeps the 0.9 margin the same
+  //   equipment had (exerciseMapping.js firstLoadMargin). Pinned OFF in fp + sims.
+  dp_first_load_margin_v1: { rollout: 1, default: true },
+  // dp_coldstart_lighter_starts_v1 (2026-12-23) — with nothing logged, Cable Lateral Raise (and Egyptian,
+  //   and a beginner's Cable Rear Delt Fly) opened one arm at a face pull's multiplier (12.5 kg for a 78 kg man), Bayesian Curl at the two-arm curl's
+  //   load, the overhead rope extension at the pushdown's. ON: each opens lighter, the curl and the extension for
+  //   beginners and women (dp/populationPrior.js lighterStartShare). Pinned OFF in fp + sims.
+  dp_coldstart_lighter_starts_v1: { rollout: 1, default: true },
+  // dp_first_load_by_risk_v1 (founder 2026-12-23) — a failed bench puts the bar on his chest, a failed
+  //   curl ends with the dumbbells on the floor, yet both opened with the same margin: one first load
+  //   in five was more than 10% over what people manage on benches, squats and overhead presses. ON:
+  //   those, and the hinges, thrusts, lunges and Smith lifts, open 15% lower, on the pin under
+  //   (dp/failRisk.js). Only a lift never logged. Pinned OFF in fp + sims.
+  dp_first_load_by_risk_v1: { rollout: 1, default: true },
+  // dp_dumbbells_from_one_v1 (founder 2026-12-23) — the dumbbell list began at 7 kg, the lightest one
+  //   he used, so every new user's curl, raise or press opened at 7 or more. ON: it begins at 1 kg, and
+  //   the ladder read from someone's logs keeps the ordinary dumbbells under his lightest and between
+  //   two of his. A list entered for the gym still wins (config/weights.js, dp/stationLadder.js).
+  //   Pinned OFF in fp + sims.
+  dp_dumbbells_from_one_v1: { rollout: 1, default: true },
+  // dp_curl_transfer_careful_v1 (2026-12-23) — a curl never done, worked out from another curl, opened
+  //   too heavy for a quarter of the lifters in the published tables; a one-arm cable curl off a bar
+  //   took the load of both arms. ON: one more 0.9 margin and the pin under, one arm's share for the
+  //   one-arm cable (dp/curlTransfer.js). Pinned OFF in fp + sims.
+  dp_curl_transfer_careful_v1: { rollout: 1, default: true },
+  // dp_first_set_fit_v1 (founder 2026-12-23) — the first load of a new lift is a guess, and an easy set
+  //   at it only added a rep: the load waited for the next workout. ON, only with no history: the next
+  //   set climbs as far as the spare reps cover (at most two pins, one where a failed rep has a price),
+  //   otherwise adds reps; a set clearly short steps down (dp/firstSet.js). Never after a hard set, with
+  //   pain, on a deload or adjusted day. Pinned OFF in fp + sims.
+  dp_first_set_fit_v1: { rollout: 1, default: true },
+  // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
+  //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
+  //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on
+  //   average, but more first loads come out too heavy, and no cap or condition tried removed that.
+  dp_own_scale_v1: { rollout: 0, default: false },
 });
 
 /** localStorage key holding the dev override JSON map. */

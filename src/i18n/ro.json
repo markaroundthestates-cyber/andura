@@ -467,7 +467,8 @@
       "shapeUp": "Urmatoarea serie: urci la {kg} kg x {reps}",
       "shapeDown": "Urmatoarea serie: cobori la {kg} kg x {reps}",
       "shapeReps": "Urmatoarea serie: {kg} kg x {reps}",
-      "baselineNote": "Prima sesiune - greutatile sunt un punct de pornire. Daca una e prea grea sau prea usoara, schimb-o. Ma adaptez dupa fiecare set."
+      "baselineNote": "Prima sesiune - greutatile sunt un punct de pornire. Daca una e prea grea sau prea usoara, schimb-o. Ma adaptez dupa fiecare set.",
+      "firstTime": "Prima data: daca e usor, continua pana mai poti 2."
     },
     "zeroTry": {
       "body": "Inca nu iese nicio repetare. Alege o varianta mai usoara.",

@@ -241,6 +241,8 @@ interface SetLogInputProps {
   onEdit?: () => void;
   isBodyweight?: boolean;
   plateHint?: string | null;
+  /** One line in the gap above the button, only when the plate line is not there. */
+  firstTimeHint?: string | null;
   metricType?: 'reps' | 'time' | 'distance' | 'carry';
   durationSec?: number;
   onDurationChange?: (n: number) => void;
@@ -267,6 +269,7 @@ export function SetLogInput({
   onEdit,
   isBodyweight = false,
   plateHint = null,
+  firstTimeHint = null,
   metricType = 'reps',
   durationSec = 0,
   onDurationChange,
@@ -443,11 +446,12 @@ export function SetLogInput({
     const kgLabelText = perHandLoad
       ? t('setLog.kgPerHand', { kg: displayTargetKg })
       : `${displayTargetKg} ${kgUnit}`;
+    const firstTime = plateHint ? null : firstTimeHint;
     return (
       <WorkoutCard testID="setlog-tinta" style={{ padding: 14, marginBottom: 10 }} outerStyle={{ marginBottom: 10 }}>
         <View
           testID="setlog-tinta-target-display"
-          style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}
+          style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wrap', gap: 6, marginBottom: firstTime ? 6 : 10 }}
         >
           <Text className="font-mono uppercase" style={{ fontSize: 10, letterSpacing: 1.6, color: colors.aquaInk, marginRight: 4 }}>
             {t('setLog.targetLabel')}
@@ -470,7 +474,7 @@ export function SetLogInput({
           )}
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: plateHint ? 6 : 12 }}>
+        <View testID="setlog-tinta-tiles" style={{ flexDirection: 'row', gap: 10, marginBottom: plateHint ? 6 : firstTime ? 1 : 12 }}>
           <DialTile
             label={isBodyweight ? t('setLog.addedWeightLabel') : assisted ? kgUnit : t('setLog.kgLabel')}
             value={kg}
@@ -507,6 +511,12 @@ export function SetLogInput({
         {plateHint ? (
           <Text testID="setlog-plate-hint" className="font-mono" style={{ fontSize: 11, color: colors.ink3, textAlign: 'center', marginBottom: 10 }}>
             {plateHint}
+          </Text>
+        ) : null}
+        {/* 6 + 1 + 14 + 1: the same 22 dp the two gaps take without it, so the card does not grow. */}
+        {firstTime ? (
+          <Text testID="setlog-first-time" style={{ fontSize: 12, lineHeight: 14, color: colors.ink2, textAlign: 'center', marginBottom: 1 }}>
+            {firstTime}
           </Text>
         ) : null}
 

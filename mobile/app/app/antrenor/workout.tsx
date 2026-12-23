@@ -106,6 +106,7 @@ import { DisplayTitle, SIGNATURE_FONTS, SIGNATURE_METRICS, useSignature } from '
 import { WorkoutCard } from '../../../components/Workout/SignatureSurface';
 import { useCountUp } from '../../../lib/useCountUp';
 import { DP } from '../../../../src/engine/dp.js';
+import { mayGoOn } from '../../../../src/engine/dp/firstSet.js';
 import { platesPerSide } from '../../../../src/engine/plateMath.js';
 import { getExerciseMetadata } from '../../../../src/engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
@@ -890,7 +891,7 @@ function WorkoutScreen(): React.JSX.Element {
         setIdx: currentSetIdx,
         rated: [...(history[safeExIdx] ?? []), { reps: repsInput, rating }],
         recKg, recReps, kg: kgInput, effKg, wasManualOverride, userConfirmed,
-        slotAt, shaped: setShape !== null, sessionStart,
+        slotAt, shaped: setShape !== null, plainDay: intensityMod === 'normal', sessionStart,
       }));
     }
 
@@ -1124,6 +1125,13 @@ function WorkoutScreen(): React.JSX.Element {
   });
   openEasierRef.current = handleEasier;
   const coachNotice = adjustNotice ?? zeroTry.stuckNote;
+  // Before the first set of a lift he never logged. Another line up means it is skipped.
+  const liftKey = currentExercise.engineName ?? currentExercise.name;
+  const firstTimeHint =
+    hasWorkout && currentSetIdx === 0 && intensityMod === 'normal' && coachNotice === null && currentMetricType === 'reps' &&
+    !currentExercise.isBodyweight && mayGoOn(liftKey) && DP.getLogs(liftKey, 1, true).length === 0
+      ? t('workout.adjust.firstTime')
+      : null;
 
   const handleNuVreau = useCallback((): void => {
     bumpActivity();
@@ -1324,7 +1332,7 @@ function WorkoutScreen(): React.JSX.Element {
         const logged = useWorkoutStore.getState().history[safeExIdx] ?? [];
         const next = nextAfterEdit({
           exercise: currentExercise, logged, setIdx: editingSet,
-          slotAt, shaped: setShape !== null, sessionStart, userConfirmed: editSetError !== null,
+          slotAt, shaped: setShape !== null, plainDay: intensityMod === 'normal', sessionStart, userConfirmed: editSetError !== null,
         });
         if (next) showNext(logged.length, next);
       }
@@ -2021,6 +2029,7 @@ function WorkoutScreen(): React.JSX.Element {
                 assisted={isAssisted(currentExercise.engineName ?? currentExercise.name)}
                 isBodyweight={currentExercise.isBodyweight ?? false}
                 plateHint={plateHint}
+                firstTimeHint={firstTimeHint}
                 metricType={currentMetricType}
                 durationSec={durationInput}
                 onDurationChange={(n) => {

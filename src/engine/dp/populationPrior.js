@@ -190,6 +190,27 @@ export function lightLiftTransfer(ex, src) {
   return Math.min(1, lightLiftShare(ex) / lightLiftShare(src));
 }
 
+/** Overhead against the pushdown the 'tricep' row prices: published novices 24/34 kg men, 12/18 women. */
+const OVERHEAD_ROPE_SHARE = 0.7;
+
+/**
+ * dp_coldstart_lighter_starts_v1 — starts that opened too heavy. Read by the start table only:
+ * a transfer and the too-heavy floor keep their own shares.
+ *   Cable Lateral Raise, Egyptian Lateral Raise: one arm, priced as a face pull (1.30); now the
+ *     ordinary cable axis. Cable Rear Delt Fly the same for beginners; the others open light already.
+ *   Bayesian Curl: one arm at the two-arm curl's load; now one side's share.
+ *   Cable Overhead Triceps Extension Rope: at the pushdown's load; now the overhead share.
+ * The curl and the extension only for beginners and women, where the start was too heavy most often.
+ * @param {string} ex @param {string} exp @param {string} sexKey @returns {number} in (0, 1]
+ */
+function lighterStartShare(ex, exp, sexKey) {
+  if (!isEnabled('dp_coldstart_lighter_starts_v1')) return 1;
+  if (ex === 'Cable Lateral Raise' || ex === 'Egyptian Lateral Raise' || (ex === 'Cable Rear Delt Fly' && exp === 'beginner')) return COLDSTART_EQUIP_AXIS.cable / COLDSTART_PATTERN_EQUIP_AXIS['lateral|cable'];
+  if (exp !== 'beginner' && sexKey !== 'f') return 1;
+  if (ex === 'Bayesian Curl') return ONE_SIDE_SHARE;
+  return ex === 'Cable Overhead Triceps Extension Rope' ? OVERHEAD_ROPE_SHARE : 1;
+}
+
 const EXPERIENCE_KEYS = ['beginner', 'intermediate', 'advanced'];
 
 /**
@@ -245,7 +266,7 @@ export function populationPriorE1RM(ex, profile) {
       ? COLDSTART_EQUIP_AXIS[meta.equipment_type]
       : 0.80; // unknown equipment → the conservative cable-level axis
   const oneLeg = isEnabled('dp_coldstart_light_lifts_v1') && ONE_LEG_RE.test(ex) ? ONE_SIDE_SHARE : 1;
-  const lightF = lightLiftShare(ex) * oneLeg;
+  const lightF = lightLiftShare(ex) * oneLeg * lighterStartShare(ex, exp, sexKey);
   const e1rm = ratio * bw * sexF * ageF * COLDSTART_CONFIDENCE_PENALTY * eqF * lightF;
   if (!(e1rm > 0)) return null;
   return { e1rm, sigma: POPULATION_SIGMA, pattern };

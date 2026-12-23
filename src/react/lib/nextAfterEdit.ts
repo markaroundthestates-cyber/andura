@@ -7,7 +7,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import { differsFromRec, nextAfterSet, type NextSet, type SetDone } from './nextAfterSet';
 import { relearn } from './setLearning';
 
-interface Edited extends Pick<SetDone, 'slotAt' | 'shaped' | 'sessionStart' | 'userConfirmed'> {
+interface Edited extends Pick<SetDone, 'slotAt' | 'shaped' | 'plainDay' | 'sessionStart' | 'userConfirmed'> {
   exercise: PlannedExercise;
   /** The sets of the lift, the correction in. */
   logged: readonly ExerciseHistoryEntry[];

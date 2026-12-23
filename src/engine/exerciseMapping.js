@@ -273,6 +273,25 @@ export function getSimilarityMultiplier(target, source, getEquipType, getPattern
   return (ratios['default'] || 0.9) * oneLeg; // (4) legacy default
 }
 
+/**
+ * dp_first_load_margin_v1 — a first load worked out across equipment, or a squat from a leg press, sat in
+ * the middle of what people manage, while the same equipment already kept 0.9 of it. The less sure
+ * step now keeps the same margin; a hand-set pair and the machine-to-bar step have their own.
+ * @param {string} target @param {string} source
+ * @param {(name:string)=>(string|null|undefined)} getEquipType
+ * @param {(name:string)=>(string|null|undefined)} getPattern
+ * @returns {number} 0.9 or 1
+ */
+export function firstLoadMargin(target, source, getEquipType, getPattern) {
+  if (!isEnabled('dp_first_load_margin_v1') || target + '_' + source in SIMILARITY_RATIO) return 1;
+  if (PATTERN_CONVERSION[getPattern(target) + '_' + getPattern(source)]) return SIMILARITY_RATIO.default;
+  const tEq = getEquipType(target);
+  const sEq = getEquipType(source);
+  const plain = tEq === sEq || !EQUIP_CONVERSION[tEq + '_' + sEq];
+  const barFromMachine = tEq === 'barbell' && sEq === 'machine' && !/smith/i.test(source);
+  return plain || barFromMachine || isOneArmCable(target) || isOneArmCable(source) ? 1 : SIMILARITY_RATIO.default;
+}
+
 // ══ F3 #4 — ordered transfer-source resolution (cross-exercise cold-start) ════
 // Returns the related exercise NAMES to seed a new exercise's e1RM from, ordered
 // best-first:

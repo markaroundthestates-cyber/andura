@@ -293,10 +293,11 @@ export const EXERCISE_TIER_RANK = Object.freeze({
   "Trap Bar Deadlift": 'C',
   "Wall Sit Static": 'C',
   "Yates Row": 'C',
-  // ── D-band (10) — anti-pattern blocklist (selection HARD-excludes these) ──
+  // ── D-band (12) — anti-pattern blocklist (selection HARD-excludes these) ──
   "Band Leg Curl": 'D',
   "Behind-Back BB Shrug": 'D',
   "Behind-the-Neck Press": 'D',
+  "Behind-the-Neck Push Press": 'D',
   "Cable Russian Twist": 'D',
   "Cable Side Bend": 'D',
   "DB Cross-Body Hammer": 'D',
@@ -304,7 +305,15 @@ export const EXERCISE_TIER_RANK = Object.freeze({
   "Donkey Kick": 'D',
   "Plyometric Push-up": 'D',
   "Single-Arm DB Press": 'D',
+  "Smith Behind-Neck Press": 'D',
 });
+
+/**
+ * Presses from behind the neck (founder 2026-12-23): the shoulder at the end of its range, under
+ * load. The other D lifts come back once logged, or when a muscle has nothing else; these are only
+ * ever his own pick. @type {ReadonlySet<string>}
+ */
+export const ONLY_HIS_PICK = new Set(['Behind-the-Neck Press', 'Behind-the-Neck Push Press', 'Smith Behind-Neck Press']);
 
 // UNRANKED = BUG guard. Every CORE_AUTO library nameEn MUST carry an explicit
 // band (enforced by the unrankedCount===0 invariant test) — a missing band is a

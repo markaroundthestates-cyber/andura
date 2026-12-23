@@ -8440,7 +8440,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -9239,7 +9239,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11436,7 +11436,7 @@
       "triceps",
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
