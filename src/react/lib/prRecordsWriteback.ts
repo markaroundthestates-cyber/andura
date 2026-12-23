@@ -275,7 +275,7 @@ export function refreshPRRecordsFromLogs(
       }
     }
     const prs = Object.values(prMap).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    DB.set('pr-records', prs);
+    if (JSON.stringify(prs) !== JSON.stringify(DB.get('pr-records'))) DB.set('pr-records', prs);
     return prs;
   } catch {
     return [];

@@ -40,6 +40,7 @@ const badges = (d: Device) => sim.on(d, (m) => ({
   history: m.w.getState().sessionsHistory.flatMap((s: LastSessionSummary) => s.exercises!.flatMap((e) => e.sets.filter((x) => x.isPR).map((x) => x.kg))),
   logs: ((m.db.get('logs') ?? []) as LogEntry[]).filter((r) => r.isPR).map((r) => r.w),
 }));
+const records = (d: Device) => sim.on(d, (m) => ((m.db.get('pr-records') ?? []) as Array<{ kg: number }>).map((r) => r.kg));
 const quiet = async () => { const n = sim.server.patches.length; await sim.advance(60 * MIN); return sim.server.patches.length - n; };
 
 describe('corrections made on two devices', () => {
@@ -163,7 +164,7 @@ describe('laterRow, a set corrected twice', () => {
 });
 
 describe('a clock that ran five hours ahead', () => {
-  it('two devices correcting after it do not tie: one value on all', async () => {
+  it('two devices correcting after it do not tie: one value on all, then silence', async () => {
     const [a, b] = await two();
     const fast = await sim.addDevice('fast', 5 * 60 * MIN); await sim.advance(MIN);
     const ts = await train(a, [[100, 10]]); await sim.advance(2 * MIN);
@@ -176,5 +177,35 @@ describe('a clock that ran five hours ahead', () => {
     const seen = [];
     for (const d of [a, b, fast]) seen.push(JSON.stringify([await kgs(d), await sim.on(d, (m) => m.p.getState().weightLog.map((e: { kg: number }) => e.kg))]));
     expect(new Set(seen).size).toBe(1);
+    expect(await quiet()).toBe(0);
+  });
+});
+
+describe('two devices settle, then stop writing', () => {
+  it('a deleted session and a correction: the same record on both', async () => {
+    const [a, b] = await two();
+    const first = await train(a, [[80, 8]]); await sim.advance(DAY);
+    const second = await train(a, [[85, 8]]); await sim.advance(3 * MIN);
+    await sim.setOnline(b, false);
+    await sim.on(a, (m) => m.w.getState().deleteSession(second)); await sim.advance(MIN);
+    await fix(b, first, 0, 82, 8); await sim.advance(10_000);
+    await sim.setOnline(b, true); await sim.advance(10 * MIN);
+    for (const d of [a, b]) expect(await records(d)).toEqual([82]);
+    expect(await quiet()).toBe(0);
+  });
+
+  it('a deleted set and a correction: gone from the last session too', async () => {
+    const [a, b] = await two();
+    const ts = await train(a, [[80, 8], [85, 8]]); await sim.advance(3 * MIN);
+    await sim.setOnline(b, false);
+    await sim.on(a, (m) => m.w.getState().deleteHistorySet(ts, 'ex-0', 1)); await sim.advance(MIN);
+    await fix(b, ts, 0, 82, 8); await sim.advance(10_000);
+    await sim.setOnline(b, true); await sim.advance(10 * MIN);
+    for (const d of [a, b]) {
+      expect(await kgs(d)).toEqual({ history: [82], logs: [82] });
+      expect(await sim.on(d, (m) => m.w.getState().lastSession.exercises[0].sets.map((s: { kg: number }) => s.kg))).toEqual([82]);
+      expect(await records(d)).toEqual([82]);
+    }
+    expect(await quiet()).toBe(0);
   });
 });

@@ -38,8 +38,9 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { agreeWithLogs, badgesOntoLogs, logKeyOfExercise, restampPRFlags, withoutDeletedSets } from '../stores/workoutStore.logic';
+import { agreeWithLogs, badgesOntoLogs, buildLogEntriesFromSummary, logKeyOfExercise, restampPRFlags, withoutDeletedSets } from '../stores/workoutStore.logic';
 import type { LastSessionSummary, LogEntry } from '../stores/workoutStore';
+import { refreshPRRecordsFromLogs } from './prRecordsWriteback';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { keptMetabolicEvents, useNutritionStore } from '../stores/nutritionStore';
@@ -164,7 +165,8 @@ function adopt(store: { getState: () => unknown; setState: (p: never) => void },
 }
 
 /** Order-free text of a value as RTDB keeps it (null / {} / [] vanish; record lists have no order). */
-// PR badges are left out: each device works them out from the sets, and an older client keeps its own.
+// PR badges are left out: each device works them out from the sets, and an older client keeps its
+// own. The last session is told by its ts: its sets are those of the history.
 const DERIVED = new Set(['isPR', 'prType']);
 function _cloudText(v: unknown): string {
   if (v === null || v === undefined) return '';
@@ -174,7 +176,7 @@ function _cloudText(v: unknown): string {
     return items.length > 0 ? `[${items.join()}]` : '';
   }
   if (typeof v === 'object') {
-    const items = Object.entries(v).map(([k, x]) => [k, DERIVED.has(k) ? '' : _cloudText(x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
+    const items = Object.entries(v).map(([k, x]) => [k, DERIVED.has(k) ? '' : _cloudText(k === 'lastSession' ? (x as { ts?: number } | null)?.ts : x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
     return items.length > 0 ? `{${items.sort().join()}}` : '';
   }
   return JSON.stringify(v);
@@ -243,7 +245,8 @@ const SYNCED: SyncedStore[] = [
       _doubtBadges(local.sessionsHistory, listOf(d.sessionsHistory));
       // A session corrected on another device (editedAt) replaces the older copy here.
       const newest = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
-      const unionSessions = withoutDeletedSets(newest);
+      // Stamped right after the copy that still held a deleted set, so that device takes it too.
+      const unionSessions = withoutDeletedSets(newest).map((s, i) => (s === newest[i] ? s : { ...s, editedAt: (Number(s.editedAt) || 0) + 1 }));
       // Its last sets deleted one on each device: the session itself is deleted.
       const emptied = unionSessions.filter((s, i) => s !== newest[i] && !s.exercises?.length).map((s) => s.ts);
       const deletedSessionTs = Array.from(new Set([...localDeleted, ...remoteDeleted, ...emptied]));
@@ -274,10 +277,8 @@ const SYNCED: SyncedStore[] = [
       );
       const lastPick =
         mergedLastSession && deletedSet.has(mergedLastSession.ts) ? null : mergedLastSession;
-      // The same session corrected elsewhere: the summary shows the corrected copy.
-      const lastSession = lastPick
-        ? (sessionsHistory.find((s) => s.ts === lastPick.ts && (s.editedAt ?? 0) > (lastPick.editedAt ?? 0)) ?? lastPick)
-        : null;
+      // The same session corrected elsewhere: the summary shows the copy of the history.
+      const lastSession = lastPick ? (sessionsHistory.find((s) => s.ts === lastPick.ts) ?? lastPick) : null;
       // Cross-channel repair: drop ghost flat-`logs` rows (Channel A, dp.js read
       // path) for any session tombstoned via the wv2 channel (Channel B). Uses
       // unionSessions (pre-tombstone-filter) so the deleted session's set
@@ -653,6 +654,9 @@ function _agreeWorkout(): void {
     if (badged) DB.set('logs', badged);
     const s = met && SYNCED.find((x) => x.node === 'workout');
     if (s) _schedulePush(s);
+    // The rows moved: a record whose set was corrected elsewhere is worked out again here too.
+    // Left as it was, one device sent it and the other dropped it, every 45 s.
+    if (localStorage.getItem('logs') !== _agreedLogs) refreshPRRecordsFromLogs({ older: () => sessionsHistory.flatMap((x) => buildLogEntriesFromSummary(x, x.ts)) });
     _agreedLogs = localStorage.getItem('logs');
     _agreedHistory = useWorkoutStore.getState().sessionsHistory;
   } catch {
