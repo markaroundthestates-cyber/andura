@@ -67,6 +67,9 @@ const WHY_REASON_KEY: Readonly<Record<string, string>> = {
   TECHNIQUE: 'why.reason.plateau',
   'SCALE BACK': 'why.reason.technique',
   'RETURN DELOAD': 'why.reason.returnDeload',
+  'TOP REPS': 'why.reason.stackTop',
+  'TOP HOLD': 'why.reason.hardSession',
+  'TOP SLOW': 'why.reason.stackTopSlow',
 };
 
 /** The set of distinct why.reason.* keys (for the no-jargon ban test). */
@@ -99,7 +102,7 @@ export function whyLoadFor(
  * did not happen. The engine note is only matched, never printed.
  */
 export function whyForExercise(
-  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason'> & { engineName?: string },
+  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason' | 'firstBack'> & { engineName?: string },
   opts: { metric?: boolean; load?: WhyLoad | undefined } = {},
 ): string | null {
   if (isAssisted(ex.engineName ?? ex.name)) return whyAssisted(ex.recReason?.status, opts.load);
@@ -118,6 +121,7 @@ export function whyForExercise(
     return t(key) === key ? 'why.reasonMetric.onTarget' : key;
   }
 
+  if (leaf === 'returnDeload' && ex.firstBack) return 'why.reason.returnFirstSet';
   const lastKg = lastLoggedKg(ex.engineName ?? ex.name);
   if (lastKg !== null) {
     const d = Math.sign(ex.targetKg - lastKg);

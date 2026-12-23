@@ -463,6 +463,8 @@ function _genericNext(current, exerciseName) {
     }
     return list[list.length - 1] ?? current;
   }
+  // dp_stack_top_v1 — the generic list ends, his machine may not: only an entered stack has a top.
+  if (list[idx] === current && idx === list.length - 1 && idx > 0 && isEnabled('dp_stack_top_v1')) return current + (current - list[idx - 1]);
   if (list[idx] === current) return list[Math.min(idx + 1, list.length - 1)] ?? current;
   return list[idx] ?? current;
 }
@@ -774,6 +776,30 @@ function _usedHere(ex, used) {
   return sole ? usedLoads(ex, sole, true) : used;
 }
 
+/**
+ * dp_stack_top_v1 — he works at the end of the generic list or past it: the step after it is
+ * not snapped back onto its last rung. Null → the list decides.
+ * @param {number} weight @param {number[]} list @param {number[]|null} used @returns {number|null}
+ */
+function _pastListEnd(weight, list, used) {
+  const top = list[list.length - 1] ?? 0;
+  const step = top - (list[list.length - 2] ?? top);
+  if (!(step > 0) || !(weight > top + step / 2) || !used?.some((w) => w >= top) || !isEnabled('dp_stack_top_v1')) return null;
+  return top + Math.round((weight - top) / step) * step;
+}
+
+/**
+ * dp_stack_top_v1 — the heaviest load of this lift's station at the active gym, only when he
+ * entered that stack for it; 0 = not known. @param {string} ex @returns {number}
+ */
+export function enteredStackTop(ex) {
+  const type = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP)[ex];
+  if (type === 'bodyweight_added') return 0;
+  const steps = _legStationSteps(ex) ?? (type ? activeGymStepsForType(type) : null);
+  if (!steps || steps.length < 2) return 0;
+  return Math.max(...(_stationLadder(ex)?.rungs ?? steps));
+}
+
 /** @param {number} weight @param {string} exerciseName @param {{ladderAware?:boolean, curatedSteps?:ReadonlyArray<number>}} [ctx] */
 function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   const ladder = Number.isFinite(weight) ? _stationLadder(exerciseName) : null;
@@ -789,6 +815,8 @@ function _roundToEquipmentWeight(weight, exerciseName, ctx) {
   const sacred = usedHereSacred ? usedHereSacred.find((w) => Math.abs(w - weight) < 1e-9) : undefined;
   if (sacred !== undefined) return sacred;
   const list = getList(exerciseName);
+  const past = _pastListEnd(weight, list, used);
+  if (past !== null && !_gymStationSteps(exerciseName)) return past;
   const generic = () => list.reduce((prev, curr) =>
     Math.abs(curr - weight) < Math.abs(prev - weight) ? curr : prev
   , list[0] ?? weight);

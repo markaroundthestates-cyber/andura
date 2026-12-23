@@ -42,13 +42,16 @@ import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { openLighter } from '../../engine/dp/firstBackSet.js';
+import { stackMaxedOut } from '../../engine/dp/stackTop.js';
+import { readyForFree, repsAfterAssisted } from '../../engine/dp/freeLift.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
 import { assistedStartKg, helpAboveZero, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
 import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
 import { allLoggedRows, loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { getCurrentWeightKg } from './userTdee';
 import { resolveActivePhase, resolveEnergyMagnitude } from './engineWrappers.nutrition';
-import { findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
+import { findFreeProposal, findProposal, withAcceptedSwaps } from '../../engine/liftProposal.js';
 import { readProposals } from '../../engine/liftProposalStorage.js';
 import type { LiftProposal } from '../../engine/liftProposalStorage.js';
 import { lastDoneByLift } from '../../engine/schedule/returnSets.js';
@@ -466,6 +469,10 @@ function toPlannedExercise(
   // when the rack is 17.5/20). Bodyweight added-load stays raw (0/belt). The
   // history branch already comes snapped from DP.recommend, so this is idempotent
   // there. engineEx.name is the English engine key the equipment map expects.
+  // dp_assisted_to_free_v1 — free dips / pull-ups after the assisted ones: his few reps, no added weight.
+  const fromAssisted = isBw
+    ? repsAfterAssisted(DP, engineEx.name, zeroKgRows(engineEx.name), { now: clockNow(), body: getCurrentWeightKg(), rMin: DP.getRepsRange(engineEx.name)[0] ?? 8 })
+    : null;
   const snappedKg = isBw
     ? rawTargetKg
     : roundToEquipmentWeight(rawTargetKg, engineEx.name);
@@ -477,7 +484,7 @@ function toPlannedExercise(
   const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
-  const targetKg = isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  const targetKg = fromAssisted ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is
@@ -490,9 +497,9 @@ function toPlannedExercise(
   // and a prescribed DURATION (targetSec) is emitted instead. A load may still ride
   // (a weighted plank / a farmer's-walk carry) — targetKg is kept as-is.
   // dp_bodyweight_reps_progress_v1 — logged at 0 kg, so DP sees no history: reps from the log.
-  const bwNext = isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
+  const bwNext = fromAssisted ?? (isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
     ? bodyweightNextSession(zeroKgRows(engineEx.name), DP.getRepsRange(engineEx.name)[1] ?? 12)
-    : null;
+    : null);
   const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? targetReps;
   // dp_set_shape_v1 — his whole usual set shape (opener → top → back-offs); else
   // dp_opener_set_v1 — set 1 offers his usual opener.
@@ -517,6 +524,10 @@ function toPlannedExercise(
       })
     : null;
   const setTargets = stepShape ?? setShape;
+  // dp_first_back_set_v1 — a main lift on the first day back after weeks off, unless he opens
+  // lighter anyway. The lighter set itself waits for the day's final sets (openLighter).
+  const firstBack = shapeEligible && !climbsToTop && getExerciseMetadata(engineEx.name)?.tier === 1
+    && (rec as { returnDeload?: { session?: number } } | null)?.returnDeload?.session === 0;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
   // Only on a lift with history: a cold start has no steps, its load is a seed.
   const recTrace = watched && rec && hasHistory
@@ -558,6 +569,7 @@ function toPlannedExercise(
     targetKg,
     ...(setTargets ? { setTargets } : {}),
     ...(opener ? { openKg: opener.kg, ...(opener.reps ? { openReps: opener.reps } : {}) } : {}),
+    ...(firstBack ? { firstBack: true as const } : {}),
     // Fix #4 — rest from the engine rest range (compound=MAX / isolation=MIN),
     // NOT the prior hardcoded 90 for every exercise.
     restSec: resolveRestSec(engineEx.name, restRange),
@@ -574,7 +586,7 @@ function toPlannedExercise(
     ...(rec && rec.status
       ? {
           recReason: {
-            status: !bwNext ? String(rec.status) : bwNext.reps > bwNext.last ? 'CATCH UP' : 'ON TARGET',
+            status: !bwNext ? String(rec.status) : bwNext.last === 0 ? 'INIT' : bwNext.reps > bwNext.last ? 'CATCH UP' : 'ON TARGET',
             ...(bwNext
               ? { note: `Ultima data: ${bwNext.last} reps · azi ${bwNext.reps}.` }
               : rec.progressionNote !== undefined ? { note: rec.progressionNote } : {}),
@@ -1603,16 +1615,22 @@ function proposalFor(
   const cut = resolveActivePhase() === 'CUT';
   // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
   const crowded = isEnabled('dp_crowded_station_v1') ? crowdedLifts(nowMs) : null;
-  return findProposal(names, {
+  const asked = {
     nowMs,
     firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
     state,
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
-    stalledWeeks: (n) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
-  });
+    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
+    stalledWeeks: (n: string) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
+    maxedOut: (n: string) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
+  };
+  // dp_assisted_to_free_v1 — ready to try dips / pull-ups without help: that question comes first.
+  const readyFor = (n: string): string[] => (pains[n] || isHeldForPain(n) ? [] : readyForFree(n, DP.getLogs(n, 24), {
+    now: nowMs, body: getCurrentWeightKg(), rMin: DP.getPhaseAwareRepRange(n, cut)[0] ?? 8,
+  }));
+  return findFreeProposal(names, { ...asked, readyFor }) ?? findProposal(names, asked);
 }
 
 /**
@@ -2201,6 +2219,10 @@ export async function composePlannedWorkoutToday(
       getMetricType(lead.engineName ?? lead.name) === 'reps'
         ? readScoped(() => warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name }))
         : [];
+    // dp_first_back_set_v1 — on the sets he really gets today; the ramp already is a lighter start.
+    exercises = readScoped(() => exercises.map((e, i) => (e.firstBack
+      ? openLighter(e, (kg) => getPrevWeightGym(kg, e.engineName ?? e.name), i === 0 && warmupSets.length > 0)
+      : e)));
     // Deload engine emits intensity_modifier object always (IDLE state =
     // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when
     // ACTIVE deload (any non-zero modifier field). Phase 7+ wires 'plus'

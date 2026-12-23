@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js';
+import { findReturnGap } from './dp/returnGap.js'; import { repsPastTop } from './dp/stackTop.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -2796,11 +2796,11 @@ export const DP = {
     }
     if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) });
     if (isEnabled('dp_hard_load_follow_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdWorkedLoad(result, this.getLogs(ex, 24), { rMin: rMinSafe, rMax: rMaxSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (result.kg > 0) holdAfterZero(result, zeroTries(ex), () => this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rMax: rMaxSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_zero_reps_v1
-    if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget);
+    if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget); const pastTop = repsPastTop(result, ex, this.getLogs(ex, 24), rMaxSafe); // dp_stack_top_v1
     if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); // dp_prefatigue_relative_v1, after the goal band
     const rTarget = result.repsTarget || rMinSafe;
     const rLow = Math.max(isEnabled('dp_reps_follow_recent_v1') && rTarget < rMinSafe ? rTarget : rMinSafe, rTarget - 1);
-    const rHigh = Math.min(rMaxSafe + 2, rTarget + 1);
+    const rHigh = pastTop ? rTarget + 1 : Math.min(rMaxSafe + 2, rTarget + 1);
 
     // ── #4/I MPC — model-predictive progression (dp_mpc_v1, default OFF) ─────────
     // Look one short horizon ahead over a small bounded candidate set {greedy, +1

@@ -30,6 +30,9 @@
       "settle": "Ramanem la aceeasi greutate cat te asezi dupa ultima schimbare.",
       "plateau": "Stai de cateva ori la aceeasi greutate, asa ca o pastram si tintim mai multe repetari.",
       "returnDeload": "Revii dupa o pauza, asa ca pornim mai jos si urcam treptat.",
+      "returnFirstSet": "Revii dupa o pauza, asa ca pornim mai jos. Primul set e si mai usor, ca sa te reobisnuiesti cu miscarea.",
+      "stackTop": "Esti la cea mai mare greutate de pe aparat, asa ca de acum urcam repetarile.",
+      "stackTopSlow": "Esti la varful aparatului si faci deja multe repetari. Azi coboara greutatea mai incet.",
       "today": "Greutatea de azi vine din ultimele tale sesiuni la exercitiul asta si din ce ai lucrat deja azi."
     },
     "load": {
@@ -57,6 +60,9 @@
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
       "plateau": "Stai de cateva ori la acelasi nivel, asa ca il pastram pana iti iese usor.",
       "returnDeload": "Revii dupa o pauza, asa ca pornim mai usor si urcam treptat.",
+      "hardSession": "Ultima sesiune a fost grea, asa ca azi ramanem la aceeasi tinta.",
+      "stackTop": "Esti la varful aparatului, asa ca de acum tii mai mult.",
+      "stackTopSlow": "Esti la varful aparatului si tii deja mult. Azi concentreaza-te pe control.",
       "technique": "Mai usor azi ca sa lucram pe tinuta — un pas inapoi pentru doi inainte."
     }
   },
@@ -726,6 +732,8 @@
         "ask": "Vrei sa incerci {to} in loc de {from}?",
         "better": "Lucreaza mai bine acelasi muschi.",
         "stalled": "De cateva saptamani nu mai cresti la el.",
+        "top": "Esti la varful aparatului si faci deja multe repetari.",
+        "free": "Ai nevoie de foarte putin ajutor acum. Incepem cu putine repetari si te poti intoarce oricand.",
         "yes": "Da",
         "no": "Nu"
       },

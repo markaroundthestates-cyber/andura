@@ -107,6 +107,8 @@ export interface PlannedExercise {
   // target (targetKg / targetReps) follows from set 2. Absent for straight-set lifts.
   openKg?: number;
   openReps?: number;
+  // dp_first_back_set_v1 — that lighter first set is there because he comes back after weeks off.
+  firstBack?: true;
   // dp_set_shape_v1 (dp/opener.js setShapeFrom) — his whole usual set shape for today
   // (opener → top → back-offs), one {kg, reps} per planned set; the Workout screen
   // resamples it onto the live set count. Absent for straight-set lifts.
@@ -211,7 +213,7 @@ export interface PlannedWorkoutOutput {
   // accumulated fatigue ('reactive'). null/absent = no active deload.
   deloadKind?: 'scheduled' | 'reactive' | null;
   // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
-  liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' };
+  liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' | 'top' | 'free' };
   // No exercises today because he excluded every lift of the day.
   emptiedByExclusions?: boolean;
   exercises: PlannedExercise[]; // Phase 4 task_10 — rich aggregate Workout/WorkoutPreview consume

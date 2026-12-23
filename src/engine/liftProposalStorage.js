@@ -7,7 +7,7 @@ export const LIFT_PROPOSAL_KEY = 'dp-lift-proposals';
 const KEEP = 20;
 
 /**
- * @typedef {{from: string, to: string, reason: 'better'|'stalled'}} LiftProposal
+ * @typedef {{from: string, to: string, reason: 'better'|'stalled'|'top'|'free'}} LiftProposal
  * @typedef {{swaps: Array<{from: string, to: string, at: number}>, refused: string[], refusals: number, lastAt: number}} ProposalState
  */
 
