@@ -112,6 +112,20 @@ describe('live workout — undo the last set', () => {
     expect([...document.querySelectorAll('[data-testid=log-dock] input')].map((i) => (i as HTMLInputElement).value)).toEqual(expect.arrayContaining(['65', '9']));
   });
 
+  it.each(['usor', 'greu'] as const)('an assisted lift rated "%s", where the kg is help', async (rating) => {
+    const EN = 'Assisted Dip Machine';
+    vi.mocked(getTodayWorkout).mockResolvedValue({ ...PLAN, exercises: [ex('a', EN, EN, { targetKg: 35, sets: 3 })] } as never);
+    DB.set('logs', [3, 7, 10].map((d) => ({ ex: EN, w: 35, reps: 8, rpe: 8, ts: Date.now() - d * DAY, session: Date.now() - d * DAY, set: 1 })));
+    await open();
+    const before = await log(rating);
+    const after = await whole();
+    expect(st().liveRec!.kg !== 35 || st().liveRec!.reps !== 8).toBe(true);
+    await press('Anuleaza');
+    await waitFor(async () => expect(await whole()).toEqual(before));
+    await press('Pune-l la loc');
+    await waitFor(async () => expect(await whole()).toEqual(after));
+  });
+
   it('a mistaken undo: "Pune-l la loc" brings the same set and the same rest back', async () => {
     await open();
     await log('usor');

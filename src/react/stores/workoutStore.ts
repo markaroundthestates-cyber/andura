@@ -459,7 +459,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // when swapping the CURRENT exercise, reset setIdx/phase so the new
       // movement starts fresh at set 1. Never touches sessionStart/streak/
       // lastSession/sessionsHistory/other-index history (safety contract §8.5).
-      swapExercise: (exIdx, performed, resume = false) =>
+      swapExercise: (exIdx, performed, resume = false, origin) =>
         set((s) => {
           const isCurrent = s.exIdx === exIdx;
           const retired = retireSlotSets(s.history, exIdx);
@@ -471,6 +471,10 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             performedExercises: performed
               ? { ...s.performedExercises, [exIdx]: performed }
               : s.performedExercises,
+            ...(origin && performed ? { swapOrigins: {
+              sessionStart: s.sessionStart,
+              byId: { ...(s.swapOrigins?.sessionStart === s.sessionStart ? s.swapOrigins.byId : {}), [performed.id]: origin },
+            } } : {}),
             ...(isCurrent
               ? { setIdx: 0, phase: 'logging' as WorkoutPhase, prHit: false, prData: null }
               : {}),
@@ -942,6 +946,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         restInitialSec: state.restInitialSec,
         pendingAdvance: state.pendingAdvance,
         liveRec: state.liveRec,
+        swapOrigins: state.swapOrigins,
         // The plan the in-progress (or paused) session was composed with, and the
         // user's picks that shape it (time budget) or its loads (intensity / pain).
         sessionPlanOptions: state.sessionPlanOptions,

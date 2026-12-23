@@ -324,6 +324,9 @@ export interface WorkoutState {
   // engine's ease after a hard set lived only in screen state, so a reload during the
   // rest went back to the planned load. Keyed to the session / slot / lift / set.
   liveRec?: { sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null } | null;
+  /** Which lift each replacement of this session stands in for ("Inapoi la ..."), by the
+   *  replacement's id. Of another session = none. */
+  swapOrigins?: { sessionStart: number | null; byId: Record<string, SwapOrigin> } | null;
   lastRating: 'usoara' | 'normala' | 'grea' | null;
   pausedSnapshot: PausedSession | null;
   lastSession: LastSessionSummary | null;
@@ -432,6 +435,14 @@ export interface WorkoutState {
    * then "Overhead set 2" on the same slot). null = no session.
    */
   sessionExercises: { sessionStart: number; list: readonly PlannedExercise[]; load?: SessionLoadState } | null;
+}
+
+export interface SwapOrigin {
+  original: PlannedExercise;
+  /** Leaving it counted as a refusal. */
+  refused: boolean;
+  /** Left because the machine was busy. */
+  busy: boolean;
 }
 
 /** How hard today's plan runs (deload / energy scale): a re-mount shows the eased kg from the first frame. */
@@ -597,6 +608,8 @@ export interface WorkoutActions {
     performed?: { id: string; name: string; engineName?: string },
     /** Back to a lift this slot already had: the sets done on it come back with it. */
     resume?: boolean,
+    /** What `performed` stands in for, kept for the way back. */
+    origin?: SwapOrigin,
   ) => void;
   /**
    * EDIT-LOG (founder 2026-07-15) — correct a mis-logged set's kg/reps.

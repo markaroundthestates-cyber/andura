@@ -100,7 +100,7 @@ describe('his to pick', () => {
     expect(own).toMatchObject({ engineName: NAME, prePick: false });
     expect(own.exercise).toMatchObject({ engineName: NAME, sets: 4 });
     act(() => { result.current.handlePickRow(own); });
-    expect(swapExercise).toHaveBeenCalledWith(0, expect.objectContaining({ engineName: NAME }));
+    expect(swapExercise).toHaveBeenCalledWith(0, expect.objectContaining({ engineName: NAME }), false, expect.objectContaining({ refused: true }));
   });
 
   it('not on another movement, not twice in a session, not once excluded', () => {
