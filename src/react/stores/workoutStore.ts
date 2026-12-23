@@ -108,6 +108,7 @@ import {
   purgeDeletedSetLog,
   logKeyOfExercise,
   restampPRFlags,
+  stampSet,
 } from './workoutStore.logic';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -115,6 +116,7 @@ import { closeIgnored } from '../../engine/liftProposalStorage.js';
 import { saveBusy } from '../../engine/crowdedStations.js';
 import { stampAfter } from '../lib/storeMerge';
 import { refreshPRRecordsFromLogs } from '../lib/prRecordsWriteback';
+import { correctionMark } from '../../util/correctedRow.js';
 import type { ExerciseHistoryEntry } from './workoutStore.types';
 
 // dp_keep_swapped_sets_v1 (Codex audit 12-15, session #2) — sets already logged on a
@@ -543,7 +545,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
               const logs = (DB.get('logs') as LogEntry[] | null) ?? [];
               const newLogs = applySetEditToLogs(logs, setTs as number, edit);
               if (newLogs) {
-                DB.set('logs', newLogs.map((r) => (r.ts === setTs ? { ...r, editedAt } : r)));
+                DB.set('logs', newLogs.map((r, i) => (r.ts === setTs ? { ...r, ...correctionMark(logs[i]!, editedAt), editedAt } : r)));
                 // The record a typo set goes with it; a set corrected upwards counts at once.
                 refreshPRRecordsFromLogs({ older: () => s.sessionsHistory.flatMap((x) => (x.ts === sessionTs ? [] : buildLogEntriesFromSummary(x, x.ts))) });
               }
@@ -557,12 +559,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           const raisedBanner = s.prHit && s.lastSession?.ts === sessionTs && before != null
             && pr?.exercise === exBefore?.exerciseName && pr?.kg === before.kg
             && (edit.kg !== before.kg || edit.reps !== before.reps);
-          const history = s.sessionsHistory.map((sess, i) => (i === pos ? { ...edited, editedAt } : sess));
+          const history = s.sessionsHistory.map((sess, i) => (i === pos ? { ...stampSet(edited, exerciseId, setIdx, editedAt), editedAt } : sess));
           // The PR flags of that lift follow a load correction, in this and the later sessions
           // (a rating-only fix changes no record).
           const editedEx = edited.exercises?.find((e) => e.exerciseId === exerciseId);
           const loadChanged = before != null && (edit.kg !== before.kg || edit.reps !== before.reps);
-          const restamped = editedEx && loadChanged ? restampPRFlags(history, [logKeyOfExercise(editedEx)], sessionTs, editedAt) : null;
+          const restamped = editedEx && loadChanged ? restampPRFlags(history, [logKeyOfExercise(editedEx)], sessionTs) : null;
           const nextHistory = restamped ?? history;
           const lastTs = s.lastSession?.ts;
           const last = nextHistory.find((x) => x.ts === lastTs);
@@ -587,8 +589,8 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           // Its own time, so the other device and the cloud take it over their older copy.
           const editedAt = stampAfter(target.editedAt);
           const history = s.sessionsHistory.map((sess) => (sess === target ? { ...edited, editedAt } : sess));
-          purgeDeletedSetLog(ex, setIdx, edited, history, editedAt);
-          const nextHistory = restampPRFlags(history, [logKeyOfExercise(ex)], sessionTs, editedAt) ?? history;
+          purgeDeletedSetLog(ex, setIdx, edited, history);
+          const nextHistory = restampPRFlags(history, [logKeyOfExercise(ex)], sessionTs) ?? history;
           const pr = s.prData;
           const raisedBanner = s.prHit && s.lastSession?.ts === sessionTs
             && pr?.exercise === ex.exerciseName && pr?.kg === gone.kg
@@ -621,7 +623,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
           const remaining = s.sessionsHistory.filter((sess) => sess.ts !== ts);
           purgeDeletedSessionLogs(deleted, ts, remaining);
           // The later sets of the deleted lifts may hold or lose a PR now (flags re-stamped).
-          const restamped = restampPRFlags(remaining, (deleted.exercises ?? []).map(logKeyOfExercise), ts, Date.now());
+          const restamped = restampPRFlags(remaining, (deleted.exercises ?? []).map(logKeyOfExercise), ts);
           const nextHistory = restamped ?? remaining;
           const lastTs = s.lastSession?.ts;
           const last = restamped && lastTs !== ts ? restamped.find((x) => x.ts === lastTs) : undefined;

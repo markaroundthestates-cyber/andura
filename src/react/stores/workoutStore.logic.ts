@@ -16,8 +16,9 @@ import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../en
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
-import { refreshPRRecordsFromLogs, enrichExercisesWithPR } from '../lib/prRecordsWriteback';
-import { getTombstones, markTombstones } from '../../util/tombstones.js';
+import { refreshPRRecordsFromLogs, enrichExercisesWithPR, savedBefore } from '../lib/prRecordsWriteback';
+import { DELETED_SET_KEY, getTombstones, markTombstones } from '../../util/tombstones.js';
+import { correctionMark } from '../../util/correctedRow.js';
 import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
@@ -245,8 +246,18 @@ export function persistSessionLogs(
     // The rows land before the store does, with the learners in between (seconds on an
     // A13): an app killed there reopens the same session and saves it a second time.
     const own = new Set(newEntries.map((e) => `${e.ts}|${e.ex}`));
+    const ownTs = newEntries.map((e) => e.ts);
+    const again = savedBefore(existing, ownTs);
     const prior = existing.filter((e) => !Number.isFinite(e.ts) || !own.has(`${e.ts}|${e.ex}`));
-    const merged = [...newEntries.slice().reverse(), ...prior].slice(0, LOGS_MAX);
+    // A set he deleted before that second save: its row goes too, here and in the cloud.
+    const kept = new Set(ownTs);
+    const gone = new Set(prior.filter((e) => Number.isFinite(e.ts) && !kept.has(e.ts) && again(e)).map((e) => e.ts));
+    if (gone.size > 0) {
+      markTombstones(gone, DELETED_SET_KEY);
+      const records = DB.get<Array<{ ts?: number }>>('pr-records') ?? [];
+      if (records.some((r) => gone.has(r?.ts as number))) DB.set('pr-records', records.filter((r) => !gone.has(r?.ts as number)));
+    }
+    const merged = [...newEntries.slice().reverse(), ...prior.filter((e) => !gone.has(e.ts))].slice(0, LOGS_MAX);
     DB.set('logs', merged);
     // dp_finisher_sets_v1 — what he adds after his own sets teaches nothing here.
     const learnt = withoutFinishers(merged);
@@ -551,6 +562,34 @@ export function nextStreak(
   return 1; // a scheduled session was skipped → reset la 1
 }
 
+/** The day a workout was started, as the streak counts it. */
+export const trainedDay = (s: LastSessionSummary): string => todTs(s.ts - (s.durationMin ?? 0) * 60_000);
+
+/**
+ * The streak earned on two devices, each unaware of the other's workouts (sync audit 12-23):
+ * three days on an offline phone and the fourth on the web left 1, the count of the later date.
+ * The older count goes on through the workouts after its date; when a side counted without a
+ * workout from before its own date (missed), the whole history is counted. Same rule as
+ * nextStreak, and never lower than kept: a deleted session does not take the streak back.
+ */
+export function streakOfBoth(
+  kept: { streak: number; date: string | null },
+  older: { streak: number; date: string | null } | null,
+  sessions: ReadonlyArray<LastSessionSummary>,
+  missed: boolean,
+  week: ReadonlyArray<boolean> | null = resolveStreakActiveWeek(),
+): number {
+  if (!kept.date) return kept.streak;
+  const days = [...new Set(sessions.filter((s) => Number.isFinite(s?.ts) && s.ts > 0).map(trainedDay))]
+    .filter((d) => d <= kept.date!).sort();
+  const run = (from: { streak: number; date: string | null }): number => {
+    let { streak, date } = from;
+    for (const d of days) if (date === null || d > date) { streak = nextStreak(streak, date, d, week); date = d; }
+    return date === kept.date ? streak : 0;
+  };
+  return Math.max(kept.streak, older?.date ? run(older) : 0, missed ? run({ streak: 0, date: null }) : 0);
+}
+
 // Resolve the user's active-week tuple the SAME way the engine does
 // (getDailyWorkout.js: override → schedule-store → frequency default), so the
 // streak's "scheduled training day" notion matches the calendar the user sees.
@@ -687,11 +726,6 @@ export function applySetDeleteToSummary(
   };
 }
 
-/** The tombstone key of one deleted set. The log filter reads only the id (the set's ts);
- *  this key tells a deleted SET from the rows of a deleted session, which can share their
- *  timestamps with a second saved copy of that session. */
-const DELETED_SET_KEY = 'logs:set';
-
 /** The durable half of a set delete: its log row + tombstone + the records, as for a deleted
  *  session, then the numbers of the sets left in that exercise. */
 export function purgeDeletedSetLog(
@@ -699,7 +733,6 @@ export function purgeDeletedSetLog(
   setIdx: number,
   edited: LastSessionSummary,
   sessions: ReadonlyArray<LastSessionSummary>,
-  editedAt: number,
 ): void {
   const target = ex.sets[setIdx]!;
   purgeDeletedSessionLogs({ ...edited, exercises: [{ ...ex, sets: [target] }] }, NaN, sessions);
@@ -713,7 +746,9 @@ export function purgeDeletedSetLog(
       const n = row.ex === key ? setNo.get(row.ts) : undefined;
       if (n === undefined || n === row.set) return row;
       touched = true;
-      return { ...row, set: n, editedAt };
+      // Right after its own stamp: the other devices take the number, but a set corrected
+      // elsewhere meanwhile keeps the correction (sync audit 12-23).
+      return { ...row, set: n, editedAt: (Number(row.editedAt) || 0) + 1 };
     });
     if (touched) DB.set('logs', logs);
   } catch { /* a logs write must never block the summary fix */ }
@@ -757,6 +792,69 @@ export function applySetEditToLogs(
     return { ...rest, w: edit.kg, kg: edit.kg, reps: String(edit.reps), ...rpe } as LogEntry;
   });
   return touched ? out : null;
+}
+
+/** When somebody corrected it, 0 if nobody did: a copy only renumbered counts up from 0. */
+const correctedAt = (x: { editedAt?: number } | undefined): number => {
+  const at = Number(x?.editedAt) || 0;
+  return at > 1e9 ? at : 0;
+};
+
+/** The same summary with one set's own correction time. */
+export function stampSet(summary: LastSessionSummary, exerciseId: string, setIdx: number, editedAt: number): LastSessionSummary {
+  let done = false; // the first match, as applySetEditToSummary
+  return { ...summary, exercises: (summary.exercises ?? []).map((e) => {
+    if (done || e.exerciseId !== exerciseId) return e;
+    done = true;
+    return { ...e, sets: e.sets.map((s, i) => (i === setIdx ? { ...s, editedAt } : s)) };
+  }) };
+}
+
+/**
+ * Istoric and the log agree on every corrected set (sync audit 12-23). A session merges whole,
+ * the later edit wins; its log rows merge one by one. Two sets of one session corrected on two
+ * devices kept both corrections in the log and only one in Istoric. The later correction of
+ * the SET wins, on whichever side it is; a set nobody corrected is left alone. Data from before
+ * the per-set stamp has it only on the row, so there the row decides; a row never corrected in a
+ * corrected session missed it (an older client corrected Istoric before its log had arrived).
+ * The session gets the stamp right after its own: every device computes the same copy, and an
+ * older client takes it. Null when they agree already.
+ */
+export function agreeWithLogs(
+  sessions: ReadonlyArray<LastSessionSummary>,
+  logs: ReadonlyArray<LogEntry>,
+): { sessions: LastSessionSummary[]; logs: LogEntry[] | null; lifts: string[]; fromTs: number } | null {
+  const rows = new Map(logs.map((r) => [r?.ts, r]));
+  const lifts = new Set<string>();
+  let fromTs = Infinity;
+  let nextLogs: LogEntry[] | null = null;
+  const next = sessions.map((sess) => {
+    let out = sess;
+    const exercises = Array.isArray(sess?.exercises) ? sess.exercises : [];
+    exercises.forEach((ex, pos) => (Array.isArray(ex?.sets) ? ex.sets : []).forEach((set, i) => {
+      const row = rows.get(set?.timestamp);
+      const rowAt = correctedAt(row);
+      const setAt = correctedAt(set) || (rowAt === 0 ? correctedAt(sess) : 0);
+      if (!row || (rowAt === 0 && setAt === 0) || set.durationSec) return;
+      const rating = (Object.keys(RATING_TO_RPE) as Array<keyof typeof RATING_TO_RPE>).find((k) => RATING_TO_RPE[k] === row.rpe) ?? set.rating;
+      if (Number(row.w) === set.kg && Number(row.reps) === set.reps && rating === set.rating) return;
+      const key = logKeyOfExercise(ex);
+      if (row.ex !== key || exercises.findIndex((e) => e?.exerciseId === ex.exerciseId) !== pos) return;
+      if (rowAt >= setAt) {
+        const fixed = applySetEditToSummary(out, ex.exerciseId, i, { kg: Number(row.w), reps: Number(row.reps), rating });
+        if (!fixed || fixed === out) return;
+        out = stampSet(fixed, ex.exerciseId, i, rowAt);
+      } else {
+        const fixed = applySetEditToLogs(nextLogs ?? logs, set.timestamp, { kg: set.kg, reps: set.reps, rating: set.rating });
+        if (!fixed) return;
+        nextLogs = fixed.map((r) => (r.ts === set.timestamp ? { ...r, ...correctionMark(row, setAt), editedAt: setAt } : r));
+      }
+      lifts.add(key);
+      fromTs = Math.min(fromTs, sess.ts);
+    }));
+    return out === sess ? sess : { ...out, editedAt: (Number(sess.editedAt) || 0) + 1 };
+  });
+  return lifts.size > 0 ? { sessions: next, logs: nextLogs, lifts: [...lifts], fromTs } : null;
 }
 
 // dp_pr_flags_recompute_v1 (2026-12-21) — the engine key of one breakdown exercise, the
@@ -836,13 +934,12 @@ export function recomputeExercisePRFlags(
 }
 
 /** Carry the re-stamped flags onto the durable log rows of the changed sessions (the
- *  proactive "record recent" reads logs[].isPR). A row that changes gets `editedAt`, like
- *  a corrected set. Returns the new array, or null when no row changed. */
+ *  proactive "record recent" reads logs[].isPR). No `editedAt`: nobody corrected these sets.
+ *  Returns the new array, or null when no row changed. */
 export function applyPRFlagsToLogs(
   logs: ReadonlyArray<LogEntry>,
   changed: ReadonlyMap<number, LastSessionSummary>,
   key: string,
-  editedAt: number,
 ): LogEntry[] | null {
   const flagAt = new Map<number, boolean>();
   for (const sess of changed.values()) {
@@ -857,20 +954,41 @@ export function applyPRFlagsToLogs(
     if (pr === undefined || row.ex !== key || pr === !!row.isPR) return row;
     touched = true;
     const { isPR: _pr, ...rest } = row;
-    return { ...rest, ...(pr ? { isPR: true } : {}), editedAt } as LogEntry;
+    return { ...rest, ...(pr ? { isPR: true } : {}) } as LogEntry;
+  });
+  return touched ? out : null;
+}
+
+/** The log rows carry the badges of the history: a merged row can bring those another device had
+ *  before the pull. Null when none differs. */
+export function badgesOntoLogs(
+  sessions: ReadonlyArray<LastSessionSummary>,
+  logs: ReadonlyArray<LogEntry>,
+): LogEntry[] | null {
+  const sets = new Map<number, { pr: boolean; ex: SessionExerciseBreakdown }>();
+  for (const sess of sessions) {
+    for (const ex of sess?.exercises ?? []) for (const s of ex?.sets ?? []) sets.set(s.timestamp, { pr: !!s.isPR, ex });
+  }
+  let touched = false;
+  const out = logs.map((row) => {
+    const set = sets.get(row?.ts);
+    if (!set || set.pr === !!row.isPR || row.ex !== logKeyOfExercise(set.ex)) return row;
+    touched = true;
+    const { isPR: _pr, ...rest } = row;
+    return { ...rest, ...(set.pr ? { isPR: true } : {}) } as LogEntry;
   });
   return touched ? out : null;
 }
 
 /** dp_pr_flags_recompute_v1 — after an Istoric correction or a delete: re-stamp the PR
- *  flags of the affected lifts in the history + the log rows. Returns the new history
- *  (changed sessions carry `editedAt`, so the other devices take them), or null when no
- *  flag moved. Soft-fail: a throw leaves the flags as they were. */
+ *  flags of the affected lifts in the history + the log rows. Returns the new history, or null
+ *  when no flag moved. The changed sessions get no `editedAt`: stamped as if edited, their old
+ *  loads beat a real correction made on another device. The other devices re-stamp theirs when
+ *  they pull (storeSync _agreeWorkout). Soft-fail: a throw leaves the flags as they were. */
 export function restampPRFlags(
   sessions: ReadonlyArray<LastSessionSummary>,
   keys: ReadonlyArray<string>,
   fromTs: number,
-  editedAt: number,
 ): LastSessionSummary[] | null {
   if (!isEnabled('dp_pr_flags_recompute_v1')) return null;
   try {
@@ -880,11 +998,8 @@ export function restampPRFlags(
     for (const key of new Set(keys)) {
       const changed = recomputeExercisePRFlags(next ?? sessions, key, fromTs, logs);
       if (changed.size === 0) continue;
-      next = (next ?? sessions).map((sess) => {
-        const c = changed.get(sess.ts);
-        return c ? { ...c, editedAt } : sess;
-      });
-      const newLogs = applyPRFlagsToLogs(logs, changed, key, editedAt);
+      next = (next ?? sessions).map((sess) => changed.get(sess.ts) ?? sess);
+      const newLogs = applyPRFlagsToLogs(logs, changed, key);
       if (newLogs) { logs = newLogs; logsChanged = true; }
     }
     if (logsChanged) DB.set('logs', logs);

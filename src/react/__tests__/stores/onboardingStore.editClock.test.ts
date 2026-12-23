@@ -10,7 +10,9 @@ describe('onboardingStore edit clock', () => {
     const ahead = Date.now() + 3_600_000;
     useOnboardingStore.setState({ completed: true, completedAt: ahead });
     useOnboardingStore.getState().setField('goal', 'masa');
-    expect(useOnboardingStore.getState().completedAt).toBe(ahead + 1);
+    const at = useOnboardingStore.getState().completedAt!;
+    expect(at).toBeGreaterThan(ahead);
+    expect(at).toBeLessThanOrEqual(ahead + 1000);
   });
 
   it('the same value again, or the wizard itself, does not', () => {

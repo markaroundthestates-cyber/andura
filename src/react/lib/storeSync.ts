@@ -23,7 +23,7 @@
 //   - firebase.js fbGetUserChild / fbPatchUserChild (auth-aware GET/PATCH)
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
-import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
+import { fbGetUserChild, fbPatchUserChild, flatCopyRead, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -38,7 +38,9 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { withoutDeletedSets } from '../stores/workoutStore.logic';
+import { agreeWithLogs, badgesOntoLogs, buildLogEntriesFromSummary, logKeyOfExercise, restampPRFlags, streakOfBoth, trainedDay, withoutDeletedSets } from '../stores/workoutStore.logic';
+import type { LastSessionSummary, LogEntry } from '../stores/workoutStore';
+import { refreshPRRecordsFromLogs } from './prRecordsWriteback';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { keptMetabolicEvents, useNutritionStore } from '../stores/nutritionStore';
@@ -126,6 +128,33 @@ interface SyncedStore {
 // subscription, and pushes only when the merge holds something the cloud does not.
 let _adopting = false;
 
+// Lifts whose sets or badges differ between this device and the cloud, from which session on.
+const _doubted = new Map<string, number>();
+let _doubtedCloud = '';
+
+function _doubtBadges(mine: readonly LastSessionSummary[], theirs: readonly LastSessionSummary[]): void {
+  const cloud = JSON.stringify(theirs);
+  if (cloud === _doubtedCloud) return; // judged already: an older client may keep its badges for good
+  _doubtedCloud = cloud;
+  const lifts = (s: LastSessionSummary): Map<string, string> => {
+    const by = new Map<string, string>();
+    for (const e of listOf(s.exercises)) {
+      const key = logKeyOfExercise(e);
+      by.set(key, `${by.get(key) ?? ''}|${listOf(e.sets).map((x) => `${x.timestamp}:${x.kg}x${x.reps}${x.isPR ? x.prType ?? 'pr' : ''}`).join()}`);
+    }
+    return by;
+  };
+  const here = new Map(mine.map((s) => [s?.ts, s]));
+  for (const r of theirs) {
+    const l = here.get(r?.ts);
+    if (!l) continue;
+    const [a, b] = [lifts(l), lifts(r)];
+    for (const key of new Set([...a.keys(), ...b.keys()])) {
+      if (a.get(key) !== b.get(key)) _doubted.set(key, Math.min(_doubted.get(key) ?? Infinity, r.ts));
+    }
+  }
+}
+
 /** Write a merge result into a store: nothing when equal, and never as a user edit. */
 function adopt(store: { getState: () => unknown; setState: (p: never) => void }, next: object): void {
   const cur = store.getState() as Record<string, unknown>;
@@ -136,6 +165,9 @@ function adopt(store: { getState: () => unknown; setState: (p: never) => void },
 }
 
 /** Order-free text of a value as RTDB keeps it (null / {} / [] vanish; record lists have no order). */
+// PR badges are left out: each device works them out from the sets, and an older client keeps its
+// own. The last session is told by its ts: its sets are those of the history.
+const DERIVED = new Set(['isPR', 'prType']);
 function _cloudText(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (Array.isArray(v)) {
@@ -144,7 +176,7 @@ function _cloudText(v: unknown): string {
     return items.length > 0 ? `[${items.join()}]` : '';
   }
   if (typeof v === 'object') {
-    const items = Object.entries(v).map(([k, x]) => [k, _cloudText(x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
+    const items = Object.entries(v).map(([k, x]) => [k, DERIVED.has(k) ? '' : _cloudText(k === 'lastSession' ? (x as { ts?: number } | null)?.ts : x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
     return items.length > 0 ? `{${items.sort().join()}}` : '';
   }
   return JSON.stringify(v);
@@ -210,9 +242,11 @@ const SYNCED: SyncedStore[] = [
       // + UI formatDate degradeaza la em-dash in loc de cheia i18n literala.
       // Union BEFORE the tombstone filter — the reconciliation needs the deleted
       // sessions' set timestamps (they are filtered out of mergedSessions below).
+      _doubtBadges(local.sessionsHistory, listOf(d.sessionsHistory));
       // A session corrected on another device (editedAt) replaces the older copy here.
       const newest = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
-      const unionSessions = withoutDeletedSets(newest);
+      // Stamped right after the copy that still held a deleted set, so that device takes it too.
+      const unionSessions = withoutDeletedSets(newest).map((s, i) => (s === newest[i] ? s : { ...s, editedAt: (Number(s.editedAt) || 0) + 1 }));
       // Its last sets deleted one on each device: the session itself is deleted.
       const emptied = unionSessions.filter((s, i) => s !== newest[i] && !s.exercises?.length).map((s) => s.ts);
       const deletedSessionTs = Array.from(new Set([...localDeleted, ...remoteDeleted, ...emptied]));
@@ -229,10 +263,20 @@ const SYNCED: SyncedStore[] = [
       // an old high count onto a newer date → an inflated streak the user never
       // earned. mergeStreakPair takes the freshest day's count wholesale (same-day
       // race keeps the higher count).
-      const { streak, date: lastStreakDate } = mergeStreakPair(
+      const kept = mergeStreakPair(
         { streak: local.streak, date: local.lastStreakDate },
         { streak: d.streak, date: d.lastStreakDate },
       );
+      const older = [{ streak: local.streak, date: local.lastStreakDate }, { streak: Number(d.streak) || 0, date: d.lastStreakDate ?? null }]
+        .find((p) => p.date !== null && p.date !== kept.date) ?? null;
+      const unaware = (seen: readonly LastSessionSummary[] | undefined, date: string | null | undefined): boolean => {
+        if (!date) return false;
+        const known = new Set(listOf(seen).map((s) => s?.ts));
+        return sessionsHistory.some((s) => s.ts > 0 && !known.has(s.ts) && trainedDay(s) < date);
+      };
+      const missed = unaware(local.sessionsHistory, local.lastStreakDate) || unaware(d.sessionsHistory, d.lastStreakDate);
+      const streak = older || missed ? streakOfBoth(kept, older, sessionsHistory, missed) : kept.streak;
+      const lastStreakDate = kept.date;
       // lastSession LWW by its own ts (the finish timestamp) — but never restore a
       // tombstoned session as the post-summary surface.
       const mergedLastSession = mergeLastWriteWins(
@@ -243,10 +287,8 @@ const SYNCED: SyncedStore[] = [
       );
       const lastPick =
         mergedLastSession && deletedSet.has(mergedLastSession.ts) ? null : mergedLastSession;
-      // The same session corrected elsewhere: the summary shows the corrected copy.
-      const lastSession = lastPick
-        ? (sessionsHistory.find((s) => s.ts === lastPick.ts && (s.editedAt ?? 0) > (lastPick.editedAt ?? 0)) ?? lastPick)
-        : null;
+      // The same session corrected elsewhere: the summary shows the copy of the history.
+      const lastSession = lastPick ? (sessionsHistory.find((s) => s.ts === lastPick.ts) ?? lastPick) : null;
       // Cross-channel repair: drop ghost flat-`logs` rows (Channel A, dp.js read
       // path) for any session tombstoned via the wv2 channel (Channel B). Uses
       // unionSessions (pre-tombstone-filter) so the deleted session's set
@@ -461,7 +503,7 @@ const SYNCED: SyncedStore[] = [
       // (audit 12-20 sync-3). Unstamped on both sides → local stays.
       // A client older than the stamps sends none: its value beats a default nobody chose here.
       const untouched = !local.lastDurationAt && local.lastDuration === useAerobicStore.getInitialState().lastDuration;
-      const lastDuration = untouched && d.lastDurationAt === undefined && typeof d.lastDuration === 'number'
+      const lastDuration = untouched && !d.lastDurationAt && typeof d.lastDuration === 'number'
         ? d.lastDuration
         : mergeLastWriteWins(local.lastDuration, d.lastDuration, local.lastDurationAt, d.lastDurationAt);
       const lastDurationAt = Math.max(local.lastDurationAt ?? 0, d.lastDurationAt ?? 0);
@@ -596,6 +638,42 @@ function _markRead(key: string, line: number): void {
   else _stale.add(key);
 }
 
+// What the last agreement below was made on: an idle pull has nothing to do.
+let _agreedLogs: string | null | undefined;
+let _agreedHistory: unknown;
+
+/** The two channels carry the same workouts: once both were read, Istoric and the log rows are
+ *  made to agree (agreeWithLogs), and the PR badges of the lifts that moved are worked out again. */
+function _agreeWorkout(): void {
+  try {
+    if (!flatCopyRead()) return;
+    const st = useWorkoutStore.getState();
+    const raw = localStorage.getItem('logs');
+    if (raw === _agreedLogs && st.sessionsHistory === _agreedHistory && _doubted.size === 0) return;
+    const met = agreeWithLogs(st.sessionsHistory, listOf(DB.get<LogEntry[]>('logs')));
+    if (met?.logs) DB.set('logs', met.logs);
+    for (const key of met?.lifts ?? []) _doubted.set(key, Math.min(_doubted.get(key) ?? Infinity, met!.fromTs));
+    let sessionsHistory = met?.sessions ?? st.sessionsHistory;
+    if (_doubted.size > 0) sessionsHistory = restampPRFlags(sessionsHistory, [..._doubted.keys()], Math.min(..._doubted.values())) ?? sessionsHistory;
+    _doubted.clear();
+    if (sessionsHistory !== st.sessionsHistory) {
+      const last = sessionsHistory.find((x: LastSessionSummary) => x.ts === st.lastSession?.ts);
+      adopt(useWorkoutStore, { sessionsHistory, ...(last ? { lastSession: last } : {}) });
+    }
+    const badged = badgesOntoLogs(sessionsHistory, listOf(DB.get<LogEntry[]>('logs')));
+    if (badged) DB.set('logs', badged);
+    const s = met && SYNCED.find((x) => x.node === 'workout');
+    if (s) _schedulePush(s);
+    // The rows moved: a record whose set was corrected elsewhere is worked out again here too.
+    // Left as it was, one device sent it and the other dropped it, every 45 s.
+    if (localStorage.getItem('logs') !== _agreedLogs) refreshPRRecordsFromLogs({ older: () => sessionsHistory.flatMap((x) => buildLogEntriesFromSummary(x, x.ts)) });
+    _agreedLogs = localStorage.getItem('logs');
+    _agreedHistory = useWorkoutStore.getState().sessionsHistory;
+  } catch {
+    // Best-effort: both sides stay as they were merged.
+  }
+}
+
 /**
  * Pull every synced store's remote node and MERGE into local (no clobber). Runs
  * each store independently — one failed GET never aborts the others. Safe to
@@ -638,6 +716,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
       }
     }),
   );
+  if (path && getUserPath() === path && epoch === syncEpoch() && ready.has('workout')) _agreeWorkout();
   const incoming = await inbox;
   if (!path || getUserPath() !== path || epoch !== syncEpoch() || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
   const weights = useProgresStore.getState().weightLog;
@@ -867,6 +946,7 @@ export function clearPendingStorePushes(): void {
   _stale.clear();
   _answered.clear();
   _compared.clear();
+  _doubted.clear();
   // The old account's push time would make the new one's unstamped preferences look older.
   _localPrefsUpdatedAt = 0;
 }

@@ -57,6 +57,21 @@ interface RawLogEntry {
   reps?: number | string;
   baseline?: boolean;
   calibration?: boolean;
+  ts?: number;
+  session?: number;
+}
+
+/** Which log rows are this same workout, saved once already: the app died between its rows and
+ *  the history, reopened the workout and is saving it again. Also the row of a set he deleted
+ *  in between. Rows of one save share `session`. */
+export function savedBefore(
+  rows: ReadonlyArray<{ ts?: number; session?: number }>,
+  setTimestamps: ReadonlyArray<number>,
+): (row: { ts?: number; session?: number }) => boolean {
+  const own = new Set(setTimestamps.filter(Number.isFinite));
+  const saves = new Set<number>();
+  for (const r of rows) if (r && own.has(r.ts as number) && Number.isFinite(r.session)) saves.add(r.session as number);
+  return (r) => own.has(r?.ts as number) || saves.has(r?.session as number);
 }
 
 function coercePriorHistory(logs: RawLogEntry[]): PriorHistoryEntry[] {
@@ -99,7 +114,10 @@ export function enrichExercisesWithPR(
   // once per call (cheap, deterministic per finishSession).
   const typedPR = isEnabled('dp_rep_volume_pr_v1');
   // Accumulator — starts with coerced prior logs, grows as sets are "logged".
-  const acc: PriorHistoryEntry[] = coercePriorHistory(priorLogs);
+  // Judged against its own rows, a workout saved a second time (app killed in the first save)
+  // lost every badge.
+  const again = savedBefore(priorLogs, exercises.flatMap((ex) => ex.sets.map((s) => s.timestamp)));
+  const acc: PriorHistoryEntry[] = coercePriorHistory(priorLogs.filter((l) => !again(l)));
   const out = exercises.map((ex) => ({ ...ex, sets: ex.sets.slice() }));
   // Codex fix-review 12-16 ww #4 — sets are judged in the order they were DONE, across
   // slots: 60 x 8 kept from a swapped-away slot (archive 1000+) then 55 x 8 back on the
@@ -257,7 +275,7 @@ export function refreshPRRecordsFromLogs(
       }
     }
     const prs = Object.values(prMap).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    DB.set('pr-records', prs);
+    if (JSON.stringify(prs) !== JSON.stringify(DB.get('pr-records'))) DB.set('pr-records', prs);
     return prs;
   } catch {
     return [];

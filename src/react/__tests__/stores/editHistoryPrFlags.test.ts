@@ -51,9 +51,9 @@ describe('PR flags follow an Istoric correction', () => {
     expect(flag(T2)).toBe(false);
     expect(logRow(T2).isPR).toBeUndefined();
     expect(logRow(T1).isPR).toBe(true);
-    // The later session changed: it carries its own edit time so other devices take it.
-    expect(sess(T2).editedAt).toBeGreaterThan(0);
-    expect(logRow(T2).editedAt).toBeGreaterThan(0);
+    // Nobody corrected the later session: other devices work its badges out themselves.
+    expect(sess(T2).editedAt).toBeUndefined();
+    expect(logRow(T2).editedAt).toBeUndefined();
     expect((DB.get('pr-records') as Array<{ kg: number }>).map((r) => r.kg)).toEqual([110]);
   });
 
@@ -112,7 +112,7 @@ describe('PR flags follow a delete', () => {
 
     expect(flag(T2)).toBe(true);
     expect(logRow(T2).isPR).toBe(true);
-    expect(sess(T2).editedAt).toBeGreaterThan(0);
+    expect(sess(T2).editedAt).toBeUndefined();
   });
 
   it('deleting the session before a flagged one can take the flag off', () => {

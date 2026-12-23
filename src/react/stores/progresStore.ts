@@ -213,7 +213,9 @@ export const useProgresStore = create<ProgresState & ProgresActions>()(
         set((s) => {
           if (s.weightLog.length > 0) return s;
           if (!Number.isFinite(kg) || kg <= 0 || !date) return s;
-          return { weightLog: [{ kg, date, ts: Date.now() }] };
+          // Not a weigh-in: on another device a real one of the same day wins the merge, whenever
+          // it was made. A small stamp, still later for a later seed.
+          return { weightLog: [{ kg, date, ts: Date.now(), editedAt: Math.floor(Date.now() / 1e6) }] };
         }),
       reset: () => set({ weightLog: [], bodyData: [], targetObiectiv: EMPTY_TARGET, targetObiectivUpdatedAt: 0 }),
     }),

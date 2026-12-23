@@ -189,6 +189,8 @@ export interface SessionExerciseBreakdown {
     recKg?: number;
     // dp_short_rest_v1 — started well before the rest was over (durable row `sr`).
     shortRest?: true;
+    // When this set was last corrected in Istoric (same stamp as its log row's editedAt).
+    editedAt?: number;
     // C17-METRIC-DURATION-LOST — the PERFORMED seconds for a time/carry set
     // (Plank, Farmer's Walk, etc.). Captured live (ExerciseHistoryEntry.durationSec)
     // but was dropped at writeback, leaving the durable row at reps:0. Carried
@@ -298,6 +300,9 @@ export interface LogEntry {
   ff?: true;
   // When this row was last corrected (Istoric edit) — the later correction wins the merge.
   editedAt?: number;
+  // The values the last corrections replaced and the marks they left (util/correctedRow.js).
+  was?: string[];
+  seen?: number[];
   // dp_gym_scoped_rungs_v1 — the active gym (dp-gyms id) the set was done at.
   g?: string;
 }
