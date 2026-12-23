@@ -58,7 +58,7 @@ export function stuckAtBottom(rows, { now, minReps, prev }) {
 }
 
 /** Lightest load on the ladder of `name` (walked down from above any bottom). @param {string} name */
-function lightest(name) {
+export function lightest(name) {
   let w = 60;
   for (let i = 0; i < 80; i++) {
     const p = getPrevWeightGym(w, name);

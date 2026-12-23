@@ -50,7 +50,7 @@ import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
-import { buildSwappedExercise } from './scheduleAdapterAggregate';
+import { buildSwappedExercise, mayPickBar } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
@@ -360,9 +360,14 @@ export function resolveSwapPickList(
     ? usableAny.filter((it) => !isExcludedMovement(it.name, movementKey(it.name, getExerciseMetadata(it.name)).split('::')[1] ?? '', excl))
     : usableAny;
   // A no-gym day (TimeBudget "Fara aparate"): only what needs nothing is offered.
-  const fits = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
+  const here = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
     ? usable.filter((it) => needsNoStation(it.name))
     : usable;
+  // dp_bar_ready_v1 — a bar he cannot lift yet is his own pick only: last, never pre-picked.
+  const ready = here.filter((it) => mayPickBar(it.name));
+  const first = ready.find((it) => it.prePick) ?? ready.find((it) => !it.isBodyweight) ?? ready[0];
+  const fits = !first || ready.length === here.length ? here
+    : [first, ...ready.filter((it) => it !== first), ...here.filter((it) => !ready.includes(it))].map((it, i) => ({ ...it, prePick: i === 0 }));
   // dp_bodyweight_ladder_v1 — nothing to load: the easier and harder versions of the lift come first.
   const versions = isEnabled('dp_bodyweight_ladder_v1') && nothingToLoad()
     ? otherRungs(engineName).filter((n) => !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
@@ -627,7 +632,7 @@ export function recomposeWithBusyTypes(
     let altName = res.exercise ?? (Array.isArray(res.exercises) ? res.exercises[0] : undefined);
     // The cascade knows machines, not the user: a refused / painful / missing lift is
     // never the answer to a busy machine (the same filter as the swap sheet).
-    if (typeof altName === 'string' && !mayOfferExercise(altName)) {
+    if (typeof altName === 'string' && !(mayOfferExercise(altName) && mayPickBar(altName))) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
       altName = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows
         .find((r) => mayOfferExercise(r.engineName)

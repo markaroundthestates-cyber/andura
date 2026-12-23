@@ -416,9 +416,26 @@ function _gridOf(type) {
   return type in OLD_LIGHTEST && !_everyDumbbell(type) ? list?.filter((w) => w >= /** @type {number} */ (OLD_LIGHTEST[type])) : list;
 }
 
+/** Bars that are not the 20 kg one: EZ bars and the short fixed bars arm work is done with. */
+const LIGHT_BAR = /ez-bar|curl|barbell front raise|triceps extension barbell/i;
+/** Lightest of them on an ordinary rack. */
+const LIGHT_BAR_KG = 10;
+
+/**
+ * The default list of a lift: its station's, from the bar it is really done with
+ * (dp_ordinary_gym_lists_v1). A gym list he entered is read before it.
+ * @param {string} ex @returns {number[]|undefined}
+ */
+function _gridFor(ex) {
+  const type = getEquipmentType(ex);
+  const list = _gridOf(type);
+  if (!list || type !== 'barbell_plates' || !LIGHT_BAR.test(ex) || !isEnabled('dp_ordinary_gym_lists_v1')) return list;
+  return [...EQUIPMENT_WEIGHTS.dumbbell.filter((w) => w >= LIGHT_BAR_KG && w < (list[0] ?? 0)), ...list];
+}
+
 function getList(exerciseName) {
   const equipType = getEquipmentType(exerciseName);
-  const hardCoded = _gridOf(equipType) || _gridOf('bailib_stack') || [];
+  const hardCoded = _gridFor(exerciseName) || _gridOf('bailib_stack') || [];
   // F4 #10 learned per-gym ladder (dp_learned_ladder_v1, default OFF → hardCoded →
   // byte-identical). When ON + a learned step exists for this exercise, refine the
   // ladder GRANULARITY: keep the hard-coded floor/ceiling (the safe bounds) but
@@ -695,7 +712,7 @@ function _stationLadder(ex) {
 /** The hard-coded grid of the lift's station type (no learned refinement — that may be
  *  an old gym's). @param {string} ex @returns {number[]} */
 function _typeGrid(ex) {
-  return _gridOf(getEquipmentType(ex)) || [];
+  return _gridFor(ex) || [];
 }
 
 /**
@@ -914,6 +931,18 @@ function _legacyRound(weight, exerciseName, ctx, generic) {
   );
 }
 
+/**
+ * A leg machine no list names loads like the listed ones of its movement: a 45-degree leg press
+ * stopped at the 80 kg of a pulldown stack. The others keep that stack: on the chest machines its
+ * end holds back a start that is already too heavy too often.
+ * @param {string} ex @returns {string}
+ */
+function _machineStation(ex) {
+  if (/calf raise/i.test(ex)) return 'calf_machine';
+  if (/leg press/i.test(ex)) return 'leg_press_plates';
+  return /hack squat|belt squat|^smith (?!.*split).*(squat|deadlift|rdl|hip thrust)/i.test(ex) ? 'leg_machine_heavy' : 'bailib_stack';
+}
+
 /** @param {string} exerciseName */
 export function getEquipmentType(exerciseName) {
   const exMap = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP);
@@ -928,6 +957,7 @@ export function getEquipmentType(exerciseName) {
     if (eq === 'barbell') return 'barbell_plates';
     // A cable lift that is not a pulldown / row hangs on the pulley tower, not on the
     // lat stack (Cable Triceps Kickback Rope: 27 eased to 18 past the 23 pin).
+    if (eq === 'machine' && isEnabled('dp_ordinary_gym_lists_v1')) return _machineStation(exerciseName);
     if (eq === 'cable' && isEnabled('dp_station_ladder_v1') && !/pulldown|row/i.test(exerciseName)) return 'matrix_cable';
   }
   return 'bailib_stack';

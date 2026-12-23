@@ -1177,9 +1177,9 @@ export const DP = {
       const ratio = getSimilarityMultiplier(ex, src,
         (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n))
         * lightLiftTransfer(ex, src) * curlShare(ex, src) * firstLoadMargin(ex, src, (n) => getExerciseMetadata(n)?.equipment_type, classifyPattern);
-      const seededE1RM = srcE1RM * ratio;
-      const kg = firstLoadByRisk(ex, this._kgFromE1RM(seededE1RM, rt), curlRound(ex, src, (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)), (w) => getPrevWeightGym(w, ex));
-      if (kg > 0) return { kg, source: src, ratio };
+      const raw = this._kgFromE1RM(srcE1RM * ratio, rt); // before any pin (dp/barReady.js)
+      const kg = firstLoadByRisk(ex, raw, curlRound(ex, src, (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)), (w) => getPrevWeightGym(w, ex));
+      if (kg > 0) return { kg, source: src, ratio, raw };
     }
     return null;
   },
@@ -1205,9 +1205,9 @@ export const DP = {
     const prior = populationPriorE1RM(ex, profile || {});
     if (!prior || !(prior.e1rm > 0)) return null;
     const rt = repTarget ?? 10;
-    const kg = firstLoadByRisk(ex, this._kgFromE1RM(ownStart(this, ex, prior.e1rm, profile?.sex, clockNow()), rt), (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)); // his other lifts (dp/ownScale.js)
+    const raw = this._kgFromE1RM(ownStart(this, ex, prior.e1rm, profile?.sex, clockNow()), rt); const kg = firstLoadByRisk(ex, raw, (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)); // his other lifts (dp/ownScale.js)
     if (!(kg > 0)) return null;
-    return { kg, pattern: prior.pattern, sigma: prior.sigma };
+    return { kg, raw, pattern: prior.pattern, sigma: prior.sigma };
   },
 
   // ══ BUILD #6 — intensity corridor as an e1RM band (F3 spec §6) ═══════════════
@@ -2845,7 +2845,7 @@ export const DP = {
       }
     }
 
-    if (!result.returnDeload && result.kg > 0) limitClimb(result, this.getState(ex), this.getLogs(ex, 60), { rMin: rMinSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_climb_known_limit_v1
+    if (!result.returnDeload && result.kg > 0) limitClimb(result, this.getState(ex), this.getLogs(ex, 60), { ex, rMin: rMinSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_climb_known_limit_v1
     // F2 §3 / F3 #6 — intensity corridor (e1RM band) as the LAST load step, after every
     // gate. Bounds implied %1RM into the goal band. EXEMPT during a return-deload comeback
     // (F2 §3b, never fight the ramp). Goal scope: dp_intensity_corridor_v1 opens it for

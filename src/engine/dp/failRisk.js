@@ -36,18 +36,18 @@ export function failRisk(ex) {
 }
 
 /** Share of the worked-out first load such a lift opens at. */
-const CAREFUL_SHARE = 0.85;
+export const CAREFUL_SHARE = 0.85;
 
 /**
  * The first load of a lift never done (dp_first_load_by_risk_v1): where a failed rep has a price it
- * opens lower, on the pin at or under that load. The leg press keeps its own: it already opened
+ * opens lower, on the pin at or under that load. The plain leg press keeps its own: it already opened
  * light, and its stops hold the sled.
  * @param {string} ex @param {number} kg worked-out load
  * @param {(kg: number) => number} round @param {(kg: number) => number} prev one pin down
  * @returns {number}
  */
 export function firstLoadByRisk(ex, kg, round, prev) {
-  if (!isEnabled('dp_first_load_by_risk_v1') || failRisk(ex) === 'drops' || /leg press/i.test(ex)) return round(kg);
+  if (!isEnabled('dp_first_load_by_risk_v1') || failRisk(ex) === 'drops' || /^leg press( calf raise)?$/i.test(ex)) return round(kg);
   return pinUnder(kg * CAREFUL_SHARE, round, prev);
 }
 

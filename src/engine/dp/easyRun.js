@@ -1,5 +1,6 @@
 // ══ EASY RUN — the "this load is too light" signal of the find-your-weight climb ═══
 import { isEnabled } from '../../util/featureFlags.js';
+import { failRisk } from './failRisk.js';
 
 /** Reps left in the tank at an "usor" (6.5) rating. */
 const EASY_RESERVE = 3.5;
@@ -62,12 +63,15 @@ const FAILED_SHARE = 0.6;
  * step then stops at the heaviest load he really did; past it, one pin at a time.
  * With easy sets only, it stops where his best set of the last session no longer predicts a
  * set: Hip Thrust 95 x 11 easy went to 125 and came out as 3-4 reps.
+ * dp_trapped_step_by_reps_v1 (founder 2026-12-23) — under a bar that can land on him the button is
+ * no proof: 60 x 8 "easy" went to 70 in two sessions. There the reps he really did must cover the
+ * new load for the reps asked, with one to spare (60 x 15 does: 70 x 6); else one pin.
  * @param {Array<any>} rows newest-first SET rows
  * @param {number} climbKg the step's load
- * @param {{ lastW: number, next: number, rMin: number, prev: (kg: number) => number }} o next = one pin up
+ * @param {{ lastW: number, next: number, rMin: number, prev: (kg: number) => number, trapped?: boolean }} o next = one pin up
  * @returns {number} the load to climb to
  */
-export function climbWithinKnown(rows, climbKg, { lastW, next, rMin, prev }) {
+export function climbWithinKnown(rows, climbKg, { lastW, next, rMin, prev, trapped = false }) {
   if (!(next > lastW) || climbKg <= next || !isEnabled('dp_climb_known_limit_v1')) return climbKg;
   let known = 0;
   let seen = false;
@@ -79,8 +83,8 @@ export function climbWithinKnown(rows, climbKg, { lastW, next, rMin, prev }) {
   });
   if (!seen) {
     const e1 = Math.max(...rows.filter((l) => Number(rows[0].ts) - Number(l.ts) < LAST_SESSION_MS)
-      .map((l) => Number(l.w) * (1 + (repsOf(l) + EASY_RESERVE) / 30)));
-    known = Math.max(known, e1 / (1 + (rMin * FAILED_SHARE) / 30));
+      .map((l) => Number(l.w) * (1 + (repsOf(l) + (trapped ? 0 : EASY_RESERVE)) / 30)));
+    known = Math.max(known, e1 / (1 + (trapped ? rMin + 1 : rMin * FAILED_SHARE) / 30));
   }
   let to = climbKg;
   while (to > next && to > known + 0.25) {
@@ -96,13 +100,14 @@ export function climbWithinKnown(rows, climbKg, { lastW, next, rMin, prev }) {
  * (they add pins of their own); a hard set never snaps up (snapDownAfterHard).
  * @param {any} result @param {{ lastW: number, lastReps: number, lastRPE: number }} last
  * @param {Array<any>} rows
- * @param {{ rMin: number, next: (kg: number) => number, prev: (kg: number) => number }} o
+ * @param {{ ex: string, rMin: number, next: (kg: number) => number, prev: (kg: number) => number }} o
  */
-export function limitClimb(result, last, rows, { rMin, next, prev }) {
+export function limitClimb(result, last, rows, { ex, rMin, next, prev }) {
   if (!rows.length) return;
   snapDownAfterHard(result, last, prev);
   if (result.status !== 'CATCH UP') return;
-  result.kg = climbWithinKnown(rows, result.kg, { lastW: last.lastW, next: next(last.lastW), rMin, prev });
+  result.kg = climbWithinKnown(rows, result.kg, { lastW: last.lastW, next: next(last.lastW), rMin, prev,
+    trapped: failRisk(ex) === 'trapped' && isEnabled('dp_trapped_step_by_reps_v1') });
 }
 
 /**

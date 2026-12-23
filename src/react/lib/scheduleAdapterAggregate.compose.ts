@@ -38,6 +38,7 @@ import { onLadders, ownRepsOf } from '../../engine/dp/bodyweightLadder.js';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
 import { getMissingEquipment } from '../../engine/schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
+import { barFits, onReadyBars } from '../../engine/dp/barReady.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
@@ -1611,6 +1612,21 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
+function barProfile(): { bodyweightKg: number | null; sex: string | null; experience: string; age: number | null } {
+  const { sex, experience, age } = useOnboardingStore.getState().data;
+  return { bodyweightKg: getCurrentWeightKg(), sex, experience: experienceToEngine(experience), age: typeof age === 'number' ? age : null };
+}
+
+/** The reps a first load is worked out for. */
+function barReps(name: string, firstLoadReps?: number | null): number {
+  return Math.max(DP.getPhaseAwareRepRange(name, false)[0] ?? 8, firstLoadReps ?? 0);
+}
+
+/** A lift the coach may put in front of him: not a bar he cannot lift yet (dp/barReady.js). */
+export function mayPickBar(name: string): boolean {
+  return !isEnabled('dp_bar_ready_v1') || barFits(DP, name, barReps(name), barProfile());
+}
+
 /** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */
 function mayPlan(name: string, refused: ReturnType<typeof swapExclusions>): boolean {
   return !isEquipmentMissingExercise(name) && !isHeldForPain(name)
@@ -1642,7 +1658,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused),
+    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && mayPickBar(n),
     stalledWeeks: (n: string) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
     maxedOut: (n: string) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
   };
@@ -1838,23 +1854,33 @@ export async function composePlannedWorkoutToday(
       : stationed;
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
     const equipmentOk = usedVariantEquipmentGate(userState.user);
+    const mayTake = (n: string) => equipmentOk(n) && mayPlan(n, refusedNow);
     type Slot = (typeof usedExercises)[number] & { easierOf?: string; ownReps?: { reps: number; last: number } };
     const easierExercises: ReadonlyArray<Slot> = isEnabled('dp_bottom_rung_swap_v1')
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
         minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
-        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
+        allowed: mayTake,
       })
       : usedExercises;
-    // dp_bodyweight_ladder_v1 — nothing to load at home: the variant he can do, with its reps.
-    const planExercises: ReadonlyArray<Slot> = availableEquipmentFor(userState.user, getMissingEquipment()).noStation
-      ? onLadders(easierExercises, {
-        who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null },
-        rowsOf: zeroKgRows,
-        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
-        now: now.getTime(),
+    // dp_bar_ready_v1 — an empty bar over his load → a lift of the same movement that starts lower.
+    const readyExercises: ReadonlyArray<Slot> = isEnabled('dp_bar_ready_v1')
+      ? onReadyBars(DP, easierExercises, {
+        profile: barProfile(),
+        repsOf: (n) => barReps(n, plan.firstLoadReps),
+        allowed: mayTake,
+        chosen: new Set(readProposals().swaps.map((s) => s.to)),
       })
       : easierExercises;
+    // dp_bodyweight_ladder_v1 — nothing to load at home: the variant he can do, with its reps.
+    const planExercises: ReadonlyArray<Slot> = availableEquipmentFor(userState.user, getMissingEquipment()).noStation
+      ? onLadders(readyExercises, {
+        who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null },
+        rowsOf: zeroKgRows,
+        allowed: mayTake,
+        now: now.getTime(),
+      })
+      : readyExercises;
     // The evening half of a workout started in the morning: its sets are the ones still owed.
     const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
       .some((a) => a.kind === 'second-session' && a.cause === 'finish');
