@@ -14,12 +14,14 @@ import {
   AlertCircle,
   SkipForward,
   Flag,
-  Timer,
+  ListPlus, Timer,
   Volume2,
   VolumeX,
   XCircle,
 } from 'lucide-react-native';
 import { SessionElapsed } from './SessionElapsed';
+import { FinishTime } from './FinishTime';
+import type { Finish } from '../../../src/react/routes/screens/antrenor/workout/useFinishTime';
 import { PressScale } from '../Press';
 import { useReducedMotion } from '../../lib/useReducedMotion';
 import { useTheme } from '../../lib/theme';
@@ -36,6 +38,9 @@ interface SessionTimerProps {
   onSkipExercise?: () => void;
   onFinishEarly?: () => void;
   onLeaveSoon?: (() => void) | undefined; // the row shows only when given (dp_time_left_v1)
+  onLateSet?: (() => void) | undefined; // the row shows only when a set could have been forgotten
+  /** Next to the clock; null = not known yet. */
+  finish?: Finish | null;
   onToggleSound?: () => void;
   onCancelSession?: () => void;
   onMenuOpenChange?: (open: boolean) => void;
@@ -84,6 +89,8 @@ function SessionTimerImpl({
   onSkipExercise,
   onFinishEarly,
   onLeaveSoon,
+  onLateSet,
+  finish = null,
   onToggleSound,
   onCancelSession,
   onMenuOpenChange,
@@ -174,6 +181,7 @@ function SessionTimerImpl({
           <Text testID="workout-progress" style={{ fontSize: 13, color: quiet, marginTop: 1 }}>
             {t('workoutHeader.exerciseProgress', { n: exIdx + 1, total: totalExercises })}{' '}
             <SessionElapsed startedAt={sessionStart} color={quiet} />
+            <FinishTime finish={finish} />
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -292,6 +300,15 @@ function SessionTimerImpl({
                   desc={t('workout.timer.actions.skipDesc')}
                   onPress={() => handleAction(onSkipExercise)}
                 />
+                {onLateSet && (
+                  <MenuRow
+                    testID="workout-menu-late-set"
+                    icon={<ListPlus size={20} color={colors.ink} />}
+                    title={t('workout.timer.actions.lateSet')}
+                    desc={t('workout.timer.actions.lateSetDesc')}
+                    onPress={() => handleAction(onLateSet)}
+                  />
+                )}
                 {onLeaveSoon && (
                   <MenuRow
                     testID="workout-menu-leave-soon"

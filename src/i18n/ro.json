@@ -512,6 +512,8 @@
         "finishEarlyDesc": "Sesiunea partiala se inregistreaza, NU pierzi progresul",
         "leaveSoon": "Plec in cateva minute",
         "leaveSoonDesc": "Alegi cat timp mai ai si pastrez ce conteaza cel mai mult",
+        "lateSet": "Am uitat un set",
+        "lateSetDesc": "Il adaugi acum, pauza merge mai departe",
         "soundOn": "Sunet: pornit",
         "soundOff": "Sunet: oprit",
         "soundDesc": "Vibratie + ding la finalul pauzei",
@@ -828,6 +830,17 @@
       "subtitle": "Bifeaza aparatele pe care nu le ai. Coach-ul evita exercitiile lor si le scoate din lista din Cont.",
       "saveCta": "Salveaza",
       "closeCta": "Inchide"
+    },
+    "lateSet": {
+      "title": "Set uitat la",
+      "other": "Alt exercitiu",
+      "added": "Set adaugat la {name}"
+    },
+    "moveSet": {
+      "cta": "Muta la alt exercitiu",
+      "to": "Muta la",
+      "logged": "Seturi trecute aici (apasa ca sa muti unul)",
+      "moved": "Set mutat la {name}"
     },
     "undoSet": {
       "saved": "Set {n} salvat",
@@ -1709,6 +1722,14 @@
     "clearPinToast": "Am inteles - exercitiul revine la normal."
   },
   "setLog": {
+    "hold": {
+      "start": "Porneste cronometrul",
+      "stop": "Stop",
+      "left": "secunde ramase",
+      "held": "secunde tinute",
+      "notifTitle": "Ai ajuns la tinta",
+      "notifBody": "Tine cat poti, apoi apasa Stop."
+    },
     "targetLabel": "Tinta",
     "targetReps": "repetari",
     "kgPerHand": "{kg} kg/mana",
@@ -3020,7 +3041,8 @@
     "liveLabel": "{exercise} · {min} min"
   },
   "workoutHeader": {
-    "exerciseProgress": "Ex {n}/{total}"
+    "exerciseProgress": "Ex {n}/{total}",
+    "finishAt": "Termini la {time}"
   },
   "tdeeStrip": {
     "healthyFloorMsg": "Esti sub greutatea sanatoasa — hai sa crestem treptat, sanatos. Tinta de azi are un mic surplus, nu deficit. Daca slabesti fara sa vrei, merita o vorba cu un medic."

@@ -28,6 +28,18 @@ const press = async (id: string) => { fireEvent.press(screen.getByTestId(id)); a
 
 async function open(state: Record<string, unknown>) {
   useWorkoutStore.setState({ ...useWorkoutStore.getInitialState(), sessionStart: Date.now() - 1_200_000, phase: 'logging', ...state } as never);
+  const view = render(<Workout />);
+  await screen.findByTestId('workout-menu-trigger');
+  await settle();
+  return view;
+}
+/** The app dies and is opened again: only what was written comes back. */
+async function kill(view: ReturnType<typeof render>) {
+  view.unmount();
+  const disk = localStorage.getItem('wv2-workout-store')!;
+  act(() => useWorkoutStore.setState({ ...useWorkoutStore.getInitialState() }));
+  localStorage.setItem('wv2-workout-store', disk);
+  await act(async () => { await useWorkoutStore.persist.rehydrate(); });
   render(<Workout />);
   await screen.findByTestId('workout-menu-trigger');
   await settle();
@@ -50,6 +62,20 @@ it('"Ocupat" after 1 of 4 sets: 3 on the replacement; back again: the lift, its 
   await press('swap-back-to-original');
   expect(list()[0]).toMatchObject({ engineName: EN, sets: 4 });
   expect(st().history).toEqual({ 0: [expect.objectContaining({ kg: 60, engineName: EN })] });
+});
+it('swapped, then the app is killed: "Back to" is still there and brings the lift and its set back', async () => {
+  const view = await open({ history: { 0: done(1) } });
+  await press('wv2-ex-action-ocupat');
+  await press('swap-pick-row-0');
+  await kill(view);
+  expect(screen.getByTestId('wv2-exname')).not.toHaveTextContent(EN);
+  await press('swap-back-to-original');
+  expect(list()[0]).toMatchObject({ engineName: EN, sets: 4 });
+  expect(st().history).toEqual({ 0: [expect.objectContaining({ kg: 60, engineName: EN })] });
+  // The next workout does not know it.
+  act(() => { st().discardSession(); st().startSession(Date.now()); });
+  await settle();
+  expect(screen.queryByTestId('swap-back-to-original')).toBeNull();
 });
 it('a set corrected during the rest: new kg, reps and rating, and the next set follows', async () => {
   await open({ history: { 0: done(1) }, phase: 'rest', restEndsAt: Date.now() + 80_000, restInitialSec: 90 });

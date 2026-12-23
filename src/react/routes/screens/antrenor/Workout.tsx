@@ -63,12 +63,21 @@ import { PrFlash } from '../../../components/Workout/PrFlash';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { LateSetSheet } from '../../../components/Workout/LateSetSheet';
+import { MoveSetControl } from '../../../components/Workout/MoveSetControl';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from './workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAfterSet';
 import { nextAfterEdit } from '../../../lib/nextAfterEdit';
 import { useUndoSet } from './workout/useUndoSet';
+import { useTypedSet } from './workout/useTypedSet';
+import { useHoldTimer } from './workout/useHoldTimer';
+import { haptic } from '../../../lib/motion';
 import { useTimeLeft } from './workout/useTimeLeft';
+import { useLateSet } from './workout/useLateSet';
+import { useFinishTime } from './workout/useFinishTime';
+import { useMoveSet } from './workout/useMoveSet';
+import { recFor } from '../../../lib/moveSet';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -824,11 +833,7 @@ export function Workout(): JSX.Element {
     // A reload mid-rest resumes the engine's in-session correction for THIS set
     // (saved after the last rated set), not the planned slot (Codex audit 12-15).
     const st = useWorkoutStore.getState();
-    const live = st.liveRec && st.liveRec.sessionStart === st.sessionStart && st.liveRec.exIdx === safeExIdx
-      && st.liveRec.ex === (currentExercise.engineName ?? currentExercise.name) && st.liveRec.setIdx === currentSetIdx
-      && st.liveRec.base === startSlot.kg // the plan for this set unchanged (pain / easier day reseed it)
-      ? st.liveRec
-      : null;
+    const live = recFor(st, safeExIdx, currentExercise.engineName ?? currentExercise.name, currentSetIdx, startSlot.kg);
     const seed = live ? { kg: live.kg, reps: live.reps } : startSlot;
     setKgInput(seed.kg);
     setRepsInput(seed.reps);
@@ -858,6 +863,35 @@ export function Workout(): JSX.Element {
     // The lift identity too: a defer keeps the slot index but brings another lift
     // in — a pending rating must not land on it (Codex audit 12-15, session #3).
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
+
+  // A lift measured in seconds: the clock fills them in.
+  const holdTimer = useHoldTimer({
+    sessionStart,
+    ex: !hasWorkout ? undefined : isMetricExercise ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    targetSec: currentExercise.targetSec ?? 30,
+    onHeld: (seconds) => {
+      setInputDirty(true);
+      setDurationInput(seconds);
+    },
+    buzz: () => haptic(250),
+  });
+  // Typed but not logged: the numbers are still there after the app is killed.
+  const dropTypedSet = useTypedSet({
+    sessionStart,
+    ex: hasWorkout ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    seededBy: `${safeExIdx}|${currentExercise.id}|${targetKg}|${currentExercise.targetReps}|${currentExercise.targetSec}|${shapeKey}`,
+    typed: { kg: kgInput, reps: repsInput, durationSec: durationInput, kgDirty },
+    dirty: inputDirty,
+    show: (typed) => {
+      setKgInput(typed.kg);
+      setRepsInput(typed.reps);
+      setDurationInput(typed.durationSec);
+      setInputDirty(true);
+      setKgDirty(typed.kgDirty);
+    },
+  });
 
   // D107 phase 1 — permanent interaction-log: record the engine recommendation
   // SHOWN for the current set (the recKg/recReps the user sees in SetLogInput).
@@ -1037,6 +1071,7 @@ export function Workout(): JSX.Element {
   }
 
   function writeSet(rating: SetRating, userConfirmed: boolean): void {
+    dropTypedSet();
     // Bodyweight model: kgInput is the ADDED weight (belt/dumbbell, default 0).
     // The TRAINING load that PR/volume/progression must use is the EFFECTIVE
     // load = bodyweight x fraction + added. We persist `kg` = effective so every
@@ -1091,6 +1126,7 @@ export function Workout(): JSX.Element {
       reps: repsInput,
       rating,
       ...(setIsCalibration ? { calibration: true } : {}),
+      ...(userConfirmed ? { confirmed: true } : {}),
       ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg, recReps } : {}),
       // Capture the engine identity AT LOG TIME from the live screen (authoritative
       // here). This frees PostRpe's logs writeback from re-deriving the engine key
@@ -1637,6 +1673,9 @@ export function Workout(): JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const finish = useFinishTime(exercises);
+  const moveLoggedSet = useMoveSet({ exercises, slotAt, showNext, pendingAdvanceRef });
+  const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -1972,7 +2011,7 @@ export function Workout(): JSX.Element {
   // ≥ RETIRED_SLOT_BASE) are done work beyond the plan: they count in the total too, or the
   // bar read "6/6 seturi" with 3 sets left.
   const position = sessionPosition(exercises, safeExIdx);
-  const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
+  const setsTotal = exercises.reduce((acc, ex, i) => acc + Math.max(ex.sets, history[i]?.length ?? 0), 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
   // The lift he was resting for was skipped: the rest now leads to this one.
@@ -2046,6 +2085,14 @@ export function Workout(): JSX.Element {
           {t('restOverlay.kicker')} {Math.floor(restCountdown / 60)}:{String(restCountdown % 60).padStart(2, '0')}
         </p>
       )}
+      <MoveSetControl
+        key={`move-${editingSet}`}
+        targets={moveLoggedSet.targets(safeExIdx)}
+        onMove={(to) => {
+          moveLoggedSet.move(safeExIdx, editingSet, to);
+          setEditingSet(null);
+        }}
+      />
       <DeleteSetControl
         key={editingSet}
         n={editingSet + 1}
@@ -2082,6 +2129,7 @@ export function Workout(): JSX.Element {
   //   - pickSheet.open   swap / "Nu vreau" alternatives picker (SwapPickSheet, z-50)
   //   - whyText !== null "why this exercise?" explainer sheet  (WhyExerciseModal, z-50)
   //   - timeLeftSheet.open  "Plec in cateva minute"            (TimeLeftSheet, z-50)
+  //   - lateSetSheet.open   "Am uitat un set"                   (LateSetSheet, z-50)
   //   - machineNote.open  "Reglajele tale"                      (MachineNoteSheet, z-50)
   //   - prFlash          mid-session PR celebration burst       (PrFlash, z-48)
   // NOT in this list (deliberate):
@@ -2102,6 +2150,7 @@ export function Workout(): JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    lateSetSheet.open ||
     machineNote.open ||
     prFlash !== null;
 
@@ -2158,6 +2207,8 @@ export function Workout(): JSX.Element {
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
+        onLateSet={openLateSet}
+        finish={finish}
         onCancelSession={handleCancelSession}
         // Z-WAR (2026-06-12) — mirror the ⋯ menu open/close so the logging dock
         // yields (overlayOpen predicate) while the "Optiuni sesiune" sheet is up.
@@ -2626,6 +2677,7 @@ export function Workout(): JSX.Element {
             {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
             mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
             zeroOk={zeroTry.allowed}
+            hold={holdTimer}
             onLog={() => {
               bumpActivity();
               if (zeroTry.pending) return zeroTry.log();
@@ -2662,7 +2714,7 @@ export function Workout(): JSX.Element {
       {phase === 'rest' && currentSetIdx > 0 && (
         <div className="px-6 pt-4">
           <SetHistoryChips
-            totalSets={currentExercise.sets}
+            totalSets={Math.max(currentExercise.sets, currentSetIdx)}
             loggedSets={history[safeExIdx] ?? []}
             currentSetIdx={currentSetIdx}
             isBodyweight={currentExercise.isBodyweight ?? false}
@@ -2752,6 +2804,7 @@ export function Workout(): JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <LateSetSheet sheet={lateSetSheet} moves={moveLoggedSet} />
       <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt

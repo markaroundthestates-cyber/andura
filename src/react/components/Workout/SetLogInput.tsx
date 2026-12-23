@@ -46,7 +46,9 @@
 // setlog-postlog-edit.
 
 import type { JSX } from 'react';
-import { Check, Pencil, Minus, Plus } from 'lucide-react';
+import { Check, Pencil, Timer, Minus, Plus } from 'lucide-react';
+import { HoldClock } from './HoldClock';
+import type { HoldTimer } from '../../routes/screens/antrenor/workout/useHoldTimer';
 import { Ripple } from '../Ripple';
 import { NumberField } from '../ui/NumberField';
 import { haptic } from '../../lib/motion';
@@ -178,6 +180,8 @@ interface SetLogInputProps {
   kgStep?: (current: number, dir: 1 | -1) => number;
   /** 0 reps can be confirmed (a weighted lift he could not move once). */
   zeroOk?: boolean;
+  /** The clock of a lift measured in seconds. */
+  hold?: HoldTimer | undefined;
 }
 
 export function SetLogInput({
@@ -200,6 +204,7 @@ export function SetLogInput({
   assisted = false,
   kgStep,
   zeroOk = false,
+  hold,
 }: SetLogInputProps): JSX.Element {
   const zeroTry = zeroOk && reps === 0 && kg > 0;
   const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
@@ -291,6 +296,18 @@ export function SetLogInput({
               )}
             </div>
           </>
+        )}
+        {isTinta && hold && hold.startedAt !== null ? <HoldClock timer={hold} /> : (<>
+        {isTinta && hold && (
+          <button
+            type="button"
+            onClick={hold.start}
+            data-testid="hold-start"
+            className="press-feedback w-full min-h-[56px] mb-4 bg-paper2 text-ink border border-lineStrong rounded-xl text-base font-semibold flex items-center justify-center gap-2"
+          >
+            <Timer className="w-5 h-5" aria-hidden="true" />
+            {t('setLog.hold.start')}
+          </button>
         )}
         <p className="font-mono text-[10.5px] tracking-[0.18em] uppercase text-ink2 mb-2 text-center">
           {askLabel}
@@ -394,6 +411,7 @@ export function SetLogInput({
             <span className="relative">{t('setLog.confirmSetCta')}</span>
           </button>
         )}
+        </>)}
         {NUMDIAL_SPIN_RESET}
       </div>
     );

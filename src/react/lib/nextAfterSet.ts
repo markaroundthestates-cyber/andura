@@ -37,6 +37,8 @@ export interface SetDone {
   /** The lift carries a set shape today (opener, top, back-offs). */
   shaped: boolean;
   sessionStart: number | null;
+  /** When it was done, if not now (a workout learned again). */
+  nowMs?: number;
 }
 
 export interface NextSet {
@@ -65,7 +67,10 @@ export function differsFromRec(engineKey: string, kg: number, recKg: number, rep
   }
 }
 
-export function nextAfterSet(d: SetDone): NextSet {
+interface Adjust { adjust: boolean; dir?: 'down' | 'up'; newKg?: number; newReps?: number; msg?: string }
+
+/** The engine's answer (it learns from the set while it gives it) and the set that follows. */
+export function askNext(d: SetDone): { next: NextSet; adjust: Adjust } {
   const { exercise, setIdx, rated, recKg, recReps, kg, effKg, wasManualOverride, slotAt, sessionStart } = d;
   const engineKey = exercise.engineName ?? exercise.name;
   const { reps, rating } = rated[rated.length - 1]!;
@@ -90,7 +95,8 @@ export function nextAfterSet(d: SetDone): NextSet {
     setIdx: setIdx + 1,
     // A flagged outlier he confirmed is learned from; otherwise the engine skips it.
     userConfirmed: d.userConfirmed,
-  })) as { adjust: boolean; dir?: 'down' | 'up'; newKg?: number; newReps?: number; msg?: string };
+    ...(d.nowMs === undefined ? {} : { nowMs: d.nowMs }),
+  })) as Adjust;
 
   const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
   const engineReps = adjust.adjust && typeof adjust.newReps === 'number' ? adjust.newReps : null;
@@ -127,6 +133,13 @@ export function nextAfterSet(d: SetDone): NextSet {
     next.msg = followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps: workReps });
     next.loadNamed = true;
   }
+  return { next, adjust };
+}
+
+export function nextAfterSet(d: SetDone): NextSet {
+  const { exercise, setIdx, rated, recKg, recReps, effKg, sessionStart } = d;
+  const { rating } = rated[rated.length - 1]!;
+  const { next, adjust } = askNext(d);
 
   // D107 — "after you entered X and rated Y, Andura now recommends Z" (or that it held).
   debugLog.event(
@@ -138,14 +151,14 @@ export function nextAfterSet(d: SetDone): NextSet {
       fromRecReps: recReps,
       enteredKg: effKg,
       rating,
-      toRecKg: engineKg ?? recKg,
-      toRecReps: engineReps ?? recReps,
+      toRecKg: adjust.adjust ? adjust.newKg ?? recKg : recKg,
+      toRecReps: adjust.adjust ? adjust.newReps ?? recReps : recReps,
       dir: adjust.adjust ? (adjust.dir ?? 'up') : 'hold',
       reason: adjust.adjust ? (adjust.msg ?? null) : 'no-adjust',
     },
     { route: '/app/antrenor/workout', exercise: exercise.name, setIdx: setIdx + 1, shownKg: recKg, shownReps: recReps },
     sessionStart ?? undefined,
-    engineKey,
+    exercise.engineName ?? exercise.name,
   );
   return next;
 }

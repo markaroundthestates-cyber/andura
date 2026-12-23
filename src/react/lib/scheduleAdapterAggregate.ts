@@ -40,6 +40,7 @@ export {
   buildSwappedExercise,
   computePlannedVolumeKg,
   computeEstimatedDurationMin,
+  SET_WORK_SEC,
   personalPaceFactor,
   dropNoMinimumOverCap,
   composePlannedWorkoutToday,

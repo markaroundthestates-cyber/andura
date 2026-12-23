@@ -25,6 +25,7 @@ import { useLiveTraining, LIVE_POLL_MS } from '../../routes/screens/antrenor/wor
 import PartnerInbox from '../../components/PartnerInbox';
 import { RejoinLine } from '../../components/Antrenor/RejoinLine';
 import { useWorkoutStore } from '../../stores/workoutStore';
+import { toast } from '../../lib/toast';
 
 let db: FakeRtdb;
 type Phone = { ls: Record<string, string>; store: Partial<ReturnType<typeof useWorkoutStore.getState>> };
@@ -223,6 +224,27 @@ describe('"your turn"', () => {
     const bob = renderHook(() => useLiveTraining(at('Leg Press', 0)));
     await poll();
     db.put('liveSessions/ana/beats/cip/setIdx', 1);
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
+    bob.unmount();
+  });
+
+  it('a set he takes back takes my turn back too, words and all', async () => {
+    await befriend('ana', 'bob');
+    await host('ana', ['bob']);
+    await lift('Leg Press', 0);
+    await join('bob');
+    const bob = renderHook(() => useLiveTraining(at('Leg Press', 0)));
+    await poll();
+    db.put('liveSessions/ana/beats/ana/setIdx', 1);
+    await poll();
+    expect(bob.result.current.cue).toBe(true);
+    expect(toast.getSnapshot()).toHaveLength(1);
+    db.put('liveSessions/ana/beats/ana/setIdx', 0);
+    await poll();
+    expect(bob.result.current.cue).toBe(false);
+    expect(toast.getSnapshot()).toHaveLength(0);
+    db.put('liveSessions/ana/beats/ana/setIdx', 1); // done for real this time
     await poll();
     expect(bob.result.current.cue).toBe(true);
     bob.unmount();

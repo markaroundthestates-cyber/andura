@@ -72,12 +72,21 @@ import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
+import { LateSetSheet } from '../../../components/Workout/LateSetSheet';
+import { MoveSetControl } from '../../../components/Workout/MoveSetControl';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
 import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
+import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
+import { useHoldTimer } from '../../../../src/react/routes/screens/antrenor/workout/useHoldTimer';
+import { buzzHoldTarget, buzzHoldTargetIn } from '../../../lib/holdBuzz';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
+import { useLateSet } from '../../../../src/react/routes/screens/antrenor/workout/useLateSet';
+import { useFinishTime } from '../../../../src/react/routes/screens/antrenor/workout/useFinishTime';
+import { useMoveSet } from '../../../../src/react/routes/screens/antrenor/workout/useMoveSet';
+import { recFor } from '../../../../src/react/lib/moveSet';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -514,6 +523,7 @@ function WorkoutScreen(): React.JSX.Element {
     return () => {
       const s = useWorkoutStore.getState();
       if (s.phase !== 'rest' || s.sessionStart === null) void cancelRestEndNotification();
+      if (s.sessionStart === null) buzzHoldTargetIn(null);
     };
   }, []);
 
@@ -522,15 +532,7 @@ function WorkoutScreen(): React.JSX.Element {
   // THIS set (liveRec, saved after the last rated set) instead of the planned slot.
   useEffect(() => {
     const st = useWorkoutStore.getState();
-    const live =
-      st.liveRec &&
-      st.liveRec.sessionStart === st.sessionStart &&
-      st.liveRec.exIdx === safeExIdx &&
-      st.liveRec.ex === currentEngineKey &&
-      st.liveRec.setIdx === currentSetIdx &&
-      st.liveRec.base === slotTarget.kg
-        ? st.liveRec
-        : null;
+    const live = recFor(st, safeExIdx, currentEngineKey, currentSetIdx, slotTarget.kg);
     const seed = live ? { kg: live.kg, reps: live.reps } : slotTarget;
     setKgInput(seed.kg);
     setRepsInput(seed.reps);
@@ -551,6 +553,36 @@ function WorkoutScreen(): React.JSX.Element {
     setInputDirty(false);
     setKgDirty(false);
   }, [safeExIdx, currentSetIdx, currentExercise.id]);
+
+  // A lift measured in seconds: the clock fills them in.
+  const holdTimer = useHoldTimer({
+    sessionStart,
+    ex: !hasWorkout ? undefined : isMetricExercise ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    targetSec: currentExercise.targetSec ?? 30,
+    onHeld: (seconds) => {
+      setInputDirty(true);
+      setDurationInput(seconds);
+    },
+    buzz: buzzHoldTarget,
+    buzzIn: buzzHoldTargetIn,
+  });
+  // Typed but not logged: the numbers are still there after the app is killed.
+  const dropTypedSet = useTypedSet({
+    sessionStart,
+    ex: hasWorkout ? currentExercise.engineName ?? currentExercise.name : null,
+    setIdx: currentSetIdx,
+    seededBy: `${safeExIdx}|${currentExercise.id}|${targetKg}|${currentExercise.targetReps}|${currentExercise.targetSec}|${shapeKey}`,
+    typed: { kg: kgInput, reps: repsInput, durationSec: durationInput, kgDirty },
+    dirty: inputDirty,
+    show: (typed) => {
+      setKgInput(typed.kg);
+      setRepsInput(typed.reps);
+      setDurationInput(typed.durationSec);
+      setInputDirty(true);
+      setKgDirty(typed.kgDirty);
+    },
+  });
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -717,6 +749,7 @@ function WorkoutScreen(): React.JSX.Element {
   }
 
   function writeSet(rating: SetRating, userConfirmed: boolean): void {
+    dropTypedSet();
     // Web parity (Workout.tsx performLogSet): the SAME entry shape reaches
     // history → PostRpe → the durable engine `logs` row. Bodyweight: kgInput is
     // the ADDED load; the logged `kg` is the EFFECTIVE load (bodyweight x
@@ -757,6 +790,7 @@ function WorkoutScreen(): React.JSX.Element {
       reps: repsInput,
       rating,
       ...(setIsCalibration ? { calibration: true } : {}),
+      ...(userConfirmed ? { confirmed: true } : {}),
       ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg, recReps } : {}),
       // Engine identity captured at log time — the logs writeback keys on it.
       engineName: engineKey,
@@ -1101,6 +1135,9 @@ function WorkoutScreen(): React.JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const finish = useFinishTime(exercises);
+  const moveLoggedSet = useMoveSet({ exercises, slotAt, showNext, pendingAdvanceRef });
+  const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
     setExercises,
@@ -1441,7 +1478,7 @@ function WorkoutScreen(): React.JSX.Element {
 
   const position = sessionPosition(exercises, safeExIdx);
   const setsTotal =
-    exercises.reduce((acc, ex) => acc + ex.sets, 0) +
+    exercises.reduce((acc, ex, i) => acc + Math.max(ex.sets, history[i]?.length ?? 0), 0) +
     Object.entries(history).reduce(
       (acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc),
       0,
@@ -1555,6 +1592,14 @@ function WorkoutScreen(): React.JSX.Element {
             {t('restOverlay.kicker')} {Math.floor(restCountdown / 60)}:{String(restCountdown % 60).padStart(2, '0')}
           </Text>
         )}
+        <MoveSetControl
+          key={`move-${editingSet}`}
+          targets={moveLoggedSet.targets(safeExIdx)}
+          onMove={(to) => {
+            moveLoggedSet.move(safeExIdx, editingSet, to);
+            setEditingSet(null);
+          }}
+        />
         <DeleteSetControl
           key={editingSet}
           n={editingSet + 1}
@@ -1576,6 +1621,7 @@ function WorkoutScreen(): React.JSX.Element {
     pickSheet.open ||
     whyText !== null ||
     timeLeftSheet.open ||
+    lateSetSheet.open ||
     machineNote.open ||
     prFlash !== null;
 
@@ -1608,6 +1654,8 @@ function WorkoutScreen(): React.JSX.Element {
         onSkipExercise={handleSkipExercise}
         onFinishEarly={handleGoFinishEarly}
         onLeaveSoon={openTimeLeft}
+        onLateSet={openLateSet}
+        finish={finish}
         onCancelSession={handleCancelSession}
         onMenuOpenChange={setHeaderMenuOpen}
         setsDone={setsDone}
@@ -1970,6 +2018,7 @@ function WorkoutScreen(): React.JSX.Element {
                 {...(currentExercise.targetSec !== undefined ? { targetSec: currentExercise.targetSec } : {})}
                 mode={editing ? 'editable' : setLogged ? 'post-log' : 'tinta'}
                 zeroOk={zeroTry.allowed}
+                hold={holdTimer}
                 onLog={() => {
                   bumpActivity();
                   if (zeroTry.pending) return zeroTry.log();
@@ -2001,7 +2050,7 @@ function WorkoutScreen(): React.JSX.Element {
       {phase === 'rest' && currentSetIdx > 0 && (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
           <SetHistoryChips
-            totalSets={currentExercise.sets}
+            totalSets={Math.max(currentExercise.sets, currentSetIdx)}
             loggedSets={history[safeExIdx] ?? []}
             currentSetIdx={currentSetIdx}
             isBodyweight={currentExercise.isBodyweight ?? false}
@@ -2068,6 +2117,7 @@ function WorkoutScreen(): React.JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
+      <LateSetSheet sheet={lateSetSheet} moves={moveLoggedSet} />
       <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt

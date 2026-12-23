@@ -13,6 +13,8 @@ export const DB: {
   readItem?(key: string): string | null;
   /** Run SYNCHRONOUS fn with each storage key read once (writes via DB.set refresh it); `seed` = values read instead of storage. */
   readScope?<T>(fn: () => T, seed?: ReadonlyArray<readonly [string, string | null]>): T;
+  /** Like readScope, but writes stay in it too: ask what-if, keep nothing. */
+  rehearse<T>(fn: () => T, seed?: ReadonlyArray<readonly [string, string | null]>): T;
   /** 0 outside a read scope; else changes when a scope opens and on every DB.set inside it. */
   scopeGen?(): number;
   set<T = unknown>(key: string, value: T): void;

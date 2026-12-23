@@ -26,6 +26,8 @@ import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 // alert scheduled before an app kill, which an in-memory id could not (a resume
 // or relaunch mid-rest reschedules without leaving a duplicate behind).
 export const REST_NOTIF_ID = 'andura-rest-end';
+/** The target of a timed hold (hold_timer_v1): the same quiet buzz, only for the screen off. */
+export const HOLD_NOTIF_ID = 'andura-hold-target';
 // Its own Android channel: sound and vibration belong to the channel and cannot change
 // once it exists, and the reminders keep theirs (nativePush.ts).
 export const REST_CHANNEL_ID = 'andura-rest-vibrate';
@@ -60,7 +62,7 @@ if (isNative) {
   try {
     Notifications.setNotificationHandler({
       handleNotification: async (n) => {
-        const show = n.request.identifier !== REST_NOTIF_ID;
+        const show = n.request.identifier !== REST_NOTIF_ID && n.request.identifier !== HOLD_NOTIF_ID;
         return {
           shouldShowAlert: show,
           shouldShowBanner: show,
@@ -120,6 +122,14 @@ function offerExactAlarms(): void {
  * @param seconds rest duration remaining until the alert should fire.
  */
 export async function scheduleRestEndNotification(seconds: number): Promise<void> {
+  return scheduleBuzz(REST_NOTIF_ID, 'restOverlay', seconds);
+}
+
+export async function scheduleHoldNotification(seconds: number): Promise<void> {
+  return scheduleBuzz(HOLD_NOTIF_ID, 'setLog.hold', seconds);
+}
+
+async function scheduleBuzz(identifier: string, texts: 'restOverlay' | 'setLog.hold', seconds: number): Promise<void> {
   if (!isNative || !Number.isFinite(seconds) || seconds <= 0) return;
   // "Pauza intre seturi" off in Settings — or every notification off (the master switch
   // greys that row out, so it could not be turned off from there; audit 12-21).
@@ -128,15 +138,16 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
   // wait on the permission prompt).
   const endsAt = Date.now() + seconds * 1000;
   return serial(async () => {
-    const granted = await ensureRestNotifPermission();
+    // Nobody is asked for permission in the middle of a hold.
+    const granted = identifier === REST_NOTIF_ID ? await ensureRestNotifPermission() : (await Notifications.getPermissionsAsync()).granted;
     const left = Math.round((endsAt - Date.now()) / 1000);
     if (!granted || left <= 0) return;
     await ensureChannel();
     await Notifications.scheduleNotificationAsync({
-      identifier: REST_NOTIF_ID,
+      identifier,
       content: {
-        title: t('restOverlay.notifTitle'),
-        body: t('restOverlay.notifBody'),
+        title: t(`${texts}.notifTitle`),
+        body: t(`${texts}.notifBody`),
         sound: false,
         // Without it expo marks a soundless notification silent: no vibration either.
         vibrate: VIBRATION,
@@ -147,7 +158,7 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
         channelId: REST_CHANNEL_ID,
       },
     });
-    offerExactAlarms();
+    if (identifier === REST_NOTIF_ID) offerExactAlarms();
   });
 }
 
@@ -157,10 +168,18 @@ export async function scheduleRestEndNotification(seconds: number): Promise<void
  * before an app kill.
  */
 export async function cancelRestEndNotification(): Promise<void> {
+  return cancelBuzz(REST_NOTIF_ID);
+}
+
+export async function cancelHoldNotification(): Promise<void> {
+  return cancelBuzz(HOLD_NOTIF_ID);
+}
+
+async function cancelBuzz(identifier: string): Promise<void> {
   if (!isNative) return;
   return serial(async () => {
-    await Notifications.cancelScheduledNotificationAsync(REST_NOTIF_ID);
-    await Notifications.dismissNotificationAsync(REST_NOTIF_ID);
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+    await Notifications.dismissNotificationAsync(identifier);
   });
 }
 

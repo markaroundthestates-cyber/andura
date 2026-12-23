@@ -13,10 +13,12 @@ import {
   scheduleRestEndNotification,
   cancelRestEndNotification,
   rescheduleRestFromStore,
+  HOLD_NOTIF_ID,
 } from '../restNotification';
 import { useSettingsStore } from '../../../src/react/stores/settingsStore';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { toast } from '../../../src/react/lib/toast';
+import { buzzHoldTargetIn } from '../holdBuzz';
 
 // Registered at import, before any mockClear.
 const handler = (Notifications.setNotificationHandler as jest.Mock).mock.calls[0][0] as {
@@ -246,5 +248,30 @@ describe('exact timing (Android 14+)', () => {
     const perms: string[] = require('../../app.json').expo.android.permissions;
     expect(perms).toContain('android.permission.SCHEDULE_EXACT_ALARM');
     expect(perms).not.toContain('android.permission.USE_EXACT_ALARM');
+  });
+});
+
+describe('the target of a timed hold', () => {
+  it('buzzes with the screen off on the quiet rest channel, says nothing on screen, never touches the rest', async () => {
+    buzzHoldTargetIn(40);
+    await flush();
+    expect(scheduleMock).toHaveBeenCalledTimes(1);
+    const [req] = scheduleMock.mock.calls[0];
+    expect(req).toMatchObject({ identifier: HOLD_NOTIF_ID, content: { sound: false, vibrate: [0, 250] }, trigger: { seconds: 40, channelId: REST_CHANNEL_ID } });
+    expect(await handler.handleNotification({ request: { identifier: HOLD_NOTIF_ID } })).toMatchObject({ shouldShowBanner: false, shouldPlaySound: false });
+    buzzHoldTargetIn(null);
+    await flush();
+    expect(cancelMock).toHaveBeenCalledWith(HOLD_NOTIF_ID);
+    expect(cancelMock).not.toHaveBeenCalledWith(REST_NOTIF_ID);
+  });
+
+  it('asks for no permission in the middle of the hold', async () => {
+    permMock.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+    const ask = Notifications.requestPermissionsAsync as jest.Mock;
+    ask.mockClear();
+    buzzHoldTargetIn(40);
+    await flush();
+    expect(ask).not.toHaveBeenCalled();
+    expect(scheduleMock).not.toHaveBeenCalled();
   });
 });

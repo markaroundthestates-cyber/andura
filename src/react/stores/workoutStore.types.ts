@@ -112,6 +112,10 @@ export interface ExerciseHistoryEntry {
   recReps?: number;
   // dp_short_rest_v1 — he started it well before the prescribed rest was over (row `sr`).
   shortRest?: true;
+  /** Added afterwards (forgotten_set_v1): its time is a guess, no rest is measured from it. */
+  late?: true;
+  /** He was asked if the number is right and said yes. */
+  confirmed?: true;
   // CALIBRATION set (gym-log arc 2026-06-11): a benchmark over a cold-start rec
   // OR a massive manual jump (>= 1.5x rec) — a level-set, NOT a beaten record.
   // Rides into the durable `logs` row so detectPR (prEngine) excludes it from
@@ -324,6 +328,11 @@ export interface WorkoutState {
   // engine's ease after a hard set lived only in screen state, so a reload during the
   // rest went back to the planned load. Keyed to the session / slot / lift / set.
   liveRec?: { sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null } | null;
+  /** The same for lifts he is not on now, after a set was moved or added to them. */
+  nextRecs?: Array<{ sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null }>;
+  /** Which lift each replacement of this session stands in for ("Inapoi la ..."), by the
+   *  replacement's id. Of another session = none. */
+  swapOrigins?: { sessionStart: number | null; byId: Record<string, SwapOrigin> } | null;
   lastRating: 'usoara' | 'normala' | 'grea' | null;
   pausedSnapshot: PausedSession | null;
   lastSession: LastSessionSummary | null;
@@ -432,6 +441,14 @@ export interface WorkoutState {
    * then "Overhead set 2" on the same slot). null = no session.
    */
   sessionExercises: { sessionStart: number; list: readonly PlannedExercise[]; load?: SessionLoadState } | null;
+}
+
+export interface SwapOrigin {
+  original: PlannedExercise;
+  /** Leaving it counted as a refusal. */
+  refused: boolean;
+  /** Left because the machine was busy. */
+  busy: boolean;
 }
 
 /** How hard today's plan runs (deload / energy scale): a re-mount shows the eased kg from the first frame. */
@@ -597,6 +614,8 @@ export interface WorkoutActions {
     performed?: { id: string; name: string; engineName?: string },
     /** Back to a lift this slot already had: the sets done on it come back with it. */
     resume?: boolean,
+    /** What `performed` stands in for, kept for the way back. */
+    origin?: SwapOrigin,
   ) => void;
   /**
    * EDIT-LOG (founder 2026-07-15) — correct a mis-logged set's kg/reps.

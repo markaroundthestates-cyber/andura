@@ -52,6 +52,8 @@ export function useLiveTraining(
   const [state, setState] = useState<LiveTraining>({ others: [], cue: false, ended: false });
   const lastSeen = useRef<Record<string, Beat>>({});
   const cueUntil = useRef(0);
+  // The set that gave me my turn, and the toast that said so.
+  const cueFrom = useRef<{ engineName: string; setIdx: number; toastId: string } | null>(null);
   const me = partnerUid();
   const busyRef = useRef(liveBusy);
   busyRef.current = liveBusy;
@@ -121,7 +123,12 @@ export function useLiveTraining(
         cueUntil.current = Date.now() + CUE_MS;
         try { navigator.vibrate?.(200); } catch { /* not supported */ }
         // Also over the rest card, wherever the screen is scrolled.
-        toast.show({ message: t('live.yourTurn'), variant: 'info' });
+        cueFrom.current = { engineName: pb.engineName, setIdx: pb.setIdx, toastId: toast.show({ message: t('live.yourTurn'), variant: 'info' }) };
+      } else if (cueFrom.current && pb?.engineName === cueFrom.current.engineName && pb.setIdx < cueFrom.current.setIdx) {
+        // He took that set back: it is still his turn.
+        toast.dismiss(cueFrom.current.toastId);
+        cueFrom.current = null;
+        cueUntil.current = 0;
       }
       lastSeen.current = s.beats;
       // A mark is followed once, whatever came of it — also when the workout is reopened.
