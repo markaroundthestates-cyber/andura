@@ -12,7 +12,7 @@ import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exercise
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
 import { calvesCloseLegs, chestIsoAfterPress, chestPressFirst, isolationBeforeArms, rearDeltBeforeCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
-import { EXERCISE_TIER_RANK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
+import { EXERCISE_TIER_RANK, ONLY_HIS_PICK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
 import { orderLifts } from './liftOrder.js';
 import { applyFocusPolicy, deriveExerciseTags, focusRelevantTags, ledgerSetFloors } from './focusPolicy.js';
@@ -1031,7 +1031,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
   for (const [name] of libraryEntriesOf(group)) {
     const meta = getExerciseMetadata(name);
-    if (meta.tier > maxTier) continue;
+    if (meta.tier > maxTier || ONLY_HIS_PICK.has(name)) continue;
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
@@ -1068,7 +1068,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       if (typeof sub !== 'string' || !sub) continue;
       if (core.length <= 1) break; // never drop the muscle's last option
       const subMeta = EXERCISE_METADATA[sub];
-      if (!subMeta || subMeta.muscle_target_primary !== group) continue;
+      if (!subMeta || subMeta.muscle_target_primary !== group || ONLY_HIS_PICK.has(sub)) continue;
       if (subMeta.tier > maxTier) continue;
       if (skillRankOf(subMeta) > maxSkill) continue;
       if (!equipmentOk(subMeta, available, sub)) continue;
