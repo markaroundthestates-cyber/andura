@@ -156,8 +156,9 @@ export function Calendar7Day(): React.JSX.Element {
             const isToday = idx === todayIdx;
             if (signature) {
               const date = dates[idx];
-              // Gym look: only one day is filled, the open one, else today; the other planned days carry the accent outline.
-              const filled = sig.shape === 'gym' && previewDay !== null ? idx === previewDay : trainingDay && (sig.shape !== 'gym' || isToday);
+              // Planned days are filled in every theme; the thick outline marks today, and in the gym look the open day.
+              const filled = trainingDay;
+              const ringed = sig.shape === 'gym' ? idx === (previewDay ?? todayIdx) : isToday;
               return (
                 <PressScale
                   key={idx}
@@ -174,8 +175,8 @@ export function Calendar7Day(): React.JSX.Element {
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: filled ? sig.accent : withAlpha(sig.text, 0.03),
-                    borderWidth: isToday ? 2 : 1,
-                    borderColor: isToday ? (filled ? sig.text : sig.accent) : trainingDay ? sig.accent : sig.edge,
+                    borderWidth: ringed ? 2 : 1,
+                    borderColor: ringed ? (filled ? sig.text : sig.accent) : trainingDay ? sig.accent : sig.edge,
                   }}
                 >
                   <Text style={{ fontFamily: SIGNATURE_FONTS.label, fontSize: 12, color: filled ? sig.onAccent : sig.textMuted }}>

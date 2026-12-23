@@ -338,16 +338,26 @@ describe('which day is open', () => {
     expect(contrast(seen.colors.onAccent, seen.sig.accent)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('the day sheet names its day in full, and the strip fills that day instead of today', () => {
+  it('the day sheet names its day in full, and the strip outlines that day instead of today', () => {
     jest.useFakeTimers({ now: new Date(2026, 11, 22, 12), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
     act(() => useScheduleStore.setState({ days: ['training', 'training', 'rest', 'training', 'training', 'training', 'rest'], weekStartISO: '2026-12-21', editMode: false }));
     render(<><Probe /><Calendar7Day /><OverlayHost /></>);
-    const bg = (i: number) => css(screen.getByTestId(`calendar-day-${i}`)).backgroundColor;
-    expect(bg(1)).toBe(seen.sig.accent);
+    const ring = (i: number) => css(screen.getByTestId(`calendar-day-${i}`)).borderWidth;
+    expect([ring(1), ring(2)]).toEqual([2, 1]);
     fireEvent.press(screen.getByTestId('calendar-day-2'));
-    expect(bg(2)).toBe(seen.sig.accent);
-    expect(bg(1)).not.toBe(seen.sig.accent);
+    expect([ring(1), ring(2)]).toEqual([1, 2]);
     expect(screen.getByTestId('schedule-day-preview-day').props.children).toBe(`${t('weekdays.full.3')}, 23 ${t('months.fullGenitive.11')}`);
+  });
+
+  it.each(MODES)('%s: planned days are filled, rest days are not, today is outlined', (mode) => {
+    act(() => useSettingsStore.setState({ theme: mode }));
+    jest.useFakeTimers({ now: new Date(2026, 11, 23, 9), doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    act(() => useScheduleStore.setState({ days: ['training', 'training', 'rest', 'training', 'training', 'training', 'rest'], weekStartISO: '2026-12-21', editMode: false }));
+    render(<><Probe /><Calendar7Day /></>);
+    const day = (i: number) => css(screen.getByTestId(`calendar-day-${i}`));
+    for (const i of [0, 1, 3, 4, 5]) expect(day(i).backgroundColor).toBe(seen.sig.accent);
+    for (const i of [2, 6]) expect(day(i).backgroundColor).not.toBe(seen.sig.accent);
+    expect([0, 1, 2, 3, 4, 5, 6].map((i) => day(i).borderWidth)).toEqual([1, 1, 2, 1, 1, 1, 1]);
   });
 });
 
