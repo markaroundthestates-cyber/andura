@@ -1881,7 +1881,8 @@ export async function composePlannedWorkoutToday(
       ? onLadders(readyExercises, {
         who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null },
         rowsOf: zeroKgRows,
-        allowed: mayTake,
+        // dp_pike_careful_v1 — the ladder does not climb to a press he is not given head down.
+        allowed: (n: string) => mayTake(n) && !headDown(DP, n, barProfile()),
         now: now.getTime(),
       })
       : readyExercises;

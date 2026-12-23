@@ -67,12 +67,16 @@ export const wallVersion = (ex) => (HEAD_DOWN_RE.test(ex) ? WALL_PIKE : undefine
 
 /**
  * Head down → against the wall, same sets; one lift when the wall one is in the day already.
+ * The wall one refused: the harder one is no answer to that, the day goes on without it.
  * @template {{name: string}} T
  * @param {ReadonlyArray<T>} exercises @param {(name: string) => boolean} barred @param {(name: string) => boolean} allowed
  * @returns {ReadonlyArray<T>}
  */
 function headUp(exercises, barred, allowed) {
-  if (!allowed(WALL_PIKE)) return exercises;
+  if (!allowed(WALL_PIKE)) {
+    const left = exercises.filter((e) => !barred(e.name));
+    return left.length && left.length < exercises.length ? left : exercises;
+  }
   return exercises.filter((e) => barred(e.name)).reduce((out, e) => {
     const sets = (/** @type {any} */ x) => Number(x.sets) || 0;
     if (!out.some((x) => x.name === WALL_PIKE)) return out.map((x) => (x === e ? { ...x, name: WALL_PIKE } : x));

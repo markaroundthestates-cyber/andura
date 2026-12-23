@@ -45,6 +45,21 @@ describe('no equipment', () => {
     expect([squat?.targetKg, squat?.targetReps]).toEqual([0, 21]);
   }, 30000);
 
+  // dp_pike_careful_v1 — the ladder does not take him head down either.
+  it('from 60 on, or a beginner after sets of 20 on the wall: no press head down', async () => {
+    const home = { equipmentProfile: ['bodyweight'] };
+    expect(names(await week({ ...home, age: 62, experience: 'avansat' }))).not.toContain('Pike Push-up');
+    await week({ ...home, age: 72 });
+    const thu = new Date(2026, 8, 17, 18).getTime();
+    const ts = thu - 4 * 86400000;
+    DB.set('logs', [20, 20, 20].map((reps, i) => ({ ex: 'Wall Pike Push-up', w: 0, reps, rpe: 6.5, ts: ts + i * 120000, session: ts, set: i })));
+    vi.setSystemTime(thu);
+    invalidatePlanCache();
+    const plan = (await getTodayWorkout({}))!.exercises.map((e) => e.engineName);
+    expect(plan).toContain('Wall Pike Push-up');
+    expect(plan).not.toContain('Pike Push-up');
+  }, 30000);
+
   it('a swap stays at home: the easier version first, no bar and no machine', async () => {
     await week({ equipmentProfile: ['bodyweight'] });
     expect(nothingToLoad()).toBe(true);

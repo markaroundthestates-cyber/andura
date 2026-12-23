@@ -17,6 +17,8 @@ const PUMP_MORE = 1.7;
 /** On a lift of its own day: fewer reps are enough, there is no working set beside it. */
 const SIDE_REPS = 15;
 const SIDE_MORE = 1.5;
+/** The plan itself asks for this many reps where the pins of a machine are far apart. */
+const ASKED_REPS = 15;
 /** A drop takes off at least a tenth. */
 const DROP = 0.9;
 /** Seconds a rep takes at most and at least; a drop starts within REST_SEC. */
@@ -55,7 +57,8 @@ function added(sets) {
   let from = sets.length;
   while (from > 0 && !(Number(sets[from - 1].rk) > 0) && from > 1 && kgOf(sets[from - 1]) <= kgOf(sets[from - 2]) * DROP) from--;
   if (sets.length - from >= 2 && Number(sets[from - 1].rk) > 0) out.push(...sets.slice(from));
-  return out;
+  // A light set of many reps at the load and reps the plan asked for is its own work, not an extra.
+  return out.filter((l) => !(Number(l.rr) >= ASKED_REPS && Number(l.rk) === kgOf(l)));
 }
 
 /** Was another lift done between every two of these sets? @param {any[]} sets @param {ReadonlyArray<any>} all */
@@ -119,7 +122,7 @@ export function sessionsWithoutFinishers(sessions, now) {
   if (!isEnabled('dp_finisher_sets_v1')) return sessions;
   const recent = sessions.filter((s) => now - s.ts <= SESSIONS_MS);
   const rows = recent.flatMap((s) => (s.exercises ?? []).flatMap((/** @type {any} */ e) => (e?.sets ?? []).map((/** @type {any} */ set) => ({
-    ex: e.engineName ?? e.exerciseName, w: set.kg, reps: set.reps, ts: set.timestamp, session: s.ts, rk: set.recKg,
+    ex: e.engineName ?? e.exerciseName, w: set.kg, reps: set.reps, ts: set.timestamp, session: s.ts, rk: set.recKg, rr: set.recReps,
     rpe: set.rating === 'greu' ? 8.5 : 7, set,
   }))));
   // One light set of a lift he never does otherwise has no session before it to be read against.

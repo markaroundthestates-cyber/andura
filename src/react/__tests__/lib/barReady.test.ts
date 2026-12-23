@@ -97,9 +97,11 @@ describe('a press head down (dp_pike_careful_v1)', () => {
     logs(did('Pike Push-up', 39, 8));
     expect(swap('Pike Push-up', onlyBar)!.name).toBe('Pike Push-up');
   });
-  it('the wall one refused: nothing changes', () => {
-    const rows = [{ name: 'Pike Push-up', sets: 3 }];
-    expect(onReadyBars(DP, rows, { ...onlyBar, allowed: (n) => !/wall/i.test(n) })).toBe(rows);
+  it('the wall one refused: the harder one does not come instead', () => {
+    const rows = [{ name: 'Push-up', sets: 3 }, { name: 'Pike Push-up', sets: 3 }];
+    const noWall = { ...onlyBar, allowed: (n: string) => !/wall/i.test(n) };
+    expect(onReadyBars(DP, rows, noWall)).toEqual([rows[0]]);
+    expect(onReadyBars(DP, rows, { ...noWall, chosen: new Set(['Pike Push-up']) })).toBe(rows);
   });
 });
 

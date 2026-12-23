@@ -104,6 +104,14 @@ describe('what read them wrongly', () => {
     expect(recentLoadsFromRows(rows, 'Leg Curl').own).toEqual([20, 27.5, 35, 45, 50]);
   });
 
+  it('the light sets of 20 the plan asked for between two pins stay, the same ones added by him go', () => {
+    const set = (kg, reps, i, recReps) => ({ kg, reps, recKg: kg, recReps, rating: 'potrivit', timestamp: T0 + i * 170000 });
+    const kept = (asked) => sessionsWithoutFinishers([{ ts: T0, exercises: [
+      { engineName: 'Leg Curl', sets: [set(15, 7, 1, 7), set(10, 20, 2, asked), set(10, 20, 3, asked)] }] }], T0 + DAY)[0].exercises[0].sets.length;
+    expect(kept(20)).toBe(3);
+    expect(kept(8)).toBe(1);
+  });
+
   it('finished sessions: the pump set and the lone set of a new lift go, the session stays', () => {
     const now = T0 + DAY;
     const set = (kg, reps, i) => ({ kg, reps, rating: 'potrivit', timestamp: T0 + i * 170000 });
