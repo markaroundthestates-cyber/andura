@@ -23,7 +23,7 @@ import { isoWeek } from '../util/isoWeek.js';
 import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
-import { fullbodySlotPlan, fullbodyDayNeeds, seatNeeds } from './schedule/weeklyMevFloor.js';
+import { fullbodySlotPlan, fullbodyDayNeeds, needsWithin, noneAboveNeed, oneLiftEach, seatNeeds } from './schedule/weeklyMevFloor.js';
 import { directGluteNeed, withGluteCredit } from './schedule/gluteCredit.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
@@ -5286,6 +5286,15 @@ export function buildSession(cluster, ctx) {
     const press = ctx?.chestIsoAfterPress === true ? chestIsoAfterPress(pressFirst, surfaceSet) : pressFirst;
     return ctx?.calvesCloseLegs === true ? calvesCloseLegs(press, surfaceSet) : press;
   };
+  const pickNew = (/** @type {string} */ g, /** @type {Set<string>} */ taken) => {
+    const moves = new Set([...taken].map((n) => dedupKey(n, metaOf(n))));
+    return (pools.find((p) => p.group === g)?.pool ?? [])
+      .find((e) => !taken.has(e.name) && !moves.has(dedupKey(e.name, e.meta)))?.name ?? null;
+  };
+  const upperDay = beginnerCap !== null ? ctx?.beginnerUpperDay ?? null : null;
+  if (upperDay !== null) {
+    exercises = oneLiftEach({ exercises, groupOf, isFocus: (g) => emphSet.has(g), keepFocusPair: upperDay === 0, keepSecond: upperDay > 0, pickFor: pickNew });
+  }
   exercises = armsLast(exercises);
 
   const rotation = rotationPlan
@@ -5301,8 +5310,12 @@ export function buildSession(cluster, ctx) {
     const weekNeeds = weekPlan
       ? fullbodyDayNeeds({ ...weekPlan, k: ctx.fullbodyRotation.k, logged: mevFloor.loggedByPosition })
       : mevFloor.needs;
-    const mevNeeds = ctx?.skipGroups
+    const dayNeeds = ctx?.skipGroups
       ? Object.fromEntries(Object.entries(weekNeeds).filter(([g]) => !ctx.skipGroups.includes(g))) : weekNeeds;
+    // An arms focus keeps its sets; for everybody else the arms wait.
+    const armsWait = upperDay !== null && !(emphSet.has('biceps') && emphSet.has('triceps'));
+    const mevNeeds = armsWait ? needsWithin(dayNeeds, ctx.seniorSessionCap ?? 0) : dayNeeds;
+    if (armsWait) exercises = noneAboveNeed(exercises, mevNeeds, ctx.seniorSessionCap ?? 0, groupOf);
     const seated = seatNeeds({
       exercises,
       needs: emphSet.has('fese') ? mevNeeds : withGluteCredit(mevNeeds, exercises),
@@ -5312,11 +5325,7 @@ export function buildSession(cluster, ctx) {
       isHeld: (name) => (emphSet.has(groupOf(name))
           && !(ctx?.spareFocusLift === true && exercises.filter((e) => groupOf(e.name) === groupOf(name)).length > 2))
         || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
-      pickFor: (g, taken) => {
-        const moves = new Set([...taken].map((n) => dedupKey(n, metaOf(n))));
-        return (pools.find((p) => p.group === g)?.pool ?? [])
-          .find((e) => !taken.has(e.name) && !moves.has(dedupKey(e.name, e.meta)))?.name ?? null;
-      },
+      pickFor: pickNew,
     });
     return { type: cluster, exercises: armsLast(seated.exercises), ...rotation, mevNeeds, mevAdded: seated.added };
   }

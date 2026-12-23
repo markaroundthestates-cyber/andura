@@ -88,7 +88,7 @@ import { deriveCoachAdaptations } from './coachAdaptations.js';
 import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
-import { setsByWeekday, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
+import { focusUpperNeed, setsByWeekday, upperDayOf, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
 import { gluteShare } from '../gluteCredit.js';
 import { easeReturns, lastDoneByLift } from '../returnSets.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
@@ -1216,6 +1216,10 @@ function planFromPipeline(userState, options, results, pre) {
       ...(availableCoarse.every((t) => t === 'bodyweight') && isEnabled('dp_home_calf_raise_v1') ? { homeCalfRaise: true } : {}),
     },
     weakGroups,
+    // dp_beginner_upper_one_each_v1 - which upper day of a beginner's week this is.
+    beginnerUpperDay: isEnabled('dp_beginner_upper_one_each_v1') && !wantDifferentMuscle && !extraCluster && !(second && second.mode !== 'finish') && resolveExperienceId(userState?.user) === 'incepator'
+      ? upperDayOf(activeIdxsForOrdinal.map((d) => (d === dayIdx ? cluster : plannedCluster(d))), activePos)
+      : null,
     profileTier: userState?.profileTier ?? null,
     // W-Split GAP 4 — SENIOR / COLD-START per-session VOLUME CAP (dp_split_rebalance_v1,
     // default OFF → null → buildSession leaves the session untouched, byte-identical).
@@ -1926,7 +1930,17 @@ function planFromPipeline(userState, options, results, pre) {
     const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary,
       emphasizedGroups(focusPreset).has('fese') ? undefined : gluteShare);
     const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
-    return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs: weekDayNeeds({ week, today: dayIdx, minimums, logged }) };
+    const needs = weekDayNeeds({ week, today: dayIdx, minimums, logged });
+    // dp_beginner_upper_one_each_v1 - his focus stays above what the same week gives without one.
+    const lead = sessionCtx.beginnerUpperDay === null ? undefined
+      : ['piept', 'spate', 'umeri'].find((g) => minimums[g] > 0 && emphasizedGroups(focusPreset).has(g));
+    if (lead) {
+      needs[lead] = focusUpperNeed({
+        clusters: week.map((d) => d.cluster), pos: activePos, min: minimums[lead],
+        logged: loggedByPosition.map((l) => (l ? l[lead] ?? 0 : null)),
+      });
+    }
+    return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs };
   })();
   const build = (/** @type {any} */ ctx) => buildSession(cluster, { ...ctx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
   const session = build(sessionCtx);

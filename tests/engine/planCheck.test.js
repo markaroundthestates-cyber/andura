@@ -10,8 +10,7 @@ import { invalidatePlanCache } from '../../src/react/lib/planCache';
 
 const PEOPLE = {
   'beginner woman, 3 days': { days: 3, sex: 'f', data: { experience: 'incepator', age: 25 } },
-  'beginner, 4 days, chest focus': { days: 4, sex: 'm', data: { experience: 'incepator', age: 25, focusPreset: 'chest' },
-    none: ['umeri'] }, // known gap: dp_floor_spare_focus_lift_v1 is off
+  'beginner, 4 days, chest focus': { days: 4, sex: 'm', data: { experience: 'incepator', age: 25, focusPreset: 'chest' } },
   'intermediate man, 4 days': { days: 4, sex: 'm' },
   'intermediate woman, 5 days, lower focus, fat loss': { days: 5, sex: 'f', data: { goal: 'slabire', focusPreset: 'lower' } },
   'advanced man, 5 days, v-taper': { days: 5, sex: 'm', data: { experience: 'avansat', focusPreset: 'v-taper' } },
@@ -52,10 +51,34 @@ describe('plan check: the first week', () => {
       if (fly.length && press.some((i) => i > fly[0])) say('a fly ahead of a chest press');
     }
     expect(wrong).toEqual([]);
-    if (!p.only) expect(MAJORS.filter((g) => !(weekSets(week)[g] > 0))).toEqual(p.none ?? []);
+    if (!p.only) expect(MAJORS.filter((g) => !(weekSets(week)[g] > 0))).toEqual([]);
 
     // The last day once more: the same plan.
     invalidatePlanCache();
     expect(brief(await getTodayWorkout({}))).toBe(brief(week.at(-1)));
   }, 30000);
+});
+
+// A focus must show: its groups get at least two sets a week more than the same person has without one,
+// and no big group pays for it with everything it had.
+const LEGS = ['picioare-quads', 'picioare-hamstrings', 'fese'];
+const FOCUS = { chest: ['piept'], shoulders: ['umeri'], back: ['spate'], arms: ['biceps', 'triceps'], 'v-taper': ['spate', 'umeri'],
+  upper: ['piept', 'spate', 'umeri'], lower: LEGS };
+describe('plan check: a focus shows in the week', () => {
+  it.each([
+    ['beginner woman, 4 days', { days: 4, sex: 'f', data: { experience: 'incepator', age: 25 } }],
+    ['intermediate man, 4 days', { days: 4, sex: 'm', data: {} }],
+  ])('%s', async (_name, p) => {
+    const sets = async (focusPreset) => weekSets(await firstWeek({ ...p, data: { ...p.data, focusPreset } }));
+    const sum = (week, groups) => groups.reduce((n, g) => n + (week[g] ?? 0), 0);
+    const plain = await sets('balanced');
+    const wrong = [];
+    for (const [focus, groups] of Object.entries(FOCUS)) {
+      const week = await sets(focus);
+      const more = sum(week, groups) - sum(plain, groups);
+      if (more < 2) wrong.push(`${focus}: ${more} sets more`);
+      for (const g of [...MAJORS, 'biceps', 'triceps']) if (!(week[g] > 0)) wrong.push(`${focus}: ${g} has no set`);
+    }
+    expect(wrong).toEqual([]);
+  }, 60000);
 });

@@ -261,3 +261,106 @@ export function seatNeeds({ exercises, needs, cap, groupOf, isIsolation, isHeld,
   }
   return { exercises: out, added };
 }
+
+/** The groups of a beginner's upper day; who gets a missing lift first. */
+const UPPER_DAY_GROUPS = ['piept', 'spate', 'umeri', 'triceps', 'biceps'];
+const ARMS = ['biceps', 'triceps'];
+
+/**
+ * dp_beginner_upper_one_each_v1 - which upper day of the week today is.
+ * @param {string[]} clusters - the week's training days in order @param {number} pos - today's place in it
+ * @returns {number|null} 0 = the first; null = not an upper day, or the only one
+ */
+export function upperDayOf(clusters, pos) {
+  if (clusters[pos] !== 'upper' || clusters.filter((c) => c === 'upper').length < 2) return null;
+  return clusters.slice(0, pos).filter((c) => c === 'upper').length;
+}
+
+/**
+ * dp_beginner_upper_one_each_v1 - a group with no lift takes the place of another one's second lift.
+ * @param {object} a
+ * @param {Array<{name: string, sets: number}>} a.exercises
+ * @param {(name: string) => string|undefined} a.groupOf
+ * @param {(g: string) => boolean} a.isFocus
+ * @param {boolean} a.keepFocusPair - the focus keeps two lifts today
+ * @param {boolean} [a.keepSecond] - of two lifts for a group, the second one stays
+ * @param {(g: string, taken: Set<string>) => string|null} a.pickFor
+ * @returns {Array<{name: string, sets: number}>}
+ */
+export function oneLiftEach({ exercises, groupOf, isFocus, keepFocusPair, keepSecond = false, pickFor }) {
+  let out = [...exercises];
+  const count = (/** @type {string} */ g) => out.filter((e) => groupOf(e.name) === g).length;
+  for (const g of UPPER_DAY_GROUPS) {
+    if (count(g) > 0) continue;
+    const spare = (/** @type {string} */ v) => UPPER_DAY_GROUPS.includes(v) && count(v) > (isFocus(v) && keepFocusPair ? 2 : 1);
+    const rest = out.map((e, i) => ({ i, v: groupOf(e.name) ?? '' })).filter((x) => spare(x.v)).reverse();
+    // No second lift to give: a big group goes before an arm, biceps first.
+    const arms = ARMS.filter((v) => !ARMS.includes(g) && !isFocus(v))
+      .map((v) => ({ i: out.findIndex((e) => groupOf(e.name) === v), v })).filter((x) => x.i >= 0);
+    // Of a pair without focus the first day keeps the first lift, the later one the second (row, then pulldown).
+    const pair = rest.filter((x) => !isFocus(x.v));
+    const victim = (keepSecond ? pair.at(-1) : pair[0]) ?? rest[0] ?? arms[0];
+    const name = victim ? pickFor(g, new Set(out.map((e) => e.name))) : null;
+    if (!victim || !name) continue;
+    const row = { name, sets: out[victim.i].sets };
+    out = out.filter((_, i) => i !== victim.i);
+    const arm = ARMS.includes(g) ? -1 : out.findIndex((e) => ARMS.includes(groupOf(e.name) ?? ''));
+    out.splice(arm < 0 ? out.length : arm, 0, row);
+  }
+  return out;
+}
+
+/** Weekly sets of a beginner's focus above its minimum: a focus must show. */
+const FOCUS_ABOVE_MIN = 2;
+
+/**
+ * dp_beginner_upper_one_each_v1 - today's sets of the focus group: its minimum shared over the upper
+ * days, the extra ones on the first, where it has two lifts. A day not logged counts as planned.
+ * @param {object} a
+ * @param {string[]} a.clusters - the week's training days in order
+ * @param {number} a.pos - today's place in it, an upper day
+ * @param {number} a.min
+ * @param {Array<number|null>} a.logged - the group's logged sets per position, null = no session
+ * @returns {number}
+ */
+export function focusUpperNeed({ clusters, pos, min, logged }) {
+  const days = clusters.flatMap((c, i) => (c === 'upper' ? [i] : []));
+  let left = min + FOCUS_ABOVE_MIN;
+  for (const [k, d] of days.entries()) {
+    const today = k === 0 ? FOCUS_ABOVE_MIN + Math.ceil(min / days.length) : Math.ceil(left / (days.length - k));
+    if (d === pos) return Math.max(0, today);
+    left -= logged[d] ?? today;
+  }
+  return 0;
+}
+
+/**
+ * dp_beginner_upper_one_each_v1 - on a day whose needs fill the session, sets above a need are given up.
+ * @param {Array<{name: string, sets: number}>} exercises
+ * @param {Record<string, number>} needs @param {number} cap
+ * @param {(name: string) => string|undefined} groupOf
+ */
+export function noneAboveNeed(exercises, needs, cap, groupOf) {
+  if (!(cap > 0) || Object.values(needs).reduce((a, b) => a + b, 0) < cap) return exercises;
+  const lone = (/** @type {string|undefined} */ g) => exercises.filter((e) => groupOf(e.name) === g).length === 1;
+  return exercises.map((e) => {
+    const g = groupOf(e.name) ?? '';
+    return UPPER_DAY_GROUPS.includes(g) && lone(g) ? { ...e, sets: Math.min(e.sets, Math.max(MIN_DAY_SETS, needs[g] ?? 0)) } : e;
+  });
+}
+
+/**
+ * dp_beginner_upper_one_each_v1 - needs of the day that the session's most sets can hold: the arms wait,
+ * biceps first, each down to a day's fewest sets.
+ * @param {Record<string, number>} needs @param {number} cap 0 = no such limit
+ * @returns {Record<string, number>}
+ */
+export function needsWithin(needs, cap) {
+  const out = { ...needs };
+  let over = cap > 0 ? Object.values(out).reduce((a, b) => a + b, 0) - cap : 0;
+  for (const g of ARMS) {
+    const take = Math.min(Math.max(0, over), Math.max(0, (out[g] ?? 0) - MIN_DAY_SETS));
+    if (take > 0) { out[g] -= take; over -= take; }
+  }
+  return out;
+}
