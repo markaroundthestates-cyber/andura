@@ -1,5 +1,5 @@
 // dp_first_back_set_v1 — first day back after weeks off, through the real plan: each main lift
-// opens with one lighter set, in the same number of sets and with the same work.
+// of three sets or more opens with a lighter one, in the same number of sets and with the same work.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
@@ -9,7 +9,7 @@ import { useOnboardingStore } from '../../stores/onboardingStore';
 import { useWorkoutStore } from '../../stores/workoutStore';
 import { warmupRampFor } from '../../../engine/warmupRamp.js';
 import { DP } from '../../../engine/dp.js';
-import { firstBackSet } from '../../../engine/dp/firstBackSet.js';
+import { firstBackSet, openLighter } from '../../../engine/dp/firstBackSet.js';
 import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
 import { getPrevWeightGym } from '../../../config/weights.js';
 import type { LastSessionSummary } from '../../stores/workoutStore';
@@ -68,25 +68,31 @@ afterEach(() => vi.useRealTimers());
 describe('the first day back after five weeks', () => {
   it('main lifts open lighter; same sets, same working load, no less work', async () => {
     const seen: string[] = [];
+    const kept: string[] = [];
     for (const at of days) {
       const on = await plan(history(35), at, true);
       const off = await plan(history(35), at, false);
       expect(on.map((e) => [e.engineName, e.sets, e.targetKg, e.targetReps])).toEqual(off.map((e) => [e.engineName, e.sets, e.targetKg, e.targetReps]));
       on.forEach((e, i) => {
-        if (!e.firstBack) return expect(e).toEqual(off[i]);
+        const plain = off[i]!;
+        const back = plain.recReason?.status === 'RETURN DELOAD';
+        const ramped = i === 0 && warmupRampFor(e.targetKg, { exerciseName: e.engineName! }).length > 0;
+        expect(!!e.firstBack, `${e.engineName} s${e.sets}`).toBe(back && isMain(e) && e.sets >= 3 && !ramped);
+        if (!e.firstBack) {
+          if (back) { kept.push(`${e.engineName} s${e.sets}`); expect(whyForExercise(e)).toBe('why.reason.returnDeload'); }
+          return expect(e).toEqual(plain);
+        }
         const [first, second] = [plannedSet(e, 0), plannedSet(e, 1)];
         seen.push(`${e.engineName} ${first.kg}x${first.reps} ${second.kg}x${second.reps} s${e.sets} was ${plannedSet(off[i]!, 0).kg}x${plannedSet(off[i]!, 0).reps}`);
-        expect(isMain(e)).toBe(true);
-        if (i === 0) expect(warmupRampFor(e.targetKg, { exerciseName: e.engineName! })).toEqual([]);
         expect(first.kg).toBeLessThan(second.kg);
         expect(second.kg).toBe(e.targetKg);
         expect(work(e)).toBeGreaterThanOrEqual(work(off[i]!) * 0.98);
         expect(whyForExercise(e)).toBe('why.reason.returnFirstSet');
       });
     }
-    expect(seen).toContain('Cable Row 40x11 45x9 s2 was 45x9');
-    expect(seen).toContain('Machine Shoulder Press 35x12 40x10 s2 was 40x10');
-    expect(seen).toContain('Romanian Deadlift 50x12 60x10 s3 was 60x10');
+    expect(seen).toEqual(['Romanian Deadlift 50x12 60x10 s3 was 60x10']);
+    expect(kept).toContain('Cable Row s2');
+    expect(kept).toContain('Machine Shoulder Press s2');
   });
 
   it('ordinary weeks and a week off: the same plan', async () => {
@@ -130,6 +136,18 @@ describe('the lighter load', () => {
   it('about a tenth less on a real pin, with the reps that keep the work', () => {
     expect(at(45, 8)).toEqual({ kg: 40, reps: 9 });
     expect(at(65, 10, SQUAT)!.kg).toBeLessThanOrEqual(58.5);
+  });
+  it('from three sets up, on the final sets; else the lift as it was, without the mark', () => {
+    const lift = (sets: number, more: object = {}) => ({ sets, targetKg: 45, targetReps: 8, firstBack: true as const, ...more });
+    const open = (e: ReturnType<typeof lift>, ramped = false) => openLighter(e, (k) => k - 5, ramped);
+    const { firstBack: _two, ...two } = lift(2);
+    const { firstBack: _three, ...three3 } = lift(3);
+    expect(open(lift(2))).toEqual(two);
+    expect(open(lift(3), true)).toEqual(three3);
+    expect(open(lift(3))).toEqual({ ...lift(3), openKg: 40, openReps: 9 });
+    const his = [{ kg: 45, reps: 8 }, { kg: 40, reps: 10 }, { kg: 35, reps: 12 }];
+    expect(open(lift(3, { setTargets: his }))).toEqual(lift(3, { setTargets: [{ kg: 40, reps: 9 }, his[0], his[1]] }));
+    expect(open(lift(2, { setTargets: his }))).toEqual({ ...two, setTargets: his });
   });
   it('none on the lightest pin, nor when the pin below is a big drop', () => {
     expect(firstBackSet(10, 8, (k) => k)).toBeNull();

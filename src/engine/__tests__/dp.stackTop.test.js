@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../dp.js';
+import { ordinaryHistories } from './helpers/ordinaryHistories.js';
 import { upsertGym, setGymStack } from '../dp/gymProfile.js';
 import { detectStagnation } from '../stagnationDetector.js';
 import { findProposal } from '../liftProposal.js';
@@ -125,24 +126,17 @@ describe('no entered stack, no top', () => {
   });
 });
 
-it('everybody under the top of the machine gets the same recommendation as before', () => {
-  let seed = 7;
-  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-  const lifts = [['Cable Row', 40], ['Lat Pulldown', 45], ['Leg Extension', 50], ['Leg Curl', 40], ['Flat DB Press', 22.5], ['Pec Deck', 35], ['Barbell Back Squat (High Bar)', 80], ['Cable Curl', 20]];
-  let compared = 0;
-  for (let n = 0; n < 48; n++) {
-    const [ex, base] = lifts[n % lifts.length];
-    localStorage.clear();
-    if (n % 2) gym('bailib_stack', [...STACK, 85, 90, 95, 100]);
-    const sessions = Array.from({ length: 3 + (n % 5) }, () => {
-      const reps = 7 + Math.floor(rnd() * 7);
-      return [base + (rnd() < 0.3 ? 5 : 0), [reps, reps, reps - 1], [6.5, 7.5, 7.5, 8.5, 9.5][Math.floor(rnd() * 5)]];
-    });
-    const ts = log(ex, sessions);
-    const stored = localStorage.getItem('logs');
-    const run = (/** @type {boolean} */ on) => { flags(on); localStorage.removeItem(`ex-extra-sets-${ex}`); localStorage.setItem('logs', stored); return rec(ex, ts); };
+// The plan itself: src/react/__tests__/lib/ordinaryPlans.e2e.test.ts.
+it.each(['dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1'])('%s: 48 ordinary histories get the same recommendation as before', (flag) => {
+  const all = ordinaryHistories();
+  expect(all).toHaveLength(48);
+  for (const { ex, sessions, rows, now, setup } of all) {
+    const run = (/** @type {boolean} */ on) => {
+      setup();
+      localStorage.setItem('_devFlags', JSON.stringify({ [flag]: on }));
+      localStorage.setItem('logs', JSON.stringify(rows));
+      return rec(ex, now);
+    };
     expect(run(true), `${ex} ${JSON.stringify(sessions)}`).toEqual(run(false));
-    compared++;
   }
-  expect(compared).toBe(48);
 });

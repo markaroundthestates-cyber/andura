@@ -3414,8 +3414,8 @@ export const FLAGS = Object.freeze({
   dp_assisted_to_free_v1: { rollout: 1, default: true },
   // dp_first_back_set_v1 (2026-12-23) — on the first day back after three weeks off a main lift
   //   opened on its working load. One of its sets is now a lighter one at the start, with the reps
-  //   that keep kg x reps (45 kg x 8 -> 40 x 9 first); no set more. The day's first lift keeps its
-  //   warm-up ramp. dp/firstBackSet.js. Pinned OFF in fp + sims.
+  //   that keep kg x reps (45 kg x 8 -> 40 x 9 first); no set more, and only on a lift with three
+  //   sets or more that day. The day's first lift keeps its warm-up ramp. dp/firstBackSet.js. Pinned OFF in fp + sims.
   dp_first_back_set_v1: { rollout: 1, default: true },
 });
 
