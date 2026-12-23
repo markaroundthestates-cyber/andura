@@ -115,13 +115,15 @@ export function whyForExercise(
     leaf = /^Ultima sesiune a fost grea/.test(note) ? 'hardSession' : 'fillReps';
   }
   if (leaf === 'maintain' && !/definire/i.test(note)) leaf = 'settle';
+  if (leaf === 'returnDeload' && ex.recReason?.liftBack) leaf = 'returnLift';
 
   if (opts.metric) {
     const key = `why.reasonMetric.${leaf}`;
     return t(key) === key ? 'why.reasonMetric.onTarget' : key;
   }
 
-  if (leaf === 'returnDeload' && ex.firstBack) return 'why.reason.returnFirstSet';
+  if (ex.firstBack && leaf === 'returnDeload') return 'why.reason.returnFirstSet';
+  if (ex.firstBack && leaf === 'returnLift') return 'why.reason.returnLiftFirstSet';
   const lastKg = lastLoggedKg(ex.engineName ?? ex.name);
   if (lastKg !== null) {
     const d = Math.sign(ex.targetKg - lastKg);
@@ -131,7 +133,7 @@ export function whyForExercise(
       else if (leaf === 'catchUp' && liftedBefore(DP.getLogs(ex.engineName ?? ex.name, 60, true), ex.targetKg)) leaf = 'backTo';
     } else if (leaf === 'easeBack' || leaf === 'technique') {
       if (d > 0 || (d === 0 && leaf === 'technique')) leaf = 'today';
-    } else if (leaf !== 'init' && leaf !== 'returnDeload' && d !== 0) {
+    } else if (leaf !== 'init' && leaf !== 'returnDeload' && leaf !== 'returnLift' && d !== 0) {
       leaf = 'today';
     }
   }

@@ -1,0 +1,129 @@
+// ══ LIFT BACK — only the lift was away, not the person (dp_return_lift_only_v1) ══════════
+// DP._returnDeload cuts to 60-70% whatever happened meanwhile: 36 days without the Romanian
+// deadlift, hamstrings trained every week on the leg curl, and 90 x 9 came back as 60. When the
+// lift's own muscle never stopped, what is lost is the movement, not the strength: half the
+// cut, and the old load again after one or two good sessions.
+//
+// The muscle never stopped = no three weeks in the whole gap without it, and at least two
+// sessions of it in the last four (two in three missed that very hamstring: 16 and 25 days
+// before). Its leading head counts, as another lift's main work: a
+// lateral raise does not keep the shoulder press.
+//
+// A lift that loads the lower back gives up more: leg curls keep the hamstrings, nothing there
+// keeps the back that holds the bar. It starts one step (DP.RETURN_RAMP_STEP) above today's cut
+// instead of at half of it. Any open pain around the lift keeps today's cut.
+
+import { musclesForExercise } from '../muscleMap.js';
+import { headToBig11 } from '../muscleGroupMap.js';
+import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
+import { buildExclusionTokens, isExcludedMovement } from '../movementExclusion.js';
+import { movementKey } from '../sessionBuilder.js';
+import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { storedPainReports } from '../injuredDayCap.js';
+import { isPinnedPainful, isHeldForPain } from './painMemory.js';
+import { LONG_RETURN_DAYS } from '../schedule/returnSets.js';
+import { isEnabled } from '../../util/featureFlags.js';
+
+const MIN_SESSIONS = 2;
+const RECENT_MS = LONG_RETURN_DAYS * 86400000;
+/** Working sets of the muscle that make a session of it. */
+const MIN_SETS = 2;
+/** What he trained earlier on the comeback day itself does not count: the load must not move mid-session. */
+const SAME_DAY_MS = 12 * 3600000;
+
+/** Does this lift load the lower back? The engine's own list for a back injury or refusal. @param {string} ex */
+export const loadsLowerBack = (ex) => isExcludedMovement(
+  ex, movementKey(ex, getExerciseMetadata(ex)).split('::')[1] ?? '', buildExclusionTokens(['spate'], ['lumbar']));
+
+/** @param {string} ex @param {number} now */
+function hurts(ex, now) {
+  if (isPinnedPainful(ex) || isHeldForPain(ex)) return true;
+  const m = musclesForExercise(ex);
+  const groups = new Set([...(m?.primary ?? []), ...(m?.secondary ?? [])].map(headToBig11));
+  if (loadsLowerBack(ex)) groups.add('spate');
+  return storedPainReports(now).some((p) => (/** @type {Record<string, string[]>} */ (PAIN_REGION_GROUP_MAP)[p.region] ?? []).some((g) => groups.has(g)));
+}
+
+/**
+ * Was the lift's muscle trained all through the gap?
+ * @param {string} ex @param {number} from last session of the lift before the gap @param {number} to the comeback
+ * @param {number} breakMs a hole this long is a break @param {Iterable<string>} names logged lifts
+ * @param {(name: string) => ReadonlyArray<any>} rowsOf newest-first SET rows
+ */
+function muscleKept(ex, from, to, breakMs, names, rowsOf) {
+  const lead = musclesForExercise(ex)?.primary[0];
+  if (!lead) return false;
+  /** @type {Map<unknown, { ts: number, sets: number }>} */
+  const sessions = new Map();
+  for (const n of names) {
+    if (!musclesForExercise(n)?.primary.includes(lead)) continue;
+    for (const r of rowsOf(n)) {
+      const ts = Number(r.ts);
+      if (ts <= from) break;
+      if (r.dl === true || ts > to - SAME_DAY_MS) continue;
+      const key = r.session ?? new Date(ts).toDateString();
+      const s = sessions.get(key) ?? { ts, sets: 0 };
+      s.sets += 1;
+      sessions.set(key, s);
+    }
+  }
+  const days = [...sessions.values()].filter((s) => s.sets >= MIN_SETS).map((s) => s.ts).sort((a, b) => a - b);
+  return days.filter((ts) => to - ts <= RECENT_MS).length >= MIN_SESSIONS
+    && [...days, to].every((ts, i) => ts - (days[i - 1] ?? from) < breakMs);
+}
+
+/**
+ * The part of the pre-gap load for this session back when only the lift was away: under 1 on the
+ * way, 1 on the session that offers the old load again, Infinity after it. Null = the ordinary
+ * cut, also once a session back was hard, under the load asked, or done on that ordinary cut.
+ * @param {string} ex
+ * @param {{ gapMs: number, preGapW: number, session: number, from: number, to: number }} gap
+ * @param {ReadonlyArray<any>} logs the lift's rows, newest first
+ * @param {{ now: number, breakMs: number, step: number, cutAt: (gapMs: number, session: number) => number,
+ *   names: () => Iterable<string>, rowsOf: (name: string) => ReadonlyArray<any> }} o
+ * @returns {number|null}
+ */
+export function liftBackShare(ex, gap, logs, { now, breakMs, step, cutAt, names, rowsOf }) {
+  if (!isEnabled('dp_return_lift_only_v1')) return null;
+  const { gapMs, preGapW, session, from, to } = gap;
+  if (session > 0 && cutAt(gapMs, session - 1) >= 1) return null; // the ordinary way back is over, this one too
+  if (!muscleKept(ex, from, to, breakMs, names(), rowsOf) || hurts(ex, now)) return null;
+  const first = loadsLowerBack(ex) ? cutAt(gapMs, 0) + step : 1 - (1 - cutAt(gapMs, 0)) / 2;
+  const share = first + session * step;
+  if (session > 0) {
+    const back = logs.filter((r) => Number(r.ts) >= to);
+    if (back.some((r) => Number(r.rpe) >= 8.5 || Number(r.w) < Number(r.rk))) return null;
+    const top = Math.max(...back.map((r) => Number(r.w)));
+    if (top < preGapW * (first - step / 2)) return null;
+    // He took the old load by himself: once more as planned, then on as usual.
+    if (top >= preGapW) return session === 1 ? 1 : Infinity;
+  }
+  return share < 1 ? share : share - step < 1 ? 1 : Infinity;
+}
+
+/**
+ * That part as a load of his machine: under the load before the gap, never under the ordinary
+ * cut, and on the first day never over what the day already asks for.
+ * @param {{ multiplier: number, preGapW: number, session: number }} rd @param {number} asked today's load without the gap
+ * @param {number} cutKg the ordinary cut @param {(kg: number) => number} round @param {(kg: number) => number} prev one pin down
+ */
+export function liftBackKg(rd, asked, cutKg, round, prev) {
+  let kg = round(rd.preGapW * rd.multiplier);
+  if (kg >= rd.preGapW) kg = prev(rd.preGapW);
+  return Math.max(cutKg < rd.preGapW ? cutKg : 0, rd.session === 0 ? Math.min(kg, asked) : kg);
+}
+
+/**
+ * The old load again at the end of the way back, no less and no more, for the reps he had there.
+ * @param {any} result @param {number} kg @param {ReadonlyArray<any>} rows the lift's rows, newest first @param {string} note
+ */
+export function oldLoadAgain(result, kg, rows, note) {
+  if (!(result.kg > 0)) return;
+  const had = rows.filter((r) => Math.abs(Number(r.w) - kg) < 0.01);
+  const reps = Math.max(0, ...had.filter((r) => r.session === had[0]?.session).map((r) => parseInt(String(r.reps), 10) || 0));
+  if (reps > 0 && result.repsTarget > reps) result.repsTarget = reps;
+  if (result.kg === kg) return;
+  result.status = result.kg < kg ? 'CATCH UP' : 'ON TARGET';
+  result.kg = kg;
+  result.progressionNote = note;
+}

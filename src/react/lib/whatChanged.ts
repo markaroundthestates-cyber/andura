@@ -101,10 +101,10 @@ function workedKg(lift: string, sets: SavedSets): number | null {
  * decision moves it the way it moved. The note is matched, never printed.
  */
 function loadWhy(ex: PlannedExercise, harder: boolean): string | null {
-  const { status, note = '' } = ex.recReason ?? {};
+  const { status, note = '', liftBack } = ex.recReason ?? {};
   let key: string | null = null;
   if (harder) {
-    if (status === 'RETURN DELOAD') key = 'ramp';
+    if (status === 'RETURN DELOAD') key = liftBack ? 'liftRamp' : 'ramp';
     else if (status === 'CATCH UP') key = 'reserve';
     // Without a kg in the note the step was in reps: another rule moved the weight.
     else if (status === 'INCREASE' && /\d kg/.test(note)) {
@@ -112,7 +112,7 @@ function loadWhy(ex: PlannedExercise, harder: boolean): string | null {
         : /^Ai atins varful de reps|· revenim la \d+ reps/.test(note) ? 'allReps'
         : /^Usor data trecuta|^Faza de forta · usor/.test(note) ? 'easy' : 'reserve';
     }
-  } else if (status === 'RETURN DELOAD') key = 'back';
+  } else if (status === 'RETURN DELOAD') key = liftBack ? 'liftBack' : 'back';
   else if (status === 'EASE BACK') key = 'hard';
   else if (status === 'SCALE BACK') key = 'missedReps';
   // dp.js renames an ease that stops at a load he has already done.

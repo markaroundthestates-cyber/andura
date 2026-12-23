@@ -590,6 +590,7 @@ function toPlannedExercise(
             ...(bwNext
               ? { note: `Ultima data: ${bwNext.last} reps · azi ${bwNext.reps}.` }
               : rec.progressionNote !== undefined ? { note: rec.progressionNote } : {}),
+            ...((rec as { returnDeload?: { lift?: boolean } }).returnDeload?.lift ? { liftBack: true as const } : {}),
           },
         }
       : {}),

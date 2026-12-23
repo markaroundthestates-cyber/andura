@@ -1,5 +1,6 @@
 // The 48 ordinary histories of dp.stackTop.test.js through the real plan: with the assisted-to-free
-// question or the lighter first set after a break on or off, the whole workout is the same.
+// question, the lighter first set after a break or the milder cut for a lift left out on or off,
+// the whole workout is the same.
 
 import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { composePlannedWorkoutToday } from '../../lib/scheduleAdapterAggregate';
@@ -38,9 +39,10 @@ async function plan(h: History, at: number, flags: Record<string, boolean>) {
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => vi.useRealTimers());
 
-const BOTH = { dp_assisted_to_free_v1: false, dp_first_back_set_v1: false };
+const FLAGS = ['dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1'];
+const OFF = Object.fromEntries(FLAGS.map((f) => [f, false]));
 
-it('48 histories, the first day that plans their lift (else the first training day): the same workout with either flag', async () => {
+it('48 histories, the first day that plans their lift (else the first training day): the same workout with each flag', async () => {
   let compared = 0;
   let withLift = 0;
   const differ: string[] = [];
@@ -48,15 +50,15 @@ it('48 histories, the first day that plans their lift (else the first training d
     let day: { at: number; off: NonNullable<Awaited<ReturnType<typeof plan>>> } | null = null;
     for (let d = 0; d < 7; d++) {
       const at = h.now + d * DAY;
-      const off = await plan(h, at, BOTH);
+      const off = await plan(h, at, OFF);
       if (!off?.exercises.length) continue;
       const his = off.exercises.some((e) => e.engineName === h.ex);
       if (his || !day) day = { at, off };
       if (his) { withLift++; break; }
     }
     if (!day) continue;
-    for (const flag of ['dp_assisted_to_free_v1', 'dp_first_back_set_v1']) {
-      const on = await plan(h, day.at, { ...BOTH, [flag]: true });
+    for (const flag of FLAGS) {
+      const on = await plan(h, day.at, { ...OFF, [flag]: true });
       if (JSON.stringify(on) !== JSON.stringify(day.off)) differ.push(`${flag} ${h.ex} ${JSON.stringify(h.sessions)}`);
     }
     compared++;

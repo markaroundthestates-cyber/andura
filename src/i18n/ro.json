@@ -5,6 +5,9 @@
     "description": "RO bundle — opt-in locale post 2026-05-28 paradigm flip (Daniel CEO directive: default = EN, RO ramane optiune din Cont). RO no-diacritics rule (D-LEGACY-064) PRESERVED — toate string-urile aici sunt fara diacritice. Toate cheile mirror EN bundle (bundle integrity test enforces parity). Wave C2 (i18n EN-zero-leak): adauga antrenor.* / workout.* / preview.* / energy.* / postRpe.* / postSummary.* / progres.* / istoric.* / coach.* / settings.* sub-trees pentru paritate cu en.json."
   },
   "why": {
+    "note": {
+      "liftBack": "Exercitiul asta a lipsit ~{weeks} saptamani · pornim la {kg} kg si urcam repede inapoi, fara PR azi."
+    },
     "title": "❓ De ce {exercise}?",
     "dismiss": "Am inteles",
     "unavailable": "Explicatia temporar indisponibila. Recomandarea ramane valida.",
@@ -31,6 +34,8 @@
       "plateau": "Stai de cateva ori la aceeasi greutate, asa ca o pastram si tintim mai multe repetari.",
       "returnDeload": "Revii dupa o pauza, asa ca pornim mai jos si urcam treptat.",
       "returnFirstSet": "Revii dupa o pauza, asa ca pornim mai jos. Primul set e si mai usor, ca sa te reobisnuiesti cu miscarea.",
+      "returnLift": "Exercitiul asta a lipsit o vreme din antrenamente, asa ca pornim putin mai jos si urcam repede inapoi.",
+      "returnLiftFirstSet": "Exercitiul asta a lipsit o vreme din antrenamente, asa ca pornim putin mai jos. Primul set e si mai usor, ca sa te reobisnuiesti cu miscarea.",
       "stackTop": "Esti la cea mai mare greutate de pe aparat, asa ca de acum urcam repetarile.",
       "stackTopSlow": "Esti la varful aparatului si faci deja multe repetari. Azi coboara greutatea mai incet.",
       "today": "Greutatea de azi vine din ultimele tale sesiuni la exercitiul asta si din ce ai lucrat deja azi."
@@ -60,6 +65,7 @@
       "onTarget": "Esti fix in zona buna — mentinem si construim baza.",
       "plateau": "Stai de cateva ori la acelasi nivel, asa ca il pastram pana iti iese usor.",
       "returnDeload": "Revii dupa o pauza, asa ca pornim mai usor si urcam treptat.",
+      "returnLift": "Exercitiul asta a lipsit o vreme din antrenamente, asa ca pornim putin mai usor si urcam repede inapoi.",
       "hardSession": "Ultima sesiune a fost grea, asa ca azi ramanem la aceeasi tinta.",
       "stackTop": "Esti la varful aparatului, asa ca de acum tii mai mult.",
       "stackTopSlow": "Esti la varful aparatului si tii deja mult. Azi concentreaza-te pe control.",
@@ -761,6 +767,8 @@
           "pain": "Ai spus ca te doare ceva.",
           "back": "Revii dupa o pauza.",
           "ramp": "Revii dupa o pauza, asa ca urcam treptat.",
+          "liftBack": "Exercitiul asta a lipsit o vreme.",
+          "liftRamp": "Exercitiul asta a lipsit o vreme, asa ca urcam treptat.",
           "afterLighterWeek": "Data trecuta era o saptamana mai usoara.",
           "accepted": "Ai acceptat schimbul.",
           "busy": "{name} e ocupat.",

@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { repsPastTop } from './dp/stackTop.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1312,7 +1312,7 @@ export const DP = {
   /**
    * @param {string} ex
    * @param {number} [nowMs] Injected epoch ms; defaults to real clock.
-   * @returns {{ multiplier:number, preGapW:number, gapWeeks:number, session:number, done:boolean } | null}
+   * @returns {{ multiplier:number, preGapW:number, gapWeeks:number, session:number, done:boolean, cut?:number } | null} cut = the ordinary part, when only the lift was away (dp/liftBack.js)
    */
   _returnDeload(ex, nowMs) {
     const ms = nowMs == null ? clockNow() : nowMs;
@@ -1341,10 +1341,10 @@ export const DP = {
     if (isEnabled('dp_return_deload_sibling_v1') && samePatternTrainedSince(ex, ms - gapMinMs, this._loggedExerciseNames(), (n) => readOnlyLogs(n, 1) ?? this.getLogs(n, 1, true))) return null;
 
     const gapWeeks = gapMs / this._WEEK_MS;
-    const multiplier = multAt(gapMs, session);
+    const lift = liftBackShare(ex, found, logs, { now: ms, breakMs: gapMinMs, step: this.RETURN_RAMP_STEP, cutAt: multAt, names: () => this._loggedExerciseNames(), rowsOf: (n) => readOnlyLogs(n, 400) ?? this.getLogs(n, 400, true) }), multiplier = lift ?? multAt(gapMs, session);
     // Window complete once the multiplier has climbed back to (≈) full.
-    if (multiplier >= 1) return null;
-    return { multiplier, preGapW, gapWeeks, session, done: false };
+    if (multiplier >= 1 && multiplier !== lift || multiplier > 1) return null;
+    return { multiplier, preGapW, gapWeeks, session, done: false, ...(lift === null ? {} : { cut: multAt(gapMs, session) }) };
   },
 
   // Get progression state for exercise
@@ -2675,13 +2675,13 @@ export const DP = {
     // of what the user actually trained before the gap. NO-OP when there is no
     // qualifying gap (cold start / single log / gap < 3 weeks) → byte-unchanged.
     const rd = this._returnDeload(ex, nowMs);
-    if (rd && Number.isFinite(result.kg) && result.kg > 0) {
-      const target = rd.preGapW * rd.multiplier;
+    if (rd?.multiplier === 1) oldLoadAgain(result, rd.preGapW, this.getLogs(ex, 60), this._climbNote(ex, rd.preGapW)); else if (rd && Number.isFinite(result.kg) && result.kg > 0) {
+      const target = rd.preGapW * (rd.cut ?? rd.multiplier);
       // NO PR on the comeback: never prescribe at/above the pre-gap working load
       // (cap intensity). The deload target is already below it, but the cap also
       // guards the ramp's final sessions from snapping back up to / past it.
       const cappedTarget = Math.min(target, getPrevWeight(rd.preGapW, ex));
-      const deloadKg = this.roundToStep(Math.max(0, cappedTarget), ex);
+      const cutKg = this.roundToStep(Math.max(0, cappedTarget), ex), deloadKg = rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex));
       // The return window is AUTHORITATIVE on the load: it both deloads the first
       // session back AND ramps each subsequent session toward (but never up to)
       // the pre-gap working load — faster than DP's one-step climb, and capped
@@ -2695,7 +2695,7 @@ export const DP = {
         result.statusLabel = '🟡 Revenire dupa pauza';
         const wk = Math.round(rd.gapWeeks);
         result.progressionNote = rd.session === 0
-          ? `Pauza de ~${wk} saptamani · pornim usor la ${deloadKg} kg si urcam treptat, fara PR azi.`
+          ? rd.cut !== undefined ? t('why.note.liftBack', { weeks: wk, kg: deloadKg }) : `Pauza de ~${wk} saptamani · pornim usor la ${deloadKg} kg si urcam treptat, fara PR azi.`
           : `Revenire in crestere · ${deloadKg} kg azi, continuam sa urcam catre nivelul de dinainte.`;
         // Set-trim on the comeback — the schedule layer applies this against its
         // own recovery-aware MIN floor (never below 1 working set).
@@ -2706,7 +2706,7 @@ export const DP = {
           multiplier: rd.multiplier,
           preGapKg: rd.preGapW,
           gapWeeks: rd.gapWeeks,
-          session: rd.session,
+          session: rd.session, ...(rd.cut === undefined ? {} : { lift: true }),
         };
       }
     }

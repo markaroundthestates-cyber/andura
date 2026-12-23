@@ -5,6 +5,9 @@
     "description": "EN bundle — DEFAULT locale post 2026-05-28 paradigm flip (Daniel CEO directive). Clean fitness English: Workout / Reps / Sets / Body fat (industry-standard vocabulary, cf. Fitbod / Strong / Hevy). All values are user-facing — keep terse and Maria-65-readable (no jargon). Wave C2 (i18n EN-zero-leak): adds antrenor.* / workout.* / preview.* / energy.* / postRpe.* / postSummary.* / progres.* / istoric.* / coach.* / settings.* sub-trees so every screen surfaces clean EN with zero Romanian leak. RO counterpart in ro.json — must mirror this structure verbatim (bundle integrity test enforces parity)."
   },
   "why": {
+    "note": {
+      "liftBack": "This lift was out for ~{weeks} weeks · we start at {kg} kg and get back up quickly, no PR today."
+    },
     "title": "❓ Why {exercise}?",
     "dismiss": "Got it",
     "unavailable": "The explanation is temporarily unavailable. The recommendation is still valid.",
@@ -31,6 +34,8 @@
       "plateau": "You've been at this weight a few times, so we keep it and aim for more reps.",
       "returnDeload": "You're coming back after a break, so we start lower and build back up.",
       "returnFirstSet": "You're coming back after a break, so we start lower. The first set is even lighter, to get used to the movement again.",
+      "returnLift": "This lift was out of your workouts for a while, so we start a bit lower and get back up quickly.",
+      "returnLiftFirstSet": "This lift was out of your workouts for a while, so we start a bit lower. The first set is even lighter, to get used to the movement again.",
       "stackTop": "You're at the machine's heaviest weight, so from here we add reps.",
       "stackTopSlow": "You're at the top of the machine and already doing a lot of reps. Lower the weight more slowly today.",
       "today": "Today's weight comes from your last sessions on this exercise and from what you already did today."
@@ -60,6 +65,7 @@
       "onTarget": "You're right in the sweet spot — we hold and build the base.",
       "plateau": "You've been at this level a few times, so we keep it until it feels easy.",
       "returnDeload": "You're coming back after a break, so we start easier and build back up.",
+      "returnLift": "This lift was out of your workouts for a while, so we start a bit easier and get back up quickly.",
       "hardSession": "Last session was hard, so today we keep the same target.",
       "stackTop": "You're at the top of the machine, so from here you hold for longer.",
       "stackTopSlow": "You're at the top of the machine and already hold for long. Focus on control today.",
@@ -761,6 +767,8 @@
           "pain": "You said something hurts.",
           "back": "You're coming back after a break.",
           "ramp": "You're coming back after a break, so we go up step by step.",
+          "liftBack": "This lift was out for a while.",
+          "liftRamp": "This lift was out for a while, so we go up step by step.",
           "afterLighterWeek": "Last time was a lighter week.",
           "accepted": "You said yes to this swap.",
           "busy": "{name} is busy.",
