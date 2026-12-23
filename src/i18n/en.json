@@ -41,7 +41,7 @@
       "today": "Today's weight comes from your last sessions on this exercise and from what you already did today."
     },
     "load": {
-      "deload": "It's a deload week, so the weight is lighter on purpose.",
+      "deload": "It's a lighter week, so you can recover. The weight is lower on purpose.",
       "pain": "You said something hurts, so I lowered the weight for the rest of the session.",
       "easier": "You picked an easier day, so I lowered the plan's weight.",
       "harder": "You picked a harder day, so I raised the plan's weight."
@@ -354,11 +354,11 @@
       "factor": {
         "phase": "Phase",
         "energy": "Energy",
-        "readiness": "Readiness",
+        "readiness": "How ready you are",
         "recovery": "Recovery",
         "emphasis": "Emphasis",
-        "deload": "Deload",
-        "focusPolicy": "Focus",
+        "deload": "Lighter week",
+        "focusPolicy": "What you want to bring out",
         "timeBudget": "Time",
         "dp": "Weights",
         "finalDecision": "Final decision"
@@ -366,16 +366,16 @@
     }
   },
   "deloadNotice": {
-    "title": "Deload week",
-    "bodyScheduled": "After 3 weeks of building, this week is lighter on purpose: {lighter} and one more rep in reserve. Don't force the weights - this is how your joints and nervous system recover so you can grow again. It lasts one week, then you're back to your normal weights.",
-    "bodyReactive": "Your last workouts show accumulated fatigue, so I'm keeping things lighter for a while: {lighter} and one more rep in reserve. Don't force the weights; once the fatigue clears, we go back to normal.",
+    "title": "Lighter week",
+    "bodyScheduled": "After 3 weeks of building up, this week is lighter on purpose: {lighter}, and you stop each set one rep earlier. Don't force the weights: your body rests so you can build up again. It lasts one week, then you're back to your normal weights.",
+    "bodyReactive": "Your last workouts show that tiredness has built up, so for a while you work lighter: {lighter}, and you stop each set one rep earlier. Don't force the weights; once the tiredness passes, we go back to normal.",
     "lighter": "lighter weights",
     "cta": "Got it"
   },
   "coachInsight": {
     "combine": "{primary} {secondary}",
     "clause": {
-      "deload": "This week is lighter on purpose — you're due a deload.",
+      "deload": "This week is lighter on purpose, so you can recover.",
       "recoveryCut": "Lighter on your {group} today — it's still recovering from your last session.",
       "recoveryCutAerobic": "Lighter on your {group} today — your recent cardio hasn't worn off yet.",
       "weaknessAmp": "Pushing your {group} harder — it's been lagging behind.",
@@ -442,7 +442,7 @@
     "firstLine": "Your first workout is on the next day marked below. You can also start today.",
     "musclesRecovering": "Muscles are still recovering",
     "groupsRecovering": "{groups} still recovering",
-    "readinessSuffix": " · readiness {label}",
+    "readinessSuffix": " · for today: {label}",
     "andJoiner": " and "
   },
   "workout": {
@@ -625,15 +625,15 @@
       "persona": {
         "maria": "Why like this? For control: {body}.",
         "gigica": "Suggestion: {body}.",
-        "marius": "{body}. Execute."
+        "marius": "{body}."
       },
       "cues": {
         "compound": "control the descent, keep the tension",
         "isolation": "focus on the target muscle, slow movement",
         "back_squat": "chest up, knees over your toes, descend under control below parallel",
-        "front_squat": "elbows high, torso vertical, descend under control",
+        "front_squat": "elbows high, back upright, lower under control",
         "deadlift": "neutral back, push through the floor, hips and knees together",
-        "romanian_deadlift": "hips back, neutral back, feel the hamstrings",
+        "romanian_deadlift": "hips back, back flat, feel the back of your thighs stretch",
         "bench_press": "shoulder blades pinched, elbows at 45 degrees, touch your chest under control",
         "incline_bench_press": "shoulder blades pinched, moderate elbows, control the descent",
         "overhead_press": "glutes braced, elbows under the bar, press straight up",
@@ -805,8 +805,8 @@
         "plus": "You're going harder today: the weights below are already raised.",
         "minus": "You're going easier today: the weights below are already lowered. Focus on form.",
         "minusSame": "The weights stay as planned today. Focus on form.",
-        "normal": "Normal session - baseline. Coach adjusts during the session if anything comes up.",
-        "deload": "Deload week: the weights below are already lowered on purpose.",
+        "normal": "A usual workout. The coach changes it along the way if needed.",
+        "deload": "A lighter week, so you can recover: the weights below are already lower.",
         "energyHigh": "Good energy: you do the full session at the planned weights.",
         "energyLow": "Low energy can mean a lower number of sets. The weights stay as planned. Want lighter weights? Pick Easier under \"Want something else today?\"."
       },
@@ -815,7 +815,7 @@
         "heading": "Can't build the full plan right now",
         "body": "The coach couldn't compose a session right now. Try again, or start a lighter manual session.",
         "retry": "Try again",
-        "manual": "Light manual session",
+        "manual": "Pick a lighter workout yourself",
         "excludedHeading": "You excluded today's exercises",
         "excludedBody": "None of the exercises that fit today are left, because you excluded them. Put a few back, then tap Try again.",
         "excludedCta": "See what you excluded"
@@ -927,7 +927,7 @@
       "good": "Good",
       "goodHint": "Solid energy, full session",
       "normal": "Normal",
-      "normalHint": "Standard session, baseline",
+      "normalHint": "A usual workout, as planned",
       "weak": "Drained",
       "weakHint": "Fewer sets where possible",
       "tired": "Exhausted",
@@ -1027,7 +1027,7 @@
       "volume": "Volume PR",
       "reps": "Reps PR"
     },
-    "prOneRMEstimate": "Est. 1RM: {kg}kg",
+    "prOneRMEstimate": "Your estimated max: {kg} kg",
     "statsLabels": {
       "duration": "Duration",
       "durationValue": "{min} min",
@@ -1051,11 +1051,11 @@
       "calves": "Calves"
     },
     "mariusDetail": {
-      "heading": "Marius detail",
-      "tonnage": "Session tonnage",
-      "density": "Density",
+      "heading": "Your workout in numbers",
+      "tonnage": "Total weight lifted",
+      "density": "Weight lifted per minute",
       "densityValue": "{kg} kg/min",
-      "oneRMLabel": "1RM {exercise} est."
+      "oneRMLabel": "{exercise}: your estimated max"
     },
     "streakLine": "— keep the rhythm!",
     "streakLabel_one": "{n} workout",
@@ -1549,19 +1549,19 @@
     }
   },
   "stats": {
-    "streak": "Streak",
+    "streak": "Days in a row",
     "streakValue_one": "{n} day",
     "streakValue_other": "{n} days",
     "fatigue": "Fatigue",
     "readiness": "Readiness",
     "noData": "—",
-    "ariaLabel": "Stats - streak, fatigue, energy",
+    "ariaLabel": "Stats - days in a row, fatigue, energy",
     "streakUnit_one": "day",
     "streakUnit_other": "days",
     "naFallback": "NA"
   },
   "readinessVerdictWidget": {
-    "ariaLabel": "Readiness verdict"
+    "ariaLabel": "How ready you are today"
   },
   "alerts": {
     "title": "Heads up",
@@ -2903,7 +2903,7 @@
       },
       "2": {
         "title": "Biological sex",
-        "desc": "Affects TDEE estimate and recovery rates."
+        "desc": "Helps us estimate how many calories you burn a day and how fast you recover."
       },
       "3": {
         "title": "What do you do?",
@@ -2921,11 +2921,11 @@
       },
       "6": {
         "title": "How much experience do you have?",
-        "desc": "Calibrates starting volume and progression."
+        "desc": "Sets how many sets you start with and how fast the weights go up."
       },
       "7": {
         "title": "How much do you weigh?",
-        "desc": "We calculate real volume + tonnage.",
+        "desc": "Helps us pick suitable weights and work out your calories.",
         "descAerobic": "Used to estimate the calories you need and the ones you burn in class.",
         "ariaLabel": "Weight in kilograms",
         "placeholder": "e.g. 78",
@@ -2935,7 +2935,7 @@
       },
       "8": {
         "title": "How tall are you?",
-        "desc": "Needed for the base calorie calculation (BMR).",
+        "desc": "Helps us work out how many calories you burn at rest.",
         "ariaLabel": "Height in centimeters",
         "placeholder": "e.g. 175",
         "helper": "Between 120 and 230 cm",

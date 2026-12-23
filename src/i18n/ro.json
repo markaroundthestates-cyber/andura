@@ -41,7 +41,7 @@
       "today": "Greutatea de azi vine din ultimele tale sesiuni la exercitiul asta si din ce ai lucrat deja azi."
     },
     "load": {
-      "deload": "E saptamana de deload, asa ca greutatea e mai mica intentionat.",
+      "deload": "E o saptamana mai usoara, ca sa te refaci, asa ca greutatea e mai mica intentionat.",
       "pain": "Ai spus ca te doare ceva, asa ca am coborat greutatea pe restul sesiunii.",
       "easier": "Ai ales mai usor azi, asa ca am coborat greutatea din plan.",
       "harder": "Ai ales mai greu azi, asa ca am urcat greutatea din plan."
@@ -354,11 +354,11 @@
       "factor": {
         "phase": "Faza",
         "energy": "Energie",
-        "readiness": "Readiness",
+        "readiness": "Forma de azi",
         "recovery": "Recuperare",
         "emphasis": "Accent",
-        "deload": "Deload",
-        "focusPolicy": "Focus",
+        "deload": "Saptamana mai usoara",
+        "focusPolicy": "Ce vrei sa scoti in evidenta",
         "timeBudget": "Timp",
         "dp": "Greutati",
         "finalDecision": "Decizia finala"
@@ -366,16 +366,16 @@
     }
   },
   "deloadNotice": {
-    "title": "Saptamana de deload",
-    "bodyScheduled": "Dupa 3 saptamani de crestere, saptamana asta e mai usoara intentionat: {lighter} si o repetare in plus in rezerva. Nu forta greutatile - asa recuperezi articulatiile si sistemul nervos, ca sa poti creste din nou. Tine o singura saptamana, apoi revii la greutatile normale.",
-    "bodyReactive": "Ultimele antrenamente arata oboseala adunata, asa ca te las mai usor o perioada: {lighter} si o repetare in plus in rezerva. Nu forta greutatile; cand oboseala trece, revenim la normal.",
+    "title": "Saptamana mai usoara",
+    "bodyScheduled": "Dupa 3 saptamani in care ai crescut, saptamana asta e mai usoara intentionat: {lighter}, iar la fiecare serie te opresti cu o repetare mai devreme. Nu forta greutatile: corpul se odihneste ca sa poti creste din nou. Tine o singura saptamana, apoi revii la greutatile normale.",
+    "bodyReactive": "Ultimele antrenamente arata ca s-a adunat oboseala, asa ca o perioada lucrezi mai usor: {lighter}, iar la fiecare serie te opresti cu o repetare mai devreme. Nu forta greutatile; cand oboseala trece, revenim la normal.",
     "lighter": "greutati mai mici",
     "cta": "Am inteles"
   },
   "coachInsight": {
     "combine": "{primary} {secondary}",
     "clause": {
-      "deload": "Saptamana asta e mai usoara intentionat - ti-am programat un deload.",
+      "deload": "Saptamana asta e mai usoara intentionat, ca sa te refaci.",
       "recoveryCut": "Am redus azi din {group} - inca isi revine de la ultima sesiune.",
       "recoveryCutAerobic": "Am redus azi din {group} - cardio-ul recent inca se simte acolo.",
       "weaknessAmp": "Impingem mai mult pe {group} - a ramas in urma.",
@@ -442,7 +442,7 @@
     "firstLine": "Primul antrenament e in urmatoarea zi marcata mai jos. Daca vrei, poti incepe chiar azi.",
     "musclesRecovering": "Muschii recupereaza",
     "groupsRecovering": "{groups} inca recupereaza",
-    "readinessSuffix": " · readiness {label}",
+    "readinessSuffix": " · pentru azi: {label}",
     "andJoiner": " si "
   },
   "workout": {
@@ -625,15 +625,15 @@
       "persona": {
         "maria": "De ce asa? Pentru control: {body}.",
         "gigica": "Sugerez: {body}.",
-        "marius": "{body}. Execute."
+        "marius": "{body}."
       },
       "cues": {
         "compound": "controleaza coborarea, pastreaza tensiunea",
         "isolation": "concentreaza-te pe muschiul tinta, miscare lenta",
         "back_squat": "piept sus, genunchii peste varfurile picioarelor, coboara controlat sub paralel",
-        "front_squat": "coate sus, vertical torso, coboara controlat",
+        "front_squat": "coate sus, spatele drept, coboara controlat",
         "deadlift": "spate neutru, impinge prin podea, solduri si genunchi simultan",
-        "romanian_deadlift": "solduri inapoi, spate neutru, simte hamstring-ii",
+        "romanian_deadlift": "soldurile in spate, spatele drept, simte cum se intinde spatele coapselor",
         "bench_press": "omoplati stransi, coatele 45 grade, atinge controlat pieptul",
         "incline_bench_press": "omoplati stransi, coatele moderate, controleaza coborarea",
         "overhead_press": "fund strans, coate sub bara, impinge vertical",
@@ -805,8 +805,8 @@
         "plus": "Azi lucrezi mai greu: greutatile din lista sunt deja urcate.",
         "minus": "Azi lucrezi mai usor: greutatile din lista sunt deja coborate. Focus pe forma.",
         "minusSame": "Greutatile raman cele din plan azi. Focus pe forma.",
-        "normal": "Sesiune normala - baseline. Coach ajusteaza in timpul sesiunii daca apare ceva.",
-        "deload": "Saptamana de deload: greutatile din lista sunt deja coborate intentionat.",
+        "normal": "Antrenament obisnuit. Coach-ul il schimba pe parcurs daca e nevoie.",
+        "deload": "Saptamana mai usoara, ca sa te refaci: greutatile din lista sunt deja mai mici.",
         "energyHigh": "Energie buna: faci sesiunea completa, cu greutatile din plan.",
         "energyLow": "Cu energie scazuta poti avea mai putine serii. Greutatile raman cele din plan. Vrei greutati mai mici? Alege Mai usor din \"Vrei altceva azi?\"."
       },
@@ -815,7 +815,7 @@
         "heading": "Nu pot genera planul complet acum",
         "body": "Coach-ul nu a putut compune o sesiune acum. Incearca din nou sau porneste o sesiune manuala mai usoara.",
         "retry": "Reincearca",
-        "manual": "Sesiune manuala light",
+        "manual": "Alege singur un antrenament mai usor",
         "excludedHeading": "Exercitiile de azi sunt excluse de tine",
         "excludedBody": "Dintre exercitiile potrivite pentru azi nu a mai ramas niciunul, pentru ca le-ai exclus. Pune inapoi cateva, apoi apasa Reincearca.",
         "excludedCta": "Vezi ce ai exclus"
@@ -927,7 +927,7 @@
       "good": "Bine",
       "goodHint": "Energie buna, sesiune completa",
       "normal": "Normal",
-      "normalHint": "Sesiune standard, baseline",
+      "normalHint": "Antrenament obisnuit, ca in plan",
       "weak": "Slabit",
       "weakHint": "Mai putine serii daca se poate",
       "tired": "Obosit",
@@ -1027,7 +1027,7 @@
       "volume": "PR volum",
       "reps": "PR repetari"
     },
-    "prOneRMEstimate": "1RM estimat: {kg}kg",
+    "prOneRMEstimate": "Maximul tau estimat: {kg} kg",
     "statsLabels": {
       "duration": "Durata",
       "durationValue": "{min} min",
@@ -1051,11 +1051,11 @@
       "calves": "Gambe"
     },
     "mariusDetail": {
-      "heading": "Detaliu Marius",
-      "tonnage": "Tonaj sesiune",
-      "density": "Densitate",
+      "heading": "Antrenamentul in cifre",
+      "tonnage": "Kilograme ridicate in total",
+      "density": "Kilograme ridicate pe minut",
       "densityValue": "{kg} kg/min",
-      "oneRMLabel": "1RM {exercise} est."
+      "oneRMLabel": "{exercise}: maximul tau estimat"
     },
     "streakLine": "— mentine ritmul!",
     "streakLabel_one": "{n} antrenament",
@@ -1549,19 +1549,19 @@
     }
   },
   "stats": {
-    "streak": "Streak",
+    "streak": "Zile la rand",
     "streakValue_one": "{n} zi",
     "streakValue_other": "{n} zile",
     "fatigue": "Oboseala",
     "readiness": "Forma",
     "noData": "—",
-    "ariaLabel": "Statistici - streak, oboseala, energie",
+    "ariaLabel": "Statistici - zile la rand, oboseala, energie",
     "streakUnit_one": "zi",
     "streakUnit_other": "zile",
     "naFallback": "NA"
   },
   "readinessVerdictWidget": {
-    "ariaLabel": "Verdict readiness"
+    "ariaLabel": "Cat esti de pregatit azi"
   },
   "alerts": {
     "title": "Atentie",
@@ -2903,7 +2903,7 @@
       },
       "2": {
         "title": "Sex biologic",
-        "desc": "Influenteaza estimarea TDEE si ratele de recuperare."
+        "desc": "Ne ajuta sa estimam cate calorii arzi pe zi si cat de repede te refaci."
       },
       "3": {
         "title": "Ce faci la antrenament?",
@@ -2921,11 +2921,11 @@
       },
       "6": {
         "title": "Cata experienta ai?",
-        "desc": "Calibram volumul si progresia de start."
+        "desc": "Dupa asta alegem cate serii faci la inceput si cat de repede crestem greutatile."
       },
       "7": {
         "title": "Cat cantaresti?",
-        "desc": "Calculam volum + tonaj real.",
+        "desc": "Ne ajuta sa alegem greutati potrivite si sa calculam caloriile.",
         "descAerobic": "Din ea estimam caloriile de care ai nevoie si pe cele arse la clase.",
         "ariaLabel": "Greutate in kilograme",
         "placeholder": "ex. 78",
@@ -2935,7 +2935,7 @@
       },
       "8": {
         "title": "Cat esti de inalt?",
-        "desc": "Necesar pentru calculul caloriilor de baza (BMR).",
+        "desc": "Ne ajuta sa calculam cate calorii arzi in repaus.",
         "ariaLabel": "Inaltime in centimetri",
         "placeholder": "ex. 175",
         "helper": "Intre 120 si 230 cm",

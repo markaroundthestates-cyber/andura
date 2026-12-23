@@ -532,7 +532,7 @@ function toPlannedExercise(
   const stepShape = shapeEligible && !climbsToTop && !(rec as { returnDeload?: unknown } | null)?.returnDeload && isEnabled('dp_big_step_one_set_v1') && !isPinnedPainful(engineEx.name)
     ? bigStepShape(shapeLogs, {
         kg: targetKg, reps: finalTargetReps, sets: engineEx.sets, now: clockNow(),
-        rMin: DP.getPhaseAwareRepRange(engineEx.name, false)[0] ?? 8,
+        rMin: Math.min((rec as { strengthMin?: number } | null)?.strengthMin ?? Infinity, DP.getPhaseAwareRepRange(engineEx.name, false)[0] ?? 8),
         prev: (kg) => getPrevWeightGym(kg, engineEx.name),
         rirOf: (rpe) => DP._rirFromRpe(rpe, engineEx.name),
       })

@@ -75,8 +75,8 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
   const startCtaAnchor = useTutorialAnchor('coach-today-start-cta');
   const sessionType = workout?.sessionType;
   const title = coachTodayTitle(workout);
-  const duration = workout?.estimatedDuration ?? 48;
-  const exerciseCount = workout?.exerciseCount ?? 5;
+  const duration = workout?.estimatedDuration ?? 0;
+  const exerciseCount = workout?.exerciseCount ?? 0;
   const intensityMod = workout?.intensityMod ?? 'normal';
   const intensityLabel = t(`coachToday.intensity.${intensityMod}`);
 
@@ -357,7 +357,8 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
       )}
       {signature ? (
         <>
-          {statRow}
+          {/* No plan (yet): the row keeps its place, without numbers nobody computed. */}
+          {workout ? statRow : <View style={{ height: 53 }} />}
           <Text testID="coach-today-lead" style={{ fontFamily: 'Manrope-Medium', fontSize: 14, lineHeight: 20, marginTop: 12, color: colors.ink }}>
             {leadLine}
           </Text>
@@ -383,7 +384,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
       {/* After a logged session (Focus) the plan's quote and meta give way to the real numbers
           above; the coach's warnings and notes below stay in both states. */}
       {!signature && lagging}
-      {!completed && !signature && metaRow}
+      {!completed && !signature && (workout ? metaRow : <View style={{ height: 34 }} />)}
       {!signature && notes}
       {(trace.length > 0 || (signature && hasNotes)) && (
         <View testID="coach-today-trace" style={{ marginTop: signature ? 2 : 14 }}>

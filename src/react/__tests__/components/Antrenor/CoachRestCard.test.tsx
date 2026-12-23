@@ -83,8 +83,8 @@ describe('CoachRestCard — Bugatti truth fallback', () => {
     expect(
       screen.getByText(/Pieptul and Quadricepsul still recovering/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/readiness Light session/i)).toBeInTheDocument();
-    expect(screen.queryByText(/readiness 48\/100/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/for today: Light session/i)).toBeInTheDocument();
+    expect(screen.queryByText(/48\/100/i)).not.toBeInTheDocument();
   });
 
   it('renders generic "Muscles are still recovering" cand fatiguedGroups=[] + readiness null — EN default', () => {

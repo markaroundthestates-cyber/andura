@@ -474,7 +474,7 @@ describe('PostSummary — F11 PR banner enrichment (task_22)', () => {
       prData: { exercise: 'Bench Press', deltaKg: 2.5, type: 'weight', deltaPct: 11.1, oneRMEstimate: 116.7 },
     });
     renderSummary();
-    expect(screen.getByTestId('summary-pr-1rm').textContent).toMatch(/Est\. 1RM: 116\.7kg/);
+    expect(screen.getByTestId('summary-pr-1rm').textContent).toMatch(/estimated max: 116\.7 kg/);
   });
 
   it('NU renders 1RM cand zero', () => {
@@ -584,7 +584,7 @@ describe('PostSummary — §F-post-summary-04 Detaliu Marius persona-gated', () 
     useCoachStore.setState({ persona: 'marius' });
     renderSummary();
     const block = screen.getByTestId('summary-marius-detail');
-    expect(block).toHaveTextContent('Marius detail');
+    expect(block).toHaveTextContent('Your workout in numbers');
     expect(screen.getByTestId('marius-tonaj')).toHaveTextContent('12 450 kg');
   });
 
@@ -619,8 +619,8 @@ describe('PostSummary — §F-post-summary-04 Detaliu Marius persona-gated', () 
     });
     renderSummary();
     const oneRm = screen.getByTestId('marius-1rm');
-    // Label is "1RM {exercise} est." in both bundles (Marius shorthand).
-    expect(oneRm).toHaveTextContent(/1RM Impins est\./);
+    // Label names the lift, without "1RM".
+    expect(oneRm).toHaveTextContent(/Impins: your estimated max/);
     expect(oneRm).toHaveTextContent('33.4 kg');
     expect(oneRm).toHaveTextContent('+0.6');
   });

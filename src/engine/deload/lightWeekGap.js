@@ -7,7 +7,12 @@
 //     same light week still runs light);
 //   - no reactive deload for COOL_DAYS after a light week, scheduled or not. Later than that
 //     a fatigue signal works as before.
+// dp_deload_after_week_off_v1: a whole week without one session was the rest already, so the
+// scheduled week right after it is cancelled too. A session or two missed changes nothing, and
+// a scheduled week he trained hard through is not moved.
 // Reads the sessions the store marked `deload` (the ones really done light). Pure.
+
+import { isEnabled } from '../../util/featureFlags.js';
 
 const LIGHT_DAYS = 7;
 const COOL_DAYS = 7;
@@ -32,6 +37,8 @@ export function lightWeekGap(sessions, now, daysIntoScheduled) {
     .filter((s) => Number.isFinite(Number(s?.ts)) && Number(s.ts) <= now)
     .map((s) => ({ day: dayOf(Number(s.ts)), light: s.deload === true }))
     .sort((a, b) => a.day - b.day);
+  const weekOff = daysIntoScheduled >= 0 && isEnabled('dp_deload_after_week_off_v1')
+    && done.some((s) => s.day < today - daysIntoScheduled) && !done.some((s) => s.day >= today - daysIntoScheduled - 7 && s.day < today - daysIntoScheduled);
   let start = -Infinity;
   for (const s of done) if (s.light && s.day - start >= LIGHT_DAYS) start = s.day;
   if (!(today - start < LIGHT_DAYS + COOL_DAYS) && !(daysIntoScheduled >= 0)) return { skipScheduled: false, holdReactive: false };
@@ -44,5 +51,5 @@ export function lightWeekGap(sessions, now, daysIntoScheduled) {
   const near = start < monday && monday - start < LIGHT_DAYS + COOL_DAYS;
   // It had already ended (a normal session followed it), or its seven days are up.
   const ended = done.some((s) => !s.light && s.day > start && s.day < monday);
-  return { skipScheduled: near && (over || ended), holdReactive };
+  return { skipScheduled: weekOff || (near && (over || ended)), holdReactive };
 }

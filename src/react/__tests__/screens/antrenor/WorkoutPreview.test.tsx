@@ -197,7 +197,7 @@ describe('WorkoutPreview — intensity banner variants', () => {
     renderPreview({ intensityMod: 'normal' });
     const banner = screen.getByRole('status', { name: /Session intensity/i });
     expect(banner).toHaveAttribute('data-intensity', 'normal');
-    expect(banner.textContent).toMatch(/baseline/i);
+    expect(banner.textContent).toMatch(/usual workout/i);
   });
 
   it('defaults la normal cand state empty', () => {

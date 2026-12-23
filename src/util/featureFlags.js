@@ -2394,6 +2394,23 @@ export const FLAGS = Object.freeze({
   // the back ended at 8-9 of its 10 weekly sets on short pull days. Two are allowed there. OFF -> one.
   // Pinned OFF in fp and calibration.
   dp_chest_focus_two_back_v1: { rollout: 1, default: true },
+  // dp_bodyweight_hard_holds_v1 (beginner month 2026-12-23) - every set done but rated hard: within the
+  // workout the next one asks for a rep less, and the next session read those lower reps as his level,
+  // down to one. The easing is put back first. OFF -> the middle set as logged. Pinned OFF in fp and calibration.
+  dp_bodyweight_hard_holds_v1: { rollout: 1, default: true },
+  // dp_deload_after_week_off_v1 (beginner month 2026-12-23) - a whole week away, then the planned light
+  // week: two weeks of rest in a row. The scheduled one is skipped (deload/lightWeekGap.js); a missed
+  // day changes nothing. Pinned OFF in fp and calibration.
+  dp_deload_after_week_off_v1: { rollout: 1, default: true },
+  // dp_chosen_days_kept_v1 (founder 2026-12-23) - 60+ was held to 3 days, maintenance and beginners to 4:
+  // the days over that stood empty under a normal Coach card. Every chosen day has a workout now, the same
+  // work over more, shorter sessions; only a severe reported pain still takes days away. OFF -> the
+  // limits of dp_maintenance_freq_reshape_v1 / dp_lowcap_effective_freq_v1. Pinned OFF in fp and calibration.
+  dp_chosen_days_kept_v1: { rollout: 1, default: true },
+  // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
+  // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
+  // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.
+  dp_strength_climb_v1: { rollout: 1, default: true },
   // dp_lower_focus_two_upper_v1 (plan check 2026-12-23) - lower focus on 5 days was legs / upper / lower /
   // push / legs: one day for back and biceps, which ended at 4-6 of 10 and 4 of 8 sets. The push day is a
   // second upper day. OFF -> the push day. Pinned OFF in fp and calibration.

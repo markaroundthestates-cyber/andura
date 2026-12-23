@@ -1,0 +1,67 @@
+// dp_chosen_days_kept_v1 (founder 2026-12-23): the days he chose are respected. 60+ was held to three
+// days, maintenance and beginners to four, and the days over that had no workout behind them.
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { composeOn, firstWeek, groupOf, seed, weekSets } from './plan-check/person.js';
+import { getTodayWorkout } from '../../src/react/lib/engineWrappers';
+import { invalidatePlanCache } from '../../src/react/lib/planCache';
+import { recordPainReport } from '../../src/engine/injuredDayCap.js';
+
+const OLD = { dp_chosen_days_kept_v1: false };
+const MIN = { piept: 8, spate: 10, 'picioare-quads': 8, 'picioare-hamstrings': 6, umeri: 8, biceps: 8, triceps: 6, gambe: 8 };
+const PEOPLE = {
+  'woman of 65, 4 days': { days: 4, sex: 'f', limit: 3, data: { age: 65, experience: 'incepator' } },
+  'man of 65, 5 days': { days: 5, sex: 'm', limit: 3, data: { age: 65, experience: 'incepator' }, min: 1 },
+  'woman of 65, maintenance, 5 days': { days: 5, sex: 'f', limit: 3, data: { age: 65, goal: 'mentenanta' } },
+  'man of 65 without equipment, 5 days': { days: 5, sex: 'm', limit: 3, data: { age: 65, equipmentProfile: ['bodyweight'] } },
+  'maintenance at 45, 5 days': { days: 5, sex: 'm', limit: 4, data: { age: 45, goal: 'mentenanta' }, min: 1 },
+  'beginner of 45, 5 days': { days: 5, sex: 'f', limit: 4, data: { age: 45, experience: 'incepator' }, min: 1 },
+  'woman of 65, shoulders and back focus, no equipment, 4 days': { days: 4, sex: 'f', limit: 3, data: { age: 65, experience: 'incepator', goal: 'slabire', focusPreset: 'v-taper', equipmentProfile: ['bodyweight'] } },
+  'woman of 65, 6 days': { days: 6, sex: 'f', limit: 3, data: { age: 65, experience: 'incepator' }, min: 1 },
+};
+const setsOf = (w) => w.exercises.reduce((n, e) => n + e.sets, 0);
+const heavy = (w) => new Set(Object.entries(weekSets([w])).filter(([g, n]) => g !== 'core' && n >= 3).map(([g]) => g));
+const START = { 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
+
+afterAll(() => { vi.useRealTimers(); localStorage.clear(); });
+
+describe('every chosen day has a workout', () => {
+  it.each(Object.entries(PEOPLE))('%s', async (_n, p) => {
+    const before = await firstWeek(p, OLD);
+    const week = await firstWeek(p);
+    expect(before.length).toBe(p.limit);
+    expect(week.length).toBe(p.days);
+    for (const w of week) {
+      expect(w.exercises.length).toBeGreaterThanOrEqual(4);
+      expect(setsOf(w)).toBeGreaterThanOrEqual(8);
+    }
+    // More days, shorter ones.
+    const longest = (/** @type {any[]} */ x) => Math.max(...x.map((w) => w.estimatedDuration));
+    expect(longest(week)).toBeLessThanOrEqual(longest(before) + 3);
+    // No group worked hard two days in a row.
+    week.forEach((w, i) => {
+      if (i === 0 || START[p.days][i] - START[p.days][i - 1] !== 1) return;
+      const last = heavy(week[i - 1]);
+      expect(w.exercises.map(groupOf).filter((g) => last.has(g) && heavy(w).has(g))).toEqual([]);
+    });
+    const sets = weekSets(week);
+    if (p.min) for (const [g, n] of Object.entries(MIN)) expect([g, sets[g] >= n]).toEqual([g, true]);
+  }, 60000);
+
+  it.each([[3, 65, 'masa'], [4, 45, 'mentenanta']])('%i days at %i (%s), within the old limit: the same week', async (days, age, goal) => {
+    const p = { days, sex: 'f', data: { age, goal, experience: 'incepator' } };
+    const brief = (/** @type {any[]} */ x) => JSON.stringify(x.map((w) => w.exercises.map((e) => [e.engineName, e.sets, e.targetReps, e.targetKg])));
+    expect(brief(await firstWeek(p))).toBe(brief(await firstWeek(p, OLD)));
+  }, 60000);
+
+  it('a severe pain still frees days; training there anyway gives a workout, not an empty plan', async () => {
+    await seed({ days: 5, sex: 'm', data: { age: 45 } });
+    recordPainReport('lombar', 3);
+    const plans = [];
+    for (const d of START[5]) plans.push([d, await composeOn(d)]);
+    const free = plans.find(([, x]) => x === null);
+    expect(plans.filter(([, x]) => x !== null).length).toBe(3);
+    await composeOn(free[0]);
+    invalidatePlanCache();
+    expect((await getTodayWorkout({ trainOnRestDay: true })).exercises.length).toBeGreaterThan(0);
+  }, 60000);
+});

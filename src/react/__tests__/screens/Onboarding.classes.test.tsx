@@ -8,7 +8,7 @@ import { setLocale } from '../../../i18n/index.js';
 
 const DATA = { age: 38, sex: 'f', goal: 'slabire', frequency: '3', experience: 'incepator', weight: 71, height: 165 } as const;
 
-it.each([['5', 'both', 'Zilele de sala pe saptamana. Clasele le loghezi separat, cand le faci.'], ['7', 'aerobic', 'Din ea estimam caloriile de care ai nevoie si pe cele arse la clase.'], ['7', 'gym', 'Calculam volum + tonaj real.']] as const)('step %s, %s', (step, trainingType, text) => {
+it.each([['5', 'both', 'Zilele de sala pe saptamana. Clasele le loghezi separat, cand le faci.'], ['7', 'aerobic', 'Din ea estimam caloriile de care ai nevoie si pe cele arse la clase.'], ['7', 'gym', 'Ne ajuta sa alegem greutati potrivite si sa calculam caloriile.']] as const)('step %s, %s', (step, trainingType, text) => {
   setLocale('ro');
   useOnboardingStore.setState((s) => ({ completed: false, data: { ...s.data, ...DATA, trainingType } }));
   render(<MemoryRouter initialEntries={[`/onboarding/${step}`]}><Routes><Route path="/onboarding/:step" element={<Onboarding />} /></Routes></MemoryRouter>);

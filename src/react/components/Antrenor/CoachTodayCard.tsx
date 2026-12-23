@@ -104,14 +104,14 @@ export function CoachTodayCard({ onStart, workout }: Props): JSX.Element {
     : sessionType
       ? engineWrappers.resolveSessionTitle?.(sessionType) ?? t('coachToday.fallbackTitle')
       : t('coachToday.fallbackTitle');
-  const duration = workout?.estimatedDuration ?? 48;
+  const duration = workout?.estimatedDuration ?? 0;
   // Honest ± band — the estimate is a central guess (sets x rest + per-exercise
   // transition + warmup), but real gym time varies (busy machines, longer rests).
   // Show a +/-10 min range instead of a false-precise single number. Floored at 0.
   const DURATION_BAND_MIN = 10;
   const durationLo = Math.max(0, duration - DURATION_BAND_MIN);
   const durationHi = duration + DURATION_BAND_MIN;
-  const exerciseCount = workout?.exerciseCount ?? 5;
+  const exerciseCount = workout?.exerciseCount ?? 0;
   // Pulse meta chip (mockup interfata-noua/screens-antrenor.jsx:50) — the
   // mockup hard-coded "+15%"; the engine exposes a truthful 'plus'|'normal'|
   // 'minus' intensityMod instead (no fabricated percentage — Bugatti truth).
@@ -436,7 +436,9 @@ export function CoachTodayCard({ onStart, workout }: Props): JSX.Element {
           &ldquo;{laggingSignal}&rdquo;
         </div>
       )}
-      <div className="relative flex gap-3.5 mt-3.5 text-sm text-ink2">
+      {/* No plan (yet): the row keeps its place, without numbers nobody computed. */}
+      <div className="relative flex gap-3.5 mt-3.5 min-h-5 text-sm text-ink2">
+        {workout && (<>
         <span className="flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5" aria-hidden="true" />
           {t('coachToday.durationRange', { lo: durationLo, hi: durationHi })}
@@ -449,6 +451,7 @@ export function CoachTodayCard({ onStart, workout }: Props): JSX.Element {
           <Dumbbell className="w-3.5 h-3.5" aria-hidden="true" />
           {intensityLabel}
         </span>
+        </>)}
       </div>
       {coachWhyLine && (
         /* Coach Voice — the daily "why" line. Rendered ABOVE the Start CTA as

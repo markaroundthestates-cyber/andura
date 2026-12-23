@@ -374,7 +374,7 @@ describe('Antrenor home — F4 readiness verdict', () => {
       source: 'engine',
     });
     renderAntrenor();
-    const verdict = await screen.findByRole('status', { name: /Verdict readiness|Readiness verdict/i });
+    const verdict = await screen.findByRole('status', { name: /Cat esti de pregatit azi|How ready you are today/i });
     expect(verdict).toBeInTheDocument();
     expect(verdict).toHaveTextContent('Zi de PR');
     // C1: qualitative label is primary; the raw NN/100 is no longer surfaced.
@@ -385,7 +385,7 @@ describe('Antrenor home — F4 readiness verdict', () => {
     renderAntrenor();
     // Default mock returns readiness=null; loading state renders empty stats
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(screen.queryByRole('status', { name: /Verdict readiness|Readiness verdict/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: /Cat esti de pregatit azi|How ready you are today/i })).not.toBeInTheDocument();
   });
 
   it('no-data → readiness orb present in placeholder mode (em-dash, microcopy, no PR pill)', async () => {
@@ -405,7 +405,7 @@ describe('Antrenor home — F4 readiness verdict', () => {
     // The energy check is what fills the orb, also before the first workout.
     expect(screen.getByTestId('readiness-empty-microcopy')).toHaveTextContent(/energy check/i);
     // No fabricated readiness verdict + no PR pill in the empty state.
-    expect(screen.queryByRole('status', { name: /Verdict readiness|Readiness verdict/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: /Cat esti de pregatit azi|How ready you are today/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/poti incerca PR|you can try a PR|Primed for a PR|Pregatit de PR/i)).not.toBeInTheDocument();
   });
 
@@ -447,7 +447,7 @@ describe('Antrenor home — F4 readiness verdict', () => {
       source: 'engine',
     });
     renderAntrenor();
-    const verdict = await screen.findByRole('status', { name: /Verdict readiness|Readiness verdict/i });
+    const verdict = await screen.findByRole('status', { name: /Cat esti de pregatit azi|How ready you are today/i });
     // C1: verdict widget shows the qualitative band, not raw NN/100. The raw
     // score still lives in the orb (readiness-orb-score), asserted below.
     expect(verdict).toHaveTextContent('Zi de PR');

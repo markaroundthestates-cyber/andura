@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js'; import { withoutFinishers } from './dp/finishers.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare, shownKg } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare, shownKg } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { strengthClimb } from './dp/strengthClimb.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -2854,13 +2854,13 @@ export const DP = {
     const corridorAllowed = isEnabled('dp_intensity_corridor_v1') || (isEnabled('dp_strength_goal_v1') && goalIsForta);
     if (corridor && corridorAllowed && !result.returnDeload && Number.isFinite(result.kg) && result.kg > 0) {
       const bounded = this._applyIntensityCorridor(result.kg, ex, rTarget, corridor);
-      if (Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg) {
+      if (!(goalIsForta && strengthClimb(result, ex, this.getLogs(ex, 24), bounded, { ...corridor, rMin: rMinSafe, rMax: rMaxSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex), estimate: (k, r, e) => this.e1RMForSet(k, r, e, ex) })) && Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg) {
         result.kg = bounded;
         result.intensityCorridorApplied = { floor: corridor.floor, ceiling: corridor.ceiling, kg: bounded };
       }
     }
 
-    result.repsRange = `${rLow}–${rHigh}`;
+    result.repsRange ??= `${rLow}–${rHigh}`;
 
     // ── #1/H ACTIVE PROBING (dp_active_probing_v1, default OFF) ──────────────────
     // When the Kalman posterior is WIDE (sigma > threshold — new lift / long

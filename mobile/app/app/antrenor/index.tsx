@@ -205,6 +205,9 @@ export default function Antrenor(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [coachError, setCoachError] = useState<boolean>(false);
+  // A day planned in the calendar for which the engine has no workout: a rest day then, not a
+  // card with made-up minutes. Read when the plan arrives, so a day toggled later still swaps at once.
+  const [noPlanToday, setNoPlanToday] = useState<boolean>(false);
   const [readinessTick, setReadinessTick] = useState<number>(0);
 
   // The refresh still composing. A newer trigger (focus, cloud sync, schedule) supersedes
@@ -224,6 +227,7 @@ export default function Antrenor(): React.JSX.Element {
           if (!cancelled && !coachRun.superseded) {
             writePersistedCoachSnapshot(c, stamp);
             setCoach(c);
+            setNoPlanToday(c.isRestDay && useScheduleStore.getState().days[(new Date().getDay() + 6) % 7] === 'training');
             setCoachError(false);
             setReadinessTick((n) => n + 1);
           }
@@ -311,9 +315,10 @@ export default function Antrenor(): React.JSX.Element {
 
   const todayIdx = (new Date().getDay() + 6) % 7;
   const todayScheduleKind = scheduleDays[todayIdx];
+  const doneToday = useWorkoutStore((st) => st.sessionsHistory.find((s) => Number.isFinite(s.ts) && todTs(s.ts) === tod()));
   const showWorkoutCard =
     todayScheduleKind !== undefined
-      ? todayScheduleKind === 'training'
+      ? todayScheduleKind === 'training' && (!noPlanToday || doneToday !== undefined)
       : coach !== null
         ? !coach.isRestDay
         : schedContext === 'workout';
@@ -321,7 +326,6 @@ export default function Antrenor(): React.JSX.Element {
   // Signature hero title: today's session once the plan is in (never a provisional one),
   // the one he did once it is done (the plan then is an optional second session), the
   // recovery title on a rest day.
-  const doneToday = useWorkoutStore((st) => st.sessionsHistory.find((s) => Number.isFinite(s.ts) && todTs(s.ts) === tod()));
   const heroTitle = showWorkoutCard ? (doneToday ? sessionShortTitle(doneToday) : coach ? coachTodayTitle(coach.plannedWorkout) : null) : t(hasTrainedBefore ? 'coachRest.title' : 'coachRest.firstTitle');
 
   const handleStart = (): void => {

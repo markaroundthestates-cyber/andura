@@ -135,7 +135,10 @@ export default function WorkoutPreview(): React.JSX.Element {
     stateIntensityMod ?? (sessionEnergy?.intensityMod as IntensityMod | undefined) ?? 'normal';
   const busyCoarseTypes = equipmentContext?.busyCoarseTypes ?? [];
   const wantDifferentMuscle = overrideKind === 'different-muscle';
-  const todayIsRest = useScheduleStore((s) => s.days[(new Date().getDay() + 6) % 7] === 'rest');
+  const calendarRest = useScheduleStore((s) => s.days[(new Date().getDay() + 6) % 7] === 'rest');
+  // The engine keeps this planned day free: ask as for a rest day, once, not "Reincearca" for good.
+  const [engineRest, setEngineRest] = useState<boolean>(false);
+  const todayIsRest = calendarRest || engineRest;
 
   const planOptions = useMemo<SessionPlanOptions | null>(
     () =>
@@ -169,7 +172,8 @@ export default function WorkoutPreview(): React.JSX.Element {
     const timer = setTimeout(() => {
       getTodayWorkout(planOptions ?? {})
         .then((w) => {
-          if (!cancelled) {
+          if (!cancelled && w === null && !livePlan && !todayIsRest) setEngineRest(true);
+          else if (!cancelled) {
             setWorkout(w);
             setLoading(false);
           }
@@ -185,7 +189,7 @@ export default function WorkoutPreview(): React.JSX.Element {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [planOptions, reloadKey]);
+  }, [planOptions, reloadKey, livePlan, todayIsRest]);
 
   const engineFallbackSentinel = t('coachToday.engineFallbackTitle');
   const rawWorkoutTitle = workout?.workoutTitle;

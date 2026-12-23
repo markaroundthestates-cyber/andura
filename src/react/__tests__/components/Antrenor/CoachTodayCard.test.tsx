@@ -785,7 +785,7 @@ describe('CoachTodayCard — decision trace (de ce azi)', () => {
     expect(details).not.toHaveAttribute('open');
     expect(screen.getAllByTestId('coach-today-trace-row')).toHaveLength(3);
     // EN default factor labels + the engine's own value tokens.
-    expect(screen.getByText('Readiness')).toBeInTheDocument();
+    expect(screen.getByText('How ready you are')).toBeInTheDocument();
     expect(screen.getByText('85')).toBeInTheDocument();
     expect(screen.getByText('Recovery')).toBeInTheDocument();
     expect(screen.getByText('cut chest')).toBeInTheDocument();

@@ -67,6 +67,22 @@ describe('dp_deload_no_chain_v1', () => {
   });
 });
 
+describe('dp_deload_after_week_off_v1', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => __resetClockForTest());
+
+  it('the third week with no session at all: the scheduled light week after it is skipped', async () => {
+    expect(await kind(true, WEEKS_1_2, '2026-12-14')).toBeNull();
+  });
+  it('one session in that week, or a missed day: the light week comes as planned', async () => {
+    expect(await kind(true, [...WEEKS_1_2, ...normal('2026-12-07')], '2026-12-14')).toBe('scheduled');
+    expect(await kind(true, [...WEEKS_1_2, ...normal('2026-12-07', '2026-12-11')], '2026-12-14')).toBe('scheduled');
+  });
+  it('and it stays skipped for the rest of that week', async () => {
+    expect(await kind(true, [...WEEKS_1_2, ...normal('2026-12-14', '2026-12-16')], '2026-12-18')).toBeNull();
+  });
+});
+
 describe('lightWeekGap', () => {
   const s = (d: string, deload?: boolean) => ({ ts: at(d).getTime(), ...(deload ? { deload } : {}) });
   const gap = (rows: ReturnType<typeof s>[], today: string, into: number) => lightWeekGap(rows, at(today).getTime(), into);
@@ -78,6 +94,6 @@ describe('lightWeekGap', () => {
     expect(gap([s('2026-12-14', true), s('2026-12-16')], '2026-12-18', 4)).toEqual({ skipScheduled: false, holdReactive: false });
   });
   it('a light week a month ago changes nothing', () => {
-    expect(gap([s('2026-11-16', true), s('2026-11-18', true)], '2026-12-14', 0)).toEqual({ skipScheduled: false, holdReactive: false });
+    expect(gap([s('2026-11-16', true), s('2026-11-18', true), s('2026-12-07')], '2026-12-14', 0)).toEqual({ skipScheduled: false, holdReactive: false });
   });
 });

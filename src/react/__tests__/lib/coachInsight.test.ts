@@ -62,7 +62,7 @@ describe('composeCoachInsight — graceful empty', () => {
 describe('composeCoachInsight — each kind → its localized sentence (EN)', () => {
   it('deload', () => {
     const line = composeCoachInsight([{ kind: 'deload' }]);
-    expect(line).toBe("This week is lighter on purpose — you're due a deload.");
+    expect(line).toBe("This week is lighter on purpose, so you can recover.");
   });
 
   it('recovery-cut (resistance cause) names the group', () => {
@@ -114,7 +114,7 @@ describe('composeCoachInsight — salience + combination', () => {
     ]);
     expect(line).not.toBeNull();
     // Top-2 salience = deload + recovery-cut; weakness/imbalance dropped.
-    expect(line).toContain('deload');
+    expect(line).toContain('lighter on purpose');
     expect(line).toContain('chest');
     expect(line).not.toContain('lagging'); // weakness clause dropped
   });
