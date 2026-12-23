@@ -38,7 +38,7 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { agreeWithLogs, withoutDeletedSets } from '../stores/workoutStore.logic';
+import { agreeWithLogs, badgesOntoLogs, logKeyOfExercise, restampPRFlags, withoutDeletedSets } from '../stores/workoutStore.logic';
 import type { LastSessionSummary, LogEntry } from '../stores/workoutStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
@@ -127,6 +127,33 @@ interface SyncedStore {
 // subscription, and pushes only when the merge holds something the cloud does not.
 let _adopting = false;
 
+// Lifts whose sets or badges differ between this device and the cloud, from which session on.
+const _doubted = new Map<string, number>();
+let _doubtedCloud = '';
+
+function _doubtBadges(mine: readonly LastSessionSummary[], theirs: readonly LastSessionSummary[]): void {
+  const cloud = JSON.stringify(theirs);
+  if (cloud === _doubtedCloud) return; // judged already: an older client may keep its badges for good
+  _doubtedCloud = cloud;
+  const lifts = (s: LastSessionSummary): Map<string, string> => {
+    const by = new Map<string, string>();
+    for (const e of listOf(s.exercises)) {
+      const key = logKeyOfExercise(e);
+      by.set(key, `${by.get(key) ?? ''}|${listOf(e.sets).map((x) => `${x.timestamp}:${x.kg}x${x.reps}${x.isPR ? x.prType ?? 'pr' : ''}`).join()}`);
+    }
+    return by;
+  };
+  const here = new Map(mine.map((s) => [s?.ts, s]));
+  for (const r of theirs) {
+    const l = here.get(r?.ts);
+    if (!l) continue;
+    const [a, b] = [lifts(l), lifts(r)];
+    for (const key of new Set([...a.keys(), ...b.keys()])) {
+      if (a.get(key) !== b.get(key)) _doubted.set(key, Math.min(_doubted.get(key) ?? Infinity, r.ts));
+    }
+  }
+}
+
 /** Write a merge result into a store: nothing when equal, and never as a user edit. */
 function adopt(store: { getState: () => unknown; setState: (p: never) => void }, next: object): void {
   const cur = store.getState() as Record<string, unknown>;
@@ -137,6 +164,8 @@ function adopt(store: { getState: () => unknown; setState: (p: never) => void },
 }
 
 /** Order-free text of a value as RTDB keeps it (null / {} / [] vanish; record lists have no order). */
+// PR badges are left out: each device works them out from the sets, and an older client keeps its own.
+const DERIVED = new Set(['isPR', 'prType']);
 function _cloudText(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (Array.isArray(v)) {
@@ -145,7 +174,7 @@ function _cloudText(v: unknown): string {
     return items.length > 0 ? `[${items.join()}]` : '';
   }
   if (typeof v === 'object') {
-    const items = Object.entries(v).map(([k, x]) => [k, _cloudText(x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
+    const items = Object.entries(v).map(([k, x]) => [k, DERIVED.has(k) ? '' : _cloudText(x)]).filter(([, x]) => x !== '').map(([k, x]) => `${k}:${x}`);
     return items.length > 0 ? `{${items.sort().join()}}` : '';
   }
   return JSON.stringify(v);
@@ -211,6 +240,7 @@ const SYNCED: SyncedStore[] = [
       // + UI formatDate degradeaza la em-dash in loc de cheia i18n literala.
       // Union BEFORE the tombstone filter — the reconciliation needs the deleted
       // sessions' set timestamps (they are filtered out of mergedSessions below).
+      _doubtBadges(local.sessionsHistory, listOf(d.sessionsHistory));
       // A session corrected on another device (editedAt) replaces the older copy here.
       const newest = mergeArrayNewest(local.sessionsHistory, d.sessionsHistory, 'ts', (s) => s?.editedAt);
       const unionSessions = withoutDeletedSets(newest);
@@ -602,22 +632,27 @@ let _agreedLogs: string | null | undefined;
 let _agreedHistory: unknown;
 
 /** The two channels carry the same workouts: once both were read, Istoric and the log rows are
- *  made to agree (agreeWithLogs). */
+ *  made to agree (agreeWithLogs), and the PR badges of the lifts that moved are worked out again. */
 function _agreeWorkout(): void {
   try {
     if (!flatCopyRead()) return;
     const st = useWorkoutStore.getState();
     const raw = localStorage.getItem('logs');
-    if (raw === _agreedLogs && st.sessionsHistory === _agreedHistory) return;
+    if (raw === _agreedLogs && st.sessionsHistory === _agreedHistory && _doubted.size === 0) return;
     const met = agreeWithLogs(st.sessionsHistory, listOf(DB.get<LogEntry[]>('logs')));
-    if (met) {
-      if (met.logs) DB.set('logs', met.logs);
-      const { sessions: sessionsHistory } = met;
+    if (met?.logs) DB.set('logs', met.logs);
+    for (const key of met?.lifts ?? []) _doubted.set(key, Math.min(_doubted.get(key) ?? Infinity, met!.fromTs));
+    let sessionsHistory = met?.sessions ?? st.sessionsHistory;
+    if (_doubted.size > 0) sessionsHistory = restampPRFlags(sessionsHistory, [..._doubted.keys()], Math.min(..._doubted.values())) ?? sessionsHistory;
+    _doubted.clear();
+    if (sessionsHistory !== st.sessionsHistory) {
       const last = sessionsHistory.find((x: LastSessionSummary) => x.ts === st.lastSession?.ts);
       adopt(useWorkoutStore, { sessionsHistory, ...(last ? { lastSession: last } : {}) });
-      const s = SYNCED.find((x) => x.node === 'workout');
-      if (s) _schedulePush(s);
     }
+    const badged = badgesOntoLogs(sessionsHistory, listOf(DB.get<LogEntry[]>('logs')));
+    if (badged) DB.set('logs', badged);
+    const s = met && SYNCED.find((x) => x.node === 'workout');
+    if (s) _schedulePush(s);
     _agreedLogs = localStorage.getItem('logs');
     _agreedHistory = useWorkoutStore.getState().sessionsHistory;
   } catch {
@@ -897,6 +932,7 @@ export function clearPendingStorePushes(): void {
   _stale.clear();
   _answered.clear();
   _compared.clear();
+  _doubted.clear();
   // The old account's push time would make the new one's unstamped preferences look older.
   _localPrefsUpdatedAt = 0;
 }

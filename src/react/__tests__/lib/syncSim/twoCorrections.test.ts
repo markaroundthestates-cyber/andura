@@ -4,11 +4,13 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Sim, type Device } from './sim';
 import { onboard } from './ops';
 import { agreeWithLogs } from '../../../stores/workoutStore.logic';
+import { correctionMark, laterRow } from '../../../../util/correctedRow.js';
 import type { LastSessionSummary, LogEntry } from '../../../stores/workoutStore';
 
 vi.setConfig({ testTimeout: 120_000 });
 const T0 = Date.parse('2026-12-07T07:00:00Z');
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 let sim: Sim;
 afterEach(() => { sim?.uninstall(); });
 
@@ -34,6 +36,10 @@ const kgs = (d: Device) => sim.on(d, (m) => ({
   history: m.w.getState().sessionsHistory.flatMap((s: LastSessionSummary) => s.exercises!.flatMap((e) => e.sets.map((x) => x.kg))),
   logs: ((m.db.get('logs') ?? []) as LogEntry[]).slice().sort((x, y) => x.ts - y.ts).map((r) => r.w),
 }));
+const badges = (d: Device) => sim.on(d, (m) => ({
+  history: m.w.getState().sessionsHistory.flatMap((s: LastSessionSummary) => s.exercises!.flatMap((e) => e.sets.filter((x) => x.isPR).map((x) => x.kg))),
+  logs: ((m.db.get('logs') ?? []) as LogEntry[]).filter((r) => r.isPR).map((r) => r.w),
+}));
 const quiet = async () => { const n = sim.server.patches.length; await sim.advance(60 * MIN); return sim.server.patches.length - n; };
 
 describe('corrections made on two devices', () => {
@@ -57,6 +63,16 @@ describe('corrections made on two devices', () => {
     await fix(a, ts, 0, 95); await sim.advance(MIN);
     await sim.setOnline(b, true); await sim.advance(10 * MIN);
     for (const d of [a, b]) expect(await kgs(d)).toEqual({ history: [95, 110], logs: [95, 110] });
+    expect(await quiet()).toBe(0);
+  });
+  it('a set deleted here does not undo a correction of the next one made there', async () => {
+    const [a, b] = await two();
+    const ts = await train(a, [[100, 10], [110, 10]]); await sim.advance(2 * MIN);
+    await sim.setOnline(b, false);
+    await fix(b, ts, 1, 115); await sim.advance(MIN);
+    await sim.on(a, (m) => m.w.getState().deleteHistorySet(ts, 'ex-0', 0)); await sim.advance(MIN);
+    await sim.setOnline(b, true); await sim.advance(10 * MIN);
+    for (const d of [a, b]) expect(await kgs(d)).toEqual({ history: [115], logs: [115] });
     expect(await quiet()).toBe(0);
   });
 });
@@ -84,5 +100,64 @@ describe('agreeWithLogs', () => {
   });
   it('nobody corrected it: a difference is left alone', () => {
     expect(agreeWithLogs([session(100)], [row(90)])).toBeNull();
+  });
+});
+
+describe('a badge worked out again is not a correction', () => {
+  it('an older session corrected later does not undo a correction of a newer one', async () => {
+    const [a, b] = await two();
+    const first = await train(a, [[100, 10]]); await sim.advance(2 * DAY);
+    const second = await train(a, [[120, 10]]); await sim.advance(3 * MIN);
+    await sim.setOnline(b, false);
+    await fix(b, second, 0, 102); await sim.advance(MIN);
+    await fix(a, first, 0, 130); await sim.advance(MIN);
+    await sim.setOnline(b, true); await sim.advance(10 * MIN);
+    for (const d of [a, b]) {
+      expect(await kgs(d)).toEqual({ history: [130, 102], logs: [130, 102] });
+      expect(await badges(d)).toEqual({ history: [], logs: [] }); // 102 is no record after 130
+    }
+    expect(await quiet()).toBe(0);
+  });
+
+  it('the other device works the badges out too', async () => {
+    const [a, b] = await two();
+    const first = await train(a, [[100, 10]]); await sim.advance(DAY);
+    await train(a, [[105, 10]]); await sim.advance(3 * MIN);
+    expect(await badges(b)).toEqual({ history: [105], logs: [105] });
+    await fix(a, first, 0, 110); await sim.advance(5 * MIN);
+    for (const d of [a, b]) expect(await badges(d)).toEqual({ history: [], logs: [] });
+    expect(await quiet()).toBe(0);
+  });
+});
+
+type Row = { w: number; reps: string; rpe: number; editedAt?: number; was?: string[]; seen?: number[] };
+describe('laterRow', () => {
+  const T = 1_796_626_080_000;
+  const old: Row = { w: 120, reps: '10', rpe: 7.5 };
+  const fixed: Row = { w: 102, reps: '10', rpe: 7.5, editedAt: T, ...correctionMark(old, T) };
+  it('a 0.81 or published client re-stamped the old value a minute later: the correction stays', () => {
+    const restamped = { ...old, editedAt: T + 60_000 };
+    for (const r of [laterRow(fixed, restamped), laterRow(restamped, fixed)]) expect(r).toMatchObject({ w: 102, editedAt: T + 60_001 });
+  });
+  it('put back to 120 by someone who saw the 102: 120 stays', () => {
+    const back = { ...fixed, w: 120, editedAt: T + 60_000 }; // the mark is carried along
+    expect(laterRow(fixed, back)).toBe(back);
+  });
+  it('another value, or no mark at all: the later one', () => {
+    const other = { w: 115, reps: '10', rpe: 7.5, editedAt: T + 60_000 };
+    expect(laterRow(fixed, other)).toBe(other);
+    expect(laterRow({ ...old, editedAt: T }, other)).toBe(other);
+    expect(laterRow(fixed, { ...old })).toBe(fixed);
+  });
+});
+
+describe('laterRow, a set corrected twice', () => {
+  it('the first value, stamped again by an old client, does not come back', () => {
+    const T = 1_796_626_080_000;
+    const first: Row = { w: 120, reps: '10', rpe: 7.5 };
+    const second: Row = { ...first, w: 102, editedAt: T, ...correctionMark(first, T) };
+    const third: Row = { ...second, w: 104, editedAt: T + 1000, ...correctionMark(second, T + 1000) };
+    expect(laterRow(third, { ...first, editedAt: T + 60_000 })).toMatchObject({ w: 104 });
+    expect(laterRow(third, { ...second, editedAt: T + 60_000 })).toMatchObject({ w: 104 });
   });
 });

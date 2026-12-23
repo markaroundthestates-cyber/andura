@@ -18,6 +18,7 @@ import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
 import { refreshPRRecordsFromLogs, enrichExercisesWithPR, savedBefore } from '../lib/prRecordsWriteback';
 import { getTombstones, markTombstones } from '../../util/tombstones.js';
+import { correctionMark } from '../../util/correctedRow.js';
 import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
@@ -819,7 +820,7 @@ export function agreeWithLogs(
       } else {
         const fixed = applySetEditToLogs(nextLogs ?? logs, set.timestamp, { kg: set.kg, reps: set.reps, rating: set.rating });
         if (!fixed) return;
-        nextLogs = fixed.map((r) => (r.ts === set.timestamp ? { ...r, editedAt: setAt } : r));
+        nextLogs = fixed.map((r) => (r.ts === set.timestamp ? { ...r, ...correctionMark(row, setAt), editedAt: setAt } : r));
       }
       lifts.add(key);
       fromTs = Math.min(fromTs, sess.ts);
@@ -906,13 +907,12 @@ export function recomputeExercisePRFlags(
 }
 
 /** Carry the re-stamped flags onto the durable log rows of the changed sessions (the
- *  proactive "record recent" reads logs[].isPR). A row that changes gets `editedAt`, like
- *  a corrected set. Returns the new array, or null when no row changed. */
+ *  proactive "record recent" reads logs[].isPR). No `editedAt`: nobody corrected these sets.
+ *  Returns the new array, or null when no row changed. */
 export function applyPRFlagsToLogs(
   logs: ReadonlyArray<LogEntry>,
   changed: ReadonlyMap<number, LastSessionSummary>,
   key: string,
-  editedAt: number,
 ): LogEntry[] | null {
   const flagAt = new Map<number, boolean>();
   for (const sess of changed.values()) {
@@ -927,20 +927,41 @@ export function applyPRFlagsToLogs(
     if (pr === undefined || row.ex !== key || pr === !!row.isPR) return row;
     touched = true;
     const { isPR: _pr, ...rest } = row;
-    return { ...rest, ...(pr ? { isPR: true } : {}), editedAt } as LogEntry;
+    return { ...rest, ...(pr ? { isPR: true } : {}) } as LogEntry;
+  });
+  return touched ? out : null;
+}
+
+/** The log rows carry the badges of the history: a merged row can bring those another device had
+ *  before the pull. Null when none differs. */
+export function badgesOntoLogs(
+  sessions: ReadonlyArray<LastSessionSummary>,
+  logs: ReadonlyArray<LogEntry>,
+): LogEntry[] | null {
+  const sets = new Map<number, { pr: boolean; ex: SessionExerciseBreakdown }>();
+  for (const sess of sessions) {
+    for (const ex of sess?.exercises ?? []) for (const s of ex?.sets ?? []) sets.set(s.timestamp, { pr: !!s.isPR, ex });
+  }
+  let touched = false;
+  const out = logs.map((row) => {
+    const set = sets.get(row?.ts);
+    if (!set || set.pr === !!row.isPR || row.ex !== logKeyOfExercise(set.ex)) return row;
+    touched = true;
+    const { isPR: _pr, ...rest } = row;
+    return { ...rest, ...(set.pr ? { isPR: true } : {}) } as LogEntry;
   });
   return touched ? out : null;
 }
 
 /** dp_pr_flags_recompute_v1 — after an Istoric correction or a delete: re-stamp the PR
- *  flags of the affected lifts in the history + the log rows. Returns the new history
- *  (changed sessions carry `editedAt`, so the other devices take them), or null when no
- *  flag moved. Soft-fail: a throw leaves the flags as they were. */
+ *  flags of the affected lifts in the history + the log rows. Returns the new history, or null
+ *  when no flag moved. The changed sessions get no `editedAt`: stamped as if edited, their old
+ *  loads beat a real correction made on another device. The other devices re-stamp theirs when
+ *  they pull (storeSync _agreeWorkout). Soft-fail: a throw leaves the flags as they were. */
 export function restampPRFlags(
   sessions: ReadonlyArray<LastSessionSummary>,
   keys: ReadonlyArray<string>,
   fromTs: number,
-  editedAt: number,
 ): LastSessionSummary[] | null {
   if (!isEnabled('dp_pr_flags_recompute_v1')) return null;
   try {
@@ -950,11 +971,8 @@ export function restampPRFlags(
     for (const key of new Set(keys)) {
       const changed = recomputeExercisePRFlags(next ?? sessions, key, fromTs, logs);
       if (changed.size === 0) continue;
-      next = (next ?? sessions).map((sess) => {
-        const c = changed.get(sess.ts);
-        return c ? { ...c, editedAt } : sess;
-      });
-      const newLogs = applyPRFlagsToLogs(logs, changed, key, editedAt);
+      next = (next ?? sessions).map((sess) => changed.get(sess.ts) ?? sess);
+      const newLogs = applyPRFlagsToLogs(logs, changed, key);
       if (newLogs) { logs = newLogs; logsChanged = true; }
     }
     if (logsChanged) DB.set('logs', logs);

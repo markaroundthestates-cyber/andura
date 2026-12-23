@@ -29,6 +29,7 @@ import { ACCOUNT_CHOICE_KEYS, ACCOUNT_CHOICES_EVENT, COACH_RELEVANT_KEYS, DYNAMI
 import { getAuthState, getIdToken } from './auth.js';
 import { isEnabled } from './util/featureFlags.js';
 import { recordContradictedBy } from './engine/prEngine.js';
+import { laterRow } from './util/correctedRow.js';
 import { DATA_OWNER_UID_KEY, ownedByAnother } from './util/dataOwner.js';
 import { activityLogOn, activityLogOffForAccount, newestActivityChoice, nobodyLoggedSince, OLD_COPY_DELETED_KEY } from './util/activityLog.js';
 import { markUnsent, settleUnsent, takeUnsent, unsentNodes } from './util/unsent.js';
@@ -969,7 +970,7 @@ export async function syncFromFirebase() {
             const i = byTs.get(e.ts);
             if (i === undefined) { merged.push(e); return; }
             // A set corrected on another device (Codex audit 12-15, sync #8): the later edit wins.
-            if ((Number(e?.editedAt) || 0) > (Number(merged[i]?.editedAt) || 0)) merged[i] = e;
+            merged[i] = laterRow(merged[i], e);
           });
           merged.sort((a, b) => (b.ts || 0) - (a.ts || 0));
           // pr-records is curated as ONE entry per exercise; the ts-uniqueness
