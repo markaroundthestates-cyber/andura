@@ -8,6 +8,7 @@
 // caller reads ~8 sessions; here distinct sessions are counted and the newest gap wins.
 
 import { isEnabled } from '../../util/featureFlags.js';
+import { withoutFinishers } from './finishers.js';
 import { loneLastAnchor, sessionTopSet } from './baseLookback.js';
 
 // dp_pregap_skip_lone_v1 (Codex fix-review 12-16 ww #1) — a lone typo on the last set
@@ -23,7 +24,7 @@ import { loneLastAnchor, sessionTopSet } from './baseLookback.js';
  * @param {Array<any>} logs @param {number} start
  * @param {number} asked fewest reps of a full set
  */
-const preGapRow = (logs, start, asked) => (isEnabled('dp_pregap_top_set_v1') && sessionTopSet(logs.slice(start, start + 12), asked, true))
+const preGapRow = (logs, start, asked) => (isEnabled('dp_pregap_top_set_v1') && sessionTopSet(withoutFinishers(logs.slice(start, start + 24)).slice(0, 12), asked, true))
   || (isEnabled('dp_pregap_skip_lone_v1') ? loneLastAnchor(logs.slice(start, start + 12), logs.slice(start)) : logs[start]);
 
 // dp_return_anchor_chain_v1 (audit 12-20 engine-2) — a lift trained every 3-4 weeks is

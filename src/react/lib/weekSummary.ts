@@ -5,6 +5,7 @@ import { DB } from '../../db.js';
 import { listed, weekSummary } from '../../engine/weekSummary';
 import type { WeekLift } from '../../engine/weekSummary';
 import type { TrendSetRow } from '../../engine/progressTrend';
+import { withoutFinishers } from '../../engine/dp/finishers.js';
 import { resolveExerciseName } from '../../engine/exerciseLibrary.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { toExerciseDisplay } from './exerciseDisplay';
@@ -27,7 +28,7 @@ export interface WeekSummaryView {
 export function readWeekSummary(now: number = Date.now()): WeekSummaryView | null {
   if (!isEnabled('progres_week_summary_v1')) return null;
   // One lift whatever name its rows were logged under (RO, EN, a renamed exercise).
-  const rows = listOf(DB.get('logs') as TrendSetRow[] | undefined).map((r) => (r.ex ? { ...r, ex: resolveExerciseName(r.ex) ?? r.ex } : r));
+  const rows = withoutFinishers(listOf(DB.get('logs') as TrendSetRow[] | undefined).map((r) => (r.ex ? { ...r, ex: resolveExerciseName(r.ex) ?? r.ex } : r)));
   const week = weekSummary(rows, localKey(now));
   if (!week || week.best.length + week.held === 0) return null;
   const named = (lifts: readonly WeekLift[]): Named[] => listed(lifts).map((l) => ({ ...l, name: toExerciseDisplay(l.ex).name }));

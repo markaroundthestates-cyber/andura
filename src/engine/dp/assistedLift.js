@@ -4,7 +4,6 @@
 // and more help was a record. These lifts get their own progression here (stronger = one pin
 // less help, too hard = one pin more), and their kg never counts as strength or tonnage.
 
-import { EXERCISE_METADATA } from '../exerciseLibrary.js';
 import { engineBodyweightKg } from '../bodyweight.js';
 import { now as clockNow } from '../clock.js';
 import { DB } from '../../db.js';
@@ -12,24 +11,9 @@ import { getNextWeightGym, getPrevWeightGym, roundToEquipmentWeight } from '../.
 import { isEnabled } from '../../util/featureFlags.js';
 import { openZero, zeroTries } from './zeroTry.js';
 import { lastWasRushed } from './shortRest.js';
+import { ASSISTED, isAssisted } from './assistedNames.js';
 
-/** Each lift with the same movement done without help (its logs carry the body weight). */
-const ASSISTED = /** @type {Record<string, string[]>} */ ({
-  'Assisted Dip Machine': ['Dip'],
-  'Band-Assisted Dip': ['Dip'],
-  'Band-Assisted Pull-up': ['Pull-up', 'Chin-up'],
-  'Assisted Pullup Machine': ['Pull-up', 'Chin-up'],
-  'Chin-Up Assisted Band': ['Chin-up', 'Pull-up'],
-  'Chin-Up Assisted Machine': ['Chin-up', 'Pull-up'],
-  'Nordic Hamstring Curl Assisted': [],
-});
-/** Old sessions carry only the Romanian name. */
-const NAMES = new Set(Object.keys(ASSISTED).flatMap((n) => [n, /** @type {any} */ (EXERCISE_METADATA)[n]?.nameRo ?? n]));
-
-/** The logged kg of this lift is help. @param {string|null|undefined} name @returns {boolean} */
-export function isAssisted(name) {
-  return typeof name === 'string' && NAMES.has(name) && isEnabled('dp_assisted_lifts_v1');
-}
+export { isAssisted };
 
 /** @param {string} ex an assisted lift @returns {string[]} the same movement without help */
 export const freeVersionsOf = (ex) => ASSISTED[ex] ?? [];

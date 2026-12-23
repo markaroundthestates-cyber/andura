@@ -42,7 +42,7 @@ import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js';
 import { isPinnedPainful } from './dp/painMemory.js';
-import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
+import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js'; import { withoutFinishers } from './dp/finishers.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
 import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare, shownKg } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
@@ -657,7 +657,7 @@ export const DP = {
   // ceiling's attainable fraction). Rows are SETS: 12 rows were ~4 days (dp_training_age_all_v1).
   /** @param {string} ex @returns {number} */
   _trainingAge(ex) {
-    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = readOnlyLogs(ex, n) ?? this.getLogs(ex, n, true);
+    const n = isEnabled('dp_training_age_all_v1') ? Infinity : 12; const logs = withoutFinishers(readOnlyLogs(ex, n) ?? this.getLogs(ex, n, true));
     const days = new Set();
     for (const l of logs) {
       const ts = Number(l.ts);
@@ -818,7 +818,7 @@ export const DP = {
   // gated) — and even on, the bias only enters e1RM via _rirFromRpe.
   /** @param {boolean} [isInCut] @returns {void} */
   learnTemperament(isInCut = false) {
-    const logs = /** @type {Array<{ex?:string, w?:number, reps?:number|string, rpe?:number, ts?:number}>} */ (DB.get('logs')) || [];
+    const logs = /** @type {Array<{ex?:string, w?:number, reps?:number|string, rpe?:number, ts?:number}>} */ (withoutFinishers(DB.get('logs') || []));
     if (!Array.isArray(logs) || logs.length === 0) return;
     // Group eligible sets per exercise (oldest-first per exercise for a stable fold).
     const byEx = /** @type {Record<string, Array<any>>} */ ({});
@@ -2632,7 +2632,7 @@ export const DP = {
     // load axis is reps, not external kg). Orthogonal to _recordSessionBias (load-
     // deviation bucket EMA) and muscleRecovery (across-session hours) — no double-
     // count: those never see this session's plan-ordered synergist volume.
-    const synergistLoad = isEnabled('dp_prefatigue_relative_v1') ? applyRelativePreFatigue(this, ex, result, priorExercises, allLoggedRows() ?? DB.get('logs')) : this.accumulateSynergistLoad(priorExercises || []);
+    const synergistLoad = isEnabled('dp_prefatigue_relative_v1') ? applyRelativePreFatigue(this, ex, result, priorExercises, withoutFinishers(/** @type {any} */ (allLoggedRows() ?? DB.get('logs')))) : this.accumulateSynergistLoad(priorExercises || []);
     const discountFraction = this.synergistDiscountFraction(ex, synergistLoad);
     if (discountFraction > 0 && Number.isFinite(result.kg) && result.kg > 0) {
       const preKg = result.kg;
