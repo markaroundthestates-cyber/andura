@@ -40,7 +40,7 @@ export const loadsLowerBack = (ex) => isExcludedMovement(
   ex, movementKey(ex, getExerciseMetadata(ex)).split('::')[1] ?? '', buildExclusionTokens(['spate'], ['lumbar']));
 
 /** @param {string} ex @param {number} now */
-function hurts(ex, now) {
+export function hurts(ex, now) {
   if (isPinnedPainful(ex) || isHeldForPain(ex)) return true;
   const m = musclesForExercise(ex);
   const groups = new Set([...(m?.primary ?? []), ...(m?.secondary ?? [])].map(headToBig11));

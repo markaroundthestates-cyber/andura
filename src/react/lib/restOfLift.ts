@@ -61,7 +61,7 @@ export function restOfLift(
     const kg = Number(last.w) || shown.kg;
     const recKg = Number(last.rk) || shown.kg;
     const step = readOnlyDP.checkInSessionAdjust(name, [rpe], [reps], {
-      energyPhase: resolveActivePhase(), recKg, recReps: shown.reps, loggedKg: kg, wasManualOverride: kg !== recKg, userConfirmed: true,
+      energyPhase: resolveActivePhase(), recKg, recReps: shown.reps, loggedKg: kg, wasManualOverride: kg !== recKg, userConfirmed: true, planReps: morning.targetReps,
     }) as { dir?: 'down' | 'up'; newKg?: number; newReps?: number };
     const down = step.dir === 'down';
     const onKg = down ? step.newKg ?? kg : kg;

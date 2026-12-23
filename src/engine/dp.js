@@ -27,7 +27,7 @@ import {
   NOF1_ARMS,
 } from './dp/nof1.js';
 import { ceilingE1RM, gainDecay, deficitClimbFactor, tendonLoadRateCap, classifyPattern, transferCompatibleLifts, samePatternTrainedSince } from './dp/ceiling.js';
-import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js'; import { curlShare, curlRound } from './dp/curlTransfer.js'; import { firstLoadByRisk } from './dp/failRisk.js';
+import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js'; import { curlShare, curlRound } from './dp/curlTransfer.js'; import { firstLoadByRisk } from './dp/failRisk.js'; import { firstSetTarget } from './dp/firstSet.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
@@ -2241,13 +2241,12 @@ export const DP = {
    * @param {string} ex
    * @param {number[]} recentRPEs RPE per logged set (last = most recent).
    * @param {number[]} recentReps reps per logged set (last = most recent).
-   * @param {{ recKg?: number, recReps?: number, loggedKg?: number, setIdx?: number, nowMs?: number, userConfirmed?: boolean, wasManualOverride?: boolean, energyPhase?: string | null } | number} [opts]
+   * @param {{ recKg?: number, recReps?: number, loggedKg?: number, setIdx?: number, nowMs?: number, userConfirmed?: boolean, wasManualOverride?: boolean, planReps?: number, energyPhase?: string | null } | number} [opts]
    *   Optional context: recKg/recReps = what was RECOMMENDED for the set just
    *   logged; loggedKg = the load the user ACTUALLY logged for that set (defaults
    *   to the DP history lastW when omitted); setIdx = 0-based position of the NEXT
    *   set (fatigue); userConfirmed = the user explicitly confirmed a flagged
-   *   fat-finger value (#5/A) so calibration may learn from it. A bare number is
-   *   accepted as legacy `nowMs` for back-compat.
+   *   fat-finger value (#5/A) so calibration may learn from it; planReps = dp/firstSet.js. A bare number = legacy `nowMs`.
    */
   checkInSessionAdjust(ex, recentRPEs, recentReps, opts) {
     const ctx = (typeof opts === 'number' || opts == null) ? { nowMs: opts } : opts;
@@ -2380,6 +2379,7 @@ export const DP = {
     const recReps = Number(ctx.recReps);
     const haveRec = Number.isFinite(recKg) && recKg > 0 && Number.isFinite(recReps) && recReps > 0;
     const failed = haveRec && !isStrength && isEnabled('dp_failed_set_lighten_v1') ? failedSetTarget({ kg: loggedKg, recKg, reps: loggedReps, recReps, rpe: lastRPE }, { prev: (kg) => getPrevWeightGym(kg, ex), ableKg: (kg, reps) => this.roundToStep(this._kgFromE1RM(this.e1RMForSet(kg, reps, lastRPE, ex) ?? 0, recReps) || kg, ex), t }) : null; if (failed) return failed;
+    const first = haveRec && !this.getLogs(ex, 1, true).length ? firstSetTarget(ex, { kg: loggedKg, recKg, reps: loggedReps, recReps, planReps: ctx.planReps, rpes: recentRPEs, rMax, strength: isStrength }, { next: (kg) => getNextWeightGym(kg, ex), prev: (kg) => getPrevWeightGym(kg, ex), t }) : null; if (first) return first;
     if (haveRec && loggedReps != null && loggedReps > 0 && !(isEnabled('dp_insession_override_follow_v1') && overrideReadsLoad({ ...ctx, loggedKg, recKg, isStrength }))) {
       const recVol = recKg * recReps;
       const loggedVol = loggedKg * loggedReps;

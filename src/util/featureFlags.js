@@ -3572,6 +3572,12 @@ export const FLAGS = Object.freeze({
   //   took the load of both arms. ON: one more 0.9 margin and the pin under, one arm's share for the
   //   one-arm cable (dp/curlTransfer.js). Pinned OFF in fp + sims.
   dp_curl_transfer_careful_v1: { rollout: 1, default: true },
+  // dp_first_set_fit_v1 (founder 2026-12-23) — the first load of a new lift is a guess, and an easy set
+  //   at it only added a rep: the load waited for the next workout. ON, only with no history: the next
+  //   set climbs as far as the spare reps cover (at most two pins, one where a failed rep has a price),
+  //   otherwise adds reps; a set clearly short steps down (dp/firstSet.js). Never after a hard set, with
+  //   pain, on a deload or adjusted day. Pinned OFF in fp + sims.
+  dp_first_set_fit_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

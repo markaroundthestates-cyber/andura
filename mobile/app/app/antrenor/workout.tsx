@@ -887,7 +887,7 @@ function WorkoutScreen(): React.JSX.Element {
         setIdx: currentSetIdx,
         rated: [...(history[safeExIdx] ?? []), { reps: repsInput, rating }],
         recKg, recReps, kg: kgInput, effKg, wasManualOverride, userConfirmed,
-        slotAt, shaped: setShape !== null, sessionStart,
+        slotAt, shaped: setShape !== null, plainDay: intensityMod === 'normal', sessionStart,
       }));
     }
 
@@ -1321,7 +1321,7 @@ function WorkoutScreen(): React.JSX.Element {
         const logged = useWorkoutStore.getState().history[safeExIdx] ?? [];
         const next = nextAfterEdit({
           exercise: currentExercise, logged, setIdx: editingSet,
-          slotAt, shaped: setShape !== null, sessionStart, userConfirmed: editSetError !== null,
+          slotAt, shaped: setShape !== null, plainDay: intensityMod === 'normal', sessionStart, userConfirmed: editSetError !== null,
         });
         if (next) showNext(logged.length, next);
       }

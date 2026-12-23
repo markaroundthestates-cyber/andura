@@ -30,15 +30,15 @@ export function moveTargets(lifts: readonly TodayLift[], from: TodayLift | undef
 }
 
 /** What the workout screen plans for set `k` of a lift today (the day's intensity included). */
-function slotsOf(ex: PlannedExercise, s: WorkoutState): Pick<SetDone, 'slotAt' | 'shaped'> {
+function slotsOf(ex: PlannedExercise, s: WorkoutState): Pick<SetDone, 'slotAt' | 'shaped' | 'plainDay'> {
   const load = s.sessionExercises?.sessionStart === s.sessionStart ? s.sessionExercises?.load : undefined;
   const mod = s.sessionContext?.painContext != null ? 'minus' : s.sessionContext?.userIntensity ?? load?.intensityMod ?? 'normal';
   if (mod === 'minus' || mod === 'plus') {
     const kg = scaledTargetKg(ex, mod, { energyAdjustment: load?.energyAdjustment ?? null, deloadPctDecrement: load?.deloadPctDecrement ?? null });
-    return { slotAt: () => ({ kg, reps: ex.targetReps }), shaped: false };
+    return { slotAt: () => ({ kg, reps: ex.targetReps }), shaped: false, plainDay: false };
   }
   const shaped = !ex.isBodyweight && ((ex.setTargets?.length ?? 0) >= 2 || (Number(ex.openKg) > 0 && Number(ex.openKg) < ex.targetKg));
-  return { slotAt: (k) => plannedSet(ex, k), shaped };
+  return { slotAt: (k) => plannedSet(ex, k), shaped, plainDay: true };
 }
 
 /** The question the engine was asked after set `i` of a lift. */

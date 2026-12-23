@@ -36,6 +36,8 @@ export interface SetDone {
   slotAt: (k: number) => Slot;
   /** The lift carries a set shape today (opener, top, back-offs). */
   shaped: boolean;
+  /** Neither lightened (deload, pain, "Mai usor") nor "Mai greu" today: a first set may correct its load. */
+  plainDay: boolean;
   sessionStart: number | null;
   /** When it was done, if not now (a workout learned again). */
   nowMs?: number;
@@ -95,6 +97,7 @@ export function askNext(d: SetDone): { next: NextSet; adjust: Adjust } {
     setIdx: setIdx + 1,
     // A flagged outlier he confirmed is learned from; otherwise the engine skips it.
     userConfirmed: d.userConfirmed,
+    ...(d.plainDay ? { planReps: curSlot.reps } : {}),
     ...(d.nowMs === undefined ? {} : { nowMs: d.nowMs }),
   })) as Adjust;
 
