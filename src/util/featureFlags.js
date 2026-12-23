@@ -2371,7 +2371,9 @@ export const FLAGS = Object.freeze({
   // dp_floor_spare_focus_lift_v1 (plan check 2026-12-23) - a beginner with a chest focus got three chest
   // lifts of two sets on both upper days and no shoulder lift all week. The third lift of a focus group
   // may give its place to a group with none. OFF -> focus lifts are never given. Pinned OFF in fp and calibration.
-  dp_floor_spare_focus_lift_v1: { rollout: 1, default: true },
+  // Off since the re-check of the same day: it gave shoulders back (weeks at 0 sets 8 to 5) but took the
+  // biceps to 0 in more weeks (95 to 101 of 253).
+  dp_floor_spare_focus_lift_v1: { rollout: 0, default: false },
   // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
   // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
   // order. Pinned OFF in fp and calibration.
