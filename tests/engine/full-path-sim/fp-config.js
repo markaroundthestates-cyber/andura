@@ -164,6 +164,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_calves_close_legs_v1',
   'dp_picked_time_rotates_v1',
   'dp_time_pick_one_day_v1',
+  'dp_time_per_day_v1',
   'dp_lower_focus_upper_75_v1',
   'dp_beginner_upper_one_each_v1',
   'dp_chest_focus_two_back_v1',

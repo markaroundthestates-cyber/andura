@@ -3,11 +3,17 @@
 // inside those minutes. What stays out goes first at the next session that can train it, read from
 // the logs, so nothing has to be remembered and what he really did is what counts. Sets never go
 // over the planned ones: a short day is not made up by a heavier one. No minutes picked = this
-// file is not reached. Pure, except pickedMinutes, which reads the pick.
+// file is not reached. Pure, except the readers of the pick and of the weekday setting.
+// dp_time_per_day_v1 (founder 2026-12-23, idea 154): the usual minutes of a weekday (Settings > Profile)
+// are the pick of that day until he picks something else for today, "no limit" included.
 
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
+import { gluteShare } from '../../engine/schedule/gluteCredit.js';
 import { isEnabled } from '../../util/featureFlags.js';
+import { useOnboardingStore } from '../stores/onboardingStore';
+import type { UsualMinutes } from '../stores/onboardingStore';
+import { useScheduleStore } from '../stores/scheduleStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 
 interface Row { name: string; engineName?: string; sets: number }
@@ -25,22 +31,64 @@ const groupOfName = (name: string): string =>
 const groupOf = (e: Row): string => groupOfName(e.engineName ?? e.name);
 const dayOf = (ms: number): string => new Date(ms).toDateString();
 
+export const TIME_CHOICES = [30, 45, 60, 90] as const;
+/** Monday first, as the calendar. Letters, not 0-6: RTDB turns number keys into a list. */
+export const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+/** "No limit" picked for today on a day that has usual minutes. */
+const NO_LIMIT_TODAY = 0;
+
 /**
- * The minutes he picked for `date`, or null. A pick belongs to the day it was made (or to the
- * session under way that started on it): yesterday's never shortens today, today's never the
+ * What he picked for `date` on the time screen, or null. A pick belongs to the day it was made (or to
+ * the session under way that started on it): yesterday's never shortens today, today's never the
  * other days of the week.
  */
-export function pickedMinutes(date: Date = new Date()): number | null {
+function dayPick(date: Date): number | null {
   const { sessionTimeBudgetMin: min, sessionTimeBudgetAt: at, sessionStart } = useWorkoutStore.getState();
-  if (typeof min !== 'number' || !Number.isFinite(min) || min <= 0) return null;
+  if (typeof min !== 'number' || !Number.isFinite(min) || min < 0) return null;
   if (typeof at !== 'number' || !isEnabled('dp_time_pick_one_day_v1')) return min;
   const running = sessionStart !== null && dayOf(at) === dayOf(sessionStart) && dayOf(date.getTime()) === dayOf(Date.now());
   return running || dayOf(at) === dayOf(date.getTime()) ? min : null;
 }
 
+/** The usual minutes of a weekday (Monday = 0), or null: none set, or no training day this week. */
+function usualOf(dayIdx: number): number | null {
+  if (!isEnabled('dp_time_per_day_v1')) return null;
+  const min = useOnboardingStore.getState().data.usualMinutes?.[WEEKDAY_KEYS[dayIdx]!];
+  if (typeof min !== 'number' || !(min > 0)) return null;
+  return useScheduleStore.getState().days[dayIdx] === 'training' ? min : null;
+}
+
+/** A session that runs past midnight keeps the minutes of the day it started on. */
+function usualMinutes(date: Date): number | null {
+  const { sessionStart } = useWorkoutStore.getState();
+  const from = sessionStart !== null && dayOf(date.getTime()) === dayOf(Date.now()) ? new Date(sessionStart) : date;
+  return usualOf((from.getDay() + 6) % 7);
+}
+
+/** Does any training day of the week have usual minutes? */
+export const hasUsualMinutes = (): boolean => WEEKDAY_KEYS.some((_, i) => usualOf(i) !== null);
+
+/** The minutes `date` is built for, or null = no limit: today's pick, else the weekday's usual ones. */
+export function pickedMinutes(date: Date = new Date()): number | null {
+  const pick = dayPick(date);
+  return pick === null ? usualMinutes(date) : pick === NO_LIMIT_TODAY ? null : pick;
+}
+
+/** A tap on the time screen; null = no limit, also over the weekday's usual minutes. */
+export function pickToday(min: number | null): void {
+  useWorkoutStore.getState().setSessionTimeBudgetMin(min ?? (usualMinutes(new Date()) === null ? null : NO_LIMIT_TODAY));
+}
+
+/** The setting with one weekday changed; null = no limit. Nothing left = null. */
+export function withUsualMinutes(all: UsualMinutes | null | undefined, dayIdx: number, min: number | null): UsualMinutes | null {
+  const { [WEEKDAY_KEYS[dayIdx]!]: _was, ...rest } = all ?? {};
+  const next: UsualMinutes = min === null ? rest : { ...rest, [WEEKDAY_KEYS[dayIdx]!]: min };
+  return Object.keys(next).length > 0 ? next : null;
+}
+
 /** The time screen opens on a pick from another day: it is gone. */
 export function dropOldPick(): void {
-  if (useWorkoutStore.getState().sessionTimeBudgetMin !== null && pickedMinutes() === null) {
+  if (useWorkoutStore.getState().sessionTimeBudgetMin !== null && dayPick(new Date()) === null) {
     useWorkoutStore.getState().setSessionTimeBudgetMin(null);
   }
 }
@@ -139,6 +187,29 @@ export function fitPickedTime<T extends Row>(
     }
   }
   return day();
+}
+
+/**
+ * dp_time_per_day_v1 - sets each group needs on `today` for the week to reach its minimum, given what the
+ * other days really hold: a day with sets logged counts those, any other day its plan inside its own
+ * minutes. A longer day takes over what a shorter one cannot hold.
+ */
+export function needsBesideWeek(
+  { minimums, logged, planned, today }: {
+    minimums: Readonly<Record<string, number>>;
+    logged: Readonly<Record<number, Record<string, number>>>;
+    planned: Readonly<Record<number, ReadonlyArray<Row>>>;
+    today: number;
+  },
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const sets = (d: number, g: string): number => logged[d]?.[g] ?? (logged[d] || d === today ? 0
+    : (planned[d] ?? []).reduce((n, e) => n + (groupOf(e) === g ? e.sets : g === 'fese' ? e.sets * gluteShare(e.engineName ?? e.name) : 0), 0));
+  for (const [g, min] of Object.entries(minimums)) {
+    const left = Math.ceil(WEEKDAY_KEYS.reduce((n, _, d) => n - sets(d, g), min));
+    if (left > 0) out[g] = left;
+  }
+  return out;
 }
 
 /** Groups with a weekly minimum that got nothing today, a first session of the day included; the plan's order. */
