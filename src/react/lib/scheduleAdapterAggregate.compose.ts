@@ -30,6 +30,9 @@ import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
+import { onLadders, ownRepsOf } from '../../engine/dp/bodyweightLadder.js';
+import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
+import { getMissingEquipment } from '../../engine/schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
@@ -287,7 +290,7 @@ function zeroKgRows(name: string): Array<{ ts?: number }> {
  *   range MAX, isolation at MIN (resolveRestSec). null → 90s fallback.
  */
 function toPlannedExercise(
-  engineEx: { name: string; sets: number },
+  engineEx: { name: string; sets: number; ownReps?: { reps: number; last: number } },
   idx: number,
   experienceEn: string,
   readinessScore: number | null,
@@ -488,7 +491,7 @@ function toPlannedExercise(
   const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
-  const targetKg = fromAssisted ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  const targetKg = fromAssisted || engineEx.ownReps ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is
@@ -501,7 +504,7 @@ function toPlannedExercise(
   // and a prescribed DURATION (targetSec) is emitted instead. A load may still ride
   // (a weighted plank / a farmer's-walk carry) — targetKg is kept as-is.
   // dp_bodyweight_reps_progress_v1 — logged at 0 kg, so DP sees no history: reps from the log.
-  const bwNext = fromAssisted ?? (isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
+  const bwNext = engineEx.ownReps ?? fromAssisted ?? (isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
     ? bodyweightNextSession(zeroKgRows(engineEx.name), DP.getRepsRange(engineEx.name)[1] ?? 12)
     : null);
   const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? targetReps;
@@ -667,8 +670,14 @@ export function buildSwappedExercise(
     (prescribedSets as number) > 0
       ? Math.round(prescribedSets as number)
       : SWAP_FALLBACK_SETS;
+  const ownReps = availableEquipmentFor({
+    equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
+    bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
+  }, getMissingEquipment()).noStation
+    ? ownRepsOf(engineName, { who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null }, rowsOf: zeroKgRows })
+    : null;
   const planned = toPlannedExercise(
-    { name: engineName, sets },
+    { name: engineName, sets, ...(ownReps ? { ownReps } : {}) },
     idx,
     experienceEn,
     readinessScore,
@@ -1822,13 +1831,23 @@ export async function composePlannedWorkoutToday(
       : stationed;
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
     const equipmentOk = usedVariantEquipmentGate(userState.user);
-    const planExercises: ReadonlyArray<(typeof usedExercises)[number] & { easierOf?: string }> = isEnabled('dp_bottom_rung_swap_v1')
+    type Slot = (typeof usedExercises)[number] & { easierOf?: string; ownReps?: { reps: number; last: number } };
+    const easierExercises: ReadonlyArray<Slot> = isEnabled('dp_bottom_rung_swap_v1')
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
         minReps: (n) => Math.min(DP.getPhaseAwareRepRange(n, false)[0] ?? 8, repRangeMod?.[0] ?? Infinity),
         allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
       })
       : usedExercises;
+    // dp_bodyweight_ladder_v1 — nothing to load at home: the variant he can do, with its reps.
+    const planExercises: ReadonlyArray<Slot> = availableEquipmentFor(userState.user, getMissingEquipment()).noStation
+      ? onLadders(easierExercises, {
+        who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null },
+        rowsOf: zeroKgRows,
+        allowed: (n) => equipmentOk(n) && mayPlan(n, refusedNow),
+        now: now.getTime(),
+      })
+      : easierExercises;
     // The evening half of a workout started in the morning: its sets are the ones still owed.
     const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
       .some((a) => a.kind === 'second-session' && a.cause === 'finish');
@@ -1837,7 +1856,7 @@ export async function composePlannedWorkoutToday(
     for (let idx = 0; idx < planExercises.length; idx++) {
       const ex = planExercises[idx]!;
       const easierNote = ex.easierOf
-        ? { swapReason: t('workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
+        ? { swapReason: t(ex.ownReps ? 'workout.preview.tooHardVariant' : 'workout.preview.tooHeavyAtBottom', { original: toExerciseDisplay(ex.easierOf).name }) } : null;
       const step = await composeStep(run, 'exercise', () => {
       // priorExercises = the exercises positioned BEFORE this one in today's plan,
       // so a small-muscle isolation later in the session is discounted for the

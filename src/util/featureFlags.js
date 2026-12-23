@@ -3541,6 +3541,16 @@ export const FLAGS = Object.freeze({
   //   set for the pump, a drop set, and a light set or superset partner beside another lift stay
   //   in the log and the week's volume, but teach nothing. dp/finishers.js. Pinned OFF in fp + sims.
   dp_finisher_sets_v1: { rollout: 1, default: true },
+  // dp_no_bar_no_bar_lifts_v1 (founder 2026-12-23) — "Doar corpul" in the equipment profile planned
+  //   Pull-up 3x8 and Dip 4x8 for a beginner with no bar. ON: a profile without a barbell, machine or
+  //   cable gets no lift that needs a pull-up bar, parallel bars or a hyperextension bench, in the plan
+  //   or in a swap, unless he has logged it. scheduleAdapter/availableEquipment.js. Pinned OFF in fp + sims.
+  dp_no_bar_no_bar_lifts_v1: { rollout: 1, default: true },
+  // dp_bodyweight_ladder_v1 (founder 2026-12-23) — with nothing to load, the variant is the load: each
+  //   push-up, row, dip, bridge and calf raise is the version his size, sex, age and level can do; the
+  //   top of the range moves him up, zero or very few reps down. dp/bodyweightLadder.js. Pinned OFF
+  //   in fp + sims.
+  dp_bodyweight_ladder_v1: { rollout: 1, default: true },
   // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
   //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the

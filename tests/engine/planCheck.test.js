@@ -19,7 +19,11 @@ const PEOPLE = {
   'woman of 65, maintenance, 3 days': { days: 3, sex: 'f', data: { age: 65, goal: 'mentenanta' } },
   'dumbbells, no shoulder press, 5 days': { days: 5, sex: 'f', data: { age: 45, equipmentProfile: ['dumbbell'], refusedPatterns: ['overhead-press'] }, only: ['dumbbell', 'bodyweight'] },
   'no equipment, lower back pain, 3 days': { days: 3, sex: 'm', data: { age: 45, equipmentProfile: ['bodyweight'], injury: 'lombar' }, only: ['bodyweight'] },
+  'beginner without equipment, 4 days': { days: 4, sex: 'm', data: { experience: 'incepator', equipmentProfile: ['bodyweight'] }, only: ['bodyweight'], hard: /^(push-up|diamond|decline|pike)/i },
+  'woman of 65 without equipment, 3 days': { days: 3, sex: 'f', data: { experience: 'incepator', age: 65, equipmentProfile: ['bodyweight'] }, only: ['bodyweight'], hard: /^(push-up|knee push-up|diamond|decline|pike)/i },
 };
+// Nobody above who trains without a barbell, a machine or a cable has a bar to hang from.
+const BAR = /pull-?up|chin-?up|^dip\b|dip weighted|parallel bars|inverted row (bar|underhand)|hanging|toes-to-bar|hyperextension|glute-ham|nordic/i;
 const FLY = /\bfly\b|pec deck|crossover/i;
 const MAJORS = ['piept', 'spate', 'umeri', 'picioare-quads'];
 const brief = (w) => JSON.stringify(w.exercises.map((e) => [e.engineName, e.sets, e.targetReps, e.targetKg]));
@@ -41,6 +45,8 @@ describe('plan check: the first week', () => {
         const m = getExerciseMetadata(e.engineName);
         if (!canDoExercise(e.engineName)) say(`${e.engineName} is refused or painful`);
         if (p.only && !p.only.includes(m.equipment_type)) say(`${e.engineName} needs ${m.equipment_type}`);
+        if (p.only && BAR.test(e.engineName)) say(`${e.engineName} needs a bar`);
+        if (p.hard?.test(e.engineName)) say(`${e.engineName} is too hard to start with`);
         if (!(e.targetReps > 0 || e.targetSec > 0)) say(`${e.engineName} has no reps or seconds`);
         if (e.targetReps > 0 && !e.isBodyweight && !(e.targetKg > 0)) say(`${e.engineName} has no load`);
         if (e.sets < 2 || e.sets > 5) say(`${e.engineName} ${e.sets} sets`);

@@ -85,7 +85,9 @@ function trainedHinges(name, used, excluded) {
  */
 export function usedVariantEquipmentGate(user) {
   const equipment = availableEquipmentFor(user, getMissingEquipment());
-  return (name) => equipmentAllowsLift(name, equipment);
+  // Only a home without a bar asks what he has logged.
+  const logged = equipment.noBar ? new Set((/** @type {any[]} */ (DB.get('logs') ?? [])).map((/** @type {any} */ l) => l?.ex)) : null;
+  return (name) => equipmentAllowsLift(name, equipment, logged?.has(name) === true);
 }
 
 /**

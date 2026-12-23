@@ -92,6 +92,19 @@ const CUE_KEY_BY_EXERCISE: Readonly<Record<string, string>> = {
   'Leg Curl': 'legCurl',
   'Calf Raise': 'calfRaise',
   'Calf Raises': 'calfRaise',
+
+  // At home: what to hold on to, and that it must not move.
+  'Wall Push-up': 'wallPushUp',
+  'Incline Push-up': 'inclinePushUp',
+  'Decline Push-up': 'declinePushUp',
+  'Knee Push-up': 'kneePushUp',
+  'Wall Pike Push-up': 'wallPikePushUp',
+  'Bench Dip': 'chairDip',
+  'Bench Dip Knees-Bent': 'chairDip',
+  'Bench Dip Feet-on-Floor': 'chairDip',
+  'Inverted Row Table Low': 'tableRow',
+  'Door Towel Row': 'towelRow',
+  'Slider Hamstring Curl': 'sliderCurl',
 };
 
 /**

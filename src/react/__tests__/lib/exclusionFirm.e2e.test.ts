@@ -46,7 +46,7 @@ function pin(...names: string[]) {
     names.map((n) => [n, { region: 'umar', intensity: 2, pinnedTs: MONDAY - DAY, substitute: null }]),
   )));
 }
-const off = () => localStorage.setItem('_devFlags', JSON.stringify({ dp_exclusion_firm_v1: false }));
+const off = (more = {}) => localStorage.setItem('_devFlags', JSON.stringify({ dp_exclusion_firm_v1: false, ...more }));
 /** Every excluded name, under any name of the same lift. */
 const back = (names: string[], excluded: string[]) => {
   const out = new Set(excluded.map(canonicalLoggedName));
@@ -138,13 +138,16 @@ describe('dumbbell home gym, both hinges excluded', () => {
   const HINGES = ['DB Romanian Deadlift', 'Hyperextension Bodyweight'];
 
   it('the leg day keeps other lifts and neither comes back', async () => {
+    // With his hyperextension bench: without it a dumbbell home has one hinge.
+    const bench = { dp_no_bar_no_bar_lifts_v1: false };
+    localStorage.setItem('_devFlags', JSON.stringify(bench));
     user({ equipmentProfile: HOME });
     expect(await plan(1)).toEqual(expect.arrayContaining(HINGES));
     setMissingEquipmentExercises(HINGES);
     const names = await plan(1);
     expect(back(names, HINGES)).toEqual([]);
     expect(names.length).toBeGreaterThanOrEqual(4);
-    off();
+    off(bench);
     expect(back(await plan(1), HINGES)).toEqual(HINGES);
   });
 });

@@ -30,7 +30,8 @@ describe('the ab work closes the day', () => {
   });
 
   it.each([['dumbbells only', { equipmentProfile: ['dumbbell'] }], ['full gym, lower back pain', { injury: 'lombar' }]])('composed week, %s: abs last, the same lifts and sets', async (_name, data) => {
-    const p = { days: 4, sex: 'm', data: { age: 45, ...data } };
+    // Advanced: a leg day long enough to have work after the abs.
+    const p = { days: 4, sex: 'm', data: { age: 45, experience: 'avansat', ...data } };
     const off = await firstWeek(p, { dp_core_closes_day_v1: false });
     const on = await firstWeek(p);
     const early = (week) => week.filter((w) => {

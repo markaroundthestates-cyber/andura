@@ -279,7 +279,7 @@ export function SetLogInput({
 }: SetLogInputProps): React.JSX.Element {
   const { colors } = useTheme();
   const shapes = useSignatureShapes();
-  const zeroTry = zeroOk && reps === 0 && kg > 0;
+  const zeroTry = zeroOk && reps === 0 && (kg > 0 || isBodyweight);
   const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
 
   const stepKg = (dir: 1 | -1, min: number): number => {
