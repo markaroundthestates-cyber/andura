@@ -8,16 +8,23 @@
 // caller reads ~8 sessions; here distinct sessions are counted and the newest gap wins.
 
 import { isEnabled } from '../../util/featureFlags.js';
-import { loneLastAnchor } from './baseLookback.js';
+import { loneLastAnchor, sessionTopSet } from './baseLookback.js';
 
 // dp_pregap_skip_lone_v1 (Codex fix-review 12-16 ww #1) — a lone typo on the last set
 // before the break (70 among 40s) anchored the comeback, and the per-session ramp carries
 // that anchor for 3 visits (55, 65 instead of ~40). The newest pre-gap row that is not
 // the lone top set (loneTopSet) of the pre-gap window is the anchor.
-/** @param {Array<{ ts: number|string, w: number|string }>} logs @param {number} start */
-const preGapRow = (logs, start) => (isEnabled('dp_pregap_skip_lone_v1')
-  ? loneLastAnchor(logs.slice(start, start + 12), logs.slice(start))
-  : logs[start]);
+//
+// dp_pregap_top_set_v1 (2026-12-23) — that newest row is the back-off when he ends on one:
+// squats 60 x 8, 80 x 7, 80 x 5, 60 x 8 came back from 60, told 50 and did 80. The anchor is the
+// heaviest set of that last session done for the reps asked: a triple at 120 before 90 x 9 does
+// not count, nor the lone typo. A session with no such set keeps the row above.
+/**
+ * @param {Array<any>} logs @param {number} start
+ * @param {number} asked fewest reps of a full set
+ */
+const preGapRow = (logs, start, asked) => (isEnabled('dp_pregap_top_set_v1') && sessionTopSet(logs.slice(start, start + 12), asked, true))
+  || (isEnabled('dp_pregap_skip_lone_v1') ? loneLastAnchor(logs.slice(start, start + 12), logs.slice(start)) : logs[start]);
 
 // dp_return_anchor_chain_v1 (audit 12-20 engine-2) — a lift trained every 3-4 weeks is
 // always on a comeback: each visit anchored on the load the LAST comeback had already cut,
@@ -28,9 +35,10 @@ const preGapRow = (logs, start) => (isEnabled('dp_pregap_skip_lone_v1')
  * @param {Array<{ts: number|string, w: number|string, rk?: number|string, rpe?: number, session?: number}>} logs newest-first
  * @param {number} start first pre-gap row @param {number} gapMs @param {number} gapMinMs
  * @param {(gapMs: number, session: number) => boolean} ramping is a visit this far into a comeback still deloaded
+ * @param {number} asked
  */
-function chainAnchor(logs, start, gapMs, gapMinMs, ramping) {
-  let w = Number(preGapRow(logs, start)?.w);
+function chainAnchor(logs, start, gapMs, gapMinMs, ramping, asked) {
+  let w = Number(preGapRow(logs, start, asked)?.w);
   let longest = gapMs;
   let from = start;
   for (;;) {
@@ -41,7 +49,7 @@ function chainAnchor(logs, start, gapMs, gapMinMs, ramping) {
     const rows = logs.slice(from, end + 1);
     if (!(span >= gapMinMs) || !ramping(span, visitsIn(rows) - 1)) break;
     if (rows.some((r) => Number(r.rpe) >= 8.5 || Number(r.w) < Number(r.rk))) break;
-    const before = Number(preGapRow(logs, end + 1)?.w);
+    const before = Number(preGapRow(logs, end + 1, asked)?.w);
     if (before > w) w = before;
     longest = Math.max(longest, span);
     from = end + 1;
@@ -58,10 +66,11 @@ const visitsIn = (rows) => new Set(rows.map((r) => r.session ?? new Date(Number(
  * @param {number} gapMinMs the trigger gap
  * @param {boolean} perSession dp_return_deload_sessions_v1
  * @param {((gapMs: number, session: number) => boolean) | null} [ramping] dp_return_anchor_chain_v1
+ * @param {number} [asked] fewest reps of a full set (dp_pregap_top_set_v1)
  * @returns {{ gapMs: number, preGapW: number, session: number, from: number, to: number } | null} null = no
  *   qualifying gap; from / to = the last session before it (of the whole chain) and the first one back
  */
-export function findReturnGap(logs, ms, gapMinMs, perSession, ramping = null) {
+export function findReturnGap(logs, ms, gapMinMs, perSession, ramping = null, asked = 8) {
   // Find the gap boundary: the largest span between consecutive (newest-first)
   // logs that exceeds the trigger. logs[i] is newer than logs[i+1]; the span
   // logs[i].ts - logs[i+1].ts is the gap the user took BEFORE logging logs[i].
@@ -85,8 +94,8 @@ export function findReturnGap(logs, ms, gapMinMs, perSession, ramping = null) {
   const gapFromNow = Number.isFinite(lastTs) ? ms - lastTs : 0;
   if (gapFromNow >= gapMinMs && (perSession || gapFromNow >= gapMs)) {
     // First session back, nothing logged post-gap yet. Pre-gap load = last log.
-    if (ramping) return { ...chainAnchor(logs, 0, gapFromNow, gapMinMs, ramping), session: 0, to: ms };
-    return { gapMs: gapFromNow, preGapW: Number(preGapRow(logs, 0)?.w), session: 0, from: lastTs, to: ms };
+    if (ramping) return { ...chainAnchor(logs, 0, gapFromNow, gapMinMs, ramping, asked), session: 0, to: ms };
+    return { gapMs: gapFromNow, preGapW: Number(preGapRow(logs, 0, asked)?.w), session: 0, from: lastTs, to: ms };
   }
   if (boundary >= 0) {
     // Already logged 1+ comeback sessions — we are mid-ramp. Pre-gap load is the
@@ -97,8 +106,8 @@ export function findReturnGap(logs, ms, gapMinMs, perSession, ramping = null) {
       ? visitsIn(logs.slice(0, boundary + 1))
       : boundary + 1;
     const to = Number(logs[boundary].ts);
-    if (ramping) return { ...chainAnchor(logs, boundary + 1, gapMs, gapMinMs, ramping), session, to };
-    return { gapMs, preGapW: Number(preGapRow(logs, boundary + 1)?.w), session, from: Number(logs[boundary + 1].ts), to };
+    if (ramping) return { ...chainAnchor(logs, boundary + 1, gapMs, gapMinMs, ramping, asked), session, to };
+    return { gapMs, preGapW: Number(preGapRow(logs, boundary + 1, asked)?.w), session, from: Number(logs[boundary + 1].ts), to };
   }
   return null;
 }

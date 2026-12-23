@@ -3445,6 +3445,12 @@ export const FLAGS = Object.freeze({
   //   limit (Leg Curl 100 x 8, 22 days off: told 73, did 118 x 9 easily). dp/movementLoad.js,
   //   dp/liftBack.js. Pinned OFF in fp + sims.
   dp_return_sibling_loaded_v1: { rollout: 1, default: true },
+  // dp_pregap_top_set_v1 (2026-12-23) — the return cut started from the last row before the gap,
+  //   the back-off of a top set + back-off session: squats at 80 x 7 then 60 x 8 came back from
+  //   60. ON: from the heaviest set of that session done for the reps asked, so a triple at 120
+  //   before 90 x 9 is no anchor either; and the first cut of a compound rounds down when a pin would pass 70%.
+  //   dp/returnGap.js, dp/liftBack.js. Pinned OFF in fp + sims.
+  dp_pregap_top_set_v1: { rollout: 1, default: true },
   // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
   //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the

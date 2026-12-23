@@ -277,7 +277,7 @@ describe('dp_pregap_skip_lone_v1 — a lone typo before the break does not ancho
   it('flag OFF: the legacy anchor on the newest pre-gap row (70)', () => {
     seed();
     const f = JSON.parse(localStorage.getItem('_devFlags') || '{}');
-    localStorage.setItem('_devFlags', JSON.stringify({ ...f, dp_pregap_skip_lone_v1: false }));
+    localStorage.setItem('_devFlags', JSON.stringify({ ...f, dp_pregap_skip_lone_v1: false, dp_pregap_top_set_v1: false }));
     expect(DP._returnDeload(LP, NOW)?.preGapW).toBe(70);
   });
 });

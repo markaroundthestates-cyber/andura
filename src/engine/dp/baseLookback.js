@@ -256,16 +256,17 @@ export function loneLastAnchor(window, logs) {
  * @template {{ w?: number, reps?: number|string, rpe?: number, ts?: number|string, session?: number, date?: string }} T
  * @param {T[]} rows newest-first
  * @param {number} rMin
+ * @param {boolean} [onlyFull] skip every set under rMin, however it was rated
  * @returns {T|undefined}
  */
-export function sessionTopSet(rows, rMin) {
+export function sessionTopSet(rows, rMin, onlyFull = false) {
   if (!Array.isArray(rows) || !rows[0]) return undefined;
   const key = (/** @type {any} */ l) => l?.session ?? l?.date ?? Math.floor(Number(l?.ts) / 86400000);
   const reps = (/** @type {any} */ l) => parseInt(String(l?.reps), 10);
   const lone = isEnabled('dp_lone_last_anchor_v1') ? loneTopSet(rows) : null;
   const end = rows.findIndex((l) => key(l) !== key(rows[0]));
   const session = (end < 0 ? rows : rows.slice(0, end))
-    .filter((l) => l !== lone && Number(l.w) > 0 && !((Number(l.rpe) || 7) >= 8.5 && !(reps(l) >= rMin)));
+    .filter((l) => l !== lone && Number(l.w) > 0 && !((onlyFull || (Number(l.rpe) || 7) >= 8.5) && !(reps(l) >= rMin)));
   let top;
   for (const l of session) {
     if (!top || Number(l.w) > Number(top.w) || (Number(l.w) === Number(top.w) && reps(l) > reps(top))) top = l;

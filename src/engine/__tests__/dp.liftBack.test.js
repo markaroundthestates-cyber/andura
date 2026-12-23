@@ -33,7 +33,7 @@ beforeEach(() => { localStorage.clear(); flags(true); });
 describe('the first session back', () => {
   // gap in weeks → [ordinary cut, muscle trained all along]
   it.each([
-    [RDL, 90, 9, CURL, 45, { 3: [65, 75], 5: [60, 75], 8: [60, 70], 13: [55, 65] }],
+    [RDL, 90, 9, CURL, 45, { 3: [60, 75], 5: [60, 75], 8: [60, 70], 13: [55, 65] }],
     ['Machine Shoulder Press', 60, 9, 'Seated DB Press', 22.5, { 3: [40, 50], 5: [40, 50], 8: [40, 50], 13: [35, 50] }],
     ['Flat DB Press', 30, 9, 'Pec Deck / Cable Fly', 50, { 3: [20, 25], 5: [20, 25], 8: [20, 25], 13: [17.5, 25] }],
     ['Pec Deck / Cable Fly', 50, 11, 'Flat DB Press', 30, { 3: [36, 41], 5: [32, 41], 8: [32, 41], 13: [32, 41] }],
@@ -136,7 +136,7 @@ describe('coarse stacks', () => {
     upsertGym({ id: 'g', name: 'g', stacks: {} });
     setGymStack('g', 'bailib_stack', [10, 25, 40, 55, 70, 85]);
     const [off, on] = both('Cable Row', [...before('Cable Row', 36, 70, 9), ...weekly('BB Shrug', 36, 60)]);
-    expect([off.kg, on.kg]).toEqual([55, 55]);
+    expect([off.kg, on.kg]).toEqual([40, 55]);
   });
 });
 

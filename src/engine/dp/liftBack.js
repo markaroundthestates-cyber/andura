@@ -21,7 +21,7 @@ import { movementKey } from '../sessionBuilder.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { storedPainReports } from '../injuredDayCap.js';
 import { isPinnedPainful, isHeldForPain } from './painMemory.js';
-import { keepsLoaded } from './movementLoad.js';
+import { keepsLoaded, isCompound } from './movementLoad.js';
 import { LONG_RETURN_DAYS } from '../schedule/returnSets.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -142,6 +142,19 @@ export function liftBackShare(ex, gap, logs, { now, breakMs, step, cutAt, names,
     if (top >= preGapW) return session === 1 ? 1 : Infinity;
   }
   return share < 1 ? share : share - step < 1 ? 1 : Infinity;
+}
+
+/**
+ * The ordinary cut of a compound never rounds up past its mildest share on the first day: 30 kg
+ * dumbbells came back at 22 (73%), now 18. An isolation keeps the nearest pin, its steps are too
+ * coarse (Leg Curl 64 or 46). dp_pregap_top_set_v1.
+ * @param {string} ex @param {number} kg the cut, on a pin @param {{ preGapW: number, session: number }} rd @param {number} most mildest share
+ * @param {(kg: number) => number} prev one pin down
+ */
+export function underShare(ex, kg, rd, most, prev) {
+  if (rd.session !== 0 || !isCompound(ex) || kg <= rd.preGapW * most + 1e-9 || !isEnabled('dp_pregap_top_set_v1')) return kg;
+  const down = prev(kg);
+  return down > 0 && down < kg ? down : kg;
 }
 
 /**

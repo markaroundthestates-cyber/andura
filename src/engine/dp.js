@@ -45,7 +45,7 @@ import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
 import { stagnationWeeks } from './dp/stagnationMemo.js';
-import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
+import { findReturnGap } from './dp/returnGap.js'; import { liftBackShare, liftBackKg, oldLoadAgain, movementKept, firstBack, capFirstBack, underShare } from './dp/liftBack.js'; import { repsPastTop } from './dp/stackTop.js'; import { sharesScale, isCompound } from './dp/movementLoad.js';
 import { inCutPhase, explicitCut } from './dp/phaseCut.js';
 import { getMetricType } from './metricType.js';
 import { engineBodyweightKg } from './bodyweight.js';
@@ -1335,7 +1335,7 @@ export const DP = {
       const frac = Math.min(1, Math.max(0, (gMs / this._WEEK_MS - this.RETURN_GAP_MIN_WEEKS) / span));
       return Math.min(1, this.RETURN_DELOAD_MILD - frac * (this.RETURN_DELOAD_MILD - this.RETURN_DELOAD_DEEP) + n * this.RETURN_RAMP_STEP);
     };
-    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null);
+    const found = findReturnGap(logs, ms, gapMinMs, perSession, chain ? (g, n) => multAt(g, n) < 1 : null, failedUnder((/** @type {Record<string, number[]>} */ (this.REP_RANGES)[ex] || [8])[0], this.getPhaseAwareRepRange(ex, false), this.getPhaseAwareRepRange(ex, true)));
     if (!found) return null;
     const { gapMs, preGapW, session } = found;
     if (!Number.isFinite(preGapW) || preGapW <= 0) return null;
@@ -2681,7 +2681,7 @@ export const DP = {
       // (cap intensity). The deload target is already below it, but the cap also
       // guards the ramp's final sessions from snapping back up to / past it.
       const cappedTarget = Math.min(target, getPrevWeight(rd.preGapW, ex));
-      const cutKg = this.roundToStep(Math.max(0, cappedTarget), ex), deloadKg = rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex));
+      const cutKg = underShare(ex, this.roundToStep(Math.max(0, cappedTarget), ex), rd, this.RETURN_DELOAD_MILD, (k) => getPrevWeightGym(k, ex)), deloadKg = rd.cut === undefined ? cutKg : liftBackKg(rd, result.kg, cutKg, (k) => this.roundToStep(k, ex), (k) => getPrevWeightGym(k, ex));
       // The return window is AUTHORITATIVE on the load: it both deloads the first
       // session back AND ramps each subsequent session toward (but never up to)
       // the pre-gap working load — faster than DP's one-step climb, and capped
