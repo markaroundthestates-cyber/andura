@@ -102,7 +102,7 @@ export function whyLoadFor(
  * did not happen. The engine note is only matched, never printed.
  */
 export function whyForExercise(
-  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason'> & { engineName?: string },
+  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'recReason' | 'firstBack'> & { engineName?: string },
   opts: { metric?: boolean; load?: WhyLoad | undefined } = {},
 ): string | null {
   if (isAssisted(ex.engineName ?? ex.name)) return whyAssisted(ex.recReason?.status, opts.load);
@@ -121,6 +121,7 @@ export function whyForExercise(
     return t(key) === key ? 'why.reasonMetric.onTarget' : key;
   }
 
+  if (leaf === 'returnDeload' && ex.firstBack) return 'why.reason.returnFirstSet';
   const lastKg = lastLoggedKg(ex.engineName ?? ex.name);
   if (lastKg !== null) {
     const d = Math.sign(ex.targetKg - lastKg);

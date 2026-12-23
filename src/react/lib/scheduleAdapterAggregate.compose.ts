@@ -42,6 +42,7 @@ import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
 import { getMetricType } from '../../engine/metricType.js';
+import { firstBackSet } from '../../engine/dp/firstBackSet.js';
 import { stackMaxedOut } from '../../engine/dp/stackTop.js';
 import { readyForFree, repsAfterAssisted } from '../../engine/dp/freeLift.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
@@ -522,7 +523,15 @@ function toPlannedExercise(
         rirOf: (rpe) => DP._rirFromRpe(rpe, engineEx.name),
       })
     : null;
-  const setTargets = stepShape ?? setShape;
+  // dp_first_back_set_v1 — first day back after weeks off: a main lift opens lighter, unless he
+  // opens lighter anyway or it is the day's first lift, which has its warm-up ramp.
+  const ramped = idx === 0 && isEnabled('dp_warmup_ramp_v1') && warmupRampFor(targetKg, { exerciseName: engineEx.name }).length > 0;
+  const firstBack = shapeEligible && !climbsToTop && !ramped && getExerciseMetadata(engineEx.name)?.tier === 1
+    && (rec as { returnDeload?: { session?: number } } | null)?.returnDeload?.session === 0
+    ? firstBackSet(targetKg, finalTargetReps, (kg) => getPrevWeightGym(kg, engineEx.name))
+    : null;
+  const setTargets = firstBack && setShape ? [firstBack, ...setShape.slice(0, -1)] : stepShape ?? setShape;
+  const open = firstBack && !setShape ? firstBack : opener;
   const targetSec = honorMetric ? METRIC_DEFAULT_SEC[metricType] : undefined;
   // Only on a lift with history: a cold start has no steps, its load is a seed.
   const recTrace = watched && rec && hasHistory
@@ -563,7 +572,8 @@ function toPlannedExercise(
       : {}),
     targetKg,
     ...(setTargets ? { setTargets } : {}),
-    ...(opener ? { openKg: opener.kg, ...(opener.reps ? { openReps: opener.reps } : {}) } : {}),
+    ...(open ? { openKg: open.kg, ...(open.reps ? { openReps: open.reps } : {}) } : {}),
+    ...(firstBack ? { firstBack: true as const } : {}),
     // Fix #4 — rest from the engine rest range (compound=MAX / isolation=MIN),
     // NOT the prior hardcoded 90 for every exercise.
     restSec: resolveRestSec(engineEx.name, restRange),
@@ -2253,6 +2263,11 @@ export async function composePlannedWorkoutToday(
       getMetricType(lead.engineName ?? lead.name) === 'reps'
         ? readScoped(() => warmupRampFor(Number(lead.targetKg), { exerciseName: lead.engineName ?? lead.name }))
         : [];
+    // dp_first_back_set_v1 — the ramp already is its lighter start (a later reorder may have made it lead).
+    if (warmupSets.length > 0 && lead?.firstBack) {
+      const { firstBack: _f, openKg: _k, openReps: _r, setTargets, ...rest } = lead;
+      exercises = [{ ...rest, ...(setTargets ? { setTargets: setTargets.slice(1) } : {}) }, ...exercises.slice(1)];
+    }
     // Deload engine emits intensity_modifier object always (IDLE state =
     // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when
     // ACTIVE deload (any non-zero modifier field). Phase 7+ wires 'plus'

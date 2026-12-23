@@ -163,7 +163,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_rear_delt_before_curls_v1',
   'dp_calves_close_legs_v1',
   'dp_no_limit_full_session_v1',
-  'dp_pr_day_normal_sets_v1', 'dp_lift_scores_v1', 'dp_known_lifts_v1', 'dp_return_sets_v1', 'dp_lift_proposal_v1', 'dp_crowded_station_v1', 'dp_rep_progress_v1', 'dp_plateau_step_done_v1', 'dp_time_left_v1', 'dp_exclusion_firm_v1', 'dp_assisted_lifts_v1', 'dp_bodyweight_reps_progress_v1', 'dp_transition_sessions_v1', 'dp_rungs_quarter_kg_v1', 'dp_crowded_first_gym_v1', 'dp_busy_undo_v1', 'dp_return_sets_order_v1', 'dp_second_session_rest_v1', 'dp_learned_volume_steady_v1', 'dp_proposal_back_days_v1', 'dp_recovery_extra_work_v1', 'dp_hard_no_raise_v1', 'dp_deload_step_apart_v1', 'dp_fail_asked_range_v1', 'dp_stack_top_v1', 'dp_assisted_to_free_v1',
+  'dp_pr_day_normal_sets_v1', 'dp_lift_scores_v1', 'dp_known_lifts_v1', 'dp_return_sets_v1', 'dp_lift_proposal_v1', 'dp_crowded_station_v1', 'dp_rep_progress_v1', 'dp_plateau_step_done_v1', 'dp_time_left_v1', 'dp_exclusion_firm_v1', 'dp_assisted_lifts_v1', 'dp_bodyweight_reps_progress_v1', 'dp_transition_sessions_v1', 'dp_rungs_quarter_kg_v1', 'dp_crowded_first_gym_v1', 'dp_busy_undo_v1', 'dp_return_sets_order_v1', 'dp_second_session_rest_v1', 'dp_learned_volume_steady_v1', 'dp_proposal_back_days_v1', 'dp_recovery_extra_work_v1', 'dp_hard_no_raise_v1', 'dp_deload_step_apart_v1', 'dp_fail_asked_range_v1', 'dp_stack_top_v1', 'dp_assisted_to_free_v1', 'dp_first_back_set_v1',
   'dp_deload_no_chain_v1',
   'dp_bottom_rung_swap_v1',
   'dp_glute_squat_credit_v1',

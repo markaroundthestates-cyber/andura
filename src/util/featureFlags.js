@@ -3412,6 +3412,11 @@ export const FLAGS = Object.freeze({
   //   lift proposal; the first free session asks for 3-6 reps with no added weight, and one session
   //   back on the assisted one undoes the swap. dp/freeLift.js, liftProposal.js. Pinned OFF in fp + sims.
   dp_assisted_to_free_v1: { rollout: 1, default: true },
+  // dp_first_back_set_v1 (2026-12-23) — on the first day back after three weeks off a main lift
+  //   opened on its working load. One of its sets is now a lighter one at the start, with the reps
+  //   that keep kg x reps (45 kg x 8 -> 40 x 9 first); no set more. The day's first lift keeps its
+  //   warm-up ramp. dp/firstBackSet.js. Pinned OFF in fp + sims.
+  dp_first_back_set_v1: { rollout: 1, default: true },
 });
 
 /** localStorage key holding the dev override JSON map. */

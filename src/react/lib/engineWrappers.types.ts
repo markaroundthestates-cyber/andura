@@ -107,6 +107,8 @@ export interface PlannedExercise {
   // target (targetKg / targetReps) follows from set 2. Absent for straight-set lifts.
   openKg?: number;
   openReps?: number;
+  // dp_first_back_set_v1 — that lighter first set is there because he comes back after weeks off.
+  firstBack?: true;
   // dp_set_shape_v1 (dp/opener.js setShapeFrom) — his whole usual set shape for today
   // (opener → top → back-offs), one {kg, reps} per planned set; the Workout screen
   // resamples it onto the live set count. Absent for straight-set lifts.

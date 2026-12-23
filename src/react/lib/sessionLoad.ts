@@ -58,7 +58,7 @@ export function exercisesUnderLoad(
   if (mod === 'normal') return [...exercises];
   return exercises.map((ex) => {
     if (ex.isBodyweight) return ex;
-    const { setTargets: _shape, openKg: _openKg, openReps: _openReps, ...rest } = ex;
+    const { setTargets: _shape, openKg: _openKg, openReps: _openReps, firstBack: _firstBack, ...rest } = ex;
     return { ...rest, targetKg: scaledTargetKg(ex, mod, ctx) };
   });
 }

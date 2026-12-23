@@ -30,6 +30,7 @@
       "settle": "We keep the same weight while you settle in after the last change.",
       "plateau": "You've been at this weight a few times, so we keep it and aim for more reps.",
       "returnDeload": "You're coming back after a break, so we start lower and build back up.",
+      "returnFirstSet": "You're coming back after a break, so we start lower. The first set is even lighter, to get used to the movement again.",
       "stackTop": "You're at the machine's heaviest weight, so from here we add reps.",
       "stackTopSlow": "You're at the top of the machine and already doing a lot of reps. Lower the weight more slowly today.",
       "today": "Today's weight comes from your last sessions on this exercise and from what you already did today."

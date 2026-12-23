@@ -44,7 +44,7 @@ export function restOfLift(
   // Storage as the morning found it.
   return DB.readScope(() => {
     const morning = compose(done.length + owed, today.firstTs);
-    const { setTargets: _shape, openKg: _openKg, openReps: _openReps, activeProbe: _probe, recTrace: _trace, ...card } = morning;
+    const { setTargets: _shape, openKg: _openKg, openReps: _openReps, firstBack: _firstBack, activeProbe: _probe, recTrace: _trace, ...card } = morning;
     const rest = (kg: number, reps: number, eased: boolean): PlannedExercise => ({
       ...card, sets: owed, targetKg: kg, targetReps: reps, recReason: { status: eased ? 'EASE BACK' : 'CONSOLIDATE' },
     });
