@@ -136,3 +136,27 @@ it('the last set of the workout: back from the rating screen', async () => {
   expect(router.replace).toHaveBeenCalledWith('/app/antrenor/workout');
   expect(whole()).toEqual(before);
 });
+
+it('a double tap saves one set, never one with a rating he did not choose', async () => {
+  render(<><Workout /><ToastViewport /></>);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  const touch = (pageX: number, pageY: number) => fireEvent(screen.getByTestId('log-dock'), 'touchStart', { nativeEvent: { pageX, pageY } });
+  // On "Set done": the ratings come up under the same finger.
+  touch(180, 700);
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  touch(181, 702);
+  fireEvent.press(screen.getByTestId('setrating-potrivit'));
+  await settle();
+  expect(st().history[0] ?? []).toHaveLength(0);
+  // On a rating, while the phone is busy; moving to it at once is not held back.
+  touch(60, 700);
+  const easy = screen.getByTestId('setrating-usor');
+  act(() => {
+    fireEvent.press(easy);
+    fireEvent.press(easy);
+  });
+  await settle();
+  expect(st().history[0]).toEqual([expect.objectContaining({ rating: 'usor' })]);
+  expect(screen.getByText('Undo')).toBeTruthy();
+});

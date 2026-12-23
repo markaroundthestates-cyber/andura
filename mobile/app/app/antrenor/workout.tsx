@@ -79,6 +79,7 @@ import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/wo
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
 import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
+import { useDoubleTap } from '../../../../src/react/routes/screens/antrenor/workout/useDoubleTap';
 import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
 import { useHoldTimer } from '../../../../src/react/routes/screens/antrenor/workout/useHoldTimer';
 import { buzzHoldTarget, buzzHoldTargetIn } from '../../../lib/holdBuzz';
@@ -701,6 +702,7 @@ function WorkoutScreen(): React.JSX.Element {
   }
 
   // "Set 2 salvat · Anuleaza": the whole step back, for the 8 seconds after a set.
+  const doubleTap = useDoubleTap();
   const logUndoable = useUndoSet({
     exercises,
     form: { kg: kgInput, reps: repsInput, durationSec: durationInput, recKg, recReps, inputDirty, kgDirty, setLogged, editing, notice: adjustNotice },
@@ -937,6 +939,7 @@ function WorkoutScreen(): React.JSX.Element {
   }
 
   function handleLogSet(rating: SetRating): void {
+    if (doubleTap.second()) return;
     bumpActivity();
     // The rating buttons stay live while the edited kg / reps show an error: 0 reps (or 0 kg
     // on a loaded lift) is not a set (audit 12-21). The fields show why.
@@ -1967,6 +1970,7 @@ function WorkoutScreen(): React.JSX.Element {
             <View
               testID="log-dock"
               onLayout={handleDockLayout}
+              onTouchStart={(e) => doubleTap.touch(e.nativeEvent.pageX, e.nativeEvent.pageY)}
               pointerEvents="box-none"
               style={{
                 position: 'absolute',

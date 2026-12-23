@@ -128,6 +128,37 @@ describe('live workout — undo the last set', () => {
     await waitFor(async () => expect(await whole()).toEqual(after));
   });
 
+  it('a double tap on a rating saves one set, and the undo is still there', async () => {
+    await open();
+    tap('setlog-tinta-log-btn');
+    await settle();
+    const easy = document.querySelector<HTMLElement>('[data-rating="usor"]')!;
+    // The phone is busy: the second touch lands before the screen has moved on.
+    act(() => { easy.click(); easy.click(); });
+    await settle();
+    expect(st().history[0]).toHaveLength(1);
+    expect(st()).toMatchObject({ exIdx: 0, phase: 'rest' });
+    await press('Anuleaza');
+    expect(st().history[0] ?? []).toHaveLength(0);
+    // The same set again, on purpose.
+    fireEvent.click(document.querySelector('[data-rating="usor"]')!);
+    await settle();
+    expect(st().history[0]).toHaveLength(1);
+  });
+
+  it('a double tap on "Set done" does not rate the set; a finger that moves to a rating is not held back', async () => {
+    await open();
+    const touch = (x: number, y: number) => fireEvent(screen.getByTestId('log-dock').firstElementChild!, new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
+    touch(180, 700);
+    tap('setlog-tinta-log-btn');
+    touch(182, 698);
+    fireEvent.click(document.querySelector('[data-rating="potrivit"]')!);
+    expect(st().history[0] ?? []).toHaveLength(0);
+    touch(60, 700);
+    fireEvent.click(document.querySelector('[data-rating="usor"]')!);
+    expect(st().history[0]).toEqual([expect.objectContaining({ rating: 'usor' })]);
+  });
+
   it('a mistaken undo: "Pune-l la loc" brings the same set and the same rest back', async () => {
     await open();
     await log('usor');
