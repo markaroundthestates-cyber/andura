@@ -194,17 +194,18 @@ export function lightLiftTransfer(ex, src) {
 const OVERHEAD_ROPE_SHARE = 0.7;
 
 /**
- * dp_coldstart_lighter_starts_v1 — three starts that opened too heavy. Read by the start table only:
+ * dp_coldstart_lighter_starts_v1 — starts that opened too heavy. Read by the start table only:
  * a transfer and the too-heavy floor keep their own shares.
- *   Cable Lateral Raise: one arm, priced as a face pull (1.30); now the ordinary cable axis.
+ *   Cable Lateral Raise, Egyptian Lateral Raise: one arm, priced as a face pull (1.30); now the
+ *     ordinary cable axis. Cable Rear Delt Fly the same for beginners; the others open light already.
  *   Bayesian Curl: one arm at the two-arm curl's load; now one side's share.
  *   Cable Overhead Triceps Extension Rope: at the pushdown's load; now the overhead share.
- * The last two only for beginners and women, where the start was too heavy most often.
+ * The curl and the extension only for beginners and women, where the start was too heavy most often.
  * @param {string} ex @param {string} exp @param {string} sexKey @returns {number} in (0, 1]
  */
 function lighterStartShare(ex, exp, sexKey) {
   if (!isEnabled('dp_coldstart_lighter_starts_v1')) return 1;
-  if (ex === 'Cable Lateral Raise') return COLDSTART_EQUIP_AXIS.cable / COLDSTART_PATTERN_EQUIP_AXIS['lateral|cable'];
+  if (ex === 'Cable Lateral Raise' || ex === 'Egyptian Lateral Raise' || (ex === 'Cable Rear Delt Fly' && exp === 'beginner')) return COLDSTART_EQUIP_AXIS.cable / COLDSTART_PATTERN_EQUIP_AXIS['lateral|cable'];
   if (exp !== 'beginner' && sexKey !== 'f') return 1;
   if (ex === 'Bayesian Curl') return ONE_SIDE_SHARE;
   return ex === 'Cable Overhead Triceps Extension Rope' ? OVERHEAD_ROPE_SHARE : 1;

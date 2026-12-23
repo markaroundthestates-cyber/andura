@@ -1,4 +1,4 @@
-// dp_coldstart_lighter_starts_v1 — three cable starts that opened too heavy with nothing logged:
+// dp_coldstart_lighter_starts_v1 — cable starts that opened too heavy with nothing logged:
 // a one-arm lateral raise at a face pull's multiplier, a one-arm curl at the two-arm curl's load,
 // an overhead extension at the pushdown's.
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -6,6 +6,8 @@ import { DP } from '../../dp.js';
 import { populationPriorE1RM } from '../populationPrior.js';
 
 const LATERAL = 'Cable Lateral Raise';
+const EGYPTIAN = 'Egyptian Lateral Raise';
+const REAR = 'Cable Rear Delt Fly';
 const CURL = 'Bayesian Curl';
 const OVERHEAD = 'Cable Overhead Triceps Extension Rope';
 const who = (sex, experience, bodyweightKg = sex === 'm' ? 78 : 66) => ({ bodyweightKg, sex, experience, age: 30 });
@@ -20,6 +22,10 @@ describe('lighter first loads', () => {
     [LATERAL, 12, who('m', 'beginner'), 7.5, 5],
     [LATERAL, 12, who('m', 'intermediate'), 12.5, 8.75],
     [LATERAL, 12, who('f', 'intermediate'), 8.75, 5],
+    [EGYPTIAN, 12, who('m', 'intermediate'), 12.5, 8.75],
+    [EGYPTIAN, 12, who('f', 'beginner'), 5, 3.75],
+    [REAR, 12, who('m', 'beginner'), 7.5, 5],
+    [REAR, 12, who('f', 'beginner'), 5, 3.75],
     [CURL, 10, who('m', 'beginner'), 9, 5],
     [CURL, 10, who('f', 'intermediate'), 9, 5],
     [OVERHEAD, 10, who('m', 'beginner'), 14, 9],
@@ -39,14 +45,21 @@ describe('lighter first loads', () => {
     }
   });
 
+  it('past the beginner level the rear delt fly keeps its start', () => {
+    for (const sex of ['m', 'f']) for (const level of LEVELS.slice(1)) {
+      const [was, is] = both(() => populationPriorE1RM(REAR, who(sex, level)).e1rm);
+      expect(is, `${sex} ${level}`).toBe(was);
+    }
+  });
+
   it('nothing opens heavier, whatever the body weight, and no neighbour moves', () => {
     for (const sex of ['m', 'f']) for (const level of LEVELS) for (const bw of [48, 60, 75, 95, 125]) {
-      for (const ex of [LATERAL, CURL, OVERHEAD]) {
+      for (const ex of [LATERAL, EGYPTIAN, REAR, CURL, OVERHEAD]) {
         const [was, is] = both(() => DP.coldStartPopulationSeed(ex, 10, who(sex, level, bw)).kg);
         expect(is, `${ex} ${sex} ${level} ${bw}`).toBeLessThanOrEqual(was);
         expect(is).toBeGreaterThan(0);
       }
-      for (const ex of ['Face Pull', 'Cable Rear Delt Fly', 'DB Lateral Raise', 'Cable Curl', 'Cable Triceps Pushdown Rope', 'Cable Single-Arm Overhead Triceps Extension']) {
+      for (const ex of ['Face Pull', 'DB Lateral Raise', 'Cable Curl', 'Cable Triceps Pushdown Rope', 'Cable Single-Arm Overhead Triceps Extension']) {
         const [was, is] = both(() => populationPriorE1RM(ex, who(sex, level, bw)).e1rm);
         expect(is, ex).toBe(was);
       }
