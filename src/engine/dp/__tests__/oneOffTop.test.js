@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { DP } from '../../dp.js';
 import { DB } from '../../../db.js';
 import { withoutOneOffTop } from '../oneOffTop.js';
+import { matchedLogs, readOnlyLogs } from '../logIdentity.js';
 
 const EX = 'Flat Chest Press Machine';
 const at = (m, d, h = 9) => new Date(2026, m - 1, d, h).getTime();
@@ -27,6 +28,22 @@ const next = (day = 25) => {
 beforeEach(() => {
   localStorage.clear();
   window._suppressFirebaseSync = true;
+});
+
+// One plan reads a lift's rows dozens of times. A new array each time made withoutFinishers work the
+// whole history out again on every read (283 -> 405 ms a plan on a long log).
+describe('worked out once per stored log', () => {
+  it('the same array back while the log is the same, a new one after a new set', () => {
+    seed(...before, mistake);
+    const kept = withoutOneOffTop(matchedLogs(EX));
+    expect(kept).toHaveLength(12);
+    expect(withoutOneOffTop(matchedLogs(EX))).toBe(kept);
+    expect(readOnlyLogs(EX, 60)).toBe(readOnlyLogs(EX, 60));
+    expect(readOnlyLogs(EX, 5)).toHaveLength(5);
+    seed(...before, mistake, session(12, 24, [[80, 8, 80], [80, 8, 80]])); // done again: it counts now
+    expect(withoutOneOffTop(matchedLogs(EX))).toHaveLength(15);
+    expect(readOnlyLogs(EX, 60)).toHaveLength(15);
+  });
 });
 
 describe('a set above what was asked', () => {

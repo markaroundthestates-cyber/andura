@@ -34,12 +34,18 @@ function loneAbove(sets, working) {
   return drop || after.some((l) => working().has(l)) ? top : null;
 }
 
+/** Kept by the array handed in, as in withoutFinishers: a new array on every read of the lift made
+ *  that memo miss as well, a third of a plan's time on a long log. @type {WeakMap<object, any>} */
+const _memo = new WeakMap();
+
 /**
  * One lift's `rows` without its one-off top sets. The same array when there are none.
  * @template T @param {T[]} rows newest first @returns {T[]}
  */
 export function withoutOneOffTop(rows) {
   if (!Array.isArray(rows) || rows.length < 2 || !isEnabled('dp_one_off_top_v1')) return rows;
+  const hit = _memo.get(rows);
+  if (hit && hit.n === rows.length) return hit.out;
   /** @type {Map<unknown, any[]>} */
   const bySession = new Map();
   for (const l of /** @type {any[]} */ (rows)) {
@@ -61,5 +67,7 @@ export function withoutOneOffTop(rows) {
     const around = [...sessions.slice(0, i), ...older.slice(0, SESSIONS)];
     if (!around.some((s) => topOf(s) >= kgOf(top) - SAME)) drop.add(top);
   });
-  return drop.size ? rows.filter((l) => !drop.has(l)) : rows;
+  const out = drop.size ? rows.filter((l) => !drop.has(l)) : rows;
+  _memo.set(rows, { n: rows.length, out });
+  return out;
 }
