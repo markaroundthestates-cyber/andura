@@ -37,9 +37,9 @@ export interface SkinTrack {
 
 export type SkinSlot = 'home' | 'rest' | 'win' | 'pr';
 
-/** The living clips of a pack, one per moment: full scenes (home, rest, ready, win) and
- *  header strips (preview, active, last, progress). */
-export type LiveClip = 'home' | 'preview' | 'active' | 'last' | 'rest' | 'ready' | 'win' | 'progress';
+/** The living clips of a pack, one per moment: full scenes (home, win) and header strips
+ *  (preview, progress). None during the workout. */
+export type LiveClip = 'home' | 'preview' | 'win' | 'progress';
 
 /** How a pack draws its cards and buttons (Signature). Generic shapes; the pack picks one.
  *  'gym' is the classic theme's own (lib/skins/classic). */

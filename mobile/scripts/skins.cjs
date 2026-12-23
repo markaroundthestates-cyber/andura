@@ -16,7 +16,7 @@ const MAX_PIECE_ROTATION = 3;
 /** Optional record clip of a pack, and the most it may weigh. */
 const CLIP = 'pr.mp4';
 const MAX_CLIP_BYTES = 2.5 * 1024 * 1024;
-/** A living clip runs up to 10 s (ready). */
+/** A living clip runs up to 10 s. */
 const MAX_LIVE_BYTES = 4 * 1024 * 1024;
 /** Optional Signature look of a pack (signature.json) and its readiness ring art. */
 const SHAPES = ['cut', 'steel', 'edge', 'offset', 'filigree', 'arc'];
@@ -116,10 +116,6 @@ function pictureSize(buf) {
 const LIVE = {
   home: 'live/home_loop.mp4',
   preview: 'live/journey/preview.mp4',
-  active: 'live/journey/active.mp4',
-  last: 'live/journey/last.mp4',
-  rest: 'live/journey/rest.mp4',
-  ready: 'live/journey/ready.mp4',
   win: 'live/journey/win.mp4',
   progress: 'live/journey/progress.mp4',
 };

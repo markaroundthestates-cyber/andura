@@ -70,7 +70,6 @@ import { PrFlash } from '../../../components/Workout/PrFlash';
 import { SkinWarm } from '../../../components/skins/SkinScene';
 import { SkinScene } from '../../../components/skins/SkinScene';
 import { GymScene, useGym } from '../../../components/skins/GymScene';
-import { SkinStrip } from '../../../components/skins/SkinLoop';
 import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
@@ -1656,7 +1655,7 @@ function WorkoutScreen(): React.JSX.Element {
 
   return (
     <View testID="workout" accessibilityValue={{ text: phase }} style={{ flex: 1, backgroundColor: 'transparent' }}>
-      {phase === 'rest' && <SkinScene slot="rest" restLeft={restCountdown} still={prFlash !== null} />}
+      {phase === 'rest' && <SkinScene slot="rest" />}
       {phase === 'rest' && <GymScene scene="bara" />}
       <SessionTimer
         exerciseName={currentExercise.name}
@@ -1745,8 +1744,6 @@ function WorkoutScreen(): React.JSX.Element {
               onFollow={handleFollowLive}
             />
 
-            {/* The character trains beside the exercise; once, then still: it must not cost the logging. */}
-            <SkinStrip kind={isLastExercise ? 'last' : 'active'} once off={prFlash !== null} bleed={20} lead={12} reserve={false}>
             {/* Exercise Hero + SET X/Y accent pill (1:1 PWA Coach Rail). */}
             <View testID="wv2-exname" style={{ marginBottom: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
@@ -1822,7 +1819,6 @@ function WorkoutScreen(): React.JSX.Element {
                 </Text>
               ) : null}
             </View>
-            </SkinStrip>
 
             {demoOpen && (
               <WorkoutCard style={{ marginBottom: 12, paddingTop: 12 }} outerStyle={{ marginBottom: 12 }} padding={0}>

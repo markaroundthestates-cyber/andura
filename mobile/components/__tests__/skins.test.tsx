@@ -94,7 +94,7 @@ describe('skins', () => {
     expect(JSON.parse(kv.getItem(SKIN_KEY)!)).toEqual({ id: 'alpha', mode: 'full' });
   });
 
-  it.each(['home', 'rest', 'win', 'pr'] as const)('draws the %s layers of an invented theme', (slot) => {
+  it.each(['home', 'win', 'pr'] as const)('draws the %s layers of an invented theme', (slot) => {
     act(() => useSkinStore.getState().pick('beta'));
     const onShown = jest.fn();
     render(<SkinScene slot={slot} onShown={onShown} />);
@@ -277,7 +277,7 @@ describe('a pack with a record clip', () => {
 describe('a pack with living clips', () => {
   const pack = (): { live?: Record<string, number> } => PACKS.alpha as unknown as { live?: Record<string, number> };
   beforeEach(() => {
-    pack().live = { home: 11, rest: 12, ready: 13, win: 14, active: 15 };
+    pack().live = { home: 11, rest: 12, win: 14, preview: 15 };
     delete mockPlayer.currentTime;
     act(() => useSkinStore.getState().pick('alpha'));
   });
@@ -299,20 +299,14 @@ describe('a pack with living clips', () => {
     expect(stills().props.style).toContainEqual({ opacity: 0 });
   });
 
-  it('rest: breathing, then the last 10 s in step with the timer, back when the rest is extended', () => {
-    const { rerender } = render(<SkinScene slot="rest" restLeft={42} />);
-    expect(loop()!.props.player).toMatchObject({ loop: true });
-    rerender(<SkinScene slot="rest" restLeft={7} />);
-    expect(mockPlayer).toMatchObject({ loop: false, currentTime: 3 });
-    rerender(<SkinScene slot="rest" restLeft={40} />);
-    expect(mockPlayer).toMatchObject({ loop: true });
+  it('rest: the place of the theme alone, no character and no clip', () => {
+    render(<SkinScene slot="rest" />);
+    loadAll('rest');
+    expect(pictures('rest')).toHaveLength(1);
+    expect(loop()).toBeNull();
   });
 
-  it('a record over the rest stops its clip; Lite and reduced motion keep the stills', () => {
-    render(<SkinScene slot="rest" restLeft={42} still />);
-    expect(loop()).toBeNull();
-    expect(pictures('rest').length).toBeGreaterThan(0);
-    screen.unmount();
+  it('Lite and reduced motion keep the stills', () => {
     act(() => useSkinStore.setState({ mode: 'lite' }));
     render(<SkinScene slot="win" />);
     expect(loop()).toBeNull();
@@ -338,17 +332,17 @@ describe('a pack with living clips', () => {
     spy.mockRestore();
   });
 
-  it('a strip lies behind the real header, plays once, and leaves it alone without a clip or with the keyboard up', () => {
+  it('a strip lies behind the real header, and leaves it alone without a clip or with the keyboard up', () => {
     const header = <Text testID="header">Bench</Text>;
     const keys: Record<string, () => void> = {};
     const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((e, fn) => {
       keys[e] = fn as () => void;
       return { remove: jest.fn() } as never;
     });
-    render(<SkinStrip kind="active" once bleed={20}>{header}</SkinStrip>);
-    expect(screen.getByTestId('skin-strip-active')).toBeTruthy();
+    render(<SkinStrip kind="preview" bleed={20}>{header}</SkinStrip>);
+    expect(screen.getByTestId('skin-strip-preview')).toBeTruthy();
     expect(screen.getByTestId('header')).toBeTruthy();
-    expect(mockPlayer).toMatchObject({ loop: false });
+    expect(loop()).toBeTruthy();
     act(() => keys.keyboardDidShow!());
     expect(loop()).toBeNull();
     expect(screen.getByTestId('header')).toBeTruthy();
@@ -361,46 +355,17 @@ describe('a pack with living clips', () => {
   });
 });
 
-describe('clips that follow one another', () => {
-  const pack = (): { live?: Record<string, number> } => PACKS.alpha as unknown as { live?: Record<string, number> };
-  beforeEach(() => {
-    pack().live = { rest: 12, ready: 13, active: 15 };
-    delete mockPlayer.currentTime;
-    act(() => useSkinStore.getState().pick('alpha'));
-  });
-  afterEach(() => {
-    delete pack().live;
-  });
+it('a failed clip gives the stills back', () => {
+  const pack = PACKS.alpha as unknown as { live?: Record<string, number> };
+  pack.live = { home: 11 };
+  act(() => useSkinStore.getState().pick('alpha'));
+  render(<SkinScene slot="home" />);
   const stills = () => screen.getByTestId('skin-stills', hidden);
-
-  it('the ready clip keeps the stills until its own first frame, and a failed one gives them back', () => {
-    const { rerender } = render(<SkinScene slot="rest" restLeft={42} />);
-    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
-    expect(stills().props.style).toContainEqual({ opacity: 0 });
-    rerender(<SkinScene slot="rest" restLeft={9} />);
-    expect(stills().props.style).toContainEqual({ opacity: 1 });
-    act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
-    expect(stills().props.style).toContainEqual({ opacity: 0 });
-    act(() => mockPlayer.listeners.statusChange!({ status: 'error' }));
-    expect(stills().props.style).toContainEqual({ opacity: 1 });
-  });
-
-  it('a once strip that has played comes back on its last frame after the keyboard, not from the start', () => {
-    const keys: Record<string, () => void> = {};
-    const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation((e, fn) => {
-      keys[e] = fn as () => void;
-      return { remove: jest.fn() } as never;
-    });
-    mockPlayer.duration = 4;
-    render(<SkinStrip kind="active" once bleed={20}><Text>Bench</Text></SkinStrip>);
-    expect(mockPlayer.currentTime).toBeUndefined();
-    act(() => mockPlayer.listeners.playToEnd!(undefined));
-    act(() => keys.keyboardDidShow!());
-    act(() => keys.keyboardDidHide!());
-    expect(mockPlayer.currentTime).toBeCloseTo(3.95);
-    spy.mockRestore();
-    delete mockPlayer.duration;
-  });
+  act(() => mockPlayer.listeners.playingChange!({ isPlaying: true }));
+  expect(stills().props.style).toContainEqual({ opacity: 0 });
+  act(() => mockPlayer.listeners.statusChange!({ status: 'error' }));
+  expect(stills().props.style).toContainEqual({ opacity: 1 });
+  delete pack.live;
 });
 
 // Synced since 2026-12-22 (src/firebase.js SYNC_KEYS).

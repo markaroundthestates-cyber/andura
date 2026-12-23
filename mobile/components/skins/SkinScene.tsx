@@ -145,22 +145,19 @@ interface SkinSceneProps {
   deadlineMs?: number;
   /** No scene after all: too late, or a picture failed. */
   onGone?: () => void;
-  /** Seconds left of the rest: its last ones bring the character back to alert. */
-  restLeft?: number;
-  /** Something else plays over the scene (a record): its clip stops. */
-  still?: boolean;
 }
 
-/** The last seconds of a rest, played by the ready clip in step with the timer. */
-const READY_S = 10;
-
-function liveKind(slot: SkinSlot, pack: SkinPack, restLeft: number | undefined): LiveClip | null {
-  if (slot === 'home' || slot === 'win') return slot;
-  if (slot !== 'rest') return null;
-  return restLeft !== undefined && restLeft <= READY_S && pack.live?.ready ? 'ready' : 'rest';
+/** Between sets there is no character (founder 2026-12-23: only at the start, on a record and
+ *  at the end): the rest shows the theme's place alone, with no clip. */
+function liveKind(slot: SkinSlot): LiveClip | null {
+  return slot === 'home' || slot === 'win' ? slot : null;
 }
 
-function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
+function layersOf(pack: SkinPack, slot: SkinSlot): readonly string[] {
+  return slot === 'rest' ? pack.layers.rest.filter((n) => n === 'background') : pack.layers[slot];
+}
+
+function Scene({ pack, slot, onShown, deadlineMs, onGone }: SkinSceneProps & { pack: SkinPack }): React.JSX.Element | null {
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const lite = useSkinStore((s) => s.mode) === 'lite';
@@ -171,7 +168,7 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: Ski
   const clock = useSharedValue(0);
   const fade = useSharedValue(0);
 
-  const names = pack.layers[slot].filter((n) => !lite || !pack.decor.includes(n));
+  const names = layersOf(pack, slot).filter((n) => !lite || !pack.decor.includes(n));
   const tracks = slot === 'pr' && !lite && !reduced ? pack.pr.tracks : [];
   const total = tracks.reduce((m, tr) => Math.max(m, tr.delayMs + tr.durationMs), 0);
 
@@ -199,13 +196,12 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: Ski
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gone]);
 
-  const kind = liveKind(slot, pack, restLeft);
+  const kind = liveKind(slot);
   const source = useLiveClip(kind ?? 'home');
   const seen = useSeen();
-  // Which clip has shown a frame: a new clip (ready after rest, back from the background,
-  // after a record) keeps the stills until its own first frame, and a failed one gives them back.
+  // Which clip has shown a frame: a new clip (back from the background) keeps the stills until its own first frame, and a failed one gives them back.
   const [liveFor, setLiveFor] = useState<LiveClip | null>(null);
-  const clip = kind && source && seen && !still ? source : null;
+  const clip = kind && source && seen ? source : null;
   useEffect(() => {
     if (!clip) setLiveFor(null);
   }, [clip]);
@@ -237,8 +233,6 @@ function Scene({ pack, slot, onShown, deadlineMs, onGone, restLeft, still }: Ski
           <SkinLoop
             key={kind}
             source={clip}
-            once={kind === 'ready'}
-            at={kind === 'ready' ? Math.max(0, READY_S - (restLeft ?? READY_S)) : undefined}
             style={StyleSheet.absoluteFill}
             onShown={() => setLiveFor(kind)}
             onGone={() => setLiveFor(null)}
