@@ -68,6 +68,7 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from './workout/useMachineNote';
+import { useUndoSet } from './workout/useUndoSet';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -969,7 +970,38 @@ export function Workout(): JSX.Element {
   );
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
 
+  // "Set 2 salvat · Anuleaza": the whole step back, for the 8 seconds after a set.
+  const logUndoable = useUndoSet({
+    exercises,
+    form: { kg: kgInput, reps: repsInput, durationSec: durationInput, recKg, recReps, inputDirty, kgDirty, setLogged, editing, notice: adjustNotice },
+    show: (form) => {
+      const s = useWorkoutStore.getState();
+      pendingAdvanceRef.current = s.pendingAdvance;
+      setRestCountdown(s.restEndsAt === null ? 0 : Math.max(0, Math.ceil((s.restEndsAt - Date.now()) / 1000)));
+      setRestInitialSec(s.restInitialSec);
+      setPrFlash(null);
+      setEditingSet(null);
+      setKgInput(form.kg);
+      setRepsInput(form.reps);
+      setDurationInput(form.durationSec);
+      setRecKg(form.recKg);
+      setRecReps(form.recReps);
+      setInputDirty(form.inputDirty);
+      setKgDirty(form.kgDirty);
+      setSetLogged(form.setLogged);
+      setEditing(form.editing);
+      setAdjustNotice(form.notice);
+      const identity = `${safeExIdx}:${currentExercise.engineName ?? currentExercise.name}`;
+      recEmitRef.current = { identity, sig: `${identity}:${currentSetIdx}:${form.recKg}:${form.recReps}` };
+    },
+    toWorkout: () => navigate(gotoPath('workout'), { replace: true }),
+  });
+
   function performLogSet(rating: SetRating, userConfirmed = false): void {
+    logUndoable(currentSetIdx + 1, () => writeSet(rating, userConfirmed));
+  }
+
+  function writeSet(rating: SetRating, userConfirmed: boolean): void {
     // Bodyweight model: kgInput is the ADDED weight (belt/dumbbell, default 0).
     // The TRAINING load that PR/volume/progression must use is the EFFECTIVE
     // load = bodyweight x fraction + added. We persist `kg` = effective so every

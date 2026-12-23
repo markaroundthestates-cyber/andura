@@ -25,3 +25,8 @@ export async function deleteBefore(t) {
 export async function clearEvents() {
   await table().clear();
 }
+
+/** @param {string[]} ids */
+export async function deleteEvents(ids) {
+  await table().bulkDelete(ids);
+}

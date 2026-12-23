@@ -246,6 +246,12 @@ async function pruneOld(): Promise<void> {
   }
 }
 
+// The rows a set taken back removes again (takeBack): the newest ones in memory, and the
+// writes still on their way to the store.
+const TAIL = 20;
+let _tail: BehaviorEvent[] = [];
+let _writes: Promise<void> = Promise.resolve();
+
 /** Append one durable row to the behavior store + throttled prune. Best-effort. */
 async function appendDurable(e: BehaviorEvent): Promise<void> {
   try {
@@ -284,13 +290,48 @@ function event(
     if (payload && Object.keys(payload).length > 0) e.payload = payload;
     if (snap && Object.keys(snap).length > 0) e.snap = snap;
     // Fire-and-forget — never block the caller's render/handler on IDB.
-    void appendDurable(e);
+    store(e);
     // Mirror the recent slice cross-device (debounced) — semantic rows only; a
     // navigation `tap` never changes the last-3-session slice (taps are excluded).
     if (kind !== 'tap') scheduleMirror();
   } catch {
     /* capture must never break the app */
   }
+}
+
+function store(e: BehaviorEvent): void {
+  if (e.kind !== 'tap') _tail = [..._tail, e].slice(-TAIL);
+  const write = appendDurable(e);
+  _writes = Promise.all([_writes, write]).then(() => undefined);
+}
+
+/** The newest row now: what comes after it belongs to the set about to be logged. */
+function mark(): string | null {
+  return _tail.at(-1)?.id ?? null;
+}
+
+/** A logged set was taken back: its rows (recommended / logged / adjusted) leave the store,
+ *  or the coach would still learn from them. Returns them for putBack. */
+function takeBack(after: string | null, session: number | null): BehaviorEvent[] {
+  try {
+    const at = _tail.findIndex((e) => e.id === after);
+    if (after !== null && at < 0) return [];
+    const from = at + 1;
+    const gone = _tail.slice(from).filter((e) => e.session === session && (e.kind === 'rec' || e.kind === 'log' || e.kind === 'adjust'));
+    if (gone.length === 0) return [];
+    const ids = gone.map((e) => e.id);
+    _tail = _tail.filter((e) => !ids.includes(e.id));
+    _writes = _writes
+      .then(async () => (await idb()).deleteEvents(ids))
+      .catch(() => { /* store unavailable: nothing was kept there either */ });
+    return gone;
+  } catch {
+    return [];
+  }
+}
+
+function putBack(rows: readonly BehaviorEvent[]): void {
+  for (const e of rows) store(e);
 }
 
 /** Store one app-crash row (native app, mobile/lib/crashLog.ts) at the time it
@@ -496,6 +537,9 @@ async function clear(): Promise<void> {
 
 export const debugLog = {
   event,
+  mark,
+  takeBack,
+  putBack,
   recordCrash,
   snapshot,
   exportJson,

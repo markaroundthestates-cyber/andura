@@ -77,6 +77,7 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
+import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -666,7 +667,39 @@ function WorkoutScreen(): React.JSX.Element {
     });
   }
 
+  // "Set 2 salvat · Anuleaza": the whole step back, for the 8 seconds after a set.
+  const logUndoable = useUndoSet({
+    exercises,
+    form: { kg: kgInput, reps: repsInput, durationSec: durationInput, recKg, recReps, inputDirty, kgDirty, setLogged, editing, notice: adjustNotice },
+    show: (form) => {
+      const s = useWorkoutStore.getState();
+      pendingAdvanceRef.current = s.pendingAdvance;
+      setRestCountdown(s.restEndsAt === null ? 0 : Math.max(0, Math.ceil((s.restEndsAt - Date.now()) / 1000)));
+      setRestInitialSec(s.restInitialSec);
+      setPrFlash(null);
+      setEditingSet(null);
+      setKgInput(form.kg);
+      setRepsInput(form.reps);
+      setDurationInput(form.durationSec);
+      setRecKg(form.recKg);
+      setRecReps(form.recReps);
+      setInputDirty(form.inputDirty);
+      setKgDirty(form.kgDirty);
+      setSetLogged(form.setLogged);
+      setEditing(form.editing);
+      setAdjustNotice(form.notice);
+      const identity = `${safeExIdx}:${currentEngineKey}`;
+      recEmitRef.current = { identity, sig: `${identity}:${currentSetIdx}:${form.recKg}:${form.recReps}` };
+      leavingToRatingRef.current = false;
+    },
+    toWorkout: () => router.replace(gotoPath('workout') as never),
+  });
+
   function performLogSet(rating: SetRating, userConfirmed = false): void {
+    logUndoable(currentSetIdx + 1, () => writeSet(rating, userConfirmed));
+  }
+
+  function writeSet(rating: SetRating, userConfirmed: boolean): void {
     // Web parity (Workout.tsx performLogSet): the SAME entry shape reaches
     // history → PostRpe → the durable engine `logs` row. Bodyweight: kgInput is
     // the ADDED load; the logged `kg` is the EFFECTIVE load (bodyweight x
