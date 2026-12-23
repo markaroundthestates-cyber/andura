@@ -203,7 +203,7 @@ describe('DP.coldStartTransfer — dumbbell↔cable unit + movement-family guard
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Leg Press');
     expect(seed.ratio).toBeCloseTo(0.45 * 0.9); // firstLoadMargin (dp_first_load_margin_v1)
-    expect(seed.kg).toBeGreaterThanOrEqual(80);
+    expect(seed.kg).toBeGreaterThanOrEqual(65); // 15% lower since dp_first_load_by_risk_v1
     expect(seed.kg).toBeLessThanOrEqual(110); // a number Gigel survives, NOT 220
   });
 
@@ -251,7 +251,7 @@ describe('DP.coldStartTransfer — #11 cross-equipment seed lands on the right l
     const seed = DP.coldStartTransfer('Flat DB Press', 10);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Flat Barbell Bench');
-    expect(seed.kg).toBeGreaterThanOrEqual(20);
+    expect(seed.kg).toBeGreaterThanOrEqual(17.5);
     expect(seed.kg).toBeLessThanOrEqual(27); // a real dumbbell rung, his rack carries it
   });
 
@@ -263,7 +263,7 @@ describe('DP.coldStartTransfer — #11 cross-equipment seed lands on the right l
     const seed = DP.coldStartTransfer('Flat Barbell Bench', 10);
     expect(seed).not.toBeNull();
     expect(seed.source).toBe('Flat DB Press');
-    expect(seed.kg).toBeGreaterThanOrEqual(65);
+    expect(seed.kg).toBeGreaterThanOrEqual(55);
     expect(seed.kg).toBeLessThanOrEqual(80);
   });
 });

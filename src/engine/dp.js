@@ -27,7 +27,7 @@ import {
   NOF1_ARMS,
 } from './dp/nof1.js';
 import { ceilingE1RM, gainDecay, deficitClimbFactor, tendonLoadRateCap, classifyPattern, transferCompatibleLifts, samePatternTrainedSince } from './dp/ceiling.js';
-import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js';
+import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js'; import { firstLoadByRisk } from './dp/failRisk.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
@@ -1178,7 +1178,7 @@ export const DP = {
         (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n))
         * lightLiftTransfer(ex, src) * firstLoadMargin(ex, src, (n) => getExerciseMetadata(n)?.equipment_type, classifyPattern);
       const seededE1RM = srcE1RM * ratio;
-      const kg = this.roundToStep(this._kgFromE1RM(seededE1RM, rt), ex);
+      const kg = firstLoadByRisk(ex, this._kgFromE1RM(seededE1RM, rt), (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex));
       if (kg > 0) return { kg, source: src, ratio };
     }
     return null;
@@ -1205,7 +1205,7 @@ export const DP = {
     const prior = populationPriorE1RM(ex, profile || {});
     if (!prior || !(prior.e1rm > 0)) return null;
     const rt = repTarget ?? 10;
-    const kg = this.roundToStep(this._kgFromE1RM(ownStart(this, ex, prior.e1rm, profile?.sex, clockNow()), rt), ex); // his other lifts (dp/ownScale.js)
+    const kg = firstLoadByRisk(ex, this._kgFromE1RM(ownStart(this, ex, prior.e1rm, profile?.sex, clockNow()), rt), (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)); // his other lifts (dp/ownScale.js)
     if (!(kg > 0)) return null;
     return { kg, pattern: prior.pattern, sigma: prior.sigma };
   },

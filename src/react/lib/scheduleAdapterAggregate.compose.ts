@@ -28,6 +28,7 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { firstLoadByRisk } from '../../engine/dp/failRisk.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
@@ -427,7 +428,7 @@ function toPlannedExercise(
       ? transferSeed.kg
       : populationSeed && populationSeed.kg > 0
         ? populationSeed.kg
-        : suggestStartWeight(engineEx.name, experienceEn, csProfile);
+        : firstLoadByRisk(engineEx.name, suggestStartWeight(engineEx.name, experienceEn, csProfile), (kg) => roundToEquipmentWeight(kg, engineEx.name), (kg) => getPrevWeightGym(kg, engineEx.name));
   // F2 (Daniel live 2026-06-10) — clamp the COLD-START external load to the
   // exercise's defensive MAX_KG cap. The cap (loadModel.resolveMaxKg: curated
   // MAX_KG, else metadata-derived behind dp_load_model_v1 — e.g. Y Raise umeri/db

@@ -3555,6 +3555,12 @@ export const FLAGS = Object.freeze({
   //   load, the overhead rope extension at the pushdown's. ON: each opens lighter, the curl and the extension for
   //   beginners and women (dp/populationPrior.js lighterStartShare). Pinned OFF in fp + sims.
   dp_coldstart_lighter_starts_v1: { rollout: 1, default: true },
+  // dp_first_load_by_risk_v1 (founder 2026-12-23) — a failed bench puts the bar on his chest, a failed
+  //   curl ends with the dumbbells on the floor, yet both opened with the same margin: one first load
+  //   in five was more than 10% over what people manage on benches, squats and overhead presses. ON:
+  //   those, and the hinges, thrusts, lunges and Smith lifts, open 15% lower, on the pin under
+  //   (dp/failRisk.js). Only a lift never logged. Pinned OFF in fp + sims.
+  dp_first_load_by_risk_v1: { rollout: 1, default: true },
   // dp_own_scale_v1 (2026-12-23) — a curl never done opens at the population start however strong the
   //   pulldowns and rows showed him: 8 kg hammer curls for someone who lifts 14. ON: the curls and the
   //   rear delts move half way toward what his recent pulls say (dp/ownScale.js). OFF: closer on

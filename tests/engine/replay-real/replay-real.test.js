@@ -294,9 +294,10 @@ describe('REPLAY-REAL — founder real history vs live engine', () => {
     const SENTINELS = [
       // Back Squat: pre-fix transferred 220 off Leg Press (wrong magnitude); post-
       // fix Leg Press ×0.45 → 100 (Gigel-safe). Band brackets the verified 100.
-      ['Barbell Back Squat (High Bar)', 80, 110, 'Leg Press ×0.45 → ~100 (was 220, BUG A)'],
+      // Both open 15% lower since dp_first_load_by_risk_v1 (75 and 70): a failed squat has a price.
+      ['Barbell Back Squat (High Bar)', 65, 110, 'Leg Press ×0.45 → ~100 (was 220, BUG A)'],
       // Hack Squat: same path → ~100, must be materially < his 200-class machine load.
-      ['Hack Squat Machine', 80, 130, 'Leg Press ×0.45 → ~100 (materially < 200)'],
+      ['Hack Squat Machine', 65, 130, 'Leg Press ×0.45 → ~100 (materially < 200)'],
       // Smith OHP: rear-delt-fly source REJECTED (wrong movement) → population ohp
       // prior → ~55. Band spans the sane press family, not the bug's 25.
       ['Smith OHP', 35, 62, 'rear-delt REJECTED → ohp population prior → ~55'],
