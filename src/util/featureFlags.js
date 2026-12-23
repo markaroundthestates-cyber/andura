@@ -2407,6 +2407,11 @@ export const FLAGS = Object.freeze({
   // work over more, shorter sessions; only a severe reported pain still takes days away. OFF -> the
   // limits of dp_maintenance_freq_reshape_v1 / dp_lowcap_effective_freq_v1. Pinned OFF in fp and calibration.
   dp_chosen_days_kept_v1: { rollout: 1, default: true },
+  // dp_rest_day_session_swap_v1 (founder 2026-12-23) - pull on Wednesday, a calendar rest day, and Thursday
+  // still planned the whole pull again. A whole session he chose on a rest day now does the planned day it
+  // covers within 48 h, and the days left are laid out again by rest (scheduleAdapter/restDaySwap.js). A small
+  // bonus or the engine's own extra day changes nothing. OFF -> the template. Pinned OFF in fp and calibration.
+  dp_rest_day_session_swap_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.

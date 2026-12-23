@@ -453,7 +453,7 @@ export function buildUserStateForPipeline(): {
   profileTier: string | null;
   flags: Record<string, unknown>;
   meta: Record<string, unknown>;
-  weekContext: { volumeDone: Record<string, number>; weekStartMs: number };
+  weekContext: { volumeDone: Record<string, number>; weekStartMs: number; todayIdx: number };
 } {
   const onboardingData = useOnboardingStore.getState().data;
   const sessionsHistory = useWorkoutStore.getState().sessionsHistory ?? [];
@@ -734,6 +734,8 @@ export function buildUserStateForPipeline(): {
       number
     >,
     weekStartMs,
+    // The real weekday (Monday = 0): a previewed later day is not a skipped one.
+    todayIdx: (new Date(now).getDay() + 6) % 7,
   };
   // dp_abs_direct_v1 (founder 2026-12-14) — direct abs ride the deficit. 'auto' (default)
   // opens the gate under a 5% deficit and closes it above 10%, keeping its last state in
