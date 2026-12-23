@@ -161,14 +161,14 @@ describe('session reload contract', () => {
     useWorkoutStore.getState().setSessionContext({ intensityMod: 'minus', painContext: { region: 'umar', intensity: 2 } });
     await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg'));
     await killAndReopen();
-    expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg');
+    await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg'));
   });
 
   it('"Mai usor azi", killed: the loads stay lighter', async () => {
     await startFromPreview({ overrideKind: 'easier', intensityMod: 'minus' });
     await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg'));
     await killAndReopen();
-    expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg');
+    await waitFor(() => expect(screen.getByTestId('setlog-tinta-kg')).toHaveTextContent('18 kg'));
   });
 
   it('paused, killed, resumed: the paused session comes back on its plan', async () => {

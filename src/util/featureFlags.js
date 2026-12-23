@@ -2375,6 +2375,11 @@ export const FLAGS = Object.freeze({
   // of the week were counted as short ones. react/lib/pickedTime.ts. OFF -> until the next session ends.
   // Pinned OFF in fp and calibration.
   dp_time_pick_one_day_v1: { rollout: 1, default: true },
+  // dp_time_per_day_v1 (founder 2026-12-23, idea 154) - the usual minutes of each weekday, set in the profile:
+  // that day is built for them unless he picks something else for today. A day with minutes also takes the
+  // sets a group would miss this week because another day is too short. Nothing set, or a day without a
+  // limit -> nothing changes. react/lib/pickedTime.ts. Pinned OFF in fp and calibration.
+  dp_time_per_day_v1: { rollout: 1, default: true },
   // dp_lower_focus_upper_75_v1 (plan check 2026-12-23) - the second upper day of a 5-day lower focus came out
   // at 77 minutes. Sets above the weekly minimum go, one at a time, until it is 75. Not when he picked his
   // own minutes. OFF -> as built. Pinned OFF in fp and calibration.

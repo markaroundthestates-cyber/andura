@@ -6,9 +6,11 @@
 import type { JSX } from 'react';
 import type { Frequency, Experience, TrainingType, FocusPreset, OnboardingData, AbsMode } from '../../../../stores/onboardingStore';
 import { t } from '../../../../../i18n/index.js';
+import { isEnabled } from '../../../../../util/featureFlags.js';
 import { FOCUS_PRESETS } from '../../../../../engine/schedule/scheduleAdapter.js';
 import { Kicker } from '../../../../components/pulse/Kicker';
 import { SelectRow } from './rows';
+import { UsualTime } from './UsualTime';
 
 // Frequency labels resolved via t() per-locale (e.g. "3x/sapt" vs "3x/week").
 function frequencyLabel(f: Frequency): string {
@@ -92,6 +94,9 @@ export function TrainingSection({ draft, update }: TrainingSectionProps): JSX.El
             ))}
           </select>
         </SelectRow>
+        {isEnabled('dp_time_per_day_v1') && draft.trainingType !== 'aerobic' && (
+          <UsualTime value={draft.usualMinutes} onChange={(v) => update('usualMinutes', v)} />
+        )}
         <SelectRow label={t('settings.profile.experience')} htmlFor="profile-experience-select">
           <select
             id="profile-experience-select"

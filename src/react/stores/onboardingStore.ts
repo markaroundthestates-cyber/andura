@@ -53,6 +53,8 @@ export type TrainingType = 'gym' | 'aerobic' | 'both';
 export function onboardingSteps(trainingType: TrainingType | undefined): number[] {
   return trainingType === 'aerobic' ? [1, 2, 3, 4, 5, 7, 8, 10] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 }
+/** Usual workout minutes per weekday; a day that is missing has no limit. */
+export type UsualMinutes = Partial<Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', number>>;
 /** Onboarding injury step (§D189 #1) — 'none' (default) or a region declared before session 1. */
 export type OnboardingInjury = 'none' | 'lombar' | 'genunchi' | 'umar';
 
@@ -146,6 +148,8 @@ export interface OnboardingData {
    * only when not in a real cut), 'always' / 'off' override it. Setari > Antrenament.
    */
   absMode?: AbsMode;
+  /** dp_time_per_day_v1 - the usual minutes of each weekday (absent / null = no limit on any day). */
+  usualMinutes?: UsualMinutes | null;
   /**
    * #82 explicit AVAILABLE equipment profile — coarse library equipment_type values
    * the user HAS (subset of barbell|dumbbell|machine|cable|bodyweight|band). When

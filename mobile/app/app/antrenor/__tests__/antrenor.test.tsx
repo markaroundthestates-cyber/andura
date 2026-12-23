@@ -30,6 +30,7 @@ const navigateMock = router.navigate as jest.Mock;
 import Antrenor from '../index';
 import EnergyCheck from '../energy-check';
 import TimeBudget from '../time-budget';
+import { useScheduleStore } from '../../../../../src/react/stores/scheduleStore';
 import WorkoutPreview from '../workout-preview';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
@@ -125,6 +126,18 @@ describe('EnergyCheck (W3a)', () => {
     fireEvent.press(screen.getByTestId('time-chip-45'));
     expect(useWorkoutStore.getState().sessionTimeBudgetMin).toBe(45);
     kv.removeItem('wv2-partner');
+  });
+
+  it('TimeBudget opens on the usual minutes of the weekday; no limit there is for today', () => {
+    const key = (['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const)[new Date().getDay()]!;
+    useScheduleStore.setState({ days: Array(7).fill('training') as never });
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, usualMinutes: { [key]: 60 } } }));
+    render(<TimeBudget />);
+    expect(screen.getByTestId('time-chip-60').props.accessibilityState.selected).toBe(true);
+    fireEvent.press(screen.getByTestId('time-chip-nolimit'));
+    expect(screen.getByTestId('time-chip-nolimit').props.accessibilityState.selected).toBe(true);
+    expect(useOnboardingStore.getState().data.usualMinutes).toEqual({ [key]: 60 });
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, usualMinutes: null } }));
   });
 
   it('routes every pick straight back to antrenor (#69)', () => {

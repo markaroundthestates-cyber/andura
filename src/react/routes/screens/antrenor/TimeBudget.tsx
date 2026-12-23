@@ -25,19 +25,18 @@ import { useWorkoutStore } from '../../../stores/workoutStore';
 import { t } from '../../../../i18n/index.js';
 import { isEnabled } from '../../../../util/featureFlags.js';
 import { cachedFriends, partnerEnabled } from '../../../lib/partner';
-import { dropOldPick } from '../../../lib/pickedTime';
+import { dropOldPick, pickedMinutes, pickToday, TIME_CHOICES } from '../../../lib/pickedTime';
 
 // Optional pre-session TIME budget chips. Skippable per ADR 025 — leaving
 // "No limit" (null, the default) keeps the persona-derived session byte-identical.
 // Picking a value SHRINKS today's session to fit (the engine's tail-first trim,
 // never below the floor). The user time only ever tightens the cap.
-const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 export function TimeBudget(): JSX.Element {
   const navigate = useNavigate();
   useEffect(dropOldPick, []);
-  const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
-  const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
+  // Today's pick, else the usual minutes of this weekday.
+  const todayMin = useWorkoutStore(() => pickedMinutes());
   const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);
   const setBodyweightOnly = useWorkoutStore((s) => s.setSessionBodyweightOnly);
   const showWhere = isEnabled('dp_vacation_no_station_v1');
@@ -69,13 +68,13 @@ export function TimeBudget(): JSX.Element {
         </h2>
         <p className="text-base text-ink2 mb-6">{t('timeBudget.subtitle')}</p>
         <div className="flex flex-wrap gap-2" data-testid="time-budget-chips">
-          {TIME_BUDGET_CHOICES.map((min) => {
-            const selected = sessionTimeBudgetMin === min;
+          {TIME_CHOICES.map((min) => {
+            const selected = todayMin === min;
             return (
               <button
                 key={min}
                 type="button"
-                onClick={() => setSessionTimeBudgetMin(selected ? null : min)}
+                onClick={() => pickToday(selected ? null : min)}
                 data-testid={`time-chip-${min}`}
                 data-selected={selected}
                 aria-pressed={selected}
@@ -92,13 +91,13 @@ export function TimeBudget(): JSX.Element {
           })}
           <button
             type="button"
-            onClick={() => setSessionTimeBudgetMin(null)}
+            onClick={() => pickToday(null)}
             data-testid="time-chip-nolimit"
-            data-selected={sessionTimeBudgetMin === null}
-            aria-pressed={sessionTimeBudgetMin === null}
+            data-selected={todayMin === null}
+            aria-pressed={todayMin === null}
             className="rounded-full px-4 py-2 text-sm font-semibold border transition"
             style={
-              sessionTimeBudgetMin === null
+              todayMin === null
                 ? { color: 'var(--volt)', borderColor: 'var(--volt)', background: 'color-mix(in oklab, var(--volt) 12%, transparent)' }
                 : { color: 'var(--ink2)', borderColor: 'var(--line-strong)' }
             }
