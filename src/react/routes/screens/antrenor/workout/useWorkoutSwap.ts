@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
-import { useWorkoutStore } from '../../../../stores/workoutStore';
+import { useWorkoutStore, retiredSetsOf } from '../../../../stores/workoutStore';
 import { gotoPath } from '../../../../lib/navigation';
 import {
   canDoExercise,
@@ -11,6 +11,7 @@ import {
   type SwapPickRow,
 } from '../../../../lib/substitution';
 import { easierFirst } from '../../../../lib/easierRows';
+import { freeFirst } from '../../../../lib/busyToday';
 import { excludeExercise } from '../../../../lib/excludeExercise';
 import { toast } from '../../../../lib/toast';
 import { debugLog } from '../../../../lib/debugLog';
@@ -85,7 +86,7 @@ export interface UseWorkoutSwapArgs {
   currentExercise: PlannedExercise;
   refusalTriedByEx: Record<number, readonly string[]>;
   markRefusalTried: (exIdx: number, name: string) => void;
-  swapExercise: (exIdx: number, ex: { id: string; name: string; engineName?: string }) => void;
+  swapExercise: (exIdx: number, ex: { id: string; name: string; engineName?: string }, resume?: boolean) => void;
   dropExercise: (exIdx: number, identity: { id: string; name: string; engineName?: string }) => void;
   // Founder Busy/Missing redesign 2026-06-12 — reorder the index-keyed store maps
   // when the screen moves the busy exercise to a later slot (defer).
@@ -220,7 +221,14 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
   // Names already present in / pending elsewhere in the session — never offered
   // as a swap (no duplicate-in-session). Built fresh per open.
   // What the slot was planned with: "Plec in cateva minute" may have cut it since.
-  const slotSets = plannedSets(currentExercise);
+  // The sets already done stay on the lift they were done on: a replacement takes the rest.
+  const doneHere = isEnabled('swap_remaining_sets_v1') ? currentSetIdx : 0;
+  const slotSets = Math.max(1, plannedSets(currentExercise) - doneHere);
+  const leftOf = useCallback((prev: readonly PlannedExercise[]): readonly PlannedExercise[] => (doneHere === 0 ? prev : prev.map((e, i) => (i !== safeExIdx ? e : {
+    ...e,
+    sets: e.sets - doneHere,
+    ...(e.timeCutFrom !== undefined ? { timeCutFrom: e.timeCutFrom - doneHere } : {}),
+  }))), [doneHere, safeExIdx]);
   const otherSessionNames = useCallback((): string[] => {
     return (exercises ?? [])
       .filter((_, i) => i !== safeExIdx)
@@ -243,21 +251,22 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       }
       const excludeNames = otherSessionNames();
       const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-      const { rows, muscleGroup, originalName } = resolveSwapPickList(
-        engineName,
-        safeExIdx,
-        excludeNames,
-        triedNames,
+      const { rows: all, muscleGroup, originalName } = freeFirst((without) => {
+        const left = [...excludeNames, ...without];
         // Keep THIS slot's prescribed set count — a swap must not re-decide volume.
-        slotSets,
-      );
+        const found = resolveSwapPickList(engineName, safeExIdx, left, triedNames, slotSets);
+        // The lifts only he can choose stay under the coach's own.
+        return { ...found, rows: [
+          ...(easier ? easierFirst(found.rows, engineName, safeExIdx, [...left, ...triedNames], slotSets) : found.rows),
+          ...manualSwapRows(engineName, safeExIdx, [...left, ...triedNames], slotSets),
+        ] };
+      });
       // §C6 audit fix — the busy fallback ('equipment-swap') is a HARD blocker,
       // not a taste refusal; only the 'Nu vreau' path ('ceva-nu-merge') counts as
       // a refusal. handlePickRow reads this to gate incrementRefusal.
       const reason: 'busy' | 'refusal' =
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
-      const own = manualSwapRows(engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets);
-      setPickSheet({ open: true, rows: [...(easier ? easierFirst(rows, engineName, safeExIdx, [...excludeNames, ...triedNames], slotSets) : rows), ...own], muscleGroup, originalName, reason });
+      setPickSheet({ open: true, rows: all, muscleGroup, originalName, reason });
     },
     [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
   );
@@ -489,7 +498,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         // F4 — re-dedup the REMAINING queue against the swap target so a pending
         // same-movement slot (e.g. Cable Lateral Raise queued after swapping in DB
         // Lateral Raise) is substituted now, not left for the user to swap again.
-        return keepLiveSlots(prev, dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
+        return keepLiveSlots(leftOf(prev), dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
       });
       swapExercise(safeExIdx, {
         id: swapped.id,
@@ -527,33 +536,46 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         });
       }
     },
-    [bumpActivity, currentExercise, markRefusalTried, safeExIdx, setExercises, swapExercise, pickSheet.originalName, pickSheet.reason],
+    [bumpActivity, currentExercise, markRefusalTried, safeExIdx, setExercises, swapExercise, leftOf, pickSheet.originalName, pickSheet.reason],
   );
 
   const origin = origins[currentExercise.id];
   // An exercise excluded since it was swapped away is no longer offered back.
-  const backToOriginal = origin && currentSetIdx === 0
+  // A busy machine may free up after a set on the replacement: the way back stays open.
+  const canGoBack = currentSetIdx === 0 || (origin?.busy === true && isEnabled('swap_remaining_sets_v1'));
+  const backToOriginal = origin && canGoBack
     && (!isEnabled('dp_exclusion_firm_v1') || canDoExercise(origin.original.engineName ?? origin.original.name))
     ? origin.original : null;
   const handleBackToOriginal = useCallback((): void => {
-    if (!origin || currentSetIdx > 0) return;
+    if (!origin || !canGoBack) return;
     bumpActivity();
     const original = origin.original;
     if (origin.refused && typeof original.engineName === 'string') undoRefusal(original.engineName);
-    if (origin.busy && original.engineName) withdrawBusy(original.engineName);
+    // After a set elsewhere the machine really was busy.
+    if (origin.busy && original.engineName && currentSetIdx === 0) withdrawBusy(original.engineName);
+    // The sets done on it before the swap, plus the ones still left on the replacement.
+    const doneThere = isEnabled('swap_remaining_sets_v1') ? retiredSetsOf(useWorkoutStore.getState().history, original.engineName) : 0;
     setExercises((prev) => {
       if (prev === null) return prev;
       const next = prev.slice();
-      next[safeExIdx] = original;
-      return keepLiveSlots(prev, next);
+      const cur = prev[safeExIdx]!;
+      const { timeCutFrom: _t, ...plain } = original;
+      next[safeExIdx] = { ...plain, sets: doneThere + plannedSets(cur) - currentSetIdx };
+      const was = prev.slice();
+      was[safeExIdx] = {
+        ...cur,
+        sets: doneThere + cur.sets - currentSetIdx,
+        ...(cur.timeCutFrom !== undefined ? { timeCutFrom: doneThere + cur.timeCutFrom - currentSetIdx } : {}),
+      };
+      return keepLiveSlots(was, next);
     });
     swapExercise(safeExIdx, {
       id: original.id,
       name: original.name,
       ...(original.engineName !== undefined ? { engineName: original.engineName } : {}),
-    });
+    }, true);
     toast.show({ message: t('workout.swap.backToOriginalToast', { name: original.name }), variant: 'success' });
-  }, [origin, currentSetIdx, bumpActivity, setExercises, swapExercise, safeExIdx]);
+  }, [origin, canGoBack, currentSetIdx, bumpActivity, setExercises, swapExercise, safeExIdx]);
 
   // Drop the WHOLE exercise from today's session (pick-list "I don't want to do
   // this"). Index-stable store drop (marks the slot dropped + clears its partial
@@ -619,7 +641,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     const missingType = getExerciseMetadata(engineName)?.equipment_type;
     const excludeNames = otherSessionNames();
     const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-    const { rows, originalName } = resolveSwapPickList(engineName, safeExIdx, excludeNames, triedNames, slotSets);
+    const { rows, originalName } = freeFirst((without) =>
+      resolveSwapPickList(engineName, safeExIdx, [...excludeNames, ...without], triedNames, slotSets));
     const differentEquip = rows.filter(
       (r) => getExerciseMetadata(r.engineName)?.equipment_type !== missingType,
     );
@@ -642,7 +665,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const next = prev.slice();
       next[safeExIdx] = swapped;
       // F4 — same post-swap queue dedup as the manual pick path.
-      return keepLiveSlots(prev, dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
+      return keepLiveSlots(leftOf(prev), dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
     });
     swapExercise(safeExIdx, {
       id: swapped.id,
@@ -669,6 +692,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     currentExercise.engineName,
     currentExercise.name,
     slotSets,
+    leftOf,
     safeExIdx,
     swapExercise,
     otherSessionNames,

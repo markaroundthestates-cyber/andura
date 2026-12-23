@@ -108,6 +108,8 @@ export interface ExerciseHistoryEntry {
   // dp_refused_rungs_v1 — the load the screen recommended for THIS set. Rides to the
   // durable row as `rk` so a rung he steps past (offered 45, set 41) leaves the ladder.
   recKg?: number;
+  /** The reps recommended for it, so a corrected set is judged against its own target. */
+  recReps?: number;
   // dp_short_rest_v1 — he started it well before the prescribed rest was over (row `sr`).
   shortRest?: true;
   // CALIBRATION set (gym-log arc 2026-06-11): a benchmark over a cold-start rec
@@ -538,7 +540,8 @@ export interface WorkoutActions {
   // Bug 4 — optional explicit target slot. No arg keeps the raw exIdx+1 advance;
   // callers pass nextActiveIdx so the cursor skips dropped / already-completed
   // slots and never lands a spurious rest before finish.
-  advanceExercise: (toIdx?: number) => void;
+  /** `keepRest`: a running rest goes on, now for the exercise at `toIdx`. */
+  advanceExercise: (toIdx?: number, keepRest?: boolean) => void;
   markPRHit: (data?: PRData) => void;
   setLastRating: (rating: 'usoara' | 'normala' | 'grea') => void;
   setLiveRec: (rec: Exclude<WorkoutState['liveRec'], undefined>) => void;
@@ -589,7 +592,12 @@ export interface WorkoutActions {
    *     returns to 'logging' at setIdx 0 (the new exercise starts fresh).
    * A swap on a NOT-yet-started exercise (no sets logged) is a no-op on history.
    */
-  swapExercise: (exIdx: number, performed?: { id: string; name: string; engineName?: string }) => void;
+  swapExercise: (
+    exIdx: number,
+    performed?: { id: string; name: string; engineName?: string },
+    /** Back to a lift this slot already had: the sets done on it come back with it. */
+    resume?: boolean,
+  ) => void;
   /**
    * EDIT-LOG (founder 2026-07-15) — correct a mis-logged set's kg/reps.
    *
@@ -605,7 +613,7 @@ export interface WorkoutActions {
    * The edited set drops its isPR flag when values changed. Invalid target →
    * safe no-op.
    */
-  editSessionSet: (exIdx: number, setIdx: number, edit: { kg: number; reps: number }) => void;
+  editSessionSet: (exIdx: number, setIdx: number, edit: { kg: number; reps: number; rating?: ExerciseHistoryEntry['rating'] }) => void;
   editHistorySet: (
     sessionTs: number,
     exerciseId: string,

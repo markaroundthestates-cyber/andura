@@ -39,7 +39,7 @@ const dayOf = (/** @type {number} */ ts) => new Date(ts).toDateString();
 
 // Counted at the end of the session: a change in the middle would make the plan compose again.
 // Until then they wait under a key no plan reads (planCache.ts), so an app that dies keeps them.
-/** @returns {Array<{gym: string, station: string, ts: number}>} */
+/** @returns {Array<{gym: string, station: string, ts: number, lift?: string}>} */
 function readPending() {
   const v = DB.get(PENDING_KEY);
   return Array.isArray(v) ? v : [];
@@ -47,7 +47,13 @@ function readPending() {
 
 /** "Ocupat" pressed on this lift. @param {string} name @param {number} [now] */
 export function noteBusy(name, now = Date.now()) {
-  DB.set(PENDING_KEY, [...readPending(), { gym: activeGym()?.id ?? NO_GYM, station: stationOf(name), ts: now }]);
+  DB.set(PENDING_KEY, [...readPending(), { gym: activeGym()?.id ?? NO_GYM, station: stationOf(name), ts: now, lift: name }]);
+}
+
+/** The lifts marked busy at this gym since `since`, still standing. @param {number} since @returns {string[]} */
+export function busySince(since) {
+  const gym = activeGym()?.id ?? NO_GYM;
+  return readPending().filter((p) => p.gym === gym && p.ts >= since).map((p) => p.lift ?? p.station);
 }
 
 /**

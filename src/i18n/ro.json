@@ -821,6 +821,12 @@
       "saveCta": "Salveaza",
       "closeCta": "Inchide"
     },
+    "undoSet": {
+      "saved": "Set {n} salvat",
+      "undo": "Anuleaza",
+      "removed": "Set {n} scos",
+      "putBack": "Pune-l la loc"
+    },
     "editSet": {
       "title": "Corecteaza setul {n}",
       "kgAria": "Greutatea corectata (kg)",

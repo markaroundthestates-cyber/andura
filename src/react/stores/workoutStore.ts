@@ -134,6 +134,26 @@ function retireSlotSets(
   return { ...rest, [slot]: retired };
 }
 
+const retiredOf = (history: Record<number, ExerciseHistoryEntry[]>, name: string | undefined) =>
+  Object.entries(history).filter(([k, sets]) => Number(k) >= RETIRED_SLOT_BASE && name !== undefined && sets[0]?.engineName === name);
+
+/** Sets done on `name` before its slot was given to another lift. */
+export const retiredSetsOf = (history: Record<number, ExerciseHistoryEntry[]>, name: string | undefined): number =>
+  retiredOf(history, name).reduce((n, [, sets]) => n + sets.length, 0);
+
+/** The other way: the sets done on `name` before its slot was given away are back in it. */
+function resumeSlotSets(
+  history: Record<number, ExerciseHistoryEntry[]>,
+  exIdx: number,
+  name: string | undefined,
+): Record<number, ExerciseHistoryEntry[]> {
+  if (!name || !isEnabled('swap_remaining_sets_v1')) return history;
+  const mine = retiredOf(history, name);
+  if (mine.length === 0) return history;
+  const rest = Object.fromEntries(Object.entries(history).filter((e) => !mine.some(([k]) => k === e[0])));
+  return { ...rest, [exIdx]: mine.flatMap(([, sets]) => sets).sort((a, b) => (a.timestamp ?? 0) - (b.timestamp ?? 0)) };
+}
+
 // The kept session list (Workout re-mount source) with slot `fromIdx` moved to
 // `toIdx` — the same move the screen makes on its local list. Left as-is when
 // it belongs to another session or the indices fall outside it.
@@ -418,16 +438,19 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // the raw exIdx+1 advance, byte-identical to before; callers pass
       // nextActiveIdx so the cursor skips dropped / already-completed slots and
       // never lands a spurious rest before finish.
-      advanceExercise: (toIdx) =>
+      advanceExercise: (toIdx, keepRest = false) =>
         set((s) => ({
           exIdx: typeof toIdx === 'number' && toIdx >= 0 ? toIdx : s.exIdx + 1,
           setIdx: 0,
-          phase: 'logging',
+          // The lift he was resting for was skipped: the rest is the same one.
+          ...(keepRest && s.phase === 'rest' ? { pendingAdvance: false } : {
+          phase: 'logging' as WorkoutPhase,
           // A rest left behind kept the partner's strip on "rest mm:ss" while training
           // the next exercise (audit 12-21).
           restEndsAt: null,
           restInitialSec: 0,
           pendingAdvance: false,
+          }),
         })),
 
       // WP-5 moat substitution — swap exercise at exIdx for an alternative. The
@@ -436,11 +459,12 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       // when swapping the CURRENT exercise, reset setIdx/phase so the new
       // movement starts fresh at set 1. Never touches sessionStart/streak/
       // lastSession/sessionsHistory/other-index history (safety contract §8.5).
-      swapExercise: (exIdx, performed) =>
+      swapExercise: (exIdx, performed, resume = false) =>
         set((s) => {
           const isCurrent = s.exIdx === exIdx;
+          const retired = retireSlotSets(s.history, exIdx);
           return {
-            history: retireSlotSets(s.history, exIdx),
+            history: resume ? resumeSlotSets(retired, exIdx, performed?.engineName) : retired,
             // Record the substitute actually performed at this slot so the saved
             // session (PostRpe) reflects what was DONE, not the original plan
             // (history-records-recommendation bug 2026-06-03).
@@ -466,7 +490,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             !Number.isFinite(edit.kg) || edit.kg < 0 ||
             !Number.isFinite(edit.reps) || !Number.isInteger(edit.reps) || edit.reps <= 0
           ) return {};
-          const newSets = sets!.map((h, i) => (i === setIdx ? { ...h, kg: edit.kg, reps: edit.reps } : h));
+          const newSets = sets!.map((h, i) => (i === setIdx ? { ...h, kg: edit.kg, reps: edit.reps, ...(edit.rating ? { rating: edit.rating } : {}) } : h));
           // The set that raised the record banner was wrong: the banner goes with it.
           const pr = s.prData;
           const raisedBanner = s.prHit && pr?.exercise === target.exerciseName && pr?.kg === target.kg
@@ -648,8 +672,9 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
       restoreExercise: (exIdx) =>
         set((s) => {
           if (!s.droppedExercises[exIdx]) return {};
-          const { [exIdx]: _restored, ...rest } = s.droppedExercises;
+          const { [exIdx]: restored, ...rest } = s.droppedExercises;
           return {
+            history: resumeSlotSets(s.history, exIdx, restored?.engineName),
             droppedExercises: rest,
             exIdx,
             setIdx: 0,

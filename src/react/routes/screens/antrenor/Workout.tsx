@@ -36,14 +36,12 @@ import { SwapPickSheet } from '../../../components/Workout/SwapPickSheet';
 import { useWorkoutStore, getCurrentMode, RETIRED_SLOT_BASE } from '../../../stores/workoutStore';
 import type { ExerciseHistoryEntry } from '../../../stores/workoutStore';
 import { DB } from '../../../../db.js';
-import { INSESSION_RATING_TO_RPE } from '../../../stores/workoutStore.logic';
 import { coachPick } from '../../../lib/coachVoice';
 import { isPerHandLoad } from '../../../lib/exerciseDisplay';
-import { resolveActivePhase } from '../../../lib/phaseResolution';
 import { getTodayWorkout, getPRDelta, getWhyExerciseSummary, resolveSessionTitle } from '../../../lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../lib/engineWrappers';
 import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
-import { useZeroTry, zeroTriedSince } from '../../../hooks/useZeroTry';
+import { useZeroTry } from '../../../hooks/useZeroTry';
 import { keptSessionList } from '../../../lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../lib/setEdit';
 import { gotoPath } from '../../../lib/navigation';
@@ -59,7 +57,6 @@ import type { AggressiveReason } from '../../../lib/aaFrictionDetect';
 import { sanityCheckSet, ownLoadsForGuard } from '../../../../engine/dp/anomalyGuard.js';
 import type { SanityResult } from '../../../../engine/dp/anomalyGuard.js';
 import { recordExerciseSkip } from '../../../../engine/dp/exercisePain.js';
-import { bodyweightNextSet } from '../../../../engine/dp/bodyweightNextSet.js';
 import { getEngineSignals } from '../../../lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
@@ -68,6 +65,9 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from './workout/useMachineNote';
+import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAfterSet';
+import { nextAfterEdit } from '../../../lib/nextAfterEdit';
+import { useUndoSet } from './workout/useUndoSet';
 import { useTimeLeft } from './workout/useTimeLeft';
 import { sessionPosition } from '../../../lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
@@ -88,7 +88,7 @@ import { DP } from '../../../../engine/dp.js';
 import { platesPerSide } from '../../../../engine/plateMath.js';
 import { getExerciseMetadata } from '../../../../engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../lib/userTdee';
-import { roundToEquipmentWeight, getNextWeight, getPrevWeight, getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
+import { roundToEquipmentWeight, getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
 import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
@@ -208,6 +208,10 @@ export function Workout(): JSX.Element {
   // routes through editSessionSet. Loaded reps exercises only (bodyweight kg is
   // an EFFECTIVE load and a metric set's axis is seconds — different flows).
   const [editingSet, setEditingSet] = useState<number | null>(null);
+  const [editSetRating, setEditSetRating] = useState<SetRating>('potrivit');
+  // A correction open when the rest runs out is finished first: the next step waits for it.
+  const editingSetRef = useRef<number | null>(null);
+  editingSetRef.current = editingSet;
   const [editSetKg, setEditSetKg] = useState<string>('');
   const [editSetReps, setEditSetReps] = useState<string>('');
   const [editSetError, setEditSetError] = useState<string | null>(null);
@@ -445,6 +449,7 @@ export function Workout(): JSX.Element {
     setEditingSet(setIdx);
     setEditSetKg(String(logged.kg));
     setEditSetReps(String(logged.reps));
+    setEditSetRating(logged.rating);
     setEditSetError(null);
   }
   function saveEditLoggedSet(): void {
@@ -460,7 +465,15 @@ export function Workout(): JSX.Element {
         setEditSetError(edit.error);
         return;
       }
-      editSessionSet(safeExIdx, editingSet, edit);
+      if (edit.kg !== logged.kg || edit.reps !== logged.reps || editSetRating !== logged.rating) {
+        editSessionSet(safeExIdx, editingSet, { ...edit, rating: editSetRating });
+        const sets = useWorkoutStore.getState().history[safeExIdx] ?? [];
+        const next = nextAfterEdit({
+          exercise: currentExercise, logged: sets, setIdx: editingSet,
+          slotAt, shaped: setShape !== null, sessionStart, userConfirmed: editSetError !== null,
+        });
+        if (next) showNext(sets.length, next);
+      }
     }
     setEditingSet(null);
   }
@@ -482,6 +495,12 @@ export function Workout(): JSX.Element {
     const setIdx = logged.length - 1;
     if (sessionStart) {
       setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: slotAt(setIdx).kg, ...next, msg: null });
+    }
+    // The last set of the lift gone during the rest after it: the lift is not finished.
+    if (phase === 'rest' && pendingAdvanceRef.current) {
+      const s = useWorkoutStore.getState();
+      pendingAdvanceRef.current = false;
+      setRestState({ restEndsAt: s.restEndsAt, restInitialSec: s.restInitialSec, pendingAdvance: false });
     }
     setEditingSet(null);
   }
@@ -764,6 +783,7 @@ export function Workout(): JSX.Element {
         if (resolved) return 0;
         const ends = useWorkoutStore.getState().restEndsAt;
         const left = ends != null ? Math.max(0, Math.ceil((ends - Date.now()) / 1000)) : prev - 1;
+        if (left <= 0 && editingSetRef.current !== null) return 0;
         if (left <= 0) {
           resolved = true;
           clearInterval(interval);
@@ -823,7 +843,7 @@ export function Workout(): JSX.Element {
     // startSlot reads the set index at the exercise change only (a resumed mid-exercise
     // session starts on its own slot); the post-log handler moves each next set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [safeExIdx, targetKg, currentExercise.targetReps, currentExercise.targetSec, shapeKey]);
+  }, [safeExIdx, currentExercise.id, targetKg, currentExercise.targetReps, currentExercise.targetSec, shapeKey]);
 
   // §F-pass2-setloginput-02 — each new set begins at pre-log `tinta`. Keyed on
   // exercise (safeExIdx) + set index (currentSetIdx bumps when a set logs into
@@ -969,7 +989,54 @@ export function Workout(): JSX.Element {
   );
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
 
+  // "Set 2 salvat · Anuleaza": the whole step back, for the 8 seconds after a set.
+  const logUndoable = useUndoSet({
+    exercises,
+    form: { kg: kgInput, reps: repsInput, durationSec: durationInput, recKg, recReps, inputDirty, kgDirty, setLogged, editing, notice: adjustNotice },
+    show: (form) => {
+      const s = useWorkoutStore.getState();
+      pendingAdvanceRef.current = s.pendingAdvance;
+      setRestCountdown(s.restEndsAt === null ? 0 : Math.max(0, Math.ceil((s.restEndsAt - Date.now()) / 1000)));
+      setRestInitialSec(s.restInitialSec);
+      setPrFlash(null);
+      setEditingSet(null);
+      setKgInput(form.kg);
+      setRepsInput(form.reps);
+      setDurationInput(form.durationSec);
+      setRecKg(form.recKg);
+      setRecReps(form.recReps);
+      setInputDirty(form.inputDirty);
+      setKgDirty(form.kgDirty);
+      setSetLogged(form.setLogged);
+      setEditing(form.editing);
+      setAdjustNotice(form.notice);
+      const identity = `${safeExIdx}:${currentExercise.engineName ?? currentExercise.name}`;
+      recEmitRef.current = { identity, sig: `${identity}:${currentSetIdx}:${form.recKg}:${form.recReps}` };
+    },
+    toWorkout: () => navigate(gotoPath('workout'), { replace: true }),
+  });
+
   function performLogSet(rating: SetRating, userConfirmed = false): void {
+    logUndoable(currentSetIdx + 1, () => writeSet(rating, userConfirmed));
+  }
+
+  /** The recommendation for set `setIdx`, on the screen and kept for a remount. */
+  function showNext(setIdx: number, next: NextSet): void {
+    if (next.corrected) recFromInSessionRef.current = true;
+    setRecKg(next.kg);
+    setRecReps(next.reps);
+    // A load he typed himself stays.
+    if (!kgDirty && next.loadNamed) setKgInput(next.kg);
+    // The reps always open on the target shown: the count he typed for the LAST set is not
+    // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
+    setRepsInput(next.reps);
+    setAdjustNotice(next.msg);
+    if (sessionStart) {
+      setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: next.base, kg: next.kg, reps: next.reps, msg: next.msg });
+    }
+  }
+
+  function writeSet(rating: SetRating, userConfirmed: boolean): void {
     // Bodyweight model: kgInput is the ADDED weight (belt/dumbbell, default 0).
     // The TRAINING load that PR/volume/progression must use is the EFFECTIVE
     // load = bodyweight x fraction + added. We persist `kg` = effective so every
@@ -998,25 +1065,9 @@ export function Workout(): JSX.Element {
     // the prescription. Bodyweight has no load ladder → fall back to the reps diff +
     // the touched-field signal. Used for BOTH the telemetry `wasManualOverride` and
     // the engine's in-session DOWN anchor (which still gates on below-rec itself).
-    const overrideThresholdKg = (() => {
-      try {
-        if (currentExercise.isBodyweight || !(recKg > 0)) return Infinity;
-        const ex = currentExercise.engineName ?? currentExercise.name;
-        const up = getNextWeight(recKg, ex) - recKg;
-        const down = recKg - getPrevWeight(recKg, ex);
-        const step = Math.min(up > 0 ? up : Infinity, down > 0 ? down : Infinity);
-        return Number.isFinite(step) && step > 0 ? step / 2 : Infinity;
-      } catch {
-        return Infinity; // never block logging on a ladder lookup failure
-      }
-    })();
-    const kgIsOverride =
-      Number.isFinite(overrideThresholdKg) && Math.abs(effKg - recKg) >= overrideThresholdKg;
-    const repsIsOverride = recReps > 0 && repsInput !== recReps;
     // Bodyweight (no load ladder) keeps the touched-field signal as the load proxy.
-    const wasManualOverride = currentExercise.isBodyweight
-      ? inputDirty || repsIsOverride
-      : kgIsOverride || repsIsOverride;
+    const wasManualOverride = (currentExercise.isBodyweight === true && inputDirty)
+      || differsFromRec(currentExercise.engineName ?? currentExercise.name, effKg, currentExercise.isBodyweight ? 0 : recKg, repsInput, recReps);
 
     // CALIBRATION signal, computed ONCE at log time (gym-log arc 2026-06-11):
     // a benchmark set over a cold-start rec (no durable engine state yet) or a
@@ -1040,7 +1091,7 @@ export function Workout(): JSX.Element {
       reps: repsInput,
       rating,
       ...(setIsCalibration ? { calibration: true } : {}),
-      ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg } : {}),
+      ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg, recReps } : {}),
       // Capture the engine identity AT LOG TIME from the live screen (authoritative
       // here). This frees PostRpe's logs writeback from re-deriving the engine key
       // via a fresh getTodayWorkout() at finish — which drifted (midnight null
@@ -1214,153 +1265,13 @@ export function Workout(): JSX.Element {
     // A bodyweight move has no stack to step: its reps follow the set (dp_bodyweight_next_set_v1).
     const isBw = currentExercise.isBodyweight === true;
     if (!isLastSetOfExercise && !isMetricExercise && (!isBw || isEnabled('dp_bodyweight_next_set_v1'))) {
-      const curSlot = slotAt(currentSetIdx);
-      const nextSlot = slotAt(currentSetIdx + 1);
-      // dp_insession_override_follow_v1 (founder 2026-12-14) — an opener he skipped is
-      // measured against the working set it leads to, not the lighter opener: 80x8 on a
-      // 60x10 opener read as an ego jump "too heavy" and capped him at 70x10.
-      const vsWorking = isEnabled('dp_insession_override_follow_v1') && setShape !== null
-        && currentSetIdx === 0 && nextSlot.kg > curSlot.kg && wasManualOverride;
-      // What the next set will open on, kept for a reload during the rest.
-      const nextRec: { kg: number; reps: number; msg: string | null } = { kg: recKg, reps: recReps, msg: null };
-      const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
-      const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
-      const recentReps = ratedSets.map((s) => s.reps);
-      // Pass the RECOMMENDATION for the set just logged (targetKg/targetReps) +
-      // the NEXT set index so the engine can measure performance deviation and
-      // apply the fatigue taper. The engine decides phase-aware whether to move
-      // weight (newKg) or reps (newReps, weight held = holdKg).
-      const adjust = (isBw ? bodyweightNextSet({
-        reps: repsInput, recReps, rpe: INSESSION_RATING_TO_RPE[rating], addedKg: kgInput,
-        maxReps: DP.getRepsRange(engineKey)[1] ?? 12,
-      }, t) : DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
-        energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
-        // Shared current-recommended-load: feed the engine the LIVE rec (recKg/
-        // recReps), not the stale per-exercise target — so a prior in-session
-        // bump is the baseline for the next bump (the up-ramp never computes
-        // from a stale value). recKg/recReps start at the target on exercise
-        // change, so set 1 still uses the target.
-        recKg: vsWorking ? nextSlot.kg : recKg,
-        recReps: vsWorking ? nextSlot.reps : recReps,
-        loggedKg: effKg, // the load the user ACTUALLY logged this set
-        // F1 — did the user MANUALLY set a load that DIFFERS from the prescription?
-        // (6) deterministic (>= half-step or reps diff), not the touched-field
-        // signal — a sticky prefill that differed from the rec read as no-override
-        // before, so the engine never saw the deliberate deviation. The engine's
-        // DOWN anchor still gates on entered being below rec itself.
-        wasManualOverride,
-        setIdx: currentSetIdx + 1,
-        // #5/A — when the user explicitly confirmed a flagged outlier, let the
-        // engine learn from it; otherwise the engine self-skips calibration on a
-        // suspect value (belt-and-suspenders to the UI confirm gate).
-        userConfirmed,
-      })) as {
-        adjust: boolean;
-        dir?: 'down' | 'up';
-        newKg?: number;
-        newReps?: number;
-        holdKg?: number;
-        msg?: string;
-      };
-      if (adjust.adjust) {
-        // (7) a real UP/DOWN correction makes the next set's rec the engine's live
-        // in-session value — flag it so the rec-emit effect labels that rec
-        // `in_session_adjustment` (not the stale `coldstart`/`history` derived from
-        // durable DP state, only written at session finish). Gated on dir so a
-        // no-direction no-op never sets a flag that would mislabel a later set;
-        // consumed + cleared on the next emit.
-        if (adjust.dir === 'up' || adjust.dir === 'down') {
-          recFromInSessionRef.current = true;
-        }
-        // Update the SHARED current-recommended-load first — this is the single
-        // source of truth that the next set's AaFriction over-recommendation
-        // check evaluates against (so the friction boundary moves with the
-        // autoreg-raised rec, never the stale target). This always tracks the
-        // engine's correction.
-        if (typeof adjust.newKg === 'number') setRecKg(adjust.newKg);
-        if (typeof adjust.newReps === 'number') setRecReps(adjust.newReps);
-        if (typeof adjust.newKg === 'number') nextRec.kg = adjust.newKg;
-        if (typeof adjust.newReps === 'number') nextRec.reps = adjust.newReps;
-        nextRec.msg = adjust.msg ?? null;
-        // Pre-fill the next set's input with the engine's correction + surface
-        // the honest message (NU a silent change) — but ONLY when the user has
-        // not manually typed their own next-set value (inputDirty). A user edit
-        // is intent; autoreg must not clobber it. Weight autoregulation moves
-        // kgInput; rep autoregulation moves repsInput (and holds the weight).
-        if (!kgDirty) {
-          if (typeof adjust.newKg === 'number') setKgInput(adjust.newKg);
-          if (typeof adjust.newReps === 'number') setRepsInput(adjust.newReps);
-        }
-        setAdjustNotice(adjust.msg ?? null);
-      } else {
-        setAdjustNotice(null);
-      }
-      // dp_opener_set_v1 / dp_set_shape_v1 — the next set follows his shape. Climbing: the
-      // planned load (or the engine's higher climb); a hard set keeps the engine's ease.
-      // Backing off: the planned back-off, or the engine's ease when that is lower.
-      // Codex fix-review 12-16 ww #5 — a reps-only step (50x10 → 50x8) follows the shape too;
-      // an engine climb on that set ("usor") still wins.
-      const repsStep = nextSlot.kg === curSlot.kg && (nextSlot.reps !== curSlot.reps || nextSlot.hold) && adjust.dir !== 'up';
-      if (setShape && !zeroTriedSince(currentExercise.engineName ?? currentExercise.name, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
-        const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
-        const climbing = nextSlot.kg > curSlot.kg;
-        if (!(climbing && adjust.dir === 'down')) {
-          const work = climbing
-            ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
-            : nextSlot.hold && repsInput >= nextSlot.reps ? nextSlot.kg : Math.min(nextSlot.kg, engineKg ?? Infinity);
-          // dp_insession_override_follow_v1 — backing off onto the load he already chose, the
-          // reps follow what he did there (16x10 → 16x10, not the planned 16x7 back-off).
-          const followed = isEnabled('dp_insession_override_follow_v1') && !climbing
-            && engineKg !== null && work === engineKg && typeof adjust.newReps === 'number';
-          const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
-          setRecKg(work);
-          setRecReps(reps);
-          if (!kgDirty) {
-            setKgInput(work);
-            setRepsInput(reps);
-          }
-          const key = climbing
-            ? (currentSetIdx === 0 ? 'workout.adjust.openerToWorking' : 'workout.adjust.shapeUp')
-            : work === curSlot.kg ? 'workout.adjust.shapeReps' : 'workout.adjust.shapeDown';
-          setAdjustNotice(followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps }));
-          nextRec.kg = work;
-          nextRec.reps = reps;
-          nextRec.msg = followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps });
-        }
-      }
-
-      // The reps always open on the target shown: the count he typed for the LAST set is not
-      // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
-      setRepsInput(nextRec.reps);
-
-      // D107 — capture the engine's post-input RE-RECOMMENDATION for the NEXT
-      // set: "after you entered X and rated Y, Andura now recommends Z" (or that
-      // it held). fromRecKg/fromRecReps = the rec active for the set just logged
-      // (recKg/recReps before any mutation above); toRecKg/toRecReps = the next
-      // set's rec (the engine's correction, falling back to the held value).
-      // dir = 'up' | 'down' | 'hold'. This makes the engine's response-to-input
-      // visible step by step. No-op when flag OFF; never throws.
-      debugLog.event(
-        'adjust',
-        {
-          exercise: currentExercise.name,
-          setIdx: currentSetIdx + 1,
-          fromRecKg: recKg,
-          fromRecReps: recReps,
-          enteredKg: effKg,
-          rating,
-          toRecKg: adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : recKg,
-          toRecReps: adjust.adjust && typeof adjust.newReps === 'number' ? adjust.newReps : recReps,
-          dir: adjust.adjust ? (adjust.dir ?? 'up') : 'hold',
-          reason: adjust.adjust ? (adjust.msg ?? null) : 'no-adjust',
-        },
-        { route: '/app/antrenor/workout', exercise: currentExercise.name, setIdx: currentSetIdx + 1, shownKg: recKg, shownReps: recReps },
-        sessionStart ?? undefined,
-        currentExercise.engineName ?? currentExercise.name,
-      );
-      if (sessionStart) {
-        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx: currentSetIdx + 1, base: nextSlot.kg, ...nextRec });
-      }
+      showNext(currentSetIdx + 1, nextAfterSet({
+        exercise: currentExercise,
+        setIdx: currentSetIdx,
+        rated: [...(history[safeExIdx] ?? []), { reps: repsInput, rating }],
+        recKg, recReps, kg: kgInput, effKg, wasManualOverride, userConfirmed,
+        slotAt, shaped: setShape !== null, sessionStart,
+      }));
     }
 
     if (isLastSetOfExercise) {
@@ -1614,20 +1525,38 @@ export function Workout(): JSX.Element {
   // useCallback: passed to memoized SessionTimer — stable ref keeps memo intact.
   const handleSkipExercise = useCallback((): void => {
     bumpActivity();
+    // During the rest between exercises the card already shows the NEXT one: that is the
+    // exercise being skipped, not the one just finished.
+    const nextIdx = !exercises || useWorkoutStore.getState().phase !== 'rest' ? -1
+      : pendingAdvanceRef.current ? nextActiveIdxRef.current
+      : currentSetIdx === 0 ? safeExIdx : -1;
+    const skipped = exercises?.[nextIdx] ?? currentExercise;
     // D107 — record the skip (no-op when collect gate OFF; never throws).
     debugLog.event(
       'skip',
-      { from: currentExercise.name },
+      { from: skipped.name },
       undefined,
       sessionStart ?? undefined,
-      currentExercise.engineName ?? currentExercise.name,
+      skipped.engineName ?? skipped.name,
     );
     // #8/D — durable, SYNCED per-exercise skip counter (dp-exercise-pain). Additive
     // state (always written, like dp-cal-factors); only the READ in poolForGroup is
     // flag-gated (dp_pain_deprioritize_v1). Quota-guarded, never throws.
-    recordExerciseSkip(currentExercise.engineName ?? currentExercise.name);
+    recordExerciseSkip(skipped.engineName ?? skipped.name);
+    if (exercises && nextIdx >= 0) {
+      const after = exercises.findIndex((e, i) => i > nextIdx && !droppedExercises[i] && (history[i]?.length ?? 0) < e.sets);
+      pendingAdvanceRef.current = false;
+      if (after < 0) {
+        clearRestState();
+        navigate(gotoPath('post-rpe'));
+        return;
+      }
+      // He still needs the rest: it goes on, for the exercise after the skipped one.
+      advanceExercise(after, true);
+      return;
+    }
     advanceOrFinish();
-  }, [bumpActivity, advanceOrFinish, currentExercise.name, currentExercise.engineName, sessionStart]);
+  }, [bumpActivity, advanceOrFinish, currentExercise, currentSetIdx, safeExIdx, sessionStart, exercises, droppedExercises, history, clearRestState, advanceExercise, navigate]);
 
   // Founder swap redesign 2026-06-05 — in-session substitution for the CURRENT
   // exercise. "Aparat ocupat" + "Nu vreau" open a SHORT manual pick-list sheet
@@ -2046,6 +1975,86 @@ export function Workout(): JSX.Element {
   const setsTotal = exercises.reduce((acc, ex) => acc + ex.sets, 0)
     + Object.entries(history).reduce((acc, [k, sets]) => (Number(k) >= RETIRED_SLOT_BASE ? acc + sets.length : acc), 0);
   const loggedSoFar = Object.values(history).reduce((acc, sets) => acc + sets.length, 0);
+  // The lift he was resting for was skipped: the rest now leads to this one.
+  const restForUnstarted = phase === 'rest' && !pendingAdvanceRef.current && currentSetIdx === 0;
+  const setEditor = editingSet !== null && (
+    <div
+      className="pulse-card pulse-card-tight p-3 mb-4 flex flex-wrap items-center gap-2"
+      data-testid="edit-logged-set"
+    >
+      {editableInline && (<>
+      <span className="text-xs text-ink2 font-mono whitespace-nowrap">
+        {t('workout.editSet.title', { n: editingSet + 1 })}
+      </span>
+      <input
+        type="number" inputMode="decimal" min={0} step="0.5"
+        value={editSetKg}
+        onChange={(e) => { setEditSetKg(e.target.value); setEditSetError(null); }}
+        aria-label={t('workout.editSet.kgAria')}
+        data-testid="edit-logged-set-kg"
+        className="w-16 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
+      />
+      <span className="text-xs text-ink3">{t('common.kg')}</span>
+      <input
+        type="number" inputMode="numeric" min={1} step="1"
+        value={editSetReps}
+        onChange={(e) => { setEditSetReps(e.target.value); setEditSetError(null); }}
+        aria-label={t('workout.editSet.repsAria')}
+        data-testid="edit-logged-set-reps"
+        className="w-14 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
+      />
+      <span className="text-xs text-ink3">{t('common.reps')}</span>
+      <button
+        type="button"
+        onClick={saveEditLoggedSet}
+        data-testid="edit-logged-set-save"
+        className="px-2.5 py-1 rounded-md bg-brick text-paper text-xs font-semibold"
+      >
+        {t('workout.editSet.save')}
+      </button>
+      <button
+        type="button"
+        onClick={() => setEditingSet(null)}
+        data-testid="edit-logged-set-cancel"
+        className="px-2 py-1 rounded-md border border-line text-ink2 text-xs"
+      >
+        {t('workout.editSet.cancel')}
+      </button>
+      <div className="w-full flex gap-2">
+        {(['usor', 'potrivit', 'greu'] as const).map((r) => (
+          <button
+            key={r}
+            type="button"
+            aria-pressed={editSetRating === r}
+            aria-label={`${t('istoric.detail.edit.ratingAria')}: ${t(`setRating.options.${r}`)}`}
+            onClick={() => setEditSetRating(r)}
+            data-testid={`edit-logged-set-rating-${r}`}
+            className={`flex-1 min-h-[48px] rounded-md border text-sm ${editSetRating === r ? 'border-brick text-ink font-bold' : 'border-line text-ink2'}`}
+          >
+            {t(`setRating.options.${r}`)}
+          </button>
+        ))}
+      </div>
+      {editSetError !== null && (
+        <p role="alert" data-testid="edit-logged-set-error" className="w-full text-xs text-danger">
+          {editSetError}
+        </p>
+      )}
+      </>)}
+      {phase === 'rest' && (
+        <p data-testid="edit-logged-set-rest" className="w-full text-sm text-ink2 tabular-nums">
+          {t('restOverlay.kicker')} {Math.floor(restCountdown / 60)}:{String(restCountdown % 60).padStart(2, '0')}
+        </p>
+      )}
+      <DeleteSetControl
+        key={editingSet}
+        n={editingSet + 1}
+        startAsking={!editableInline}
+        onDelete={deleteLoggedSet}
+        {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
+      />
+    </div>
+  );
   const isMidSet = phase === 'logging' || phase === 'idle' || phase === 'rating';
   // Clamp to setsTotal so the +1 doesn't overshoot on the very last set the
   // moment phase is still 'logging' but loggedSoFar already equals setsTotal-1
@@ -2509,64 +2518,7 @@ export function Workout(): JSX.Element {
               already logged THIS session. Opens from a done chip tap; saving
               routes through editSessionSet (store history only — the durable
               logs row is written at finish from the corrected history). */}
-          {editingSet !== null && (
-            <div
-              className="pulse-card pulse-card-tight p-3 mb-4 flex flex-wrap items-center gap-2"
-              data-testid="edit-logged-set"
-            >
-              {editableInline && (<>
-              <span className="text-xs text-ink2 font-mono whitespace-nowrap">
-                {t('workout.editSet.title', { n: editingSet + 1 })}
-              </span>
-              <input
-                type="number" inputMode="decimal" min={0} step="0.5"
-                value={editSetKg}
-                onChange={(e) => { setEditSetKg(e.target.value); setEditSetError(null); }}
-                aria-label={t('workout.editSet.kgAria')}
-                data-testid="edit-logged-set-kg"
-                className="w-16 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
-              />
-              <span className="text-xs text-ink3">{t('common.kg')}</span>
-              <input
-                type="number" inputMode="numeric" min={1} step="1"
-                value={editSetReps}
-                onChange={(e) => { setEditSetReps(e.target.value); setEditSetError(null); }}
-                aria-label={t('workout.editSet.repsAria')}
-                data-testid="edit-logged-set-reps"
-                className="w-14 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
-              />
-              <span className="text-xs text-ink3">{t('common.reps')}</span>
-              <button
-                type="button"
-                onClick={saveEditLoggedSet}
-                data-testid="edit-logged-set-save"
-                className="px-2.5 py-1 rounded-md bg-brick text-paper text-xs font-semibold"
-              >
-                {t('workout.editSet.save')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingSet(null)}
-                data-testid="edit-logged-set-cancel"
-                className="px-2 py-1 rounded-md border border-line text-ink2 text-xs"
-              >
-                {t('workout.editSet.cancel')}
-              </button>
-              {editSetError !== null && (
-                <p role="alert" data-testid="edit-logged-set-error" className="w-full text-xs text-danger">
-                  {editSetError}
-                </p>
-              )}
-              </>)}
-              <DeleteSetControl
-                key={editingSet}
-                n={editingSet + 1}
-                startAsking={!editableInline}
-                onDelete={deleteLoggedSet}
-                {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
-              />
-            </div>
-          )}
+          {setEditor}
 
           {/* #65 outlier-quarantine surface — a calm, no-guilt note on any set
               the detector quarantined (still in the log; learning suppressed) +
@@ -2706,7 +2658,21 @@ export function Workout(): JSX.Element {
         </div>
       )}
 
-      {phase === 'rest' && (
+      {/* The set just done can be corrected while he rests. */}
+      {phase === 'rest' && currentSetIdx > 0 && (
+        <div className="px-6 pt-4">
+          <SetHistoryChips
+            totalSets={currentExercise.sets}
+            loggedSets={history[safeExIdx] ?? []}
+            currentSetIdx={currentSetIdx}
+            isBodyweight={currentExercise.isBodyweight ?? false}
+            onEditDone={startEditLoggedSet}
+          />
+          {setEditor}
+        </div>
+      )}
+
+      {phase === 'rest' && editingSet === null && (
         <RestOverlay
           countdownSec={restCountdown}
           initialRestSec={restInitialSec}
@@ -2714,11 +2680,11 @@ export function Workout(): JSX.Element {
           // §F-pass2-restoverlay-03 (MED Wave 11) — pass current exercise
           // name pentru contextual cue "Pauza · {name} recupereaza" mockup
           // pattern. Empty fallback when ai un workout fara nume (defensive).
-          currentExerciseName={currentExercise.name}
+          {...(restForUnstarted ? {} : { currentExerciseName: currentExercise.name })}
           // BUG preview (2026-06-03) — on the inter-exercise rest (last set just
           // logged, pendingAdvanceRef set) show the NEXT exercise so the user knows
           // what's coming; intermediate-set rests pass undefined (no spurious next).
-          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : undefined}
+          nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : restForUnstarted ? currentExercise.name : undefined}
           // Founder UX #2 (2026-06-12) — the next set's prescribed load under the
           // timer. INTER-EXERCISE rest → the NEXT exercise's opening recommendation
           // (nextExerciseOpenKg/targetReps, scaled like the live target); folded into

@@ -6,8 +6,9 @@
 // same role/aria semantics mapped to RN accessibility props, same variant icons
 // (lucide-react-native). Bottom-center, above BottomNav. Auto-dismiss per item.
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { View, Text, Pressable } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   AlertTriangle,
@@ -105,6 +106,7 @@ function getSnapshot(): readonly ToastItem[] {
 }
 
 export function ToastViewport() {
+  const safeTop = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const itemsFromStore = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const [mirrored, setMirrored] = useState<readonly ToastItem[]>(itemsFromStore);
   useEffect(() => {
@@ -112,25 +114,36 @@ export function ToastViewport() {
   }, [itemsFromStore]);
 
   if (mirrored.length === 0) return null;
+  const low = mirrored.filter((item) => item.top === undefined);
+  const high = mirrored.filter((item) => item.top !== undefined);
 
   return (
+    <>
+      {low.length > 0 && <ToastColumn testID="toast-viewport" items={low} place={{ bottom: 80 }} />}
+      {high.length > 0 && <ToastColumn testID="toast-viewport-top" items={high} place={{ top: safeTop + high.at(-1)!.top! }} />}
+    </>
+  );
+}
+
+function ToastColumn({ testID, items, place }: { testID: string; items: readonly ToastItem[]; place: { top: number } | { bottom: number } }) {
+  return (
     <View
-      testID="toast-viewport"
+      testID={testID}
       pointerEvents="box-none"
       style={{
         position: 'absolute',
         left: 0,
         right: 0,
-        bottom: 80,
+        ...place,
         alignItems: 'center',
         gap: 8,
         paddingHorizontal: 16,
         // One with a button stays above an open sheet (OverlayHost, 1000): the calendar's day
         // preview excludes an exercise from inside a sheet, and "Anuleaza" must be reachable.
-        ...(mirrored.some((item) => item.action) ? { zIndex: 1001, elevation: 1001 } : { zIndex: 50 }),
+        ...(items.some((item) => item.action) ? { zIndex: 1001, elevation: 1001 } : { zIndex: 50 }),
       }}
     >
-      {mirrored.map((item) => (
+      {items.map((item) => (
         <ToastCard key={item.id} item={item} />
       ))}
     </View>

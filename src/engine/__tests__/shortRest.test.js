@@ -8,7 +8,9 @@ import { detectStagnation } from '../stagnationDetector.js';
 import { learnFatigueCurve } from '../dp/fatigueCurve.js';
 
 const DAY = 86400000;
-const NOW = Date.now();
+// The last noon gone by (UTC, like the row dates): run minutes before midnight, a session's
+// sets fell on two days.
+const NOW = Math.floor((Date.now() - DAY / 2) / DAY) * DAY + DAY / 2;
 const LIFT = 'Lat Pulldown';
 const BENCH = 'Barbell Bench Press';
 const flags = (over = {}) => localStorage.setItem('_devFlags', JSON.stringify(over));

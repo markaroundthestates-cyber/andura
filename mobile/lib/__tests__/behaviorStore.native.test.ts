@@ -14,7 +14,7 @@ const fakeDb = {
 };
 jest.mock('../../../src/storage/db', () => ({ getDb: () => fakeDb }));
 
-import { putEvent, allEvents, deleteBefore, clearEvents } from '../../../src/storage/behaviorStore.native.js';
+import { putEvent, allEvents, deleteBefore, clearEvents, deleteEvents } from '../../../src/storage/behaviorStore.native.js';
 
 describe('behaviorStore (native)', () => {
   beforeEach(async () => {
@@ -40,5 +40,11 @@ describe('behaviorStore (native)', () => {
     expect((await allEvents()).map((r) => r.id).sort()).toEqual(['edge', 'new']);
     await clearEvents();
     expect(await allEvents()).toEqual([]);
+  });
+
+  it('a set taken back removes only its own rows', async () => {
+    for (const id of ['a', 'b', 'c']) await putEvent({ id, t: 100 } as never);
+    await deleteEvents(['a', 'c']);
+    expect((await allEvents()).map((r) => r.id)).toEqual(['b']);
   });
 });

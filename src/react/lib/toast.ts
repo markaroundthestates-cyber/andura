@@ -39,6 +39,9 @@ export interface ToastInput {
   durationMs?: number;
   /** One button on the toast ("Anuleaza"); pressing it also closes the toast. */
   action?: ToastAction;
+  /** Shown this far under the top of the screen instead of at the bottom, where the
+   *  workout keeps its buttons and the rest card. */
+  top?: number;
 }
 
 export interface ToastItem {
@@ -49,6 +52,7 @@ export interface ToastItem {
   durationMs: number;
   createdAt: number;
   action?: ToastAction;
+  top?: number;
 }
 
 type Listener = (items: readonly ToastItem[]) => void;
@@ -99,6 +103,7 @@ function show(input: ToastInput): string {
     durationMs,
     createdAt: Date.now(),
     ...(input.action ? { action: input.action } : {}),
+    ...(input.top !== undefined ? { top: input.top } : {}),
   };
   // Cap visible — §32-H3: evict oldest NON-critical first; only if all
   // remaining are critical, evict the oldest overall.

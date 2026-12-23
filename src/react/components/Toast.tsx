@@ -122,14 +122,27 @@ export function ToastViewport(): JSX.Element | null {
 
   if (mirrored.length === 0) return null;
 
+  const low = mirrored.filter((item) => item.top === undefined);
+  const high = mirrored.filter((item) => item.top !== undefined);
   return (
-    <div
-      data-testid="toast-viewport"
-      className="app-fixed-column fixed bottom-20 z-50 flex flex-col items-center gap-2 px-4 pointer-events-none"
-    >
-      {mirrored.map((item) => (
-        <ToastCard key={item.id} item={item} />
-      ))}
-    </div>
+    <>
+      {low.length > 0 && (
+        <div
+          data-testid="toast-viewport"
+          className="app-fixed-column fixed bottom-20 z-50 flex flex-col items-center gap-2 px-4 pointer-events-none"
+        >
+          {low.map((item) => <ToastCard key={item.id} item={item} />)}
+        </div>
+      )}
+      {high.length > 0 && (
+        <div
+          data-testid="toast-viewport-top"
+          className="app-fixed-column fixed z-50 flex flex-col items-center gap-2 px-4 pointer-events-none"
+          style={{ top: `calc(${high.at(-1)!.top}px + env(safe-area-inset-top, 0px))` }}
+        >
+          {high.map((item) => <ToastCard key={item.id} item={item} />)}
+        </div>
+      )}
+    </>
   );
 }
