@@ -8009,6 +8009,48 @@
     ],
     "id": "inverted-row-bar-slow"
   },
+  "Door Towel Row": {
+    "nameRo": "Ramat cu prosopul la usa",
+    "nameEn": "Door Towel Row",
+    "equipment_type": "bodyweight",
+    "equipment_alternatives": [
+      "Inverted Row Table Low",
+      "Superman"
+    ],
+    "force_demand": "low",
+    "tier": 3,
+    "muscle_target_primary": "spate",
+    "muscle_target_secondary": [
+      "biceps"
+    ],
+    "skill_level": "beginner",
+    "fallback_cascade": [
+      {
+        "type": "easier_machine",
+        "exercise_id": "Cable Row"
+      },
+      {
+        "type": "assisted_variant",
+        "exercise_id": "Inverted Row Bar"
+      },
+      {
+        "type": "muscle_group_compose",
+        "exercise_ids": [
+          "Superman",
+          "Bird Dog"
+        ]
+      },
+      {
+        "type": "bodyweight",
+        "exercise_id": "Superman"
+      },
+      {
+        "type": "light_variant",
+        "exercise_id": "Prone Y Raise"
+      }
+    ],
+    "id": "door-towel-row"
+  },
   "Inverted Row Table Low": {
     "nameRo": "Ramat orizontal sub masa",
     "nameEn": "Inverted Row Table Low",

@@ -169,7 +169,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   // (library equipment_type), derived from the user's missing picker IDs or his explicit
   // equipment profile (#82) — availableEquipment.js, shared with the used-variant rename.
   const missingUserIds = getMissingEquipment();
-  const { available: availableCoarse, noStation } = availableEquipmentFor(userState?.user, missingUserIds);
+  const { available: availableCoarse, noStation, noBar } = availableEquipmentFor(userState?.user, missingUserIds);
 
   // Build EngineContext + invoke 8-adapter pipeline sequential strict
   const ctx = buildEngineContext(userState);
@@ -212,7 +212,7 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
 
   // Everything after the pipeline is synchronous: run it in one storage read scope
   // (each stored key fetched once instead of thousands of times on native).
-  const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse };
+  const pre = { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, noBar, availableCoarse };
   return composeStep(run, 'plan', () => planFromPipeline(userState, options, results, pre));
 }
 
@@ -221,10 +221,10 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
  * @param {any} userState
  * @param {any} options
  * @param {any} results
- * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, availableCoarse: any}} pre
+ * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, noBar?: boolean, availableCoarse: any}} pre
  */
 function planFromPipeline(userState, options, results, pre) {
-  const { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, availableCoarse } = pre;
+  const { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, noBar, availableCoarse } = pre;
   if (!Array.isArray(results) || results.length === 0) return null;
 
   // Hard halt detection — first hard error short-circuits pipeline downstream
@@ -1214,6 +1214,7 @@ function planFromPipeline(userState, options, results, pre) {
     equipment: {
       available: availableCoarse,
       ...(noStation ? { noStation: true } : {}),
+      ...(noBar ? { noBar: true } : {}),
       // dp_home_calf_raise_v1 - only his own body to train with.
       ...(availableCoarse.every((t) => t === 'bodyweight') && isEnabled('dp_home_calf_raise_v1') ? { homeCalfRaise: true } : {}),
     },

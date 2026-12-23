@@ -39,7 +39,7 @@ async function plan(h: History, at: number, flags: Record<string, boolean>) {
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
 afterEach(() => vi.useRealTimers());
 
-const FLAGS = ['dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1', 'dp_return_ramp_shown_v1', 'dp_finisher_sets_v1'];
+const FLAGS = ['dp_assisted_to_free_v1', 'dp_first_back_set_v1', 'dp_return_lift_only_v1', 'dp_return_sibling_loaded_v1', 'dp_transfer_isolation_wall_v1', 'dp_pregap_top_set_v1', 'dp_return_ramp_shown_v1', 'dp_finisher_sets_v1', 'dp_no_bar_no_bar_lifts_v1', 'dp_bodyweight_ladder_v1'];
 const OFF = Object.fromEntries(FLAGS.map((f) => [f, false]));
 
 it('48 histories, the first day that plans their lift (else the first training day): the same workout with each flag', async () => {

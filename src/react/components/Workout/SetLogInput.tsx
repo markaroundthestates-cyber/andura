@@ -235,7 +235,7 @@ export function SetLogInput({
   zeroOk = false,
   hold,
 }: SetLogInputProps): JSX.Element {
-  const zeroTry = zeroOk && reps === 0 && kg > 0;
+  const zeroTry = zeroOk && reps === 0 && (kg > 0 || isBodyweight);
   const kgUnit = assisted ? t('setLog.kgHelp') : 'kg';
   // kg +/-: the machine's next / previous rung when the parent knows it, else 0.5 kg.
   const stepKg = (dir: 1 | -1, min: number): number => {

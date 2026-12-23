@@ -470,6 +470,8 @@
       "baselineNote": "First session - the weights are a starting point. If one is too heavy or too light, change it. I adapt after every set."
     },
     "zeroTry": {
+      "body": "Not one rep yet. Pick an easier version of this exercise.",
+      "undoBody": "My mistake, take it back",
       "cta": "I couldn't do a single rep",
       "lighter": "{from} kg was too heavy. Try {kg} kg now.",
       "lightest": "{kg} kg is the lightest weight here and it was too heavy. You can do another exercise.",
@@ -570,6 +572,15 @@
       "tapToWatch": "Tap to see the movement"
     },
     "cues": {
+      "wallPushUp": "Hands on a wall at chest height, feet a step back. Lean in until your nose is near the wall, body in one line, then push away.",
+      "inclinePushUp": "Hands on the edge of a sturdy table pushed against a wall, or on a bench. Body straight, chest to the edge, then push up.",
+      "declinePushUp": "Feet on a sturdy chair set against a wall, hands on the floor. Keep your hips from sagging, lower your chest, then push up.",
+      "kneePushUp": "Knees on the floor, hands a little wider than your shoulders. Straight line from knees to head, chest down, then push up.",
+      "wallPikePushUp": "Hands on a wall, walk your feet back and push your hips back until your back is flat. Bend your elbows, head toward the wall, then push away.",
+      "chairDip": "Hands on the front edge of a sturdy chair set against a wall, or on a bench. Lower a little, elbows back, then push up. Stop if your shoulders hurt.",
+      "tableRow": "Lie under a heavy table that cannot tip over and hold its edge. Knees bent, body straight, pull your chest to the edge. Test it first with a light pull.",
+      "towelRow": "Loop a strong towel around both handles of an open door, one foot on each side. Hold the ends, lean back and pull your chest toward the door. Test it first with a light pull.",
+      "sliderCurl": "On your back, heels on a towel on a smooth floor. Hips up, slide your heels away, then pull them back.",
       "squat": "Keep your chest up and back braced, sit down until your thighs reach parallel, knees tracking over your toes. Stop if you feel sharp pain.",
       "frontSquat": "Elbows high, chest tall, descend under control with a flat back. Knees track over your toes.",
       "bulgarianSplitSquat": "Torso slightly forward, drop straight down through the front leg, front knee stays over the foot.",
@@ -815,6 +826,7 @@
       "exercisesHeading": "Exercises",
       "swappedPrefix": "Swapped · {reason}",
       "tooHeavyAtBottom": "{original}: its lightest load is still too heavy",
+      "tooHardVariant": "{original}: still too hard, so an easier version",
       "exerciseDetail": "{sets} sets - {kg} kg - {reps} reps",
       "exerciseDetailPerHand": "{sets} sets - {kg} kg/hand - {reps} reps",
       "exerciseDetailBodyweight": "{sets} sets - bodyweight - {reps} reps",

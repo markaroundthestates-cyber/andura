@@ -30,6 +30,8 @@ import {
 } from '../../engine/alternativeFinder.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey, needsNoStation } from '../../engine/sessionBuilder.js';
+import { otherRungs } from '../../engine/dp/bodyweightLadder.js';
+import { usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { useWorkoutStore } from '../stores/workoutStore';
 import {
   availableCoarseTypes,
@@ -50,7 +52,23 @@ import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
 import { buildSwappedExercise } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
+import { useOnboardingStore } from '../stores/onboardingStore';
+import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
 import type { PlannedExercise } from './engineWrappers';
+
+/** The composer's equipment gate for a home without a bar (dp_no_bar_no_bar_lifts_v1); null = a gym. */
+function homeGate(): ((name: string) => boolean) | null {
+  const equipmentProfile = useOnboardingStore.getState().data.equipmentProfile ?? [];
+  return availableEquipmentFor({ equipmentProfile }, []).noBar ? usedVariantEquipmentGate({ equipmentProfile }) : null;
+}
+
+/** Nothing to load: today's "Fara aparate", or a profile of only his own body. */
+export function nothingToLoad(): boolean {
+  return availableEquipmentFor({
+    equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
+    bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
+  }, []).noStation;
+}
 
 export interface SwapResolution {
   /** The swapped-in alternative, ready to render. null when no alternative. */
@@ -323,7 +341,7 @@ export function resolveSwapPickList(
 
   // The empty sheet still names the group ("Nu am alt exercitiu pentru biceps").
   const none = { rows: [], originalName, muscleGroup: firm && muscleGroup !== 'unknown' ? muscleGroupLabel(muscleGroup) : '' };
-  if (muscleGroup === 'unknown' || items.length === 0) return none;
+  if (muscleGroup === 'unknown' || (items.length === 0 && !nothingToLoad())) return none;
 
   // §C6 audit fix — subtract the per-exercise equipment-missing set (the SPECIFIC
   // names the user marked "Aparat lipsa", canonical-aware via
@@ -345,9 +363,17 @@ export function resolveSwapPickList(
   const fits = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
     ? usable.filter((it) => needsNoStation(it.name))
     : usable;
-  if (fits.length === 0) return none;
+  // dp_bodyweight_ladder_v1 — nothing to load: the easier and harder versions of the lift come first.
+  const versions = isEnabled('dp_bodyweight_ladder_v1') && nothingToLoad()
+    ? otherRungs(engineName).filter((n) => !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
+    : [];
+  const listed = versions.length === 0 ? fits : [
+    ...versions.map((name, i) => ({ name, prePick: i === 0, isBodyweight: true })),
+    ...fits.filter((it) => !versions.includes(it.name)).map((it) => ({ ...it, prePick: false })),
+  ];
+  if (listed.length === 0) return none;
 
-  const rows: SwapPickRow[] = fits.map((it) => ({
+  const rows: SwapPickRow[] = listed.map((it) => ({
     exercise: buildSwappedExercise(it.name, exIdx, 'Schimbat la cerere', prescribedSets),
     engineName: it.name,
     displayName: toExerciseDisplay(it.name).name,
@@ -450,8 +476,9 @@ function resolveCascade(
   // first performable, movement-distinct candidate.
   const excludedNameSet = new Set(excludeNames);
   const excludedMovementSet = new Set(excludeNames.map(movementKeyOf));
+  const gate = homeGate();
   const collides = (name: string): boolean =>
-    excludedNameSet.has(name) || excludedMovementSet.has(movementKeyOf(name));
+    gate?.(name) === false || excludedNameSet.has(name) || excludedMovementSet.has(movementKeyOf(name));
 
   if (collides(altName)) {
     const available = new Set(availableTypes);
@@ -540,9 +567,12 @@ export function isContraindicated(name: string): boolean {
   return isExcludedMovement(name, token, excl);
 }
 
+const canDoWith = (gate: ReturnType<typeof homeGate>, name: string): boolean =>
+  !isEquipmentMissingExercise(name) && !isContraindicated(name) && gate?.(name) !== false;
+
 /** True when this user can do the lift (not refused, not pain-contraindicated, not on his "Nu pot face asta" list). */
 export function canDoExercise(name: string): boolean {
-  return !isEquipmentMissingExercise(name) && !isContraindicated(name);
+  return canDoWith(homeGate(), name);
 }
 
 /** canDoExercise, and not pinned as painful: what a swap or a shared session may bring in. */
@@ -553,10 +583,11 @@ export function mayOfferExercise(name: string): boolean {
 /** The lifts of this muscle he may not get, once he excluded or pinned any: left out before
  *  the short list is cut, so the next good ones take their rows. */
 function barredSiblings(engineName: string): string[] {
-  if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0) return [];
+  const gate = homeGate();
+  if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0 && !gate) return [];
   const group = getExerciseMetadata(engineName)?.muscle_target_primary;
   return Object.entries(EXERCISE_METADATA)
-    .filter(([n, m]) => m.muscle_target_primary === group && !mayOfferExercise(n))
+    .filter(([n, m]) => m.muscle_target_primary === group && (!canDoWith(gate, n) || isHeldForPain(n)))
     .map(([n]) => n);
 }
 

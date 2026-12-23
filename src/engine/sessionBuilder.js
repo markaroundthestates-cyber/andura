@@ -67,6 +67,9 @@ const BEGINNER_HARD_MACHINE_RE = /glute.?ham|nordic|hyperext|back\s*extension|re
 // station lifts and opens the tier-3 bodyweight basics (squat, glute bridge, calf
 // raise, plank) a gym day leaves to machines. Marker rides in the available set.
 const NO_STATION = '__no_station__';
+// dp_no_bar_no_bar_lifts_v1 — his own profile has no bar (ctx.equipment.noBar): the station lifts
+// go, except the ones he has logged. NO_STATION alone (today's choice) keeps none.
+const NO_BAR = '__no_bar__';
 // Every CORE_AUTO back lift needs a bar, so a no-gym day had no pulling at all: these
 // plain floor / table / chair staples join the auto pool on such a day only.
 const NO_STATION_EXTRAS = new Set([
@@ -77,7 +80,7 @@ const NO_STATION_EXTRAS = new Set([
 // raise joins the pool, else the only pick is a shin raise. Marker, like NO_STATION.
 const HOME_CALF = '__home_calf__';
 const HOME_CALF_RAISE = 'Calf Raise Bodyweight';
-const NEEDS_STATION_RE = /pull-up|chin-up|hanging|dead hang|toes-to-bar|bar hang|inverted row bar|parallel bars|^dip\b|^weighted|band-assisted|hyperextension|reverse hyper|glute-ham|nordic|razor curl|inverse curl|towel hang|garhammer|windshield|dragon flag|muscle-up/i;
+const NEEDS_STATION_RE = /pull-up|chin-up|hanging|dead hang|toes-to-bar|bar hang|inverted row (?:bar|underhand)|dip weighted|parallel bars|^dip\b|^weighted|band-assisted|hyperextension|reverse hyper|glute-ham|nordic|razor curl|inverse curl|towel hang|garhammer|windshield|dragon flag|muscle-up/i;
 
 // Known engine names that exist as library keys AND carry user PR history
 // (DP records key on these EN names). Anchoring prefers them when valid for the
@@ -893,27 +896,32 @@ function skillRankOf(meta) {
  * @param {{equipment_type?: string}} meta
  * @param {Set<string>} available
  */
+/** The available set with the markers of a `ctx.equipment`. @param {any} equipment @returns {Set<string>} */
+const availableSet = (equipment) => new Set([...(equipment?.available ?? []),
+  ...(equipment?.noStation === true ? [NO_STATION] : []), ...(equipment?.noBar === true ? [NO_BAR] : [])]);
+
 /** A lift a no-gym day can do: bodyweight and no bar / bench / anchor station. */
 export function needsNoStation(name) {
   return getExerciseMetadata(name)?.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT && !NEEDS_STATION_RE.test(String(name));
 }
 
-function equipmentOk(meta, available, name = '') {
+/** @param {any} meta @param {Set<string>} available @param {string} [name] @param {boolean} [logged] he has done this lift */
+function equipmentOk(meta, available, name = '', logged = false) {
   const type = meta?.equipment_type ?? '';
-  if (type === ALWAYS_AVAILABLE_EQUIPMENT) {
-    return !(available.has(NO_STATION) && NEEDS_STATION_RE.test(name));
-  }
-  return available.has(type);
+  if (available.has(NO_BAR)) {
+    if (!logged && NEEDS_STATION_RE.test(name)) return false;
+  } else if (available.has(NO_STATION) && type === ALWAYS_AVAILABLE_EQUIPMENT && NEEDS_STATION_RE.test(name)) return false;
+  return type === ALWAYS_AVAILABLE_EQUIPMENT || available.has(type);
 }
 
 /**
  * The composer's equipment gate for one lift, read from the same `ctx.equipment` shape
  * buildSession takes (dp_used_variant_equipment_v1: a later rename must pass it too).
- * @param {string} name @param {{ available?: string[], noStation?: boolean }} equipment
+ * @param {string} name @param {{ available?: string[], noStation?: boolean, noBar?: boolean }} equipment
+ * @param {boolean} [logged] he has done this lift: a bar lift stays his
  */
-export function equipmentAllowsLift(name, equipment) {
-  const available = new Set([...(equipment?.available ?? []), ...(equipment?.noStation === true ? [NO_STATION] : [])]);
-  return equipmentOk(getExerciseMetadata(name), available, name);
+export function equipmentAllowsLift(name, equipment, logged = false) {
+  return equipmentOk(getExerciseMetadata(name), availableSet(equipment), name, logged);
 }
 
 // Perf (2026-12-19, A13): every pool walked all ~660 library entries (allocating a
@@ -1035,7 +1043,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
     if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
-    if (!equipmentOk(meta, available, name)) continue;
+    if (!equipmentOk(meta, available, name, prNames.has(name))) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered
     // regardless of status (don't yank a lift out from under an existing user).
     // dp_daniel_tier_select_v1 — when ON, ALSO admit Daniel's S/A picks that are
@@ -1045,7 +1053,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       isActiveMeta(meta) ||
       prNames.has(name) ||
       (danielTierSelect && TIER_SELECTABLE_SA.has(name)) ||
-      (available.has(NO_STATION) && NO_STATION_EXTRAS.has(name)) ||
+      // A wall sit is for one day away: every week, it would take the place of squats.
+      (available.has(NO_STATION) && NO_STATION_EXTRAS.has(name) && !(name === 'Wall Sit Static' && available.has(NO_BAR))) ||
       (name === HOME_CALF_RAISE && available.has(HOME_CALF))
     ) {
       core.push({ name, meta });
@@ -1071,7 +1080,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       if (!subMeta || subMeta.muscle_target_primary !== group) continue;
       if (subMeta.tier > maxTier) continue;
       if (skillRankOf(subMeta) > maxSkill) continue;
-      if (!equipmentOk(subMeta, available, sub)) continue;
+      if (!equipmentOk(subMeta, available, sub, prNames.has(sub))) continue;
       if (core.some((e) => e.name === sub)) {
         // The substitute is ALREADY offered for this group → the pinned exercise is
         // redundant; remove it so it can't be selected (the substitute covers the
@@ -1838,7 +1847,7 @@ export function buildSession(cluster, ctx) {
   // session at SESSION_SIZE before the cap trims). OFF → sessionSize === sessionSizeRaw.
   const sessionSize = Math.min(sessionSizeRaw, effectiveCap);
   const noStation = ctx?.equipment?.noStation === true;
-  const available = new Set([...(ctx?.equipment?.available ?? []), ...(noStation ? [NO_STATION] : []),
+  const available = new Set([...availableSet(ctx?.equipment),
     ...(ctx?.equipment?.homeCalfRaise === true ? [HOME_CALF] : [])]);
   const maxTier = noStation ? 3 : tierCeiling(ctx?.profileTier);
   const maxSkill = skillCeiling(ctx?.profileTier);
@@ -2117,8 +2126,16 @@ export function buildSession(cluster, ctx) {
   // pull, but the 'pulldown' token deduped it against Lat Pulldown. With the flag it is
   // its own movement in the session dedup (rotation / coverage keys unchanged).
   const straightArmOwn = ctx?.straightArmOwnMovement === true;
+  // dp_no_bar_no_bar_lifts_v1 — dumbbells and no bar: every back lift is a row, and one row a day
+  // left the back at 6 sets of its 10. The chest-supported one may stand beside the bent-over one, ahead of a shrug.
+  const secondRow = ctx?.equipment?.noBar === true;
+  if (secondRow) {
+    const back = pools.find((p) => p.group === 'spate')?.pool;
+    back?.sort((a, b) => Number(/shrug/i.test(a.name)) - Number(/shrug/i.test(b.name)));
+  }
   const dedupKey = (name, meta) => {
     const k = movementKey(name, meta, deepFamilyDedup);
+    if (secondRow && name === 'Chest-Supported DB Row') return `${k}-supported`;
     return straightArmOwn && k.endsWith('::pulldown') && /straight[-\s]arm/i.test(String(name))
       ? k.replace(/::pulldown$/, '::straight-arm-pulldown')
       : k;

@@ -17,7 +17,8 @@ vi.mock('../../../lib/engineWrappers', async () => ({
 import { Workout } from '../../../routes/screens/antrenor/Workout';
 import { useWorkoutStore } from '../../../stores/workoutStore';
 import { getTodayWorkout } from '../../../lib/engineWrappers';
-import { zeroTries } from '../../../../engine/dp/zeroTry.js';
+import { useOnboardingStore } from '../../../stores/onboardingStore';
+import { bodyZeroAt, zeroTries } from '../../../../engine/dp/zeroTry.js';
 import { getRefusalCounter, isEquipmentMissingExercise } from '../../../../engine/schedule/scheduleAdapter.js';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
 
@@ -44,6 +45,7 @@ const cta = () => screen.getByTestId('setlog-tinta-log-btn') as HTMLButtonElemen
 
 beforeEach(() => {
   localStorage.clear();
+  useOnboardingStore.getState().setField('equipmentProfile', []);
   useWorkoutStore.setState({ ...useWorkoutStore.getInitialState() });
   setLocale('ro'); _resetI18nCache(); setLocale('ro');
 });
@@ -83,6 +85,24 @@ describe('live workout — 0 reps', () => {
     expect(screen.getByTestId('insession-adjust-notice').textContent).toContain(`Cu 40 kg ajutor a fost prea greu. Incearca acum cu ${kg} kg ajutor.`);
     tap('insession-adjust-notice-undo');
     expect(value('setlog-tinta-kg-input')).toBe(40);
+  });
+
+  it('no equipment, a knee push-up x 0: no set, an easier version one tap away; at the gym 0 stays closed', async () => {
+    const plan = { ...PLAN, exercises: [ex('a', 'Knee Push-up', 'Knee Push-up', { targetKg: 0, isBodyweight: true, bwFraction: 0.65 })] };
+    const gym = await open(plan);
+    type('setlog-tinta-reps-input', '0');
+    expect(cta().disabled).toBe(true);
+    gym.unmount();
+    useOnboardingStore.getState().setField('equipmentProfile', ['bodyweight']);
+    await open(plan);
+    type('setlog-tinta-reps-input', '0');
+    expect(cta().textContent).toContain('Nu am reusit nicio repetare');
+    tap('setlog-tinta-log-btn');
+    expect(st().history[0] ?? []).toEqual([]);
+    expect(bodyZeroAt('Knee Push-up')).toBeGreaterThan(0);
+    expect(screen.getByTestId('insession-adjust-notice').textContent).toContain('Inca nu iese nicio repetare. Alege o varianta mai usoara.');
+    tap('insession-adjust-notice-undo');
+    expect(bodyZeroAt('Knee Push-up')).toBe(0);
   });
 
   it('a mistyped 0 is one tap to undo', async () => {

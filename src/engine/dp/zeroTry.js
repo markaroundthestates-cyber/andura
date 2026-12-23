@@ -40,6 +40,9 @@ export function recordZeroTry(ex, kg, ts) {
   DB.set(ZERO_TRIES_KEY, map);
 }
 
+/** Stands for the load where his body is the load: only that he could not do one counts. */
+export const BODY_KG = 0.01;
+
 /** Drop the tries `gone` picks (a mistyped 0, a deleted session). @param {(t: ZeroTry, ex: string) => boolean} gone */
 export function dropZeroTries(gone) {
   const map = all();
@@ -54,12 +57,18 @@ export function dropZeroTries(gone) {
   if (changed) DB.set(ZERO_TRIES_KEY, map);
 }
 
+/** When he last could not do one rep with only his body, 0 = never. @param {string} ex @returns {number} */
+export function bodyZeroAt(ex) {
+  const list = isEnabled('dp_zero_reps_v1') ? all()[ex] : null;
+  return (Array.isArray(list) ? list : []).reduce((at, x) => (x?.kg === BODY_KG ? Math.max(at, Number(x.ts) || 0) : at), 0);
+}
+
 /** This lift's tries at this gym, newest first (none with the flag off). @param {string} ex @returns {ZeroTry[]} */
 export function zeroTries(ex) {
   if (!isEnabled('dp_zero_reps_v1')) return [];
   const list = all()[ex];
   const gym = scopedGymId();
-  return (Array.isArray(list) ? list : []).filter((x) => Number(x?.kg) > 0 && Number(x.ts) > 0 && !(gym && x.g && x.g !== gym));
+  return (Array.isArray(list) ? list : []).filter((x) => Number(x?.kg) > BODY_KG && Number(x.ts) > 0 && !(gym && x.g && x.g !== gym));
 }
 
 /**
