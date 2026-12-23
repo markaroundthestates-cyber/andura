@@ -3402,6 +3402,9 @@ export const FLAGS = Object.freeze({
   // forgotten_set_v1 — a set done but not logged is added afterwards to its lift, from the workout
   //   menu. Its time is a guess (`late`), so no rest is measured from it. lib/lateSet.ts.
   forgotten_set_v1: { rollout: 1, default: true },
+  // move_set_v1 — a set logged on the wrong lift is moved to the one it was done on; the record, the
+  //   engine's notes and both next sets come out as if it had been logged there. lib/moveSet.ts.
+  move_set_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

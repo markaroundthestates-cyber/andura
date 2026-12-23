@@ -828,6 +828,12 @@
       "other": "Alt exercitiu",
       "added": "Set adaugat la {name}"
     },
+    "moveSet": {
+      "cta": "Muta la alt exercitiu",
+      "to": "Muta la",
+      "logged": "Seturi trecute aici (apasa ca sa muti unul)",
+      "moved": "Set mutat la {name}"
+    },
     "undoSet": {
       "saved": "Set {n} salvat",
       "undo": "Anuleaza",

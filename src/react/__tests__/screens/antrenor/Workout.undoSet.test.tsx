@@ -29,9 +29,11 @@ const st = () => useWorkoutStore.getState();
 const tap = (id: string) => fireEvent.click(screen.getByTestId(id));
 const settle = async () => { for (let i = 0; i < 12; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 /** Everything a set can touch. Sync stamps (_lww_, sync-lww-ts) are newer on purpose: the account must take the old value back. */
+// Not the state of the workout: the notes it started from, and the typed numbers (written a moment later).
+const ASIDE = ['sync-lww-ts', 'wv2-workout-store', 'set-learning-base', 'typed-set'];
 const whole = async () => ({
   store: JSON.parse(JSON.stringify(st())),
-  storage: Object.fromEntries(Object.keys(localStorage).filter((k) => !k.startsWith('_lww_') && k !== 'sync-lww-ts' && k !== 'wv2-workout-store').sort().map((k) => [k, localStorage.getItem(k)])),
+  storage: Object.fromEntries(Object.keys(localStorage).filter((k) => !k.startsWith('_lww_') && !ASIDE.includes(k)).sort().map((k) => [k, localStorage.getItem(k)])),
   coachLog: (await allEvents() as unknown as Array<{ id: string; kind: string }>).filter((r) => r.kind !== 'tap').map((r) => `${r.id} ${r.kind}`).sort(),
   shown: screen.queryByTestId('log-dock')?.textContent,
 });

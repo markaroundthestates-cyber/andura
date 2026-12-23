@@ -9,9 +9,10 @@ import { useEffect, useRef } from 'react';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import type { WorkoutState } from '../../../../stores/workoutStore';
-import { moveSetLearning, noteLesson, readSetLearning } from '../../../../lib/setLearning';
+import { moveSetLearning, noteLesson, noteStart, readSetLearning } from '../../../../lib/setLearning';
 import { debugLog } from '../../../../lib/debugLog';
 import { toast } from '../../../../lib/toast';
+import { isEnabled } from '../../../../../util/featureFlags.js';
 import { t } from '../../../../../i18n/index.js';
 
 /** What the screen holds for the set being done, outside the store. */
@@ -95,6 +96,7 @@ export function useUndoSet({ exercises, form, show, toWorkout }: Args): (n: numb
   return (n, write) => {
     const before = useWorkoutStore.getState();
     const learnedBefore = readSetLearning();
+    if (before.sessionStart !== null && Object.keys(before.history).length === 0 && isEnabled('move_set_v1')) noteStart(before.sessionStart, learnedBefore);
     const mark = debugLog.mark();
     write();
     const after = useWorkoutStore.getState();

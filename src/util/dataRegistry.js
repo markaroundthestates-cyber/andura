@@ -71,6 +71,8 @@ export const TEST_RESIDUE_KEYS = [
   'weak-group-cache', 'response-profile', 'steps-today',
   // typed_set_kept_v1 — the numbers typed for the set under way (device-local).
   'typed-set',
+  // move_set_v1 — the engine's set notes as they were when this workout began (device-local).
+  'set-learning-base',
 ];
 
 // Subset of keys that trigger director cache invalidation when written (mirrored in firebase.js)

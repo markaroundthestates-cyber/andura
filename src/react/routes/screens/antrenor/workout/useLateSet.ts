@@ -7,6 +7,7 @@ import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import type { ExerciseHistoryEntry } from '../../../../stores/workoutStore';
 import { lateEntry, lateSetTime, recordOf, todayLifts, type TodayLift } from '../../../../lib/lateSet';
+import { keepRec, moveSetOn, nextOn } from '../../../../lib/moveSet';
 import { readSetEdit } from '../../../../lib/setEdit';
 import { plannedSet } from '../../../../lib/sessionLoad';
 import { debugLog } from '../../../../lib/debugLog';
@@ -87,10 +88,15 @@ export function useLateSet(exercises: readonly PlannedExercise[] | null): { shee
     const mark = debugLog.mark();
     const entry = lateEntry(lift, { ...numbers, rating }, lateSetTime(before, lift, Date.now()));
     const after = { ...before.history, [lift.slot]: [...(before.history[lift.slot] ?? []), entry] };
-    useWorkoutStore.setState({ history: after, ...recordOf(after, entry) });
+    const next = moveSetOn() ? nextOn(lift, after[lift.slot]!, { ...before, history: after }) : null;
+    useWorkoutStore.setState({
+      history: after,
+      nextRecs: keepRec(before.nextRecs ?? [], lift, after[lift.slot]!.length, next, sessionStart),
+      ...recordOf(after, entry),
+    });
     debugLog.event(
       'log',
-      { exercise: lift.name, setIdx: lift.sets.length + 1, enteredKg: entry.kg, enteredReps: entry.reps, kg: entry.kg, reps: entry.reps, rating, late: true },
+      { exercise: lift.name, setIdx: lift.sets.length + 1, enteredKg: entry.kg, enteredReps: entry.reps, kg: entry.kg, reps: entry.reps, rating, setTs: entry.timestamp },
       { route: '/app/antrenor/workout', exercise: lift.name, setIdx: lift.sets.length + 1 },
       sessionStart,
       lift.engineName,
@@ -105,7 +111,7 @@ export function useLateSet(exercises: readonly PlannedExercise[] | null): { shee
         onPress: () => {
           if (useWorkoutStore.getState().history !== after) return;
           debugLog.takeBack(mark, sessionStart);
-          useWorkoutStore.setState({ history: before.history, prHit: before.prHit, prData: before.prData });
+          useWorkoutStore.setState({ history: before.history, nextRecs: before.nextRecs ?? [], prHit: before.prHit, prData: before.prData });
         },
       },
     });

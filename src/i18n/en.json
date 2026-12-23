@@ -828,6 +828,12 @@
       "other": "Another exercise",
       "added": "Set added to {name}"
     },
+    "moveSet": {
+      "cta": "Move to another exercise",
+      "to": "Move to",
+      "logged": "Sets logged here (tap one to move it)",
+      "moved": "Set moved to {name}"
+    },
     "undoSet": {
       "saved": "Set {n} saved",
       "undo": "Undo",

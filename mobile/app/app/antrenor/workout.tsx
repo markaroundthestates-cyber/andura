@@ -73,6 +73,7 @@ import { TransitionScreen } from '../../../components/Workout/TransitionScreen';
 import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
 import { LateSetSheet } from '../../../components/Workout/LateSetSheet';
+import { MoveSetControl } from '../../../components/Workout/MoveSetControl';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
@@ -81,6 +82,8 @@ import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workou
 import { useTypedSet } from '../../../../src/react/routes/screens/antrenor/workout/useTypedSet';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { useLateSet } from '../../../../src/react/routes/screens/antrenor/workout/useLateSet';
+import { useMoveSet } from '../../../../src/react/routes/screens/antrenor/workout/useMoveSet';
+import { recFor } from '../../../../src/react/lib/moveSet';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
 import { SetHistoryChips } from '../../../components/Workout/SetHistoryChips';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
@@ -525,15 +528,7 @@ function WorkoutScreen(): React.JSX.Element {
   // THIS set (liveRec, saved after the last rated set) instead of the planned slot.
   useEffect(() => {
     const st = useWorkoutStore.getState();
-    const live =
-      st.liveRec &&
-      st.liveRec.sessionStart === st.sessionStart &&
-      st.liveRec.exIdx === safeExIdx &&
-      st.liveRec.ex === currentEngineKey &&
-      st.liveRec.setIdx === currentSetIdx &&
-      st.liveRec.base === slotTarget.kg
-        ? st.liveRec
-        : null;
+    const live = recFor(st, safeExIdx, currentEngineKey, currentSetIdx, slotTarget.kg);
     const seed = live ? { kg: live.kg, reps: live.reps } : slotTarget;
     setKgInput(seed.kg);
     setRepsInput(seed.reps);
@@ -778,6 +773,7 @@ function WorkoutScreen(): React.JSX.Element {
       reps: repsInput,
       rating,
       ...(setIsCalibration ? { calibration: true } : {}),
+      ...(userConfirmed ? { confirmed: true } : {}),
       ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg, recReps } : {}),
       // Engine identity captured at log time — the logs writeback keys on it.
       engineName: engineKey,
@@ -1122,6 +1118,7 @@ function WorkoutScreen(): React.JSX.Element {
   }, [bumpActivity, currentSetIdx, hasWorkout, currentExercise.sets, advanceOrFinish, handleRefusalSwap]);
 
   const machineNote = useMachineNote(currentExercise.engineName ?? currentExercise.name);
+  const moveLoggedSet = useMoveSet({ exercises, slotAt, showNext, pendingAdvanceRef });
   const { sheet: lateSetSheet, openSheet: openLateSet } = useLateSet(exercises);
   const { sheet: timeLeftSheet, openSheet: openTimeLeft } = useTimeLeft({
     exercises,
@@ -1577,6 +1574,14 @@ function WorkoutScreen(): React.JSX.Element {
             {t('restOverlay.kicker')} {Math.floor(restCountdown / 60)}:{String(restCountdown % 60).padStart(2, '0')}
           </Text>
         )}
+        <MoveSetControl
+          key={`move-${editingSet}`}
+          targets={moveLoggedSet.targets(safeExIdx)}
+          onMove={(to) => {
+            moveLoggedSet.move(safeExIdx, editingSet, to);
+            setEditingSet(null);
+          }}
+        />
         <DeleteSetControl
           key={editingSet}
           n={editingSet + 1}
@@ -2092,7 +2097,7 @@ function WorkoutScreen(): React.JSX.Element {
       )}
 
       <TimeLeftSheet sheet={timeLeftSheet} />
-      <LateSetSheet sheet={lateSetSheet} />
+      <LateSetSheet sheet={lateSetSheet} moves={moveLoggedSet} />
       <MachineNoteSheet state={machineNote} exerciseName={currentExercise.name} />
 
       <InactivityPrompt

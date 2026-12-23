@@ -249,6 +249,8 @@ async function pruneOld(): Promise<void> {
 // The rows a set taken back removes again (takeBack): the newest ones in memory, and the
 // writes still on their way to the store.
 const TAIL = 20;
+// A set's rows are written within a moment of the set itself.
+const MOVED_ROW_MS = 2000;
 let _tail: BehaviorEvent[] = [];
 let _writes: Promise<void> = Promise.resolve();
 
@@ -328,6 +330,38 @@ function takeBack(after: string | null, session: number | null): BehaviorEvent[]
   } catch {
     return [];
   }
+}
+
+/** A set moved to another lift: its row says so too, and what the coach answered on the wrong
+ *  one is gone. Matched by time: the app may have been closed since the set was logged. */
+function moveLog(
+  session: number | null,
+  setTs: number,
+  from: string,
+  to: { engineName: string; name: string; setIdx: number; kg: number; recKg: number | undefined; recReps: number | undefined },
+): void {
+  _writes = _writes
+    .then(async () => {
+      const { allEvents, putEvent, deleteEvents } = await idb();
+      const near = ((await allEvents()) as unknown as BehaviorEvent[]).filter((e) => e.session === session && e.exEngine === from
+        && Math.abs(Number(e.payload?.setTs ?? e.t) - setTs) < MOVED_ROW_MS);
+      const row = near.find((e) => e.kind === 'log');
+      if (row) {
+        const moved: BehaviorEvent = {
+          ...row,
+          exEngine: to.engineName,
+          payload: {
+            ...row.payload, exercise: to.name, setIdx: to.setIdx, enteredKg: to.kg, kg: to.kg,
+            prescribedKg: to.recKg, recKg: to.recKg, prescribedReps: to.recReps, recReps: to.recReps,
+          },
+          snap: { ...row.snap, exercise: to.name, setIdx: to.setIdx },
+        };
+        await putEvent(moved);
+      }
+      const answers = near.filter((e) => e.kind === 'adjust').map((e) => e.id);
+      if (answers.length > 0) await deleteEvents(answers);
+    })
+    .catch(() => { /* store unavailable: nothing was kept there either */ });
 }
 
 function putBack(rows: readonly BehaviorEvent[]): void {
@@ -540,6 +574,7 @@ export const debugLog = {
   mark,
   takeBack,
   putBack,
+  moveLog,
   recordCrash,
   snapshot,
   exportJson,

@@ -2,16 +2,19 @@
 // Shell and focus handling as in the sister sheets (TimeLeftSheet).
 
 import type { JSX } from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SetLogInput } from './SetLogInput';
 import { SetRatingButtons } from './SetRatingButtons';
+import { MoveSetControl } from './MoveSetControl';
 import { isAssisted } from '../../../engine/dp/assistedLift.js';
 import { isPerHandLoad } from '../../lib/exerciseDisplay';
 import type { LateSetSheetState } from '../../routes/screens/antrenor/workout/useLateSet';
+import type { MoveSet } from '../../routes/screens/antrenor/workout/useMoveSet';
 import { t } from '../../../i18n/index.js';
 
-export function LateSetSheet({ sheet }: { sheet: LateSetSheetState }): JSX.Element | null {
+export function LateSetSheet({ sheet, moves }: { sheet: LateSetSheetState; moves: MoveSet }): JSX.Element | null {
   const { open, lift, others, choose, numbers, change, kgStep, error, add, close } = sheet;
+  const [picked, setPicked] = useState<{ ex: string; idx: number } | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -47,6 +50,8 @@ export function LateSetSheet({ sheet }: { sheet: LateSetSheetState }): JSX.Eleme
   }, [open]);
 
   if (!lift) return null;
+  const targets = moves.targets(lift.slot);
+  const moving = picked?.ex === lift.engineName && lift.sets[picked.idx] ? picked.idx : null;
   return (
     <div
       className="animate-fade-in fixed inset-0 bg-overlaySoft flex items-end justify-center z-50"
@@ -94,6 +99,36 @@ export function LateSetSheet({ sheet }: { sheet: LateSetSheetState }): JSX.Eleme
             {o.name}
           </button>
         ))}
+        {targets.length > 0 && lift.sets.length > 0 && (
+          <div className="mt-4 flex flex-col gap-2">
+            <p className="text-sm text-ink2">{t('workout.moveSet.logged')}</p>
+            <div className="flex flex-wrap gap-2">
+              {lift.sets.map((h, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={moving === i}
+                  onClick={() => setPicked({ ex: lift.engineName, idx: i })}
+                  data-testid={`late-set-logged-${i}`}
+                  className={`min-h-[48px] min-w-[48px] px-4 bg-paper2 text-ink border rounded-xl text-sm font-semibold ${moving === i ? 'border-brick' : 'border-line'}`}
+                >
+                  {lift.metricType !== 'reps' ? `${h.durationSec ?? 0} s` : lift.isBodyweight ? `×${h.reps}` : `${h.kg}×${h.reps}`}
+                </button>
+              ))}
+            </div>
+            {moving !== null && (
+              <MoveSetControl
+                startOpen
+                targets={targets}
+                onMove={(to) => {
+                  setPicked(null);
+                  close();
+                  moves.move(lift.slot, moving, to);
+                }}
+              />
+            )}
+          </div>
+        )}
         <button type="button" onClick={close} data-testid="late-set-close" className="w-full min-h-[48px] mt-2 text-ink2 text-sm">
           {t('workout.timeLeft.back')}
         </button>

@@ -114,6 +114,8 @@ export interface ExerciseHistoryEntry {
   shortRest?: true;
   /** Added afterwards (forgotten_set_v1): its time is a guess, no rest is measured from it. */
   late?: true;
+  /** He was asked if the number is right and said yes. */
+  confirmed?: true;
   // CALIBRATION set (gym-log arc 2026-06-11): a benchmark over a cold-start rec
   // OR a massive manual jump (>= 1.5x rec) — a level-set, NOT a beaten record.
   // Rides into the durable `logs` row so detectPR (prEngine) excludes it from
@@ -326,6 +328,8 @@ export interface WorkoutState {
   // engine's ease after a hard set lived only in screen state, so a reload during the
   // rest went back to the planned load. Keyed to the session / slot / lift / set.
   liveRec?: { sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null } | null;
+  /** The same for lifts he is not on now, after a set was moved or added to them. */
+  nextRecs?: Array<{ sessionStart: number; exIdx: number; ex: string; setIdx: number; base: number; kg: number; reps: number; msg: string | null }>;
   /** Which lift each replacement of this session stands in for ("Inapoi la ..."), by the
    *  replacement's id. Of another session = none. */
   swapOrigins?: { sessionStart: number | null; byId: Record<string, SwapOrigin> } | null;

@@ -946,6 +946,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
         restInitialSec: state.restInitialSec,
         pendingAdvance: state.pendingAdvance,
         liveRec: state.liveRec,
+        nextRecs: state.nextRecs,
         swapOrigins: state.swapOrigins,
         // The plan the in-progress (or paused) session was composed with, and the
         // user's picks that shape it (time budget) or its loads (intensity / pain).
