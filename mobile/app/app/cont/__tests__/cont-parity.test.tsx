@@ -26,6 +26,7 @@ import AjutorDespre from '../ajutor-despre';
 import Noutati from '../noutati';
 import SettingsSubscription from '../settings-subscription';
 import { useOnboardingStore } from '../../../../../src/react/stores/onboardingStore';
+import { useScheduleStore } from '../../../../../src/react/stores/scheduleStore';
 import { getGymsState, upsertGym, setActiveGym, removeGym } from '../../../../../src/engine/dp/gymProfile.js';
 import { ANNOUNCEMENTS_CACHE_KEY, ANNOUNCEMENTS_LAST_SEEN_KEY } from '../../../../../src/react/lib/announcements';
 import { DB } from '../../../../../src/db.js';
@@ -92,6 +93,24 @@ describe('SettingsProfile parity', () => {
     fireEvent.press(screen.getByTestId('profile-abs-select-off'));
     fireEvent.press(screen.getByTestId('settings-profile-save'));
     expect(useOnboardingStore.getState().data.absMode).toBe('off');
+  });
+
+  it('asks the usual time once per training day and saves it (dp_time_per_day_v1)', () => {
+    act(() => useScheduleStore.setState({ days: ['rest', 'training', 'rest', 'training', 'rest', 'training', 'rest'] }));
+    render(<SettingsProfile />);
+    expect(screen.getByTestId('profile-usual-time-value')).toHaveTextContent(t('energyCheck.timeBudget.noLimit'));
+    expect(screen.queryByTestId('profile-usual-time-days')).toBeNull();
+    fireEvent.press(screen.getByTestId('profile-usual-time'));
+    expect(screen.getAllByTestId(/^profile-usual-time-\d$/)).toHaveLength(3);
+    fireEvent.press(screen.getByTestId('profile-usual-time-1'));
+    fireEvent.press(screen.getByTestId('profile-usual-time-1-pick-45'));
+    expect(screen.getByTestId('profile-usual-time-1-value')).toHaveTextContent('45 min');
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.usualMinutes).toEqual({ tue: 45 });
+    fireEvent.press(screen.getByTestId('profile-usual-time-1'));
+    fireEvent.press(screen.getByTestId('profile-usual-time-1-pick-nolimit'));
+    fireEvent.press(screen.getByTestId('settings-profile-save'));
+    expect(useOnboardingStore.getState().data.usualMinutes).toBeNull();
   });
 
   it('edits refused movements through the preferences section', () => {

@@ -177,7 +177,7 @@ describe('the whole session', () => {
   const short = [lift('Leg Press', 3, 120), lift('Romanian Deadlift', 3, 60), lift('Leg Curl', 3, 35)];
   it('clearly shorter; the minutes he picked are the reason only when the plan fills them', () => {
     expect(told({ exercises: short })).toEqual(['Antrenament mai scurt: 9 seturi in loc de 16.']);
-    expect(told({ exercises: short, timeBudgetMin: 30, estimatedMin: 29 })).toEqual(['Antrenament mai scurt: 9 seturi in loc de 16. | Ai ales 30 min pentru azi.']);
+    expect(told({ exercises: short, timeBudgetMin: 30, estimatedMin: 29 })).toEqual(['Antrenament mai scurt: 9 seturi in loc de 16. | Azi ai 30 min.']);
     expect(told({ exercises: short, timeBudgetMin: 60, estimatedMin: 29 })).toEqual(['Antrenament mai scurt: 9 seturi in loc de 16.']);
   });
   it('a length his other leg day already has is not a change', () => {

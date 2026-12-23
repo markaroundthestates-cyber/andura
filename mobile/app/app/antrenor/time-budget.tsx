@@ -20,18 +20,17 @@ import {
   partnerEnabled,
   type Friend,
 } from '../../../../src/react/lib/partner';
-import { dropOldPick } from '../../../../src/react/lib/pickedTime';
+import { dropOldPick, pickedMinutes, pickToday, TIME_CHOICES } from '../../../../src/react/lib/pickedTime';
 import { withAlpha } from '../../../lib/tokens';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
-const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 export default function TimeBudget(): React.JSX.Element {
   const { colors, isDark } = useTheme();
   useEffect(dropOldPick, []);
-  const sessionTimeBudgetMin = useWorkoutStore((s) => s.sessionTimeBudgetMin);
-  const setSessionTimeBudgetMin = useWorkoutStore((s) => s.setSessionTimeBudgetMin);
+  // Today's pick, else the usual minutes of this weekday.
+  const todayMin = useWorkoutStore(() => pickedMinutes());
   const bodyweightOnly = useWorkoutStore((s) => s.sessionBodyweightOnly);
   const setBodyweightOnly = useWorkoutStore((s) => s.setSessionBodyweightOnly);
   const showWhere = isEnabled('dp_vacation_no_station_v1');
@@ -100,15 +99,15 @@ export default function TimeBudget(): React.JSX.Element {
         </Text>
 
         <View testID="time-budget-chips" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {TIME_BUDGET_CHOICES.map((min) => {
-            const selected = sessionTimeBudgetMin === min;
+          {TIME_CHOICES.map((min) => {
+            const selected = todayMin === min;
             return (
               <PressScale
                 key={min}
                 testID={`time-chip-${min}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                onPress={() => setSessionTimeBudgetMin(selected ? null : min)}
+                onPress={() => pickToday(selected ? null : min)}
                 style={chipStyle(selected)}
               >
                 <Text style={{ fontSize: 14, fontWeight: '600', color: selected ? colors.brick : colors.ink2 }}>
@@ -120,11 +119,11 @@ export default function TimeBudget(): React.JSX.Element {
           <PressScale
             testID="time-chip-nolimit"
             accessibilityRole="button"
-            accessibilityState={{ selected: sessionTimeBudgetMin === null }}
-            onPress={() => setSessionTimeBudgetMin(null)}
-            style={chipStyle(sessionTimeBudgetMin === null)}
+            accessibilityState={{ selected: todayMin === null }}
+            onPress={() => pickToday(null)}
+            style={chipStyle(todayMin === null)}
           >
-            <Text style={{ fontSize: 14, fontWeight: '600', color: sessionTimeBudgetMin === null ? colors.brick : colors.ink2 }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: todayMin === null ? colors.brick : colors.ink2 }}>
               {t('energyCheck.timeBudget.noLimit')}
             </Text>
           </PressScale>

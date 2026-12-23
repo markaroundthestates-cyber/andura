@@ -15,10 +15,12 @@ import type {
   AbsMode,
 } from '../../../src/react/stores/onboardingStore';
 import { t } from '../../../src/i18n/index.js';
+import { isEnabled } from '../../../src/util/featureFlags.js';
 import { FOCUS_PRESETS } from '../../../src/engine/schedule/scheduleAdapter.js';
 import { Kicker } from '../pulse/Kicker';
 import { useTheme } from '../../lib/theme';
 import { Card, LabelRow, SegmentedField } from './fields';
+import { UsualTime } from './UsualTime';
 
 function frequencyLabel(f: Frequency): string {
   return t('settings.profile.frequencyShort', { n: f });
@@ -83,6 +85,9 @@ export function TrainingSection({ draft, update }: TrainingSectionProps) {
             options={(['2', '3', '4', '5'] as Frequency[]).map((f) => ({ value: f, label: frequencyLabel(f) }))}
           />
         </LabelRow>
+        {isEnabled('dp_time_per_day_v1') && draft.trainingType !== 'aerobic' && (
+          <UsualTime value={draft.usualMinutes} onChange={(v) => update('usualMinutes', v)} />
+        )}
         <LabelRow label={t('settings.profile.experience')}>
           <SegmentedField<Experience>
             testID="profile-experience-select"
