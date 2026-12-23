@@ -611,6 +611,8 @@ let _readStale = false;
 // Moves on when an answer still on its way stops being usable: the user reset the data or
 // signed out. A read is used only in the epoch it was asked in.
 let _epoch = 0;
+/** This account's flat document (the log rows among it) was read and is not out of date. */
+export const flatCopyRead = () => _readPath !== null && _readPath === getUserPath() && !_readStale;
 export const syncEpoch = () => _epoch;
 // Moves on when the signal drops: an older answer is still merged, but is no proof of what the
 // cloud holds now.

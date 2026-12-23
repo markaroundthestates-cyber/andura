@@ -23,7 +23,7 @@
 //   - firebase.js fbGetUserChild / fbPatchUserChild (auth-aware GET/PATCH)
 //   - reactBoot.ts runPostAuthSync (calls hydrateStoresFromCloud on login/boot)
 
-import { fbGetUserChild, fbPatchUserChild, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
+import { fbGetUserChild, fbPatchUserChild, flatCopyRead, forgetStaleRead, getUserPath, syncEpoch, syncLine } from '../../firebase.js';
 import { mergeHealthDays } from './healthInbox';
 import { DB } from '../../db.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -38,7 +38,8 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { withoutDeletedSets } from '../stores/workoutStore.logic';
+import { agreeWithLogs, withoutDeletedSets } from '../stores/workoutStore.logic';
+import type { LastSessionSummary, LogEntry } from '../stores/workoutStore';
 import { useProgresStore } from '../stores/progresStore';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { keptMetabolicEvents, useNutritionStore } from '../stores/nutritionStore';
@@ -596,6 +597,34 @@ function _markRead(key: string, line: number): void {
   else _stale.add(key);
 }
 
+// What the last agreement below was made on: an idle pull has nothing to do.
+let _agreedLogs: string | null | undefined;
+let _agreedHistory: unknown;
+
+/** The two channels carry the same workouts: once both were read, Istoric and the log rows are
+ *  made to agree (agreeWithLogs). */
+function _agreeWorkout(): void {
+  try {
+    if (!flatCopyRead()) return;
+    const st = useWorkoutStore.getState();
+    const raw = localStorage.getItem('logs');
+    if (raw === _agreedLogs && st.sessionsHistory === _agreedHistory) return;
+    const met = agreeWithLogs(st.sessionsHistory, listOf(DB.get<LogEntry[]>('logs')));
+    if (met) {
+      if (met.logs) DB.set('logs', met.logs);
+      const { sessions: sessionsHistory } = met;
+      const last = sessionsHistory.find((x: LastSessionSummary) => x.ts === st.lastSession?.ts);
+      adopt(useWorkoutStore, { sessionsHistory, ...(last ? { lastSession: last } : {}) });
+      const s = SYNCED.find((x) => x.node === 'workout');
+      if (s) _schedulePush(s);
+    }
+    _agreedLogs = localStorage.getItem('logs');
+    _agreedHistory = useWorkoutStore.getState().sessionsHistory;
+  } catch {
+    // Best-effort: both sides stay as they were merged.
+  }
+}
+
 /**
  * Pull every synced store's remote node and MERGE into local (no clobber). Runs
  * each store independently — one failed GET never aborts the others. Safe to
@@ -638,6 +667,7 @@ export async function hydrateStoresFromCloud(): Promise<void> {
       }
     }),
   );
+  if (path && getUserPath() === path && epoch === syncEpoch() && ready.has('workout')) _agreeWorkout();
   const incoming = await inbox;
   if (!path || getUserPath() !== path || epoch !== syncEpoch() || !incoming || typeof incoming !== 'object' || !('days' in incoming)) return;
   const weights = useProgresStore.getState().weightLog;

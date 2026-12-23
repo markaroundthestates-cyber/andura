@@ -189,6 +189,8 @@ export interface SessionExerciseBreakdown {
     recKg?: number;
     // dp_short_rest_v1 — started well before the rest was over (durable row `sr`).
     shortRest?: true;
+    // When this set was last corrected in Istoric (same stamp as its log row's editedAt).
+    editedAt?: number;
     // C17-METRIC-DURATION-LOST — the PERFORMED seconds for a time/carry set
     // (Plank, Farmer's Walk, etc.). Captured live (ExerciseHistoryEntry.durationSec)
     // but was dropped at writeback, leaving the durable row at reps:0. Carried
