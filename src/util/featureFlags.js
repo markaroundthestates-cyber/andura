@@ -545,6 +545,11 @@ export const FLAGS = Object.freeze({
   // (Upper Row 4 vs Pull Row 2). ON: the deficit is measured over PAST days only and
   // spread over today + the rest. Pinned OFF in fp + calibration sims (compose path).
   dp_makeup_through_yesterday_v1: { rollout: 1, default: true },
+  // dp_week_from_first_session_v1 (2026-12-23) — someone who started on Thursday got Monday's and
+  // Tuesday's work on top (26 sets instead of 22) and "Am adaugat putin ... ca sa prinzi ritmul".
+  // ON: days before his first session are not owed; a day skipped by someone who trained in the
+  // two weeks before still is. Pinned OFF in fp + calibration sims (compose path).
+  dp_week_from_first_session_v1: { rollout: 1, default: true },
   // dp_home_day_volume_v1 (2026-10-01, founder "un antrenament de 27 minute... mi se
   // pare cam scurt") — the weekly budget was divided by the plain COUNT of days that
   // train a group, so his back split 7 Pull + 7 Upper and the day named for the muscle
@@ -3450,6 +3455,22 @@ export const FLAGS = Object.freeze({
   // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
   //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
   hold_timer_v1: { rollout: 1, default: true },
+  // hold_repeat_v1 — holding +/- on the set numbers repeats the step, on the same ladder as single
+  //   taps, and stops at its last rung. useHoldRepeat.ts.
+  hold_repeat_v1: { rollout: 1, default: true },
+  // swap_known_kg_v1 — the swap list says the kg he last used on a lift, from his own sets only.
+  swap_known_kg_v1: { rollout: 1, default: true },
+  // confirm_closes_keyboard_v1 — native: confirming a set puts the keyboard away, so the rating
+  //   under it can be seen (on the web the field goes away and takes the keyboard with it).
+  confirm_closes_keyboard_v1: { rollout: 1, default: true },
+  // set_saved_once_v1 — a double tap on "Set done" or on a rating saves one set, not two (or not
+  //   one with a rating nobody chose). useDoubleTap.ts, useUndoSet.ts, useLateSet.ts.
+  set_double_tap_v1: { rollout: 1, default: true },
+  // library_search_v1 — a search field above the groups of the exercise library.
+  library_search_v1: { rollout: 1, default: true },
+  // swap_alias_known_v1 — the swap list compared names, so a lift already done or planned today
+  //   came back under its other name. withAliases in substitution.ts.
+  swap_alias_known_v1: { rollout: 1, default: true },
   // finish_time_v1 — "Termini la 19:42" next to the workout clock, from the duration estimate and
   //   his own pace. Display only. useFinishTime.ts.
   finish_time_v1: { rollout: 1, default: true },

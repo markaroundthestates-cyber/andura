@@ -178,11 +178,19 @@ export function savedLiftName(saved: string, engineName?: string | null): string
   return libraryDisplay(engineName && engineName !== saved ? engineName : key).name;
 }
 
+const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Every word typed is in the text: with or without diacritics, in any order, one or many
+ *  ("genuflexiune" finds "Genuflexiuni"). */
+export function textMatches(text: string, query: string): boolean {
+  const words = plain(query).split(/[\s-]+/).filter(Boolean).map((w) => (w.length > 5 ? w.replace(/[aeiu]$/, '') : w));
+  return words.every((w) => plain(text).includes(w));
+}
+
 /** Search: by the shown name, the engine name or the Romanian one ("flexii" finds the curls). */
 export function liftMatches(engineName: string, query: string): boolean {
-  const q = query.trim().toLowerCase();
   return [toExerciseDisplay(engineName).name, engineName, PAST_RO_NAMES[engineName], getExerciseMetadata(engineName).nameRo]
-    .some((n) => typeof n === 'string' && n.toLowerCase().includes(q));
+    .some((n) => typeof n === 'string' && textMatches(n, query));
 }
 
 // ── Per-hand load labeling (Daniel 2026-06-12, din auditul extern) ──────────

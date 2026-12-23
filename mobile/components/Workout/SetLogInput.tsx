@@ -18,6 +18,8 @@ import type { HoldTimer } from '../../../src/react/routes/screens/antrenor/worko
 import { useTheme } from '../../lib/theme';
 import { withAlpha } from '../../lib/tokens';
 import { haptic } from '../../lib/motion';
+import { HOLD_AFTER_MS, useHoldRepeat } from '../../../src/react/lib/useHoldRepeat';
+import { isEnabled } from '../../../src/util/featureFlags.js';
 import { t } from '../../../src/i18n/index.js';
 
 export type SetLogInputMode = 'editable' | 'tinta' | 'post-log';
@@ -46,24 +48,31 @@ function sanitizeNumericInput(raw: string, allowDecimal: boolean): string {
 interface DialButtonProps {
   dir: 'down' | 'up';
   onPress: () => void;
+  /** Another step this way leads somewhere: holding goes on. */
+  more: () => boolean;
   ariaLabel: string;
   testID: string;
 }
 
-function DialButton({ dir, onPress, ariaLabel, testID }: DialButtonProps): React.JSX.Element {
+function DialButton({ dir, onPress, more, ariaLabel, testID }: DialButtonProps): React.JSX.Element {
   const { colors, isDark } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
+  const press = (): void => {
+    haptic(8);
+    onPress();
+  };
+  const hold = useHoldRepeat(press, more);
   return (
     <PressScale
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={ariaLabel}
       hitSlop={signed ? undefined : { top: 6, bottom: 6, left: 4, right: 4 }}
-      onPress={() => {
-        haptic(8);
-        onPress();
-      }}
+      onPress={press}
+      onLongPress={isEnabled('hold_repeat_v1') ? hold.start : undefined}
+      delayLongPress={HOLD_AFTER_MS}
+      onPressOut={hold.stop}
       style={
         signed
           ? {
@@ -98,6 +107,8 @@ interface DialTileProps {
   onChange: (n: number) => void;
   onMinus: () => void;
   onPlus: () => void;
+  moreMinus: () => boolean;
+  morePlus: () => boolean;
   testID: string;
   allowDecimal: boolean;
   decreaseLabel: string;
@@ -114,6 +125,8 @@ function DialTile({
   onChange,
   onMinus,
   onPlus,
+  moreMinus,
+  morePlus,
   testID,
   allowDecimal,
   decreaseLabel,
@@ -209,8 +222,8 @@ function DialTile({
         }
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: signed ? 8 : 6 }}>
-        <DialButton dir="down" onPress={onMinus} ariaLabel={decreaseLabel} testID={minusTestID} />
-        <DialButton dir="up" onPress={onPlus} ariaLabel={increaseLabel} testID={plusTestID} />
+        <DialButton dir="down" onPress={onMinus} more={moreMinus} ariaLabel={decreaseLabel} testID={minusTestID} />
+        <DialButton dir="up" onPress={onPlus} more={morePlus} ariaLabel={increaseLabel} testID={plusTestID} />
       </View>
     </View>
   );
@@ -277,6 +290,16 @@ export function SetLogInput({
       }
     }
     return stepValue(kg, dir * 0.5, min, 500);
+  };
+
+  // Holding +/-: the machine has another rung that way, or the plain steps are not at their end.
+  // Reps stop at 1: 0 means "could not lift it", and only a tap says that.
+  const more = (current: number, delta: number, min: number, max: number): boolean => stepValue(current, delta, min, max) !== current;
+  const moreKg = (dir: 1 | -1, min: number): boolean => {
+    if (!kgStep) return more(kg, dir * 0.5, min, 500);
+    const from = Number.isFinite(kg) ? kg : 0;
+    const next = Math.min(500, Math.max(min, Number(kgStep(from, dir))));
+    return dir > 0 ? next > from : next < from;
   };
 
   const isTimeMetric = metricType === 'time' || metricType === 'distance';
@@ -370,7 +393,9 @@ export function SetLogInput({
               value={kg}
               onChange={onKgChange}
               onMinus={() => onKgChange(stepKg(-1, 0))}
+              moreMinus={() => moreKg(-1, 0)}
               onPlus={() => onKgChange(stepKg(1, 0))}
+              morePlus={() => moreKg(1, 0)}
               testID="setlog-tinta-kg-input"
               allowDecimal
               decreaseLabel={t('setLog.kgDecrease')}
@@ -384,7 +409,9 @@ export function SetLogInput({
             value={durationSec}
             onChange={(n) => onDurationChange?.(n)}
             onMinus={() => onDurationChange?.(stepValue(durationSec, -5, 1, 3600))}
+            moreMinus={() => more(durationSec, -5, 1, 3600)}
             onPlus={() => onDurationChange?.(stepValue(durationSec, 5, 1, 3600))}
+            morePlus={() => more(durationSec, 5, 1, 3600)}
             testID="setlog-seconds-input"
             allowDecimal={false}
             decreaseLabel={t('setLog.secondsDecrease')}
@@ -449,7 +476,9 @@ export function SetLogInput({
             value={kg}
             onChange={onKgChange}
             onMinus={() => onKgChange(stepKg(-1, 0))}
+            moreMinus={() => moreKg(-1, 0)}
             onPlus={() => onKgChange(stepKg(1, 0))}
+            morePlus={() => moreKg(1, 0)}
             testID="setlog-tinta-kg-input"
             allowDecimal
             decreaseLabel={t('setLog.kgDecrease')}
@@ -462,7 +491,9 @@ export function SetLogInput({
             value={reps}
             onChange={onRepsChange}
             onMinus={() => onRepsChange(stepValue(reps, -1, 0, 100))}
+            moreMinus={() => reps > 1}
             onPlus={() => onRepsChange(stepValue(reps, 1, 0, 100))}
+            morePlus={() => more(reps, 1, 0, 100)}
             testID="setlog-tinta-reps-input"
             allowDecimal={false}
             zeroOk={zeroOk}
@@ -544,7 +575,9 @@ export function SetLogInput({
             value={kg}
             onChange={onKgChange}
             onMinus={() => onKgChange(stepKg(-1, isBodyweight ? 0 : 1))}
+            moreMinus={() => moreKg(-1, isBodyweight ? 0 : 1)}
             onPlus={() => onKgChange(stepKg(1, isBodyweight ? 0 : 1))}
+            morePlus={() => moreKg(1, isBodyweight ? 0 : 1)}
             testID="kg-input"
             allowDecimal
             decreaseLabel={isBodyweight ? t('setLog.addedWeightDecrease') : t('setLog.kgDecrease')}
@@ -564,7 +597,9 @@ export function SetLogInput({
             value={reps}
             onChange={onRepsChange}
             onMinus={() => onRepsChange(stepValue(reps, -1, 1, 100))}
+            moreMinus={() => reps > 1}
             onPlus={() => onRepsChange(stepValue(reps, 1, 1, 100))}
+            morePlus={() => more(reps, 1, 1, 100)}
             testID="reps-input"
             allowDecimal={false}
             decreaseLabel={t('setLog.repsDecrease')}

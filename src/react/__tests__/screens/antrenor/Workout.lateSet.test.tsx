@@ -66,6 +66,17 @@ describe('a forgotten set', () => {
     expect(st()).toMatchObject({ history: before, prHit: false });
   });
 
+  it('a double tap adds it once', async () => {
+    const now = Date.now();
+    await open({ history: { 0: sets(BENCH, 60, [now - 20 * MIN]), 1: sets(ROW, 50, [now - 9 * MIN, now - 6 * MIN, now - 3 * MIN]) }, exIdx: 2 });
+    await tap('workout-menu-trigger');
+    await tap('workout-menu-late-set');
+    const right = document.querySelector<HTMLElement>('[data-rating="potrivit"]')!;
+    act(() => { right.click(); right.click(); });
+    await settle();
+    expect(st().history[1]).toHaveLength(4);
+  });
+
   it('a typo is asked about once, as on the workout', async () => {
     const now = Date.now();
     await open({ history: { 0: sets(BENCH, 60, [now - 20 * MIN]) , 1: sets(ROW, 50, [now - 9 * MIN, now - 6 * MIN, now - 3 * MIN]) }, exIdx: 2 });

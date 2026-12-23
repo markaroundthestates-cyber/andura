@@ -70,6 +70,7 @@ import { useMachineNote } from './workout/useMachineNote';
 import { differsFromRec, nextAfterSet, type NextSet } from '../../../lib/nextAfterSet';
 import { nextAfterEdit } from '../../../lib/nextAfterEdit';
 import { useUndoSet } from './workout/useUndoSet';
+import { useDoubleTap } from './workout/useDoubleTap';
 import { useTypedSet } from './workout/useTypedSet';
 import { useHoldTimer } from './workout/useHoldTimer';
 import { haptic } from '../../../lib/motion';
@@ -1024,6 +1025,7 @@ export function Workout(): JSX.Element {
   const liveVolumeDisplay = useCountUp(Math.round(liveVolumeKg));
 
   // "Set 2 salvat · Anuleaza": the whole step back, for the 8 seconds after a set.
+  const doubleTap = useDoubleTap();
   const logUndoable = useUndoSet({
     exercises,
     form: { kg: kgInput, reps: repsInput, durationSec: durationInput, recKg, recReps, inputDirty, kgDirty, setLogged, editing, notice: adjustNotice },
@@ -1354,6 +1356,7 @@ export function Workout(): JSX.Element {
   });
 
   function handleLogSet(rating: SetRating): void {
+    if (doubleTap.second()) return;
     bumpActivity();
     // #5/A anomaly / fat-finger guard (runs FIRST — an implausible TYPO is more
     // fundamental than an aggressive-but-real load). Bodyweight sets carry no
@@ -2616,6 +2619,7 @@ export function Workout(): JSX.Element {
           ref={attachDock}
           className="app-fixed-column app-fixed-column--inset fixed bottom-0 z-10 px-1 pt-4 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] [&>*:last-child]:mb-0 pointer-events-none [&>*]:pointer-events-auto"
           data-testid="log-dock"
+          onPointerDown={(e) => doubleTap.touch(e.clientX, e.clientY)}
           style={{
             // height:auto OPTS OUT of the desktop bezel rule `#root > * {
             // height:100% }` (written when the shell was #root's ONLY child) —

@@ -45,13 +45,15 @@
 // setlog-tinta-target-display / setlog-postlog / setlog-postlog-text /
 // setlog-postlog-edit.
 
-import type { JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { Check, Pencil, Timer, Minus, Plus } from 'lucide-react';
 import { HoldClock } from './HoldClock';
 import type { HoldTimer } from '../../routes/screens/antrenor/workout/useHoldTimer';
 import { Ripple } from '../Ripple';
 import { NumberField } from '../ui/NumberField';
 import { haptic } from '../../lib/motion';
+import { HOLD_AFTER_MS, useHoldRepeat } from '../../lib/useHoldRepeat';
+import { isEnabled } from '../../../util/featureFlags.js';
 import { t } from '../../../i18n/index.js';
 
 export type SetLogInputMode = 'editable' | 'tinta' | 'post-log';
@@ -92,17 +94,44 @@ function stepValue(current: number, delta: number, min: number, max: number): nu
 interface DialButtonProps {
   dir: 'down' | 'up';
   onPress: () => void;
+  /** Another step this way leads somewhere: holding goes on. */
+  more: () => boolean;
   ariaLabel: string;
   testId: string;
 }
 
-function DialButton({ dir, onPress, ariaLabel, testId }: DialButtonProps): JSX.Element {
+function DialButton({ dir, onPress, more, ariaLabel, testId }: DialButtonProps): JSX.Element {
+  const press = (): void => {
+    haptic(8);
+    onPress();
+  };
+  const hold = useHoldRepeat(press, more);
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  const letGo = (): void => {
+    clearTimeout(wait.current);
+    hold.stop();
+  };
+  useEffect(() => () => clearTimeout(wait.current), []);
   return (
     <button
       type="button"
+      onPointerDown={(e) => {
+        held.current = false;
+        if (e.button > 0 || !isEnabled('hold_repeat_v1')) return;
+        clearTimeout(wait.current);
+        wait.current = setTimeout(() => {
+          held.current = true;
+          hold.start();
+        }, HOLD_AFTER_MS);
+      }}
+      onPointerUp={letGo}
+      onPointerLeave={letGo}
+      onPointerCancel={letGo}
       onClick={() => {
-        haptic(8);
-        onPress();
+        // Letting go of a hold is not one more tap.
+        if (held.current) held.current = false;
+        else press();
       }}
       aria-label={ariaLabel}
       data-testid={testId}
@@ -110,7 +139,7 @@ function DialButton({ dir, onPress, ariaLabel, testId }: DialButtonProps): JSX.E
       // slimmed 44→36px tall (40px wide) to compact the whole dock; the free-type
       // number field stays the primary large target for Maria, so the dials can
       // shed height without hurting the core tap.
-      className="flex-shrink-0 w-10 h-9 flex items-center justify-center rounded-[9px] text-ink transition-transform active:scale-[.92]"
+      className="flex-shrink-0 w-10 h-9 select-none touch-manipulation flex items-center justify-center rounded-[9px] text-ink transition-transform active:scale-[.92]"
       style={{
         background: 'var(--surface)',
         border: '1px solid var(--line)',
@@ -216,6 +245,16 @@ export function SetLogInput({
     }
     return stepValue(kg, dir * 0.5, min, 500);
   };
+  // Holding +/-: the machine has another rung that way, or the plain steps are not at their end.
+  // Reps stop at 1: 0 means "could not lift it", and only a tap says that.
+  const more = (current: number, delta: number, min: number, max: number): boolean => stepValue(current, delta, min, max) !== current;
+  const moreKg = (dir: 1 | -1, min: number): boolean => {
+    if (!kgStep) return more(kg, dir * 0.5, min, 500);
+    const from = Number.isFinite(kg) ? kg : 0;
+    const next = Math.min(500, Math.max(min, Number(kgStep(from, dir))));
+    return dir > 0 ? next > from : next < from;
+  };
+
   // #7 metric branches. 'time' = a hold logged in seconds, no load tile (a
   // weighted plank would carry a load, but the curated time entries are
   // bodyweight holds → keep it one clean field). 'carry' = a load tile PLUS a
@@ -341,12 +380,14 @@ export function SetLogInput({
               <DialButton
                 dir="down"
                 onPress={() => onDurationChange?.(stepValue(durationSec, -5, 1, 3600))}
+                more={() => more(durationSec, -5, 1, 3600)}
                 ariaLabel={t('setLog.secondsDecrease')}
                 testId="setlog-seconds-minus"
               />
               <DialButton
                 dir="up"
                 onPress={() => onDurationChange?.(stepValue(durationSec, 5, 1, 3600))}
+                more={() => more(durationSec, 5, 1, 3600)}
                 ariaLabel={t('setLog.secondsIncrease')}
                 testId="setlog-seconds-plus"
               />
@@ -377,12 +418,14 @@ export function SetLogInput({
                 <DialButton
                   dir="down"
                   onPress={() => onKgChange(stepKg(-1, 0))}
+                  more={() => moreKg(-1, 0)}
                   ariaLabel={t('setLog.kgDecrease')}
                   testId="setlog-carry-kg-minus"
                 />
                 <DialButton
                   dir="up"
                   onPress={() => onKgChange(stepKg(1, 0))}
+                  more={() => moreKg(1, 0)}
                   ariaLabel={t('setLog.kgIncrease')}
                   testId="setlog-carry-kg-plus"
                 />
@@ -514,12 +557,14 @@ export function SetLogInput({
               <DialButton
                 dir="down"
                 onPress={() => onKgChange(stepKg(-1, 0))}
+                more={() => moreKg(-1, 0)}
                 ariaLabel={t('setLog.kgDecrease')}
                 testId="setlog-tinta-kg-minus"
               />
               <DialButton
                 dir="up"
                 onPress={() => onKgChange(stepKg(1, 0))}
+                more={() => moreKg(1, 0)}
                 ariaLabel={t('setLog.kgIncrease')}
                 testId="setlog-tinta-kg-plus"
               />
@@ -551,12 +596,14 @@ export function SetLogInput({
               <DialButton
                 dir="down"
                 onPress={() => onRepsChange(stepValue(reps, -1, 0, 100))}
+                more={() => reps > 1}
                 ariaLabel={t('setLog.repsDecrease')}
                 testId="setlog-tinta-reps-minus"
               />
               <DialButton
                 dir="up"
                 onPress={() => onRepsChange(stepValue(reps, 1, 0, 100))}
+                more={() => more(reps, 1, 0, 100)}
                 ariaLabel={t('setLog.repsIncrease')}
                 testId="setlog-tinta-reps-plus"
               />
@@ -678,12 +725,14 @@ export function SetLogInput({
             <DialButton
               dir="down"
               onPress={() => onKgChange(stepKg(-1, isBodyweight ? 0 : 1))}
+              more={() => moreKg(-1, isBodyweight ? 0 : 1)}
               ariaLabel={isBodyweight ? t('setLog.addedWeightDecrease') : t('setLog.kgDecrease')}
               testId="kg-minus"
             />
             <DialButton
               dir="up"
               onPress={() => onKgChange(stepKg(1, isBodyweight ? 0 : 1))}
+              more={() => moreKg(1, isBodyweight ? 0 : 1)}
               ariaLabel={isBodyweight ? t('setLog.addedWeightIncrease') : t('setLog.kgIncrease')}
               testId="kg-plus"
             />
@@ -726,12 +775,14 @@ export function SetLogInput({
             <DialButton
               dir="down"
               onPress={() => onRepsChange(stepValue(reps, -1, 1, 100))}
+              more={() => reps > 1}
               ariaLabel={t('setLog.repsDecrease')}
               testId="reps-minus"
             />
             <DialButton
               dir="up"
               onPress={() => onRepsChange(stepValue(reps, 1, 1, 100))}
+              more={() => more(reps, 1, 1, 100)}
               ariaLabel={t('setLog.repsIncrease')}
               testId="reps-plus"
             />

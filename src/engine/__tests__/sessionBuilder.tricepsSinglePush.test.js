@@ -75,6 +75,8 @@ function setFlags(guaranteeOn) {
   o.dp_makeup_through_yesterday_v1 = false;
   // The 2026-12-22 weekly minimum floor brings the triceps back by itself (same isolation).
   o.dp_weekly_mev_floor_v1 = false;
+  // Nor is each later day the day he starts (same synthetic week).
+  o.dp_week_from_first_session_v1 = false;
   localStorage.setItem(DEV_FLAGS_KEY, JSON.stringify(o));
 }
 

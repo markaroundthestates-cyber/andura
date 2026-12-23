@@ -1,5 +1,6 @@
 // "Set 1 saved · Undo" on the real native screen: one tap and the session, the stored
 // learning and the numbers on screen are what they were before the rating.
+import { Keyboard } from 'react-native';
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -135,4 +136,40 @@ it('the last set of the workout: back from the rating screen', async () => {
   await settle();
   expect(router.replace).toHaveBeenCalledWith('/app/antrenor/workout');
   expect(whole()).toEqual(before);
+});
+
+it('a double tap saves one set, never one with a rating he did not choose', async () => {
+  render(<><Workout /><ToastViewport /></>);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  const touch = (pageX: number, pageY: number) => fireEvent(screen.getByTestId('log-dock'), 'touchStart', { nativeEvent: { pageX, pageY } });
+  // On "Set done": the ratings come up under the same finger.
+  touch(180, 700);
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  touch(181, 702);
+  fireEvent.press(screen.getByTestId('setrating-potrivit'));
+  await settle();
+  expect(st().history[0] ?? []).toHaveLength(0);
+  // On a rating, while the phone is busy; moving to it at once is not held back.
+  touch(60, 700);
+  const easy = screen.getByTestId('setrating-usor');
+  act(() => {
+    fireEvent.press(easy);
+    fireEvent.press(easy);
+  });
+  await settle();
+  expect(st().history[0]).toEqual([expect.objectContaining({ rating: 'usor' })]);
+  expect(screen.getByText('Undo')).toBeTruthy();
+});
+
+it('confirming a set puts the keyboard away', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss');
+  render(<Workout />);
+  await screen.findByTestId('setlog-tinta-log-btn');
+  await settle();
+  fireEvent.changeText(screen.getByTestId('setlog-tinta-kg-input'), '62.5');
+  expect(dismiss).not.toHaveBeenCalled();
+  fireEvent.press(screen.getByTestId('setlog-tinta-log-btn'));
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId('setrating-potrivit')).toBeTruthy();
 });
