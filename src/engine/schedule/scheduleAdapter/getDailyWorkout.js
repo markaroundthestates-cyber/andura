@@ -88,7 +88,7 @@ import { deriveCoachAdaptations } from './coachAdaptations.js';
 import { floorLoneDayRecoveryCut, loneDayFlooredState, onceAWeek } from './loneDayRecoveryFloor.js';
 import { absDirectToday } from '../absDirect.js';
 import { fullbodyWeekPosition } from '../fullbodyRotation.js';
-import { focusUpperNeed, setsByWeekday, upperDayOf, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
+import { focusUpperNeed, liftsThisWeek, setsByWeekday, upperDayOf, weekDayNeeds, weeklyMinimums } from '../weeklyMevFloor.js';
 import { gluteShare } from '../gluteCredit.js';
 import { easeReturns, lastDoneByLift } from '../returnSets.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
@@ -1220,6 +1220,7 @@ function planFromPipeline(userState, options, results, pre) {
     beginnerUpperDay: isEnabled('dp_beginner_upper_one_each_v1') && !wantDifferentMuscle && !extraCluster && !(second && second.mode !== 'finish') && resolveExperienceId(userState?.user) === 'incepator'
       ? upperDayOf(activeIdxsForOrdinal.map((d) => (d === dayIdx ? cluster : plannedCluster(d))), activePos)
       : null,
+    liftsThisWeek: isEnabled('dp_beginner_upper_one_each_v1') ? liftsThisWeek(recoveryLogs, date, dayIdx) : null,
     profileTier: userState?.profileTier ?? null,
     // W-Split GAP 4 — SENIOR / COLD-START per-session VOLUME CAP (dp_split_rebalance_v1,
     // default OFF → null → buildSession leaves the session untouched, byte-identical).

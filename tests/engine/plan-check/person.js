@@ -13,8 +13,8 @@ const DAYS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: 
 const at = (d, h = 18) => new Date(2026, 8, 7 + d, h).getTime(); // Monday 7 Sep 2026
 const settle = () => new Promise((r) => setTimeout(r, 50)); // the calendar mirror lands a tick later
 
-/** @param {Record<string, any>} p @param {Record<string, boolean>} [flags] */
-export async function firstWeek(p, flags) {
+/** A new account on Monday morning. @param {Record<string, any>} p @param {Record<string, boolean>} [flags] */
+export async function seed(p, flags) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(at(0, 8));
   window._suppressFirebaseSync = true;
@@ -29,14 +29,40 @@ export async function firstWeek(p, flags) {
   await settle();
   const days = Array.from({ length: 7 }, (_, i) => (DAYS[p.days].includes(i) ? 'training' : 'rest'));
   useScheduleStore.setState({ weekStartISO: weekStartIso(), days });
-  useWorkoutStore.setState({ sessionTimeBudgetMin: p.time ?? null });
   await settle();
+}
+
+/** The plan of weekday d (Monday = 0), at 18:00 that day. */
+export async function composeOn(d) {
+  vi.setSystemTime(at(d));
+  invalidatePlanCache();
+  return getTodayWorkout({});
+}
+
+/** Finish the day as planned, so the next days read real logs. */
+export function finish(plan) {
+  const start = Date.now();
+  let ts = start;
+  const exercises = plan.exercises.map((e) => ({
+    exerciseId: e.id, exerciseName: e.name, engineName: e.engineName, totalVolume: 0, peakOneRM: 0,
+    sets: Array.from({ length: e.sets }, () => ({ kg: e.targetKg, reps: e.targetReps, rating: 'potrivit', timestamp: (ts += 150000) })),
+  }));
+  useWorkoutStore.setState({ sessionStart: start, phase: 'logging' });
+  vi.setSystemTime(ts + 60000);
+  useWorkoutStore.getState().finishSession({ title: plan.sessionType, meta: '', ts: ts + 60000, sessionStart: start, exercises });
+}
+
+/** @param {Record<string, any>} p @param {Record<string, boolean>} [flags] @param {{log?: boolean}} [o] */
+export async function firstWeek(p, flags, { log = false } = {}) {
+  await seed(p, flags);
   const week = [];
   for (const d of DAYS[p.days]) {
     vi.setSystemTime(at(d));
-    invalidatePlanCache();
-    const plan = await getTodayWorkout({});
-    if (plan) week.push(plan);
+    useWorkoutStore.getState().setSessionTimeBudgetMin(p.time ?? null);
+    const plan = await composeOn(d);
+    if (!plan) continue;
+    week.push(plan);
+    if (log) { finish(plan); await settle(); }
   }
   return week;
 }

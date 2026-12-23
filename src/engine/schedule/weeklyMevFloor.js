@@ -67,6 +67,18 @@ export function setsByWeekday(rows, date, dayIdx, groupOf, gluteShareOf) {
   return out;
 }
 
+/**
+ * Lifts logged this week, before today.
+ * @param {ReadonlyArray<{ex: string, ts: number}>} rows - one row per set
+ * @param {Date} date - the planned day
+ * @param {number} dayIdx - its index, Monday = 0
+ * @returns {string[]}
+ */
+export function liftsThisWeek(rows, date, dayIdx) {
+  const at = (/** @type {number} */ d) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - dayIdx + d).getTime();
+  return [...new Set((rows ?? []).filter((r) => r.ts >= at(0) && r.ts < at(dayIdx)).map((r) => r.ex))];
+}
+
 /** Split `total` over days by weight, whole sets, days under MIN_DAY_SETS dropped. */
 function shares(total, days) {
   let list = days;
@@ -283,11 +295,13 @@ export function upperDayOf(clusters, pos) {
  * @param {(name: string) => string|undefined} a.groupOf
  * @param {(g: string) => boolean} a.isFocus
  * @param {boolean} a.keepFocusPair - the focus keeps two lifts today
- * @param {boolean} [a.keepSecond] - of two lifts for a group, the second one stays
+ * @param {boolean} [a.keepSecond] - a later upper day: of two back lifts the one not done this week stays, else the second
+ * @param {(name: string) => boolean} [a.isDone] - the lift's movement was trained earlier this week
+ * @param {(name: string) => boolean} [a.isCompound]
  * @param {(g: string, taken: Set<string>) => string|null} a.pickFor
  * @returns {Array<{name: string, sets: number}>}
  */
-export function oneLiftEach({ exercises, groupOf, isFocus, keepFocusPair, keepSecond = false, pickFor }) {
+export function oneLiftEach({ exercises, groupOf, isFocus, keepFocusPair, keepSecond = false, isDone = () => false, isCompound = () => false, pickFor }) {
   let out = [...exercises];
   const count = (/** @type {string} */ g) => out.filter((e) => groupOf(e.name) === g).length;
   for (const g of UPPER_DAY_GROUPS) {
@@ -297,9 +311,11 @@ export function oneLiftEach({ exercises, groupOf, isFocus, keepFocusPair, keepSe
     // No second lift to give: a big group goes before an arm, biceps first.
     const arms = ARMS.filter((v) => !ARMS.includes(g) && !isFocus(v))
       .map((v) => ({ i: out.findIndex((e) => groupOf(e.name) === v), v })).filter((x) => x.i >= 0);
-    // Of a pair without focus the first day keeps the first lift, the later one the second (row, then pulldown).
     const pair = rest.filter((x) => !isFocus(x.v));
-    const victim = (keepSecond ? pair.at(-1) : pair[0]) ?? rest[0] ?? arms[0];
+    // On a later day the back lift whose movement he already did this week gives way (row, then pulldown).
+    const backs = keepSecond && pair[0]?.v === 'spate' ? pair.filter((x) => x.v === 'spate') : [];
+    const again = backs.length > 1 ? backs.find((x) => isDone(out[x.i].name)) ?? backs.at(-1) : null;
+    const victim = again ?? pair[0] ?? rest[0] ?? arms[0];
     const name = victim ? pickFor(g, new Set(out.map((e) => e.name))) : null;
     if (!victim || !name) continue;
     const row = { name, sets: out[victim.i].sets };
@@ -307,7 +323,20 @@ export function oneLiftEach({ exercises, groupOf, isFocus, keepFocusPair, keepSe
     const arm = ARMS.includes(g) ? -1 : out.findIndex((e) => ARMS.includes(groupOf(e.name) ?? ''));
     out.splice(arm < 0 ? out.length : arm, 0, row);
   }
-  return out;
+  // The only back lift repeats the movement of the first day: another one takes its place.
+  const back = out.filter((e) => groupOf(e.name) === 'spate');
+  if (keepSecond && back.length === 1 && isDone(back[0].name)) {
+    const taken = new Set(out.map((e) => e.name));
+    let name = pickFor('spate', taken);
+    while (name && isDone(name) && !taken.has(name)) { taken.add(name); name = pickFor('spate', taken); }
+    if (name && !isDone(name)) out = out.map((e) => (e === back[0] ? { ...e, name } : e));
+  }
+  // No compound waits behind an isolation lift put in here; the focus keeps its place in front.
+  const iso = out.findIndex((e) => !isCompound(e.name) && !isFocus(groupOf(e.name) ?? ''));
+  const late = iso < 0 ? [] : out.filter((e, i) => i > iso && isCompound(e.name));
+  if (late.length === 0) return out;
+  const others = out.filter((e) => !late.includes(e));
+  return [...others.slice(0, iso), ...late, ...others.slice(iso)];
 }
 
 /** Weekly sets of a beginner's focus above its minimum: a focus must show. */

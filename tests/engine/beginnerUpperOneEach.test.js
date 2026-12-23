@@ -34,12 +34,19 @@ describe('beginner, 4 days, first week', () => {
     const upper = week.filter((w) => w.sessionType === 'UPPER').map((w) => w.exercises.filter((e) => groupOf(e) === group).length);
     expect(upper).toEqual([2, 1]);
   }, 30000);
+
+  it('maintenance: a row was logged on the first upper day, the second one is a pulldown', async () => {
+    const p = person('balanced');
+    const week = await firstWeek({ ...p, data: { ...p.data, goal: 'mentenanta' } }, undefined, { log: true });
+    const back = week.flatMap((w) => w.exercises).filter((e) => groupOf(e) === 'spate').map((e) => e.engineName);
+    expect(back.map((n) => (/pulldown/i.test(n) ? 'pulldown' : 'row'))).toEqual(['row', 'pulldown']);
+  }, 30000);
 });
 
 describe('the pieces', () => {
   const G = { row: 'spate', pulldown: 'spate', press: 'piept', fly: 'piept', raise: 'umeri', pushdown: 'triceps', curl: 'biceps', crunch: 'core' };
-  const each = (names, focus, keepFocusPair, keepSecond) => oneLiftEach({
-    exercises: names.map((name) => ({ name, sets: 3 })), groupOf: (n) => G[n], isFocus: (g) => g === focus, keepFocusPair, keepSecond,
+  const each = (names, focus, keepFocusPair, keepSecond, done = [], compound = []) => oneLiftEach({
+    exercises: names.map((name) => ({ name, sets: 3 })), groupOf: (n) => G[n], isFocus: (g) => g === focus, keepFocusPair, keepSecond, isDone: (n) => done.includes(n), isCompound: (n) => compound.includes(n),
     pickFor: (g, taken) => Object.keys(G).find((n) => G[n] === g && !taken.has(n)) ?? null,
   }).map((e) => e.name);
   it('a second lift gives way, a missing major goes in front of the arms', () => {
@@ -56,6 +63,14 @@ describe('the pieces', () => {
     const day = ['row', 'press', 'pulldown', 'raise', 'pushdown'];
     expect(each(day, null, true, false)).toEqual(['row', 'press', 'raise', 'pushdown', 'curl']);
     expect(each(day, null, false, true)).toEqual(['press', 'pulldown', 'raise', 'pushdown', 'curl']);
+  });
+  it('on the later day the movement of the first day gives way, also when it is the only back lift', () => {
+    expect(each(['pulldown', 'press', 'row', 'raise', 'pushdown'], null, false, true, ['row'])).toEqual(['pulldown', 'press', 'raise', 'pushdown', 'curl']);
+    expect(each(['press', 'row', 'raise', 'pushdown', 'curl'], null, false, true, ['row'])).toEqual(['press', 'pulldown', 'raise', 'pushdown', 'curl']);
+    expect(each(['press', 'row', 'raise', 'pushdown', 'curl'], null, false, true, ['row', 'pulldown'])).toEqual(['press', 'row', 'raise', 'pushdown', 'curl']);
+  });
+  it('a triceps press goes in front of the raise and the curl', () => {
+    expect(each(['press', 'row', 'raise', 'curl', 'pushdown'], null, false, true, [], ['press', 'row', 'pushdown'])).toEqual(['press', 'row', 'pushdown', 'raise', 'curl']);
   });
   it('what the session cannot hold waits, biceps first', () => {
     expect(needsWithin({ piept: 4, spate: 5, umeri: 4, biceps: 4, triceps: 3 }, 18)).toEqual({ piept: 4, spate: 5, umeri: 4, biceps: 2, triceps: 3 });

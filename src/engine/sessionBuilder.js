@@ -5293,7 +5293,9 @@ export function buildSession(cluster, ctx) {
   };
   const upperDay = beginnerCap !== null ? ctx?.beginnerUpperDay ?? null : null;
   if (upperDay !== null) {
-    exercises = oneLiftEach({ exercises, groupOf, isFocus: (g) => emphSet.has(g), keepFocusPair: upperDay === 0, keepSecond: upperDay > 0, pickFor: pickNew });
+    const moveOfName = (/** @type {string} */ n) => movementKey(n, getExerciseMetadata(n), true);
+    const doneMoves = new Set((ctx?.liftsThisWeek ?? []).map(moveOfName));
+    exercises = oneLiftEach({ exercises, groupOf, isFocus: (g) => emphSet.has(g), keepFocusPair: upperDay === 0, keepSecond: upperDay > 0, isDone: (n) => doneMoves.has(moveOfName(n)), isCompound: (n) => metaOf(n).tier === COMPOUND_TIER, pickFor: pickNew });
   }
   exercises = armsLast(exercises);
 
