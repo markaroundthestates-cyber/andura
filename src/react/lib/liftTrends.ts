@@ -7,6 +7,7 @@ import type { LiftTrend, TrendSetRow } from '../../engine/progressTrend';
 import { isEnabled } from '../../util/featureFlags.js';
 import { listOf } from './storeMerge';
 import { resolveActivePhase } from './phaseResolution';
+import { withoutFinishers } from '../../engine/dp/finishers.js';
 import { resolveExerciseName } from '../../engine/exerciseLibrary.js';
 import { toExerciseDisplay } from './exerciseDisplay';
 
@@ -25,7 +26,7 @@ function localIso(ms: number): string {
 export function readLiftTrends(now: number = Date.now()): LiftTrendsView | null {
   if (!isEnabled('progres_lift_trend_v1')) return null;
   // One lift whatever name its rows were logged under (RO, EN, a renamed exercise).
-  const rows = listOf(DB.get('logs') as TrendSetRow[] | undefined).map((r) => (r.ex ? { ...r, ex: resolveExerciseName(r.ex) ?? r.ex } : r));
+  const rows = withoutFinishers(listOf(DB.get('logs') as TrendSetRow[] | undefined).map((r) => (r.ex ? { ...r, ex: resolveExerciseName(r.ex) ?? r.ex } : r)));
   const lifts = liftTrends(rows, localIso(now));
   if (!lifts.length) return null;
   return {

@@ -31,6 +31,7 @@ import {
 import { getCalendarOverride } from '../../engine/schedule/scheduleAdapter/calendarOverrideStorage.js';
 import { activeGym } from '../../engine/dp/gymProfile.js';
 import { dropZeroTries } from '../../engine/dp/zeroTry.js';
+import { withoutFinishers } from '../../engine/dp/finishers.js';
 import { restWasShort } from '../../engine/dp/shortRest.js';
 import { loadOf } from '../../engine/dp/assistedLift.js';
 import type {
@@ -243,6 +244,8 @@ export function persistSessionLogs(
     const prior = existing.filter((e) => !Number.isFinite(e.ts) || !own.has(`${e.ts}|${e.ex}`));
     const merged = [...newEntries.slice().reverse(), ...prior].slice(0, LOGS_MAX);
     DB.set('logs', merged);
+    // dp_finisher_sets_v1 — what he adds after his own sets teaches nothing here.
+    const learnt = withoutFinishers(merged);
     // F3 #5 — learn the per-muscle recovery constant from the freshly-updated log
     // history (flag dp_learned_recovery_v1, default OFF → skipped → byte-identical).
     // Single authoritative per-session write site (avoids re-learning on every
@@ -259,7 +262,7 @@ export function persistSessionLogs(
             resolveActivePhase(),
           )
         : 1;
-      const learned = learnRecovery(merged as unknown as Parameters<typeof learnRecovery>[0], prior, bwTrendFactor, {
+      const learned = learnRecovery(learnt as unknown as Parameters<typeof learnRecovery>[0], prior, bwTrendFactor, {
         recentBaseline: isEnabled('dp_recovery_recent_baseline_v1'),
       });
       if (Object.keys(learned).length) saveRecoveryConstants(learned);
@@ -271,7 +274,7 @@ export function persistSessionLogs(
     // it reads from `merged` (the just-updated log). Quota-guarded + fail-silent.
     if (isEnabled('dp_learned_ladder_v1') || isEnabled('dp_user_ladder_v1')) {
       const loadsByEx: Record<string, number[]> = {};
-      for (const l of merged as Array<{ ex?: string; w?: number }>) {
+      for (const l of learnt as Array<{ ex?: string; w?: number }>) {
         if (typeof l.ex !== 'string' || !l.ex || !(Number(l.w) > 0)) continue;
         (loadsByEx[l.ex] ??= []).push(Number(l.w));
       }
@@ -297,7 +300,7 @@ export function persistSessionLogs(
     // Same authoritative write site as the learned-step above; fail-silent.
     // One read + one write for the whole log (was one write per row: 37 s on an A13).
     if (isEnabled('dp_equipment_ladder_v1')) {
-      observeLoggedWeights(merged as Array<{ ex?: string; w?: number }>);
+      observeLoggedWeights(learnt as Array<{ ex?: string; w?: number }>);
     }
     // F4 #3/F — learn the per-user temperament RIR bias (sandbagger vs grinder)
     // from the freshly-updated log history (flag dp_temperament_v1, default OFF →
@@ -316,7 +319,7 @@ export function persistSessionLogs(
     if (isEnabled('dp_learned_volume_v1')) {
       const priorVol = (DB.get(LEARNED_VOLUME_KEY) as Record<string, { mev: number; mav: number; n: number }>) || undefined;
       const learnedVol = learnVolumeLandmarks(
-        merged as unknown as Parameters<typeof learnVolumeLandmarks>[0],
+        learnt as unknown as Parameters<typeof learnVolumeLandmarks>[0],
         priorVol,
         { effective: isEnabled('dp_effective_reps_v1'), fixInversions: isEnabled('dp_learned_volume_fix_v1'), steady: isEnabled('dp_learned_volume_steady_v1') }
       );
@@ -331,7 +334,7 @@ export function persistSessionLogs(
     if (isEnabled('dp_fatigue_curve_v1')) {
       const priorCurve = (DB.get(FATIGUE_CURVE_KEY) as Record<string, { dropIndex: number; n: number }>) || undefined;
       const learnedCurve = learnFatigueCurve(
-        merged as unknown as Parameters<typeof learnFatigueCurve>[0],
+        learnt as unknown as Parameters<typeof learnFatigueCurve>[0],
         priorCurve,
       );
       if (Object.keys(learnedCurve).length) saveFatigueCurve(learnedCurve);

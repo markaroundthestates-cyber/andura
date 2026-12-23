@@ -3514,6 +3514,12 @@ export const FLAGS = Object.freeze({
   //   open pain, nor after a session back with every set failed or very hard. dp/liftBack.js
   //   shownKg. Pinned OFF in fp + sims.
   dp_return_ramp_shown_v1: { rollout: 1, default: true },
+  // dp_finisher_sets_v1 (founder 2026-12-23) — what he adds after his own sets was read as his
+  //   working level: squats 105 x 9, 8, 8 then 52.5 x 30 came back planned with a last set of
+  //   52.5 x 30, and one light row of 35 x 20 took Cable Row from 70 x 8 to 65 x 8. ON: a light
+  //   set for the pump, a drop set, and a light set or superset partner beside another lift stay
+  //   in the log and the week's volume, but teach nothing. dp/finishers.js. Pinned OFF in fp + sims.
+  dp_finisher_sets_v1: { rollout: 1, default: true },
   // dp_transfer_isolation_wall_v1 (2026-12-23) — a lift never done before took its first load from
   //   an accessory of the same muscle: DB Pullover 24 x 12 opened Flat Barbell Bench at 65 kg, hip
   //   abduction 80 x 15 the Hip Thrust at 65. Such a pair no longer seeds, in either direction; the

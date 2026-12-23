@@ -16,6 +16,7 @@ import { MS_PER_DAY } from '../../constants.js';
 import { now as clockNow } from '../../engine/clock.js';
 import { getTodayReadiness } from '../../engine/readiness.js';
 import { readinessWithFuel } from './fuel';
+import { sessionsWithoutFinishers, withoutFinishers } from '../../engine/dp/finishers.js';
 import { doneVolumeByGroupThisWeek } from '../../engine/schedule/intraWeekVolume.js';
 import { getWeekStartIso, primaryEmphasizedGroup } from '../../engine/schedule/scheduleAdapter.js';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -236,7 +237,7 @@ const SPECIALIZATION_RECENT_SESSIONS = 12;
  * a private DB.get re-parsed the whole log on every compose (5x per Coach tab).
  */
 function loggedSetsForWeakness(): { lifetime: LogRow[]; recent: LogRow[] } {
-  const lifetime = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as LogRow[] | null) ?? [];
+  const lifetime = withoutFinishers(((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as LogRow[] | null) ?? []);
   if (lifetime.length === 0) return { lifetime: [], recent: [] };
   const distinctSessions = [
     ...new Set(
@@ -268,7 +269,7 @@ export function readStrongPerformanceSignal(now: number): { strong: boolean } | 
   try {
     const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{ ts?: number; rpe?: number }> | null) ?? [];
     const prs = (DB.get('pr-records') as Array<{ ts?: number }> | null) ?? [];
-    return detectStrongPerformance(logs, prs, now);
+    return detectStrongPerformance(withoutFinishers(logs), prs, now);
   } catch {
     return null; // never block a plan on a telemetry read
   }
@@ -474,7 +475,8 @@ export function buildUserStateForPipeline(): {
   // honest per-summary source (injury / energyDirection / weekIdx). One overlay
   // map — NU stack a second/third .map(). toEngineSession stays injury/energy/
   // weekIdx-free (purity contract test).
-  const recentSessions = sessionsHistory
+  // dp_finisher_sets_v1 — a finisher neither tires the plan nor makes a lift a usual one.
+  const recentSessions = sessionsWithoutFinishers(sessionsHistory, now)
     .slice()
     .reverse()
     .map((s) => toEngineSession(s, now))

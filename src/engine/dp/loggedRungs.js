@@ -27,6 +27,7 @@
 // per plan compose and must not JSON-parse the log history on every call.
 
 import { loggedRowMatcher } from './logIdentity.js';
+import { withoutFinishers } from './finishers.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
 
@@ -133,7 +134,7 @@ export function loggedRungsFromRows(rows, ex, scan = _scanRows) {
   if (isEnabled('dp_logged_loads_sacred_v1')) {
     since = newest - USED_WINDOW_DAYS * 86400000;
   }
-  const mine = rowsOfEx
+  const mine = withoutFinishers(rowsOfEx)
     .filter((l) => !(Number(l.ts) < since) && Number.isFinite(Number(l.w)) && Number(l.w) > 0)
     .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))
     .slice(0, LOGGED_RUNGS_WINDOW);
@@ -201,7 +202,7 @@ export function usedLoadsFromRows(rows, ex, scan = _scanRows) {
   const { newest, mine } = scan(rows, ex);
   const since = newest - USED_WINDOW_DAYS * 86400000;
   const counts = new Map();
-  for (const l of mine) {
+  for (const l of withoutFinishers(mine)) {
     if (!(Number(l.ts) >= since)) continue;
     const w = round05(Number(l.w));
     if (w > 0) counts.set(w, (counts.get(w) || 0) + 1);
@@ -239,7 +240,8 @@ export const RECENT_MIN_SETS = 6;
 export function recentLoadsFromRows(rows, ex, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return { own: [], used: [] };
   const { newest, mine } = scan(rows, ex);
-  const within = (/** @type {number} */ days) => mine.filter((l) => Number(l.ts) >= newest - days * 86400000
+  const work = withoutFinishers(mine);
+  const within = (/** @type {number} */ days) => work.filter((l) => Number(l.ts) >= newest - days * 86400000
     && Number(l.w) > 0);
   const recent = within(RECENT_DAYS);
   const counts = new Map();
@@ -301,10 +303,10 @@ export function refusedRungsFromRows(rows, ex, easeStep, scan = _scanRows) {
   if (!Array.isArray(rows) || typeof ex !== 'string' || !ex) return [];
   const { newest, mine: rowsOfEx } = scan(rows, ex);
   const since = newest - USED_WINDOW_DAYS * 86400000;
-  const mine = rowsOfEx
-    .filter((l) => Number(l.ts) >= since && Number(l.w) > 0)
+  const inWindow = rowsOfEx.filter((l) => Number(l.ts) >= since && Number(l.w) > 0);
+  const mine = [...withoutFinishers(inWindow)]
     .sort((a, b) => Number(a.ts) - Number(b.ts));
-  const logged = new Set(mine.map((l) => round05(Number(l.w))));
+  const logged = new Set(inWindow.map((l) => round05(Number(l.w))));
   const refused = new Set();
   const sameVisit = isEnabled('dp_refused_same_visit_v1');
   for (let i = 1; i < mine.length; i++) {

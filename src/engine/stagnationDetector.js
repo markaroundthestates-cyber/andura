@@ -6,6 +6,7 @@ import { brzycki1RM } from './weaknessDetector.js';
 import { isoWeek } from '../util/isoWeek.js';
 import { isAssisted } from './dp/assistedLift.js';
 import { loggedNameMatchesCI } from './dp/logIdentity.js';
+import { withoutFinishers } from './dp/finishers.js';
 import { withoutShortRest } from './dp/shortRest.js';
 import { enteredStackTop } from '../config/weights.js';
 import { isEnabled } from '../util/featureFlags.js';
@@ -87,6 +88,7 @@ function fullAtStackTop(exerciseName, logs) {
  * @returns {{ stagnationWeeks: number, progression: Array<{ week: string, avg1RM: number }> }}
  */
 export function detectStagnation(exerciseName, logs) {
+  logs = withoutFinishers(logs);
   const found = stagnationOf(weeklyProgression(exerciseName, logs));
   if (found.stagnationWeeks && fullAtStackTop(exerciseName, logs)) return { ...found, stagnationWeeks: 0 };
   // dp_short_rest_v1 — a week is not flat because he rushed a rest (dp/shortRest.js).
