@@ -800,8 +800,9 @@ describe('scheduleAdapterAggregate — FIX #3 periodization weeksElapsed advance
   });
 
   it('~3 weeks of history → mesocycle week 4 scheduled deload → intensityMod "minus"', async () => {
-    // Earliest session 21 days ago → weeksElapsed 3 → mesocycle week 4 deload.
-    useWorkoutStore.setState({ sessionsHistory: [greenSessionDaysAgo(21)] });
+    // Earliest session 21 days ago → weeksElapsed 3 → mesocycle week 4 deload. One session a week
+    // since: after a whole week off the light week is skipped (dp_deload_after_week_off_v1).
+    useWorkoutStore.setState({ sessionsHistory: [7, 14, 21].map(greenSessionDaysAgo) });
     const us = buildUserStateForPipeline();
     expect(us.meta.weeksElapsed).toBe(3);
     const out = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
@@ -816,7 +817,7 @@ describe('scheduleAdapterAggregate — FIX #3 periodization weeksElapsed advance
     useWorkoutStore.setState({ sessionsHistory: [greenSessionDaysAgo(0)] });
     const weekZero = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
 
-    useWorkoutStore.setState({ sessionsHistory: [greenSessionDaysAgo(21)] });
+    useWorkoutStore.setState({ sessionsHistory: [7, 14, 21].map(greenSessionDaysAgo) });
     const weekFour = await composePlannedWorkoutToday(TUESDAY_2026_05_19);
 
     // Same user, same calendar day — only the training-history age differs, yet

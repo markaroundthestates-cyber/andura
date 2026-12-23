@@ -2393,6 +2393,10 @@ export const FLAGS = Object.freeze({
   // workout the next one asks for a rep less, and the next session read those lower reps as his level,
   // down to one. The easing is put back first. OFF -> the middle set as logged. Pinned OFF in fp and calibration.
   dp_bodyweight_hard_holds_v1: { rollout: 1, default: true },
+  // dp_deload_after_week_off_v1 (beginner month 2026-12-23) - a whole week away, then the planned light
+  // week: two weeks of rest in a row. The scheduled one is skipped (deload/lightWeekGap.js); a missed
+  // day changes nothing. Pinned OFF in fp and calibration.
+  dp_deload_after_week_off_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.
