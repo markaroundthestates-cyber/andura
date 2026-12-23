@@ -50,7 +50,7 @@ export {
   scaleSetsByReadiness,
   scaleSetsByEnergy,
   shiftRirBand,
-  resolveIntensityFactors,
   stimulusScore,
   stimulusPerMin,
 } from './scheduleAdapterAggregate.compose';
+export { resolveIntensityFactors } from './intensityFactors';

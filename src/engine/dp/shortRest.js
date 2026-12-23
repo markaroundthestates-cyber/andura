@@ -5,7 +5,7 @@
 // set after a short rest counts in full.
 
 import { isEnabled } from '../../util/featureFlags.js';
-import { withoutDeload } from './deloadRows.js';
+import { skipDeloadSets } from './deloadSets.js';
 
 /** Seconds one rep takes. */
 const REP_SEC = 3;
@@ -80,7 +80,7 @@ export function onlyProtect(result, raw, asBefore) {
   _asBefore = true;
   let before;
   try { before = asBefore(); } finally { _asBefore = false; }
-  const real = withoutDeload(raw, raw.length);
+  const real = skipDeloadSets(withoutShortRest(raw), raw.length);
   const top = real.filter((l) => l.session === real[0].session).reduce((a, b) => (Number(b.w) - Number(a.w) || repsOf(b) - repsOf(a)) > 0 ? b : a);
   if (before.kg >= Math.min(result.kg, Number(top.w)) - 0.01 && before.repsTarget >= Math.min(result.repsTarget, repsOf(top))) return before;
   const kg = Math.max(before.kg, Math.min(result.kg, Number(top.w)));

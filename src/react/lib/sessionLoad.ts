@@ -9,7 +9,7 @@ import { isAssisted } from '../../engine/dp/assistedLift.js';
 import { topSlot } from '../../engine/dp/opener.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { resolveIntensityFactors } from './scheduleAdapterAggregate';
+import { resolveIntensityFactors } from './intensityFactors';
 import type { PlannedExercise, PlannedWorkoutOutput } from './engineWrappers';
 
 export type LoadMod = PlannedWorkoutOutput['intensityMod'];
