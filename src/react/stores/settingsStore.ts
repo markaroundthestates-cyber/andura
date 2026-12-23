@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { stampAfter } from '../lib/storeMerge';
 
 export type Theme = 'light' | 'dark' | 'auto';
 // Pulse accent picker (Cont > Appearance). Swaps the primary accent (--brick)
@@ -103,7 +104,7 @@ export const useSettingsStore = create<SettingsState & SettingsActions>()(
         rawSet((s) => {
           const patch = typeof change === 'function' ? change(s) : change;
           const fieldTs = { ...s.fieldTs };
-          for (const k of Object.keys(patch)) fieldTs[k] = Math.max(Date.now(), (fieldTs[k] ?? 0) + 1);
+          for (const k of Object.keys(patch)) fieldTs[k] = stampAfter(fieldTs[k]);
           return { ...patch, fieldTs };
         });
       return {

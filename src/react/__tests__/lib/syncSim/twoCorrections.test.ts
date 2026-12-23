@@ -161,3 +161,20 @@ describe('laterRow, a set corrected twice', () => {
     expect(laterRow(third, { ...second, editedAt: T + 60_000 })).toMatchObject({ w: 104 });
   });
 });
+
+describe('a clock that ran five hours ahead', () => {
+  it('two devices correcting after it do not tie: one value on all', async () => {
+    const [a, b] = await two();
+    const fast = await sim.addDevice('fast', 5 * 60 * MIN); await sim.advance(MIN);
+    const ts = await train(a, [[100, 10]]); await sim.advance(2 * MIN);
+    const both = async (d: Device, weight: number, kg: number) => { await sim.on(d, (m) => m.p.getState().addWeightEntry({ kg: weight, date: '2026-12-07' })); await fix(d, ts, 0, kg); };
+    await both(fast, 84, 101); await sim.advance(5 * MIN);
+    await sim.setOnline(a, false); await sim.setOnline(b, false);
+    await both(a, 85.1, 95); await sim.advance(61_234);
+    await both(b, 89.5, 97.5); await sim.advance(MIN);
+    await sim.setOnline(a, true); await sim.setOnline(b, true); await sim.advance(20 * MIN);
+    const seen = [];
+    for (const d of [a, b, fast]) seen.push(JSON.stringify([await kgs(d), await sim.on(d, (m) => m.p.getState().weightLog.map((e: { kg: number }) => e.kg))]));
+    expect(new Set(seen).size).toBe(1);
+  });
+});

@@ -14,6 +14,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { stampAfter } from '../lib/storeMerge';
 import { recordPainReport } from '../../engine/injuredDayCap.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
@@ -365,7 +366,7 @@ function editClock<K extends keyof OnboardingData>(
   s: OnboardingState, key: K, value: OnboardingData[K],
 ): Partial<OnboardingState> {
   if (!s.completed || s.data[key] === value) return {};
-  const at = Math.max(Date.now(), (s.completedAt ?? 0) + 1);
+  const at = stampAfter(s.completedAt);
   // Per field too (audit 12-21): a goal changed on the phone and a weight on the PC, both
   // offline, kept only the newer profile whole and the goal was lost.
   return { completedAt: at, fieldTs: { ...(s.fieldTs ?? {}), [key]: at } };

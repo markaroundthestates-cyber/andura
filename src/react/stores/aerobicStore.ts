@@ -23,6 +23,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { stampAfter } from '../lib/storeMerge';
 
 // Class TYPES with baked-in MET (Compendium of Physical Activities mid-band,
 // conservative). 'alta' = a generic "other class" fallback.
@@ -317,7 +318,7 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
             minutes,
             // Only the day moved: the estimate made with that day's weight stays.
             kcal: type === c.type && minutes === c.minutes ? c.kcal : computeAerobicKcal(type, weightKg, minutes) ?? 0,
-            editedAt: Math.max(Date.now(), (c.editedAt ?? c.ts) + 1),
+            editedAt: stampAfter(c.editedAt ?? c.ts),
           }),
         }));
       },
@@ -325,14 +326,14 @@ export const useAerobicStore = create<AerobicState & AerobicActions>()(
         if (!Number.isFinite(minutes) || minutes < AEROBIC_MINUTES_MIN || minutes > AEROBIC_MINUTES_MAX) {
           return;
         }
-        set((s) => ({ lastDuration: minutes, lastDurationAt: Math.max(Date.now(), (s.lastDurationAt ?? 0) + 1) }));
+        set((s) => ({ lastDuration: minutes, lastDurationAt: stampAfter(s.lastDurationAt) }));
       },
       setSubjectiveReadiness: (date, value) => {
         if (value !== 'rested' && value !== 'normal' && value !== 'tired') return;
         set((s) => ({
           subjectiveByDate: { ...s.subjectiveByDate, [date]: value },
           // Never older than the choice it replaces (a clock set back after running ahead).
-          subjectiveAt: { ...s.subjectiveAt, [date]: Math.max(Date.now(), (s.subjectiveAt?.[date] ?? 0) + 1) },
+          subjectiveAt: { ...s.subjectiveAt, [date]: stampAfter(s.subjectiveAt?.[date]) },
         }));
       },
       reset: () => set({ ...DEFAULTS }),
