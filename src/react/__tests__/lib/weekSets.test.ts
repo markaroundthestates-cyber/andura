@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DB } from '../../../db.js';
 import { getTodayWorkout, getWorkoutForDay } from '../../lib/engineWrappers';
-import { loadWeekLeft, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../lib/weekSets';
+import { loadWeekPlan, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../lib/weekSets';
 import { doneVolumeByGroupThisWeek } from '../../../engine/schedule/intraWeekVolume.js';
 import { commitCalendarEdit } from '../../../engine/schedule/scheduleAdapter.js';
 import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
@@ -27,6 +27,8 @@ async function train(day: number, keep = 99): Promise<void> {
   DB.set('logs', exercises.flatMap((e) => e.sets.map((x, k) => ({ ex: e.engineName, w: x.kg, kg: x.kg, reps: String(x.reps), set: k + 1, sets: 1, rpe: 7.5, ts: x.timestamp, session: ts, date: '2026-10-05' }))));
   vi.setSystemTime(at(day, 21));
 }
+
+const loadLeft = async () => (await loadWeekPlan())?.left;
 
 const byGroup = (plans: Array<Awaited<ReturnType<typeof getWorkoutForDay>>>): Record<string, number> => {
   const out: Record<string, number> = {};
@@ -52,7 +54,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('week sets', () => {
   it('a new week: nothing done, and what is left is the whole planned week', async () => {
-    const left = await loadWeekLeft();
+    const left = await loadLeft();
     expect(readWeekDone()).toEqual({});
     expect(left).toEqual(byGroup(await Promise.all([0, 1, 3, 4].map(getWorkoutForDay))));
     expect(left!.piept).toBeGreaterThanOrEqual(8);
@@ -70,7 +72,7 @@ describe('week sets', () => {
     expect((await getTodayWorkout())?.exercises.length).toBeGreaterThan(0);
     // The planner lays out the other days as of midnight, a day's own preview as of this hour: a
     // muscle still recovering can differ by a couple of sets.
-    const left = (await loadWeekLeft())!;
+    const left = (await loadLeft())!;
     const ahead = byGroup(await Promise.all([1, 3, 4].map(getWorkoutForDay)));
     expect(Object.keys(left).sort()).toEqual(Object.keys(ahead).sort());
     for (const g of Object.keys(ahead)) expect(Math.abs(left[g]! - ahead[g]!), g).toBeLessThanOrEqual(2);
@@ -80,17 +82,38 @@ describe('week sets', () => {
     await train(0, 1);
     const plan = await getTodayWorkout();
     expect(plan?.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
-    expect(await loadWeekLeft()).toEqual(byGroup([plan, ...await Promise.all([1, 3, 4].map(getWorkoutForDay))]));
+    expect(await loadLeft()).toEqual(byGroup([plan, ...await Promise.all([1, 3, 4].map(getWorkoutForDay))]));
   });
 
   it('a rest day has no plan of its own: the days ahead still count', async () => {
     commitCalendarEdit(useScheduleStore.getState().days.map((k, i) => ({ day: (['L', 'M', 'M2', 'J', 'V', 'S', 'D'] as const)[i]!, active: k === 'training' })));
     vi.setSystemTime(at(2, 10));
     expect(await getTodayWorkout()).toBeNull();
-    expect(await loadWeekLeft()).toEqual(byGroup(await Promise.all([3, 4].map(getWorkoutForDay))));
+    expect(await loadLeft()).toEqual(byGroup(await Promise.all([3, 4].map(getWorkoutForDay))));
     vi.setSystemTime(at(6, 10));
     expect(weekHasDaysLeft()).toBe(false);
-    expect(await loadWeekLeft()).toEqual({});
+    expect(await loadLeft()).toEqual({});
+  });
+
+  it('the goal is what the week meant to give, or the weekly minimum when that is less', async () => {
+    for (const day of [0, 1, 3, 4]) await train(day);
+    vi.setSystemTime(at(6, 10));
+    const done = readWeekDone();
+    const { left, goal } = (await loadWeekPlan())!;
+    expect(left).toEqual({});
+    expect(goal).toMatchObject({ piept: 8, spate: 10 });
+    for (const g of ['piept', 'spate', 'umeri', 'picioare-quads']) expect(done[g], g).toBeGreaterThanOrEqual(goal[g]!);
+  });
+
+  it('days skipped: the goal does not shrink to what was done', async () => {
+    await train(0);
+    const done = readWeekDone();
+    vi.setSystemTime(at(6, 10));
+    const { left, goal } = (await loadWeekPlan())!;
+    expect(left).toEqual({});
+    expect(done.piept).toBeGreaterThan(0);
+    expect(goal.piept).toBe(8);
+    expect(done.piept).toBeLessThan(goal.piept!);
   });
 
   it('last week does not count, and a muscle with nothing done or planned has no row', () => {

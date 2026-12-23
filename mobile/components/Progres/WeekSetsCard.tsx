@@ -8,8 +8,8 @@ import { useFocusEffect } from 'expo-router';
 import { Check, ChevronDown, ChevronUp, ListChecks } from 'lucide-react-native';
 import { ProgresCard } from './ProgresCard';
 import { groupLabel } from './MuscleRecoveryGrid';
-import { loadWeekLeft, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../../src/react/lib/weekSets';
-import type { GroupSets } from '../../../src/react/lib/weekSets';
+import { loadWeekPlan, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../../src/react/lib/weekSets';
+import type { WeekPlanSets } from '../../../src/react/lib/weekSets';
 import { useScheduleStore } from '../../../src/react/stores/scheduleStore';
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { useTheme } from '../../lib/theme';
@@ -27,7 +27,7 @@ export function WeekSetsCard(): React.JSX.Element | null {
   const days = useScheduleStore((s) => s.days);
   const [open, setOpen] = useState(false);
   // undefined = being worked out, null = no plan to read.
-  const [left, setLeft] = useState<GroupSets | null | undefined>(undefined);
+  const [plan, setPlan] = useState<WeekPlanSets | null | undefined>(undefined);
   // Back from the background it can be another day, or another week.
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
@@ -45,10 +45,10 @@ export function WeekSetsCard(): React.JSX.Element | null {
     useCallback(() => {
       if (!open) return undefined;
       let cancelled = false;
-      setLeft(undefined);
-      loadWeekLeft()
+      setPlan(undefined);
+      loadWeekPlan()
         .catch(() => null)
-        .then((l) => { if (!cancelled) setLeft(l); });
+        .then((p) => { if (!cancelled) setPlan(p); });
       return () => { cancelled = true; };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, sessionsHistory, days, nonce]),
@@ -57,7 +57,7 @@ export function WeekSetsCard(): React.JSX.Element | null {
   const doneTotal = Object.values(done).reduce((n, s) => n + s, 0);
   if (doneTotal === 0 && !daysLeft) return null;
 
-  const rows = weekSetsRows(done, left ?? {});
+  const rows = weekSetsRows(done, plan?.left ?? {});
   const total = rows.reduce((n, r) => n + r.done + r.left, 0);
   const title = t('bodyComp.weekSets.title');
   const line = doneTotal === 0
@@ -87,8 +87,11 @@ export function WeekSetsCard(): React.JSX.Element | null {
         <View testID="week-sets-detail" style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12 }}>
           {rows.map((r) => {
             const label = groupLabel(r.group);
+            // A tick only for a week really done: after skipped days nothing is left either.
+            const goal = plan?.goal[r.group];
+            const reached = r.left === 0 && goal !== undefined && r.done >= goal;
             const text = r.left === 0
-              ? t('bodyComp.weekSets.did', { sets: setsText(r.done) })
+              ? t(reached ? 'bodyComp.weekSets.did' : 'bodyComp.weekSets.thisWeek', { sets: setsText(r.done) })
               : r.done === 0
                 ? t('bodyComp.weekSets.next', { sets: setsText(r.left) })
                 : t('bodyComp.weekSets.part', { done: r.done, sets: setsText(r.done + r.left), left: r.left });
@@ -98,7 +101,7 @@ export function WeekSetsCard(): React.JSX.Element | null {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 }}>
                   <Text style={{ fontFamily: 'Manrope-SemiBold', fontSize: 14, color: colors.ink }}>{label}</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    {left && r.left === 0 && <View testID={`week-sets-check-${r.group}`}><Check size={16} color={colors.brick} /></View>}
+                    {reached && <View testID={`week-sets-check-${r.group}`}><Check size={16} color={colors.brick} /></View>}
                     <Text style={{ fontSize: 14, color: r.done > 0 ? colors.ink : colors.ink2 }}>{text}</Text>
                   </View>
                 </View>
@@ -110,9 +113,9 @@ export function WeekSetsCard(): React.JSX.Element | null {
               </View>
             );
           })}
-          {left === undefined && <Text testID="week-sets-loading" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.loading')}</Text>}
-          {left === null && <Text testID="week-sets-no-plan" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.noPlan')}</Text>}
-          {left && total > doneTotal && <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('bodyComp.weekSets.note')}</Text>}
+          {plan === undefined && <Text testID="week-sets-loading" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.loading')}</Text>}
+          {plan === null && <Text testID="week-sets-no-plan" style={{ fontSize: 13, color: colors.ink2 }}>{t('bodyComp.weekSets.noPlan')}</Text>}
+          {plan && total > doneTotal && <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('bodyComp.weekSets.note')}</Text>}
         </View>
       )}
     </ProgresCard>

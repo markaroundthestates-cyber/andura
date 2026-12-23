@@ -1277,6 +1277,7 @@
       "part": "{done} din {sets}, inca {left}",
       "next": "urmeaza {sets}",
       "did": "ai facut {sets}",
+      "thisWeek": "{sets} saptamana asta",
       "loading": "Calculez ce urmeaza...",
       "noPlan": "Nu am putut calcula ce urmeaza.",
       "note": "Planul se adapteaza dupa fiecare antrenament, asa ca numerele se pot schimba putin."

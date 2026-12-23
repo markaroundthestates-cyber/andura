@@ -80,6 +80,27 @@ it('the same in English', async () => {
   expect(label('biceps')).toMatch(/: 1 set coming up$/);
 });
 
+// His week of 14 December: one leg day, eight calf sets planned, two done, Sunday.
+it('a muscle short of its week has no tick and no blame, one that reached it has', async () => {
+  jest.setSystemTime(new Date('2026-10-11T10:00:00'));
+  mockToday.mockResolvedValue(null);
+  mockDay.mockResolvedValue({ weekSets: { piept: { 1: 7, 4: 7 }, 'picioare-quads': { 5: 6 }, gambe: { 5: 8 } } });
+  act(() => { useScheduleStore.setState({ days: ['training', 'training', 'rest', 'training', 'training', 'training', 'rest'] }); });
+  seed([session('09', [['Flat DB Press', 17]]), session('10', [['Leg Press', 8], ['Seated Calf Raise Machine', 2]])]);
+  render(<WeekSetsCard />);
+  await open();
+  expect(label('gambe')).toBe('Gambele: 2 serii saptamana asta');
+  expect(screen.queryByTestId('week-sets-check-gambe')).toBeNull();
+  expect(label('piept')).toBe('Pieptul: ai facut 17 serii');
+  expect(screen.getByTestId('week-sets-check-piept')).toBeTruthy();
+  expect(screen.getByTestId('week-sets-check-picioare-quads')).toBeTruthy();
+  act(() => { setLocale('en'); });
+  screen.unmount();
+  render(<WeekSetsCard />);
+  await open();
+  expect(label('gambe')).toMatch(/: 2 sets this week$/);
+});
+
 it('a new week invites instead of counting zeros', async () => {
   seed([]);
   render(<WeekSetsCard />);
@@ -101,7 +122,7 @@ it('while the plan is worked out, and when it cannot be read: only what was done
   render(<WeekSetsCard />);
   await open();
   expect(screen.getByTestId('week-sets-loading')).toBeTruthy();
-  expect(label('piept')).toBe('Pieptul: ai facut 6 serii');
+  expect(label('piept')).toBe('Pieptul: 6 serii saptamana asta');
   expect(screen.queryByTestId('week-sets-check-piept')).toBeNull();
   await act(async () => { finish(null); });
   expect(screen.getByTestId('week-sets-no-plan')).toBeTruthy();
