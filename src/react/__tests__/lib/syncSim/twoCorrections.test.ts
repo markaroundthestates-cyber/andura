@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Sim, type Device } from './sim';
 import { onboard } from './ops';
-import { agreeWithLogs } from '../../../stores/workoutStore.logic';
+import { agreeWithLogs, streakOfBoth } from '../../../stores/workoutStore.logic';
 import { correctionMark, laterRow } from '../../../../util/correctedRow.js';
 import type { LastSessionSummary, LogEntry } from '../../../stores/workoutStore';
 
@@ -207,5 +207,33 @@ describe('two devices settle, then stop writing', () => {
       expect(await records(d)).toEqual([82]);
     }
     expect(await quiet()).toBe(0);
+  });
+});
+
+describe('the streak of workouts split between two devices', () => {
+  it('Mon, Tue and an offline Thu on the phone, Fri on the web: 4', async () => {
+    const [a, b] = await two(); // plan: Mon Tue Thu Fri
+    await train(a, [[100, 10]]); await sim.advance(DAY);
+    await train(a, [[100, 10]]); await sim.advance(2 * DAY);
+    await sim.setOnline(a, false);
+    await train(a, [[100, 10]]); await sim.advance(DAY);
+    await train(b, [[100, 10]]);
+    await sim.setOnline(a, true); await sim.advance(5 * MIN);
+    for (const d of [a, b]) expect(await sim.on(d, (m) => [m.w.getState().streak, m.w.getState().lastStreakDate])).toEqual([4, '2026-12-11']);
+    expect(await quiet()).toBe(0);
+  });
+});
+
+describe('streakOfBoth', () => {
+  const week = [true, true, false, true, true, false, false];
+  const on = (...days: string[]) => days.map((d) => ({ title: 'S', meta: '', ts: Date.parse(`${d}T10:00:00Z`), sets: 1, durationMin: 15, volumeKg: 0 })) as unknown as LastSessionSummary[];
+  it('a planned day nobody trained breaks it', () => {
+    expect(streakOfBoth({ streak: 1, date: '2026-12-11' }, { streak: 2, date: '2026-12-08' }, on('2026-12-07', '2026-12-08', '2026-12-11'), true, week)).toBe(1);
+  });
+  it('a session deleted since does not take it back', () => {
+    expect(streakOfBoth({ streak: 4, date: '2026-12-11' }, { streak: 3, date: '2026-12-10' }, on('2026-12-11'), true, week)).toBe(4);
+  });
+  it('a history that no longer goes back that far keeps the older count', () => {
+    expect(streakOfBoth({ streak: 1, date: '2026-12-11' }, { streak: 30, date: '2026-12-10' }, on('2026-12-10', '2026-12-11'), false, week)).toBe(31);
   });
 });

@@ -558,6 +558,34 @@ export function nextStreak(
   return 1; // a scheduled session was skipped → reset la 1
 }
 
+/** The day a workout was started, as the streak counts it. */
+export const trainedDay = (s: LastSessionSummary): string => todTs(s.ts - (s.durationMin ?? 0) * 60_000);
+
+/**
+ * The streak earned on two devices, each unaware of the other's workouts (sync audit 12-23):
+ * three days on an offline phone and the fourth on the web left 1, the count of the later date.
+ * The older count goes on through the workouts after its date; when a side counted without a
+ * workout from before its own date (missed), the whole history is counted. Same rule as
+ * nextStreak, and never lower than kept: a deleted session does not take the streak back.
+ */
+export function streakOfBoth(
+  kept: { streak: number; date: string | null },
+  older: { streak: number; date: string | null } | null,
+  sessions: ReadonlyArray<LastSessionSummary>,
+  missed: boolean,
+  week: ReadonlyArray<boolean> | null = resolveStreakActiveWeek(),
+): number {
+  if (!kept.date) return kept.streak;
+  const days = [...new Set(sessions.filter((s) => Number.isFinite(s?.ts) && s.ts > 0).map(trainedDay))]
+    .filter((d) => d <= kept.date!).sort();
+  const run = (from: { streak: number; date: string | null }): number => {
+    let { streak, date } = from;
+    for (const d of days) if (date === null || d > date) { streak = nextStreak(streak, date, d, week); date = d; }
+    return date === kept.date ? streak : 0;
+  };
+  return Math.max(kept.streak, older?.date ? run(older) : 0, missed ? run({ streak: 0, date: null }) : 0);
+}
+
 // Resolve the user's active-week tuple the SAME way the engine does
 // (getDailyWorkout.js: override → schedule-store → frequency default), so the
 // streak's "scheduled training day" notion matches the calendar the user sees.

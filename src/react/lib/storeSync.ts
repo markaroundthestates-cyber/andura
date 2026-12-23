@@ -38,7 +38,7 @@ import {
   mergeDailyFields,
 } from './storeMerge';
 import { useWorkoutStore } from '../stores/workoutStore';
-import { agreeWithLogs, badgesOntoLogs, buildLogEntriesFromSummary, logKeyOfExercise, restampPRFlags, withoutDeletedSets } from '../stores/workoutStore.logic';
+import { agreeWithLogs, badgesOntoLogs, buildLogEntriesFromSummary, logKeyOfExercise, restampPRFlags, streakOfBoth, trainedDay, withoutDeletedSets } from '../stores/workoutStore.logic';
 import type { LastSessionSummary, LogEntry } from '../stores/workoutStore';
 import { refreshPRRecordsFromLogs } from './prRecordsWriteback';
 import { useProgresStore } from '../stores/progresStore';
@@ -263,10 +263,20 @@ const SYNCED: SyncedStore[] = [
       // an old high count onto a newer date → an inflated streak the user never
       // earned. mergeStreakPair takes the freshest day's count wholesale (same-day
       // race keeps the higher count).
-      const { streak, date: lastStreakDate } = mergeStreakPair(
+      const kept = mergeStreakPair(
         { streak: local.streak, date: local.lastStreakDate },
         { streak: d.streak, date: d.lastStreakDate },
       );
+      const older = [{ streak: local.streak, date: local.lastStreakDate }, { streak: Number(d.streak) || 0, date: d.lastStreakDate ?? null }]
+        .find((p) => p.date !== null && p.date !== kept.date) ?? null;
+      const unaware = (seen: readonly LastSessionSummary[] | undefined, date: string | null | undefined): boolean => {
+        if (!date) return false;
+        const known = new Set(listOf(seen).map((s) => s?.ts));
+        return sessionsHistory.some((s) => s.ts > 0 && !known.has(s.ts) && trainedDay(s) < date);
+      };
+      const missed = unaware(local.sessionsHistory, local.lastStreakDate) || unaware(d.sessionsHistory, d.lastStreakDate);
+      const streak = older || missed ? streakOfBoth(kept, older, sessionsHistory, missed) : kept.streak;
+      const lastStreakDate = kept.date;
       // lastSession LWW by its own ts (the finish timestamp) — but never restore a
       // tombstoned session as the post-summary surface.
       const mergedLastSession = mergeLastWriteWins(
