@@ -77,7 +77,27 @@ export function chestPressFirst(exercises) {
   return [...rest.slice(0, fly), ...late, ...rest.slice(fly)];
 }
 
-const REAR_DELT = /rear delt|reverse pec deck|face pull/i;
+const INCLINE = /incline/i;
+/**
+ * dp_incline_first_v1 (founder 2026-12-23) - on a day with a flat and an incline press the incline
+ * comes first. They trade places, so what stands between them (a row on an upper day) stays there.
+ * Decline presses, dips and push-ups keep theirs. PURE reorder.
+ * @template T
+ * @param {ReadonlyArray<T>} exercises
+ * @param {(e: T) => string} nameOf the library (English) name
+ * @returns {T[]} the same array when nothing moves
+ */
+export function inclineFirst(exercises, nameOf) {
+  const list = /** @type {T[]} */ (exercises);
+  const presses = list.filter((e) => getExerciseMetadata(nameOf(e))?.muscle_target_primary === 'piept'
+    && /press|bench/i.test(nameOf(e)) && !/decline|push-up/i.test(nameOf(e)));
+  const inOrder = [...presses.filter((e) => INCLINE.test(nameOf(e))), ...presses.filter((e) => !INCLINE.test(nameOf(e)))];
+  if (inOrder.every((e, i) => e === presses[i])) return list;
+  let next = 0;
+  return list.map((e) => (presses.includes(e) ? /** @type {T} */ (inOrder[next++]) : e));
+}
+
+const REAR_DELT =/rear delt|reverse pec deck|face pull/i;
 
 /**
  * dp_rear_delt_before_curls_v1 (founder 2026-12-22) — on a day that trains the back, the rear

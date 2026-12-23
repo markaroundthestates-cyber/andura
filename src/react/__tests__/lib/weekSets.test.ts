@@ -1,0 +1,127 @@
+// The Progres "sets this week" numbers against the engine: done = its intra-week ledger,
+// left = what the days still ahead really hold.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DB } from '../../../db.js';
+import { getTodayWorkout, getWorkoutForDay } from '../../lib/engineWrappers';
+import { loadWeekPlan, readWeekDone, weekHasDaysLeft, weekSetsRows } from '../../lib/weekSets';
+import { doneVolumeByGroupThisWeek } from '../../../engine/schedule/intraWeekVolume.js';
+import { commitCalendarEdit } from '../../../engine/schedule/scheduleAdapter.js';
+import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
+import { useOnboardingStore } from '../../stores/onboardingStore';
+import { defaultWeekForFrequency, useScheduleStore } from '../../stores/scheduleStore';
+import { useWorkoutStore } from '../../stores/workoutStore';
+
+const MONDAY = new Date('2026-10-05T00:00:00').getTime();
+const at = (day: number, hour: number): number => MONDAY + (day * 24 + hour) * 3600_000;
+
+/** Does the day's plan as written, one hour long; `keep` = only its first exercises. */
+async function train(day: number, keep = 99): Promise<void> {
+  vi.setSystemTime(at(day, 18));
+  const plan = (await getTodayWorkout())!;
+  const exercises = plan.exercises.slice(0, keep).map((e, i) => ({
+    exerciseId: e.id, exerciseName: e.name, engineName: e.engineName!, totalVolume: 1, peakOneRM: 1,
+    sets: Array.from({ length: e.sets }, (_, k) => ({ kg: e.targetKg || 10, reps: e.targetReps, rating: 'potrivit' as const, timestamp: at(day, 18) + (i * 8 + k * 2) * 60_000 })),
+  }));
+  const ts = at(day, 19);
+  useWorkoutStore.setState((s) => ({ sessionsHistory: [...s.sessionsHistory, { title: 'Workout', meta: '', ts, exercises }] }) as never);
+  DB.set('logs', exercises.flatMap((e) => e.sets.map((x, k) => ({ ex: e.engineName, w: x.kg, kg: x.kg, reps: String(x.reps), set: k + 1, sets: 1, rpe: 7.5, ts: x.timestamp, session: ts, date: '2026-10-05' }))));
+  vi.setSystemTime(at(day, 21));
+}
+
+const loadLeft = async () => (await loadWeekPlan())?.left;
+
+const byGroup = (plans: Array<Awaited<ReturnType<typeof getWorkoutForDay>>>): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const e of plans.flatMap((p) => p?.exercises ?? [])) {
+    const g = getExerciseMetadata(e.engineName ?? e.name).muscle_target_primary as string;
+    out[g] = (out[g] ?? 0) + e.sets;
+  }
+  return out;
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(at(0, 9));
+  localStorage.clear();
+  useWorkoutStore.setState({ sessionsHistory: [], lastSession: null, sessionTimeBudgetMin: null } as never);
+  useOnboardingStore.setState({
+    data: { age: 38, sex: 'm', goal: 'masa', frequency: '4', experience: 'intermediar', weight: 82, height: 178, trainingType: 'gym', focusPreset: 'balanced', focusPresetPickedAt: null, absMode: 'off' } as never,
+    completed: true,
+  });
+  useScheduleStore.setState({ days: defaultWeekForFrequency('4') }); // Mon Tue Thu Fri
+});
+afterEach(() => vi.useRealTimers());
+
+describe('week sets', () => {
+  it('a new week: nothing done, and what is left is the whole planned week', async () => {
+    const left = await loadLeft();
+    expect(readWeekDone()).toEqual({});
+    expect(left).toEqual(byGroup(await Promise.all([0, 1, 3, 4].map(getWorkoutForDay))));
+    expect(left!.piept).toBeGreaterThanOrEqual(8);
+  });
+
+  it('after Monday: done is the ledger the planner reads, left is Tuesday, Thursday and Friday', async () => {
+    await train(0);
+    const history = useWorkoutStore.getState().sessionsHistory;
+    const ledger = doneVolumeByGroupThisWeek(history as never, MONDAY, Date.now(), { secondaryCredit: 0 });
+    const done = readWeekDone();
+    expect(done).toMatchObject({ piept: ledger.chest, spate: ledger.back, umeri: ledger.shoulders });
+    expect(Object.values(done).reduce((a, b) => a + b, 0))
+      .toBe(history[0]!.exercises!.reduce((n, e) => n + e.sets.length, 0));
+    // The optional second session tonight is no part of the week.
+    expect((await getTodayWorkout())?.exercises.length).toBeGreaterThan(0);
+    // The planner lays out the other days as of midnight, a day's own preview as of this hour: a
+    // muscle still recovering can differ by a couple of sets.
+    const left = (await loadLeft())!;
+    const ahead = byGroup(await Promise.all([1, 3, 4].map(getWorkoutForDay)));
+    expect(Object.keys(left).sort()).toEqual(Object.keys(ahead).sort());
+    for (const g of Object.keys(ahead)) expect(Math.abs(left[g]! - ahead[g]!), g).toBeLessThanOrEqual(2);
+  });
+
+  it('a session stopped early: the rest of today is still to do', async () => {
+    await train(0, 1);
+    const plan = await getTodayWorkout();
+    expect(plan?.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
+    expect(await loadLeft()).toEqual(byGroup([plan, ...await Promise.all([1, 3, 4].map(getWorkoutForDay))]));
+  });
+
+  it('a rest day has no plan of its own: the days ahead still count', async () => {
+    commitCalendarEdit(useScheduleStore.getState().days.map((k, i) => ({ day: (['L', 'M', 'M2', 'J', 'V', 'S', 'D'] as const)[i]!, active: k === 'training' })));
+    vi.setSystemTime(at(2, 10));
+    expect(await getTodayWorkout()).toBeNull();
+    expect(await loadLeft()).toEqual(byGroup(await Promise.all([3, 4].map(getWorkoutForDay))));
+    vi.setSystemTime(at(6, 10));
+    expect(weekHasDaysLeft()).toBe(false);
+    expect(await loadLeft()).toEqual({});
+  });
+
+  it('the goal is what the week meant to give, or the weekly minimum when that is less', async () => {
+    for (const day of [0, 1, 3, 4]) await train(day);
+    vi.setSystemTime(at(6, 10));
+    const done = readWeekDone();
+    const { left, goal } = (await loadWeekPlan())!;
+    expect(left).toEqual({});
+    expect(goal).toMatchObject({ piept: 8, spate: 10 });
+    for (const g of ['piept', 'spate', 'umeri', 'picioare-quads']) expect(done[g], g).toBeGreaterThanOrEqual(goal[g]!);
+  });
+
+  it('days skipped: the goal does not shrink to what was done', async () => {
+    await train(0);
+    const done = readWeekDone();
+    vi.setSystemTime(at(6, 10));
+    const { left, goal } = (await loadWeekPlan())!;
+    expect(left).toEqual({});
+    expect(done.piept).toBeGreaterThan(0);
+    expect(goal.piept).toBe(8);
+    expect(done.piept).toBeLessThan(goal.piept!);
+  });
+
+  it('last week does not count, and a muscle with nothing done or planned has no row', () => {
+    useWorkoutStore.setState({ sessionsHistory: [{ title: 'W', meta: '', ts: at(-1, 18), exercises: [{ exerciseName: 'Lat Pulldown', sets: [{ kg: 50, reps: 10 }] }] }] } as never);
+    expect(readWeekDone()).toEqual({});
+    expect(weekSetsRows({ piept: 6 }, { piept: 4, spate: 12 })).toEqual([
+      { group: 'piept', done: 6, left: 4 },
+      { group: 'spate', done: 0, left: 12 },
+    ]);
+  });
+});

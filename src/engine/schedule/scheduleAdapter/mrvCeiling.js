@@ -372,3 +372,27 @@ export function applyMrvCeilingScale(exercises, isoDayTargets, dayIdx) {
   }
   return out;
 }
+
+/**
+ * The sets each day of the week really gets per muscle: the recomputed days, with the ceiling's
+ * isolation trim taken off the way applyMrvCeilingScale does on the day itself (never under its
+ * slots x MEV). What the Progres screen counts as still planned. PURE.
+ *
+ * @param {{perDay: Record<string, Record<number, number>>, perDayIso: Record<string, Record<number, number>>, perDayIsoSlots?: Record<string, Record<number, number>>}} weekDelivered - recomputeWeeklyDelivered output
+ * @param {Record<string, Record<number, number>>|null} isoDayTargets - resolveMrvCeilingDirective output
+ * @returns {Record<string, Record<number, number>>} RO muscle → {dayIdx → sets}
+ */
+export function plannedSetsByDay({ perDay, perDayIso, perDayIsoSlots }, isoDayTargets) {
+  /** @type {Record<string, Record<number, number>>} */
+  const out = {};
+  for (const [ro, days] of Object.entries(perDay)) {
+    out[ro] = { ...days };
+    for (const [d, target] of Object.entries(isoDayTargets?.[ro] ?? {})) {
+      const day = Number(d);
+      const iso = perDayIso[ro]?.[day] ?? 0;
+      const floor = (perDayIsoSlots?.[ro]?.[day] ?? 0) * MRV_PER_EX_MEV;
+      out[ro][day] -= Math.max(0, iso - Math.max(target, Math.min(iso, floor)));
+    }
+  }
+  return out;
+}

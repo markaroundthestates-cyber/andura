@@ -73,3 +73,22 @@ export function absDirectToday({ daysPerWeek, count, lastTs, nowMs }) {
   if (typeof lastTs === 'number' && nowMs - lastTs < ABS_MIN_GAP_HOURS * 3600000) return null;
   return { sets: target >= 3 ? 2 : 3, days: target };
 }
+
+/**
+ * The days ahead that will really train abs. Each day of the week is composed without the ones
+ * before it, so every one of them still finds the abs due; the weekly count and the gap above
+ * keep 2-3 of them.
+ * @param {{ days: number[], daysPerWeek: number, count: number, lastTs: number | null, today: number, nowMs: number }} p
+ *   days / today = weekdays (Monday = 0); count / lastTs = ab sessions so far (absSessionsBefore)
+ * @returns {number[]}
+ */
+export function absDaysAhead({ days, daysPerWeek, count, lastTs, today, nowMs }) {
+  const kept = [];
+  for (const d of [...days].sort((a, b) => a - b)) {
+    const at = nowMs + (d - today) * 86400000;
+    if (!absDirectToday({ daysPerWeek, count: count + kept.length, lastTs, nowMs: at })) continue;
+    kept.push(d);
+    lastTs = at;
+  }
+  return kept;
+}

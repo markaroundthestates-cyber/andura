@@ -46,7 +46,7 @@ import { isPinnedPainful } from '../../engine/dp/painMemory.js';
 import { now as clockNow } from '../../engine/clock.js';
 import { warmupRampFor } from '../../engine/warmupRamp.js';
 import { isBodyweightExercise, bodyweightFraction } from '../../engine/bodyweightLoad.js';
-import { coreLast } from '../../engine/schedule/bigMuscleIsoOrder.js';
+import { coreLast, inclineFirst } from '../../engine/schedule/bigMuscleIsoOrder.js';
 import { getMetricType } from '../../engine/metricType.js';
 import { openLighter } from '../../engine/dp/firstBackSet.js';
 import { stackMaxedOut } from '../../engine/dp/stackTop.js';
@@ -93,6 +93,7 @@ import {
   recomputeWeeklyDelivered,
   resolveMrvCeilingDirective,
   applyMrvCeilingScale,
+  plannedSetsByDay,
 } from '../../engine/schedule/scheduleAdapter/mrvCeiling.js';
 
 // Engine workout-title fallback SENTINEL — a non-localized machine marker the
@@ -1853,6 +1854,10 @@ export async function composePlannedWorkoutToday(
     // The evening half of a workout started in the morning: its sets are the ones still owed.
     const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
       .some((a) => a.kind === 'second-session' && a.cause === 'finish');
+    // dp_incline_first_v1 — the list keeps its places until it is finished (the trims read positions);
+    // the loads are priced for the order he will train in.
+    const inclineLeads = !finishing && isEnabled('dp_incline_first_v1') && useOnboardingStore.getState().data.goal !== 'forta';
+    const trainedOrder = inclineLeads ? inclineFirst(planExercises, (e) => e.name) : planExercises;
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const mapped: PlannedExercise[] = [];
     for (let idx = 0; idx < planExercises.length; idx++) {
@@ -1871,7 +1876,7 @@ export async function composePlannedWorkoutToday(
         readinessScore,
         restRange,
         coldStartProfile,
-        planExercises.slice(0, idx),
+        trainedOrder.slice(0, trainedOrder.indexOf(ex)),
         { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, ...(before !== undefined ? { before } : {}) },
       );
       return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
@@ -2192,6 +2197,7 @@ export async function composePlannedWorkoutToday(
     // null → trimmedExercises is returned unchanged (byte-identical). _mrvRecompute pass →
     // skipped (returns the pre-ceiling delivered). Flag OFF → skipped → byte-identical.
     let exercises = trimmedExercises;
+    let weekSets: Record<string, Record<number, number>> | null = null;
     if (isEnabled('dp_mrv_ceiling_v1') && options._mrvRecompute !== true) {
       const planActiveWeek = (plan as { __activeWeek?: boolean[] }).__activeWeek;
       const planDayIdx = (plan as { __dayIdx?: number }).__dayIdx;
@@ -2247,10 +2253,12 @@ export async function composePlannedWorkoutToday(
         await composeYield(run);
         const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
+        weekSets = plannedSetsByDay(weekDelivered, dayTargets);
       }
     }
     // dp_core_closes_day_v1 - on the finished list, so the seat and trim steps above (which read
     // positions) keep the same lifts and sets: order only.
+    if (inclineLeads) exercises = inclineFirst(exercises, (e) => e.engineName ?? e.name);
     if (!finishing && isEnabled('dp_core_closes_day_v1')) exercises = coreLast(exercises, (e) => e.engineName ?? e.name);
     // WARM-UP RAMP (dp_warmup_ramp_v1, default OFF). The session-level warm-up LINE
     // above ("Incalzire ~X min") is what a clipboard says; a real coach also ramps
@@ -2397,6 +2405,8 @@ export async function composePlannedWorkoutToday(
       // Defaults to empty maps when a (pre-this-feature) plan shape omits it.
       weekMakeup: (plan as { weekMakeup?: { added: Record<string, number>; behind: Record<string, number> } }).weekMakeup
         ?? { added: {}, behind: {} },
+      // The week's sets per muscle and day, already summed for the ceiling above (Progres).
+      ...(weekSets ? { weekSets } : {}),
       // A2.1 — additive honest decision trace (spread-conditional: omitted entirely
       // when the flag is OFF, exactOptionalPropertyTypes-safe). Never read by any
       // current consumer (A2.2 owns the UX surface) → does not change the plan.

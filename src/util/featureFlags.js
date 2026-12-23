@@ -3449,6 +3449,24 @@ export const FLAGS = Object.freeze({
   //   alone. Every day still recovering counts, the largest stretch holds. muscleRecovery.js.
   //   Pinned OFF in fp + sims.
   dp_recovery_extra_work_v1: { rollout: 1, default: true },
+  // dp_light_secondary_v1 (founder 2026-12-23) — two Machine Pullover sets on the pull day read
+  //   the chest partly tired and took sets off the next day's presses. Fewer than three
+  //   assisting sets a day from single-joint lifts no longer do; rows, presses and deadlifts
+  //   protect as before. muscleRecovery.js. Pinned OFF in fp + sims.
+  dp_light_secondary_v1: { rollout: 1, default: true },
+  // dp_press_after_press_v1 (founder 2026-12-23) — a press after other pressing starts one step
+  //   lighter until a load was lifted there after the same work; one cut together with
+  //   dp_prefatigue_relative_v1, never two. dp/pressAfterPress.js. Pinned OFF in fp + sims.
+  dp_press_after_press_v1: { rollout: 1, default: true },
+  // dp_incline_first_v1 (founder 2026-12-23) — the incline press comes before the flat one on a
+  //   day with both, a strength goal excepted. Order only; the incline, now fresh, asks at most
+  //   one step above what he did lately. bigMuscleIsoOrder.js. Pinned OFF in fp + sims.
+  dp_incline_first_v1: { rollout: 1, default: true },
+  // dp_one_off_top_v1 (founder 2026-12-23) — one set above the load asked for, with only lighter
+  //   sets after it, no longer sets the next session's load (80x6 by mistake at 70 asked, then
+  //   70x7, 60x7 → 3x7 at 80). It counts once he lifts that load again. dp/oneOffTop.js. Pinned
+  //   OFF in fp + sims.
+  dp_one_off_top_v1: { rollout: 1, default: true },
   // swap_remaining_sets_v1 — a lift replaced after one of its three sets came back with all
   //   three on the replacement: four sets for the muscle instead of three. The replacement
   //   takes only the sets left, and going back to the first lift (or adding a skipped one

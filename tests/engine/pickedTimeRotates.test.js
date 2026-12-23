@@ -17,6 +17,9 @@ const PEOPLE = {
   'dumbbells, chest focus, 2 days': { days: 2, sex: 'm', data: { equipmentProfile: ['dumbbell'], focusPreset: 'chest' } },
 };
 const pick = (min) => useWorkoutStore.getState().setSessionTimeBudgetMin(min);
+// The week's counts for Progres (weekSets) follow a pick on the day it was made; they are not the plan.
+const planOf = ({ weekSets: _counts, ...w }) => JSON.stringify(w);
+const countsWithout = (w, day) => Object.entries(w.weekSets).map(([g, perDay]) => [g, { ...perDay, [day]: 0 }]).sort();
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 describe('no minutes picked: the same plan, byte for byte', () => {
@@ -29,7 +32,7 @@ describe('no minutes picked: the same plan, byte for byte', () => {
   it('a limit taken off, one from yesterday and one of a finished session leave nothing behind', async () => {
     const p = PEOPLE['intermediate man, 4 days'];
     await seed(p, OFF);
-    const plain = JSON.stringify(await composeOn(1));
+    const plain = await composeOn(1);
     const ways = {
       'taken off': async () => { vi.setSystemTime(new Date(2026, 8, 8, 17)); pick(30); pick(null); },
       'taken off after the preview': async () => { vi.setSystemTime(new Date(2026, 8, 8, 17)); pick(30); await composeOn(1); pick(null); },
@@ -40,7 +43,11 @@ describe('no minutes picked: the same plan, byte for byte', () => {
     for (const [name, leave] of Object.entries(ways)) {
       await seed(p);
       await leave();
-      if (JSON.stringify(await composeOn(1)) !== plain) wrong.push(name);
+      const w = await composeOn(1);
+      if (planOf(w) !== planOf(plain)) wrong.push(name);
+      // Monday was cut to 30 minutes: only Monday's counts may differ.
+      expect(countsWithout(w, 0), name).toEqual(countsWithout(plain, 0));
+      if (name !== 'from yesterday') expect(w.weekSets, name).toEqual(plain.weekSets);
     }
     expect(wrong).toEqual([]);
   }, 30000);
@@ -61,7 +68,7 @@ describe('minutes picked', () => {
           if (e.sets < Math.min(2, plain.get(e.engineName)?.sets ?? 2)) say(`${e.engineName} ${e.sets} sets`);
         }
         // The whole day fits: nothing changes.
-        if (full[i].estimatedDuration <= min && JSON.stringify(w) !== JSON.stringify(off[i])) say('changed though it fits');
+        if (full[i].estimatedDuration <= min && planOf(w) !== planOf(off[i])) say('changed though it fits');
         if (w.leftForNext) for (const g of w.leftForNext) if (w.exercises.some((e) => groupOf(e) === g)) say(`${g} is said to be left out`);
       });
     }

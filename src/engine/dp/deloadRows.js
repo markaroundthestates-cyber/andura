@@ -1,5 +1,6 @@
 // ══ DELOAD ROWS — a prescribed lighter week is not a new working level ═══════
 import { withoutFinishers } from './finishers.js';
+import { withoutOneOffTop } from './oneOffTop.js';
 import { withoutShortRest } from './shortRest.js';
 import { skipDeloadSets } from './deloadSets.js';
 
@@ -11,5 +12,5 @@ import { skipDeloadSets } from './deloadSets.js';
  * @template T @param {T[]} rows newest-first @param {number} n @returns {T[]}
  */
 export function withoutDeload(rows, n) {
-  return skipDeloadSets(withoutShortRest(withoutFinishers(rows)), n);
+  return skipDeloadSets(withoutOneOffTop(withoutShortRest(withoutFinishers(rows))), n);
 }

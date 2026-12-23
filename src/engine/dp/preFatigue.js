@@ -112,12 +112,42 @@ export function referencePrior(target, rows) {
   const same = sameSessionRows(rows, newest);
   let first = Infinity;
   for (const r of same) if (matches(r)) first = Math.min(first, Number(r.ts));
+  return countBefore(same, first, matches);
+}
+
+/** @param {ReadonlyArray<any>} same @param {number} first @param {(r: any) => boolean} matches */
+function countBefore(same, first, matches) {
   const counts = new Map();
   for (const r of same) {
     if (matches(r) || !(Number(r.ts) < first) || typeof r.ex !== 'string') continue;
     counts.set(r.ex, (counts.get(r.ex) || 0) + 1);
   }
   return [...counts].map(([name, sets]) => ({ name, sets }));
+}
+
+/**
+ * Every session of a lift, newest first: when, its heaviest load, what came before it.
+ * @param {string} target @param {ReadonlyArray<any>} rows
+ * @returns {Array<{ts: number, top: number, dl: boolean, prior: Array<{name: string, sets: number}>}>}
+ */
+export function sessionsOf(target, rows) {
+  if (!Array.isArray(rows)) return [];
+  const matches = loggedRowMatcher(target);
+  const seen = new Set();
+  const out = [];
+  for (const g of _index(rows).byName.values()) {
+    if (!matches(g[0])) continue;
+    for (const r of g) {
+      const key = r.session != null ? `s${r.session}` : `d${r.date}`;
+      if (seen.has(key) || !(Number(r.w) > 0)) continue;
+      seen.add(key);
+      const same = sameSessionRows(rows, r);
+      const own = same.filter((x) => matches(x) && Number(x.w) > 0);
+      const first = Math.min(...own.map((x) => Number(x.ts)));
+      out.push({ ts: first, top: Math.max(...own.map((x) => Number(x.w))), dl: own.every((x) => x.dl), prior: countBefore(same, first, matches) });
+    }
+  }
+  return out.sort((a, b) => b.ts - a.ts);
 }
 
 /**

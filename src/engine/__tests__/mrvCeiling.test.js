@@ -5,6 +5,7 @@ import {
   recomputeWeeklyDelivered,
   resolveMrvCeilingDirective,
   applyMrvCeilingScale,
+  plannedSetsByDay,
 } from '../schedule/scheduleAdapter/mrvCeiling.js';
 
 describe('personaMrvCeilings — experience + sex scaling of the literature MRV', () => {
@@ -199,5 +200,28 @@ describe('recomputeWeeklyDelivered — total + perDay + perDayIso by primary mus
     expect(total.piept).toBe(8);    // 4 + 4
     expect(perDay.umeri).toEqual({ 0: 8, 2: 7 });
     expect(perDayIso.umeri).toEqual({ 0: 6, 2: 5 }); // lateral raise only (Y Raise excluded)
+  });
+});
+
+describe('plannedSetsByDay — the week after the ceiling, day by day', () => {
+  it('matches what applyMrvCeilingScale leaves on each day', async () => {
+    const week = {
+      0: [{ name: 'Y Raise', sets: 4 }, { name: 'DB Lateral Raise', sets: 5 }, { name: 'Lat Pulldown', sets: 4 }],
+      3: [{ name: 'Y Raise', sets: 4 }, { name: 'DB Lateral Raise', sets: 4 }, { name: 'Cable Lateral Raise', sets: 2 }],
+    };
+    const weekDelivered = await recomputeWeeklyDelivered({
+      activeWeek: [true, false, false, true, false, false, false],
+      composeDay: async (d) => ({ exercises: week[d] }),
+    });
+    const targets = resolveMrvCeilingDirective({ weekDelivered, ceilings: { umeri: 16 } });
+    expect(targets).not.toBeNull();
+    const planned = plannedSetsByDay(weekDelivered, targets);
+    for (const d of [0, 3]) {
+      const left = applyMrvCeilingScale(week[d], targets, d).filter((e) => e.name !== 'Lat Pulldown');
+      expect(planned.umeri[d]).toBe(left.reduce((n, e) => n + e.sets, 0));
+    }
+    expect(planned.umeri[0] + planned.umeri[3]).toBe(16);
+    expect(planned.spate).toEqual({ 0: 4 });
+    expect(plannedSetsByDay(weekDelivered, null)).toEqual(weekDelivered.perDay);
   });
 });

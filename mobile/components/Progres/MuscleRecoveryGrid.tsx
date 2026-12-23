@@ -73,7 +73,7 @@ function flattenSessionsToLogs(
   return logs;
 }
 
-function groupLabel(group: string): string {
+export function groupLabel(group: string): string {
   const key = `coachEngine.muscleGroups.${group}`;
   const localized = t(key);
   if (localized && localized !== key) return localized;

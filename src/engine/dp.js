@@ -7,7 +7,7 @@ import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym,
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
-import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js';
+import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js'; import { adjustPress } from './dp/pressAfterPress.js';
 import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js'; import { floorAfterHard } from './dp/hardFloor.js';
 import { now as clockNow } from './clock.js';
@@ -2797,7 +2797,7 @@ export const DP = {
     if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex), next: (k) => getNextWeightGym(k, ex) });
     if (isEnabled('dp_hard_load_follow_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdWorkedLoad(result, this.getLogs(ex, 24), { rMin: rMinSafe, rMax: rMaxSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (result.kg > 0) holdAfterZero(result, zeroTries(ex), () => this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rMax: rMaxSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_zero_reps_v1
     if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget); const pastTop = repsPastTop(result, ex, this.getLogs(ex, 24), rMaxSafe); // dp_stack_top_v1
-    if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); // dp_prefatigue_relative_v1, after the goal band
+    if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); if (!result.returnDeload && this._e1rmEligible(ex)) adjustPress(result, ex, priorExercises, withoutFinishers(/** @type {any} */ (allLoggedRows() ?? DB.get('logs'))) ?? [], nowMs ?? clockNow()); // dp_prefatigue_relative_v1 after the goal band; dp/pressAfterPress.js
     const rTarget = result.repsTarget || rMinSafe;
     const rLow = Math.max(isEnabled('dp_reps_follow_recent_v1') && rTarget < rMinSafe ? rTarget : rMinSafe, rTarget - 1);
     const rHigh = pastTop ? rTarget + 1 : Math.min(rMaxSafe + 2, rTarget + 1);
@@ -2811,7 +2811,7 @@ export const DP = {
     // (golden-safe). Only on a climbing status (not a hold/scale-back/return-deload),
     // bounded by the ceiling. Needs e1RM + Kalman + ceiling (the forward model) →
     // flag-OFF (or any dep off / e1RM-ineligible) → no MPC → byte-identical legacy.
-    if (isEnabled('dp_mpc_v1') && !result.returnDeload
+    if (isEnabled('dp_mpc_v1') && !result.returnDeload && !result.pressAfterPress
         && (result.status === 'INCREASE' || result.status === 'CATCH UP')
         && Number.isFinite(result.kg) && result.kg > 0
         && this._e1rmEligible(ex)) {
