@@ -468,7 +468,7 @@
       "shapeDown": "Next set: down to {kg} kg x {reps}",
       "shapeReps": "Next set: {kg} kg x {reps}",
       "baselineNote": "First session - the weights are a starting point. If one is too heavy or too light, change it. I adapt after every set.",
-      "firstTime": "First time: if it feels easy, stop with 2 left."
+      "firstTime": "First time: if easy, keep going until you have 2 left."
     },
     "zeroTry": {
       "body": "Not one rep yet. Pick an easier version of this exercise.",

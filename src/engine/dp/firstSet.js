@@ -21,6 +21,10 @@ const EASY_SPARE = 3;
 const MOST_PINS = 2;
 /** This many times the asked reps is a mistyped number, not a light load. */
 const TYPO_REPS = 3;
+/** dp_first_set_go_on_v1 — told to go on while it is easy, he may do far more: counted up to
+ *  GO_ON_COUNTED, a number over GO_ON_MOST is still mistyped. */
+const GO_ON_COUNTED = 30;
+const GO_ON_MOST = 60;
 const EASY = 6.5;
 const HARD = 9.5;
 
@@ -56,10 +60,13 @@ export function firstSetTarget(ex, { kg, recKg, reps, recReps, planReps, rpes, r
   }
 
   const free = failRisk(ex) === 'drops';
-  const typo = reps > TYPO_REPS * planReps;
+  const most = TYPO_REPS * planReps;
+  const toldToGoOn = rpes.length === 1 && isEnabled('dp_first_set_go_on_v1') && mayGoOn(ex);
+  const typo = reps > (toldToGoOn ? Math.max(most, GO_ON_MOST) : most);
+  const did = Math.min(reps, Math.max(most, GO_ON_COUNTED));
   const failedKg = Math.min(Infinity, ...zeroTries(ex).map((z) => z.kg));
   if (!typo && (easy || (free && reps > planReps)) && !rpes.some((r) => r >= HARD) && !hurts(ex, clockNow())) {
-    const top = kg * (1 + PER_REP * (reps - planReps + (easy ? EASY_SPARE : 0)));
+    const top = kg * (1 + PER_REP * (did - planReps + (easy ? EASY_SPARE : 0)));
     let to = kg;
     for (let i = 0; i < (free ? MOST_PINS : 1); i++) {
       const up = next(to);

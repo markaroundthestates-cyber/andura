@@ -237,10 +237,30 @@ export function isOneArmCable(name) {
   return ONE_ARM_CABLE.has(name) && isEnabled('dp_one_arm_cable_unit_v1');
 }
 
+// dp_press_to_extension_v1 (2026-12-23) — a triceps extension moves about half of what the same arms
+// press close-grip (published novices 35 / 70 kg men, 16 / 32 women); at 0.9 the bar over the face
+// opened at 37.5 x 10 off a close-grip 50 x 10. On top of the unit ratio (0.9 x 0.55 = 0.5), one way
+// only: a press worked out from an extension keeps the default, which is light. The kickbacks have a
+// share of their own (dp/populationPrior.js).
+const TRICEPS_PRESS_RE = /close-grip bench|floor press close-grip|jm press|triceps press machine|triceps dip machine/i;
+const TRICEPS_EXTENSION_RE = /triceps.*(extension|pushdown)|tate press|^overhead triceps$|^pushdown$/i;
+const EXTENSION_SHARE = 0.55;
+
 export function getSimilarityMultiplier(target, source, getEquipType, getPattern) {
-  const ratios = /** @type {Record<string, number>} */ (SIMILARITY_RATIO);
-  const curated = ratios[target + '_' + source];
+  const curated = /** @type {Record<string, number>} */ (SIMILARITY_RATIO)[target + '_' + source];
   if (typeof curated === 'number') return curated; // (1) curated pair wins
+  const extension = TRICEPS_EXTENSION_RE.test(target) && TRICEPS_PRESS_RE.test(source) && isEnabled('dp_press_to_extension_v1');
+  return movementRatio(target, source, getEquipType, getPattern) * (extension ? EXTENSION_SHARE : 1);
+}
+
+/**
+ * Layers (2)-(4) above, for a pair with no curated ratio.
+ * @param {string} target @param {string} source
+ * @param {(name:string)=>(string|null|undefined)} [getEquipType]
+ * @param {(name:string)=>(string|null|undefined)} [getPattern]
+ * @returns {number}
+ */
+function movementRatio(target, source, getEquipType, getPattern) {
   const guard = isEnabled('dp_transfer_compound_guard_v1');
   const oneLeg = guard && UNILATERAL_RE.test(target) && !UNILATERAL_RE.test(source) ? UNILATERAL_SHARE : 1;
   // (2) movement-pattern conversion layer (intra-family mechanical skew, e.g.
@@ -270,7 +290,7 @@ export function getSimilarityMultiplier(target, source, getEquipType, getPattern
       if (typeof conv === 'number' && !perHand) return conv * oneLeg;
     }
   }
-  return (ratios['default'] || 0.9) * oneLeg; // (4) legacy default
+  return SIMILARITY_RATIO.default * oneLeg; // (4) legacy default
 }
 
 /**
