@@ -3413,6 +3413,9 @@ export const FLAGS = Object.freeze({
   // hold_timer_v1 — a lift measured in seconds has a clock: down to the target, one buzz, then the
   //   whole hold; stopping it fills the seconds in. useHoldTimer.ts.
   hold_timer_v1: { rollout: 1, default: true },
+  // hold_repeat_v1 — holding +/- on the set numbers repeats the step, on the same ladder as single
+  //   taps, and stops at its last rung. useHoldRepeat.ts.
+  hold_repeat_v1: { rollout: 1, default: true },
   // swap_known_kg_v1 — the swap list says the kg he last used on a lift, from his own sets only.
   swap_known_kg_v1: { rollout: 1, default: true },
   // confirm_closes_keyboard_v1 — native: confirming a set puts the keyboard away, so the rating
