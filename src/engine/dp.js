@@ -7,7 +7,7 @@ import { roundToEquipmentWeight, getPrevWeight, getNextWeight, getPrevWeightGym,
 import { SIMILAR_EXERCISES, getSimilarityMultiplier, getTransferSources } from './exerciseMapping.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
 import { loggedRowMatcher, canonicalLoggedName, matchedLogs, loggedExerciseNames, allLoggedRows, readOnlyLogs, lastSessionTops, repsRising, plateauExtraSets, offerPlateauSet } from './dp/logIdentity.js';
-import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js'; import { lightenPressAfterPress } from './dp/pressAfterPress.js';
+import { applyRelativePreFatigue, fatiguedReps } from './dp/preFatigue.js'; import { lightenPressAfterPress, limitFreshPress } from './dp/pressAfterPress.js';
 import { reconcileFloorUp, reconcileLadderStep, noteKgStale, noteRepsStale } from './dp/ladderReconcile.js';
 import { subfloorDemoW } from './dp/demoFloorSubfloor.js'; import { floorAfterHard } from './dp/hardFloor.js';
 import { now as clockNow } from './clock.js';
@@ -2802,6 +2802,7 @@ export const DP = {
       const rows = /** @type {any[]} */ (withoutFinishers(/** @type {any} */ (allLoggedRows() ?? DB.get('logs'))) ?? []);
       const rack = { nowMs: nowMs ?? clockNow(), prev: (/** @type {number} */ k) => getPrevWeightGym(k, ex), next: (/** @type {number} */ k) => getNextWeightGym(k, ex) };
       if (isEnabled('dp_press_after_press_v1')) lightenPressAfterPress(result, ex, priorExercises, rows, rack);
+      if (isEnabled('dp_incline_first_v1')) limitFreshPress(result, ex, priorExercises, rows, rack);
     }
     const rTarget = result.repsTarget || rMinSafe;
     const rLow = Math.max(isEnabled('dp_reps_follow_recent_v1') && rTarget < rMinSafe ? rTarget : rMinSafe, rTarget - 1);

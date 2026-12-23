@@ -11,7 +11,7 @@
 // PURE given the rows + the ladder passed in (no dp.js import → no cycle).
 
 import { getExerciseMetadata } from '../exerciseLibrary.js';
-import { PREFATIGUE_CAP, fatiguedReps, priorWorkOn, sessionsOf } from './preFatigue.js';
+import { PREFATIGUE_CAP, fatiguedReps, priorWorkOn, referencePrior, sessionsOf } from './preFatigue.js';
 
 /** Sessions older than this say nothing about the load he holds there now. */
 const LEARNED_DAYS = 42;
@@ -70,4 +70,21 @@ export function lightenPressAfterPress(result, ex, prior, rows, rack) {
   delete result.preFatigueRepsBefore;
   result.preFatigueKgBefore = from;
   result.kg = to;
+}
+
+/**
+ * dp_incline_first_v1 — a press with clearly less pressing before it than in its last session
+ * (the incline now opens the day) is fresh: at most one step above what he did lately.
+ * @param {any} result @param {string} ex @param {Prior|undefined} prior
+ * @param {ReadonlyArray<any>} rows @param {Rack} rack
+ */
+export function limitFreshPress(result, ex, prior, rows, rack) {
+  if (!(result.kg > 0) || !isPress(ex)) return;
+  const ref = referencePrior(ex, rows);
+  if (!ref || pressing(ex, ref) - pressing(ex, prior ?? []) <= SAME_WORK_SETS) return;
+  const done = lately(ex, rows, rack.nowMs);
+  const limit = rack.next(done);
+  if (!(done > 0) || result.kg <= limit) return;
+  result.kg = limit;
+  result.pressAfterPress = true;
 }
