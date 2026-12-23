@@ -1208,7 +1208,12 @@ function planFromPipeline(userState, options, results, pre) {
     }
   }
   const sessionCtx = {
-    equipment: { available: availableCoarse, ...(noStation ? { noStation: true } : {}) },
+    equipment: {
+      available: availableCoarse,
+      ...(noStation ? { noStation: true } : {}),
+      // dp_home_calf_raise_v1 - only his own body to train with.
+      ...(availableCoarse.every((t) => t === 'bodyweight') && isEnabled('dp_home_calf_raise_v1') ? { homeCalfRaise: true } : {}),
+    },
     weakGroups,
     profileTier: userState?.profileTier ?? null,
     // W-Split GAP 4 — SENIOR / COLD-START per-session VOLUME CAP (dp_split_rebalance_v1,
