@@ -693,6 +693,36 @@ function cutStrengthDecline(
   return down;
 }
 
+/** Engine logs of the lift-trend window: a lift out of it is not trained now, and
+ *  calibration / baseline probes are no working sets. */
+function recentStrengthLogs(now: number): ReturnType<typeof flattenSessionsToEngineLogs> {
+  const since = now - TREND_WINDOW_DAYS * 86_400_000;
+  const probes = readProbeSetTimestamps();
+  return flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory)
+    .filter((l) => l.ts >= since && l.ts <= now && !probes.has(l.ts));
+}
+
+/**
+ * patterns_stagnation_recent_v1 — the longest run of weeks a lift really stayed in place.
+ * The detector counts every week under +1%: a run that adds up to +1% was slow progress,
+ * and one that lost 5% (the bar of cutStrengthDecline) is not a plateau.
+ */
+function flatWeeks(
+  stag: { byExercise: Record<string, number> },
+  logs: ReturnType<typeof flattenSessionsToEngineLogs>,
+): number {
+  let longest = 0;
+  for (const [ex, weeks] of Object.entries(stag.byExercise)) {
+    if (weeks < STAGNATION_WEEKS_THRESHOLD || weeks <= longest) continue;
+    const prog = detectStagnation(ex, logs).progression;
+    const last = prog[prog.length - 1];
+    const start = prog[prog.length - 1 - weeks];
+    const change = last && start && start.avg1RM > 0 ? last.avg1RM / start.avg1RM - 1 : 0;
+    if (change < 0.01 && change > -0.05) longest = weeks;
+  }
+  return longest;
+}
+
 /**
  * progres_cut_strength_v1 — the cut decline for the Progres strength trajectory (the
  * same reading the Home banner used): on an active cut, the stagnating lift down >= 5%
@@ -704,12 +734,7 @@ export function getCutStrengthDecline(now: number = Date.now()): CutStrengthDecl
     const mag = resolveEnergyMagnitude();
     if (mag === null || mag.phase !== 'CUT') return null;
     // Audit 12-21: a lift last trained 7 weeks ago read "-33% in 2 wks", off a probe.
-    // Only the lift-trend card's window counts (a lift out of it is not trained now)
-    // and calibration / baseline probes are no working sets.
-    const since = now - TREND_WINDOW_DAYS * 86_400_000;
-    const probes = readProbeSetTimestamps();
-    const logs = flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory)
-      .filter((l) => l.ts >= since && l.ts <= now && !probes.has(l.ts));
+    const logs = recentStrengthLogs(now);
     const stag = detectGlobalStagnation(logs);
     if (!stag || stag.maxStagnationWeeks < STAGNATION_WEEKS_THRESHOLD) return null;
     return cutStrengthDecline(stag, logs);
@@ -727,8 +752,10 @@ export function getPatternsBanner(): PatternBanner[] {
 
   // Pattern 1: STAGNATION via stagnationDetector
   try {
-    const sessions = useWorkoutStore.getState().sessionsHistory;
-    const logs = flattenSessionsToEngineLogs(sessions);
+    const recent = isEnabled('patterns_stagnation_recent_v1');
+    const logs = recent
+      ? recentStrengthLogs(Date.now())
+      : flattenSessionsToEngineLogs(useWorkoutStore.getState().sessionsHistory);
     const stag = detectGlobalStagnation(logs);
     if (stag && stag.maxStagnationWeeks >= STAGNATION_WEEKS_THRESHOLD) {
       // Cut-aware reframe (founder 2026-08-28: "la cut cu 1000 kcal se astepta
@@ -746,7 +773,8 @@ export function getPatternsBanner(): PatternBanner[] {
       // stresează de mor. L-aș muta la progress și l-aș combina mai scurt cu Strength —
       // trajectory") — on a cut the strength story lives on Progres (GoalForecastBlock:
       // the hold line + getCutStrengthDecline), not on Home.
-      if (!(onCut && isEnabled('progres_cut_strength_v1'))) {
+      const weeks = recent && !onCut ? flatWeeks(stag, logs) : stag.maxStagnationWeeks;
+      if (weeks >= STAGNATION_WEEKS_THRESHOLD && !(onCut && isEnabled('progres_cut_strength_v1'))) {
         const down = onCut ? cutStrengthDecline(stag, logs) : null;
         banners.push({
           id: 'STAGNATION',
@@ -756,8 +784,8 @@ export function getPatternsBanner(): PatternBanner[] {
           text: down
             ? __t('patterns.stagnationCutDown', down)
             : onCut
-              ? __t('patterns.stagnationCutHold', { weeks: stag.maxStagnationWeeks })
-              : __t('patterns.stagnationWeeks', { weeks: stag.maxStagnationWeeks }),
+              ? __t('patterns.stagnationCutHold', { weeks })
+              : __t('patterns.stagnationWeeks', { weeks }),
         });
       }
     }
@@ -1454,16 +1482,19 @@ export function getGoalPivotProposal(now: number = Date.now()): GoalPivotProposa
       }
     }
 
+    const mainOnly = isEnabled('dp_pivot_main_lifts_v1');
+    const isMain = (engineName: string): boolean => getExerciseMetadata(engineName)?.tier === 1;
     const lifts = Array.from(muByLift.entries()).map(([name, mu]) => ({
       ex: engineKeyByLift.get(name) || name,
       mu,
       ceiling: ceilingE1RM(engineKeyByLift.get(name) || name, bwKg, sex, trainingAge),
-    }));
+    })).filter((l) => !mainOnly || isMain(l.ex));
     if (lifts.length === 0) return null;
 
     // Sustained global stagnation gate — the SAME detector the per-exercise
     // stagnation banner uses (engine logs flattened EN-canonical).
-    const logs = flattenSessionsToEngineLogs(sessions);
+    const logs = flattenSessionsToEngineLogs(sessions)
+      .filter((l) => !mainOnly || (l.ts >= cutoff && l.ts <= now && isMain(l.ex)));
     const { maxStagnationWeeks } = detectGlobalStagnation(logs);
 
     // Anti-spam bookkeeping — the persisted goal-shift anchor + cooldowns. The
@@ -1493,7 +1524,10 @@ export function getGoalPivotProposal(now: number = Date.now()): GoalPivotProposa
     // a UI-only action (no goal change) handled by the consumer. Filter out the
     // user's current onboarding goal so we never re-offer what they're already on.
     const currentOnboardingGoal = typeof data.goal === 'string' ? data.goal : 'auto';
-    const targets = (['masa', 'mentenanta'] as const).filter((g) => g !== currentOnboardingGoal);
+    // Goal Auto already follows a direction: that one is no change either.
+    const phase = mainOnly && currentOnboardingGoal === 'auto' ? resolveActivePhase() : null;
+    const followed = phase === 'BULK' ? 'masa' : phase === 'MAINTENANCE' ? 'mentenanta' : null;
+    const targets = (['masa', 'mentenanta'] as const).filter((g) => g !== currentOnboardingGoal && g !== followed);
     if (targets.length === 0) return null;
 
     return {

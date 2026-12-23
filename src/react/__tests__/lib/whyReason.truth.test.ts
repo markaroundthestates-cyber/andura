@@ -100,10 +100,16 @@ describe('a climb back to a load he already lifted', () => {
     return { rec, key: whyForExercise({ engineName: SQUAT, name: SQUAT, targetKg: rec.kg, recReason: { status: rec.status, note: rec.progressionNote } }) };
   };
 
-  it('80x6 hard, then back-off sets at 60: back to 80, not "it was easy"', () => {
+  it('80x6 hard, the reps asked: stays on 80 for one more rep', () => {
     const { rec, key } = after([[60, 8, 6.5], [80, 6, 8.5], [60, 10, 7.5], [60, 12, 7.5], [60, 8, 7.5]]);
-    expect(rec).toMatchObject({ kg: 80, repsTarget: 6, status: 'CATCH UP' });
-    expect(rec.progressionNote).toBe('Revenim la 80 kg, greutate pe care ai mai ridicat-o.');
+    expect(rec).toMatchObject({ kg: 80, repsTarget: 7, status: 'CONSOLIDATE' });
+    expect(key).toBe('why.reason.fillReps');
+  });
+
+  it('70 failed at 5 reps, then easy sets at 60: back to 70, not "it was easy"', () => {
+    const { rec, key } = after([[70, 5, 9], [60, 10, 6.5], [60, 12, 6.5], [60, 12, 6.5]]);
+    expect(rec).toMatchObject({ kg: 70, repsTarget: 6, status: 'CATCH UP' });
+    expect(rec.progressionNote).toBe('Revenim la 70 kg, greutate pe care ai mai ridicat-o.');
     expect(key).toBe('why.reason.backTo');
     for (const loc of ['ro', 'en'] as const) {
       expect((_getBundle(loc) as { why: { reason: Record<string, string> } }).why.reason.backTo).toMatch(/\w/);

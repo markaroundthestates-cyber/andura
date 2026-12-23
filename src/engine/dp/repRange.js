@@ -24,6 +24,8 @@
 //
 // Pure functions — no I/O, no clock. Caller passes the metadata record.
 
+import { isEnabled } from '../../util/featureFlags.js';
+
 /** @typedef {{ tier?: number, force_demand?: string, muscle_target_primary?: string }} ExMeta */
 
 // muscle_target_primary tokens that are isolation/high-rep regardless of how the
@@ -168,4 +170,19 @@ function legacyRepRange(curated, isInCut, isLegacyCompound) {
 export function phaseAwareRepRange({ curated, meta, isInCut, flagOn, isLegacyCompound }) {
   if (!flagOn || !meta) return legacyRepRange(curated, isInCut, isLegacyCompound);
   return resolveRepRange({ curated, meta, isInCut });
+}
+
+/**
+ * dp_fail_asked_range_v1 (2026-12-23) — a hard set under this many reps failed. DP.getState
+ * read it off the curated range or a flat 8, while the presses with a derived range are asked
+ * for 6-10: 6-7 hard reps, done as asked, eased the load, and the floor then held it at the
+ * same reps for good. Now the bottom of the asked range, the lower one of the cut and the
+ * normal range (a set logged before the phase changed did not fail). It only comes down: a
+ * range from 10 or 12 keeps the old 8, since the app itself asks less there on a tired muscle.
+ * @param {number} own the bottom DP.getState judges with otherwise
+ * @param {number[]} normal the range outside a cut @param {number[]} cut the range in a cut
+ * @returns {number}
+ */
+export function failedUnder(own, normal, cut) {
+  return isEnabled('dp_fail_asked_range_v1') ? Math.min(own, normal[0] ?? own, cut[0] ?? own) : own;
 }
