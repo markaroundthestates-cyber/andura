@@ -1800,6 +1800,8 @@ function planFromPipeline(userState, options, results, pre) {
     // (applyFocusVolumeContracts above); this is the SLOT-side half. OFF → the
     // resolver is byte-identical to the pre-arc behavior.
     focusContracts: isEnabled('dp_focus_contracts_v1'),
+    // dp_chest_focus_two_back_v1 - a 5-day chest focus may keep two lat lifts on a day.
+    chestTwoBack: isEnabled('dp_chest_focus_two_back_v1') && activeWeek.filter(Boolean).length === 5,
     // dp_arms_signature_v1 — gates the resolver's arms-only signature additions (back-lat
     // maintenance cap + raised direct-arm per-session minimums). OFF → the arms rule is
     // byte-identical to the pre-flag table; only the `arms` focus reads it.

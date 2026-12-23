@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_chest_focus_two_back_v1 (plan check 2026-12-23) - a chest focus allows one lat lift a day; on 5 days
+  // the back ended at 8-9 of its 10 weekly sets on short pull days. Two are allowed there. OFF -> one.
+  // Pinned OFF in fp and calibration.
+  dp_chest_focus_two_back_v1: { rollout: 1, default: true },
   // dp_lower_focus_two_upper_v1 (plan check 2026-12-23) - lower focus on 5 days was legs / upper / lower /
   // push / legs: one day for back and biceps, which ended at 4-6 of 10 and 4 of 8 sets. The push day is a
   // second upper day. OFF -> the push day. Pinned OFF in fp and calibration.

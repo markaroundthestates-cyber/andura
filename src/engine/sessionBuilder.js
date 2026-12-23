@@ -2484,6 +2484,7 @@ export function buildSession(cluster, ctx) {
       // arm-work injection + shrug/close-grip/arm-OHP sub-bucket caps) inside the
       // resolver. OFF → the resolver is byte-identical to the pre-arc behavior.
       contractsOn: ctx?.focusContracts === true,
+      chestTwoBack: ctx?.chestTwoBack === true,
       // dp_arms_signature_v1 — gate the arms-only signature additions inside the
       // resolver (back-lat maintenance cap + raised direct-arm per-session minimums) so
       // biceps + triceps lead the week's volume. OFF → the arms rule is byte-identical.
