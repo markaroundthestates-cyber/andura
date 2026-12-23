@@ -1,4 +1,4 @@
-// The native screen: a machine lost mid-exercise.
+// The native screen: a machine lost mid-exercise, and a set corrected during the rest.
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
@@ -50,4 +50,20 @@ it('"Ocupat" after 1 of 4 sets: 3 on the replacement; back again: the lift, its 
   await press('swap-back-to-original');
   expect(list()[0]).toMatchObject({ engineName: EN, sets: 4 });
   expect(st().history).toEqual({ 0: [expect.objectContaining({ kg: 60, engineName: EN })] });
+});
+it('a set corrected during the rest: new kg, reps and rating, and the next set follows', async () => {
+  await open({ history: { 0: done(1) }, phase: 'rest', restEndsAt: Date.now() + 80_000, restInitialSec: 90 });
+  const rest = st().restEndsAt;
+  await press('set-history-0');
+  expect(screen.queryByTestId('rest-overlay')).toBeNull();
+  expect(screen.getByTestId('edit-logged-set-rest')).toBeTruthy();
+  fireEvent.changeText(screen.getByTestId('edit-logged-set-kg'), '55');
+  fireEvent.changeText(screen.getByTestId('edit-logged-set-reps'), '5');
+  await press('edit-logged-set-rating-greu');
+  await press('edit-logged-set-save');
+  expect(st().history[0]).toEqual([expect.objectContaining({ kg: 55, reps: 5, rating: 'greu' })]);
+  expect(st().liveRec).toMatchObject({ exIdx: 0, setIdx: 1, ex: EN });
+  expect(st().liveRec!.kg < 60 || st().liveRec!.reps < 8).toBe(true);
+  expect(st()).toMatchObject({ phase: 'rest', restEndsAt: rest });
+  expect(screen.getByTestId('rest-overlay')).toBeTruthy();
 });

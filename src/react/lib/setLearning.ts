@@ -15,6 +15,24 @@ export function readSetLearning(): SetLearning {
   return Object.fromEntries(SET_LEARNING_KEYS.map((k) => [k, DB.get<Entries>(k)]));
 }
 
+// What the engine learned from the last rated set, while the app stays open.
+let lesson: { ts: number | undefined; before: SetLearning } | null = null;
+
+export function noteLesson(ts: number | undefined, before: SetLearning): void {
+  lesson = { ts, before };
+}
+
+/** Ask the engine again about the set logged at `ts`: its first lesson is replaced. When
+ *  that one is not known any more, the engine answers without learning a second time. */
+export function relearn<T>(ts: number | undefined, ask: () => T): T {
+  const now = readSetLearning();
+  const known = ts !== undefined && lesson?.ts === ts ? lesson : null;
+  if (known) moveSetLearning(now, known.before);
+  const answer = ask();
+  if (!known) moveSetLearning(readSetLearning(), now);
+  return answer;
+}
+
 /** Every entry that differs between the two snapshots goes from `from` back to `to`. */
 export function moveSetLearning(from: SetLearning, to: SetLearning): void {
   for (const k of SET_LEARNING_KEYS) {

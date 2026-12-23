@@ -487,7 +487,7 @@ export const useWorkoutStore = create<WorkoutState & WorkoutActions>()(
             !Number.isFinite(edit.kg) || edit.kg < 0 ||
             !Number.isFinite(edit.reps) || !Number.isInteger(edit.reps) || edit.reps <= 0
           ) return {};
-          const newSets = sets!.map((h, i) => (i === setIdx ? { ...h, kg: edit.kg, reps: edit.reps } : h));
+          const newSets = sets!.map((h, i) => (i === setIdx ? { ...h, kg: edit.kg, reps: edit.reps, ...(edit.rating ? { rating: edit.rating } : {}) } : h));
           // The set that raised the record banner was wrong: the banner goes with it.
           const pr = s.prData;
           const raisedBanner = s.prHit && pr?.exercise === target.exerciseName && pr?.kg === target.kg

@@ -36,7 +36,6 @@ import { WarmupRampCard, isWarmupResolved, type WarmupStep } from '../../../comp
 import { LiveStrip } from '../../../components/Workout/LiveStrip';
 import { useWorkoutStore, getCurrentMode, RETIRED_SLOT_BASE } from '../../../../src/react/stores/workoutStore';
 import type { ExerciseHistoryEntry, WorkoutPhase } from '../../../../src/react/stores/workoutStore';
-import { INSESSION_RATING_TO_RPE } from '../../../../src/react/stores/workoutStore.logic';
 import { useOnboardingStore } from '../../../../src/react/stores/onboardingStore';
 import { coachPick } from '../../../../src/react/lib/coachVoice';
 import { isPerHandLoad } from '../../../../src/react/lib/exerciseDisplay';
@@ -47,10 +46,9 @@ import {
   resolveSessionTitle,
 } from '../../../../src/react/lib/engineWrappers';
 import type { PlannedExercise, PlannedWorkoutOutput } from '../../../../src/react/lib/engineWrappers';
-import { useZeroTry, zeroTriedSince } from '../../../../src/react/hooks/useZeroTry';
+import { useZeroTry } from '../../../../src/react/hooks/useZeroTry';
 import { keptSessionList } from '../../../../src/react/lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../../src/react/lib/setEdit';
-import { resolveActivePhase } from '../../../../src/react/lib/phaseResolution';
 import { currentSessionPlanOptions } from '../../../../src/react/lib/sessionPlan';
 import { gotoPath, leaveSessionToHub } from '../../../lib/nav';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
@@ -64,7 +62,6 @@ import type { AggressiveReason } from '../../../../src/react/lib/aaFrictionDetec
 import { sanityCheckSet, ownLoadsForGuard } from '../../../../src/engine/dp/anomalyGuard.js';
 import type { SanityResult } from '../../../../src/engine/dp/anomalyGuard.js';
 import { recordExerciseSkip } from '../../../../src/engine/dp/exercisePain.js';
-import { bodyweightNextSet } from '../../../../src/engine/dp/bodyweightNextSet.js';
 import { getEngineSignals } from '../../../../src/react/lib/engineSignalsAggregate';
 import { InactivityPrompt } from '../../../components/Workout/InactivityPrompt';
 import { PrFlash } from '../../../components/Workout/PrFlash';
@@ -77,6 +74,8 @@ import { WhyExerciseModal } from '../../../components/Workout/WhyExerciseModal';
 import { TimeLeftSheet } from '../../../components/Workout/TimeLeftSheet';
 import { MachineNoteButton, MachineNoteSheet } from '../../../components/Workout/MachineNoteSheet';
 import { useMachineNote } from '../../../../src/react/routes/screens/antrenor/workout/useMachineNote';
+import { differsFromRec, nextAfterSet, type NextSet } from '../../../../src/react/lib/nextAfterSet';
+import { nextAfterEdit } from '../../../../src/react/lib/nextAfterEdit';
 import { useUndoSet } from '../../../../src/react/routes/screens/antrenor/workout/useUndoSet';
 import { useTimeLeft } from '../../../../src/react/routes/screens/antrenor/workout/useTimeLeft';
 import { sessionPosition } from '../../../../src/react/lib/timeCut';
@@ -100,8 +99,6 @@ import { getExerciseMetadata } from '../../../../src/engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
 import {
   roundToEquipmentWeight,
-  getNextWeight,
-  getPrevWeight,
   getPrevWeightGym,
   getNextWeightGym,
 } from '../../../../src/config/weights.js';
@@ -198,6 +195,10 @@ function WorkoutScreen(): React.JSX.Element {
   );
 
   const [editingSet, setEditingSet] = useState<number | null>(null);
+  const [editSetRating, setEditSetRating] = useState<SetRating>('potrivit');
+  // A correction open when the rest runs out is finished first: the next step waits for it.
+  const editingSetRef = useRef<number | null>(null);
+  editingSetRef.current = editingSet;
   const [editSetKg, setEditSetKg] = useState<string>('');
   const [editSetReps, setEditSetReps] = useState<string>('');
   const [editSetError, setEditSetError] = useState<string | null>(null);
@@ -484,7 +485,7 @@ function WorkoutScreen(): React.JSX.Element {
       // No absolute end (legacy persisted rest) → nothing to wait for.
       const left = endsAt != null ? Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)) : 0;
       setRestCountdown(left);
-      if (left <= 0) {
+      if (left <= 0 && editingSetRef.current === null) {
         resolved = true;
         clearInterval(interval);
         if (pendingAdvanceRef.current) runTransitionToNext();
@@ -699,6 +700,22 @@ function WorkoutScreen(): React.JSX.Element {
     logUndoable(currentSetIdx + 1, () => writeSet(rating, userConfirmed));
   }
 
+  /** The recommendation for set `setIdx`, on the screen and kept for a remount. */
+  function showNext(setIdx: number, next: NextSet): void {
+    if (next.corrected) recFromInSessionRef.current = true;
+    setRecKg(next.kg);
+    setRecReps(next.reps);
+    // A load he typed himself stays.
+    if (!kgDirty && next.loadNamed) setKgInput(next.kg);
+    // The reps always open on the target shown: the count he typed for the LAST set is not
+    // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
+    setRepsInput(next.reps);
+    setAdjustNotice(next.msg);
+    if (sessionStart) {
+      setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: next.base, kg: next.kg, reps: next.reps, msg: next.msg });
+    }
+  }
+
   function writeSet(rating: SetRating, userConfirmed: boolean): void {
     // Web parity (Workout.tsx performLogSet): the SAME entry shape reaches
     // history → PostRpe → the durable engine `logs` row. Bodyweight: kgInput is
@@ -718,25 +735,8 @@ function WorkoutScreen(): React.JSX.Element {
         )
       : kgInput;
 
-    // Deterministic manual override: the load differs from the rec by at least
-    // half the equipment step around it, or the reps differ from the prescription.
-    const overrideThresholdKg = ((): number => {
-      try {
-        if (currentExercise.isBodyweight || !(recKg > 0)) return Infinity;
-        const up = getNextWeight(recKg, engineKey) - recKg;
-        const down = recKg - getPrevWeight(recKg, engineKey);
-        const step = Math.min(up > 0 ? up : Infinity, down > 0 ? down : Infinity);
-        return Number.isFinite(step) && step > 0 ? step / 2 : Infinity;
-      } catch {
-        return Infinity;
-      }
-    })();
-    const kgIsOverride =
-      Number.isFinite(overrideThresholdKg) && Math.abs(effKg - recKg) >= overrideThresholdKg;
-    const repsIsOverride = recReps > 0 && repsInput !== recReps;
-    const wasManualOverride = currentExercise.isBodyweight
-      ? inputDirty || repsIsOverride
-      : kgIsOverride || repsIsOverride;
+    const wasManualOverride = (currentExercise.isBodyweight === true && inputDirty)
+      || differsFromRec(engineKey, effKg, currentExercise.isBodyweight ? 0 : recKg, repsInput, recReps);
 
     // CALIBRATION set: a benchmark over a cold-start rec or a massive manual jump
     // (>= 1.5x rec) is a level-set, not a record. Rides into the durable logs row
@@ -757,7 +757,7 @@ function WorkoutScreen(): React.JSX.Element {
       reps: repsInput,
       rating,
       ...(setIsCalibration ? { calibration: true } : {}),
-      ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg } : {}),
+      ...(!currentExercise.isBodyweight && recKg > 0 && isEnabled('dp_refused_rungs_v1') ? { recKg, recReps } : {}),
       // Engine identity captured at log time — the logs writeback keys on it.
       engineName: engineKey,
       exerciseName: currentExercise.name,
@@ -845,119 +845,13 @@ function WorkoutScreen(): React.JSX.Element {
     // A bodyweight move has no stack to step: its reps follow the set (dp_bodyweight_next_set_v1).
     const isBw = currentExercise.isBodyweight === true;
     if (!isLastSetOfExercise && !isMetricExercise && (!isBw || isEnabled('dp_bodyweight_next_set_v1'))) {
-      const curSlot = slotAt(currentSetIdx);
-      const nextSlot = slotAt(currentSetIdx + 1);
-      // An opener he skipped is measured against the working set it leads to.
-      const vsWorking =
-        isEnabled('dp_insession_override_follow_v1') &&
-        setShape !== null &&
-        currentSetIdx === 0 &&
-        nextSlot.kg > curSlot.kg &&
-        wasManualOverride;
-      // What the next set will open on, kept for a remount during the rest.
-      const nextRec: { kg: number; reps: number; msg: string | null } = { kg: recKg, reps: recReps, msg: null };
-      const ratedSets = [...(history[safeExIdx] ?? []), { kg: kgInput, reps: repsInput, rating }];
-      const recentRPEs = ratedSets.map((s) => INSESSION_RATING_TO_RPE[s.rating]);
-      const recentReps = ratedSets.map((s) => s.reps);
-      const adjust = (isBw ? bodyweightNextSet({
-        reps: repsInput, recReps, rpe: INSESSION_RATING_TO_RPE[rating], addedKg: kgInput,
-        maxReps: DP.getRepsRange(engineKey)[1] ?? 12,
-      }, t) : DP.checkInSessionAdjust(engineKey, recentRPEs, recentReps, {
-        energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
-        recKg: vsWorking ? nextSlot.kg : recKg,
-        recReps: vsWorking ? nextSlot.reps : recReps,
-        loggedKg: effKg,
-        wasManualOverride,
-        setIdx: currentSetIdx + 1,
-        userConfirmed,
-      })) as {
-        adjust: boolean;
-        dir?: 'down' | 'up';
-        newKg?: number;
-        newReps?: number;
-        holdKg?: number;
-        msg?: string;
-      };
-      if (adjust.adjust) {
-        if (adjust.dir === 'up' || adjust.dir === 'down') recFromInSessionRef.current = true;
-        if (typeof adjust.newKg === 'number') setRecKg(adjust.newKg);
-        if (typeof adjust.newReps === 'number') setRecReps(adjust.newReps);
-        if (typeof adjust.newKg === 'number') nextRec.kg = adjust.newKg;
-        if (typeof adjust.newReps === 'number') nextRec.reps = adjust.newReps;
-        nextRec.msg = adjust.msg ?? null;
-        if (!kgDirty) {
-          if (typeof adjust.newKg === 'number') setKgInput(adjust.newKg);
-          if (typeof adjust.newReps === 'number') setRepsInput(adjust.newReps);
-        }
-        setAdjustNotice(adjust.msg ?? null);
-      } else {
-        setAdjustNotice(null);
-      }
-      // The next set follows his shape (opener → top → back-offs). Climbing: the
-      // planned load (or the engine's higher climb); a hard set keeps the engine's
-      // ease. Backing off: the planned back-off, or the engine's ease when lower.
-      const repsStep = nextSlot.kg === curSlot.kg && (nextSlot.reps !== curSlot.reps || nextSlot.hold) && adjust.dir !== 'up';
-      if (setShape && !zeroTriedSince(engineKey, sessionStart) && (nextSlot.kg !== curSlot.kg || repsStep)) {
-        const engineKg = adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : null;
-        const climbing = nextSlot.kg > curSlot.kg;
-        if (!(climbing && adjust.dir === 'down')) {
-          const work = climbing
-            ? Math.max(nextSlot.kg, adjust.dir === 'up' && engineKg !== null ? engineKg : 0)
-            : nextSlot.hold && repsInput >= nextSlot.reps ? nextSlot.kg : Math.min(nextSlot.kg, engineKg ?? Infinity);
-          // Backing off onto the load he already chose, the reps follow what he did.
-          const followed =
-            isEnabled('dp_insession_override_follow_v1') &&
-            !climbing &&
-            engineKg !== null &&
-            work === engineKg &&
-            typeof adjust.newReps === 'number';
-          const reps = followed ? Math.max(nextSlot.reps, adjust.newReps ?? 0) : nextSlot.reps;
-          setRecKg(work);
-          setRecReps(reps);
-          if (!kgDirty) {
-            setKgInput(work);
-            setRepsInput(reps);
-          }
-          const key = climbing
-            ? currentSetIdx === 0
-              ? 'workout.adjust.openerToWorking'
-              : 'workout.adjust.shapeUp'
-            : work === curSlot.kg
-              ? 'workout.adjust.shapeReps'
-              : 'workout.adjust.shapeDown';
-          const msg = followed && work === effKg ? (adjust.msg ?? null) : t(key, { kg: work, reps });
-          setAdjustNotice(msg);
-          nextRec.kg = work;
-          nextRec.reps = reps;
-          nextRec.msg = msg;
-        }
-      }
-
-      // The reps always open on the target shown: the count he typed for the LAST set is not
-      // the next one's (2026-12-20: target 9, the field still held 11, 11 got logged).
-      setRepsInput(nextRec.reps);
-
-      debugLog.event(
-        'adjust',
-        {
-          exercise: currentExercise.name,
-          setIdx: currentSetIdx + 1,
-          fromRecKg: recKg,
-          fromRecReps: recReps,
-          enteredKg: effKg,
-          rating,
-          toRecKg: adjust.adjust && typeof adjust.newKg === 'number' ? adjust.newKg : recKg,
-          toRecReps: adjust.adjust && typeof adjust.newReps === 'number' ? adjust.newReps : recReps,
-          dir: adjust.adjust ? (adjust.dir ?? 'up') : 'hold',
-          reason: adjust.adjust ? (adjust.msg ?? null) : 'no-adjust',
-        },
-        { route: '/app/antrenor/workout', exercise: currentExercise.name, setIdx: currentSetIdx + 1, shownKg: recKg, shownReps: recReps },
-        sessionStart ?? undefined,
-        engineKey,
-      );
-      if (sessionStart) {
-        setLiveRec({ sessionStart, exIdx: safeExIdx, ex: engineKey, setIdx: currentSetIdx + 1, base: nextSlot.kg, ...nextRec });
-      }
+      showNext(currentSetIdx + 1, nextAfterSet({
+        exercise: currentExercise,
+        setIdx: currentSetIdx,
+        rated: [...(history[safeExIdx] ?? []), { reps: repsInput, rating }],
+        recKg, recReps, kg: kgInput, effKg, wasManualOverride, userConfirmed,
+        slotAt, shaped: setShape !== null, sessionStart,
+      }));
     }
 
     if (isLastSetOfExercise) {
@@ -1366,6 +1260,7 @@ function WorkoutScreen(): React.JSX.Element {
     setEditingSet(idx);
     setEditSetKg(String(entry.kg));
     setEditSetReps(String(entry.reps));
+    setEditSetRating(entry.rating);
     setEditSetError(null);
   }
 
@@ -1378,7 +1273,15 @@ function WorkoutScreen(): React.JSX.Element {
         setEditSetError(edit.error);
         return;
       }
-      editSessionSet(safeExIdx, editingSet, edit);
+      if (edit.kg !== entry.kg || edit.reps !== entry.reps || editSetRating !== entry.rating) {
+        editSessionSet(safeExIdx, editingSet, { ...edit, rating: editSetRating });
+        const logged = useWorkoutStore.getState().history[safeExIdx] ?? [];
+        const next = nextAfterEdit({
+          exercise: currentExercise, logged, setIdx: editingSet,
+          slotAt, shaped: setShape !== null, sessionStart, userConfirmed: editSetError !== null,
+        });
+        if (next) showNext(logged.length, next);
+      }
     }
     setEditingSet(null);
   }
@@ -1401,6 +1304,12 @@ function WorkoutScreen(): React.JSX.Element {
     const setIdx = logged.length - 1;
     if (sessionStart) {
       setLiveRec({ sessionStart, exIdx: safeExIdx, ex: currentEngineKey, setIdx, base: slotAt(setIdx).kg, ...next, msg: null });
+    }
+    // The last set of the lift gone during the rest after it: the lift is not finished.
+    if (phase === 'rest' && pendingAdvanceRef.current) {
+      const s = useWorkoutStore.getState();
+      pendingAdvanceRef.current = false;
+      setRestState({ restEndsAt: s.restEndsAt, restInitialSec: s.restInitialSec, pendingAdvance: false });
     }
     setEditingSet(null);
   }
@@ -1540,6 +1449,117 @@ function WorkoutScreen(): React.JSX.Element {
   const setsDone = Math.min(setsTotal, loggedSoFar + (isMidSet ? 1 : 0));
 
   const showLogZone = phase === 'logging' || phase === 'idle' || phase === 'rating';
+  const setEditor = editingSet !== null && (
+      <WorkoutCard
+        tight
+        testID="edit-logged-set"
+        style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+        outerStyle={{ marginBottom: 14 }}
+        padding={12}
+        innerStyle={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
+      >
+        {editableInline && (<>
+        <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
+          {t('workout.editSet.title', { n: editingSet + 1 })}
+        </Text>
+        <TextInput
+          testID="edit-logged-set-kg"
+          value={editSetKg}
+          onChangeText={(v) => { setEditSetKg(v); setEditSetError(null); }}
+          keyboardType="decimal-pad"
+          accessibilityLabel={t('workout.editSet.kgAria')}
+          style={{
+            width: 62,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors.lineStrong,
+            backgroundColor: colors.paper,
+            color: colors.ink,
+            fontSize: 13,
+            textAlign: 'center',
+          }}
+        />
+        <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.kg')}</Text>
+        <TextInput
+          testID="edit-logged-set-reps"
+          value={editSetReps}
+          onChangeText={(v) => { setEditSetReps(v); setEditSetError(null); }}
+          keyboardType="number-pad"
+          accessibilityLabel={t('workout.editSet.repsAria')}
+          style={{
+            width: 52,
+            paddingHorizontal: 8,
+            paddingVertical: 5,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors.lineStrong,
+            backgroundColor: colors.paper,
+            color: colors.ink,
+            fontSize: 13,
+            textAlign: 'center',
+          }}
+        />
+        <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.reps')}</Text>
+        <PressScale
+          testID="edit-logged-set-save"
+          accessibilityRole="button"
+          onPress={saveEditLoggedSet}
+          hitSlop={EDIT_SLOP}
+          style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
+            {t('workout.editSet.save')}
+          </Text>
+        </PressScale>
+        <PressScale
+          testID="edit-logged-set-cancel"
+          accessibilityRole="button"
+          onPress={() => setEditingSet(null)}
+          hitSlop={EDIT_SLOP}
+          style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
+        >
+          <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
+        </PressScale>
+        <View style={{ width: '100%', flexDirection: 'row', gap: 8 }}>
+          {(['usor', 'potrivit', 'greu'] as const).map((r) => {
+            const on = editSetRating === r;
+            return (
+              <PressScale
+                key={r}
+                testID={`edit-logged-set-rating-${r}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${t('istoric.detail.edit.ratingAria')}: ${t(`setRating.options.${r}`)}`}
+                onPress={() => setEditSetRating(r)}
+                style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: on ? colors.brick : colors.line, backgroundColor: on ? withAlpha(colors.brick, 0.18) : colors.paper, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: on ? '700' : '500', color: on ? colors.ink : colors.ink2 }}>{t(`setRating.options.${r}`)}</Text>
+              </PressScale>
+            );
+          })}
+        </View>
+        {editSetError !== null && (
+          <Text testID="edit-logged-set-error" accessibilityRole="alert" style={{ width: '100%', fontSize: 12, color: colors.brickDark }}>
+            {editSetError}
+          </Text>
+        )}
+        </>)}
+        {phase === 'rest' && (
+          <Text testID="edit-logged-set-rest" style={{ width: '100%', fontSize: 13, color: colors.ink2 }}>
+            {t('restOverlay.kicker')} {Math.floor(restCountdown / 60)}:{String(restCountdown % 60).padStart(2, '0')}
+          </Text>
+        )}
+        <DeleteSetControl
+          key={editingSet}
+          n={editingSet + 1}
+          startAsking={!editableInline}
+          onDelete={deleteLoggedSet}
+          {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
+        />
+      </WorkoutCard>
+  );
   const cueKey = getExerciseCueKey(currentExercise.engineName ?? currentExercise.name);
 
   const overlayOpen =
@@ -1884,94 +1904,7 @@ function WorkoutScreen(): React.JSX.Element {
               onEditDone={startEditLoggedSet}
             />
 
-            {editingSet !== null && (
-              <WorkoutCard
-                tight
-                testID="edit-logged-set"
-                style={{ padding: 12, marginBottom: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
-                outerStyle={{ marginBottom: 14 }}
-                padding={12}
-                innerStyle={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}
-              >
-                {editableInline && (<>
-                <Text className="font-mono" style={{ fontSize: 12, color: colors.ink2 }}>
-                  {t('workout.editSet.title', { n: editingSet + 1 })}
-                </Text>
-                <TextInput
-                  testID="edit-logged-set-kg"
-                  value={editSetKg}
-                  onChangeText={(v) => { setEditSetKg(v); setEditSetError(null); }}
-                  keyboardType="decimal-pad"
-                  accessibilityLabel={t('workout.editSet.kgAria')}
-                  style={{
-                    width: 62,
-                    paddingHorizontal: 8,
-                    paddingVertical: 5,
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: colors.lineStrong,
-                    backgroundColor: colors.paper,
-                    color: colors.ink,
-                    fontSize: 13,
-                    textAlign: 'center',
-                  }}
-                />
-                <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.kg')}</Text>
-                <TextInput
-                  testID="edit-logged-set-reps"
-                  value={editSetReps}
-                  onChangeText={(v) => { setEditSetReps(v); setEditSetError(null); }}
-                  keyboardType="number-pad"
-                  accessibilityLabel={t('workout.editSet.repsAria')}
-                  style={{
-                    width: 52,
-                    paddingHorizontal: 8,
-                    paddingVertical: 5,
-                    borderRadius: 8,
-                    borderWidth: 1,
-                    borderColor: colors.lineStrong,
-                    backgroundColor: colors.paper,
-                    color: colors.ink,
-                    fontSize: 13,
-                    textAlign: 'center',
-                  }}
-                />
-                <Text style={{ fontSize: 12, color: colors.ink3 }}>{t('common.reps')}</Text>
-                <PressScale
-                  testID="edit-logged-set-save"
-                  accessibilityRole="button"
-                  onPress={saveEditLoggedSet}
-                  hitSlop={EDIT_SLOP}
-                  style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.brick }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.onBrick }}>
-                    {t('workout.editSet.save')}
-                  </Text>
-                </PressScale>
-                <PressScale
-                  testID="edit-logged-set-cancel"
-                  accessibilityRole="button"
-                  onPress={() => setEditingSet(null)}
-                  hitSlop={EDIT_SLOP}
-                  style={{ paddingHorizontal: 8, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: colors.line }}
-                >
-                  <Text style={{ fontSize: 12, color: colors.ink2 }}>{t('workout.editSet.cancel')}</Text>
-                </PressScale>
-                {editSetError !== null && (
-                  <Text testID="edit-logged-set-error" accessibilityRole="alert" style={{ width: '100%', fontSize: 12, color: colors.brickDark }}>
-                    {editSetError}
-                  </Text>
-                )}
-                </>)}
-                <DeleteSetControl
-                  key={editingSet}
-                  n={editingSet + 1}
-                  startAsking={!editableInline}
-                  onDelete={deleteLoggedSet}
-                  {...(editableInline ? {} : { onKeep: () => setEditingSet(null) })}
-                />
-              </WorkoutCard>
-            )}
+            {setEditor}
 
             {/* Outlier-quarantined sets of this lift + one-tap "it was real". */}
             <QuarantineNotice engineName={currentEngineKey} />
@@ -2060,7 +1993,21 @@ function WorkoutScreen(): React.JSX.Element {
         </View>
       )}
 
-      {phase === 'rest' && (
+      {/* The set just done can be corrected while he rests. */}
+      {phase === 'rest' && currentSetIdx > 0 && (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 }}>
+          <SetHistoryChips
+            totalSets={currentExercise.sets}
+            loggedSets={history[safeExIdx] ?? []}
+            currentSetIdx={currentSetIdx}
+            isBodyweight={currentExercise.isBodyweight ?? false}
+            onEditDone={startEditLoggedSet}
+          />
+          {setEditor}
+        </ScrollView>
+      )}
+
+      {phase === 'rest' && editingSet === null && (
         <RestOverlay
           countdownSec={restCountdown}
           initialRestSec={restInitialSec}

@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 import type { PlannedExercise } from '../../../../lib/engineWrappers';
 import { useWorkoutStore } from '../../../../stores/workoutStore';
 import type { WorkoutState } from '../../../../stores/workoutStore';
-import { moveSetLearning, readSetLearning } from '../../../../lib/setLearning';
+import { moveSetLearning, noteLesson, readSetLearning } from '../../../../lib/setLearning';
 import { debugLog } from '../../../../lib/debugLog';
 import { toast } from '../../../../lib/toast';
 import { t } from '../../../../../i18n/index.js';
@@ -100,6 +100,7 @@ export function useUndoSet({ exercises, form, show, toWorkout }: Args): (n: numb
     const after = useWorkoutStore.getState();
     if (after.history === before.history) return;
     const learnedAfter = readSetLearning();
+    noteLesson(after.history[before.exIdx]?.at(-1)?.timestamp, learnedBefore);
     const keys = [...new Set<string>([
       ...PLACE,
       ...Object.keys(after).filter((k) => after[k as keyof WorkoutState] !== before[k as keyof WorkoutState]),

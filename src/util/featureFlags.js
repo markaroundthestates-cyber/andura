@@ -3380,6 +3380,10 @@ export const FLAGS = Object.freeze({
   //   busy lifts leave the list, the ones on the same station go last; both stay when nothing
   //   else is left. lib/busyToday.ts.
   busy_today_v1: { rollout: 1, default: true },
+  // edit_recomputes_next_v1 — a set corrected from 95 to 65 kg left the next one on the load
+  //   answered to 95. The next recommendation is worked out again from the corrected set.
+  //   lib/nextAfterEdit.ts.
+  edit_recomputes_next_v1: { rollout: 1, default: true },
   // dp_busy_undo_v1 — "Ocupat" pressed by mistake could not be taken back and still counted
   //   toward a crowded station. Back on the lift within three minutes, the list closed or the
   //   swap undone: that mark is dropped. engine/crowdedStations.js. Pinned OFF in fp + sims.

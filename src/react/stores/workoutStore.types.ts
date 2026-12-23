@@ -108,6 +108,8 @@ export interface ExerciseHistoryEntry {
   // dp_refused_rungs_v1 — the load the screen recommended for THIS set. Rides to the
   // durable row as `rk` so a rung he steps past (offered 45, set 41) leaves the ladder.
   recKg?: number;
+  /** The reps recommended for it, so a corrected set is judged against its own target. */
+  recReps?: number;
   // dp_short_rest_v1 — he started it well before the prescribed rest was over (row `sr`).
   shortRest?: true;
   // CALIBRATION set (gym-log arc 2026-06-11): a benchmark over a cold-start rec
@@ -610,7 +612,7 @@ export interface WorkoutActions {
    * The edited set drops its isPR flag when values changed. Invalid target →
    * safe no-op.
    */
-  editSessionSet: (exIdx: number, setIdx: number, edit: { kg: number; reps: number }) => void;
+  editSessionSet: (exIdx: number, setIdx: number, edit: { kg: number; reps: number; rating?: ExerciseHistoryEntry['rating'] }) => void;
   editHistorySet: (
     sessionTs: number,
     exerciseId: string,
