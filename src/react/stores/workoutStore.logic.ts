@@ -16,7 +16,7 @@ import { learnFatigueCurve, saveFatigueCurve, FATIGUE_CURVE_KEY } from '../../en
 import { distillAndPersistBehaviorTuning } from '../../engine/dp/behaviorDistill.js';
 import { debugLog } from '../lib/debugLog';
 import { formatKg } from '../lib/format';
-import { refreshPRRecordsFromLogs, enrichExercisesWithPR } from '../lib/prRecordsWriteback';
+import { refreshPRRecordsFromLogs, enrichExercisesWithPR, savedBefore } from '../lib/prRecordsWriteback';
 import { getTombstones, markTombstones } from '../../util/tombstones.js';
 import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
@@ -241,8 +241,18 @@ export function persistSessionLogs(
     // The rows land before the store does, with the learners in between (seconds on an
     // A13): an app killed there reopens the same session and saves it a second time.
     const own = new Set(newEntries.map((e) => `${e.ts}|${e.ex}`));
+    const ownTs = newEntries.map((e) => e.ts);
+    const again = savedBefore(existing, ownTs);
     const prior = existing.filter((e) => !Number.isFinite(e.ts) || !own.has(`${e.ts}|${e.ex}`));
-    const merged = [...newEntries.slice().reverse(), ...prior].slice(0, LOGS_MAX);
+    // A set he deleted before that second save: its row goes too, here and in the cloud.
+    const kept = new Set(ownTs);
+    const gone = new Set(prior.filter((e) => Number.isFinite(e.ts) && !kept.has(e.ts) && again(e)).map((e) => e.ts));
+    if (gone.size > 0) {
+      markTombstones(gone, DELETED_SET_KEY);
+      const records = DB.get<Array<{ ts?: number }>>('pr-records') ?? [];
+      if (records.some((r) => gone.has(r?.ts as number))) DB.set('pr-records', records.filter((r) => !gone.has(r?.ts as number)));
+    }
+    const merged = [...newEntries.slice().reverse(), ...prior.filter((e) => !gone.has(e.ts))].slice(0, LOGS_MAX);
     DB.set('logs', merged);
     // dp_finisher_sets_v1 — what he adds after his own sets teaches nothing here.
     const learnt = withoutFinishers(merged);
