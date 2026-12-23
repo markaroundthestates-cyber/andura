@@ -1,0 +1,18 @@
+// dp_floor_spare_focus_lift_v1 (plan check 2026-12-23): a beginner with a chest focus on 4 days got two
+// presses and a fly on both upper days, two sets each, and no shoulder lift all week.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { firstWeek, weekSets } from './plan-check/person.js';
+
+const BEGINNER = { days: 4, sex: 'f', data: { experience: 'incepator', age: 25, focusPreset: 'chest' } };
+afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+
+describe('the third focus lift gives its place to a group with none', () => {
+  it('beginner, chest focus, 4 days: shoulders are trained and chest keeps its minimum', async () => {
+    const off = await firstWeek(BEGINNER, { dp_floor_spare_focus_lift_v1: false });
+    expect(weekSets(off).umeri ?? 0).toBe(0);
+    const on = await firstWeek(BEGINNER);
+    expect(weekSets(on).umeri).toBeGreaterThanOrEqual(6);
+    expect(weekSets(on).piept).toBeGreaterThanOrEqual(8);
+    expect(on.map((w) => w.exercises.length)).toEqual(off.map((w) => w.exercises.length)); // a swap, nothing added
+  }, 30000);
+});

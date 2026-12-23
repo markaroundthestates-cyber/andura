@@ -1687,6 +1687,8 @@ function planFromPipeline(userState, options, results, pre) {
     rearDeltFirst: isEnabled('dp_rear_delt_before_curls_v1'),
     // dp_calves_close_legs_v1 — the calves close the leg work, back to back.
     calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
+    // dp_floor_spare_focus_lift_v1 - the 3rd lift of a focus group may seat a group with none.
+    spareFocusLift: isEnabled('dp_floor_spare_focus_lift_v1'),
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).

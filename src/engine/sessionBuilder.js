@@ -5302,7 +5302,9 @@ export function buildSession(cluster, ctx) {
       cap: effectiveCap,
       groupOf,
       isIsolation: (name) => (metaOf(name).tier ?? 2) > COMPOUND_TIER,
-      isHeld: (name) => emphSet.has(groupOf(name)) || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
+      isHeld: (name) => (emphSet.has(groupOf(name))
+          && !(ctx?.spareFocusLift === true && exercises.filter((e) => groupOf(e.name) === groupOf(name)).length > 2))
+        || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
       pickFor: (g, taken) => {
         const moves = new Set([...taken].map((n) => dedupKey(n, metaOf(n))));
         return (pools.find((p) => p.group === g)?.pool ?? [])

@@ -2348,6 +2348,10 @@ export const FLAGS = Object.freeze({
   // dp_calves_close_legs_v1 (founder 2026-12-22) — the calf lifts close the leg work back to
   // back, straight knee before seated. Order only. OFF → pick order. Pinned OFF in fp.
   dp_calves_close_legs_v1: { rollout: 1, default: true },
+  // dp_floor_spare_focus_lift_v1 (plan check 2026-12-23) - a beginner with a chest focus got three chest
+  // lifts of two sets on both upper days and no shoulder lift all week. The third lift of a focus group
+  // may give its place to a group with none. OFF -> focus lifts are never given. Pinned OFF in fp and calibration.
+  dp_floor_spare_focus_lift_v1: { rollout: 1, default: true },
   // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
   // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
   // order. Pinned OFF in fp and calibration.
