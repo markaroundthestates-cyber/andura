@@ -27,7 +27,7 @@ import {
   NOF1_ARMS,
 } from './dp/nof1.js';
 import { ceilingE1RM, gainDecay, deficitClimbFactor, tendonLoadRateCap, classifyPattern, transferCompatibleLifts, samePatternTrainedSince } from './dp/ceiling.js';
-import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js'; import { curlShare, curlRound } from './dp/curlTransfer.js'; import { firstLoadByRisk } from './dp/failRisk.js'; import { firstSetTarget } from './dp/firstSet.js';
+import { populationPriorE1RM, lightLiftTransfer } from './dp/populationPrior.js'; import { ownStart } from './dp/ownScale.js'; import { curlShare, curlRound } from './dp/curlTransfer.js'; import { firstLoadByRisk } from './dp/failRisk.js'; import { machineTransferShare } from './dp/machineStart.js'; import { firstSetTarget } from './dp/firstSet.js';
 import { sanityCheckSet, logOutlier, ownLoadsForGuard } from './dp/anomalyGuard.js';
 import { quarantineSet, isQuarantined } from './dp/logQuarantine.js';
 import { isEgoJump, egoCappedKg } from './dp/egoCap.js';
@@ -1160,7 +1160,7 @@ export const DP = {
   // @param {string} ex new exercise engineName
   // @param {number} repTarget rep target to back-solve the seed at
   // @returns {{kg:number, source:string, ratio:number}|null}
-  coldStartTransfer(ex, repTarget) {
+  coldStartTransfer(ex, repTarget, sex = /** @type {any} */ (this)._sex) {
     if (!this._e1rmEligible(ex)) return null;
     const rt = repTarget ?? 10;
     const sources = getTransferSources(ex, getExerciseMetadata, this._loggedExerciseNames());
@@ -1176,7 +1176,7 @@ export const DP = {
       // machine_barbell 1.00 that seeded Back Squat 220 off a 230 leg press, founder P0).
       const ratio = getSimilarityMultiplier(ex, src,
         (n) => getExerciseMetadata(n)?.equipment_type, (n) => classifyPattern(n))
-        * lightLiftTransfer(ex, src) * curlShare(ex, src) * firstLoadMargin(ex, src, (n) => getExerciseMetadata(n)?.equipment_type, classifyPattern);
+        * lightLiftTransfer(ex, src) * curlShare(ex, src) * machineTransferShare(ex, src, sex) * firstLoadMargin(ex, src, (n) => getExerciseMetadata(n)?.equipment_type, classifyPattern);
       const raw = this._kgFromE1RM(srcE1RM * ratio, rt); // before any pin (dp/barReady.js)
       const kg = firstLoadByRisk(ex, raw, curlRound(ex, src, (w) => this.roundToStep(w, ex), (w) => getPrevWeightGym(w, ex)), (w) => getPrevWeightGym(w, ex));
       if (kg > 0) return { kg, source: src, ratio, raw };
@@ -2939,7 +2939,7 @@ export function getInitialRecommendation(exerciseName, ctx) {
   // legacy raw-kg similar loop below; falls through to it / to the profile fallback
   // when no related e1RM exists.
   if (isEnabled('dp_transfer_coldstart_v1')) {
-    const seed = DP.coldStartTransfer(exerciseName, 10);
+    const seed = DP.coldStartTransfer(exerciseName, 10, ctx?.sex);
     if (seed && seed.kg > 0) {
       const rounded = roundToEquipmentWeight(seed.kg, exerciseName);
       return {

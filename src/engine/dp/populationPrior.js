@@ -18,6 +18,7 @@
 import { classifyPattern } from './ceiling.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { isOneArmCable } from '../exerciseMapping.js';
+import { machineStartShare } from './machineStart.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 // ── POPULATION PRIOR (spec §9) — LIVE: dp_population_prior_v1 is ON (rollout 1) ──
@@ -266,7 +267,7 @@ export function populationPriorE1RM(ex, profile) {
       ? COLDSTART_EQUIP_AXIS[meta.equipment_type]
       : 0.80; // unknown equipment → the conservative cable-level axis
   const oneLeg = isEnabled('dp_coldstart_light_lifts_v1') && ONE_LEG_RE.test(ex) ? ONE_SIDE_SHARE : 1;
-  const lightF = lightLiftShare(ex) * oneLeg * lighterStartShare(ex, exp, sexKey);
+  const lightF = lightLiftShare(ex) * oneLeg * lighterStartShare(ex, exp, sexKey) * machineStartShare(ex, sexKey);
   const e1rm = ratio * bw * sexF * ageF * COLDSTART_CONFIDENCE_PENALTY * eqF * lightF;
   if (!(e1rm > 0)) return null;
   return { e1rm, sigma: POPULATION_SIGMA, pattern };

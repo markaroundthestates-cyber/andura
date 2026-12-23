@@ -4,6 +4,7 @@
 // lift nobody described is treated as the first class.
 
 import { getExerciseMetadata } from '../exerciseLibrary.js';
+import { isPressMachine } from './machineStart.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 /** Bar lifts he can let go of, or that end on the floor or the hips. */
@@ -37,6 +38,8 @@ export function failRisk(ex) {
 
 /** Share of the worked-out first load such a lift opens at. */
 export const CAREFUL_SHARE = 0.85;
+/** A press machine's wide pins may not add more than this: 13 kg opened on the 15 pin. */
+const PIN_UP = 1.1;
 
 /**
  * The first load of a lift never done (dp_first_load_by_risk_v1): where a failed rep has a price it
@@ -47,6 +50,7 @@ export const CAREFUL_SHARE = 0.85;
  * @returns {number}
  */
 export function firstLoadByRisk(ex, kg, round, prev) {
+  if (isPressMachine(ex)) return round(kg) > kg * PIN_UP ? pinUnder(kg, round, prev) : round(kg);
   if (!isEnabled('dp_first_load_by_risk_v1') || failRisk(ex) === 'drops' || /^leg press( calf raise)?$/i.test(ex)) return round(kg);
   return pinUnder(kg * CAREFUL_SHARE, round, prev);
 }

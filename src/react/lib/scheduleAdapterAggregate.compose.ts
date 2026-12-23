@@ -411,7 +411,7 @@ function toPlannedExercise(
   // e1RM for (normalizing the rep scheme) before falling to the population prior.
   const transferSeed =
     !isBw && !hasHistory && isEnabled('dp_transfer_coldstart_v1')
-      ? DP.coldStartTransfer(engineEx.name, seedReps)
+      ? DP.coldStartTransfer(engineEx.name, seedReps, sexRaw)
       : null;
   // F6c #33 — population-prior cold-start (flag dp_population_prior_v1, default OFF
   // → null → byte-identical). Fires ONLY when transfer found NO related lift: seed
