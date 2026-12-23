@@ -18,7 +18,7 @@ const MAIN_WEIGHT = 0.1;
 const WORKED_SETS = 2;
 /** The day's second session counts as a whole one from this share of the first one's sets
  *  (a bonus is 60%, extraDay.js). */
-const WHOLE_SESSION = 0.75;
+export const WHOLE_SESSION = 0.75;
 /** Sets logged after midnight, up to this hour, belong to the evening before (secondSession.js). */
 const DAY_STARTS_AT = 4;
 const DAY_MS = 86_400_000;
@@ -27,7 +27,7 @@ const DAY_MS = 86_400_000;
 export const mainGroups = (cluster) => Object.entries(CLUSTER_BIG6_TO_BIG11_WEIGHT[cluster ?? ''] ?? {})
   .filter(([, w]) => w >= MAIN_WEIGHT).map(([g]) => g);
 /** 'legs' and 'lower' are the same work. @param {string|null} a @param {string|null} b */
-const sameWork = (a, b) => mainGroups(a).join() === mainGroups(b).join();
+export const sameWork = (a, b) => mainGroups(a).join() === mainGroups(b).join();
 
 /**
  * The sessions of the last 14 days up to `date`, oldest first, each with the planned cluster it did.
@@ -72,7 +72,7 @@ export function weekSessions(recentSessions, date, dayIdx, plan, groupOf) {
 
 /** The planned days nobody did yet; a session takes its own day, then a missed one, then one ahead.
  *  @param {PlannedDay[]} plan @param {WeekSession[]} sessions */
-function notDone(plan, sessions) {
+export function notDone(plan, sessions) {
   const left = [...plan];
   for (const s of sessions) {
     if (!s.cluster || s.day < 0) continue;
@@ -123,7 +123,7 @@ export function owedTonight({ plan, sessions, today, blocked, recoveryState }) {
 }
 
 /** Cost of planning a group `gap` days after it was trained. @param {number} gap */
-const tooSoon = (gap) => (gap <= 1 ? 10 : gap === 2 ? 3 : 0);
+export const tooSoon = (gap) => (gap <= 1 ? 10 : gap === 2 ? 3 : 0);
 
 /** @template T @param {T[]} xs @returns {Generator<T[]>} the given order first */
 function* orders(xs) {
