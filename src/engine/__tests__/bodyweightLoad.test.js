@@ -122,6 +122,15 @@ describe('isBodyweightExercise — bodyweight stations (dp_station_bodyweight_v1
     }
   });
 
+  it('sit-ups on a bench, ball work and the like load the body; a plate counts as itself', () => {
+    for (const n of ['Decline Sit-up', 'Bench Sit-up', 'Roman Chair Sit-up', 'Captains Chair Knee Raise', 'Reverse Crunch Decline Bench',
+      'Stability Ball Crunch', 'Stability Ball Pike', 'Stability Ball Rollout', 'Weighted Hyperextension']) {
+      expect(isBodyweightExercise(n), n).toBe(true);
+      expect(effectiveLoadKg(n, 10, 88), n).toBe(10);
+    }
+    expect(isBodyweightExercise('Weighted Sit-up')).toBe(false); // a dumbbell lift, priced as one
+  });
+
   it('a Reverse Hyperextension machine (real pendulum load) stays loaded', () => {
     expect(isBodyweightExercise('Reverse Hyperextension')).toBe(false);
   });

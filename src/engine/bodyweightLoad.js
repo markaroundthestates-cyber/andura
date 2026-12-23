@@ -62,6 +62,11 @@ const BODYWEIGHT_STATIONS = new Set([
   '45° Hyperextension', 'Roman Chair Back Extension', 'GHD Back Extension', 'Glute-Ham Raise',
   // A wheel and a captain's chair take no plates; they opened at 15-55 kg.
   'Ab Wheel Rollout', 'Captains Chair Leg Raise',
+  // Filed 'machine' for the bench, the ball or the bar; the only weight is a plate held by hand
+  // (Decline Sit-up opened at 40-60 kg on the chest).
+  'Decline Sit-up', 'Bench Sit-up', 'Roman Chair Sit-up', 'Captains Chair Knee Raise', 'Reverse Crunch Decline Bench',
+  'Stability Ball Crunch', 'Stability Ball Pike', 'Stability Ball Rollout', 'Stability Ball Stir the Pot',
+  'Weighted Hyperextension', 'Smith Inverted Row',
 ]);
 
 /**
@@ -86,7 +91,7 @@ const PATTERN_FRACTIONS = /** @type {Array<[RegExp, number]>} */ ([
   [/\b(plank|hold|hang|dead bug|bird dog|hollow|superman|wall sit|l-sit|dragon flag|windshield|copenhagen|body saw|scapular|ab wheel)\b/i, 0],
   [/\b(hyperextension|reverse hyper|back extension)\b/i, 0],
   // Hanging ab work (leg/knee raise, toes-to-bar) — core, no bodyweight load.
-  [/\b(leg raise|knee raise|toes-to-bar|garhammer|v-up|crunch|heel tap|reverse crunch)\b/i, 0],
+  [/\b(leg raise|knee raise|toes-to-bar|garhammer|v-up|crunch|sit-up|stability ball|heel tap|reverse crunch)\b/i, 0],
   // Pull-up / chin-up family — full bodyweight through the arms.
   [/\b(pull-up|pullup|chin-up|chinup|chin up|pull up|muscle-up|toes-to-bar)\b/i, 1.0],
   // Dip family — full bodyweight (bench dip is lighter but still ~upper-body).
