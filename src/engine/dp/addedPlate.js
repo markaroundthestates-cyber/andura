@@ -183,9 +183,9 @@ export function firstPlateRec(dp, ex, { nowMs, holdBack, lighterWeek }) {
   return { rec: {
     kg: share + kg, repsTarget: reps, rir: 2, status,
     statusColor: kg > 0 || status === 'ON TARGET' ? 'var(--green)' : 'var(--accent)',
-    statusLabel: kg > 0 ? '🟢 Adaugam greutate' : s.failed > 0 ? '🟡 Usuram putin' : '🟢 Urcam reps',
+    statusLabel: kg > 0 ? '🟢 Urcam un pas' : s.failed > 0 ? '🟡 Usuram putin' : '🟢 Urcam reps',
     progressionNote: kg > 0 ? `${s.last} reps in toate seturile · azi adaugam ${kg} kg si tintim ${reps} reps.`
-      : s.failed > 0 ? `Cu greutate a fost prea greu · azi doar corpul, ${reps} reps.`
+      : s.failed > 0 ? `Azi doar corpul, ${reps} reps.`
         : `Ultima data: ${s.last} reps · azi ${reps}.`,
     progressionStage: 1, intensityLabel: dp.getIntensityLabel(2), repsRange: `${s.lo}–${s.hi}`,
   } };
@@ -247,7 +247,7 @@ function ownStep(result, share, state, have, real) {
     const kg = have.find((p) => p > from + 0.25 && p - from <= STEP_MAX);
     if (kg) {
       Object.assign(result, {
-        kg: share + kg, repsTarget: last.lo, status: 'INCREASE', statusColor: 'var(--green)', statusLabel: '🟢 Adaugam greutate',
+        kg: share + kg, repsTarget: last.lo, status: 'INCREASE', statusColor: 'var(--green)', statusLabel: '🟢 Urcam un pas',
         progressionNote: `Toate seturile complete · azi ${kg} kg si tintim ${last.lo} reps.`,
       });
       return;
