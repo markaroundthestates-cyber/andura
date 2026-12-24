@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { gotoPath, goBack } from '../../../lib/nav';
 import { SubHeader } from '../../../components/SubHeader';
@@ -28,6 +28,12 @@ import { t } from '../../../../src/i18n/index.js';
 
 export default function TimeBudget(): React.JSX.Element {
   const { colors, isDark } = useTheme();
+  // "Want something else today?" passes its choice on to the preview.
+  const { overrideKind, intensityMod, differentMuscleCluster } = useLocalSearchParams<{
+    overrideKind?: string;
+    intensityMod?: string;
+    differentMuscleCluster?: string;
+  }>();
   useEffect(dropOldPick, []);
   // Today's pick, else the usual minutes of this weekday.
   const todayMin = useWorkoutStore(() => pickedMinutes());
@@ -212,7 +218,16 @@ export default function TimeBudget(): React.JSX.Element {
           <PulseButton
             testID="time-budget-continue"
             label={t('energyCheck.submitCta')}
-            onPress={() => router.push(gotoPath('workout-preview') as never)}
+            onPress={() =>
+              router.push(
+                (overrideKind
+                  ? {
+                      pathname: gotoPath('workout-preview'),
+                      params: { overrideKind, intensityMod, ...(differentMuscleCluster ? { differentMuscleCluster } : {}) },
+                    }
+                  : gotoPath('workout-preview')) as never,
+              )
+            }
             trailingIcon={<ArrowRight size={16} color={colors.onAccent} />}
           />
         </View>

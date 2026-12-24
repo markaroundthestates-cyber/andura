@@ -16,6 +16,8 @@ vi.mock('../../../lib/engineWrappers', async (importOriginal) => ({
 
 import { ScheduleOverride } from '../../../routes/screens/antrenor/ScheduleOverride';
 import { getAlternativeClusterOptions } from '../../../lib/engineWrappers';
+import { TimeBudget } from '../../../routes/screens/antrenor/TimeBudget';
+import { useWorkoutStore } from '../../../stores/workoutStore';
 // i18n locale pin — these specs assert RO copy (Schimbi planul de azi /
 // Mai usor / Mai greu / etc). Force RO so the i18n indirection resolves
 // to the RO assertion targets. EN coverage is locked separately by
@@ -44,6 +46,7 @@ function renderOverride() {
     <MemoryRouter initialEntries={['/app/antrenor/schedule-override']}>
       <Routes>
         <Route path="/app/antrenor/schedule-override" element={<ScheduleOverride />} />
+        <Route path="/app/antrenor/time-budget" element={<LocationProbe />} />
         <Route path="/app/antrenor/workout-preview" element={<LocationProbe />} />
       </Routes>
     </MemoryRouter>
@@ -115,7 +118,7 @@ describe('ScheduleOverride — intensityMod mapping flow', () => {
     renderOverride();
     fireEvent.click(screen.getByRole('button', { name: /Mai usor/i }));
     const probe = screen.getByTestId('probe');
-    expect(probe).toHaveAttribute('data-pathname', '/app/antrenor/workout-preview');
+    expect(probe).toHaveAttribute('data-pathname', '/app/antrenor/time-budget');
     expect(probe.textContent).toContain('"intensityMod":"minus"');
     expect(probe.textContent).toContain('"overrideKind":"easier"');
   });
@@ -221,6 +224,52 @@ describe('ScheduleOverride — group list still loading (founder 2026-10-10)', (
       </MemoryRouter>
     );
     await waitFor(() => expect(getAlternativeClusterOptions).toHaveBeenCalledWith(undefined, 'UPPER'));
+  });
+});
+
+// Founder 2026-12-24, at the gym: after "something else today" there was no way to invite his
+// friend, because the friends (and the minutes) are picked on the time screen it jumped over.
+describe('ScheduleOverride — the minutes and the friends are picked for a changed plan too', () => {
+  afterEach(() => {
+    localStorage.removeItem('wv2-partner');
+    useWorkoutStore.setState({ sessionStart: null, sessionTrainWith: [] });
+  });
+
+  function renderFlow() {
+    return render(
+      <MemoryRouter initialEntries={['/app/antrenor/schedule-override']}>
+        <Routes>
+          <Route path="/app/antrenor/schedule-override" element={<ScheduleOverride />} />
+          <Route path="/app/antrenor/time-budget" element={<TimeBudget />} />
+          <Route path="/app/antrenor/workout-preview" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it('another group, then a friend, then the preview of that group', async () => {
+    localStorage.setItem('wv2-partner', JSON.stringify([{ uid: 'friend-1', name: 'Alex', addedAt: 1700000000000 }]));
+    vi.mocked(getAlternativeClusterOptions).mockResolvedValue([{ cluster: 'push', label: 'Push', recommended: true }]);
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Alta grupa/i }));
+    fireEvent.click(await screen.findByTestId('override-group-push'));
+    fireEvent.click(screen.getByTestId('with-chip-friend-1'));
+    fireEvent.click(screen.getByTestId('time-budget-continue'));
+    const probe = screen.getByTestId('probe');
+    expect(probe).toHaveAttribute('data-pathname', '/app/antrenor/workout-preview');
+    expect(JSON.parse(probe.textContent ?? '')).toEqual({
+      overrideKind: 'different-muscle',
+      intensityMod: 'normal',
+      differentMuscleCluster: 'push',
+    });
+    expect(useWorkoutStore.getState().sessionTrainWith).toEqual(['friend-1']);
+  });
+
+  it('with a session under way, straight to the preview', () => {
+    useWorkoutStore.setState({ sessionStart: 1700000000000 });
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Mai usor/i }));
+    expect(screen.getByTestId('probe')).toHaveAttribute('data-pathname', '/app/antrenor/workout-preview');
   });
 });
 

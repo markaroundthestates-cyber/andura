@@ -35,6 +35,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
 import { getAlternativeClusterOptions } from '../../../lib/engineWrappers';
+import { useWorkoutStore } from '../../../stores/workoutStore';
 import { t } from '../../../../i18n/index.js';
 import type { IntensityMod } from './EnergyCheck';
 
@@ -91,18 +92,25 @@ export function ScheduleOverride(): JSX.Element {
 
   const hasGroupPicker = !groupsLoaded || groupOptions.length > 0;
 
+  // The time screen is where the minutes and today's friends are picked: a changed plan goes
+  // through it too (founder 2026-12-24: no way to invite a friend after "something else").
+  // A session under way already has both.
+  function nextScreen(): string {
+    return gotoPath(useWorkoutStore.getState().sessionStart === null ? 'time-budget' : 'workout-preview');
+  }
+
   function handleSelect(kind: OverrideKind): void {
     if (kind === 'different-muscle' && hasGroupPicker) {
       setGroupsOpen((open) => !open);
       return;
     }
-    navigate(gotoPath('workout-preview'), {
+    navigate(nextScreen(), {
       state: { overrideKind: kind, intensityMod: intensityFor(kind) },
     });
   }
 
   function handlePickGroup(cluster: string): void {
-    navigate(gotoPath('workout-preview'), {
+    navigate(nextScreen(), {
       state: {
         overrideKind: 'different-muscle' satisfies OverrideKind,
         intensityMod: intensityFor('different-muscle'),

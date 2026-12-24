@@ -17,7 +17,7 @@
 //   - ADR 025 skippable pre-session time budget (engine tail-first trim)
 
 import { useEffect, type JSX } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { gotoPath } from '../../../lib/navigation';
 import { SubHeader } from '../../../components/SubHeader';
@@ -34,6 +34,8 @@ import { dropOldPick, pickedMinutes, pickToday, TIME_CHOICES } from '../../../li
 
 export function TimeBudget(): JSX.Element {
   const navigate = useNavigate();
+  // "Want something else today?" passes its choice on to the preview.
+  const { state } = useLocation();
   useEffect(dropOldPick, []);
   // Today's pick, else the usual minutes of this weekday.
   const todayMin = useWorkoutStore(() => pickedMinutes());
@@ -48,7 +50,7 @@ export function TimeBudget(): JSX.Element {
   function handleContinue(): void {
     // sessionTimeBudgetMin is already committed to the store on each chip tap, so
     // composePlannedWorkoutToday (read in WorkoutPreview) sees it before composing.
-    navigate(gotoPath('workout-preview'));
+    navigate(gotoPath('workout-preview'), state?.overrideKind ? { state } : undefined);
   }
 
   function handleBack(): void {

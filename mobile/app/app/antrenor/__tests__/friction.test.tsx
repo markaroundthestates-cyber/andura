@@ -26,6 +26,7 @@ import PainButton from '../pain-button';
 import EquipmentSwap from '../equipment-swap';
 import AparateLipsa from '../aparate-lipsa';
 import ScheduleOverride from '../schedule-override';
+import TimeBudget from '../time-budget';
 import { ScheduleDayPreviewSheet } from '../../../../components/Calendar/ScheduleDayPreviewSheet';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
 import { isPinnedPainful, clearPainPin, pinPain } from '../../../../../src/engine/dp/painMemory.js';
@@ -240,10 +241,27 @@ describe('ScheduleOverride (W3c)', () => {
     fireEvent.press(screen.getByTestId('schedule-override-option-easier'));
     expect(pushMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        pathname: '/app/antrenor/workout-preview',
+        pathname: '/app/antrenor/time-budget',
         params: { overrideKind: 'easier', intensityMod: 'minus' },
       }),
     );
+  });
+
+  // Founder 2026-12-24, at the gym: after "something else today" there was no way to invite his
+  // friend, because the friends (and the minutes) are picked on the time screen it jumped over.
+  it('the time and friends screen passes the picked group on to the preview', () => {
+    mockParams = { overrideKind: 'different-muscle', intensityMod: 'normal', differentMuscleCluster: 'push' };
+    render(<TimeBudget />);
+    fireEvent.press(screen.getByTestId('time-budget-continue'));
+    expect(pushMock).toHaveBeenCalledWith({ pathname: '/app/antrenor/workout-preview', params: mockParams });
+  });
+
+  it('with a session under way, straight to the preview', () => {
+    useWorkoutStore.setState({ sessionStart: 1700000000000 });
+    render(<ScheduleOverride />);
+    fireEvent.press(screen.getByTestId('schedule-override-option-easier'));
+    expect(pushMock).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/app/antrenor/workout-preview' }));
+    useWorkoutStore.setState({ sessionStart: null });
   });
 });
 

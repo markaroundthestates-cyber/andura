@@ -12,6 +12,7 @@ import { PressScale } from '../../../components/Press';
 import { PulseCard } from '../../../components/pulse/PulseCard';
 import { useEntrance } from '../../../lib/motion';
 import { getAlternativeClusterOptions } from '../../../../src/react/lib/engineWrappers';
+import { useWorkoutStore } from '../../../../src/react/stores/workoutStore';
 import { useTheme } from '../../../lib/theme';
 import { t } from '../../../../src/i18n/index.js';
 
@@ -69,20 +70,27 @@ export default function ScheduleOverride(): React.JSX.Element {
 
   const hasGroupPicker = !groupsLoaded || groupOptions.length > 0;
 
+  // The time screen is where the minutes and today's friends are picked: a changed plan goes
+  // through it too (founder 2026-12-24: no way to invite a friend after "something else").
+  // A session under way already has both.
+  function nextScreen(): string {
+    return gotoPath(useWorkoutStore.getState().sessionStart === null ? 'time-budget' : 'workout-preview');
+  }
+
   function handleSelect(kind: OverrideKind): void {
     if (kind === 'different-muscle' && hasGroupPicker) {
       setGroupsOpen((open) => !open);
       return;
     }
     router.push({
-      pathname: gotoPath('workout-preview'),
+      pathname: nextScreen(),
       params: { overrideKind: kind, intensityMod: intensityFor(kind) },
     } as never);
   }
 
   function handlePickGroup(cluster: string): void {
     router.push({
-      pathname: gotoPath('workout-preview'),
+      pathname: nextScreen(),
       params: {
         overrideKind: 'different-muscle',
         intensityMod: intensityFor('different-muscle'),
