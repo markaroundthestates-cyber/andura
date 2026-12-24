@@ -29,7 +29,7 @@ describe('no equipment', () => {
   }, 30000);
 
   it('flags off: the pull-ups and dips he cannot do (what this fixes)', async () => {
-    const w = await week({ equipmentProfile: ['bodyweight'] }, { dp_no_bar_no_bar_lifts_v1: false, dp_bodyweight_ladder_v1: false });
+    const w = await week({ equipmentProfile: ['bodyweight'] }, { dp_no_bar_no_bar_lifts_v1: false, dp_bodyweight_ladder_v1: false, dp_beginner_level_v1: false });
     expect(names(w)).toEqual(expect.arrayContaining(['Pull-up', 'Dip', 'Diamond Push-up']));
   }, 30000);
 

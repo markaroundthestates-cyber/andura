@@ -636,7 +636,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -721,7 +721,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -1144,7 +1144,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -2515,7 +2515,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -3562,7 +3562,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4111,7 +4111,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4238,7 +4238,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4280,7 +4280,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4322,7 +4322,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4533,7 +4533,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4575,7 +4575,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4617,7 +4617,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4787,7 +4787,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4829,7 +4829,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -4955,7 +4955,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -5632,7 +5632,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -5887,7 +5887,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -7514,7 +7514,7 @@
     "muscle_target_secondary": [
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -7600,7 +7600,7 @@
       "picioare-hamstrings",
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8268,7 +8268,7 @@
     "muscle_target_secondary": [
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8310,7 +8310,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8398,7 +8398,7 @@
       "triceps",
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8566,7 +8566,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8608,7 +8608,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8650,7 +8650,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8693,7 +8693,7 @@
       "triceps",
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8944,7 +8944,7 @@
     "tier": 2,
     "muscle_target_primary": "umeri",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -8986,7 +8986,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -9028,7 +9028,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11182,7 +11182,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11308,7 +11308,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11478,7 +11478,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11728,7 +11728,7 @@
       "picioare-hamstrings",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -11853,7 +11853,7 @@
     "tier": 1,
     "muscle_target_primary": "picioare-quads",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -12022,7 +12022,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -12065,7 +12065,7 @@
       "umeri",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -12554,7 +12554,7 @@
     "tier": 1,
     "muscle_target_primary": "picioare-quads",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -13038,7 +13038,7 @@
     "tier": 1,
     "muscle_target_primary": "picioare-quads",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -13439,7 +13439,7 @@
     "tier": 2,
     "muscle_target_primary": "picioare-quads",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -13644,7 +13644,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -13854,7 +13854,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14062,7 +14062,7 @@
     "tier": 1,
     "muscle_target_primary": "picioare-hamstrings",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14315,7 +14315,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14640,7 +14640,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14682,7 +14682,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14724,7 +14724,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14925,7 +14925,7 @@
     "tier": 3,
     "muscle_target_primary": "picioare-hamstrings",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -14965,7 +14965,7 @@
     "tier": 3,
     "muscle_target_primary": "picioare-hamstrings",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -16470,7 +16470,7 @@
       "picioare-hamstrings",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -19042,7 +19042,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20220,7 +20220,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20262,7 +20262,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20305,7 +20305,7 @@
       "biceps",
       "antebrate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20516,7 +20516,7 @@
       "biceps",
       "antebrate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20558,7 +20558,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20600,7 +20600,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -20883,7 +20883,7 @@
     "muscle_target_secondary": [
       "piept"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -21738,7 +21738,7 @@
     "muscle_target_secondary": [
       "piept"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -22477,7 +22477,7 @@
     "tier": 2,
     "muscle_target_primary": "antebrate",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -22932,7 +22932,7 @@
     "tier": 3,
     "muscle_target_primary": "antebrate",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -23190,7 +23190,7 @@
     "muscle_target_secondary": [
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -23819,7 +23819,7 @@
     "muscle_target_secondary": [
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -23903,7 +23903,7 @@
     "muscle_target_secondary": [
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -23945,7 +23945,7 @@
     "muscle_target_secondary": [
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -23987,7 +23987,7 @@
     "muscle_target_secondary": [
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -24029,7 +24029,7 @@
     "muscle_target_secondary": [
       "fese"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -24072,7 +24072,7 @@
       "fese",
       "picioare-quads"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -24115,7 +24115,7 @@
       "fese",
       "picioare-quads"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -24157,7 +24157,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25171,7 +25171,7 @@
     "tier": 2,
     "muscle_target_primary": "core",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25294,7 +25294,7 @@
     "muscle_target_secondary": [
       "umeri"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25337,7 +25337,7 @@
       "umeri",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25381,7 +25381,7 @@
       "umeri",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25466,7 +25466,7 @@
       "antebrate",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25634,7 +25634,7 @@
       "antebrate",
       "spate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25677,7 +25677,7 @@
       "umeri",
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -25719,7 +25719,7 @@
     "muscle_target_secondary": [
       "triceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26165,7 +26165,7 @@
     "tier": 2,
     "muscle_target_primary": "core",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26328,7 +26328,7 @@
     "muscle_target_secondary": [
       "umeri"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26490,7 +26490,7 @@
     "muscle_target_secondary": [
       "antebrate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26533,7 +26533,7 @@
       "antebrate",
       "umeri"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26576,7 +26576,7 @@
       "umeri",
       "antebrate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26662,7 +26662,7 @@
       "spate",
       "antebrate"
     ],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -26704,7 +26704,7 @@
     "muscle_target_secondary": [
       "umeri"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",

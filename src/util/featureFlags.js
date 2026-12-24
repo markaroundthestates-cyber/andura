@@ -3703,6 +3703,11 @@ export const FLAGS = Object.freeze({
   //   in the plan, and it is never pre-picked in a swap, until he has done a set of 8 (dp/barReady.js).
   //   Pinned OFF in fp + sims.
   dp_pike_careful_v1: { rollout: 1, default: true },
+  // dp_beginner_level_v1 (2026-12-24) - only the plan's pool read skill_level: the swap list and a busy station
+  //   gave a beginner any lift, and pull-ups and dips stood in his plan. ON: the lists leave out what is above
+  //   him while anything else is free, and a pull-up or a dip he never did gives its slot, with its sets, to a
+  //   lift he can do (dp/barReady.js, substitution.ts). Pinned OFF in fp + sims.
+  dp_beginner_level_v1: { rollout: 1, default: true },
   // dp_first_set_go_on_v1 (2026-12-23) — the screen says to go on while it is easy, then more than 3 times
   //   the asked reps was read as a typo and the load stayed. ON: where that line is shown up to 30 reps
   //   count, over 60 is a typo (dp/firstSet.js). Pinned OFF in fp + sims.

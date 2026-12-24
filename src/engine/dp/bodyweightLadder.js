@@ -41,6 +41,8 @@ const FLOOR_BACK = new Set(['Superman', 'Prone Y Raise', 'Prone T Raise']);
 /** Most sets of one lift in a day, when two of a family become one. */
 const MAX_SETS = 5;
 const ladderOf = (/** @type {string} */ name) => LADDERS.find((l) => l.also?.includes(name) || l.rungs.some(([n]) => n === name));
+/** One of the variants above. @param {string} name @returns {boolean} */
+export const isRung = (name) => LADDERS.some((l) => l.rungs.some(([n]) => n === name));
 /** Lifts on a bar he has: kept, unless he can do almost none; then the ladder of the same muscle. */
 const ON_A_BAR = /** @type {Record<string, number>} */ ({ 'Pull-up': 1, 'Chin-up': 1, 'Inverted Row Bar': 1, Dip: 0 });
 

@@ -1042,7 +1042,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     if (meta.tier > maxTier || ONLY_HIS_PICK.has(name)) continue;
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
-    if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
+    if (skillRankOf(meta) > maxSkill && !prNames.has(name) && !liftPick?.regular?.has(name)) continue; // capability gate; a lift he has done (or said yes to) stays his
     if (!equipmentOk(meta, available, name, prNames.has(name))) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered
     // regardless of status (don't yank a lift out from under an existing user).
