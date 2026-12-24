@@ -12,7 +12,7 @@ import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exercise
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
 import { calvesCloseLegs, chestIsoAfterPress, chestPressFirst, isolationBeforeArms, rearDeltBeforeCurls, shrugAfterCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
-import { sorePartOrder, soreStandIn } from './dp/painLifts.js';
+import { painMarker, sorePartOrder, soreStandIn } from './dp/painLifts.js';
 import { EXERCISE_TIER_RANK, onlyHisPick, tierSelectScore, coachSelectable, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
 import { orderLifts } from './liftOrder.js';
@@ -1163,12 +1163,12 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       const token = movementKey(e.name, e.meta).split('::')[1] ?? '';
       (isExcludedMovement(e.name, token, excludedMovements) ? dropped : kept).push(e);
     }
-    // A stand-in replaces what the pain took out; it does not bring in a muscle he did not train.
-    if (dropped.length === 0) {
-      for (const e of kept.filter((x) => soreStandIn(x.name, excludedMovements.tokens) && !prNames.has(x.name))) {
-        kept.splice(kept.indexOf(e), 1);
-        dropped.push(e);
-      }
+    // A stand-in replaces what the pain took out; it does not bring in a muscle he did not train, nor a load where he had none.
+    const loaded = (e) => e.meta.equipment_type !== ALWAYS_AVAILABLE_EQUIPMENT;
+    const forNothing = kept.filter((x) => soreStandIn(x.name, excludedMovements.tokens) && !prNames.has(x.name) && !dropped.some((d) => loaded(d) || !loaded(x)));
+    for (const e of forNothing) {
+      kept.splice(kept.indexOf(e), 1);
+      dropped.push(e);
     }
     // Only apply the removal when at least one SAFE option survives for the muscle —
     // otherwise keep the (contraindicated) pool rather than emit an empty group. The
@@ -2015,8 +2015,8 @@ export function buildSession(cluster, ctx) {
   // lifts are never handed back) and a lumbar-pain full day with 0 leg lifts. When the leg
   // pools hold <=1 lift, the tier-3 bodyweight leg lifts join past the tier cap — through the
   // same exclusions — so the day is never empty.
-  const withBodyweightLifts = (group) => dropEquipmentMissing(
-    poolForGroup(group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
+  const withBodyweightLifts = (group, noStation = false) => dropEquipmentMissing(
+    poolForGroup(group, noStation ? new Set([...available, NO_STATION]) : available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
       .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
   );
   if (ctx?.legDayBodyweightFill === true && maxTier < 3) {
@@ -2033,6 +2033,7 @@ export function buildSession(cluster, ctx) {
       .some((e) => !equipmentMissingSet?.has(e.name));
     for (const p of pools.filter((x) => x.pool.length === 0)) {
       if (maxTier < 3 && (p.group === 'core' || LEG_FILL_GROUPS.has(p.group)) && hasLift(p.group, null)) p.pool = withBodyweightLifts(p.group);
+      if (ctx.floorLiftsFor?.includes(p.group)) p.pool = withBodyweightLifts(p.group, true);
       const min = ISRAETEL_BASELINES[BIG11_RO_TO_EN_MAP[p.group] ?? p.group]?.MEV ?? 0;
       if (p.pool.length === 0 && min > 0 && hasLift(p.group, ctx.refusedMovements ?? null)) painLeftOut.push(p.group);
     }
@@ -2218,9 +2219,13 @@ export function buildSession(cluster, ctx) {
     const back = pools.find((p) => p.group === 'spate')?.pool;
     back?.sort((a, b) => Number(/shrug/i.test(a.name)) - Number(/shrug/i.test(b.name)));
   }
+  // dp_pain_safer_lift_v1 — the same at home with a sore shoulder: the pull-up and the shrug are out and only rows are
+  // left, so the row under the bar may be the second one too.
+  const onlyRows = excludedMovements?.tokens?.has(painMarker('umeri')) === true
+    && (pools.find((p) => p.group === 'spate')?.pool ?? []).every((e) => movementKey(e.name, e.meta).endsWith('::row'));
   const dedupKey = (name, meta) => {
     const k = movementKey(name, meta, deepFamilyDedup);
-    if (secondRow && name === 'Chest-Supported DB Row') return `${k}-supported`;
+    if ((secondRow && name === 'Chest-Supported DB Row') || (onlyRows && name === 'Inverted Row Bar')) return `${k}-supported`;
     return straightArmOwn && k.endsWith('::pulldown') && /straight[-\s]arm/i.test(String(name))
       ? k.replace(/::pulldown$/, '::straight-arm-pulldown')
       : k;
@@ -4556,7 +4561,11 @@ export function buildSession(cluster, ctx) {
       minimumsFirst: ctx.focusMinimum === true,
     })
     : null;
-  const restsToday = (g) => (slotPlan ? !slotPlan.days[g]?.includes(ctx.fullbodyRotation.k) : false);
+  // The rotation's own days off: a tired muscle gives its slot then too, a forearm lift gives way to a planned muscle,
+  // and in a deload, where nobody is seated later, a rested muscle without a slot gets one under the day's cap. Not
+  // under a cap on the sets of a day (from 60 on): the lift that came had two sets there, and the week ended shorter.
+  const daysOff = ctx?.seniorSessionCap ? null : rotationPlan;
+  const restsToday = (g) => (slotPlan ? !slotPlan.days[g]?.includes(ctx.fullbodyRotation.k) : daysOff?.skipDay[g] === ctx.fullbodyRotation.k);
   if (rotationPlan || slotPlan) {
     const k = ctx.fullbodyRotation.k;
     applyRotationSwaps({
@@ -4575,6 +4584,8 @@ export function buildSession(cluster, ctx) {
         chosenNames.add(ex.name);
         chosenMovements.add(dedupKey(ex.name, ex.meta));
       },
+      spares: !!daysOff,
+      add: daysOff && mevFloor?.deload ? (ex) => { if (chosen.length < effectiveCap && recoveryState[groupOf(ex.name)] !== 'fatigued') take(ex, DEFAULT_SETS); } : null,
     });
   }
 

@@ -219,13 +219,45 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
   return composeStep(run, 'plan', () => planFromPipeline(userState, options, results, pre));
 }
 
+/** Muscles with a lift for the floor and a table that a sore elbow or lower back can do. */
+const FLOOR_LIFT_GROUPS = ['triceps', 'picioare-hamstrings'];
+/**
+ * Every group of `before` has in `after` what it needs today; no needs known, all its sets.
+ * @param {any} before @param {any} after @param {(name: string) => string|undefined} groupOfLift
+ * @param {(g: string) => number} owed what the week is short of on its last day: a group on its day off has no need of its own
+ */
+function takesFromNobody(before, after, groupOfLift, owed) {
+  const setsOf = (/** @type {any} */ s, /** @type {string} */ g) => s.exercises.reduce((/** @type {number} */ n, /** @type {any} */ e) => n + (groupOfLift(e.name) === g ? e.sets : 0), 0);
+  return before.exercises.every((/** @type {any} */ { name }) => {
+    const g = groupOfLift(name) ?? '';
+    const had = setsOf(before, g);
+    return setsOf(after, g) >= (before.mevNeeds ? Math.max(before.mevNeeds[g] ?? 0, Math.min(owed(g), had)) : had);
+  });
+}
+
+/**
+ * One in, one out: a day that got longer gives back the last lift of a muscle that keeps two, or of the core or the
+ * forearms when they keep one.
+ * @param {any} before @param {any} after @param {(name: string) => string|undefined} groupOfLift @param {(g: string|undefined) => boolean} stays
+ */
+function noLonger(before, after, groupOfLift, stays) {
+  if (!after || after.exercises.length <= before.exercises.length) return after;
+  const spare = after.exercises.findLast((/** @type {any} */ { name }) => {
+    const g = groupOfLift(name);
+    const n = after.exercises.filter((/** @type {any} */ e) => groupOfLift(e.name) === g).length;
+    return !stays(g) && n > (g === 'core' || g === 'antebrate' ? 1 : 2);
+  });
+  return { ...after, exercises: after.exercises.filter((/** @type {any} */ e) => e !== spare) };
+}
+
 /**
  * The synchronous remainder of getDailyWorkout once the engine pipeline resolved.
  * @param {any} userState
  * @param {any} options
  * @param {any} results
- * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, noBar?: boolean, availableCoarse: any, resting?: string[]}} pre
+ * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, noBar?: boolean, availableCoarse: any, resting?: string[], painNow?: number}} pre
  *   resting: muscles found with no lift left while something hurts, for the second session of a day
+ *   painNow: the real clock, when `date` is the first set of the morning: a pain told since then counts
  */
 function planFromPipeline(userState, options, results, pre) {
   const { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, noBar, availableCoarse } = pre;
@@ -491,7 +523,7 @@ function planFromPipeline(userState, options, results, pre) {
       ...userState,
       recentSessions: userState.recentSessions.filter((/** @type {any} */ s) => !flattenSessionsToRecoveryLogs([s]).some((r) => r.ts >= doneToday.firstTs)),
     }, started ? { ...options, differentMuscle: true, differentMuscleCluster: started } : options, results,
-    { ...pre, date: new Date(doneToday.firstTs), ...(started ? { wantDifferentMuscle: true } : {}) })
+    { ...pre, painNow: date.getTime(), date: new Date(doneToday.firstTs), ...(started ? { wantDifferentMuscle: true } : {}) })
     : null;
   const recoveryNow = extraDay || doneToday
     ? getRecoveryByGroup(recoveryLogs, undefined, doneToday?.lastTs ?? date.getTime())
@@ -1152,7 +1184,7 @@ function planFromPipeline(userState, options, results, pre) {
   //     + tested now and activates the moment the field is populated.
   // No injury + no refusal (the common case) → empty token set → poolForGroup removes
   // nothing → byte-identical to today.
-  const injuryGroups = contraindicatedGroupsFromPainCdl(date.getTime());
+  const injuryGroups = contraindicatedGroupsFromPainCdl(pre.painNow ?? date.getTime());
   const refusedPatterns = Array.isArray(userState?.user?.refusedPatterns)
     ? userState.user.refusedPatterns
     : [];
@@ -2055,10 +2087,22 @@ function planFromPipeline(userState, options, results, pre) {
     return { deload: deloadActive, maintenanceDose, minimums, loggedByPosition, needs };
   })();
   const build = (/** @type {any} */ ctx) => buildSession(cluster, { ...ctx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
-  const session = build(sessionCtx);
+  const planned = build(sessionCtx);
+  const isExtra = second?.mode === 'light' || second?.mode === 'bonus';
+  // dp_pain_safer_lift_v1 — a muscle the pain left without a lift: the ones that need no equipment, when no other
+  // group gets fewer sets for it than it needs today. Not in an extra session: that one takes other muscles.
+  const resting = isExtra ? [] : (planned?.painLeftOut ?? []).filter((/** @type {string} */ g) => FLOOR_LIFT_GROUPS.includes(g));
+  const filled = resting.length === 0 ? null
+    : noLonger(planned, build({ ...sessionCtx, floorLiftsFor: resting }), groupOfLift, (g) => !!g && (resting.includes(g) || emphSet.has(g)));
+  const comesBack = (/** @type {string} */ g) => filled.exercises.some((/** @type {any} */ e) => groupOfLift(e.name) === g);
+  const owed = (/** @type {string} */ g) => (mevFloor && activePos === mevFloor.loggedByPosition.length - 1
+    ? (mevFloor.minimums[g] ?? 0) - mevFloor.loggedByPosition.reduce((n, l) => n + (l?.[g] ?? 0), 0) : 0);
+  // One that found no place in the day still rests, and the plan says so.
+  const session = filled && resting.some(comesBack) && takesFromNobody(planned, filled, groupOfLift, owed)
+    ? { ...filled, painLeftOut: planned.painLeftOut.filter((/** @type {string} */ g) => !comesBack(g)) } : planned;
   const composed = session && Array.isArray(session.exercises) ? session.exercises : [];
   // dp_pain_safer_lift_v1 — the muscles left for a second session rest for the pain (or have no lift here): it takes others.
-  if ((second?.mode === 'light' || second?.mode === 'bonus') && composed.length === 0 && sessionCtx.painRests) {
+  if (second && isExtra && composed.length === 0 && sessionCtx.painRests) {
     const offered = Object.keys(CLUSTER_BIG6_TO_BIG11_WEIGHT[second.cluster] ?? {}).filter((g) => !second.skipGroups.includes(g));
     if (offered.length > 0) return planFromPipeline(userState, options, results, { ...pre, resting: [...(pre.resting ?? []), ...offered] });
   }

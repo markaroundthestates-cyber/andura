@@ -34,6 +34,7 @@ export const isKindPress = (name) => KIND_PRESS_RE.test(name.toLowerCase()) && /
 
 // Rows held by the back alone. The chest-supported ones, the machines and the cables stay.
 const HELD_BY_BACK_RE = /bent.?over|pendlay|yates|^(paused |snatch.?grip )?barbell row|^(landmine )?t.?bar row$|trap bar row|meadows row|kroc row|smith machine row/;
+const LOADED_CARRY_RE = /farmer|carry/;
 const STILL_CORE_RE = /pallof|^(side )?plank$|^plank with|^dead bug|^bird dog/;
 /** @param {Meta} m @param {string} n */
 const onBar = (m, n) => m.equipment_type === 'barbell' || /smith/.test(n);
@@ -43,29 +44,32 @@ const HURTS = Object.freeze({
   shoulder: (n, token, m) => {
     if (token === 'pull-up' || token === 'chin-up' || token === 'dip') return true;
     if (/overhead|\bhang|toes-to-bar|windshield|garhammer|low bar|push jerk/.test(n)) return true;
+    // Filed under back or forearm, held up by the neck and the shoulders.
+    if (/shrug|pullover/.test(n) || LOADED_CARRY_RE.test(n)) return true;
     if (m.muscle_target_primary === 'umeri') return token === 'press' && !KIND_PRESS_RE.test(n);
     if (m.muscle_target_primary === 'triceps') return token === 'press' || /smith/.test(n);
     if (m.muscle_target_primary !== 'piept') return false;
     if (/push-?up/.test(n)) return /decline|archer|clap|plyometric|wide|single-arm/.test(n);
-    if (onBar(m, n) || token === 'pullover' || /crossover|wide/.test(n)) return true;
+    if (onBar(m, n) || /crossover|wide/.test(n)) return true;
     // Dumbbells open the shoulder at the bottom; a machine or a cable at chest height does not.
     return m.equipment_type === 'dumbbell' ? !/neutral/.test(n) : /incline|decline.*fly/.test(n);
   },
   elbow: (n, token, m) => {
     if (token === 'chin-up' || /preacher|diamond/.test(n)) return true;
     if (token === 'dip') return m.muscle_target_primary !== 'core';
-    // A forearm curl pulls on the tendons of the elbow itself.
-    if (m.muscle_target_primary === 'antebrate') return token === 'curl' || /wrist/.test(n);
+    // The forearm muscles pull on the elbow itself, in a curl and in a grip.
+    if (m.muscle_target_primary === 'antebrate') return true;
     return m.muscle_target_primary === 'triceps' && /lying|decline|tate/.test(n);
   },
   back: (n, token, m) => {
     if (token === 'squat') return n !== 'bodyweight squat';
+    if (/shrug/.test(n) || LOADED_CARRY_RE.test(n)) return true;
     if (HELD_BY_BACK_RE.test(n) && !/chest.?supported/.test(n)) return true;
     if (/walking lunge|step-?up/.test(n) || (token === 'lunge' && m.equipment_type === 'barbell')) return true;
     if (m.muscle_target_primary === 'umeri') return /push (press|jerk)|standing db press|\bz press/.test(n) || (token === 'press' && m.equipment_type === 'barbell');
     return m.muscle_target_primary === 'core' && !STILL_CORE_RE.test(n);
   },
-  wrist: (n, token, m) => /wrist|sledgehammer|front squat|front rack|\bclean\b|bench dip|handstand/.test(n)
+  wrist: (n, token, m) => m.muscle_target_primary === 'antebrate' || /wrist|sledgehammer|front squat|front rack|\bclean\b|bench dip|handstand/.test(n)
     || (/push-?up/.test(n) && !/wall|incline/.test(n))
     || (/curl/.test(n) && !/leg|hamstring|nordic/.test(n) && (m.equipment_type === 'barbell' || /ez-?bar|straight bar/.test(n))),
   // The lunge on the spot and the step-up are the walking lunge's twins.
@@ -107,13 +111,16 @@ const FIRST = Object.freeze({
   shoulder: ['Cable Triceps Pushdown Rope', 'Cable Triceps Pushdown Straight Bar', 'Cable Triceps Pushdown V-bar', 'Cable Triceps Pushdown Single-Arm'],
   elbow: ['Cable Triceps Pushdown Rope', 'Cable Curl', 'Hammer Curl'],
 });
+/** What does not take the slot a sore shoulder leaves in the back, unless it is his: it tires the hamstrings, and the
+ *  leg day after it lost its leg curl. */
+const TIRES_HAMSTRINGS_RE = /hyperext|back extension/i;
 /** A sore back rows with the chest on a pad or sitting at the cable, in this order; the T-bar machine is what is left without them. */
 const HALF_HELD_ROW = 'T-Bar Row Machine';
 const HELD_ROWS = Object.freeze(['Chest-Supported Row', 'Chest-Supported DB Row', 'Hammer Strength Row', 'Cable Row']);
 
 /**
  * The pool of one muscle with the kinder lifts first. The same list when nothing hurts.
- * @template {{ name: string, score?: number }} T
+ * @template {{ name: string, score?: number, meta?: Meta }} T
  * @param {T[]} pool @param {Set<string>|null|undefined} tokens @param {{ has: (name: string) => boolean }|null|undefined} regular
  * @returns {T[]}
  */
@@ -126,7 +133,8 @@ export function sorePartOrder(pool, tokens, regular) {
     if (his < 0 || i < his) return 0;
     return first.includes(e.name) ? 1 : 2;
   };
-  const out = pool.map((e, i) => ({ e, r: rank(e, i) })).sort((a, b) => a.r - b.r).map((x) => x.e);
+  const tiring = (/** @type {T} */ e) => !!tokens?.has(markerOf('shoulder')) && e.meta?.muscle_target_primary === 'spate' && TIRES_HAMSTRINGS_RE.test(e.name) && !regular?.has(e.name);
+  const out = pool.map((e, i) => ({ e, r: rank(e, i) })).filter((x) => !tiring(x.e)).sort((a, b) => a.r - b.r).map((x) => x.e);
   const tBar = tokens?.has(BACK_PAIN_SENTINEL) ? out.findIndex((e) => e.name === HALF_HELD_ROW) : -1;
   const held = tBar < 0 ? undefined : HELD_ROWS.map((n) => out.find((e) => e.name === n)).find(Boolean);
   if (!held) return out;
@@ -158,6 +166,26 @@ export function pressedOnOtherDay(rows, nowMs) {
   const today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
   return (rows ?? []).some((r) => Number(r?.ts) >= monday && Number(r.ts) < today && typeof r.ex === 'string' && isKindPress(r.ex));
+}
+
+/** @param {string} name */
+export const isHipThrust = (name) => /hip.?thrust|glute drive/i.test(name);
+/** Of its usual first load. */
+const SORE_THRUST_SHARE = 0.5;
+
+/**
+ * Load of a hip thrust he never did before his hip began to hurt: half of the usual first load, then the load
+ * of that first day for as long as it hurts. Null for one he did before.
+ * @param {any} DP @param {string} ex @param {{ kg: number, reps: number }} asked what the plan would give
+ * @param {(kg: number) => number} under the pin at or under a load @param {number} since when the hip began to hurt
+ * @returns {{ kg: number, reps: number }|null}
+ */
+export function soreThrustTarget(DP, ex, asked, under, since) {
+  const rows = DP.getLogs(ex, Infinity, true);
+  if (rows.some((/** @type {any} */ l) => Number(l.ts) < since)) return null;
+  const dayOf = (/** @type {any} */ l) => l.session ?? l.date;
+  const first = rows.filter((/** @type {any} */ l) => dayOf(l) === dayOf(rows.at(-1))).map((/** @type {any} */ l) => Number(l.w));
+  return { kg: Math.min(asked.kg, first.length > 0 ? Math.max(...first) : under(asked.kg * SORE_THRUST_SHARE)), reps: asked.reps };
 }
 
 /** Left in hand on every set of that press: what the app calls easy. */

@@ -33,7 +33,7 @@ import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
 import { isEnabled } from '../util/featureFlags.js';
 import { openPainEntries } from './injuredDayCap.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
-import { BACK_PAIN_SENTINEL, hurtsSorePart, isKindPress, painMarker, SORE_PRESS_REPS } from './dp/painLifts.js';
+import { BACK_PAIN_SENTINEL, hurtsSorePart, isHipThrust, isKindPress, painMarker, SORE_PRESS_REPS } from './dp/painLifts.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
 const MS_DAY = 86400000;
@@ -159,6 +159,17 @@ export function contraindicatedGroupsFromPainCdl(now) {
  *  @param {string} name @param {number} now @returns {[number, number]|null} */
 export const sorePressReps = (name, now) => (isKindPress(name) && isEnabled('dp_pain_safer_lift_v1')
   && contraindicatedGroupsFromPainCdl(now).includes('umeri') ? SORE_PRESS_REPS : null);
+
+/** dp_pain_safer_lift_v1 — since when the hip hurts, asked for a hip thrust; null when it does not, and for any other lift. A report
+ *  that was never cleared and is told again before it runs out is the same pain: it counts from the first one.
+ *  @param {string} name @param {number} now @returns {number|null} */
+export function soreHipSince(name, now) {
+  if (!isHipThrust(name) || !isEnabled('dp_pain_safer_lift_v1') || !contraindicatedGroupsFromPainCdl(now).includes('fese')) return null;
+  const open = /** @type {any[]} */ (openPainEntries(/** @type {any} */ (DB.get(PAIN_CDL_KEY))));
+  return open.filter((e) => e?.type === 'pain' && PAIN_REGION_GROUP_MAP[e.region]?.includes('fese') && Number(e.ts) <= now)
+    .map((e) => Number(e.ts)).sort((a, b) => b - a)
+    .reduce((since, ts) => (Math.floor((since - ts) / MS_DAY) <= INJURY_LOOKBACK_DAYS ? ts : since), now);
+}
 
 /**
  * Injury region (Big-11 RO group surfaced by the Pain CDL) → the movement tokens

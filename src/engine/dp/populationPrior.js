@@ -134,6 +134,7 @@ const LIGHT_LIFT_SHARE = /** @type {Record<string, number>} */ (Object.freeze({
   'Straight-Arm Lat Pulldown': 0.6,    // read as 'pulldown'; no elbow flexors
   'Cable Triceps Kickback Rope': 0.5,
   'Seated Calf Raise Machine': 0.6,    // soleus only, against the standing raise
+  'Seated BB Calf Raise': 0.4,         // the bar has to be lifted onto the knees first; it opened at 100 kg
   // Picked by hand from the library only (review 2026-12-22): a cuff rotation opened at 36 kg,
   // a front raise at 20 kg per hand, a one-leg cable abduction at 59 kg.
   'External Rotation Cable': 0.15,
