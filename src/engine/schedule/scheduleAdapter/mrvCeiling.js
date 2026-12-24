@@ -242,11 +242,13 @@ export async function recomputeWeeklyDelivered({ activeWeek, composeDay }) {
  * @param {{total: Record<string, number>, perDay: Record<string, Record<number, number>>, perDayIso: Record<string, Record<number, number>>}} input.weekDelivered
  *   recomputeWeeklyDelivered output
  * @param {Record<string, number>} input.ceilings - personaMrvCeilings output (RO → ceiling)
+ * @param {ReadonlyArray<number>} [input.done] - days already trained: their sets cannot be taken back,
+ *   the other days share what is left under the ceiling
  * @returns {Record<string, Record<number, number>>|null} isoDayTargets[ro][dayIdx] = ISOLATION
  *   sets target for that over-MRV muscle on that day (Σ over days = isoKeep); null when none
  *   over OR every over-muscle is a compound-driven skip
  */
-export function resolveMrvCeilingDirective({ weekDelivered, ceilings }) {
+export function resolveMrvCeilingDirective({ weekDelivered, ceilings, done = [] }) {
   if (!weekDelivered || !ceilings || !weekDelivered.total) return null;
   const { total, perDayIso } = weekDelivered;
   /** @type {Record<string, Record<number, number>>} */
@@ -271,7 +273,9 @@ export function resolveMrvCeilingDirective({ weekDelivered, ceilings }) {
     // exceed isoKeep (else there is no isolation excess to remove → no-op for this muscle).
     if (isoTotal <= isoKeep) continue;
     anyTrim = true;
-    const dayIdxs = Object.keys(isoDays).map(Number);
+    const dayIdxs = Object.keys(isoDays).map(Number).filter((d) => !done.includes(d));
+    const isoAhead = dayIdxs.reduce((n, d) => n + (Number(isoDays[d]) || 0), 0);
+    const keepAhead = Math.max(0, isoKeep - (isoTotal - isoAhead));
     // dp_mrv_day_floor_v1 (Codex audit 12-15, program #8) — a day can never go below its
     // isolation slots x MEV (no slot is dropped), so the proportional split handed a 1-set
     // target to a day holding one 2-set slot and the week landed above the cap although
@@ -281,7 +285,7 @@ export function resolveMrvCeilingDirective({ weekDelivered, ceilings }) {
       const slots = (weekDelivered.perDayIsoSlots && weekDelivered.perDayIsoSlots[ro]) || {};
       /** @type {Record<number, number>} */
       const t = {};
-      let left = isoKeep;
+      let left = keepAhead;
       for (const d of dayIdxs) {
         t[d] = Math.min(Number(isoDays[d]) || 0, (Number(slots[d]) || 1) * MRV_PER_EX_MEV);
         left -= t[d];
@@ -303,12 +307,12 @@ export function resolveMrvCeilingDirective({ weekDelivered, ceilings }) {
       isoDayTargets[ro] = t;
       continue;
     }
-    // Split isoKeep into integer per-day ISOLATION targets proportional to each day's
-    // isolation share, largest-remainder so they sum EXACTLY to isoKeep.
-    const raw = dayIdxs.map((d) => ({ d, want: (isoKeep * (isoDays[d] || 0)) / isoTotal }));
+    // Split keepAhead into integer per-day ISOLATION targets proportional to each day's
+    // isolation share, largest-remainder so they sum EXACTLY to keepAhead.
+    const raw = dayIdxs.map((d) => ({ d, want: (keepAhead * (isoDays[d] || 0)) / isoAhead }));
     const floors = raw.map((r) => ({ d: r.d, base: Math.floor(r.want), frac: r.want - Math.floor(r.want) }));
     const assigned = floors.reduce((n, f) => n + f.base, 0);
-    let remainder = isoKeep - assigned; // isolation sets still to hand out (0..dayIdxs.length)
+    let remainder = keepAhead - assigned; // isolation sets still to hand out (0..dayIdxs.length)
     floors.sort((a, b) => b.frac - a.frac);
     /** @type {Record<number, number>} */
     const t = {};

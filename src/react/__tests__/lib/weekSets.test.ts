@@ -163,6 +163,44 @@ describe('week sets', () => {
     });
   });
 
+  /** Lifts done on a day of this week, in the history and in the log. */
+  const did = (day: number, lifts: Record<string, number>): void => {
+    const ts = at(day, 19);
+    const exercises = Object.entries(lifts).map(([name, n]) => ({ exerciseId: name, exerciseName: name, engineName: name, totalVolume: 1, peakOneRM: 1,
+      sets: Array.from({ length: n }, () => ({ kg: 20, reps: 10, rating: 'potrivit' as const, timestamp: ts })) }));
+    useWorkoutStore.setState((s) => ({ sessionsHistory: [...s.sessionsHistory, { title: 'Workout', meta: '', ts, exercises }] }) as never);
+    DB.set('logs', [...exercises.flatMap((e) => e.sets.map((x, k) => ({ ex: e.engineName, w: x.kg, kg: x.kg, reps: '10', set: k + 1, sets: 1, rpe: 7.5, ts, session: ts, date: '2026-10-05' }))), ...((DB.get('logs') ?? []) as object[])]);
+  };
+
+  // Founder, Sunday 27 December: pull and push from Monday to Thursday, 2 + 2 calf sets on his only leg day.
+  it('the ceiling counts the days before as he trained them, not as leg days laid out again', async () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, frequency: '5' } }) as never);
+    useScheduleStore.setState({ days: ['training', 'training', 'training', 'training', 'rest', 'rest', 'training'] });
+    const pull = { 'Lat Pulldown': 4, 'T-Bar Row Machine': 3, 'Cable Bicep Curl': 4 };
+    const push = { 'Incline DB Press': 4, 'Pec Deck / Machine Fly': 3, 'Machine Shoulder Press': 3, 'DB Lateral Raise': 2, 'Cable Triceps Pushdown Rope': 3 };
+    [pull, push, pull, push].forEach((lifts, day) => did(day, lifts));
+    vi.setSystemTime(at(6, 9));
+    const sunday = await getTodayWorkout();
+    expect(byGroup([sunday]).gambe).toBe(8);
+    const { left, goal } = (await loadWeekPlan())!;
+    expect([left.gambe, goal.gambe]).toEqual([8, 8]);
+  });
+
+  it('the ceiling counts a leg workout on a rest day too: Friday squats 2 sets, not 3', async () => {
+    useScheduleStore.setState({ days: ['training', 'training', 'rest', 'training', 'training', 'rest', 'rest'] });
+    did(2, { 'Leg Curl': 8, 'Leg Extension': 10, 'Standing Calf Raise Machine': 8 });
+    vi.setSystemTime(at(4, 9));
+    const friday = await getTodayWorkout();
+    expect(friday!.exercises.find((e) => e.engineName === 'Hack Squat Machine')?.sets).toBe(2);
+  });
+
+  it('sets already done cannot be taken back: after ten side raises on Wednesday, Thursday has 8 shoulder sets, not 9', async () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, experience: 'avansat', focusPreset: 'shoulders' } }) as never);
+    did(2, { 'DB Lateral Raise': 10 });
+    vi.setSystemTime(at(3, 9));
+    expect(byGroup([await getTodayWorkout()]).umeri).toBe(8);
+  });
+
   it('last week does not count, and a muscle with nothing done or planned has no row', () => {
     useWorkoutStore.setState({ sessionsHistory: [{ title: 'W', meta: '', ts: at(-1, 18), exercises: [{ exerciseName: 'Lat Pulldown', sets: [{ kg: 50, reps: 10 }] }] }] } as never);
     expect(readWeekDone()).toEqual({});

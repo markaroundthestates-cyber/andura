@@ -95,6 +95,26 @@ describe('resolveMrvCeilingDirective — collateral-free: isolation-only or skip
     }
   });
 
+  it('a day already trained gives nothing back: the days left share what remains under the cap', () => {
+    // Calves, two machines a day, cap 16: Monday done, Thursday and Sunday planned at 4 + 4.
+    const calves = (monday) => ({
+      total: { gambe: monday + 16 },
+      perDay: { gambe: { 0: monday, 3: 8, 6: 8 } },
+      perDayIso: { gambe: { 0: monday, 3: 8, 6: 8 } },
+      perDayIsoSlots: { gambe: { 0: 2, 3: 2, 6: 2 } },
+    });
+    const targets = (monday, done) => resolveMrvCeilingDirective({ weekDelivered: calves(monday), ceilings: { gambe: 16 }, done }).gambe;
+    expect(targets(6, [0])).toEqual({ 3: 5, 6: 5 });
+    // More than the cap already done: the smallest day both can be, two sets a machine.
+    expect(targets(20, [0])).toEqual({ 3: 4, 6: 4 });
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_mrv_day_floor_v1: false }));
+    try {
+      expect(targets(6, [0])).toEqual({ 3: 5, 6: 5 });
+    } finally {
+      localStorage.removeItem('_devFlags');
+    }
+  });
+
   it('COMPOUND-driven excess → SKIP the muscle (no-op, byte-identical)', () => {
     // umeri 28 delivered but only 4 isolation; nonIso = 24 < cap 26 BUT trimming all
     // isolation (down to 0, allowed since a compound covers it) keeps 24, still < 26... the

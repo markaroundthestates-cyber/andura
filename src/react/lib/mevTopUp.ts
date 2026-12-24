@@ -4,11 +4,14 @@
 // his minutes, else they move from a group above its need. No exercise is added here. Pure.
 
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
+import { gluteShare } from '../../engine/schedule/gluteCredit.js';
+import { weeklyMinimums } from '../../engine/schedule/weeklyMevFloor.js';
 
 interface Row { name: string; engineName?: string; sets: number }
 
 const ISOLATION_MAX = 4;
 const COMPOUND_MAX = 5;
+const MINIMUMS: Readonly<Record<string, number>> = weeklyMinimums();
 
 const metaOf = (e: Row) =>
   getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string; tier?: number } | null;
@@ -147,14 +150,21 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
     return at < 0 ? null : xs.map((x, j) => (j === at ? { ...x, sets: x.sets - 1 } : x));
   };
 
-  /** The smallest lift its group can spare today leaves, the last one of two; the day's first lift stays. */
+  /** Its muscle does without it today: another lift works it (a squat or a hinge does for the glutes), or it has no weekly minimum. */
+  const isExtra = (xs: ReadonlyArray<T>, e: T): boolean => setsOf(xs, groupOf(e)) > e.sets || MINIMUMS[groupOf(e)] === undefined
+    || (groupOf(e) === 'fese' && xs.some((x) => gluteShare(x.engineName ?? x.name) > 0));
+
+  /**
+   * The smallest lift its group can spare today leaves, the last one of two; the day's first lift stays. A muscle's only
+   * lift gives single sets first, down to two, and leaves when nothing else can pay for the minimum.
+   */
   const oneLeaves = (xs: ReadonlyArray<T>, not: number): T[] | null => {
-    let at = -1;
-    xs.forEach((e, i) => {
-      if (i > 0 && i !== not && o.mayLeave?.(e) && !o.keepGroups.has(groupOf(e)) && spare(xs, e) >= e.sets
-        && (at < 0 || e.sets <= xs[at]!.sets)) at = i;
-    });
-    return at < 0 ? null : xs.filter((_, i) => i !== at);
+    const can = xs.filter((e, i) => i > 0 && i !== not && o.mayLeave?.(e) && !o.keepGroups.has(groupOf(e)) && spare(xs, e) >= e.sets);
+    const extra = can.filter((e) => isExtra(xs, e));
+    const gives = extra.length ? undefined : can.filter((e) => e.sets > 2).pop();
+    if (gives) return xs.map((x) => (x === gives ? { ...x, sets: x.sets - 1 } : x));
+    const goes = (extra.length ? extra : can).reduce<T | null>((a, b) => (a && a.sets < b.sets ? a : b), null);
+    return goes && xs.filter((x) => x !== goes);
   };
 
   let out = trimmed.map((e) => ({ ...e }));

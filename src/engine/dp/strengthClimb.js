@@ -17,6 +17,8 @@ const TRAPPED_REPS = 12;
 const EASY = 7;
 /** The one set a big step opens with (dp/bigStep.js) asks this few; fewer is a miss. */
 const FIRST_TRY = 3;
+/** Three weeks between two sessions, the hours aside: what he lifted before is no guide any more. */
+const BREAK_MS = 20 * 86400000;
 
 const kgOf = (/** @type {any} */ l) => Number(l.w);
 const repsOf = (/** @type {any} */ l) => parseInt(String(l.reps), 10) || 0;
@@ -76,18 +78,24 @@ export function strengthClimb(result, ex, rows, capped, { floor, ceiling, untire
 
 /**
  * Where a tired day takes a lighter load instead of fewer reps (dp/strengthBand.js), that day is no new
- * start: the heaviest load of his last three sessions with all reps done and nothing hard. A lighter
- * load he chose himself stands.
+ * start: the heaviest load of his last three sessions with all reps done and nothing hard, back to a
+ * break or to the last hard or short one. A lighter load he chose himself stands.
  * @param {ReadonlyArray<any>} rows @param {ReadonlyArray<any>} last the last session @param {number} top its load @param {number} rMin
  */
 function lastFull(rows, last, top, rMin) {
   if (last.some((l) => Number(l.rk) > kgOf(l) + 0.01)) return top;
-  const ids = [...new Set(rows.map(sessionOf))].slice(0, 3);
-  return Math.max(top, ...ids.map((id) => {
+  let best = top;
+  let newer = 0;
+  for (const id of [...new Set(rows.map(sessionOf))].slice(0, 3)) {
     const sets = rows.filter((l) => sessionOf(l) === id);
+    const times = sets.map((l) => Number(l.ts));
     const kg = Math.max(...sets.map(kgOf));
-    return sets.some((l) => Number(l.rpe) >= 8.5 || (kgOf(l) === kg && repsOf(l) < rMin)) ? 0 : kg;
-  }));
+    if (newer - Math.max(...times) >= BREAK_MS) break;
+    if (sets.some((l) => Number(l.rpe) >= 8.5 || (kgOf(l) === kg && repsOf(l) < rMin))) break;
+    best = Math.max(best, kg);
+    newer = Math.min(...times);
+  }
+  return best;
 }
 
 /** The sets at `kg` in his last three sessions. @param {ReadonlyArray<any>} rows @param {number} kg @returns {any[][]} */

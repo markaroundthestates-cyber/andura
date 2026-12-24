@@ -104,13 +104,15 @@ export function loadFollowsReps(result, rows, { rMin, prev }) {
 
 /**
  * The last word: tired from the lifts before, or on his way up from fewer reps, he takes a lighter
- * load for the band's reps, not fewer reps.
+ * load for the band's reps, not fewer reps. With no lighter load the reps he can do stay.
  * @param {{ kg: number, repsTarget?: number, repsRange?: string }} result mutated
  * @param {{ rMin: number, prev: (kg: number) => number }} o
  */
 export function leastReps(result, { rMin, prev }) {
   const reps = Number(result.repsTarget);
   if (!(reps > 0 && reps < rMin)) return;
+  const lower = prev(result.kg);
+  if (!(lower > 0 && lower < result.kg)) return;
   downTo(result, result.kg * (1 + reps / 30) / (1 + rMin / 30), prev);
   result.repsTarget = rMin;
   result.repsRange = `${rMin}–${rMin + 1}`;

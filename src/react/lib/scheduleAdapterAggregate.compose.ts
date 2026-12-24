@@ -2512,7 +2512,18 @@ export async function composePlannedWorkoutToday(
           if (shortDay) leftForNext = leftOver(minimums, rows);
           exercises = trimmedExercises;
         }
-        const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });
+        // A day of this week he already trained counts as he trained it, a rest day too; one with nothing
+        // logged stays as planned (weekDayNeeds' rule). weekSets below keeps what the week meant to give.
+        const trained = setsByWeekday(loggedRows(), now, planDayIdx, canonicalLoggedName);
+        const done = Object.keys(trained).map(Number);
+        const asTrained = done.length === 0 ? weekDelivered : await recomputeWeeklyDelivered({
+          activeWeek: planActiveWeek.map((on, d) => on || trained[d] !== undefined),
+          composeDay: async (d) => ({
+            exercises: trained[d] ? Object.entries(trained[d]).map(([name, sets]) => ({ name, sets }))
+              : d === planDayIdx ? trimmedExercises : [...(planned[d] ?? [])],
+          }),
+        });
+        const dayTargets = resolveMrvCeilingDirective({ weekDelivered: asTrained, ceilings, done });
         if (dayTargets) exercises = applyMrvCeilingScale(trimmedExercises, dayTargets, planDayIdx);
         weekSets = plannedSetsByDay(weekDelivered, dayTargets);
       }

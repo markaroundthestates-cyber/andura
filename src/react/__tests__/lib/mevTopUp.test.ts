@@ -59,6 +59,30 @@ describe('mevTopUp', () => {
       const led: Row[] = [{ name: ROW, sets: 2 }, { name: CHEST, sets: 3 }, { name: PULL, sets: 2 }, { name: CALF, sets: 2 }];
       expect(mevTopUp(led, led, { ...o, mayLeave: (e) => e.name === ROW })).toEqual(led);
     });
+    it('the last press of a day stays and gives one set, also when Monday already gave the chest its week', () => {
+      const upper: Row[] = [
+        { name: PULL, sets: 3 }, { name: 'Flat Barbell Bench', sets: 3 }, { name: ROW, sets: 2 }, { name: CHEST, sets: 2 },
+        { name: 'Close-Grip Bench Press', sets: 3 }, { name: 'DB Lateral Raise', sets: 3 }, { name: 'Bayesian Curl', sets: 2 },
+      ];
+      const out = sets(mevTopUp(upper, upper, {
+        ...opts, needs: { spate: 5, triceps: 3, umeri: 4, biceps: 4 }, maxSets: 18, setFloor: (e) => e.sets, mayLeave: () => true,
+      }));
+      expect(out).toEqual({ [PULL]: 3, 'Flat Barbell Bench': 2, [ROW]: 2, 'Close-Grip Bench Press': 3, 'DB Lateral Raise': 4, 'Bayesian Curl': 4 });
+    });
+    /** A full day: every lift at its smallest, the calves have two sets of `need`. */
+    const legs = (need: number, ...rows: Row[]) => {
+      const list = [...rows, { name: CALF, sets: 2 }];
+      return sets(mevTopUp(list, list, { ...opts, needs: { gambe: need }, maxSets: list.reduce((n, e) => n + e.sets, 0), setFloor: (e) => e.sets, mayLeave: () => true }));
+    };
+    const [SQUAT, EXTENSION, THRUST, CRUNCH] = ['Barbell Back Squat (High Bar)', 'Leg Extension', 'Hip Thrust', 'Cable Crunch Kneeling'];
+    it('a muscle\'s only lift gives sets down to two and leaves last, when nothing else pays for the calves', () => {
+      expect(legs(3, { name: EXTENSION, sets: 3 }, { name: THRUST, sets: 3 })).toEqual({ [EXTENSION]: 3, [THRUST]: 2, [CALF]: 3 });
+      expect(legs(4, { name: EXTENSION, sets: 3 }, { name: THRUST, sets: 3 })).toEqual({ [EXTENSION]: 3, [CALF]: 4 });
+    });
+    it('the only glute lift leaves when a squat stays, and abs before the press gives a set', () => {
+      expect(legs(3, { name: SQUAT, sets: 3 }, { name: THRUST, sets: 3 })).toEqual({ [SQUAT]: 3, [CALF]: 3 });
+      expect(legs(3, { name: SQUAT, sets: 3 }, { name: CHEST, sets: 3 }, { name: CRUNCH, sets: 2 })).toEqual({ [SQUAT]: 3, [CHEST]: 3, [CALF]: 3 });
+    });
   });
 });
 

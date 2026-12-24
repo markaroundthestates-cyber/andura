@@ -348,6 +348,11 @@ describe('S6 - sets under five only where he is used to them', () => {
   }, 60000);
 });
 
+it('a full day: the only glute lift makes room when back, shoulders and hamstrings are short of their week', async () => {
+  const sets = weekSets(await firstWeek({ days: 3, sex: 'f', data: { experience: 'incepator', age: 75 } }, undefined, { log: true }));
+  expect(sets).toMatchObject({ spate: 10, umeri: 8, 'picioare-hamstrings': 6 });
+}, 60000);
+
 describe('S7 - without equipment the back gets the sets the push-ups do not need', () => {
   it.each([['intermediar', 25], ['avansat', 40]])('%s, four days', async (experience, age) => {
     const p = person(4, { experience, age, equipmentProfile: ['bodyweight'] });

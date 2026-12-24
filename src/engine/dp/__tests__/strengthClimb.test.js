@@ -11,11 +11,12 @@ const DAY = 86_400_000;
 const NOW = new Date(2026, 11, 23, 18, 0).getTime();
 const FORTA = { repRangeModifier: [5, 8], intensityCorridor: { floor: 0.78, ceiling: 0.9 }, sex: 'm' };
 const TRIPLES = { ...FORTA, repRangeModifier: [3, 8] };
-/** Sessions oldest first, two days apart, the last one two days ago: [kg, reps, rpe] per set. */
-const history = (ex, ...sessions) => DB.set('logs', sessions.flatMap((sets, i) => {
-  const at = NOW - (sessions.length - i) * 2 * DAY;
+/** Sessions oldest first, `days` apart, the last one that long ago: [kg, reps, rpe] per set. */
+const every = (days, ex, ...sessions) => DB.set('logs', sessions.flatMap((sets, i) => {
+  const at = NOW - (sessions.length - i) * days * DAY;
   return sets.map(([w, reps, rpe], k) => ({ ex, w, kg: w, rk: w, reps: String(reps), rpe, set: k + 1, sets: 1, ts: at + k * 180_000, session: at - 600_000 }));
 }).reverse());
+const history = (ex, ...sessions) => every(2, ex, ...sessions);
 const rec = (ex, opts = FORTA) => DP.getSmartRecommendation(ex, 85, null, NOW, 'normala', [], opts);
 const three = (kg, reps, rpe) => [[kg, reps, rpe], [kg, reps, rpe], [kg, reps, rpe]];
 const TBAR = 'T-Bar Row Machine';
@@ -42,6 +43,38 @@ describe('dp_session_back_load_v1: reps that stay, a load that follows', () => {
   it('a hard last day is no tired day', () => {
     history(PRESS, three(30, 5, 7.5), three(30, 5, 7.5), three(25, 5, 8.5));
     expect(rec(PRESS, FIVES).kg).toBeLessThanOrEqual(25);
+  });
+  it('one lighter clean day after a failed or a hard one does not bring back the load that beat him', () => {
+    for (const beaten of [[[30, 4, 8.5], [30, 3, 8.5], [30, 2, 8.5]], three(30, 5, 8.5)]) {
+      history(PRESS, three(30, 5, 7.5), three(30, 5, 7.5), beaten, three(25, 5, 7.5));
+      expect(rec(PRESS, FIVES).kg).toBe(25);
+    }
+  });
+  it('a press done about every two weeks: after a tired day the usual load is back too', () => {
+    every(15, PRESS, three(30, 5, 7.5), three(30, 5, 7.5), three(25, 5, 7.5));
+    expect(rec(PRESS, FIVES).kg).toBe(30);
+  });
+  it.each([[28], [20.9]])('back after %s days away, the second session does not jump to the load of before the break', (gap) => {
+    // The other hinge he did on the first day back switches the return ramp off for this one.
+    const DEADLIFT = 'Conventional Deadlift';
+    const last = 7 + gap;
+    const days = [[last + 14, DEADLIFT, 145], [last + 7, DEADLIFT, 145], [last, DEADLIFT, 145], [last, RDL, 100], [7, DEADLIFT, 100], [7, RDL, 70]];
+    DB.set('logs', days.flatMap(([ago, ex, w], i) => [2, 1, 0].map((k) => (
+      { ex, w, kg: w, rk: w, reps: '5', rpe: 7.5, set: k + 1, sets: 1, ts: NOW - ago * DAY + (i * 5 + k) * 180_000, session: NOW - ago * DAY - 600_000 }
+    ))).sort((a, b) => b.ts - a.ts));
+    expect(rec(DEADLIFT, FIVES).kg).toBe(110);
+  });
+  it('on the lowest pin the reps he can do stay; with a pin below, the load comes down for eight', () => {
+    const TRICEPS = 'Triceps Press Machine';
+    const EIGHTS = { ...FIVES, repRangeModifier: [8, 10] };
+    const short = (kg) => [[kg, 6, 8.5], [kg, 5, 8.5], [kg, 5, 8.5]];
+    history(TRICEPS, short(10), short(10));
+    const lowest = rec(TRICEPS, EIGHTS);
+    expect([lowest.kg, lowest.repsTarget]).toEqual([10, 7]);
+    history(TRICEPS, short(30), short(30));
+    const lower = rec(TRICEPS, EIGHTS);
+    expect(lower.kg).toBeLessThan(30);
+    expect(lower.repsTarget).toBe(8);
   });
   it('the first threes after fives come with the next pin', () => {
     history('OHP', three(42.5, 5, 7.5), three(42.5, 5, 7.5), three(42.5, 5, 7.5));
