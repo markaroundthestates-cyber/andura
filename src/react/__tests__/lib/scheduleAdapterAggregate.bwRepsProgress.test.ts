@@ -22,6 +22,8 @@ describe('dp_bodyweight_reps_progress_v1', () => {
 
   it.each(['Dead Bug', 'Hanging Leg Raise', 'Reverse Crunch', 'Bicycle Crunch', 'Ab Wheel Rollout', '45° Hyperextension'])(
     '%s: five sessions of 25 easy reps ask for 25, not for a first-day number', (ex) => {
+      // A back extension holds a plate: with dp_added_plate_v1 it gets one instead (next test).
+      if (ex === '45° Hyperextension') localStorage.setItem('_devFlags', JSON.stringify({ dp_added_plate_v1: false }));
       log(ex, [15, 11, 8, 4, 1].map((d) => [d, [25, 25, 25], EASY]));
       const next = plan(ex);
       expect(next.targetReps).toBe(25);
@@ -29,6 +31,11 @@ describe('dp_bodyweight_reps_progress_v1', () => {
       expect(next.recReason?.status).not.toBe('INIT');
       expect(next.repsBand).toBeUndefined();
     });
+
+  it('45° Hyperextension: after those sessions the first plate, not 25 again', () => {
+    log('45° Hyperextension', [15, 11, 8, 4, 1].map((d) => [d, [25, 25, 25], EASY]));
+    expect(plan('45° Hyperextension')).toMatchObject({ targetKg: 2.5, targetReps: 12 });
+  });
 
   it('inside the range the reps climb one by one, from the middle set', () => {
     log('Hanging Leg Raise', [[3, [10, 9, 8], FINE]]);

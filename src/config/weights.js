@@ -8,6 +8,8 @@ import { activeGymStepsForType, activeGym, scopedGymId, soleGymId } from '../eng
 import { loggedRungs, usedLoads, rungStep, refusedRungs, recentLoads, withoutRefused } from '../engine/dp/loggedRungs.js';
 import { buildStationLadder, ladderNext, ladderPrev, ladderSnap } from '../engine/dp/stationLadder.js';
 import { getExerciseMetadata } from '../engine/exerciseLibrary.js';
+import { takesPlate } from '../engine/dp/bodyAdded.js';
+import { bodyweightFraction } from '../engine/bodyweightLoad.js';
 
 /** Snap a weight onto a discrete ladder: nearest rung, a tie rounding DOWN (the
  *  lighter, safer load). PURE. `ladder` must be a non-empty ascending number[]. */
@@ -948,6 +950,8 @@ export function getEquipmentType(exerciseName) {
   const exMap = /** @type {Record<string, string>} */ (EXERCISE_EQUIPMENT_MAP);
   const mapped = exMap[exerciseName];
   if (mapped) return mapped;
+  // A plate on the chest or behind the neck: from 2.5 kg, not the 5 kg pins of a lat stack.
+  if (takesPlate(exerciseName) && bodyweightFraction(exerciseName) === 0 && isEnabled('dp_added_plate_v1')) return 'bodyweight_added';
   // dp_unmapped_by_library_v1 (founder audit 2026-10-09: DB Wrist Curl 14 → 11) — an
   // unmapped name fell to 'bailib_stack', so a dumbbell or barbell lift snapped onto the
   // cable stack. Use the library's own equipment tag for those two; the rest unchanged.

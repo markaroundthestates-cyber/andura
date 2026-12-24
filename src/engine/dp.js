@@ -40,7 +40,7 @@ import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY 
 import { behaviorRirOffset, oneCorrection } from './dp/behaviorDistill.js';
 import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
 import { chooseCandidate } from './dp/mpc.js';
-import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js';
+import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js'; import { plateDueRow, firstPlateRec, onRealPlates } from './dp/addedPlate.js';
 import { isPinnedPainful } from './dp/painMemory.js';
 import { withoutDeload } from './dp/deloadRows.js'; import { onlyProtect } from './dp/shortRest.js'; import { withoutFinishers } from './dp/finishers.js';
 import { easyHit, easyHitRun, easyRunGrowth, limitClimb, liftedBefore } from './dp/easyRun.js';
@@ -518,7 +518,7 @@ export const DP = {
    */
   getLogs(ex, n=10, all=false) { // all: deload sets too (dp/deloadRows.js)
     const pick = (/** @type {any[]} */ r) => (all ? r.slice(0, n) : withoutDeload(r, n));
-    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return pick(memo).map((l) => ({ ...l }));
+    const memo = isEnabled('dp_read_memo_v1') ? matchedLogs(ex) : null; if (memo) return !memo.length && n === 1 ? plateDueRow(this, ex) : pick(memo).map((l) => ({ ...l })); // dp_added_plate_v1
     /** @type {Array<{ex?: string, w?: number, reps?: number | string, rpe?: number, ts?: number}>} */
     const logs = /** @type {any} */ (DB.get('logs')) || [];
     // ID-migration Phase 2: match rows by canonical identity (dp/logIdentity.js).
@@ -2577,7 +2577,7 @@ export const DP = {
     // dp_tendon_cap_v1 (default OFF) → no-op.
     const ageYears = opts && Number.isFinite(Number(opts.ageYears)) ? Number(opts.ageYears) : undefined;
     if (isAssisted(ex)) return /** @type {any} */ (assistedRec(this, ex, { nowMs, phase: energyPhase, sex: opts?.sex, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea' })); if (opts && (opts.sex === 'm' || opts.sex === 'f')) this._sex = opts.sex; // H1: real sex -> ceiling factor (absent -> ceilingE1RM male default = byte-identical)
-    const base = this.recommend(ex, nowMs, energyPhase, ageYears);
+    const plate = firstPlateRec(this, ex, { nowMs, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea' }); if (plate?.rec) return /** @type {any} */ (plate.rec); const base = this.recommend(ex, nowMs, energyPhase, ageYears);
     /** @type {Record<string, any>} */
     let result = { ...base };
     // F2 #2 — RIR label override: when Goal Adaptation supplies a rir_target_modifier
@@ -2907,7 +2907,7 @@ export const DP = {
     }
     if (held.kg) capFirstBack(result, held.kg, this.getLogs(ex, 60), this._climbNote(ex, held.kg)); if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
     if (isEnabled('dp_note_matches_reps_v1') && noteRepsStale(result.progressionNote, result.repsTarget)) result.progressionNote = result.progressionNote.replace(/tintim \d+/, `tintim ${result.repsTarget}`);
-    return onlyProtect(result, this.getLogs(ex, 60, true), () => DP.getSmartRecommendation(ex, readinessScore, _muscleState, nowMs, sessionRating, priorExercises, opts)); // dp_short_rest_v1
+    return onRealPlates(onlyProtect(result, this.getLogs(ex, 60, true), () => DP.getSmartRecommendation(ex, readinessScore, _muscleState, nowMs, sessionRating, priorExercises, opts)), ex, plate); // dp_short_rest_v1
   }
 };
 

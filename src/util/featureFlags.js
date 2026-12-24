@@ -2415,6 +2415,17 @@ export const FLAGS = Object.freeze({
   // 90 minutes for it (mevTopUp.ts, holdToMinutes). OFF -> 17-18 sets and the persona's minutes. Pinned OFF in
   // fp and calibration.
   dp_kept_days_minimum_v1: { rollout: 1, default: true },
+  // dp_added_plate_v1 (2026-12-24) - 20 easy sit-ups every time and never a plate; a pull-up stayed at its
+  // own body weight; a dip or an inverted row went up after one session, by +7 or +11 kg. Two sessions with
+  // every set at the top of the range, none hard, bring the smallest plate (three for a beginner and from 60
+  // on); too much puts him back on the body alone, and the next try takes longer (dp/addedPlate.js). OFF ->
+  // reps only at 0 kg. Pinned OFF in fp and calibration.
+  dp_added_plate_v1: { rollout: 1, default: true },
+  // dp_body_station_old_rows_v1 (2026-12-24) - Smith Inverted Row and Glute-Ham Raise were filed as machines:
+  // an older 20 kg reads as less than his body does and the plate restarted at 0. Such a row now gets the body
+  // added when it is read (dp/bodyAdded.js), the log stays as it is. OFF -> the raw number. Pinned OFF in fp
+  // and calibration.
+  dp_body_station_old_rows_v1: { rollout: 1, default: true },
   // dp_rest_day_session_swap_v1 (founder 2026-12-23) - pull on Wednesday, a calendar rest day, and Thursday
   // still planned the whole pull again. A whole session he chose on a rest day now does the planned day it
   // covers within 48 h, and the days left are laid out again by rest (scheduleAdapter/restDaySwap.js). A small

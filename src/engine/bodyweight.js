@@ -35,6 +35,32 @@ export function loggedBodyweightKg() {
   }) || read(ONBOARDING_KEY, (s) => s?.data?.weight);
 }
 
+/** @type {{ raw: string|null, rows: Array<{ date: string, kg: number }> }} */
+let weighIns = { raw: null, rows: [] };
+
+/** His weight on the day of `ts`: the last weigh-in up to it, else the first one, else onboarding. @param {number} ts @returns {number} */
+export function loggedBodyweightAt(ts) {
+  let raw = null;
+  try { raw = localStorage.getItem(PROGRESS_KEY); } catch { return 0; }
+  if (raw !== weighIns.raw) {
+    /** @type {any} */
+    let log = null;
+    try { log = JSON.parse(raw ?? 'null')?.state?.weightLog; } catch { log = null; }
+    weighIns = { raw, rows: (Array.isArray(log) ? log : []).filter((e) => Number(e?.kg) > 0 && typeof e.date === 'string')
+      .sort((a, b) => a.date.localeCompare(b.date)) };
+  }
+  const { rows } = weighIns;
+  if (!rows.length || !Number.isFinite(ts)) return loggedBodyweightKg();
+  const d = new Date(ts);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return Number((rows.filter((e) => e.date.slice(0, 10) <= day).pop() ?? rows[0])?.kg);
+}
+
+/** A field of his onboarding profile, undefined when not told. @param {string} field @returns {any} */
+export function onboardingValue(field) {
+  try { return JSON.parse(localStorage.getItem(ONBOARDING_KEY) ?? 'null')?.state?.data?.[field] ?? undefined; } catch { return undefined; }
+}
+
 /** dp_real_bodyweight_v1; the old `weights` key / sample config stay as the fallback. @returns {number} */
 export function engineBodyweightKg() {
   const real = isEnabled('dp_real_bodyweight_v1') ? loggedBodyweightKg() : 0;
