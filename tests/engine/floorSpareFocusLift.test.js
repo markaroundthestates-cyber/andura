@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { firstWeek, weekSets } from './plan-check/person.js';
 
 const BEGINNER = { days: 4, sex: 'f', data: { experience: 'incepator', age: 25, focusPreset: 'chest' } };
-const ALONE = { dp_beginner_upper_one_each_v1: false }; // that one trains the shoulders by itself
+const ALONE = { dp_beginner_upper_one_each_v1: false, dp_focus_keeps_minimum_v1: false }; // each trains the shoulders by itself
 afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 describe('the third focus lift gives its place to a group with none', () => {

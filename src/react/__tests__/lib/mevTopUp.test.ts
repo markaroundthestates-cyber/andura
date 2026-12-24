@@ -1,6 +1,6 @@
 // Weekly minimum floor (dp_weekly_mev_floor_v1) - the set counts, inside his minutes.
 import { describe, it, expect } from 'vitest';
-import { holdToMinutes, mevTopUp } from '../../lib/mevTopUp';
+import { cutToNeeds, holdToMinutes, mevTopUp } from '../../lib/mevTopUp';
 
 interface Row { name: string; sets: number }
 const CHEST = 'Incline Barbell Bench';
@@ -33,9 +33,32 @@ describe('mevTopUp', () => {
     expect(mevTopUp(day, day, { ...opts, capMin: 21, keepGroups: new Set(['piept']) })).toEqual(day);
     expect(mevTopUp(day, day, { ...opts, isLocked: () => true })).toEqual(day);
   });
+  it('dp_focus_keeps_minimum_v1: the focus gives what it has over its need, its first group one set less', () => {
+    const full = { ...opts, maxSets: 7, focusGives: true };
+    expect(sets(mevTopUp(day, day, { ...full, keepGroups: new Set(['piept']) }))).toEqual({ [CHEST]: 4, [CALF]: 3 });
+    expect(sets(mevTopUp(day, day, { ...full, keepGroups: new Set(['spate', 'piept']) }))).toEqual({ [CHEST]: 3, [CALF]: 4 });
+  });
   it('brings back a needed group the time trim dropped', () => {
     const out = sets(mevTopUp(day, [day[0]!], { ...opts, capMin: 21 }));
     expect(out[CALF]).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('cutToNeeds', () => {
+  const ROW = 'T-Bar Row Machine';
+  const whole: Row[] = [{ name: CHEST, sets: 4 }, { name: ROW, sets: 5 }, { name: CALF, sets: 4 }];
+  const cut = whole.map((e) => ({ ...e, sets: 3 }));
+  const o = { ...opts, capMin: 27, needs: { piept: 4, spate: 5 } };
+  it('a lift nobody needs today leaves for the ones under their need', () => {
+    expect(sets(cutToNeeds(whole, cut, o))).toEqual({ [CHEST]: 4, [ROW]: 5 });
+  });
+  it('never more sets on a lift than on the whole day, never past his minutes', () => {
+    const out = cutToNeeds(whole, cut, { ...o, needs: { piept: 9, spate: 9 } });
+    for (const e of out) expect(e.sets).toBeLessThanOrEqual(sets(whole)[e.name]!);
+    expect(opts.duration(out)).toBeLessThanOrEqual(27);
+  });
+  it('a cut that meets the needs stays as it is', () => {
+    expect(cutToNeeds(whole, cut, { ...o, needs: { piept: 3, spate: 3, gambe: 3 } })).toEqual(cut);
   });
 });
 

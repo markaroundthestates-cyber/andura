@@ -86,8 +86,8 @@ describe('a press head down (dp_pike_careful_v1)', () => {
     expect(swap('Pike Push-up', { ...onlyBar, profile })).toEqual({ name: 'Wall Pike Push-up', sets: 3 });
   });
   it('both in one day become one lift with the sets of both', () => {
-    const day = [{ name: 'OHP', sets: 2 }, { name: 'Pull-up', sets: 3 }, { name: 'Pike Push-up', sets: 2 }];
-    expect(onReadyBars(DP, day, onlyBar)).toEqual([{ name: 'Wall Pike Push-up', sets: 4 }, { name: 'Pull-up', sets: 3 }]);
+    const day = [{ name: 'OHP', sets: 2 }, { name: 'Inverted Row Bar', sets: 3 }, { name: 'Pike Push-up', sets: 2 }];
+    expect(onReadyBars(DP, day, onlyBar)).toEqual([{ name: 'Wall Pike Push-up', sets: 4 }, { name: 'Inverted Row Bar', sets: 3 }]);
   });
   it('a set of 8 done, or someone younger past the first level: it stays; sets of 2 do not count', () => {
     const rows = [{ name: 'Pike Push-up', sets: 3 }];

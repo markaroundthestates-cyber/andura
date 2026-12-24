@@ -47,13 +47,15 @@ export function weeklyMinimums({ maintenanceDose = false } = {}) {
  * @param {number} dayIdx - its index, Monday = 0
  * @param {(name: string) => string|undefined} groupOf
  * @param {(name: string) => number} [gluteShareOf] - glute sets one set of the lift is worth
+ * @param {number} [maxCredit] - most glute sets the week may get that way
  * @returns {Record<number, Record<string, number>>}
  */
-export function setsByWeekday(rows, date, dayIdx, groupOf, gluteShareOf) {
+export function setsByWeekday(rows, date, dayIdx, groupOf, gluteShareOf, maxCredit = Infinity) {
   const at = (/** @type {number} */ d) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - dayIdx + d).getTime();
   const starts = Array.from({ length: dayIdx + 1 }, (_, d) => at(d));
   /** @type {Record<number, Record<string, number>>} */
   const out = {};
+  let credit = 0;
   for (const r of rows ?? []) {
     if (!(r?.ts >= starts[0]) || r.ts >= starts[dayIdx]) continue;
     let d = 0;
@@ -61,7 +63,8 @@ export function setsByWeekday(rows, date, dayIdx, groupOf, gluteShareOf) {
     const g = groupOf(r.ex);
     out[d] = out[d] ?? {};
     if (g) out[d][g] = (out[d][g] ?? 0) + 1;
-    const share = gluteShareOf?.(r.ex) ?? 0;
+    const share = Math.min(gluteShareOf?.(r.ex) ?? 0, maxCredit - credit);
+    credit += share;
     if (share > 0) out[d].fese = (out[d].fese ?? 0) + share;
   }
   return out;
@@ -144,10 +147,11 @@ export function weekDayNeeds({ week, today, minimums, logged }) {
  * @param {boolean} a.beginner
  * @param {boolean} a.maintenanceDose
  * @param {Set<string>} a.emphasized
- * @returns {{days: Record<string, number[]>, perDay: Record<string, number>, weekly: Record<string, number>}}
- *   per group: the days it trains, its sets on each, its weekly target
+ * @param {boolean} [a.minimumsFirst] - the focus takes its 2nd exercise from what the minimums leave
+ * @returns {{days: Record<string, number[]>, perDay: Record<string, number>, weekly: Record<string, number>, waits: string[]}}
+ *   per group: the days it trains, its sets on each, its weekly target; the groups that wait for the others
  */
-export function fullbodySlotPlan({ groups: input, slots, n, maxDaySets, beginner, maintenanceDose, emphasized }) {
+export function fullbodySlotPlan({ groups: input, slots, n, maxDaySets, beginner, maintenanceDose, emphasized, minimumsFirst = false }) {
   // A beginner's focus: the region's lead group gets one more day, and a single-group focus
   // keeps its 2nd exercise a day, so one slot is spoken for. With 8 slots the other groups do
   // their minimum on fewer days (4 sets each) and the focus takes what is left. A beginner's
@@ -158,7 +162,9 @@ export function fullbodySlotPlan({ groups: input, slots, n, maxDaySets, beginner
     ((beginner ? n >= 3 && !maintenanceDose && maxDaySets > SETS_PER_SLOT * slots : emphasized.size > 0 && !emphasized.has(g))
       ? SETS_PER_SLOT + 1 : SETS_PER_SLOT);
   const groups = input.map((x) => (x.g === lead ? { ...x, min: x.min + SETS_PER_SLOT } : x));
-  const perDay = Math.max(1, slots - (emphasized.size === 1 && lead ? 1 : 0));
+  // At three sets a lift the day is full: one more lift only spreads the same sets.
+  const freed = minimumsFirst && !(maxDaySets > 0 && maxDaySets <= SETS_PER_SLOT * slots);
+  const perDay = Math.max(1, slots - (emphasized.size === 1 && lead && !freed ? 1 : 0));
   let left = perDay * n;
   /** @type {Record<string, number>} */
   const appear = {};
@@ -207,7 +213,7 @@ export function fullbodySlotPlan({ groups: input, slots, n, maxDaySets, beginner
     sets[g] = Math.min(late.has(g) ? SETS_PER_SLOT : MAX_DAY_SETS, Math.ceil(want / appear[g]));
     weekly[g] = Math.min(want, sets[g] * appear[g]);
   }
-  return { days, perDay: sets, weekly };
+  return { days, perDay: sets, weekly, waits: [...late] };
 }
 
 /**
@@ -234,6 +240,23 @@ export function fullbodyDayNeeds({ days, perDay, weekly, k, logged }) {
 }
 
 /**
+ * dp_focus_keeps_minimum_v1 - what a planned full-body day still owes when it is cut to his minutes: the groups
+ * that wait (a beginner's arms and calves) owe nothing, and the glutes wait too while the week still has a glute
+ * day and squats to come: the squats are half of their minimum.
+ * @param {Record<string, number>} needs - today's, from fullbodyDayNeeds
+ * @param {{days: Record<string, number[]>, waits: string[]}} plan
+ * @param {number} k - today's position
+ * @param {boolean} gluteFocus
+ * @returns {Record<string, number>}
+ */
+export function shortDayNeeds(needs, { days, waits }, k, gluteFocus) {
+  const out = Object.fromEntries(Object.entries(needs).filter(([g]) => !waits.includes(g)));
+  const later = (/** @type {string} */ g) => days[g]?.some((d) => d > k);
+  if (!gluteFocus && later('fese') && later('picioare-quads')) delete out.fese;
+  return out;
+}
+
+/**
  * Seat every group that needs sets today and has no exercise: in place of a group with no
  * need, or of a 2nd exercise its group can spare; else as one more exercise under `cap`.
  * @param {object} a
@@ -244,18 +267,24 @@ export function fullbodyDayNeeds({ days, perDay, weekly, k, logged }) {
  * @param {(name: string) => boolean} a.isIsolation
  * @param {(name: string) => boolean} a.isHeld - never given away
  * @param {(g: string, taken: Set<string>) => string|null} a.pickFor
+ * @param {((name: string) => boolean)|null} [a.isFocus] - dp_focus_keeps_minimum_v1: a group whose lifts cannot hold
+ *   its need gets another one, and the focus gives a lift it has twice when nothing else can
  * @returns {{exercises: Array<{name: string, sets: number}>, added: string[]}}
  */
-export function seatNeeds({ exercises, needs, cap, groupOf, isIsolation, isHeld, pickFor }) {
+export function seatNeeds({ exercises, needs, cap, groupOf, isIsolation, isHeld, pickFor, isFocus = null }) {
   const out = [...exercises];
   /** @type {string[]} */
   const added = [];
   const placed = new Set();
+  const room = (/** @type {Array<{name: string}>} */ xs) =>
+    xs.reduce((n, e) => n + (isIsolation(e.name) ? SETS_PER_SLOT + 1 : MAX_DAY_SETS), 0);
   for (const [g, need] of Object.entries(needs)) {
-    if (out.some((e) => groupOf(e.name) === g)) continue;
+    const own = out.filter((e) => groupOf(e.name) === g);
+    const over = need - room(own);
+    if (own.length > 0 && !(isFocus && over >= MIN_DAY_SETS)) continue;
     const name = pickFor(g, new Set(out.map((e) => e.name)));
     if (!name) continue;
-    const row = { name, sets: Math.max(MIN_DAY_SETS, Math.min(SETS_PER_SLOT, need)) };
+    const row = { name, sets: Math.max(MIN_DAY_SETS, Math.min(SETS_PER_SLOT, own.length > 0 ? over : need)) };
     let victim = -1;
     for (let i = out.length - 1; i >= 0 && victim < 0; i--) {
       const e = out[i];
@@ -266,6 +295,13 @@ export function seatNeeds({ exercises, needs, cap, groupOf, isIsolation, isHeld,
       if (rest.length > 0 || !needs[vg]) {
         if (rest.length * 4 >= (needs[vg] ?? 0)) victim = i;
       }
+    }
+    if (victim < 0 && isFocus) {
+      victim = out.findLastIndex((e) => {
+        const rest = out.filter((x) => x !== e && groupOf(x.name) === groupOf(e.name));
+        return isFocus(e.name) && isIsolation(e.name) && !placed.has(e.name)
+          && rest.length > (own.length > 0 ? 1 : 0) && room(rest) >= (needs[groupOf(e.name) ?? ''] ?? 0);
+      });
     }
     if (victim >= 0) out[victim] = row;
     else if (out.length < cap) { out.push(row); added.push(name); } else continue;

@@ -1,7 +1,7 @@
 // Weekly minimum floor (dp_weekly_mev_floor_v1) - the pure steps + the composed week.
 import { describe, it, expect } from 'vitest';
 import {
-  fullbodyDayNeeds, fullbodySlotPlan, seatNeeds, setsByWeekday, weekDayNeeds, weeklyMinimums,
+  fullbodyDayNeeds, fullbodySlotPlan, seatNeeds, setsByWeekday, shortDayNeeds, weekDayNeeds, weeklyMinimums,
 } from '../schedule/weeklyMevFloor.js';
 
 const ORDER = ['piept', 'spate', 'umeri', 'picioare-quads', 'picioare-hamstrings', 'fese', 'gambe', 'biceps', 'triceps'];
@@ -92,6 +92,16 @@ describe('fullbodySlotPlan', () => {
   });
 });
 
+describe('shortDayNeeds', () => {
+  it('arms and calves wait; the glutes too while a glute day and squats are still to come', () => {
+    const plan = { days: { fese: [0, 2], 'picioare-quads': [1, 2], piept: [0, 1] }, waits: ['gambe', 'biceps'] };
+    const needs = { piept: 4, fese: 3, gambe: 3, biceps: 3 };
+    expect(shortDayNeeds(needs, plan, 0, false)).toEqual({ piept: 4 });
+    expect(shortDayNeeds(needs, plan, 2, false)).toEqual({ piept: 4, fese: 3 });
+    expect(shortDayNeeds(needs, plan, 0, true)).toEqual({ piept: 4, fese: 3 });
+  });
+});
+
 describe('seatNeeds', () => {
   const G = { press: 'piept', fly: 'piept', curl: 'biceps', calf: 'gambe' };
   const run = (exercises, cap, held = () => false) => seatNeeds({
@@ -106,5 +116,17 @@ describe('seatNeeds', () => {
   it('adds one only when nothing can give way, never past the cap', () => {
     expect(run(day, 8, () => true).added).toEqual(['calf']);
     expect(run(day, 2, () => true).exercises).toEqual(day);
+  });
+  it('dp_focus_keeps_minimum_v1: a second lift when one cannot hold the need, paid by a spare focus lift', () => {
+    const M = { squat: 'quads', ext: 'quads', press: 'piept', fly: 'piept', cable: 'piept' };
+    const legs = [{ name: 'squat', sets: 4 }, { name: 'press', sets: 4 }, { name: 'fly', sets: 3 }, { name: 'cable', sets: 2 }];
+    const seat = (need, isFocus) => seatNeeds({
+      exercises: legs, cap: 4, needs: { quads: need, piept: 6 }, groupOf: (n) => M[n], isHeld: (n) => M[n] === 'piept',
+      isIsolation: (n) => n !== 'press' && n !== 'squat', pickFor: (g) => (g === 'quads' ? 'ext' : null), isFocus,
+    }).exercises.map((e) => e.name);
+    const focus = (n) => M[n] === 'piept';
+    expect(seat(8, focus)).toEqual(['squat', 'press', 'fly', 'ext']);
+    expect(seat(6, focus)).toEqual(['squat', 'press', 'fly', 'cable']); // one set short is no reason for a lift
+    expect(seat(8, null)).toEqual(['squat', 'press', 'fly', 'cable']);
   });
 });

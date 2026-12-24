@@ -30,7 +30,7 @@ import {
 } from '../../engine/alternativeFinder.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey, needsNoStation } from '../../engine/sessionBuilder.js';
-import { otherRungs } from '../../engine/dp/bodyweightLadder.js';
+import { isRung, otherRungs } from '../../engine/dp/bodyweightLadder.js';
 import { usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { useWorkoutStore } from '../stores/workoutStore';
 import {
@@ -50,8 +50,8 @@ import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
-import { wallVersion } from '../../engine/dp/barReady.js';
-import { buildSwappedExercise, mayPickBar } from './scheduleAdapterAggregate';
+import { OWN_BODY, wallVersion } from '../../engine/dp/barReady.js';
+import { buildSwappedExercise, hardLiftsDone, mayPickBar, profileTierNow, tierForExperience } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
@@ -69,6 +69,21 @@ export function nothingToLoad(): boolean {
     equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
     bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
   }, []).noStation;
+}
+
+/**
+ * The lifts a beginner is not offered yet: skill_level above beginner, pull-ups and dips. Left out: the ones he has
+ * done, and the one-leg bridge and calf raise of the home ladder (tagged advanced; a failed rep is a
+ * foot back on the floor). Empty for everybody else, also for somebody who said he is past the first months
+ * and whose lifts are still light: their lists hold every level.
+ */
+function aboveHisLevel(): Set<string> {
+  if (!isEnabled('dp_beginner_level_v1') || tierForExperience(useOnboardingStore.getState().data.experience) !== 'T0'
+    || profileTierNow() !== 'T0') return new Set();
+  const his = new Set(hardLiftsDone());
+  const over = (n: string, level = 'beginner'): boolean => n in OWN_BODY || (level !== 'beginner' && !(level === 'advanced' && isRung(n)));
+  return new Set(Object.entries(EXERCISE_METADATA)
+    .filter(([n, m]) => over(n, m.skill_level) && !his.has(n)).map(([n]) => n));
 }
 
 export interface SwapResolution {
@@ -329,11 +344,39 @@ export function resolveSwapPickList(
   triedNames: readonly string[] = [],
   prescribedSets?: number,
 ): SwapPickList {
+  const hard = aboveHisLevel();
+  if (hard.size === 0) return swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
+  const list = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets, hard);
+  if (list.rows.length > 0) return list;
+  // Nothing else for the muscle: a harder lift, in its easier version when it has one.
+  const last = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
+  return { ...last, rows: last.rows.map((r) => {
+    const easier = hard.has(r.engineName)
+      ? otherRungs(r.engineName).find((n) => !hard.has(n) && mayOfferExercise(n) && ![engineName, ...excludeNames, ...triedNames].includes(n))
+      : undefined;
+    return easier === undefined ? r : {
+      ...r,
+      exercise: buildSwappedExercise(easier, exIdx, 'Schimbat la cerere', prescribedSets),
+      engineName: easier,
+      displayName: toExerciseDisplay(easier).name,
+      isBodyweight: true,
+    };
+  }) };
+}
+
+function swapPickList(
+  engineName: string,
+  exIdx: number,
+  excludeNames: readonly string[],
+  triedNames: readonly string[],
+  prescribedSets?: number,
+  hard: ReadonlySet<string> = new Set(),
+): SwapPickList {
   const originalName = toExerciseDisplay(engineName).name;
   const firm = isEnabled('dp_exclusion_firm_v1');
   const { items, muscleGroup } = buildSwapPickList(
     engineName,
-    firm ? [...excludeNames, ...barredSiblings(engineName)] : excludeNames as string[],
+    [...excludeNames, ...hard, ...(firm ? barredSiblings(engineName) : [])],
     triedNames as string[],
   ) as {
     items: Array<{ name: string; prePick: boolean; isBodyweight: boolean }>;
@@ -619,6 +662,7 @@ export function recomposeWithBusyTypes(
   const available = COARSE_EQUIPMENT_TYPES.filter((t) => !busy.has(t));
   // bodyweight is never unavailable.
   if (!available.includes('bodyweight')) available.push('bodyweight');
+  const hard = aboveHisLevel();
   return exercises.map((ex, idx) => {
     const engineName = ex.engineName;
     if (typeof engineName !== 'string' || engineName.length === 0) return ex;
@@ -633,13 +677,24 @@ export function recomposeWithBusyTypes(
     let altName = res.exercise ?? (Array.isArray(res.exercises) ? res.exercises[0] : undefined);
     // The cascade knows machines, not the user: a refused / painful / missing lift is
     // never the answer to a busy machine (the same filter as the swap sheet).
-    if (typeof altName === 'string' && !(mayOfferExercise(altName) && mayPickBar(altName))) {
+    // A beginner gets no harder lift either, while an easier one is free.
+    if (typeof altName === 'string' && (hard.has(altName) || !(mayOfferExercise(altName) && mayPickBar(altName)))) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
+      const free = (n: string): boolean => mayOfferExercise(n)
+        && (available as string[]).includes(String(getExerciseMetadata(n)?.equipment_type));
       const usable = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows.map((r) => r.engineName)
-        .filter((n) => mayOfferExercise(n) && (available as string[]).includes(String(getExerciseMetadata(n)?.equipment_type)));
+        .filter((n) => free(n) && !hard.has(n));
       // A press head down goes to the wall before it goes to a bar he cannot lift (dp/barReady.js).
-      const wall = [altName, ...usable].map(wallVersion).find(Boolean);
-      altName = usable.find(mayPickBar) ?? (wall && !taken.includes(wall) && mayOfferExercise(wall) ? wall : usable[0]);
+      const wall = [altName, ...usable].map(wallVersion).find((n) => n && !taken.includes(n) && mayOfferExercise(n));
+      if (hard.size > 0 && !wall && !usable.some(mayPickBar)) {
+        // The short list has nothing here: the whole muscle, then an easier version of a harder lift, then that lift.
+        const { candidates } = findRefusalPool(engineName, taken) as { candidates: Array<{ name: string }> };
+        const all = candidates.map((c) => c.name).filter(free);
+        const harder = all.filter((n) => hard.has(n));
+        usable.push(...all.filter((n) => !hard.has(n)),
+          ...harder.flatMap((n) => otherRungs(n)).filter((n) => free(n) && !hard.has(n) && !taken.includes(n)), ...harder);
+      }
+      altName = usable.find(mayPickBar) ?? wall ?? usable[0];
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
     const originalName = toExerciseDisplay(engineName).name;

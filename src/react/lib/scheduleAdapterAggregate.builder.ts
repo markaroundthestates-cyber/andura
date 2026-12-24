@@ -38,6 +38,8 @@ import { resolveEnergyMagnitude } from './engineWrappers.nutrition';
 import { absGateOpen, absSessionsBefore } from '../../engine/schedule/absDirect.js';
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { DP } from '../../engine/dp.js';
+import { isRung } from '../../engine/dp/bodyweightLadder.js';
+import { OWN_BODY } from '../../engine/dp/barReady.js';
 import { resolveBehavioralTier } from '../../coach/orchestrator/utilities/convergenceGuard.js';
 import {
   getCurrentWeightKg,
@@ -275,7 +277,7 @@ export function readStrongPerformanceSignal(now: number): { strong: boolean } | 
   }
 }
 
-function tierForExperience(experience: unknown): 'T0' | 'T1' | 'T2' | null {
+export function tierForExperience(experience: unknown): 'T0' | 'T1' | 'T2' | null {
   switch (experience) {
     case 'incepator':
       return 'T0';
@@ -286,6 +288,55 @@ function tierForExperience(experience: unknown): 'T0' | 'T1' | 'T2' | null {
     default:
       return null;
   }
+}
+
+/**
+ * The tier the plan is made for: what he says he is, replaced by what his lifts say once there are
+ * sessions (dp_behavioral_tier_v1). The plan and the swap lists read the same one.
+ */
+export function profileTierNow(prNames: readonly string[] = distinctLoggedExerciseNames(), now = clockNow()): string | null {
+  const { experience, sex } = useOnboardingStore.getState().data;
+  const seedTier = tierForExperience(experience);
+  if (!isEnabled('dp_behavioral_tier_v1')) return seedTier;
+  const lastChangeTs = DB.get<number>(PROFILE_TIER_TS_KEY) ?? null;
+  const res = resolveBehavioralTier({
+    seedTier,
+    bodyweightKg: getCurrentWeightKg(),
+    sex,
+    sessionCount: (useWorkoutStore.getState().sessionsHistory ?? []).length,
+    lastChangeTs,
+    lastChangeTier: DB.get<string>(PROFILE_TIER_CHANGE_TIER_KEY) ?? null,
+    now,
+    exerciseNames: prNames,
+    getLogsFor: (ex: string) => DP.getLogs(ex, 12),
+    e1RMForSet: (w: number, reps: number | string, rpe: number | undefined, ex: string) =>
+      DP.e1RMForSet(w, Number(reps), rpe, ex),
+  });
+  // `changed` is measured against the SEED, so it stays true on every run once the
+  // behavioral tier differs from the self-report — re-stamping "now" each plan.
+  // Only the stamp's presence gates the hysteresis, so write it once: the churn
+  // rewrote storage mid-compose and threw away every cached plan (A13 2026-12-18).
+  // The tier it moved to is kept with it: the window holds that tier, so this plan,
+  // its sibling days and every later surface agree.
+  if (res.changed && res.lastChangeTs !== null && lastChangeTs === null) {
+    DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
+    DB.set(PROFILE_TIER_CHANGE_TIER_KEY, res.tier);
+  }
+  return res.tier;
+}
+
+/**
+ * Lifts above a beginner's level he has done, with or without added weight: his own body on the bar
+ * is logged at 0 kg, which distinctLoggedExerciseNames leaves out. A baseline is not a set he did.
+ */
+export function hardLiftsDone(): string[] {
+  const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{
+    ex?: string; reps?: number | string; durationSec?: number; baseline?: boolean }> | null) ?? [];
+  const names = new Set<string>();
+  for (const l of logs) {
+    if (l?.ex && !l.baseline && (Number(l.reps) > 0 || Number(l.durationSec) > 0)) names.add(l.ex);
+  }
+  return [...names].filter((n) => n in OWN_BODY || (getExerciseMetadata(n)?.skill_level ?? 'beginner') !== 'beginner');
 }
 
 /**
@@ -585,9 +636,6 @@ export function buildUserStateForPipeline(): {
     emphasisTargetGroup && emphasisPickedAt !== null
       ? Math.max(0, Math.floor((now - emphasisPickedAt) / (7 * MS_PER_DAY)))
       : 0;
-  // The self-reported experience seeds the tier as a COLD-START guess only (the
-  // behavioral override below replaces it when dp_behavioral_tier_v1 is ON).
-  const seedTier = tierForExperience(onboardingData.experience);
   const goalPhase = goalPhaseForGoal(onboardingData.goal);
   // PR-anchor set for WP-4 selection: distinct exercise names the user has
   // actually logged (weighted set). sessionBuilder prefers these over other
@@ -605,34 +653,7 @@ export function buildUserStateForPipeline(): {
   // sessionBuilder via minSessionForTier/tierCeiling/slot caps) — the same seam
   // the self-report drove. The last-change timestamp is persisted (the
   // profileTier_lastChange_ts field hint) so the hysteresis survives across runs.
-  let profileTier: string | null = seedTier;
-  if (isEnabled('dp_behavioral_tier_v1')) {
-    const lastChangeTs = DB.get<number>(PROFILE_TIER_TS_KEY) ?? null;
-    const res = resolveBehavioralTier({
-      seedTier,
-      bodyweightKg: currentWeightKg,
-      sex: onboardingData.sex,
-      sessionCount: sessionsHistory.length,
-      lastChangeTs,
-      lastChangeTier: DB.get<string>(PROFILE_TIER_CHANGE_TIER_KEY) ?? null,
-      now,
-      exerciseNames: prNames,
-      getLogsFor: (ex: string) => DP.getLogs(ex, 12),
-      e1RMForSet: (w: number, reps: number | string, rpe: number | undefined, ex: string) =>
-        DP.e1RMForSet(w, Number(reps), rpe, ex),
-    });
-    profileTier = res.tier;
-    // `changed` is measured against the SEED, so it stays true on every run once the
-    // behavioral tier differs from the self-report — re-stamping "now" each plan.
-    // Only the stamp's presence gates the hysteresis, so write it once: the churn
-    // rewrote storage mid-compose and threw away every cached plan (A13 2026-12-18).
-    // The tier it moved to is kept with it: the window holds that tier, so this plan,
-    // its sibling days and every later surface agree.
-    if (res.changed && res.lastChangeTs !== null && lastChangeTs === null) {
-      DB.set(PROFILE_TIER_TS_KEY, res.lastChangeTs);
-      DB.set(PROFILE_TIER_CHANGE_TIER_KEY, res.tier);
-    }
-  }
+  const profileTier = profileTierNow(prNames, now);
   // F1 T1 — Specialization weakness-detector inputs (lifetimeLogs + recentLogs).
   // Same persisted `logs` channel, native shape, passed through unchanged.
   const { lifetime: lifetimeLogs, recent: recentLogs } = loggedSetsForWeakness();
@@ -802,7 +823,10 @@ export function buildUserStateForPipeline(): {
     aerobicSessions,
     weights: {},
     // WP-4 PR-anchor set (sessionBuilder prefers logged names).
-    prNames,
+    // A beginner keeps the harder lifts he does with his own body. Pull-ups and dips are never out of
+    // his pool (dp/barReady.js); the advanced versions of dp/bodyweightLadder.js are the ladder's to give.
+    prNames: profileTier === 'T1' || profileTier === 'T2' ? prNames : [...new Set([...prNames,
+      ...hardLiftsDone().filter((n) => !(n in OWN_BODY) && !(getExerciseMetadata(n)?.skill_level === 'advanced' && isRung(n)))])],
     // Gate 2 tier (specialization resolveTier reads top-level profileTier).
     profileTier,
     flags: {},

@@ -2442,6 +2442,11 @@ export const FLAGS = Object.freeze({
   // places (scheduleAdapter/restDaySwap.js); a short session leaves its day still owed. OFF -> only a whole
   // workout the engine did not pick. Pinned OFF in fp and calibration.
   dp_rest_day_next_day_relay_v1: { rollout: 1, default: true },
+  // dp_focus_keeps_minimum_v1 (2026-12-24) - a focus took the lifts and sets of the others: a beginner with a chest
+  // focus on 3 days had no glute set, an advanced v-taper 5 quad and 4 hamstring sets beside 6 of abs. Every group
+  // has its weekly minimum first, the focus takes what is left (weeklyMevFloor.js, react/lib/mevTopUp.ts).
+  // OFF -> the focus never gives a set. Pinned OFF in fp and calibration.
+  dp_focus_keeps_minimum_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.
@@ -3714,6 +3719,11 @@ export const FLAGS = Object.freeze({
   //   in the plan, and it is never pre-picked in a swap, until he has done a set of 8 (dp/barReady.js).
   //   Pinned OFF in fp + sims.
   dp_pike_careful_v1: { rollout: 1, default: true },
+  // dp_beginner_level_v1 (2026-12-24) - only the plan's pool read skill_level: the swap list and a busy station
+  //   gave a beginner any lift, and pull-ups and dips stood in his plan. ON: the lists leave out what is above
+  //   him while anything else is free, and a pull-up or a dip he never did gives its slot, with its sets, to a
+  //   lift he can do (dp/barReady.js, substitution.ts). Pinned OFF in fp + sims.
+  dp_beginner_level_v1: { rollout: 1, default: true },
   // dp_first_set_go_on_v1 (2026-12-23) — the screen says to go on while it is easy, then more than 3 times
   //   the asked reps was read as a typo and the load stayed. ON: where that line is shown up to 30 reps
   //   count, over 60 is a typo (dp/firstSet.js). Pinned OFF in fp + sims.

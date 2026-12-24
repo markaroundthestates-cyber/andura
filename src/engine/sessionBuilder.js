@@ -23,7 +23,7 @@ import { isoWeek } from '../util/isoWeek.js';
 import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
-import { fullbodySlotPlan, fullbodyDayNeeds, needsWithin, noneAboveNeed, oneLiftEach, seatNeeds } from './schedule/weeklyMevFloor.js';
+import { fullbodySlotPlan, fullbodyDayNeeds, needsWithin, noneAboveNeed, oneLiftEach, seatNeeds, shortDayNeeds } from './schedule/weeklyMevFloor.js';
 import { directGluteNeed, withGluteCredit } from './schedule/gluteCredit.js';
 
 // buildSession's first param is now a Big-6 CLUSTER id (push/pull/legs/upper/
@@ -1042,7 +1042,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     if (meta.tier > maxTier || ONLY_HIS_PICK.has(name)) continue;
     // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
     if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
-    if (skillRankOf(meta) > maxSkill) continue; // capability gate: never above skill ceiling
+    if (skillRankOf(meta) > maxSkill && !prNames.has(name) && !liftPick?.regular?.has(name)) continue; // capability gate; a lift he has done (or said yes to) stays his
     if (!equipmentOk(meta, available, name, prNames.has(name))) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered
     // regardless of status (don't yank a lift out from under an existing user).
@@ -4468,6 +4468,7 @@ export function buildSession(cluster, ctx) {
         .map((g) => ({ g, min: mevFloor.minimums[g] ?? 0 })),
       slots: effectiveCap, n: ctx.fullbodyRotation.n, maxDaySets: ctx.seniorSessionCap ?? 0,
       beginner: beginnerCap !== null, maintenanceDose: mevFloor.maintenanceDose, emphasized: emphSet,
+      minimumsFirst: ctx.focusMinimum === true,
     })
     : null;
   const restsToday = (g) => (slotPlan ? !slotPlan.days[g]?.includes(ctx.fullbodyRotation.k) : false);
@@ -5346,8 +5347,9 @@ export function buildSession(cluster, ctx) {
           && !(ctx?.spareFocusLift === true && exercises.filter((e) => groupOf(e.name) === groupOf(name)).length > 2))
         || (groupOf(name) === 'core' && Boolean(ctx?.absDirect)),
       pickFor: pickNew,
+      isFocus: ctx.focusMinimum === true ? (name) => emphSet.has(groupOf(name)) : null,
     });
-    return { type: cluster, exercises: armsLast(seated.exercises), ...rotation, mevNeeds, mevAdded: seated.added };
+    return { type: cluster, exercises: armsLast(seated.exercises), ...rotation, mevNeeds, mevAdded: seated.added, mevCutNeeds: slotPlan ? shortDayNeeds(mevNeeds, slotPlan, ctx.fullbodyRotation.k, emphSet.has('fese')) : mevNeeds };
   }
 
   return rotationPlan ? { type: cluster, exercises, ...rotation } : { type: cluster, exercises };

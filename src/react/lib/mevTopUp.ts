@@ -31,6 +31,8 @@ export interface MevTopUpOptions<T extends Row> {
   isLocked: (e: T) => boolean;
   /** Groups that give no set (the focus). */
   keepGroups: ReadonlySet<string>;
+  /** dp_focus_keeps_minimum_v1 - when nobody else can, the focus gives what it has over its need; its first group keeps one set more. */
+  focusGives?: boolean;
 }
 
 /**
@@ -52,6 +54,27 @@ export function shaveToMinutes<T extends Row>(
     out = out.map((e, i) => (i === at ? { ...e, sets: e.sets - 1 } : e));
   }
   return out;
+}
+
+/**
+ * dp_focus_keeps_minimum_v1 - a day cut to his minutes, by what each group needs today: sets above a need go to
+ * the groups under theirs, and a lift nobody needs today leaves when that brings the day closer to its needs.
+ * @param whole - the day before the cut; no lift gets more sets than there
+ */
+export function cutToNeeds<T extends Row>(whole: ReadonlyArray<T>, cut: ReadonlyArray<T>, o: MevTopUpOptions<T>): T[] {
+  const most = new Map(whole.map((e) => [e.name, e.sets]));
+  const fill = (xs: ReadonlyArray<T>): T[] =>
+    mevTopUp(whole, xs, { ...o, isLocked: (e) => o.isLocked(e) || e.sets >= (most.get(e.name) ?? 0) });
+  const missing = (xs: ReadonlyArray<T>): number =>
+    Object.entries(o.needs).reduce((n, [g, need]) => n + Math.max(0, need - setsOf(xs, g)), 0);
+  let out = fill(cut);
+  for (;;) {
+    const fewer = out.flatMap((e, i) => (setsOf(out, groupOf(e)) - e.sets >= (o.needs[groupOf(e)] ?? 0)
+      ? [fill(out.filter((_, j) => j !== i))] : []));
+    const best = fewer.sort((a, b) => missing(a) - missing(b))[0];
+    if (!best || missing(best) >= missing(out)) return out;
+    out = best;
+  }
 }
 
 /**
@@ -107,7 +130,14 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
       if (i === not || o.keepGroups.has(groupOf(e)) || spare(xs, e) < 1 || e.sets <= setFloor(e, i)) continue;
       return xs.map((x, j) => (j === i ? { ...x, sets: x.sets - 1 } : x));
     }
-    return null;
+    if (!o.focusGives) return null;
+    const [lead] = o.keepGroups;
+    let at = -1;
+    xs.forEach((e, i) => {
+      if (i !== not && o.keepGroups.has(groupOf(e)) && spare(xs, e) > (groupOf(e) === lead ? 1 : 0) && e.sets > setFloor(e, i)
+        && (at < 0 || e.sets >= xs[at]!.sets)) at = i;
+    });
+    return at < 0 ? null : xs.map((x, j) => (j === at ? { ...x, sets: x.sets - 1 } : x));
   };
 
   let out = trimmed.map((e) => ({ ...e }));
@@ -145,10 +175,14 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
     }
     if (!g) return out;
     let at = -1;
-    out.forEach((e, i) => {
-      const max = (metaOf(e)?.tier ?? 2) === 1 ? COMPOUND_MAX : ISOLATION_MAX;
-      if (groupOf(e) === g && e.sets < max && !o.isLocked(e) && (at < 0 || e.sets < out[at]!.sets)) at = i;
-    });
+    // Outside the focus, one set over an isolation lift's usual four when no other lift of the group has room.
+    for (const extra of o.focusGives && !o.keepGroups.has(g) ? [0, 1] : [0]) {
+      out.forEach((e, i) => {
+        const max = (metaOf(e)?.tier ?? 2) === 1 ? COMPOUND_MAX : ISOLATION_MAX + extra;
+        if (groupOf(e) === g && e.sets < max && !o.isLocked(e) && (at < 0 || e.sets < out[at]!.sets)) at = i;
+      });
+      if (at >= 0) break;
+    }
     if (at < 0) { stuck.add(g); continue; }
     let next: T[] | null = out.map((e, i) => (i === at ? { ...e, sets: e.sets + 1 } : e));
     const fits = (xs: ReadonlyArray<T>): boolean =>

@@ -33,6 +33,9 @@ export { deriveInjurySignal } from './scheduleAdapterAggregate.injury';
 export {
   estimateBfFraction,
   buildUserStateForPipeline,
+  hardLiftsDone,
+  profileTierNow,
+  tierForExperience,
 } from './scheduleAdapterAggregate.builder';
 
 export {
