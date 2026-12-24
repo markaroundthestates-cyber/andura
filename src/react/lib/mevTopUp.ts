@@ -60,8 +60,9 @@ export function shaveToMinutes<T extends Row>(
  * dp_focus_keeps_minimum_v1 - a day cut to his minutes, by what each group needs today: sets above a need go to
  * the groups under theirs, and a lift nobody needs today leaves when that brings the day closer to its needs.
  * @param whole - the day before the cut; no lift gets more sets than there
+ * @param o - lead: the focus group that leads the short day (pickedTime.ts); its last lift stays, also with its week done
  */
-export function cutToNeeds<T extends Row>(whole: ReadonlyArray<T>, cut: ReadonlyArray<T>, o: MevTopUpOptions<T>): T[] {
+export function cutToNeeds<T extends Row>(whole: ReadonlyArray<T>, cut: ReadonlyArray<T>, o: MevTopUpOptions<T> & { lead?: string | undefined }): T[] {
   const most = new Map(whole.map((e) => [e.name, e.sets]));
   const fill = (xs: ReadonlyArray<T>): T[] =>
     mevTopUp(whole, xs, { ...o, isLocked: (e) => o.isLocked(e) || e.sets >= (most.get(e.name) ?? 0) });
@@ -69,8 +70,10 @@ export function cutToNeeds<T extends Row>(whole: ReadonlyArray<T>, cut: Readonly
     Object.entries(o.needs).reduce((n, [g, need]) => n + Math.max(0, need - setsOf(xs, g)), 0);
   let out = fill(cut);
   for (;;) {
-    const fewer = out.flatMap((e, i) => (setsOf(out, groupOf(e)) - e.sets >= (o.needs[groupOf(e)] ?? 0)
-      ? [fill(out.filter((_, j) => j !== i))] : []));
+    const fewer = out.flatMap((e, i) => {
+      const rest = setsOf(out, groupOf(e)) - e.sets;
+      return rest >= (o.needs[groupOf(e)] ?? 0) && (rest > 0 || groupOf(e) !== o.lead) ? [fill(out.filter((_, j) => j !== i))] : [];
+    });
     const best = fewer.sort((a, b) => missing(a) - missing(b))[0];
     if (!best || missing(best) >= missing(out)) return out;
     out = best;

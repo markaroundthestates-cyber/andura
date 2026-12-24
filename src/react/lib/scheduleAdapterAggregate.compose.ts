@@ -76,6 +76,7 @@ import { energyVolumeFactor } from '../../engine/dp/ceiling.js';
 import {
   emphasizedGroups as resolveEmphasizedGroups,
   deEmphasizedGroups as resolveDeEmphasizedGroups,
+  effectiveFocusPreset,
 } from '../../engine/schedule/scheduleAdapter/focus.js';
 import { contraindicatedGroupsFromPainCdl } from '../../engine/movementExclusion.js';
 import { movementKey } from '../../engine/sessionBuilder.js';
@@ -2204,28 +2205,41 @@ export async function composePlannedWorkoutToday(
     }) : []);
     // dp_focus_keeps_minimum_v1 - with a focus the cut follows what each group needs today.
     const { __focusGives: focusGives, __mevCutNeeds: cutNeeds } = plan as { __focusGives?: boolean; __mevCutNeeds?: Record<string, number> };
-    const byNeeds = (cut: ReadonlyArray<TrimmableExercise>, whole: ReadonlyArray<TrimmableExercise>, needs: Record<string, number>): TrimmableExercise[] =>
-      cutToNeeds(whole, cut, { ...topUpLimits, capMin: timeCapMin, needs: gluteFocus ? needs : withGluteCredit(needs, cut) });
-    if (shortDay) {
-      const { focusPreset } = useOnboardingStore.getState().data;
-      const minimums = weekMinimums();
+    const inTurn = (): string[] => {
       const rows = loggedRows();
-      const focus = resolveEmphasizedGroups(focusPreset);
       const groups = [...new Set(energyScaled.map((e) =>
         (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary ?? ''))];
+      return groupsByTurn(groups, {
+        without: daysWithout(rows, now.getTime(), groups), isFocus: (g) => topUpLimits.keepGroups.has(g),
+        minimums: weekMinimums(), done: setsDone(rows, now, 'monday'),
+      });
+    };
+    const byNeeds = (cut: ReadonlyArray<TrimmableExercise>, whole: ReadonlyArray<TrimmableExercise>, needs: Record<string, number>): TrimmableExercise[] => {
+      // On an arms focus an arm leads, not the shoulders.
+      const { focusPreset } = useOnboardingStore.getState().data;
+      const focus = resolveEmphasizedGroups(focusPreset, effectiveFocusPreset(focusPreset, isEnabled('dp_arms_signature_v1')));
+      return cutToNeeds(whole, cut, {
+        ...topUpLimits, capMin: timeCapMin, needs: gluteFocus ? needs : withGluteCredit(needs, cut), lead: inTurn().find((g) => focus.has(g)),
+      });
+    };
+    const byCut = focusGives && cutNeeds && mayTopUp ? cutNeeds : null;
+    // What waits in every cut (0) is not promised for next time.
+    const leftOver = (minimums: Record<string, number>, rows: Array<{ ex: string; ts: number }>): string[] =>
+      leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today')).filter((g) => byCut?.[g] !== 0);
+    if (shortDay) {
+      const minimums = weekMinimums();
+      const rows = loggedRows();
       // Never more sets on a lift than on the whole day: there some went to a group short of its week.
       const whole = new Map(wholeDay().map((e) => [e.id, e.sets]));
       const most = energyScaled.map((e) => ({ ...e, sets: Math.min(e.sets, whole.get(e.id) ?? e.sets) }));
       // In the order he will train in: of two chest presses the incline one stays.
       trimmedExercises = fitPickedTime(inclineLeads ? inclineFirst(most, (e) => e.engineName ?? e.name) : most, {
-        turn: groupsByTurn(groups, {
-          without: daysWithout(rows, now.getTime(), groups), isFocus: (g) => focus.has(g), minimums, done: setsDone(rows, now, 'monday'),
-        }),
+        turn: inTurn(),
         duration: inHisMinutes,
         capMin: timeCapMin,
       });
-      if (focusGives && cutNeeds && mayTopUp) trimmedExercises = byNeeds(trimmedExercises, wholeDay(), cutNeeds);
-      leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
+      if (byCut) trimmedExercises = byNeeds(trimmedExercises, wholeDay(), byCut);
+      leftForNext = leftOver(minimums, rows);
     }
     const keptDay = plan as { __dayMaxMin?: number; __coreDue?: boolean };
     if (keptDay.__dayMaxMin !== undefined && !hasUserTimeCap) {
@@ -2343,7 +2357,7 @@ export async function composePlannedWorkoutToday(
           trimmedExercises = mevTopUp(energyScaled, trimmedExercises, {
             ...topUpLimits, capMin: timeCapMin, needs: gluteFocus ? needs : withGluteCredit(needs, trimmedExercises),
           });
-          if (shortDay) leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
+          if (shortDay) leftForNext = leftOver(minimums, rows);
           exercises = trimmedExercises;
         }
         const dayTargets = resolveMrvCeilingDirective({ weekDelivered, ceilings });

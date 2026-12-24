@@ -5316,6 +5316,24 @@ export function buildSession(cluster, ctx) {
     const doneMoves = new Set((ctx?.liftsThisWeek ?? []).map(moveOfName));
     exercises = oneLiftEach({ exercises, groupOf, isFocus: (g) => emphSet.has(g), keepFocusPair: upperDay === 0, keepSecond: upperDay > 0, isDone: (n) => doneMoves.has(moveOfName(n)), isCompound: (n) => metaOf(n).tier === COMPOUND_TIER, pickFor: pickNew });
   }
+  // dp_focus_keeps_minimum_v1 - a beginner's shoulder focus gave its second lift to the minimums and only the press was
+  // left, all week. After a day of pressing (nothing logged yet: on the second shoulder day of the plan) the side raise
+  // takes the press's place, with its sets. Not one he refused or that hurt.
+  if (ctx?.focusMinimum === true && ctx.lateralDeltGuarantee === true && emphSet.has('umeri') && beginnerCap !== null && (slotPlan || upperDay !== null)) {
+    const isRaise = (/** @type {string} */ n) => deriveExerciseTags(n, metaOf(n), movementKey).has('side_delt');
+    const done = (ctx.liftsThisWeek ?? []).filter((n) => groupOf(n) === 'umeri');
+    const due = done.length > 0 ? !done.some(isRaise) : slotPlan?.days.umeri?.indexOf(ctx.fullbodyRotation.k) === 1;
+    const own = exercises.filter((e) => groupOf(e.name) === 'umeri');
+    const taken = new Set(exercises.map((e) => e.name));
+    const raise = due && own.length === 1 && !isRaise(own[0].name)
+      ? (pools.find((p) => p.group === 'umeri')?.pool ?? [])
+        .find((e) => isRaise(e.name) && !taken.has(e.name) && !((penalties?.[e.name] ?? 0) >= 0.5)) : null;
+    if (raise) {
+      const rest = exercises.filter((e) => e !== own[0]);
+      rest.splice(rest.findLastIndex((e) => metaOf(e.name).tier === COMPOUND_TIER) + 1, 0, { name: raise.name, sets: Math.min(own[0].sets, ISOLATION_MAX_SETS_EMPHASIZED) });
+      exercises = rest;
+    }
+  }
   exercises = armsLast(exercises);
 
   const rotation = rotationPlan

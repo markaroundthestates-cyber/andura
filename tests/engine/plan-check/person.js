@@ -52,13 +52,13 @@ export function finish(plan) {
   useWorkoutStore.getState().finishSession({ title: plan.sessionType, meta: '', ts: ts + 60000, sessionStart: start, exercises });
 }
 
-/** @param {Record<string, any>} p @param {Record<string, boolean>} [flags] @param {{log?: boolean}} [o] */
+/** @param {Record<string, any>} p time: minutes of every day, or per weekday @param {Record<string, boolean>} [flags] @param {{log?: boolean}} [o] */
 export async function firstWeek(p, flags, { log = false } = {}) {
   await seed(p, flags);
   const week = [];
   for (const d of DAYS[p.days]) {
     vi.setSystemTime(at(d));
-    useWorkoutStore.getState().setSessionTimeBudgetMin(p.time ?? null);
+    useWorkoutStore.getState().setSessionTimeBudgetMin((typeof p.time === 'object' ? p.time?.[d] : p.time) ?? null);
     const plan = await composeOn(d);
     if (!plan) continue;
     week.push(plan);

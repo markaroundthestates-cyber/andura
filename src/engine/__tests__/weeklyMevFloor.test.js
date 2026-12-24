@@ -96,9 +96,10 @@ describe('shortDayNeeds', () => {
   it('arms and calves wait; the glutes too while a glute day and squats are still to come', () => {
     const plan = { days: { fese: [0, 2], 'picioare-quads': [1, 2], piept: [0, 1] }, waits: ['gambe', 'biceps'] };
     const needs = { piept: 4, fese: 3, gambe: 3, biceps: 3 };
-    expect(shortDayNeeds(needs, plan, 0, false)).toEqual({ piept: 4 });
-    expect(shortDayNeeds(needs, plan, 2, false)).toEqual({ piept: 4, fese: 3 });
-    expect(shortDayNeeds(needs, plan, 0, true)).toEqual({ piept: 4, fese: 3 });
+    const wait = { gambe: 0, biceps: 0 }; // 0 = not named as left for next time either, the glutes are
+    expect(shortDayNeeds(needs, plan, 0, false)).toEqual({ piept: 4, ...wait });
+    expect(shortDayNeeds(needs, plan, 2, false)).toEqual({ piept: 4, fese: 3, ...wait });
+    expect(shortDayNeeds(needs, plan, 0, true)).toEqual({ piept: 4, fese: 3, ...wait });
   });
 });
 

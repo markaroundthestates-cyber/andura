@@ -69,10 +69,13 @@ function covers(s, cluster) {
   return hit >= 2 && hit >= want.length - 1;
 }
 
+/** The part (0-1) of a cluster's work a session did. @param {WeekSession} s @param {string|null} cluster */
+const partOf = (s, cluster) => Object.entries(CLUSTER_BIG6_TO_BIG11_WEIGHT[cluster ?? ''] ?? {})
+  .reduce((sum, [g, w]) => sum + (s.groups.includes(g) ? w : 0), 0);
+
 /** A push is no upper day done: its back and biceps are still owed. A beginner's upper without arms is.
  *  @param {WeekSession} s */
-const doesMost = (s) => Object.entries(CLUSTER_BIG6_TO_BIG11_WEIGHT[s.cluster ?? ''] ?? {})
-  .reduce((sum, [g, w]) => sum + (s.groups.includes(g) ? w : 0), 0) >= 0.6;
+const doesMost = (s) => partOf(s, s.cluster) >= 0.6;
 
 /** Another planned cluster than the day's own: a group missed or one worked on top does not count, nor
  *  a full-body session that did both.
@@ -83,10 +86,17 @@ function otherThan(s, own, groups) {
   return !sameWork(s.cluster, own) && !both && !(covers(s, own) && s.groups.filter((g) => !want.includes(g)).length < 2);
 }
 
-/** Most of what the next planned day trains was worked the evening before: two of its muscles or more.
+/** The muscles a planned day is moved for: arms and side raises alone leave chest and back rested. */
+const BIG_GROUPS = ['piept', 'spate', 'picioare-quads', 'picioare-hamstrings', 'fese'];
+
+/** What the next planned day trains was worked the evening before: two of its muscles or more, a big one among
+ *  them or most of its work (shoulders and triceps before a push).
  *  @param {WeekSession} s @param {PlannedDay[]} plan */
-const repeatsNext = (s, plan) => mainGroups(plan.find((p) => p.day === s.day + 1)?.cluster ?? null)
-  .filter((g) => s.groups.includes(g)).length >= 2;
+const repeatsNext = (s, plan) => {
+  const next = plan.find((p) => p.day === s.day + 1)?.cluster ?? null;
+  const hit = mainGroups(next).filter((g) => s.groups.includes(g));
+  return hit.length >= 2 && (hit.some((g) => BIG_GROUPS.includes(g)) || partOf(s, next) >= 0.6);
+};
 
 /**
  * The planned days from `from` on, laid out again around a rest-day session; null = the plan stands.
