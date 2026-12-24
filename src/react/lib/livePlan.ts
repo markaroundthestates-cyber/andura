@@ -4,11 +4,12 @@
 // don't lift the same weights. A friend who joins gets the host's exercises in the
 // host's order with HIS OWN prescription (the same DP path as any swap-in:
 // buildSwappedExercise), and what he can't do (his refusals + "Nu pot face asta"
-// list) becomes his best same-muscle alternative, or drops when there is none.
+// list, or a lift his own plan would not give him: guestLifts.ts) becomes his best same-muscle alternative, or drops when there is none.
 // Loaded lazily by getTodayWorkout only when the session carries a livePlan.
 
 import { buildSwappedExercise, computeEstimatedDurationMin, computePlannedVolumeKg } from './scheduleAdapterAggregate';
-import { canDoExercise, mayOfferExercise, resolveSwapPickList } from './substitution';
+import { canDoExercise } from './substitution';
+import { myAlternative, myLiftCheck } from './guestLifts';
 import { t } from '../../i18n/index.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import type { LivePlan } from '../stores/workoutStore';
@@ -19,16 +20,17 @@ export { canDoExercise };
 export function composeLivePlan(live: LivePlan): PlannedWorkoutOutput {
   const exercises: PlannedExercise[] = [];
   const hostNames = live.exercises.map((e) => e.engineName);
+  const fits = myLiftCheck(hostNames);
   live.exercises.forEach((e, i) => {
-    if (mayOfferExercise(e.engineName)) {
+    if (fits(e.engineName)) {
       const { swapReason: _r, ...own } = buildSwappedExercise(e.engineName, i, '', e.sets);
       exercises.push(isEnabled('live_order_sync_v1') ? { ...own, liveOf: e.engineName } : own);
       return;
     }
     const taken = [...hostNames, ...exercises.map((x) => x.engineName ?? x.name)];
     // No doable alternative = the slot drops.
-    const alt = resolveSwapPickList(e.engineName, i, taken, [], e.sets).rows.find((r) => mayOfferExercise(r.engineName));
-    if (alt) exercises.push({ ...alt.exercise, swapReason: t('live.altReason'), ...(isEnabled('live_order_sync_v1') ? { liveOf: e.engineName } : {}) });
+    const alt = myAlternative(e.engineName, i, taken, e.sets, fits);
+    if (alt) exercises.push({ ...alt, swapReason: t('live.altReason'), ...(isEnabled('live_order_sync_v1') ? { liveOf: e.engineName } : {}) });
   });
   return {
     workoutTitle: live.title,

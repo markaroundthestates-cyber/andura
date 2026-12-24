@@ -520,6 +520,8 @@ export function buildUserStateForPipeline(): {
   weights: Record<string, unknown>;
   prNames: string[];
   profileTier: string | null;
+  /** The level he says he is. */
+  saidTier: string | null;
   flags: Record<string, unknown>;
   meta: Record<string, unknown>;
   weekContext: { volumeDone: Record<string, number>; weekStartMs: number; todayIdx: number };
@@ -850,6 +852,7 @@ export function buildUserStateForPipeline(): {
         && equipmentAllowsLift(n, equipment))])],
     // Gate 2 tier (specialization resolveTier reads top-level profileTier).
     profileTier,
+    saidTier: tierForExperience(onboardingData.experience),
     flags: {},
     meta: {
       // painButtonActive + painAffectedGroups = specialization injury gate input

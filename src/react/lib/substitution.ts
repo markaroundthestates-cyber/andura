@@ -89,6 +89,9 @@ function aboveHisLevel(from = ''): Set<string> {
     .filter(([n, m]) => (over(n, m.skill_level) && !his.has(n)) || (noHinge && bentOver(n))).map(([n]) => n));
 }
 
+/** A lift the app may put in or recommend by itself: he is ready for it (dp_lift_access_v1). */
+export const mayPutIn = (name: string): boolean => !isEnabled('dp_lift_access_v1') || mayPickBar(name);
+
 export interface SwapResolution {
   /** The swapped-in alternative, ready to render. null when no alternative. */
   exercise: PlannedExercise | null;
@@ -353,7 +356,7 @@ export function resolveSwapPickList(
   if (list.rows.length > 0) return list;
   // Nothing else for the muscle: a harder lift, in its easier version when it has one.
   const last = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
-  return { ...last, rows: last.rows.map((r) => {
+  return { ...last, rows: last.rows.map((r, i) => {
     const easier = hard.has(r.engineName)
       ? otherRungs(r.engineName).find((n) => !hard.has(n) && mayOfferExercise(n) && ![engineName, ...excludeNames, ...triedNames].includes(n))
       : undefined;
@@ -362,6 +365,7 @@ export function resolveSwapPickList(
       exercise: buildSwappedExercise(easier, exIdx, 'Schimbat la cerere', prescribedSets),
       engineName: easier,
       displayName: toExerciseDisplay(easier).name,
+      prePick: i === 0 && mayPutIn(easier),
       isBodyweight: true,
     };
   }) };
@@ -419,21 +423,39 @@ function swapPickList(
   const versions = isEnabled('dp_bodyweight_ladder_v1') && nothingToLoad()
     ? otherRungs(engineName).filter((n) => !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
     : [];
+  const version = (name: string) => ({ name, prePick: false, isBodyweight: true });
   const listed = versions.length === 0 ? fits : [
-    ...versions.map((name, i) => ({ name, prePick: i === 0, isBodyweight: true })),
-    ...fits.filter((it) => !versions.includes(it.name)).map((it) => ({ ...it, prePick: false })),
-  ];
+    ...versions.filter(mayPutIn).map(version),
+    ...fits.filter((it) => !versions.includes(it.name)),
+    ...versions.filter((n) => !mayPutIn(n)).map(version),
+  ].map((it, i) => ({ ...it, prePick: i === 0 }));
   if (listed.length === 0) return none;
 
   const rows: SwapPickRow[] = listed.map((it) => ({
     exercise: buildSwappedExercise(it.name, exIdx, 'Schimbat la cerere', prescribedSets),
     engineName: it.name,
     displayName: toExerciseDisplay(it.name).name,
-    prePick: it.prePick,
+    prePick: it.prePick && mayPutIn(it.name),
     isBodyweight: it.isBodyweight,
   }));
 
   return { rows, originalName, muscleGroup: muscleGroupLabel(muscleGroup) };
+}
+
+/**
+ * What "Aparat lipsa" puts in without showing a list: the best row on other equipment, else on the same; never a
+ * lift he is not ready for. `list` builds the rows without the names it is given: it keeps five, and with the ones
+ * on the missing equipment out, what is left may be only a pull-up he never did.
+ */
+export function missingPick(engineName: string, list: (gone: readonly string[]) => readonly SwapPickRow[]): SwapPickRow | undefined {
+  const type = getExerciseMetadata(engineName)?.equipment_type;
+  const same = Object.keys(EXERCISE_METADATA).filter((n) => EXERCISE_METADATA[n]?.equipment_type === type);
+  const rows = list([]);
+  const other = rows.filter((r) => !same.includes(r.engineName));
+  const pick = other.find((r) => r.prePick) ?? other[0];
+  if (pick && mayPutIn(pick.engineName)) return pick;
+  const next = pick ? list(same) : [];
+  return [...next, ...rows].find((r) => mayPutIn(r.engineName));
 }
 
 /**
@@ -577,6 +599,7 @@ function resolveCascade(
  * @param exercises the session list AFTER the swap was applied at swapIdx
  * @param swapIdx index of the just-swapped slot
  * @param targetEngineName English canonical name swapped IN at swapIdx
+ * @param gone lifts that may not come in either (on the station he just said is missing)
  * @returns the same array reference when nothing collides, else a new list with
  *   the colliding downstream slot(s) substituted
  */
@@ -584,6 +607,7 @@ export function dedupQueueAfterSwap(
   exercises: readonly PlannedExercise[],
   swapIdx: number,
   targetEngineName: string,
+  gone: readonly string[] = [],
 ): readonly PlannedExercise[] {
   if (typeof targetEngineName !== 'string' || targetEngineName.length === 0) return exercises;
   const targetKey = movementKeyOf(targetEngineName);
@@ -600,8 +624,8 @@ export function dedupQueueAfterSwap(
     if (typeof name !== 'string' || name.length === 0) continue;
     if (movementKeyOf(name) !== targetKey) continue;
     // Colliding pending slot — find a movement-distinct same-muscle substitute.
-    const { rows } = resolveSwapPickList(name, i, [...exclude], []);
-    const pick = rows.find((r) => movementKeyOf(r.engineName) !== targetKey);
+    const { rows } = resolveSwapPickList(name, i, [...exclude, ...gone], []);
+    const pick = rows.find((r) => movementKeyOf(r.engineName) !== targetKey && mayPutIn(r.engineName));
     if (!pick) continue; // last-option guard — leave the slot rather than empty it
     if (next === null) next = exercises.slice();
     next[i] = pick.exercise;
@@ -690,7 +714,8 @@ export function recomposeWithBusyTypes(
         .filter((n) => free(n) && !hard.has(n));
       // A press head down goes to the wall before it goes to a bar he cannot lift (dp/barReady.js).
       const wall = [altName, ...usable].map(wallVersion).find((n) => n && !taken.includes(n) && mayOfferExercise(n));
-      if (hard.size > 0 && !wall && !usable.some(mayPickBar)) {
+      const access = isEnabled('dp_lift_access_v1');
+      if ((hard.size > 0 || access) && !wall && !usable.some(mayPickBar)) {
         // The short list has nothing here: the whole muscle, then an easier version of a harder lift, then that lift.
         const { candidates } = findRefusalPool(engineName, taken) as { candidates: Array<{ name: string }> };
         const all = candidates.map((c) => c.name).filter(free);
@@ -698,7 +723,7 @@ export function recomposeWithBusyTypes(
         usable.push(...all.filter((n) => !hard.has(n)),
           ...harder.flatMap((n) => otherRungs(n)).filter((n) => free(n) && !hard.has(n) && !taken.includes(n)), ...harder);
       }
-      altName = usable.find(mayPickBar) ?? wall ?? usable[0];
+      altName = usable.find(mayPickBar) ?? wall ?? (access ? undefined : usable[0]);
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
     const originalName = toExerciseDisplay(engineName).name;

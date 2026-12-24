@@ -26,7 +26,10 @@
 
 import { isEnabled } from '../../util/featureFlags.js';
 
-/** @typedef {{ tier?: number, force_demand?: string, muscle_target_primary?: string }} ExMeta */
+/** @typedef {{ id?: string, tier?: number, force_demand?: string, muscle_target_primary?: string }} ExMeta */
+
+/** His whole body lowered on the hamstrings (dp/nordicDose.js): few reps, whatever the class says. */
+const FEW_REPS = new Set(['nordic-hamstring-curl', 'eccentric-nordic-curl', 'natural-glute-ham-raise']);
 
 // muscle_target_primary tokens that are isolation/high-rep regardless of how the
 // library tagged tier/force_demand. The library mistags some movements as heavy
@@ -168,6 +171,7 @@ function legacyRepRange(curated, isInCut, isLegacyCompound) {
  * @returns {number[]}
  */
 export function phaseAwareRepRange({ curated, meta, isInCut, flagOn, isLegacyCompound }) {
+  if (FEW_REPS.has(meta?.id ?? '') && isEnabled('dp_lift_access_v1')) return [6, 8];
   if (!flagOn || !meta) return legacyRepRange(curated, isInCut, isLegacyCompound);
   return resolveRepRange({ curated, meta, isInCut });
 }

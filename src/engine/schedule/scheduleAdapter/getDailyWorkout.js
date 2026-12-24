@@ -93,7 +93,7 @@ import { focusUpperNeed, liftsThisWeek, setsByWeekday, upperDayOf, weekDayNeeds,
 import { gluteShare } from '../gluteCredit.js';
 import { easeReturns, lastDoneByLift } from '../returnSets.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../exerciseLibrary.js';
-import { regularLifts } from '../../regularLifts.js';
+import { doneLately, keptLifts, regularLifts } from '../../regularLifts.js';
 import { withAcceptedSwaps } from '../../liftProposal.js';
 import { readProposals } from '../../liftProposalStorage.js';
 import { crowdedLifts } from '../../crowdedStations.js';
@@ -1843,6 +1843,11 @@ function planFromPipeline(userState, options, results, pre) {
             userState?.recentSessions, isEnabled('dp_lift_proposal_v1') ? readProposals().swaps : [], date.getTime(),
           )
           : null,
+        kept: isEnabled('dp_lift_access_v1')
+          ? keptLifts(userState?.recentSessions, date.getTime(), (n) => EXERCISE_METADATA[n]?.muscle_target_primary)
+          : null,
+        lately: isEnabled('dp_lift_access_v1') ? doneLately(userState?.recentSessions, date.getTime()) : null,
+        saidTier: userState?.saidTier ?? null,
       }
       : null,
     // FINER sub-family selection dedup (dp_selection_dedup_v1, default ON →

@@ -3724,6 +3724,13 @@ export const FLAGS = Object.freeze({
   //   him while anything else is free, and a pull-up or a dip he never did gives its slot, with its sets, to a
   //   lift he can do (dp/barReady.js, substitution.ts). Pinned OFF in fp + sims.
   dp_beginner_level_v1: { rollout: 1, default: true },
+  // dp_lift_access_v1 (2026-12-24) - which lifts may reach which person. ON: the bench dips and the presses
+  //   behind the neck under another name are only his own pick; a lift outside the coach's list, on the D list or
+  //   above his level comes back when he does it regularly, not after one set; from 60 on, pull-ups, dips, a
+  //   Decline Push-up, a Glute-Ham Raise and a Nordic wait for a first set of his own; the Nordic family has its
+  //   own dose; a guest in a live session gets the checks of his own plan; at home, dumbbells before a bar bench
+  //   (dp/barReady.js, dp/nordicDose.js, bodyweightLadder.js). Pinned OFF in fp + sims.
+  dp_lift_access_v1: { rollout: 1, default: true },
   // dp_first_set_go_on_v1 (2026-12-23) — the screen says to go on while it is easy, then more than 3 times
   //   the asked reps was read as a typo and the load stayed. ON: where that line is shown up to 30 reps
   //   count, over 60 is a typo (dp/firstSet.js). Pinned OFF in fp + sims.

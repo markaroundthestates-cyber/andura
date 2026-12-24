@@ -33,12 +33,13 @@ import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { firstLoadByRisk } from '../../engine/dp/failRisk.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
-import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
+import { doneLately, isSharedSession, keptLifts, regularLifts } from '../../engine/regularLifts.js';
 import { onLadders, ownRepsOf } from '../../engine/dp/bodyweightLadder.js';
+import { doseOf, isNordic, onOwnDose } from '../../engine/dp/nordicDose.js';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
 import { getMissingEquipment } from '../../engine/schedule/scheduleAdapter/missingEquipmentStorage.js';
 import { onEasierLifts } from '../../engine/dp/tooHeavyFloor.js';
-import { barFits, headDown, onReadyBars } from '../../engine/dp/barReady.js';
+import { barFits, headDown, onReadyBars, overHisAge } from '../../engine/dp/barReady.js';
 import { isExcludedMovement } from '../../engine/movementExclusion.js';
 import { t } from '../../i18n/index.js';
 import { swapExclusions } from './exclusions';
@@ -267,7 +268,7 @@ const METRIC_DEFAULT_SEC: Readonly<Record<'time' | 'carry', number>> = {
 const sharedLog = (): unknown[] => ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as unknown[] | null) ?? [];
 
 /** All rows of a lift newest-first, the 0 kg ones included (DP.getLogs keeps only kg > 0). */
-function zeroKgRows(name: string): Array<{ ts?: number }> {
+export function zeroKgRows(name: string): Array<{ ts?: number }> {
   const all = (allLoggedRows() ?? DB.get('logs') ?? []) as ReadonlyArray<{ ex?: string; ts?: number }>;
   const mine = loggedRowMatcher(name);
   return all.filter((l) => l && mine(l)).sort((a, b) => Number(b.ts) - Number(a.ts));
@@ -302,7 +303,7 @@ function zeroKgRows(name: string): Array<{ ts?: number }> {
  *   range MAX, isolation at MIN (resolveRestSec). null → 90s fallback.
  */
 function toPlannedExercise(
-  engineEx: { name: string; sets: number; ownReps?: { reps: number; last: number } },
+  engineEx: { name: string; sets: number; ownReps?: { reps: number; last: number }; restAs?: string },
   idx: number,
   experienceEn: string,
   readinessScore: number | null,
@@ -598,7 +599,7 @@ function toPlannedExercise(
     ...(firstBack ? { firstBack: true as const } : {}),
     // Fix #4 — rest from the engine rest range (compound=MAX / isolation=MIN),
     // NOT the prior hardcoded 90 for every exercise.
-    restSec: resolveRestSec(engineEx.name, restRange),
+    restSec: resolveRestSec(engineEx.restAs ?? engineEx.name, restRange),
     // Bodyweight flag + fraction so the UI + volume/PR math resolve the
     // effective load (bodyweight x fraction + targetKg added).
     ...(isBw ? { isBodyweight: true, bwFraction: bodyweightFraction(engineEx.name) } : {}),
@@ -689,14 +690,15 @@ export function buildSwappedExercise(
     (prescribedSets as number) > 0
       ? Math.round(prescribedSets as number)
       : SWAP_FALLBACK_SETS;
-  const ownReps = availableEquipmentFor({
+  const dose = doseOf(engineName, zeroKgRows(engineName), clockNow());
+  const ownReps = dose?.ownReps ?? (availableEquipmentFor({
     equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
     bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
   }, getMissingEquipment()).noStation
     ? ownRepsOf(engineName, { who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null }, rowsOf: zeroKgRows })
-    : null;
+    : null);
   const planned = toPlannedExercise(
-    { name: engineName, sets, ...(ownReps ? { ownReps } : {}) },
+    { name: engineName, sets: dose ? Math.min(sets, dose.sets) : sets, ...(ownReps ? { ownReps } : {}) },
     idx,
     experienceEn,
     readinessScore,
@@ -1626,9 +1628,22 @@ export function shiftRirBand(
   return [Math.max(0, lo + rirShift), Math.max(0, hi + rirShift)];
 }
 
-function barProfile(): { bodyweightKg: number | null; sex: string | null; experience: string; age: number | null } {
+export function barProfile(): { bodyweightKg: number | null; sex: string | null; experience: string; age: number | null } {
   const { sex, experience, age } = useOnboardingStore.getState().data;
   return { bodyweightKg: getCurrentWeightKg(), sex, experience: experienceToEngine(experience), age: typeof age === 'number' ? age : null };
+}
+
+const groupOfLift = (n: string) => (getExerciseMetadata(n) as { muscle_target_primary?: string } | null)?.muscle_target_primary;
+
+/** The lifts that stay his whatever the coach would choose, and what he did in the last weeks (regularLifts.js). */
+export function hisLifts(sessions: ReadonlyArray<unknown> = useWorkoutStore.getState().sessionsHistory ?? [], nowMs = clockNow()): { kept: Map<string, number> | null; lately: Set<string> | null } {
+  return isEnabled('dp_lift_access_v1') ? { kept: keptLifts(sessions, nowMs, groupOfLift), lately: doneLately(sessions, nowMs) } : { kept: null, lately: null };
+}
+
+/** One of the things he ticked for a home without machines. */
+function atHomeWith(user: { equipmentProfile?: unknown }, type: 'barbell' | 'dumbbell'): boolean {
+  const has = Array.isArray(user.equipmentProfile) ? user.equipmentProfile : [];
+  return has.includes(type) && !has.includes('machine') && !has.includes('cable');
 }
 
 /** The reps a first load is worked out for. */
@@ -1636,9 +1651,14 @@ function barReps(name: string, firstLoadReps?: number | null): number {
   return Math.max(DP.getPhaseAwareRepRange(name, false)[0] ?? 8, firstLoadReps ?? 0);
 }
 
-/** A lift the coach may put in front of him: not a bar he cannot lift yet, nor a press head down he never did (dp/barReady.js). */
-export function mayPickBar(name: string): boolean {
+/** Not a bar he cannot lift yet, nor a press head down he never did (dp/barReady.js). */
+function barReady(name: string): boolean {
   return !isEnabled('dp_bar_ready_v1') || (barFits(DP, name, barReps(name), barProfile()) && !headDown(DP, name, barProfile()));
+}
+
+/** A lift the coach may put in front of him: ready for it, and not one that waits at his age. */
+export function mayPickBar(name: string): boolean {
+  return !overHisAge(name, barProfile()) && barReady(name);
 }
 
 /** Not on his "Nu pot face asta" list, not pinned as painful, not a movement he refuses. */
@@ -1665,6 +1685,7 @@ function proposalFor(
   const cut = resolveActivePhase() === 'CUT';
   // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
   const crowded = isEnabled('dp_crowded_station_v1') ? crowdedLifts(nowMs) : null;
+  const mayAskFor = (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && barReady(n);
   const asked = {
     nowMs,
     firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
@@ -1672,15 +1693,15 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && mayPickBar(n),
+    allowed: (n: string) => mayAskFor(n) && mayPickBar(n),
     stalledWeeks: (n: string) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
     maxedOut: (n: string) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
   };
-  // dp_assisted_to_free_v1 — ready to try dips / pull-ups without help: that question comes first.
+  // dp_assisted_to_free_v1 — ready to try dips / pull-ups without help: that question comes first, at any age.
   const readyFor = (n: string): string[] => (pains[n] || isHeldForPain(n) ? [] : readyForFree(n, DP.getLogs(n, 24), {
     now: nowMs, body: getCurrentWeightKg(), rMin: DP.getPhaseAwareRepRange(n, cut)[0] ?? 8,
   }));
-  return findFreeProposal(names, { ...asked, readyFor }) ?? findProposal(names, asked);
+  return findFreeProposal(names, { ...asked, allowed: mayAskFor, readyFor }) ?? findProposal(names, asked);
 }
 
 /**
@@ -1869,7 +1890,7 @@ export async function composePlannedWorkoutToday(
     // dp_bottom_rung_swap_v1 — its lightest load beat him twice → an easier lift, same movement.
     const equipmentOk = usedVariantEquipmentGate(userState.user);
     const mayTake = (n: string) => equipmentOk(n) && mayPlan(n, refusedNow);
-    type Slot = (typeof usedExercises)[number] & { easierOf?: string; ownReps?: { reps: number; last: number } };
+    type Slot = (typeof usedExercises)[number] & { easierOf?: string; ownReps?: { reps: number; last: number }; restAs?: string };
     const easierExercises: ReadonlyArray<Slot> = isEnabled('dp_bottom_rung_swap_v1')
       ? onEasierLifts(usedExercises, {
         now: now.getTime(),
@@ -1880,24 +1901,30 @@ export async function composePlannedWorkoutToday(
     // dp_bar_ready_v1 — an empty bar over his load → a lift of the same movement that starts lower.
     const readyExercises: ReadonlyArray<Slot> = isEnabled('dp_bar_ready_v1')
       ? onReadyBars(DP, easierExercises, {
-        profile: { ...barProfile(), tier: userState.profileTier },
+        profile: { ...barProfile(), tier: userState.profileTier, saidTier: userState.saidTier, ...hisLifts(userState.recentSessions, now.getTime()) },
         repsOf: (n) => barReps(n, plan.firstLoadReps),
         allowed: mayTake,
         chosen: new Set(readProposals().swaps.map((s) => s.to)),
         // A sore lower back, or the deadlift refused (movementExclusion.js).
         noHinge: refusedNow?.tokens.has('deadlift') === true,
+        dumbbellsToo: atHomeWith(userState.user, 'barbell') && atHomeWith(userState.user, 'dumbbell'),
       })
       : easierExercises;
     // dp_bodyweight_ladder_v1 — nothing to load at home: the variant he can do, with its reps.
-    const planExercises: ReadonlyArray<Slot> = availableEquipmentFor(userState.user, getMissingEquipment()).noStation
+    const laddered: ReadonlyArray<Slot> = availableEquipmentFor(userState.user, getMissingEquipment()).noStation
       ? onLadders(readyExercises, {
         who: { ...coldStartProfile, experience: experienceEn, age: Number(useOnboardingStore.getState().data.age) || null },
         rowsOf: zeroKgRows,
         // dp_pike_careful_v1 — the ladder does not climb to a press he is not given head down.
-        allowed: (n: string) => mayTake(n) && !headDown(DP, n, barProfile()),
+        allowed: (n: string) => mayTake(n) && !headDown(DP, n, barProfile()) && !overHisAge(n, barProfile()),
         now: now.getTime(),
       })
       : readyExercises;
+    // dp_lift_access_v1 — a Nordic and a first Glute-Ham Raise at their own few reps.
+    const planExercises: ReadonlyArray<Slot> = isEnabled('dp_lift_access_v1')
+      ? onOwnDose(laddered, { rowsOf: zeroKgRows, allowed: mayTake, now: now.getTime(), chosen: new Set(readProposals().swaps.map((s) => s.to)),
+        need: (plan as { __mevNeeds?: Record<string, number> }).__mevNeeds?.['picioare-hamstrings'] ?? 0 })
+      : laddered;
     // The evening half of a workout started in the morning: its sets are the ones still owed.
     const finishing = ((plan.coachAdaptations ?? []) as ReadonlyArray<{ kind?: string; cause?: string }>)
       .some((a) => a.kind === 'second-session' && a.cause === 'finish');
@@ -2204,6 +2231,11 @@ export async function composePlannedWorkoutToday(
     const mayTopUp = mevNeeds !== undefined && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1);
     const mainSlotIds = new Set(mapped.filter((_, i) => (planExercises[i] as { mainSlot?: boolean }).mainSlot).map((e) => e.id));
     const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
+    // dp_lift_access_v1 — a Nordic takes no set over its own dose.
+    const atItsDose = (e: TrimmableExercise): boolean => {
+      const name = e.engineName ?? e.name;
+      return isNordic(name) && e.sets >= (doseOf(name, zeroKgRows(name), now.getTime())?.sets ?? 0);
+    };
     const topUpLimits = {
       duration: inHisMinutes,
       maxSets: sessionSetCap ?? null,
@@ -2211,7 +2243,7 @@ export async function composePlannedWorkoutToday(
       // A lift on its comeback ramp (DP took a set off, or returnSets did) keeps the lower count.
       isLocked: (e: TrimmableExercise): boolean => {
         const s = builtSets.get(e.id);
-        return returningIds.has(e.id) || (s !== undefined && s.got < s.built);
+        return returningIds.has(e.id) || (s !== undefined && s.got < s.built) || atItsDose(e);
       },
       asMain: (e: TrimmableExercise): boolean => mainSlotIds.has(e.id),
       keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),

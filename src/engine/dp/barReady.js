@@ -24,8 +24,9 @@ const NO_LOAD = {
 };
 
 /**
- * `tier` is the level his lifts say today (profileTierNow), null when they say nothing.
- * @typedef {{ bodyweightKg: number|null, sex: string|null, experience: string, age: number|null, tier?: string|null }} BarProfile
+ * `tier` is the level his lifts say today (profileTierNow), null when they say nothing; `saidTier` the one he
+ * says; `kept` the lifts that stay his, `lately` what he did in the last weeks (regularLifts.js).
+ * @typedef {{ bodyweightKg: number|null, sex: string|null, experience: string, age: number|null, tier?: string|null, saidTier?: string|null, kept?: ReadonlyMap<string, number>|null, lately?: ReadonlySet<string>|null }} BarProfile
  */
 
 /**
@@ -77,12 +78,69 @@ export const OWN_BODY = Object.freeze({
   'Pull-up': ROW_UNDER, 'Chin-up': ROW_UNDER, Dip: 'Push-up', 'Diamond Push-up': 'Knee Diamond Push-up',
 });
 
-/** Not the coach's pick for a beginner until he has done a set of it (at 0 kg too) or his lifts say he is past that level. @param {string} ex @param {{ experience: string, tier?: string|null }} profile @returns {boolean} */
+/** Hamstrings bent at the knee, nothing on the lower back; the last one needs only a towel. */
+export const KNEE_CURLS = Object.freeze(['Seated Leg Curl', 'Leg Curl', 'Standing Leg Curl', 'Cable Leg Curl', 'Band Leg Curl', 'Slider Hamstring Curl']);
+
+/**
+ * dp_lift_access_v1 - from SAFE_AGE on these wait too, whatever his level, with what comes instead
+ * (nothing named: a loaded lift as big, as for a beginner). @type {Readonly<Record<string, ReadonlyArray<string>>>}
+ */
+const FROM_60 = Object.freeze({
+  'Pull-up': [], 'Chin-up': [], 'Neutral-Grip Pull-up': [], 'Weighted Pull-up': [], Dip: [], 'Decline Push-up': ['Push-up'],
+  'Glute-Ham Raise': KNEE_CURLS, 'Natural Glute-Ham Raise': KNEE_CURLS, 'Nordic Hamstring Curl': KNEE_CURLS, 'Eccentric Nordic Curl': KNEE_CURLS,
+});
+/** The same, for a beginner from SAFE_AGE on: a step without a stop. @type {Readonly<Record<string, ReadonlyArray<string>>>} */
+const WALKING = Object.freeze({ 'Walking Lunge': ['Reverse Lunge', 'DB Lunge'], 'Glute Walking Lunge': ['Reverse Lunge Glute-Focus', 'DB Hip Thrust'] });
+
+/** What comes in the place of a lift that waits, the first he may do; empty = any lift as big. @param {string} ex @returns {ReadonlyArray<string>} */
+export const insteadOf = (ex) => FROM_60[ex] ?? WALKING[ex] ?? [];
+
+/** He has done a set of it, at 0 kg too. @param {string} ex @returns {boolean} */
+function hasDone(ex) {
+  const mine = loggedRowMatcher(ex);
+  return (allLoggedRows() ?? []).some((/** @type {any} */ l) => l && l.baseline !== true && parseInt(String(l.reps), 10) > 0 && mine(l));
+}
+
+/** Waits for his first set because of his age. @param {string} ex @param {{ experience: string, age?: number|null }} profile @returns {boolean} */
+export function overHisAge(ex, profile) {
+  return Number(profile.age) >= SAFE_AGE && (ex in FROM_60 || (ex in WALKING && profile.experience === 'beginner'))
+    && isEnabled('dp_lift_access_v1') && !hasDone(ex);
+}
+
+const GLUTE_HAM = 'Glute-Ham Raise';
+/**
+ * Above his level: his whole body from the knees. The pool keeps it so that the day is built the same way
+ * (sessionBuilder.js); here its slot goes to a leg curl, unless it is his or was planned at the level he says.
+ * @param {string} ex @param {{ tier?: string|null, saidTier?: string|null, kept?: ReadonlyMap<string, number>|null, lately?: ReadonlySet<string>|null }} profile @returns {boolean}
+ */
+const aboveHim = (ex, profile) => ex === GLUTE_HAM && profile.tier !== 'T2' && isEnabled('dp_lift_access_v1')
+  && !profile.kept?.has(ex) && !(profile.saidTier === 'T2' && profile.lately?.has(ex));
+
+/** Not the coach's pick for a beginner until he has done a set of it (at 0 kg too) or his lifts say he is past that level. @param {string} ex @param {{ experience: string, age?: number|null, tier?: string|null, saidTier?: string|null, kept?: ReadonlyMap<string, number>|null, lately?: ReadonlySet<string>|null }} profile @returns {boolean} */
 export function overOwnBody(ex, profile) {
+  if (overHisAge(ex, profile) || aboveHim(ex, profile)) return true;
   if (profile.experience !== 'beginner' || !(ex in OWN_BODY) || !isEnabled('dp_beginner_level_v1')) return false;
   if (profile.tier === 'T1' || profile.tier === 'T2') return false;
-  const mine = loggedRowMatcher(ex);
-  return !(allLoggedRows() ?? []).some((/** @type {any} */ l) => l && l.baseline !== true && parseInt(String(l.reps), 10) > 0 && mine(l));
+  return !hasDone(ex);
+}
+
+/**
+ * The bar benches, with the dumbbells that go first when he has both at home and nobody to lift the
+ * bar off him. @type {Readonly<Record<string, ReadonlyArray<string>>>}
+ */
+const DUMBBELLS_FIRST = Object.freeze({
+  'Flat Barbell Bench': ['Flat DB Press', 'Incline DB Press'], 'Incline Barbell Bench': ['Incline DB Press', 'Flat DB Press'],
+  'Decline Barbell Bench': ['Flat DB Press', 'Incline DB Press'], 'Close-Grip Bench Press': ['DB Overhead Triceps Extension Two-Hand'],
+});
+
+/** @type {Readonly<Record<string, string>>} */
+const BENCH_OF = Object.freeze({ 'Flat DB Press': 'Flat Barbell Bench', 'Incline DB Press': 'Incline Barbell Bench' });
+
+/** The bar benches wait for a beginner and from SAFE_AGE on, until he has done one of them (dp_lift_access_v1). @param {any} DP @param {string} ex @param {BarProfile} profile @returns {boolean} */
+function benchWaits(DP, ex, profile) {
+  const beginner = profile.experience === 'beginner' && profile.tier !== 'T1' && profile.tier !== 'T2';
+  return ex in DUMBBELLS_FIRST && isEnabled('dp_lift_access_v1') && (beginner || Number(profile.age) >= SAFE_AGE)
+    && !Object.keys(DUMBBELLS_FIRST).some((n) => DP.getLogs(n, 1).length > 0);
 }
 
 /** A row bent over the weight with nothing under the chest, one hand on a bench too. @param {string} n @returns {boolean} */
@@ -105,7 +163,7 @@ function insteadOfOwnBody(ex, fits, free, noHinge = false) {
   });
   const same = (/** @type {string} */ n) => Number(moveOf(n) === moveOf(ex));
   loaded.sort((a, b) => same(b) - same(a) || consensusScore(b) - consensusScore(a) || a.localeCompare(b));
-  return loaded.find(fits) ?? [OWN_BODY[ex]].find((n) => n !== undefined && free(n)) ?? loaded[0];
+  return loaded.find(fits) ?? [OWN_BODY[ex] ?? (/pull-?up/i.test(ex) ? ROW_UNDER : undefined)].find((n) => n !== undefined && free(n)) ?? loaded[0];
 }
 
 /** The same press against the wall; undefined when the lift is not head down. @param {string} ex */
@@ -135,18 +193,27 @@ function headUp(exercises, barred, allowed) {
  * None fits: under a bar that would beat him, another loaded lift of the muscle, or with only a bar
  * in the gym a push-up or a squat without load; else the bar stays, at its lightest. A pull-up or a dip
  * a beginner never did gives its slot the same way, marked `mainSlot` when that was a main lift's: it takes as
- * many sets. Same array when every bar fits and no lift is over him.
+ * many sets. With dumbbells at home beside the bar (`dumbbellsToo`) a bar bench waits for its dumbbell press.
+ * Same array when every bar fits and no lift is over him.
  * @template {{name: string}} T
  * @param {any} DP @param {ReadonlyArray<T>} exercises
- * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string>, noHinge?: boolean }} o
+ * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string>, noHinge?: boolean, dumbbellsToo?: boolean }} o
  * @returns {ReadonlyArray<T>}
  */
-export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, noHinge }) {
+export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, noHinge, dumbbellsToo = false }) {
   const taken = new Set(exercises.map((e) => e.name));
   /** @type {ReadonlyArray<T>} */
   let out = exercises;
   exercises.forEach((e, i) => {
     const reps = repsOf(e.name);
+    const press = dumbbellsToo && !chosen?.has(e.name) && benchWaits(DP, e.name, profile)
+      ? DUMBBELLS_FIRST[e.name]?.find((n) => !taken.has(n) && allowed(n)) : undefined;
+    if (press) {
+      taken.add(press);
+      const main = getExerciseMetadata(e.name)?.tier === 1 ? { mainSlot: true } : {};
+      out = out.map((x, j) => (j === i ? { ...x, ...main, name: press } : x));
+      return;
+    }
     if (chosen?.has(e.name) || barFits(DP, e.name, reps, profile)) return;
     const kg = workedOut(DP, e.name, reps, profile);
     const free = (/** @type {string} */ n) => !taken.has(n) && allowed(n) && !headDown(DP, n, profile);
@@ -157,10 +224,16 @@ export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, n
     taken.add(to);
     out = out.map((x, j) => (j === i ? { ...x, name: to } : x));
   });
+  // A press in the place of a bar bench keeps the minutes of the bar bench, also once he has done it.
+  if (dumbbellsToo) out = out.map((x) => (BENCH_OF[x.name] && benchWaits(DP, BENCH_OF[x.name] ?? '', profile) ? { ...x, restAs: BENCH_OF[x.name] } : x));
   out.forEach((e, i) => {
     if (chosen?.has(e.name) || !overOwnBody(e.name, profile)) return;
     const free = (/** @type {string} */ n) => !taken.has(n) && allowed(n);
-    const to = insteadOfOwnBody(e.name, (n) => barFits(DP, n, repsOf(n), profile), free, noHinge)
+    const age = overHisAge(e.name, profile);
+    const named = age || e.name === GLUTE_HAM ? insteadOf(e.name).find(free) : undefined;
+    // One row bent over is enough for a day at his age.
+    const upright = noHinge || (age && out.some((x) => bentOver(x.name)));
+    const to = named ?? insteadOfOwnBody(e.name, (n) => barFits(DP, n, repsOf(n), profile), free, upright)
       // That row is in the day already: once more, palms up.
       ?? (OWN_BODY[e.name] === ROW_UNDER && taken.has(ROW_UNDER) ? [ROW_UNDER_PALMS_UP].find(free) : undefined);
     if (!to) return;

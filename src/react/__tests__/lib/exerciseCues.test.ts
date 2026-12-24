@@ -67,6 +67,48 @@ describe('getExerciseCueKey — coverage', () => {
   });
 });
 
+describe('what can fall on him or trap him (2026-12-24)', () => {
+  const both = (name: string): [string, string] => {
+    const key = getExerciseCueKey(name) as string;
+    expect(key, name).toBeTruthy();
+    setLocale('ro');
+    const ro = t(key);
+    setLocale('en');
+    const en = t(key);
+    expect(ro, name).not.toBe(key);
+    expect(DIACRITICS.test(ro), name).toBe(false);
+    return [ro, en];
+  };
+
+  it('alone under a bar: the safety bars, a light one included', () => {
+    for (const name of ['Flat Barbell Bench', 'Incline Barbell Bench', 'Close-Grip Bench Press', 'Barbell Back Squat (High Bar)', 'Barbell Back Squat (Low Bar)']) {
+      const [ro, en] = both(name);
+      expect(ro, name).toMatch(/barele de siguranta imediat sub cel mai jos punct: si o bara usoara te poate bloca/);
+      expect(en, name).toMatch(/safety bars just under your lowest point: a light bar can trap you too/);
+    }
+    for (const name of ['Bodyweight Squat', 'Goblet Squat']) expect(both(name)[1], name).not.toMatch(/safety bars/);
+  });
+
+  it('every leg press: safety stops in; pressing with the legs, stop before the hips lift', () => {
+    for (const name of ['Leg Press', '45-Degree Leg Press', 'Horizontal Leg Press', 'Wide-Stance Leg Press', 'Narrow-Stance Leg Press', 'Leg Press Single-Leg']) {
+      const [ro, en] = both(name);
+      expect(ro, name).toMatch(/opritoarele de siguranta puse si opreste-te inainte sa se ridice soldurile/);
+      expect(en, name).toMatch(/safety stops in and stop before your hips lift/);
+    }
+    expect(both('Leg Press Calf Raise')).toEqual([expect.stringMatching(/opritoarele de siguranta puse/), expect.stringMatching(/safety stops in/)]);
+  });
+
+  it('hinges, the Nordic, skull crushers and the new push-up have a line of their own', () => {
+    expect(both('Romanian Deadlift')).toEqual([expect.stringMatching(/inainte sa se rotunjeasca spatele/), expect.stringMatching(/before your back rounds/)]);
+    expect(both('Trap Bar Deadlift')).toEqual([expect.stringMatching(/se rotunjeste spatele/), expect.stringMatching(/your back rounds/)]);
+    expect(both('Nordic Hamstring Curl')).toEqual([expect.stringMatching(/cat de incet poti si prinde-te in maini/), expect.stringMatching(/as slowly as you can and catch yourself/)]);
+    for (const name of ['Lying Triceps Extension EZ-bar', 'Lying Triceps Extension Barbell', 'DB Lying Triceps Extension']) {
+      expect(both(name), name).toEqual([expect.stringMatching(/nu spre fata/), expect.stringMatching(/not toward your face/)]);
+    }
+    expect(both('Close-Grip Incline Push-up')[1]).toMatch(/wall, or on a sturdy table/);
+  });
+});
+
 describe('getExerciseCueKey — bundle resolution + diacritics', () => {
   it('resolves to real EN copy under EN locale', () => {
     setLocale('en');

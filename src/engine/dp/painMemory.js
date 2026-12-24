@@ -22,7 +22,7 @@
 
 import { DB } from '../../db.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../exerciseLibrary.js';
-import { ONLY_HIS_PICK } from '../exerciseTierRank.js';
+import { onlyHisPick } from '../exerciseTierRank.js';
 import { getTransferSources } from '../exerciseMapping.js';
 import { PAIN_REGION_GROUP_MAP } from '../muscleRecoveryConstants.js';
 import { canonicalizeNameKeyedMap, canonicalLoggedName } from './logIdentity.js';
@@ -76,7 +76,7 @@ export function resolveSubstitute(engineName, region, activeNames) {
     !!pinnedPrimary && !painGroups.includes(pinnedPrimary);
   const sources = getTransferSources(engineName, getExerciseMetadata, activeNames);
   for (const cand of sources) {
-    if (ONLY_HIS_PICK.has(cand)) continue;
+    if (onlyHisPick(cand)) continue;
     const meta = getExerciseMetadata(cand);
     const primary = meta ? meta.muscle_target_primary : undefined;
     if (referred && primary && painGroups.includes(primary)) continue; // re-irritates

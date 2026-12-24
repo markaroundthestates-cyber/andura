@@ -10,7 +10,7 @@ import { useWorkoutStore } from '../stores/workoutStore';
 import { movementKeyOf, type SwapPickList, type SwapPickRow } from './substitution';
 
 /** One tower: the shared pulley, or two cable lifts of the same movement (two pulldowns). */
-const sameStation = (a: string, b: string): boolean => stationOf(a) === stationOf(b)
+export const sameStation = (a: string, b: string): boolean => stationOf(a) === stationOf(b)
   || (getExerciseMetadata(a)?.equipment_type === 'cable' && getExerciseMetadata(b)?.equipment_type === 'cable'
     && movementKeyOf(a) === movementKeyOf(b));
 

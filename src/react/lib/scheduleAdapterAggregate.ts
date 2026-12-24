@@ -40,8 +40,11 @@ export {
 
 export {
   ENGINE_WORKOUT_TITLE_FALLBACK,
+  barProfile,
   buildSwappedExercise,
+  hisLifts,
   mayPickBar,
+  zeroKgRows,
   computePlannedVolumeKg,
   computeEstimatedDurationMin,
   SET_WORK_SEC,

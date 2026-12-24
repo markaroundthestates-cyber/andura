@@ -6,6 +6,7 @@ import { DB } from '../../../db.js';
 import { followLeaderSwaps, hostSwaps, keepLiveSlots } from '../../lib/liveLeader';
 import { composeLivePlan, canDoExercise } from '../../lib/livePlan';
 import { buildSwappedExercise } from '../../lib/scheduleAdapterAggregate';
+import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
 import { setMissingEquipmentExercises } from '../../../engine/schedule/scheduleAdapter.js';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { toast } from '../../lib/toast';
@@ -119,6 +120,22 @@ describe('what the guest may not do', () => {
     expect(out[0]!.swapReason).toBeTruthy();
     // The host goes back: the stand-in was not my choice, so I go back with him.
     expect(names(follow(out, [{ of: 'Leg Press', to: 'Leg Press' }]))).toEqual(['Leg Press', 'Leg Curl']);
+  });
+
+  it('a lift my own plan would not give me (dp_lift_access_v1): my best alternative, on his slot', () => {
+    const data = useOnboardingStore.getState().data;
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, experience: 'incepator', age: 66, sex: 'm', weight: 80, height: 176 } }) as never);
+    const to = (from: string, lift: string) => follow(guestPlan(from, 'Leg Extension'), [{ of: from, to: lift }])[0]!;
+    for (const [from, lift, muscle] of [['Lat Pulldown', 'Weighted Pull-up', 'spate'], ['Leg Curl', 'Nordic Hamstring Curl', 'picioare-hamstrings'],
+      ['Overhead Press', 'Behind-the-Neck Press', 'umeri'], ['Pushdown', 'Bench Dip', 'triceps']] as const) {
+      const mine = to(from, lift);
+      expect(mine.engineName, lift).not.toBe(lift);
+      expect(getExerciseMetadata(mine.engineName!)?.muscle_target_primary, lift).toBe(muscle);
+      expect(mine).toMatchObject({ liveOf: from, liveHostEx: lift, liveStandIn: true });
+    }
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_lift_access_v1: false }));
+    expect(to('Leg Curl', 'Nordic Hamstring Curl').engineName).toBe('Nordic Hamstring Curl');
+    useOnboardingStore.setState({ data } as never);
   });
 
   it('a lift this app does not know cannot be checked: what I had stays', () => {
