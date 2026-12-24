@@ -35,10 +35,25 @@ export function loggedBodyweightKg() {
   }) || read(ONBOARDING_KEY, (s) => s?.data?.weight);
 }
 
-/** @type {{ raw: string|null, rows: Array<{ date: string, kg: number }> }} */
+/** @type {{ raw: string|null, rows: Array<{ date: string, kg: number, saved: number }> }} */
 let weighIns = { raw: null, rows: [] };
 
-/** His weight on the day of `ts`: the last weigh-in up to it, else the first one, else onboarding. @param {number} ts @returns {number} */
+/**
+ * When a weigh-in came into the app. Health Connect brings a day once it is over and stamps it
+ * with that day's midnight (healthInbox.ts).
+ * @param {string} date @param {any} stamp @returns {number}
+ */
+function savedAt(date, stamp) {
+  const day = Date.parse(`${date.slice(0, 10)}T00:00:00`);
+  return stamp >= day && stamp < day + 1000 ? day + 86400000 : Number(stamp) || day;
+}
+
+/**
+ * The weight a set of `ts` was logged with: the newest weigh-in saved by then, else onboarding.
+ * One saved later made the difference a plate: 84 in the morning, 81 that evening, +3 kg. A day
+ * written over since (typed again, a file imported) also counts with what it held before (`was`).
+ * @param {number} ts @returns {number}
+ */
 export function loggedBodyweightAt(ts) {
   let raw = null;
   try { raw = localStorage.getItem(PROGRESS_KEY); } catch { return 0; }
@@ -46,14 +61,14 @@ export function loggedBodyweightAt(ts) {
     /** @type {any} */
     let log = null;
     try { log = JSON.parse(raw ?? 'null')?.state?.weightLog; } catch { log = null; }
-    weighIns = { raw, rows: (Array.isArray(log) ? log : []).filter((e) => Number(e?.kg) > 0 && typeof e.date === 'string')
-      .sort((a, b) => a.date.localeCompare(b.date)) };
+    weighIns = { raw, rows: (Array.isArray(log) ? log : []).filter((e) => typeof e?.date === 'string')
+      .flatMap((e) => [...(Array.isArray(e.was) ? e.was : []), { kg: e.kg, ts: e.editedAt ?? e.ts }]
+        .map((/** @type {any} */ v) => ({ date: e.date, kg: Number(v?.kg), saved: savedAt(e.date, v?.ts) })))
+      .filter((e) => e.kg > 0).sort((a, b) => a.date.localeCompare(b.date)) };
   }
   const { rows } = weighIns;
   if (!rows.length || !Number.isFinite(ts)) return loggedBodyweightKg();
-  const d = new Date(ts);
-  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return Number((rows.filter((e) => e.date.slice(0, 10) <= day).pop() ?? rows[0])?.kg);
+  return rows.filter((e) => e.saved <= ts).pop()?.kg ?? (read(ONBOARDING_KEY, (s) => s?.data?.weight) || Number(rows[0]?.kg));
 }
 
 /** A field of his onboarding profile, undefined when not told. @param {string} field @returns {any} */

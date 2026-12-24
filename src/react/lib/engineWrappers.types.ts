@@ -121,6 +121,9 @@ export interface PlannedExercise {
   // targetKg) — see isBodyweight / bwFraction below. The UI shows a bodyweight
   // pill + an optional "+ added" input instead of a barbell-style kg target.
   targetKg: number;
+  // A body lift whose plate today is heavier than the last time (or its first): what a lighter
+  // day asks instead (sessionLoad.ts).
+  lighterDay?: { kg: number; reps: number };
   restSec: number;
   // Bodyweight model (bodyweightLoad.js). When true, targetKg is ADDED weight,
   // not the full load — consumers must resolve effective load via the fraction.

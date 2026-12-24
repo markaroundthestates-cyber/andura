@@ -101,7 +101,7 @@ import { getExerciseMetadata } from '../../../../engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../lib/userTdee';
 import { roundToEquipmentWeight, getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
-import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
+import { scaledTargetKg, scaledTargetReps, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';
 import { isAssisted, loadOf } from '../../../../engine/dp/assistedLift.js';
 import { withdrawBusy } from '../../../../engine/crowdedStations.js';
@@ -395,7 +395,7 @@ export function Workout(): JSX.Element {
         ]
         : null;
   const slotAt = (k: number): { kg: number; reps: number; hold?: true } => {
-    const fallback = { kg: targetKg, reps: currentExercise.targetReps };
+    const fallback = { kg: targetKg, reps: scaledTargetReps(currentExercise, intensityMod) };
     if (!setShape) return fallback;
     return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
   };
@@ -2754,7 +2754,7 @@ export function Workout(): JSX.Element {
           // exercise's next set = the live recommended load (recKg/recReps, which the
           // in-session adjustment already moved for the upcoming set).
           nextSetKg={pendingAdvanceRef.current ? nextExerciseOpenKg : recKg}
-          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? nextExercise?.targetReps : recReps}
+          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? (nextExercise && scaledTargetReps(nextExercise, intensityMod)) : recReps}
           nextSetIsBodyweight={
             pendingAdvanceRef.current ? nextExercise?.isBodyweight : currentExercise.isBodyweight
           }

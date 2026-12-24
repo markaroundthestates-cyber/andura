@@ -14,17 +14,18 @@ const PLATE_KG = 2.5;
 const FEW = 5;
 
 /**
- * @param {{ reps: number, recReps: number, rpe: number, addedKg: number, maxReps: number }} s
- *   the set just logged, its target, the added weight, the top of the rep range
+ * @param {{ reps: number, recReps: number, rpe: number, addedKg: number, maxReps: number, plates?: ReadonlyArray<number> }} s
+ *   the set just logged, its target, the added weight, the top of the rep range, the weights he has (lightest first)
  * @param {(key: string, vars?: Record<string, number>) => string} t
  * @returns {{ adjust: boolean, dir?: 'up'|'down', newKg?: number, newReps?: number, msg?: string }}
  */
-export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps }, t) {
+export function bodyweightNextSet({ reps, recReps, rpe, addedKg, maxReps, plates = [] }, t) {
   if (!(reps > 0) || !(recReps > 0)) return { adjust: false };
   if (rpe >= 9.5) {
     if (addedKg > 0) {
       const short = reps < recReps;
-      const newKg = Math.max(0, addedKg - PLATE_KG * (short ? 2 : 1));
+      const left = addedKg - PLATE_KG * (short ? 2 : 1);
+      const newKg = Math.max(0, plates.length ? plates.filter((p) => p <= left).pop() ?? 0 : left); // under his smallest one: the body alone
       const msg = newKg > 0 ? t('workout.adjust.greuWeight', { kg: newKg }) : t('workout.adjust.greuNoAdded');
       return { adjust: true, dir: 'down', newKg, newReps: short ? Math.min(recReps, reps + 1) : recReps, msg };
     }

@@ -161,6 +161,29 @@ describe('#3 rest preview of the next lift', () => {
     expect(kg).toBeTruthy();
     expect(upNext).toContain(`${kg} kg`);
   }, 10000);
+
+  it('on a minus day a body lift waits with its first plate, at the reps he does without it', async () => {
+    vi.mocked(getTodayWorkout).mockResolvedValue({
+      ...BASE,
+      intensityMod: 'minus',
+      exercises: [
+        ex('incline-barbell-bench-0', 'inclinat cu bara', 'Incline Barbell Bench', { sets: 1, targetKg: 60 }),
+        ex('pull-up-1', 'Tractiuni', 'Pull-up', { sets: 3, targetKg: 2.5, targetReps: 6, isBodyweight: true, lighterDay: { kg: 0, reps: 10 } }),
+      ],
+    } as never);
+    renderWorkout();
+    await waitLoaded();
+    await act(async () => {}); // the effects of the plan's arrival, before the tap
+    fireEvent.click(screen.getByTestId('setlog-tinta-log-btn'));
+    await rate('potrivit');
+    const upNext = (await screen.findByTestId('rest-up-next')).textContent ?? '';
+    expect(upNext).toContain('10');
+    expect(upNext).not.toContain('2.5');
+    fireEvent.click(screen.getByTestId('rest-skip'));
+    await waitFor(() => expect(screen.getByTestId('wv2-exname').textContent).toContain('Tractiuni'), { timeout: 4000 });
+    expect(screen.getByTestId('setlog-tinta-reps').textContent).toContain('10');
+    expect(document.body.textContent).not.toContain('2.5');
+  }, 10000);
 });
 
 describe('#4 live PR check', () => {

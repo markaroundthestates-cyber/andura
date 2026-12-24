@@ -57,6 +57,7 @@ import { stackMaxedOut } from '../../engine/dp/stackTop.js';
 import { readyForFree, repsAfterAssisted } from '../../engine/dp/freeLift.js';
 import { startBelowZero } from '../../engine/dp/zeroTry.js';
 import { assistedStartKg, helpAboveZero, isAssisted, loadOf } from '../../engine/dp/assistedLift.js';
+import { takesPlate } from '../../engine/dp/bodyAdded.js';
 import { bodyweightNextSession } from '../../engine/dp/bodyweightNextSet.js';
 import { allLoggedRows, loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { getCurrentWeightKg } from './userTdee';
@@ -332,6 +333,8 @@ function toPlannedExercise(
     firstLoadReps?: number | null;
     // As planned before this moment: today's own session is not the last one (restOfLift).
     before?: number;
+    // A scheduled or reactive deload: the plan gets lighter, so no body lift gets a new plate.
+    lighterWeek?: boolean;
   } = {},
 ): PlannedExercise {
   const slug = engineEx.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -369,7 +372,7 @@ function toPlannedExercise(
   const sexRaw = useOnboardingStore.getState().data.sex;
   // dp_rec_trace_v1 (idea #6, default OFF) — same single call, with its inner stages noted.
   const traceOn = isEnabled('dp_rec_trace_v1');
-  const recommendWith = (dp: typeof DP): DpRecommendation | null => dp.getSmartRecommendation(
+  const recommendWith = (dp: typeof DP, lighterWeek = goalModifiers.lighterWeek === true): DpRecommendation | null => dp.getSmartRecommendation(
     engineEx.name,
     readinessScore,
     null,
@@ -381,11 +384,12 @@ function toPlannedExercise(
       rirTargetModifier: goalModifiers.rirTarget ?? null,
       intensityCorridor: goalModifiers.intensityCorridor ?? null,
       energyPhase,
+      ...(lighterWeek ? { lighterWeek: true } : {}),
       ...(ageYears !== undefined ? { ageYears } : {}),
       ...(sexRaw === 'm' || sexRaw === 'f' ? { sex: sexRaw } : {}),
     },
   ) as DpRecommendation | null;
-  const watched = traceOn ? watchRec(DP, recommendWith) : null;
+  const watched = traceOn ? watchRec(DP, (dp) => recommendWith(dp)) : null;
   const rec = watched ? watched.rec : recommendWith(DP);
   const hasHistory = DP.getLogs(engineEx.name, 1).length > 0;
   const targetReps =
@@ -469,11 +473,10 @@ function toPlannedExercise(
   const bwShareKg = isBw && Number(getCurrentWeightKg()) > 0
     ? Number(getCurrentWeightKg()) * bodyweightFraction(engineEx.name)
     : 0;
+  const addedKg = (kg: number): number => (isEnabled('dp_bw_added_axis_v1') ? Math.max(0, Math.round((kg - bwShareKg) * 2) / 2) : kg);
   const rawTargetKg = isBw
     ? hasHistory && rec && typeof rec.kg === 'number'
-      ? isEnabled('dp_bw_added_axis_v1')
-        ? Math.max(0, Math.round((rec.kg - bwShareKg) * 2) / 2)
-        : rec.kg
+      ? addedKg(rec.kg)
       : 0
     : hasHistory
       ? rec && typeof rec.kg === 'number'
@@ -502,6 +505,10 @@ function toPlannedExercise(
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
   const targetKg = fromAssisted || engineEx.ownReps ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  // "Mai usor" is picked after the plan is made: no first or heavier plate then either.
+  const lighter = isBw && targetKg > 0 && goalModifiers.lighterWeek !== true && takesPlate(engineEx.name) ? recommendWith(DP, true) : null;
+  const lighterKg = typeof lighter?.kg === 'number' ? addedKg(lighter.kg) : targetKg;
+  const lighterDay = lighterKg < targetKg ? { kg: lighterKg, reps: lighter?.repsTarget ?? targetReps } : null;
   // #7 prescription METRIC. The metric_type DATA is always stamped (consumers
   // read it whether or not the honoring flag is on). The BEHAVIORAL honoring —
   // suppressing the weight × reps prescription for a time / carry movement — is
@@ -584,6 +591,7 @@ function toPlannedExercise(
       ? { repsBand: (rec as unknown as { repsRange: string }).repsRange }
       : {}),
     targetKg,
+    ...(lighterDay ? { lighterDay } : {}),
     ...(setTargets ? { setTargets } : {}),
     ...(opener ? { openKg: opener.kg, ...(opener.reps ? { openReps: opener.reps } : {}) } : {}),
     ...(firstBack ? { firstBack: true as const } : {}),
@@ -1896,6 +1904,14 @@ export async function composePlannedWorkoutToday(
     const inTrainedOrder = <T,>(xs: ReadonlyArray<T>, nameOf: (e: T) => string): ReadonlyArray<T> => (inclineLeads
       ? ownPressOrder(inclineFirst(xs, nameOf), nameOf, sharedLog()) : xs);
     const trainedOrder = inTrainedOrder(planExercises, (e) => e.name);
+    // Deload engine emits intensity_modifier object always (IDLE state =
+    // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when
+    // ACTIVE deload (any non-zero modifier field). Phase 7+ wires 'plus'
+    // via Energy Adjustment composite output.
+    const mod = plan.intensityModifier as { rir_increment?: number; intensity_pct_decrement?: number } | null;
+    const hasActiveDeload = mod !== null && (
+      (mod.rir_increment ?? 0) > 0 || (mod.intensity_pct_decrement ?? 0) > 0
+    );
     // One step per exercise (each a full DP recommendation): the UI breathes in between.
     const priced = async (idx: number, prior: ReadonlyArray<{ name: string; sets: number }>): Promise<PlannedExercise> => {
       const ex = planExercises[idx]!;
@@ -1914,7 +1930,7 @@ export async function composePlannedWorkoutToday(
         restRange,
         coldStartProfile,
         prior,
-        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, ...(before !== undefined ? { before } : {}) },
+        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, lighterWeek: hasActiveDeload, ...(before !== undefined ? { before } : {}) },
       );
       return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
       });
@@ -2393,14 +2409,6 @@ export async function composePlannedWorkoutToday(
     exercises = readScoped(() => exercises.map((e, i) => (e.firstBack
       ? openLighter(e, (kg) => getPrevWeightGym(kg, e.engineName ?? e.name), i === 0 && warmupSets.length > 0)
       : e)));
-    // Deload engine emits intensity_modifier object always (IDLE state =
-    // {rir_increment:0, intensity_pct_decrement:0}). 'minus' only when
-    // ACTIVE deload (any non-zero modifier field). Phase 7+ wires 'plus'
-    // via Energy Adjustment composite output.
-    const mod = plan.intensityModifier as { rir_increment?: number; intensity_pct_decrement?: number } | null;
-    const hasActiveDeload = mod !== null && (
-      (mod.rir_increment ?? 0) > 0 || (mod.intensity_pct_decrement ?? 0) > 0
-    );
     // Audit HIGH "0 kg" — tonajul planificat REAL din exercitiile prescrise
     // (sets × targetReps × targetKg), NU hardcode-ul 0 din engine
     // (scheduleAdapter.js volumeKg:0 → WorkoutPreview arata "0 kg" via `0 ?? fb`).

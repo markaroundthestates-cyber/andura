@@ -12,6 +12,7 @@ import { resolveActivePhase } from './phaseResolution';
 import { debugLog } from './debugLog';
 import { DP } from '../../engine/dp.js';
 import { bodyweightNextSet } from '../../engine/dp/bodyweightNextSet.js';
+import { platesAtHand } from '../../engine/dp/addedPlate.js';
 import { getNextWeight, getPrevWeight } from '../../config/weights.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { t } from '../../i18n/index.js';
@@ -85,7 +86,7 @@ export function askNext(d: SetDone): { next: NextSet; adjust: Adjust } {
     && setIdx === 0 && nextSlot.kg > curSlot.kg && wasManualOverride;
   const adjust = (exercise.isBodyweight === true ? bodyweightNextSet({
     reps, recReps, rpe: INSESSION_RATING_TO_RPE[rating], addedKg: kg,
-    maxReps: DP.getRepsRange(engineKey)[1] ?? 12,
+    maxReps: DP.getRepsRange(engineKey)[1] ?? 12, plates: platesAtHand(),
   }, t) : DP.checkInSessionAdjust(engineKey, rated.map((s) => INSESSION_RATING_TO_RPE[s.rating]), rated.map((s) => s.reps), {
     energyPhase: resolveActivePhase(), // the cut test follows the resolved phase (dp_resolved_phase_v1)
     // The LIVE recommendation, not the exercise target: an earlier in-session bump is the
