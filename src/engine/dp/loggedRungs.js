@@ -28,6 +28,7 @@
 
 import { loggedRowMatcher } from './logIdentity.js';
 import { withoutFinishers } from './finishers.js';
+import { withBodyRows } from './bodyAdded.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
 
@@ -76,7 +77,7 @@ function _scanRows(rows, ex) {
   let newest = 0;
   for (const l of rows) { const t = Number(l && l.ts); if (Number.isFinite(t) && t > newest) newest = t; }
   const matches = loggedRowMatcher(ex);
-  return { newest, mine: rows.filter((l) => l && matches(l)) };
+  return { newest, mine: withBodyRows(ex, rows.filter((l) => l && matches(l))) };
 }
 
 // Perf (2026-12-19, A13): every lift's rung reads scanned the whole log 7-8 times (the
@@ -110,10 +111,10 @@ function _scanStored(rows, ex) {
   for (const g of _idxGroups.values()) {
     if (!matches(g[0])) continue;
     // Several stored names for one lift (a rename / a gym equivalence): the log's order.
-    if (mine) return { newest: _idxNewest, mine: rows.filter((l) => l && matches(l)) };
+    if (mine) return { newest: _idxNewest, mine: withBodyRows(ex, rows.filter((l) => l && matches(l))) };
     mine = g;
   }
-  return { newest: _idxNewest, mine: mine ?? [] };
+  return { newest: _idxNewest, mine: withBodyRows(ex, mine ?? []) };
 }
 
 /**

@@ -14,6 +14,7 @@ import { resolveCanonical } from '../exerciseAliases.js';
 import { gymEquivalentFor, activeGym } from './gymProfile.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
+import { bodyRowsKey, withBodyRows } from './bodyAdded.js';
 import { now as clockNow } from '../clock.js';
 
 // dp_same_lift_variants_v1 (founder 2026-10-10: "lat pulldown si wide grip lat
@@ -237,12 +238,15 @@ export function allLoggedRows() {
 
 export function matchedLogs(ex) {
   if (!_refreshRows()) return null;
-  let hit = _memoByEx.get(ex);
+  // A row from when the lift was a machine is read with his weight (withBodyRows).
+  const key = bodyRowsKey(ex);
+  let hit = _memoByEx.get(key);
   if (!hit) {
     const matches = loggedRowMatcher(ex);
     hit = _rowsMatching(matches).filter((l) => Number.isFinite(l.w) && Number(l.w) > 0)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    _memoByEx.set(ex, hit);
+    hit = withBodyRows(ex, hit);
+    _memoByEx.set(key, hit);
   }
   return hit;
 }
