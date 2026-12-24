@@ -26,6 +26,7 @@ import {
   restoreRefusal,
   REFUSAL_COUNTER_THRESHOLD,
 } from '../../../../../engine/schedule/scheduleAdapter.js';
+import { waitsFor } from '../../../../../engine/schedule/sessionSafety.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../../../../engine/exerciseLibrary.js';
 import { getEquipmentType } from '../../../../../config/weights.js';
 import { moveSlot, slotName } from '../../../../lib/liveOrder';
@@ -348,6 +349,17 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       if ((history[i]?.length ?? 0) === 0 && sameCableStation(currentExercise.engineName, ex.engineName ?? ex.name)) mates.push(i);
       else following.push(i);
     }
+    // Nor is what must not stand before a busy bar squat or bar bench: it waits behind it, while
+    // another lift is left to go first. Not with a friend in the session: two who tap "Ocupat" on the
+    // same lift would end up in two orders.
+    const busyLift = currentExercise.engineName;
+    const tiring = isEnabled('dp_session_back_load_v1') && useWorkoutStore.getState().liveSession === null
+      ? following.filter((i) => (history[i]?.length ?? 0) === 0 && waitsFor(list[i]!.engineName ?? list[i]!.name, busyLift)) : [];
+    const inOrder = tiring.length > 0 && tiring.length < following.length;
+    if (inOrder) {
+      mates.push(...tiring);
+      following.splice(0, following.length, ...following.filter((i) => !tiring.includes(i)));
+    }
     // Nothing to defer behind → swap pick-list (deferring is meaningless).
     if (following.length === 0) {
       return false;
@@ -386,14 +398,16 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     // `anchor` (its old neighbours having shifted down by one). Reorder the local
     // list to match, then remap the store's index-keyed maps the same way.
     deferredAfter.current = slotName(list[anchor]!);
-    // Station mates before the landing follow it, in their order: each earlier move has
+    // The mates before the landing follow it, in their order: each earlier move has
     // shifted the later ones down by one, and each lands right behind the previous.
     const moving = [safeExIdx, ...mates.filter((i) => i < anchor)];
     deferredMates.current = moving.slice(1).map((i) => list[i]!);
     setExercises((prev) => (prev === null ? prev : moving.reduce((l, i, k) => moveSlot(l, i - k, anchor), prev as PlannedExercise[])));
     moving.forEach((i, k) => {
       const ex = list[i]!;
-      deferExercise(i - k, anchor, { name: ex.name, ...(ex.engineName ? { engineName: ex.engineName } : {}) });
+      // Only what waits for the machine is on the "machine busy" strip.
+      if (k > 0 && inOrder) deferExercise(i - k, anchor);
+      else deferExercise(i - k, anchor, { name: ex.name, ...(ex.engineName ? { engineName: ex.engineName } : {}) });
     });
     // D107 — record the defer as a (recoverable) skip-style event; no-op when the
     // collect gate is OFF, never throws. The exercise is NOT dropped — it returns.
@@ -406,7 +420,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     );
     toast.show({
       message: deferredMates.current.length > 0
-        ? t('workout.swap.deferredStation', { name: currentExercise.name, others: deferredMates.current.map((e) => e.name).join(', ') })
+        ? t(inOrder ? 'workout.swap.deferredOrder' : 'workout.swap.deferredStation', { name: currentExercise.name, others: deferredMates.current.map((e) => e.name).join(', ') })
         : message,
       variant: 'info',
     });
@@ -497,6 +511,8 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const swapped = row.exercise;
       const busy = busyPick.current;
       busyPick.current = false;
+      // What he gave up in this slot does not come back in a later one.
+      const gone = withAliases([...(refusalTriedByEx[safeExIdx] ?? []), ...(engineName ? [engineName] : [])]);
       setExercises((prev) => {
         if (prev === null) return prev;
         const next = prev.slice();
@@ -504,7 +520,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         // F4 — re-dedup the REMAINING queue against the swap target so a pending
         // same-movement slot (e.g. Cable Lateral Raise queued after swapping in DB
         // Lateral Raise) is substituted now, not left for the user to swap again.
-        return keepLiveSlots(leftOf(prev), dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name));
+        return keepLiveSlots(leftOf(prev), dedupQueueAfterSwap(next, safeExIdx, swapped.engineName ?? swapped.name, gone));
       });
       swapExercise(safeExIdx, {
         id: swapped.id,
@@ -542,7 +558,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         });
       }
     },
-    [bumpActivity, currentExercise, markRefusalTried, safeExIdx, setExercises, swapExercise, leftOf, origin, pickSheet.originalName, pickSheet.reason],
+    [bumpActivity, currentExercise, markRefusalTried, refusalTriedByEx, safeExIdx, setExercises, swapExercise, leftOf, origin, pickSheet.originalName, pickSheet.reason],
   );
 
   // An exercise excluded since it was swapped away is no longer offered back.

@@ -55,7 +55,7 @@ function mineFor(to: string, idx: number, cur: PlannedExercise, list: readonly P
     return own;
   }
   if (cur.liveStandIn) return null; // already on an alternative of mine
-  const alt = myAlternative(name, idx, [...taken, name], plannedSets(cur), fits, taken);
+  const alt = myAlternative(name, idx, [...taken, name], plannedSets(cur), fits, taken, [...list.map((e) => e.liveHostEx ?? slotOf(e)), name]);
   return alt ? { ...alt, swapReason: t('live.altReason'), liveStandIn: true } : null;
 }
 

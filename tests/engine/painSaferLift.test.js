@@ -388,7 +388,7 @@ describe('one check for every lift the coach brings in from outside the plan', (
     await seed({ ...MUSCLE, data: { ...MUSCLE.data, equipmentProfile: HOME.bar } });
     const rows = resolveSwapPickList('Pull-up', 0, ['Pull-up']).rows.map((r) => r.engineName);
     expect(rows).toContain('Weighted Pull-up'); // his own pick, lower in the list
-    expect(rows[0]).toBe('Band-Assisted Pull-up');
+    expect(rows[0]).toBe('Barbell Row'); // he has no band
     expect(bringInGate()('Weighted Pull-up')).toBe(false);
   });
 

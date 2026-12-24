@@ -174,7 +174,9 @@ describe('a sore back or a refused hinge', () => {
     await week(person(3, BAR, more), undefined, before);
     for (const n of ['Pull-up', 'Chin-up', 'Inverted Row Bar']) {
       const rows = resolveSwapPickList(n, 0, [n]).rows.map((r) => r.engineName);
-      expect(rows.length, n).toBeGreaterThanOrEqual(3);
+      // A bar and the floor leave a beginner one or two.
+      expect(rows.length, n).toBeGreaterThan(0);
+      expect(rows.filter((r) => !BAR.includes(EXERCISE_METADATA[r].equipment_type)), n).toEqual([]);
       expect(rows.filter((r) => BENT_OVER.includes(r)), n).toEqual([]);
     }
   }, 30000);

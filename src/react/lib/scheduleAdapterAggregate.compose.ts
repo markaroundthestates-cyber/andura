@@ -685,12 +685,14 @@ function toPlannedExercise(
  * @param prescribedSets the set count the REPLACED slot carried — the swap keeps
  *   the session's own volume decision instead of stamping a constant. Omitted /
  *   invalid → SWAP_FALLBACK_SETS (the legacy 3).
+ * @param rungReps the reps of a body-weight version picked for him (dp/bodyweightLadder.js)
  */
 export function buildSwappedExercise(
   engineName: string,
   idx: number,
   swapReason: string,
   prescribedSets?: number,
+  rungReps?: { reps: number; last: number },
 ): PlannedExercise {
   const experienceEn = experienceToEngine(
     useOnboardingStore.getState().data.experience,
@@ -716,7 +718,7 @@ export function buildSwappedExercise(
       ? Math.round(prescribedSets as number)
       : SWAP_FALLBACK_SETS;
   const dose = doseOf(engineName, zeroKgRows(engineName), clockNow());
-  const ownReps = dose?.ownReps ?? (slidesOwnReps(engineName) || availableEquipmentFor({
+  const ownReps = dose?.ownReps ?? rungReps ?? (slidesOwnReps(engineName) || availableEquipmentFor({
     equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
     bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
   }, getMissingEquipment()).noStation

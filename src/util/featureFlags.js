@@ -2477,7 +2477,8 @@ export const FLAGS = Object.freeze({
   // At most two of bar squat, heavy hinge and unsupported row in a session, in that order; one heavy
   // hinge day a week (Trap Bar and dumbbell hinges too); the bar bench before the lifts that tire it;
   // no all-out test set under a bar; sets under 5 reps only on bar and machine lifts he does regularly;
-  // without equipment, more pulling against the push-ups. OFF -> as before. Pinned OFF in fp and calibration.
+  // without equipment, more pulling against the push-ups; "Ocupat" on a bar squat or bar bench keeps
+  // that order when he trains alone. OFF -> as before. Pinned OFF in fp and calibration.
   dp_session_back_load_v1: { rollout: 1, default: true },
   // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
   // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
@@ -3654,7 +3655,8 @@ export const FLAGS = Object.freeze({
   // dp_no_bar_no_bar_lifts_v1 (founder 2026-12-23) — "Doar corpul" in the equipment profile planned
   //   Pull-up 3x8 and Dip 4x8 for a beginner with no bar. ON: a profile without a barbell, machine or
   //   cable gets no lift that needs a pull-up bar, parallel bars or a hyperextension bench, in the plan
-  //   or in a swap, unless he has logged it. scheduleAdapter/availableEquipment.js. Pinned OFF in fp + sims.
+  //   or in a swap, unless he has logged it. scheduleAdapter/availableEquipment.js. Also at a home with a bar,
+  //   a list of replacements holds only lifts his profile has the equipment for. Pinned OFF in fp + sims.
   dp_no_bar_no_bar_lifts_v1: { rollout: 1, default: true },
   // dp_bodyweight_ladder_v1 (founder 2026-12-23) — with nothing to load, the variant is the load: each
   //   push-up, row, dip, bridge and calf raise is the version his size, sex, age and level can do; the

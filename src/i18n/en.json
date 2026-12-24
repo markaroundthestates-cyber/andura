@@ -698,6 +698,7 @@
       "dropped": "Removed {name} from today's session.",
       "deferred": "Busy — moved {name} later in the session.",
       "deferredStation": "Busy — moved {name} and {others} later: same cable station.",
+      "deferredOrder": "Busy — moved {name} later, then {others}: the other way round you would already be tired.",
       "skippedTitle": "Skipped exercises",
       "skippedRestore": "Add back",
       "restored": "Added {name} back.",

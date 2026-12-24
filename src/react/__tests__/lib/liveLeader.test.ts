@@ -138,6 +138,19 @@ describe('what the guest may not do', () => {
     useOnboardingStore.setState({ data } as never);
   });
 
+  it('his swap at a home with a bar: my alternative needs no machine there', () => {
+    const data = useOnboardingStore.getState().data;
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, experience: 'intermediar', age: 30, sex: 'm', weight: 80, height: 176 } }) as never);
+    DB.set('pain-cdl', [{ type: 'pain', region: 'umar-drept', intensity: 2, ts: Date.now() }]);
+    const swap = (...day: string[]) => follow(guestPlan(...day), [{ of: day[0]!, to: 'Flat Barbell Bench' }])[0]!.engineName;
+    expect(swap('Hip Thrust', 'Barbell Row', 'EZ-bar Preacher Curl')).toBe('Push-up');
+    expect(swap('Hip Thrust', 'Barbell Row', 'Cable Curl')).toBe('Flat Chest Press Machine');
+    // A cable I put in myself says nothing about his room.
+    const list = own(guestPlan('Hip Thrust', 'Barbell Row', 'EZ-bar Preacher Curl'), 2, 'Cable Curl');
+    expect(follow(list, [{ of: 'Hip Thrust', to: 'Flat Barbell Bench' }])[0]!.engineName).toBe('Push-up');
+    useOnboardingStore.setState({ data } as never);
+  });
+
   it('a lift this app does not know cannot be checked: what I had stays', () => {
     const list = guestPlan('Leg Press', 'Leg Curl');
     expect(names(follow(list, [{ of: 'Leg Press', to: 'Some Lift From A Newer App' }]))).toEqual(['Leg Press', 'Leg Curl']);

@@ -121,6 +121,14 @@ const tiresTheBench = (n) => isDip(n) || muscleOf(n) === 'triceps'
 /** Chest presses, then a close-grip bench, then what tires them; -1 = the rest. @param {string} n */
 const pressRank = (n) => (chestPressKind(n) !== null && !isDip(n) ? 0 : !tiresTheBench(n) ? -1 : isBarBench(n) ? 1 : 2);
 
+/**
+ * Must `name` not stand before `lift`? A heavy hinge or an unsupported row before a bar squat, what tires the
+ * bench before a bar bench.
+ * @param {string} name @param {string} lift @returns {boolean}
+ */
+export const waitsFor = (name, lift) => (isBarSquat(lift) && (isHeavyHinge(name) || isUnsupportedRow(name)))
+  || (isBarBench(lift) && tiresTheBench(name) && pressRank(name) > pressRank(lift));
+
 /** A shoulder or arms focus, whose own lift opens the day. @param {Iterable<string>} leading focus groups @returns {boolean} */
 export const armsOrShouldersLead = (leading) => {
   const lead = new Set(leading);
