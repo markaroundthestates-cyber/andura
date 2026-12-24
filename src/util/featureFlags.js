@@ -2426,6 +2426,11 @@ export const FLAGS = Object.freeze({
   // and the evening no longer offers to finish a workout that has a later day. OFF -> only rest days.
   // Pinned OFF in fp and calibration.
   dp_other_group_relay_v1: { rollout: 1, default: true },
+  // dp_rest_day_next_day_relay_v1 (2026-12-24) - upper on Wednesday, a rest day of an upper / lower week, and
+  // Thursday was the upper day again, also when Wednesday was the engine's own pick. The days left change
+  // places (scheduleAdapter/restDaySwap.js); a short session leaves its day still owed. OFF -> only a whole
+  // workout the engine did not pick. Pinned OFF in fp and calibration.
+  dp_rest_day_next_day_relay_v1: { rollout: 1, default: true },
   // dp_strength_climb_v1 (beginner month 2026-12-23) - on the strength goal easy sets never went up: the
   // cap was a share of an estimate made of those same sets. The last session now decides, one pin at a
   // time (dp/strengthClimb.js). OFF -> the cap alone. Pinned OFF in fp and calibration.

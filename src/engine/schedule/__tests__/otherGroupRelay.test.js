@@ -105,6 +105,43 @@ describe('another group on a training day', () => {
   });
 });
 
+// dp_rest_day_next_day_relay_v1 (2026-12-24): the rest card's session on Wednesday of an upper / lower week was
+// the upper day, and Thursday was the upper day again. The lifts and sets are the ones
+// the simulated man of 28 logged that Monday and Tuesday.
+describe('a rest day trained without switching it on', () => {
+  const who = { frequency: 4 };
+  const MONDAY = [['Triceps Press Machine', 3], ['Neutral-Grip Lat Pulldown', 3], ['Hammer Strength Row', 3], ['Incline DB Press', 3], ['Converging Chest Press', 3], ['Behind-the-Back Cable Lateral', 4], ['Machine Seated Curl', 4]];
+  const TUESDAY = [['Hack Squat Machine', 3], ['Romanian Deadlift', 3], ['Glute Drive Machine', 3], ['Leg Extension', 2], ['Standing Calf Raise Machine', 3], ['Hack Squat Calf Raise', 3], ['Cable Crunch Kneeling', 4]];
+  const before = [...FOUR_BEFORE, session(MONDAY, 0), session(TUESDAY, 1)];
+  const nextDayOff = () => localStorage.setItem('_devFlags', JSON.stringify({ dp_rest_day_next_day_relay_v1: false }));
+  beforeEach(() => calendar(FOUR));
+
+  it("after the engine's own session Thursday is the lower day, and the short upper is still owed on Friday", async () => {
+    const extra = await plan(before, 2, who, { trainOnRestDay: true });
+    expect(extra.sessionType).toBe('UPPER');
+    const week = [...before, session(extra.exercises.map((/** @type {any} */ e) => [e.name, e.sets]), 2)];
+    expect([await type(week, 3, who), await type([...week, session(LOWER, 3)], 4, who)]).toEqual(['LOWER', 'UPPER']);
+    nextDayOff();
+    expect(await type(week, 3, who)).toBe('UPPER');
+  });
+
+  it('a push is no upper day: the back is still trained on Friday', async () => {
+    const week = [...before, session(PUSH, 2)];
+    expect([await type(week, 3, who), await type([...week, session(LOWER, 3)], 4, who)]).toEqual(['LOWER', 'UPPER']);
+    nextDayOff();
+    expect(await type(week, 3, who)).toBe('UPPER');
+  });
+
+  it('a few sets, legs on Wednesday or a full-body week: the plan stands', async () => {
+    const few = [...before, session(UPPER.slice(0, 2).map(([n]) => [n, 3]), 2)];
+    expect([await type(few, 3, who), await type(few, 4, who)]).toEqual(['UPPER', 'LOWER']);
+    expect(await type([...before, session(LOWER, 2)], 3, who)).toBe('UPPER');
+    const full = [0, 2, 4].map((day) => ({ day, cluster: 'full' }));
+    const did = (/** @type {number} */ day) => ({ day, ts: day * 24, groups: mainGroups('full'), total: 16, cluster: 'full' });
+    expect(relayAfterRestDay({ plan: full, sessions: [did(0), did(1)], from: 2, enginePick: () => 'full', nextDay: true })).toBeNull();
+  });
+});
+
 describe('the evening after another group', () => {
   const who = { frequency: 4 };
   /** @param {any[]} week @param {number} day */

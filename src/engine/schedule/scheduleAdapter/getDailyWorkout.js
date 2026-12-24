@@ -428,6 +428,7 @@ function planFromPipeline(userState, options, results, pre) {
     }),
     otherGroup,
     otherBefore,
+    nextDay: isEnabled('dp_rest_day_next_day_relay_v1'),
   }) : null);
   const trainedOn = (/** @type {number} */ d) => weekDone.some((s) => s.day === d);
   const restRelay = relayFrom(realIdx < dayIdx && trainedOn(realIdx) ? realIdx + 1 : Math.min(realIdx, dayIdx));

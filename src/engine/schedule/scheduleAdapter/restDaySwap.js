@@ -8,6 +8,8 @@
 // already keeps clear of the coming days), and when no other order is better.
 // dp_other_group_relay_v1 (2026-12-23) - the same on a training day: he picked pull on push day and
 // Friday was the pull again, the push lost.
+// dp_rest_day_next_day_relay_v1 (2026-12-24) - on an upper / lower week every group is due tomorrow or was
+// trained yesterday, so the engine's own Wednesday pick is Thursday's work: the two days left change places.
 // PURE (sessions, plan and the engine's own pick injected).
 
 import { CLUSTER_BIG6_TO_BIG11_WEIGHT } from '../../periodization/constants.js';
@@ -81,6 +83,11 @@ function otherThan(s, own, groups) {
   return !sameWork(s.cluster, own) && !both && !(covers(s, own) && s.groups.filter((g) => !want.includes(g)).length < 2);
 }
 
+/** Most of what the next planned day trains was worked the evening before: two of its muscles or more.
+ *  @param {WeekSession} s @param {PlannedDay[]} plan */
+const repeatsNext = (s, plan) => mainGroups(plan.find((p) => p.day === s.day + 1)?.cluster ?? null)
+  .filter((g) => s.groups.includes(g)).length >= 2;
+
 /**
  * The planned days from `from` on, laid out again around a rest-day session; null = the plan stands.
  * @param {object} a
@@ -90,9 +97,10 @@ function otherThan(s, own, groups) {
  * @param {(day: number) => string|null} a.enginePick the cluster the engine offers on that rest day
  * @param {boolean} [a.otherGroup] a training day that did another planned day's work counts too
  * @param {number} [a.otherBefore] only such days before this weekday
+ * @param {boolean} [a.nextDay] any rest-day session of half a workout or more counts when the next day trains the same
  * @returns {Record<number, {cluster: string, fromDay: number}> | null} fromDay: the day it is planned as (week make-up)
  */
-export function relayAfterRestDay({ plan, sessions, from, enginePick, otherGroup = false, otherBefore = 7 }) {
+export function relayAfterRestDay({ plan, sessions, from, enginePick, otherGroup = false, otherBefore = 7, nextDay = false }) {
   const clusters = plan.map((p) => p.cluster).filter((c, i, all) => all.findIndex((o) => sameWork(o, c)) === i);
   const past = sessions.filter((s) => s.day < from).map((s) => named(s, clusters));
   /** @param {WeekSession} s */
@@ -102,11 +110,15 @@ export function relayAfterRestDay({ plan, sessions, from, enginePick, otherGroup
   const didOther = (/** @type {WeekSession} */ s) => otherThan(s, own(s)?.cluster ?? '', sessions.find((o) => o.ts === s.ts)?.groups ?? s.groups);
   const other = otherGroup ? past.filter((s) => s.day >= 0 && s.day < otherBefore && s.cluster && own(s)
     && past.every((o) => o.day !== s.day || !o.cluster || didOther(o))) : [];
-  if (!onRest.length && !other.length) return null;
-  const his = onRest.filter((s) => isWhole(s, past) && !sameWork(enginePick(s.day), s.cluster));
+  const near = nextDay ? past.filter((s) => s.day >= 0 && !own(s) && isWhole(s, past, TRAINING_DAY_SHARE) && repeatsNext(s, plan)) : [];
+  if (!onRest.length && !other.length && !near.length) return null;
+  const chosen = onRest.filter((s) => isWhole(s, past) && !sameWork(enginePick(s.day), s.cluster));
   const tooClose = (/** @type {WeekSession} */ s) => plan.some((p) => p.day > s.day
     && p.day - s.day <= TOO_CLOSE_DAYS && covers(s, p.cluster));
-  if (![...his, ...other.filter((s) => isWhole(s, past, TRAINING_DAY_SHARE))].some(tooClose)) return null;
+  const relaid = [...chosen, ...other.filter((s) => isWhole(s, past, TRAINING_DAY_SHARE))].some(tooClose);
+  if (!relaid && !near.length) return null;
+  // A short one, or a push for an upper day, leaves that day still owed.
+  const his = near.length ? [...chosen.filter((s) => !near.includes(s)), ...near.filter((s) => isWhole(s, past) && doesMost(s))] : chosen;
   const dropped = his.length ? DROPPED_DAY : DROPPED_NO_EXTRA;
 
   const ahead = plan.filter((p) => p.day >= from);
@@ -143,12 +155,14 @@ export function relayAfterRestDay({ plan, sessions, from, enginePick, otherGroup
       if ((swapped || moved) && gaps.some((gap) => gap <= 1)) continue;
       // Equal rest: the group waiting longest.
       const move = swapped ? MOVED_DAY - 0.001 * Math.min(14, ...gaps) : 0;
-      lay([...picks, swapped ? c : own], { ...seen, ...Object.fromEntries(groups.map((g) => [g, day])) },
-        cost + move + gaps.reduce((sum, gap) => sum + tooSoon(gap), 0) / groups.length, swapped);
+      // The same work the day after a rest-day session costs a whole day, however many groups it has besides.
+      const again = near.some((s) => s.day === day - 1) && gaps.filter((gap) => gap <= 1).length >= 2;
+      const soon = again ? tooSoon(1) : gaps.reduce((sum, gap) => sum + tooSoon(gap), 0) / groups.length;
+      lay([...picks, swapped ? c : own], { ...seen, ...Object.fromEntries(groups.map((g) => [g, day])) }, cost + move + soon, swapped);
     }
   };
   lay([], last, 0, false);
-  if (!best) return null;
+  if (!best || (!relaid && ahead.every((p, i) => sameWork(p.cluster, /** @type {string[]} */ (best)[i])))) return null;
 
   /** @type {Record<number, {cluster: string, fromDay: number}>} */
   const out = {};
