@@ -90,7 +90,7 @@ import { resolvePersonaId } from '../../engine/periodization/volumeLandmarks.js'
 import { phaseRirShift } from '../../engine/periodization/mesocycle.js';
 import { BIG11_RO_TO_EN_MAP, ISRAETEL_BASELINES } from '../../engine/periodization/constants.js';
 import { mevSafeTrim } from './mevSafeTrim';
-import { holdToMinutes, mevTopUp, shaveToMinutes } from './mevTopUp';
+import { cutToNeeds, holdToMinutes, mevTopUp, shaveToMinutes } from './mevTopUp';
 import { gluteShare, withGluteCredit } from '../../engine/schedule/gluteCredit.js';
 import {
   personaMrvCeilings,
@@ -2194,9 +2194,18 @@ export async function composePlannedWorkoutToday(
         return returningIds.has(e.id) || (s !== undefined && s.got < s.built);
       },
       keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
+      focusGives: (plan as { __focusGives?: boolean }).__focusGives === true,
     };
     // dp_kept_days_minimum_v1 - four kept days over 60 may take longer than the persona's cap for the minimums.
     const usualCapMin = Math.max(Math.min(personaTimeCapMin(personaId), MEV_TOPUP_MAX_MIN), (plan as { __dayMaxMin?: number }).__dayMaxMin ?? 0);
+    // The whole day with its sets topped up: his minutes cut this one, no lift gets more sets than here.
+    const wholeDay = (): TrimmableExercise[] => (mevNeeds && mayTopUp ? mevTopUp(energyScaled, energyScaled, {
+      ...topUpLimits, capMin: usualCapMin, needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, energyScaled),
+    }) : []);
+    // dp_focus_keeps_minimum_v1 - with a focus the cut follows what each group needs today.
+    const { __focusGives: focusGives, __mevCutNeeds: cutNeeds } = plan as { __focusGives?: boolean; __mevCutNeeds?: Record<string, number> };
+    const byNeeds = (cut: ReadonlyArray<TrimmableExercise>, whole: ReadonlyArray<TrimmableExercise>, needs: Record<string, number>): TrimmableExercise[] =>
+      cutToNeeds(whole, cut, { ...topUpLimits, capMin: timeCapMin, needs: gluteFocus ? needs : withGluteCredit(needs, cut) });
     if (shortDay) {
       const { focusPreset } = useOnboardingStore.getState().data;
       const minimums = weekMinimums();
@@ -2205,9 +2214,7 @@ export async function composePlannedWorkoutToday(
       const groups = [...new Set(energyScaled.map((e) =>
         (getExerciseMetadata(e.engineName ?? e.name) as { muscle_target_primary?: string } | null)?.muscle_target_primary ?? ''))];
       // Never more sets on a lift than on the whole day: there some went to a group short of its week.
-      const whole = new Map((mevNeeds && mayTopUp ? mevTopUp(energyScaled, energyScaled, {
-        ...topUpLimits, capMin: usualCapMin, needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, energyScaled),
-      }) : []).map((e) => [e.id, e.sets]));
+      const whole = new Map(wholeDay().map((e) => [e.id, e.sets]));
       const most = energyScaled.map((e) => ({ ...e, sets: Math.min(e.sets, whole.get(e.id) ?? e.sets) }));
       // In the order he will train in: of two chest presses the incline one stays.
       trimmedExercises = fitPickedTime(inclineLeads ? inclineFirst(most, (e) => e.engineName ?? e.name) : most, {
@@ -2217,6 +2224,7 @@ export async function composePlannedWorkoutToday(
         duration: inHisMinutes,
         capMin: timeCapMin,
       });
+      if (focusGives && cutNeeds && mayTopUp) trimmedExercises = byNeeds(trimmedExercises, wholeDay(), cutNeeds);
       leftForNext = leftForNextTime(energyScaled, trimmedExercises, minimums, setsDone(rows, now, 'today'));
     }
     const keptDay = plan as { __dayMaxMin?: number; __coreDue?: boolean };
@@ -2234,7 +2242,8 @@ export async function composePlannedWorkoutToday(
       // An exercise the floor added on top goes first when the day does not fit.
       const isAdded = (e: TrimmableExercise): boolean => mevAdded?.includes(e.engineName ?? e.name) ?? false;
       const fitted = !noTimeLimit && ownMin(trimmedExercises) > capMin ? trimmedExercises.filter((e) => !isAdded(e)) : trimmedExercises;
-      trimmedExercises = mevTopUp(energyScaled, fitted, {
+      const whole = hasUserTimeCap && focusGives ? wholeDay() : [];
+      trimmedExercises = ownMin(whole) > capMin ? byNeeds(fitted, whole, cutNeeds ?? mevNeeds) : mevTopUp(energyScaled, fitted, {
         ...topUpLimits, capMin, needs: gluteFocus ? mevNeeds : withGluteCredit(mevNeeds, fitted),
       });
       // dp_lower_focus_upper_75_v1 - the upper days of a 5-day lower focus stay within 75 minutes.

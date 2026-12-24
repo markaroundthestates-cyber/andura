@@ -8,7 +8,7 @@ afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 describe('chest focus on 5 days', () => {
   it('the back reaches its weekly minimum and the chest still leads', async () => {
-    const off = weekSets(await firstWeek(P, { dp_chest_focus_two_back_v1: false }));
+    const off = weekSets(await firstWeek(P, { dp_chest_focus_two_back_v1: false, dp_focus_keeps_minimum_v1: false }));
     expect(off.spate).toBeLessThan(10);
     const week = await firstWeek(P);
     const on = weekSets(week);

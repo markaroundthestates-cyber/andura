@@ -9,7 +9,7 @@ afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
 
 describe('lower focus on 5 days', () => {
   it('two upper days: biceps and shoulders at their minimum, back and legs not lower', async () => {
-    const off = await firstWeek(P, { dp_lower_focus_two_upper_v1: false });
+    const off = await firstWeek(P, { dp_lower_focus_two_upper_v1: false, dp_focus_keeps_minimum_v1: false });
     const on = await firstWeek(P);
     const [a, b] = [weekSets(off), weekSets(on)];
     expect(a.biceps).toBeLessThan(8);

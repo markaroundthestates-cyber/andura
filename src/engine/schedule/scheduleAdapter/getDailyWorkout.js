@@ -340,7 +340,13 @@ function planFromPipeline(userState, options, results, pre) {
       ? (isEnabled('dp_injured_cap_own_days_v1') ? reshapeWithinActiveDays : reshapeMaintenanceWeek)(resolvedActiveWeek, maxDays)
       : resolvedActiveWeek;
   const keptWeek = keepDays && maxDays === null && resolvedActiveWeek.filter(Boolean).length > effectiveMaxDays;
-  const splitRebalance = isEnabled('dp_split_rebalance_v1') && (keptWeek ? 'in-turn' : true);
+  // dp_focus_keeps_minimum_v1 - with a focus too, every group has its weekly minimum before the focus takes more.
+  // Picked minutes shorten this same day (pickedTime.ts).
+  const focusMinimum = isEnabled('dp_focus_keeps_minimum_v1') && emphasizedGroups(focusPreset).size > 0;
+  // A beginner's 18 sets cannot hold the leg minimum on one day: two leg days, as without a focus.
+  const twoLegDays = focusMinimum && activeWeek.filter(Boolean).length === 4
+    && resolveExperienceId(userState?.user) === 'incepator' && deEmphasizedGroups(focusPreset).has('picioare-quads');
+  const splitRebalance = isEnabled('dp_split_rebalance_v1') && (keptWeek || twoLegDays ? 'in-turn' : true);
   // dp_kept_days_minimum_v1 - over 60 on four kept days an upper day needs 20 sets for the weekly minimums, 22 with abs
   // (a beginner's arms wait: 17), and as many minutes as his longest day had when three days did the work.
   const keptFour = keptWeek && activeWeek.filter(Boolean).length === 4;
@@ -1765,6 +1771,7 @@ function planFromPipeline(userState, options, results, pre) {
     calvesCloseLegs: isEnabled('dp_calves_close_legs_v1'),
     // dp_floor_spare_focus_lift_v1 - the 3rd lift of a focus group may seat a group with none.
     spareFocusLift: isEnabled('dp_floor_spare_focus_lift_v1'),
+    focusMinimum,
     // #70-D5 — BEGINNER per-group slot cap (dp_learned_volume_v1, default OFF →
     // byte-identical). When ON, a beginner's NON-focus groups are capped to keep a
     // high-frequency novice week in the MEV/low-MAV band (experience anchoring).
@@ -2000,12 +2007,15 @@ function planFromPipeline(userState, options, results, pre) {
     const minimums = Object.fromEntries(Object.entries(weeklyMinimums({ maintenanceDose }))
       .filter(([g]) => !(onceAWeek(trueSessionsPerGroup[g]) && trainedRecently(g))));
     const logged = setsByWeekday(recoveryLogs, date, dayIdx, (n) => getExerciseMetadata(n)?.muscle_target_primary,
-      emphasizedGroups(focusPreset).has('fese') ? undefined : gluteShare);
+      emphasizedGroups(focusPreset).has('fese') ? undefined : gluteShare,
+      // Half of the glute minimum stays direct work over the week, not only on the day.
+      focusMinimum ? (minimums.fese ?? 0) / 2 : undefined);
     const loggedByPosition = week.map(({ day }) => logged[day] ?? null);
     const needs = weekDayNeeds({ week, today: dayIdx, minimums, logged });
-    // dp_beginner_upper_one_each_v1 - his focus stays above what the same week gives without one.
+    // dp_beginner_upper_one_each_v1 - his focus stays above what the same week gives without one. The back alone
+    // fills its lift on both days, so of back and shoulders the shoulders take the extra sets.
     const lead = sessionCtx.beginnerUpperDay === null ? undefined
-      : ['piept', 'spate', 'umeri'].find((g) => minimums[g] > 0 && emphasizedGroups(focusPreset).has(g));
+      : (focusMinimum ? ['piept', 'umeri', 'spate'] : ['piept', 'spate', 'umeri']).find((g) => minimums[g] > 0 && emphasizedGroups(focusPreset).has(g));
     if (lead) {
       needs[lead] = focusUpperNeed({
         clusters: week.map((d) => d.cluster), pos: activePos, min: minimums[lead],
@@ -2159,7 +2169,7 @@ function planFromPipeline(userState, options, results, pre) {
       : {}),
     // dp_rotation_day_floor_v1 — the sets a rotated group needs TODAY (MEV / its days).
     ...(session?.mevNeeds
-      ? { __mevNeeds: session.mevNeeds, __mevAdded: session.mevAdded, __sessionSetCap: sessionCtx.seniorSessionCap }
+      ? { __mevNeeds: session.mevNeeds, __mevAdded: session.mevAdded, __sessionSetCap: sessionCtx.seniorSessionCap, __focusGives: focusMinimum, __mevCutNeeds: session.mevCutNeeds }
       : {}),
     ...(session?.rotationFloors && isEnabled('dp_rotation_day_floor_v1') ? { __dayFloors: session.rotationFloors } : {}),
   };
