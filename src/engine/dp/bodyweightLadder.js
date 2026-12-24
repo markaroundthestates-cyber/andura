@@ -158,6 +158,12 @@ export function ownRepsOf(name, { who, rowsOf }) {
   return { reps: Math.max(STEP_REPS, Math.min(FIRST_MAX, can)), last: 0 };
 }
 
+/**
+ * dp_lift_access_v1 — a slider curl given to somebody with weights at home asks for his own reps too, not
+ * the 15 to 20 of a leg curl machine. @param {string} name
+ */
+export const slidesOwnReps = (name) => name === 'Slider Hamstring Curl' && isEnabled('dp_lift_access_v1');
+
 /** The other variants of a lift's family, the nearest first. @param {string} name @returns {string[]} */
 export function otherRungs(name) {
   const ladder = ladderOf(name) ?? ladders()[ON_A_BAR[name] ?? -1];

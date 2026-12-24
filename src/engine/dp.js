@@ -2854,7 +2854,7 @@ export const DP = {
     const corridorAllowed = isEnabled('dp_intensity_corridor_v1') || (isEnabled('dp_strength_goal_v1') && (goalIsForta || opts?.loadFollowsReps === true));
     if (corridor && corridorAllowed && !result.returnDeload && Number.isFinite(result.kg) && result.kg > 0) {
       const bounded = this._applyIntensityCorridor(result.kg, ex, rTarget, corridor);
-      if (!(goalIsForta && strengthClimb(result, ex, this.getLogs(ex, 24), bounded, { ...corridor, rMin: rMinSafe, rMax: rMaxSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex), estimate: (k, r, e) => this.e1RMForSet(k, r, e, ex) })) && Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg && (goalIsForta || bounded < result.kg || opts?.loadFollowsReps !== true)) {
+      if (!((goalIsForta || opts?.loadFollowsReps === true) && strengthClimb(result, ex, this.getLogs(ex, 24), bounded, { ...corridor, untired: opts?.loadFollowsReps === true, firstLow: opts?.lowRepsEarned === true, rMin: rMinSafe, rMax: rMaxSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex), estimate: (k, r, e) => this.e1RMForSet(k, r, e, ex) })) && Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg && (goalIsForta || bounded < result.kg || opts?.loadFollowsReps !== true)) {
         result.kg = bounded;
         result.intensityCorridorApplied = { floor: corridor.floor, ceiling: corridor.ceiling, kg: bounded };
       }

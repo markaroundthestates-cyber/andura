@@ -317,6 +317,35 @@ describe('S6 - sets under five only where he is used to them', () => {
     expect(Math.min(99, ...reps(plans, free))).toBeGreaterThanOrEqual(6);
     expect(Math.min(99, ...reps(plans, small))).toBeGreaterThanOrEqual(8);
   }, 60000);
+
+  /** Three weeks of a new person who does every set as asked: [reps, kg] of each lift, day by day. */
+  const threeWeeks = async (data) => {
+    const plans = await week(person(4, { goal: 'forta', ...data }), { history: [], on: [0, 1, 3, 4, 7, 8, 10, 11, 14, 15, 17, 18] });
+    const lifts = {};
+    for (const e of loaded(plans)) if (e.targetKg > 0) (lifts[e.engineName] ??= []).push([e.targetReps, e.targetKg]);
+    return lifts;
+  };
+
+  it('a beginner with dumbbells who does everything as asked never gets lighter loads', async () => {
+    const lifts = await threeWeeks({ experience: 'incepator', equipmentProfile: ['dumbbell'] });
+    expect(lifts['Goblet Squat'].map(([, kg]) => kg)).toEqual([17.5, 17.5, 17.5, 17.5, 17.5, 17.5]);
+    const often = Object.entries(lifts).filter(([, days]) => days.length >= 3);
+    expect(often.length).toBeGreaterThan(4);
+    for (const [lift, days] of often) expect(`${lift} ${days.at(-1)[1] >= days[0][1]}`).toBe(`${lift} true`);
+  }, 60000);
+
+  it('a tired day takes a lighter load, the next normal day is back at the usual one', async () => {
+    const lifts = await threeWeeks({ experience: 'incepator', focusPreset: 'upper' });
+    expect(lifts['Machine Shoulder Press']).toEqual([[5, 30], [5, 30], [5, 25], [5, 30], [5, 25], [5, 30]]);
+  }, 60000);
+
+  it('fives stay fives until they cover the next pin', async () => {
+    const lifts = await threeWeeks({ experience: 'intermediar', focusPreset: 'upper' });
+    const press = lifts['Flat Chest Press Machine'];
+    expect(press.length).toBeGreaterThan(4);
+    for (const [reps] of press) expect(reps).toBeGreaterThanOrEqual(5);
+    expect(press.filter(([, kg]) => kg === 55).length).toBeGreaterThan(3);
+  }, 60000);
 });
 
 describe('S7 - without equipment the back gets the sets the push-ups do not need', () => {

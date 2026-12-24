@@ -8,6 +8,7 @@ import { getExerciseMetadata } from '../exerciseLibrary.js';
 import { isUnsupportedRow } from '../movementExclusion.js';
 import { gentleStrengthReps } from '../goalAdaptation/trainingModifiers.js';
 import { isBarBench } from './backLoad.js';
+import { withoutDeload } from './deloadRows.js';
 
 const DAY_MS = 86400000;
 /** A lift not done for this long starts over. */
@@ -42,15 +43,32 @@ export function sessionsInARow(rows, now) {
 }
 
 /**
+ * Fewer reps only come with more load: he has done sets under five here, or his sets of five and more
+ * already cover the next pin. @param {ReadonlyArray<any>} rows newest first @param {(kg: number) => number} next
+ */
+function lowRepsEarned(rows, next) {
+  const real = withoutDeload(rows, 60).filter((l) => Number(l.w) > 0 && parseInt(String(l.reps), 10) > 0);
+  const idOf = (/** @type {any} */ l) => l.session ?? new Date(Number(l.ts)).toDateString();
+  return [...new Set(real.map(idOf))].slice(0, 3).some((id) => {
+    const sets = real.filter((l) => idOf(l) === id);
+    const top = Math.max(...sets.map((l) => Number(l.w)));
+    const reps = sets.filter((l) => Number(l.w) === top).map((l) => parseInt(String(l.reps), 10)).sort((a, b) => a - b);
+    const done = reps[Math.floor((reps.length - 1) / 2)] ?? 0;
+    return done < 5 || next(top) * (1 + 4 / 30) <= top * (1 + (done + 1) / 30);
+  });
+}
+
+/**
  * The rep band of one lift under the strength goal.
  * @param {string} ex
  * @param {readonly [number, number]} band the session's strength band
- * @param {{ regular: ReadonlyMap<string, number>, easyDay: boolean, rows: ReadonlyArray<any>, now: number }} o
+ * @param {{ regular: ReadonlyMap<string, number>, easyDay: boolean, rows: ReadonlyArray<any>, now: number, next: (kg: number) => number }} o
  *   easyDay = he answered the lowest energy, or something hurts
  * @returns {readonly [number, number]} `band` itself when it stands
  */
-export function strengthBand(ex, band, { regular, easyDay, rows, now }) {
-  const trained = isBigLift(ex) && !/glute-ham/i.test(ex) && !easyDay && regular.has(ex) && sessionsInARow(rows, now) >= FIRST_SESSIONS;
+export function strengthBand(ex, band, { regular, easyDay, rows, now, next }) {
+  const trained = isBigLift(ex) && !/glute-ham/i.test(ex) && !easyDay && regular.has(ex) && sessionsInARow(rows, now) >= FIRST_SESSIONS
+    && (band[0] >= 5 || lowRepsEarned(rows, next));
   const reps = trained ? band : gentleStrengthReps(band, { beginner: true, age: null }) ?? band;
   const least = isSmall(ex) ? SMALL_MIN : isUnsteady(ex) ? ONE_SIDE_MIN : 0;
   return reps[0] >= least ? reps : [least, Math.max(least, reps[1])];

@@ -28,10 +28,10 @@ const middle = (v) => /** @type {number} */ ([...v].sort((a, b) => a - b)[Math.f
  * Load and reps of the next strength session, onto the recommendation.
  * @param {any} result the load every other gate agreed on @param {string} ex
  * @param {ReadonlyArray<any>} rows newest-first SET rows @param {number} capped `result.kg` under the share cap
- * @param {{ floor: number, ceiling: number, rMin: number, rMax: number, next: (kg: number) => number, prev: (kg: number) => number, estimate: (kg: number, reps: number, rpe: number) => number|null }} o
+ * @param {{ floor: number, ceiling: number, untired?: boolean, firstLow?: boolean, rMin: number, rMax: number, next: (kg: number) => number, prev: (kg: number) => number, estimate: (kg: number, reps: number, rpe: number) => number|null }} o
  * @returns {boolean} false = nothing to say, the cap decides
  */
-export function strengthClimb(result, ex, rows, capped, { floor, ceiling, rMin, rMax, next, prev, estimate }) {
+export function strengthClimb(result, ex, rows, capped, { floor, ceiling, untired = false, firstLow = false, rMin, rMax, next, prev, estimate }) {
   if (!isEnabled('dp_strength_climb_v1') || !(ceiling >= FULL_WEEK)) return false;
   const usable = withoutDeload(rows, 24).filter((l) => kgOf(l) > 0 && repsOf(l) > 0);
   const last = usable.filter((l) => sessionOf(l) === sessionOf(usable[0]));
@@ -56,11 +56,15 @@ export function strengthClimb(result, ex, rows, capped, { floor, ceiling, rMin, 
   const shown = trapped ? top * (1 + done / 30) : can;
   const step = next(top);
   const covered = step * (1 + rMin / 30) <= shown && step <= ceiling * can;
-  const up = done >= rMin && step > top && step <= result.kg && (covered || (easy && Math.max(been, ...sets.map(repsOf)) >= most));
+  // From fives to threes the reps he gives up buy the next pin, also when the recommendation only repeats the last day.
+  const earned = firstLow && rMin < 5 && done >= 5 && result.kg >= top && !result.pressAfterPress;
+  const up = done >= rMin && step > top && ((step <= result.kg && (covered || (easy && Math.max(been, ...sets.map(repsOf)) >= most))) || (earned && covered));
 
   // After a lighter day of his own the cap's load is the way back; one he never lifted there is not.
   const back = !trapped || usable.some((l) => kgOf(l) >= capped && repsOf(l) >= rMin) ? capped : 0;
-  const kg = Math.max(up ? step : Math.min(top, result.kg), back);
+  // A recommendation under his last load was lowered on purpose and stays.
+  const hold = untired && result.kg >= top ? lastFull(usable, last, top, rMin) : Math.min(top, result.kg);
+  const kg = Math.max(up ? step : 0, hold, back);
   if (kg === top && !(result.preFatigueReps > 0) && !result.pressAfterPress) {
     result.repsTarget = done < rMin ? done + 1 : Math.max(result.repsTarget, Math.min(most, easy ? been + 1 : done));
     result.repsRange = `${result.repsTarget - (result.repsTarget > rMin ? 1 : 0)}–${result.repsTarget + 1}`;
@@ -68,6 +72,22 @@ export function strengthClimb(result, ex, rows, capped, { floor, ceiling, rMin, 
   settle(result, kg, { floor, ceiling });
   result.strengthMin = rMin;
   return true;
+}
+
+/**
+ * Where a tired day takes a lighter load instead of fewer reps (dp/strengthBand.js), that day is no new
+ * start: the heaviest load of his last three sessions with all reps done and nothing hard. A lighter
+ * load he chose himself stands.
+ * @param {ReadonlyArray<any>} rows @param {ReadonlyArray<any>} last the last session @param {number} top its load @param {number} rMin
+ */
+function lastFull(rows, last, top, rMin) {
+  if (last.some((l) => Number(l.rk) > kgOf(l) + 0.01)) return top;
+  const ids = [...new Set(rows.map(sessionOf))].slice(0, 3);
+  return Math.max(top, ...ids.map((id) => {
+    const sets = rows.filter((l) => sessionOf(l) === id);
+    const kg = Math.max(...sets.map(kgOf));
+    return sets.some((l) => Number(l.rpe) >= 8.5 || (kgOf(l) === kg && repsOf(l) < rMin)) ? 0 : kg;
+  }));
 }
 
 /** The sets at `kg` in his last three sessions. @param {ReadonlyArray<any>} rows @param {number} kg @returns {any[][]} */

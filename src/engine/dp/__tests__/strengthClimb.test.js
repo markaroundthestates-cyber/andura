@@ -30,6 +30,26 @@ beforeEach(() => {
 });
 afterEach(() => __resetClockForTest());
 
+describe('dp_session_back_load_v1: reps that stay, a load that follows', () => {
+  const PRESS = 'Machine Shoulder Press';
+  const FIVES = { ...FORTA, repRangeModifier: [5, 6], loadFollowsReps: true };
+  it('after a tired day the usual load is back; a lighter one he chose himself stays', () => {
+    history(PRESS, three(30, 5, 7.5), three(30, 5, 7.5), three(25, 5, 7.5));
+    expect(rec(PRESS, FIVES).kg).toBe(30);
+    DB.set('logs', DB.get('logs').map((l) => (l.w === 25 ? { ...l, rk: 30 } : l)));
+    expect(rec(PRESS, FIVES).kg).toBe(25);
+  });
+  it('a hard last day is no tired day', () => {
+    history(PRESS, three(30, 5, 7.5), three(30, 5, 7.5), three(25, 5, 8.5));
+    expect(rec(PRESS, FIVES).kg).toBeLessThanOrEqual(25);
+  });
+  it('the first threes after fives come with the next pin', () => {
+    history('OHP', three(42.5, 5, 7.5), three(42.5, 5, 7.5), three(42.5, 5, 7.5));
+    const next = rec('OHP', { ...TRIPLES, lowRepsEarned: true });
+    expect([next.kg, next.repsTarget]).toEqual([45, 3]);
+  });
+});
+
 describe('strength goal, easy sets', () => {
   it('the reps grow at the same load, then the load goes up one pin', () => {
     history(TBAR, three(25, 5, 6.5));

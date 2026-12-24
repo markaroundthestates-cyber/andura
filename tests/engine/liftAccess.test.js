@@ -293,6 +293,13 @@ describe('A5 the dose of a Nordic curl', () => {
     for (const x of e) { expect(x.sets).toBeLessThanOrEqual(3); expect(x.targetReps).toBeLessThanOrEqual(10); expect(x.targetReps).toBeGreaterThanOrEqual(6); }
   }, 30000);
 
+  it.each([['a bar', BAR], ['dumbbells', ['dumbbell']]])('%s at home: a beginner opens the slider curl at 5 reps', async (_n, eq) => {
+    const week = await firstWeek(person(4, eq, { experience: 'incepator', goal: 'masa' }), undefined, { log: true });
+    const slides = week.flatMap((w) => w.exercises).filter((e) => e.engineName === 'Slider Hamstring Curl');
+    expect(slides.length).toBeGreaterThan(0);
+    for (const e of slides) expect(e.targetReps).toBe(5);
+  }, 30000);
+
   it('a Glute-Ham Raise opens at 5 reps', async () => {
     const week = await weekAfter(person(4, undefined, { experience: 'avansat', goal: 'masa' }), []);
     const first = week.flatMap((w) => w.exercises).find((e) => e.engineName === 'Glute-Ham Raise');
