@@ -17,7 +17,7 @@ describe('strength goal, first week', () => {
     ['beginner of 65', { experience: 'incepator', age: 65 }],
     ['advanced lifter of 65', { experience: 'avansat', age: 65 }],
   ])('%s: five reps or more, never a heavier first load', async (_name, data) => {
-    const off = await firstWeek(person(data), OFF);
+    const off = await firstWeek(person(data), { ...OFF, dp_session_back_load_v1: false });
     expect(lowest(off)).toBe(3);
     const on = await firstWeek(person(data));
     expect(lowest(on)).toBe(5);
@@ -31,7 +31,8 @@ describe('strength goal, first week', () => {
   it.each([
     ['intermediate of 35', { experience: 'intermediar', age: 35 }],
     ['advanced of 59', { experience: 'avansat', age: 59 }],
-  ])('%s keeps the low reps', async (_name, data) => {
-    expect(lowest(await firstWeek(person(data)))).toBe(3);
+  ])('%s starts gently too, and had the low reps before dp_session_back_load_v1', async (_name, data) => {
+    expect(lowest(await firstWeek(person(data), { dp_session_back_load_v1: false }))).toBe(3);
+    expect(lowest(await firstWeek(person(data)))).toBe(5);
   }, 30000);
 });

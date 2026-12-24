@@ -10,7 +10,7 @@
 // slot last answered him, so each change is answered once. Flag: live_leader_v1.
 
 import { buildSwappedExercise } from './scheduleAdapterAggregate';
-import { mayOfferExercise, resolveSwapPickList } from './substitution';
+import { myAlternative, myLiftCheck } from './guestLifts';
 import { sameLiveName, type OrderCtx } from './liveOrder';
 import { EXERCISE_METADATA } from '../../engine/exerciseLibrary.js';
 import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
@@ -49,13 +49,14 @@ function mineFor(to: string, idx: number, cur: PlannedExercise, list: readonly P
   const name = to in EXERCISE_METADATA ? to : canonicalLoggedName(to);
   if (!(name in EXERCISE_METADATA)) return null; // a lift this app does not know cannot be checked
   const taken = list.map(nameOf);
-  if (mayOfferExercise(name) && !taken.some((n) => sameLiveName(n, name))) {
+  const fits = myLiftCheck(taken);
+  if (fits(name) && !taken.some((n) => sameLiveName(n, name))) {
     const { swapReason: _r, ...own } = buildSwappedExercise(name, idx, '', plannedSets(cur));
     return own;
   }
   if (cur.liveStandIn) return null; // already on an alternative of mine
-  const alt = resolveSwapPickList(name, idx, [...taken, name], [], plannedSets(cur)).rows.find((r) => mayOfferExercise(r.engineName));
-  return alt ? { ...alt.exercise, swapReason: t('live.altReason'), liveStandIn: true } : null;
+  const alt = myAlternative(name, idx, [...taken, name], plannedSets(cur), fits, taken);
+  return alt ? { ...alt, swapReason: t('live.altReason'), liveStandIn: true } : null;
 }
 
 export interface LeaderOps {

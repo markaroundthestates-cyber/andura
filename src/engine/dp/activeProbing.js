@@ -21,6 +21,7 @@
 
 import { READINESS_HIGH } from '../readiness.js';
 import { EGO_JUMP_RATIO } from './egoCap.js';
+import { noTestSet } from './backLoad.js';
 import { isEnabled } from '../../util/featureFlags.js';
 
 // Daniel knob: the posterior sigma above which the engine is "uncertain enough" to
@@ -41,9 +42,11 @@ export const PROBE_OVERLOAD = 1.05;
  * @param {number|null} args.sigma posterior uncertainty (null when no Kalman posterior)
  * @param {number|null} args.readinessScore today's computed readiness (null → no probe)
  * @param {number|null} args.lastRpe the 3-bucket rpe of the most recent set (null → treat as not-hard)
+ * @param {string} [args.ex] the lift: none where a failed rep traps him or his back pays (dp_session_back_load_v1)
  * @returns {boolean}
  */
-export function shouldProbe({ sigma, readinessScore, lastRpe }) {
+export function shouldProbe({ sigma, readinessScore, lastRpe, ex }) {
+  if (ex && isEnabled('dp_session_back_load_v1') && noTestSet(ex)) return false;
   const s = Number(sigma);
   if (!Number.isFinite(s) || s <= SIGMA_PROBE_THRESHOLD) return false;
   const r = Number(readinessScore);

@@ -42,6 +42,24 @@ describe('mevTopUp', () => {
     const out = sets(mevTopUp(day, [day[0]!], { ...opts, capMin: 21 }));
     expect(out[CALF]).toBeGreaterThanOrEqual(2);
   });
+  describe('mayLeave: a full day where every lift is at its smallest', () => {
+    const [ROW, PULL] = ['T-Bar Row Machine', 'Lat Pulldown'];
+    const full: Row[] = [{ name: CHEST, sets: 3 }, { name: ROW, sets: 2 }, { name: PULL, sets: 2 }, { name: CALF, sets: 2 }];
+    const o = { ...opts, needs: { piept: 3, spate: 2, gambe: 4 }, maxSets: 9 };
+    it('the second back lift leaves and the calves get their sets; without it nothing moves', () => {
+      expect(mevTopUp(full, full, o)).toEqual(full);
+      expect(sets(mevTopUp(full, full, { ...o, mayLeave: () => true }))).toEqual({ [CHEST]: 3, [ROW]: 2, [CALF]: 4 });
+    });
+    it('a lift its group needs today, a focus lift and one that may not leave stay', () => {
+      expect(mevTopUp(full, full, { ...o, needs: { ...o.needs, spate: 4 }, mayLeave: () => true })).toEqual(full);
+      expect(mevTopUp(full, full, { ...o, keepGroups: new Set(['spate']), mayLeave: () => true })).toEqual(full);
+      expect(sets(mevTopUp(full, full, { ...o, mayLeave: (e) => e.name === ROW }))).toEqual({ [CHEST]: 3, [PULL]: 2, [CALF]: 4 });
+    });
+    it('the first lift of the day never leaves', () => {
+      const led: Row[] = [{ name: ROW, sets: 2 }, { name: CHEST, sets: 3 }, { name: PULL, sets: 2 }, { name: CALF, sets: 2 }];
+      expect(mevTopUp(led, led, { ...o, mayLeave: (e) => e.name === ROW })).toEqual(led);
+    });
+  });
 });
 
 describe('cutToNeeds', () => {

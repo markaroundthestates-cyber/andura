@@ -33,6 +33,7 @@ import { PAIN_REGION_GROUP_MAP } from './muscleRecoveryConstants.js';
 import { isEnabled } from '../util/featureFlags.js';
 import { openPainEntries } from './injuredDayCap.js';
 import { getExerciseMetadata } from './exerciseLibrary.js';
+import { BACK_PAIN_SENTINEL, hurtsSorePart, isKindPress, painMarker, SORE_PRESS_REPS } from './dp/painLifts.js';
 
 const PAIN_CDL_KEY = 'pain-cdl';
 const MS_DAY = 86400000;
@@ -154,6 +155,11 @@ export function contraindicatedGroupsFromPainCdl(now) {
   return [...groups];
 }
 
+/** dp_pain_safer_lift_v1 — the reps of the angled or neutral press a sore shoulder keeps, whatever the goal; null for any other lift.
+ *  @param {string} name @param {number} now @returns {[number, number]|null} */
+export const sorePressReps = (name, now) => (isKindPress(name) && isEnabled('dp_pain_safer_lift_v1')
+  && contraindicatedGroupsFromPainCdl(now).includes('umeri') ? SORE_PRESS_REPS : null);
+
 /**
  * Injury region (Big-11 RO group surfaced by the Pain CDL) → the movement tokens
  * that loading pattern contraindicates. Tokens are the sessionBuilder.movementKey
@@ -225,6 +231,10 @@ export const REFUSAL_PATTERN_TOKENS = Object.freeze({
 // `umeri::press`. Matched as a case-insensitive substring of the exercise name.
 const SHOULDER_PRESS_ALLOW = Object.freeze(['landmine', 'neutral']);
 
+/** Tokens too coarse for a sore part: its own list (dp/painLifts.js) reads them by name. A bare `press` also took the
+ *  chest machines out, a bare `squat` also the squat without load. @type {Readonly<Record<string, string>>} */
+const BY_NAME = Object.freeze({ umeri: 'press', spate: 'squat' });
+
 /**
  * Build the exclusion descriptor consumed by poolForGroup: a set of excluded
  * `<group>::<token>` movement-keys is too coarse (token + group), so instead we
@@ -234,7 +244,7 @@ const SHOULDER_PRESS_ALLOW = Object.freeze(['landmine', 'neutral']);
  *
  * @param {Iterable<string>} injuryGroups - Big-11 RO groups from the Pain CDL signal
  * @param {Iterable<string>} refusedPatterns - explicit refusal keys (REFUSAL_PATTERN_TOKENS)
- * @param {{ kneeSafeQuads?: boolean, shoulderSafe?: boolean, beginner?: boolean }} [opts] -
+ * @param {{ kneeSafeQuads?: boolean, shoulderSafe?: boolean, beginner?: boolean, patternsOnly?: boolean }} [opts] -
  *   dp_knee_safe_quads_v1: when true AND a knee injury group is present, ALSO exclude the
  *   loaded Leg Press family + the open-chain step-up / wall-sit (the KNEE_QUAD sentinel) so
  *   the knee leg day is hip-dominant (RDL / leg curl / hip thrust). Default false →
@@ -245,6 +255,8 @@ const SHOULDER_PRESS_ALLOW = Object.freeze(['landmine', 'neutral']);
  *   → the umeri exclusion stays OHP/press/upright-row only, Dip + BTB-lateral kept as today.
  *   dp_beginner_level_v1: `beginner` (he said so) with a sore back leaves out the rows bent over
  *   too, as the lower-back refusal does, until the pain is over: not until his loads rise.
+ *   patternsOnly: the movement patterns without the lists by name (dp/painLifts.js); liftBack.js asks it of people
+ *   who have no pain.
  * @returns {{ tokens: Set<string>, pressAllow: ReadonlyArray<string> }}
  *   tokens = movement tokens to hard-exclude; pressAllow = name substrings that
  *   re-permit an otherwise-excluded `press` (landmine/neutral).
@@ -255,9 +267,15 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
   let hasShoulder = false;
   let hadInjury = false;
   let hadRefusal = false;
+  const safer = opts?.patternsOnly !== true && isEnabled('dp_pain_safer_lift_v1');
   for (const g of injuryGroups || []) {
     const list = INJURY_PATTERN_EXCLUSIONS[g];
-    if (list) for (const t of list) tokens.add(t);
+    if (list) for (const t of list) if (!(safer && BY_NAME[g] === t)) tokens.add(t);
+    const marker = safer ? painMarker(g) : null;
+    if (marker) {
+      tokens.add(marker);
+      hadInjury = true;
+    }
     if (list) hadInjury = true;
     if (g === 'picioare-quads' || g === 'picioare-hamstrings') hasKnee = true;
     if (g === 'umeri') hasShoulder = true;
@@ -276,7 +294,8 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
       continue;
     }
     const list = REFUSAL_PATTERN_TOKENS[r];
-    if (list) for (const t of list) tokens.add(t);
+    if (list) for (const t of list) if (!(safer && r === 'lumbar' && t === BY_NAME.spate)) tokens.add(t);
+    if (r === 'lumbar' && safer) tokens.add(BACK_PAIN_SENTINEL);
     // dp_deadlift_refusal_lumbar_v1 (founder 2026-12-15, "A") — refusing the deadlift
     // refuses the whole lumbar family (hyperextensions, reverse hyper, GHR, pull-through,
     // Superman...), not just the bar: his friend's L5-S1 had only the manual "Nu pot face
@@ -379,8 +398,12 @@ export function isExcludedMovement(name, movementToken, excl) {
   if (excl.tokens.has(LUMBAR_REFUSED_SENTINEL) && BENT_OVER_ROW_RE.test(lower) && !/chest.?supported/.test(lower)) {
     return true;
   }
+  if (hurtsSorePart(name, movementToken, getExerciseMetadata(name), excl.tokens)) return true;
   if (!excl.tokens.has(movementToken)) return false;
   // The `press` token (DB/Machine/Seated shoulder press) — landmine/neutral allowed.
   if (movementToken === 'press' && allowed) return false;
   return true;
 }
+
+/** A row bent over the bar with nothing under the chest or the hand. @param {string} name @returns {boolean} */
+export const isUnsupportedRow = (name) => BENT_OVER_ROW_RE.test(name) && !/chest.?supported/i.test(name);

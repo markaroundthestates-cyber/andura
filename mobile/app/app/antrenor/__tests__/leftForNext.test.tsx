@@ -8,6 +8,7 @@ jest.mock('expo-router', () => ({
   Redirect: () => null,
 }));
 
+import Workout from '../workout';
 import WorkoutPreview from '../workout-preview';
 import { leftForNextText } from '../../../../../src/react/lib/leftForNext';
 import { useWorkoutStore } from '../../../../../src/react/stores/workoutStore';
@@ -32,4 +33,15 @@ it('says it when something was left out, else not', async () => {
   screen.unmount();
   await show({});
   expect(screen.queryByTestId('preview-left-for-next')).toBeNull();
+});
+
+it('the workout goes on with its own list: a muscle with a lift in it is not named as resting', async () => {
+  const sessionStart = Date.now() - 60_000;
+  const list = [{ id: 'k-0', name: 'Cable Triceps Pushdown Rope', engineName: 'Cable Triceps Pushdown Rope', sets: 3, targetReps: 10, targetKg: 20, restSec: 90 }];
+  jest.spyOn(engineWrappers, 'getTodayWorkout').mockResolvedValue({
+    workoutTitle: 'Upper', sessionType: 'UPPER', exerciseCount: 1, estimatedDuration: 28, intensityMod: 'normal', volumeKg: 500, exercises: list, painLeftOut: ['umeri', 'triceps'],
+  } as never);
+  useWorkoutStore.setState({ ...useWorkoutStore.getInitialState(), sessionStart, phase: 'logging', sessionExercises: { sessionStart, list } } as never);
+  render(<Workout />);
+  expect(await screen.findByTestId('workout-left-for-next')).toHaveTextContent(leftForNextText({ painLeftOut: ['umeri'] })!);
 });

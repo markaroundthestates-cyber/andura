@@ -35,6 +35,8 @@ export interface MevTopUpOptions<T extends Row> {
   keepGroups: ReadonlySet<string>;
   /** dp_focus_keeps_minimum_v1 - when nobody else can, the focus gives what it has over its need; its first group keeps one set more. */
   focusGives?: boolean;
+  /** dp_session_back_load_v1 - a lift that may leave a full day when its group keeps its need without it and another group is short. */
+  mayLeave?: (e: T) => boolean;
 }
 
 /**
@@ -145,6 +147,16 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
     return at < 0 ? null : xs.map((x, j) => (j === at ? { ...x, sets: x.sets - 1 } : x));
   };
 
+  /** The smallest lift its group can spare today leaves, the last one of two; the day's first lift stays. */
+  const oneLeaves = (xs: ReadonlyArray<T>, not: number): T[] | null => {
+    let at = -1;
+    xs.forEach((e, i) => {
+      if (i > 0 && i !== not && o.mayLeave?.(e) && !o.keepGroups.has(groupOf(e)) && spare(xs, e) >= e.sets
+        && (at < 0 || e.sets <= xs[at]!.sets)) at = i;
+    });
+    return at < 0 ? null : xs.filter((_, i) => i !== at);
+  };
+
   let out = trimmed.map((e) => ({ ...e }));
 
   // The time trim dropped a needed group's last exercise: bring it back, paid for with
@@ -192,7 +204,9 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
     let next: T[] | null = out.map((e, i) => (i === at ? { ...e, sets: e.sets + 1 } : e));
     const fits = (xs: ReadonlyArray<T>): boolean =>
       duration(xs) <= cap && (o.maxSets === null || total(xs) <= Math.max(o.maxSets, total(out)));
-    while (next && !fits(next)) next = giveOne(next, at);
+    const { name } = out[at]!;
+    const atNow = (xs: ReadonlyArray<T>): number => xs.findIndex((e) => e.name === name);
+    while (next && !fits(next)) next = giveOne(next, atNow(next)) ?? oneLeaves(next, atNow(next));
     if (next) out = next; else stuck.add(g);
   }
 }

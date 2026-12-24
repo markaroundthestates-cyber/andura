@@ -85,6 +85,8 @@ export interface PlannedExercise {
   // (equipment busy / missing / refused), this is the short reason shown in the
   // `sub` slot (WorkoutPreview "Inlocuit · {motiv}"). Absent on un-swapped rows.
   swapReason?: string;
+  // dp_session_back_load_v1 - in the place of a main lift: the time trims leave it the sets of one.
+  keepsSets?: boolean;
   // Live session (2026-12-21): the host's engineName this slot runs for (livePlan) — a
   // friend's busy / "Fa-l acum" mark finds the slot by it, whatever name it ended up with.
   liveOf?: string;
@@ -219,6 +221,8 @@ export interface PlannedWorkoutOutput {
   // dp_picked_time_rotates_v1 — RO groups the picked minutes left out today, and those minutes.
   leftForNext?: string[];
   pickedMin?: number;
+  // dp_pain_safer_lift_v1 — RO groups that rest today because every lift for them would hurt.
+  painLeftOut?: string[];
   // dp_lift_proposal_v1 — "try X instead of Y?" (engine names), asked on WorkoutPreview.
   liftProposal?: { from: string; to: string; reason: 'better' | 'stalled' | 'top' | 'free' };
   // No exercises today because he excluded every lift of the day.

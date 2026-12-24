@@ -240,7 +240,8 @@ export function Workout(): JSX.Element {
         // Resuming THIS session (re-mount / reload mid-workout) → the list as it was
         // run (defers, "Fa-l acum", swaps), so the index-keyed sets stay on the
         // exercise they were logged on. A fresh session → the plan.
-        setExercises(keptSessionList() ?? planned?.exercises ?? []);
+        const list = keptSessionList() ?? planned?.exercises ?? [];
+        setExercises(list);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         // No real engine title (sentinel) → derive the localized title from the
         // engine SESSION TYPE (PUSH/PULL/...), so a paused PULL session reads
@@ -255,7 +256,7 @@ export function Workout(): JSX.Element {
         setEngineIntensityMod(planned?.intensityMod ?? 'normal');
         setEnergyAdjustment(planned?.energyAdjustment ?? null);
         setDeloadPctDecrement(planned?.deloadPctDecrement ?? null);
-        setLeftLine(leftForNextText(planned));
+        setLeftLine(leftForNextText(planned, list));
       }
     });
     return () => { cancelled = true; };

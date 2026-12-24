@@ -109,6 +109,7 @@ export function restOfDay(exercises, done, groupOf) {
  * @param {string|null} a.tomorrowCluster null when tomorrow is a rest day
  * @param {string|null} a.bonusCluster the extra-day pick (extraDay.js)
  * @param {string[]} [a.tired] groups still fatigued: no bonus for them
+ * @param {string[]} [a.resting] groups with no lift left while something hurts (dp_pain_safer_lift_v1): not for the bonus nor the light session
  * @param {string|null} [a.picked] the cluster he picked himself
  * @param {(blocked: string[]) => {cluster: string, skipGroups: string[]} | null} [a.owedFor] the
  *   missed cluster that needs tonight, given the groups worked today or due tomorrow
@@ -116,7 +117,7 @@ export function restOfDay(exercises, done, groupOf) {
  * @param {(name: string) => string|undefined} [a.groupOf] with dayPlan
  * @returns {{mode: 'finish'|'bonus'|'light'|'full'|'picked'|'pickedDue', cluster: string, skipGroups: string[], trimGroups?: string[]}}
  */
-export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, tired = [], picked = null, owedFor = () => null, dayPlan = null, groupOf = () => undefined }) {
+export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusCluster, tired = [], resting = [], picked = null, owedFor = () => null, dayPlan = null, groupOf = () => undefined }) {
   const worked = Object.keys(done.sets).filter((g) => done.sets[g] >= WORKED_SETS);
   const day = Object.entries(weightsOf(dayCluster));
   const left = day.filter(([g]) => !worked.includes(g)).reduce((s, [, w]) => s + w, 0);
@@ -142,13 +143,14 @@ export function planSecondSession({ done, dayCluster, tomorrowCluster, bonusClus
   const owed = picked ? null : owedFor([...worked, ...due]);
   if (owed) return { mode: 'full', cluster: owed.cluster, skipGroups: [...new Set([...worked, ...due, ...owed.skipGroups, 'antebrate'])] };
   // Forearms have no weekly minimum: they only filled the slots of the skipped groups.
-  const skip = [...new Set([...worked, ...due, ...tired, 'antebrate'])];
+  const skip = [...new Set([...worked, ...due, ...tired, ...resting, 'antebrate'])];
   if (bonusCluster && Object.keys(weightsOf(bonusCluster)).filter((g) => g !== 'core' && !skip.includes(g)).length >= 2) {
     return { mode: 'bonus', cluster: bonusCluster, skipGroups: skip };
   }
-  const fresh = SMALL_GROUPS.filter((g) => !worked.includes(g));
+  const small = SMALL_GROUPS.filter((g) => !resting.includes(g));
+  const fresh = small.filter((g) => !worked.includes(g));
   const free = fresh.filter((g) => !due.includes(g));
-  const keep = [free, fresh, SMALL_GROUPS].find((l) => l.length) ?? [];
+  const keep = [free, fresh, small].find((l) => l.length) ?? [];
   return { mode: 'light', cluster: 'full', skipGroups: Object.keys(weightsOf('full')).filter((g) => !keep.includes(g)) };
 }
 

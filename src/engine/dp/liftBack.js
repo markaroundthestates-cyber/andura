@@ -37,7 +37,7 @@ const ROUND_UP = 1.05;
 
 /** Does this lift load the lower back? The engine's own list for a back injury or refusal. @param {string} ex */
 export const loadsLowerBack = (ex) => isExcludedMovement(
-  ex, movementKey(ex, getExerciseMetadata(ex)).split('::')[1] ?? '', buildExclusionTokens(['spate'], ['lumbar']));
+  ex, movementKey(ex, getExerciseMetadata(ex)).split('::')[1] ?? '', buildExclusionTokens(['spate'], ['lumbar'], { patternsOnly: true }));
 
 /** @param {string} ex @param {number} now */
 export function hurts(ex, now) {

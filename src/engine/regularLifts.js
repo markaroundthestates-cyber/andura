@@ -49,3 +49,42 @@ export function regularLifts(sessions, nowMs, groupOf) {
   }
   return out;
 }
+
+/** Days without a session of his own that make a break. */
+const BREAK_DAYS = 21;
+/** Breaks looked back over: somebody who trains once a month has one every time. */
+const MAX_BREAKS = 3;
+
+/**
+ * The lifts that stay his (dp_lift_access_v1): regular now, or regular when he left for a break. After
+ * months away nothing is done twice in eight weeks, so his old weeks count until he has eight new ones.
+ * @param {ReadonlyArray<any>} sessions @param {number} nowMs @param {(name: string) => string|undefined} groupOf
+ * @returns {Map<string, number>|null} null = no session to read
+ */
+export function keptLifts(sessions, nowMs, groupOf) {
+  const own = (Array.isArray(sessions) ? sessions : [])
+    .filter((s) => Number(s?.ts) <= nowMs && !isSharedSession(s)).map((s) => Number(s.ts)).sort((a, b) => b - a);
+  if (own.length === 0) return null;
+  const out = regularLifts(sessions, nowMs, groupOf);
+  let last = nowMs;
+  let from = nowMs;
+  let breaks = 0;
+  for (const ts of own) {
+    if (last - ts >= BREAK_DAYS * DAY_MS) {
+      for (const [name, days] of regularLifts(sessions, ts, groupOf)) if (!out.has(name)) out.set(name, days);
+      breaks += 1;
+      if (breaks === MAX_BREAKS) break;
+      from = ts;
+    } else if (from - ts > WINDOW_DAYS * DAY_MS) break;
+    last = ts;
+  }
+  return out;
+}
+
+/** What he did in the last BREAK_DAYS, in sessions of his own. @param {ReadonlyArray<any>} sessions @param {number} nowMs @returns {Set<string>} */
+export function doneLately(sessions, nowMs) {
+  const own = (Array.isArray(sessions) ? sessions : [])
+    .filter((s) => Number(s?.ts) <= nowMs && nowMs - Number(s.ts) < BREAK_DAYS * DAY_MS && !isSharedSession(s));
+  return new Set(own.flatMap((s) => (Array.isArray(s.exercises) ? s.exercises : [])
+    .filter((/** @type {any} */ e) => e?.sets?.length > 0).map((/** @type {any} */ e) => e.engineName ?? e.exerciseName)));
+}

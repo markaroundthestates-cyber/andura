@@ -4,7 +4,7 @@
 // load: lower back pain, and the deadlift and the squat were still waiting in the list.
 // Applied every time the workout screen takes its list back.
 
-import { canDoExercise, isContraindicated, resolveSwapPickList } from './substitution';
+import { canDoExercise, isContraindicated, mayPutIn, resolveSwapPickList } from './substitution';
 import { keepLiveSlots } from './liveLeader';
 import { plannedSets } from './timeCut';
 import { isEnabled } from '../../util/featureFlags.js';
@@ -37,7 +37,7 @@ export function sessionListUnderLimits(
     let repl: PlannedExercise | null = null;
     if (logged === 0) {
       const taken = (next ?? list).map((e) => e.engineName ?? e.name);
-      repl = resolveSwapPickList(name, i, taken, [], plannedSets(ex)).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
+      repl = resolveSwapPickList(name, i, taken, [], plannedSets(ex), taken).rows.find((r) => canDoExercise(r.engineName) && mayPutIn(r.engineName))?.exercise ?? null;
     }
     if (repl === null && !isContraindicated(name) && !isEnabled('dp_exclusion_firm_v1')) return;
     next ??= list.slice();

@@ -25,6 +25,8 @@
 // numeric rank uses a distinct exclude sentinel (5) so D never sorts as "just worse
 // than UNRANKED" — it is removed, not merely demoted.
 
+import { isEnabled } from '../util/featureFlags.js';
+
 /**
  * @typedef {'S'|'A'|'B'|'C'|'D'} TierBand
  */
@@ -315,6 +317,15 @@ export const EXERCISE_TIER_RANK = Object.freeze({
  */
 export const ONLY_HIS_PICK = new Set(['Behind-the-Neck Press', 'Behind-the-Neck Push Press', 'Smith Behind-Neck Press']);
 
+/** dp_lift_access_v1 - the same press, or an upright row, under another name, and the dips off a bench. @type {ReadonlySet<string>} */
+const ALSO_HIS_PICK = new Set([
+  'Bradford Press', 'Bradford Press DB', 'Klokov Press', 'Snatch-Grip Push Press', 'Cuban Press',
+  'Bench Dip', 'Bench Dip Knees-Bent', 'Bench Dip Feet-on-Floor',
+]);
+
+/** Never planned, never pre-picked. @param {string} name @returns {boolean} */
+export const onlyHisPick = (name) => ONLY_HIS_PICK.has(name) || (ALSO_HIS_PICK.has(name) && isEnabled('dp_lift_access_v1'));
+
 // UNRANKED = BUG guard. Every CORE_AUTO library nameEn MUST carry an explicit
 // band (enforced by the unrankedCount===0 invariant test) — a missing band is a
 // MAP GAP (the alias-gap bug class: e.g. "Lat Pulldown"/"Leg Press" once had NO
@@ -468,3 +479,6 @@ export const TIER_SELECTABLE_SA = Object.freeze(new Set([
   'Wide-Stance Leg Press',
   'Wrist Curl DB Seated Palms-Up',
 ]));
+
+/** The coach may choose it though the library does not list it. dp_lift_access_v1: a Cossack Squat no more. @param {string} name @returns {boolean} */
+export const coachSelectable = (name) => TIER_SELECTABLE_SA.has(name) && !(name === 'Cossack Squat' && isEnabled('dp_lift_access_v1'));

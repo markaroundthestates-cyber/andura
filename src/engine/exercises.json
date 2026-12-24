@@ -3044,6 +3044,47 @@
     ],
     "id": "knee-diamond-push-up"
   },
+  "Close-Grip Incline Push-up": {
+    "nameRo": "Flotari inclinate cu mainile apropiate",
+    "nameEn": "Close-Grip Incline Push-up",
+    "equipment_type": "bodyweight",
+    "equipment_alternatives": [
+      "Knee Diamond Push-up",
+      "Incline Push-up"
+    ],
+    "force_demand": "low",
+    "tier": 3,
+    "muscle_target_primary": "triceps",
+    "muscle_target_secondary": [
+      "piept"
+    ],
+    "skill_level": "beginner",
+    "fallback_cascade": [
+      {
+        "type": "easier_machine",
+        "exercise_id": "Pushdown"
+      },
+      {
+        "type": "assisted_variant",
+        "exercise_id": "Incline Push-up"
+      },
+      {
+        "type": "muscle_group_compose",
+        "exercise_ids": [
+          "Pushdown"
+        ]
+      },
+      {
+        "type": "bodyweight",
+        "exercise_id": "Knee Diamond Push-up"
+      },
+      {
+        "type": "light_variant",
+        "exercise_id": "Wall Push-up"
+      }
+    ],
+    "id": "close-grip-incline-push-up"
+  },
   "Wide Push-up": {
     "nameRo": "Flotari priza larga",
     "nameEn": "Wide Push-up",
@@ -14021,7 +14062,7 @@
     "tier": 1,
     "muscle_target_primary": "picioare-hamstrings",
     "muscle_target_secondary": [],
-    "skill_level": "beginner",
+    "skill_level": "advanced",
     "fallback_cascade": [
       {
         "type": "easier_machine",
@@ -24623,7 +24664,7 @@
       "fese",
       "picioare-hamstrings"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",

@@ -4,7 +4,7 @@
 // sibling, (3) the last-option guard never empties a leg day, (4) the shoulder-press
 // landmine/neutral carve-out, (5) byte-identical for a no-injury/no-refusal user.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, onTestFinished } from 'vitest';
 import { buildSession, movementKey } from '../sessionBuilder.js';
 import { getExerciseMetadata } from '../exerciseLibrary.js';
 import {
@@ -476,6 +476,8 @@ describe('dp_shoulder_safe_v1 — shoulder impingement → joint-friendly substi
   });
 
   it('flag OFF (no opts): Dip + BTB-lateral kept, no sentinel — legacy byte-identical', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_pain_safer_lift_v1: false }));
+    onTestFinished(() => localStorage.removeItem('_devFlags'));
     const excl = buildExclusionTokens(['umeri'], []);
     expect(excl.tokens.has('dip')).toBe(false);
     expect(excl.tokens.has(SHOULDER_IMPINGE_SENTINEL)).toBe(false);
@@ -508,6 +510,8 @@ describe('dp_shoulder_safe_v1 — shoulder impingement → joint-friendly substi
   });
 
   it('dp_shoulder_incline_v1: incline presses go, the flat press and incline curl stay', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_pain_safer_lift_v1: false }));
+    onTestFinished(() => localStorage.removeItem('_devFlags'));
     const excl = shoulderOn();
     for (const n of ['Smith Incline Bench', 'Incline DB Press', 'Incline Barbell Bench', 'Incline Chest Press Machine',
       'Low-Incline DB Press', 'Hammer Strength Incline Press', 'Cable Incline Press']) {

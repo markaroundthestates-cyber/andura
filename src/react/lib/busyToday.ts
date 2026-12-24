@@ -10,7 +10,7 @@ import { useWorkoutStore } from '../stores/workoutStore';
 import { movementKeyOf, type SwapPickList, type SwapPickRow } from './substitution';
 
 /** One tower: the shared pulley, or two cable lifts of the same movement (two pulldowns). */
-const sameStation = (a: string, b: string): boolean => stationOf(a) === stationOf(b)
+export const sameStation = (a: string, b: string): boolean => stationOf(a) === stationOf(b)
   || (getExerciseMetadata(a)?.equipment_type === 'cable' && getExerciseMetadata(b)?.equipment_type === 'cable'
     && movementKeyOf(a) === movementKeyOf(b));
 
@@ -30,5 +30,5 @@ export function freeFirst(list: (without: readonly string[]) => SwapPickList): S
   const last = list(taken);
   const rows: SwapPickRow[] = [...free.rows, ...last.rows.filter((r) => near.includes(r.engineName))];
   if (rows.length === 0) return list([]);
-  return { ...last, rows: rows.map((r, i) => ({ ...r, prePick: free.rows.length > 0 ? r.prePick && i < free.rows.length : i === 0 })) };
+  return { ...last, rows: rows.map((r, i) => ({ ...r, prePick: free.rows.length > 0 ? r.prePick && i < free.rows.length : i === 0 && !r.unsafe })) };
 }

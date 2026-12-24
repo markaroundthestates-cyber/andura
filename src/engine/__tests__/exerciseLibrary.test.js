@@ -2501,7 +2501,7 @@ describe('Bundle 6.0.7 Core Library Extension §ADR v2 LOCK V2 + Co-CTO autonomo
   it('Bundle 6.0.7 cumulative count = 657 exact (Pre-Beta scope library 100% gate achieved per LOCK 2 Daniel Gates strict)', () => {
     // 2026-10-10 +1: Adduction Machine (founder trains it; his sets were logged under a name
   // the library did not know — no recovery, no volume, cold-start weights).
-    expect(Object.keys(EXERCISE_METADATA).length).toBe(660); // + Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23)
+    expect(Object.keys(EXERCISE_METADATA).length).toBe(661); // + Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23), Close-Grip Incline Push-up (2026-12-24)
   });
 
   it('Bundle 6.0.7 cumulative core canonical V1 ≥ 57 (was 0 baseline Bundle 6.0.6, 57 NEW Bundle 6.0.7)', () => {
@@ -2523,7 +2523,7 @@ describe('Schema Invariant §39-H1 + §39-H2 (ADR-ENGINE-MATH-LOCKED-VALUES §6-
   it('§39-H1 cumulative count exact 657 (Pre-Beta LOCK 2 invariant)', () => {
     // 2026-10-10 +1: Adduction Machine (founder trains it; his sets were logged under a name
   // the library did not know — no recovery, no volume, cold-start weights).
-    expect(Object.keys(EXERCISE_METADATA).length).toBe(660); // + Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23)
+    expect(Object.keys(EXERCISE_METADATA).length).toBe(661); // + Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23), Close-Grip Incline Push-up (2026-12-24)
   });
 
   it('§39-H1 every entry has muscle_target_primary in 11 canonical RO enum', () => {
@@ -2585,6 +2585,6 @@ describe('Schema Invariant §39-H1 + §39-H2 (ADR-ENGINE-MATH-LOCKED-VALUES §6-
 
   it('§39-H2 631 Bundle 6.0.1-6.0.7 NEW entries all have fallback_cascade populated', () => {
     const populated = Object.values(EXERCISE_METADATA).filter(m => m.fallback_cascade);
-    expect(populated.length).toBe(634); // + Adduction Machine (2026-10-10), Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23)
+    expect(populated.length).toBe(635); // + Adduction Machine (2026-10-10), Egyptian Lateral Raise (2026-12-22), Door Towel Row (2026-12-23), Close-Grip Incline Push-up (2026-12-24)
   });
 });

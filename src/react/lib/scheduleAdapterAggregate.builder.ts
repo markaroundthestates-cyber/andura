@@ -349,11 +349,10 @@ export function profileTierNow(prNames: readonly string[] = distinctLoggedExerci
 export function hardLiftsDone(): string[] {
   const logs = ((DB.getShared ? DB.getShared('logs') : DB.get('logs')) as Array<{
     ex?: string; reps?: number | string; durationSec?: number; baseline?: boolean }> | null) ?? [];
-  const names = new Set<string>();
-  for (const l of logs) {
-    // Also by the name it has today: an old row may hold the Romanian one.
-    if (l?.ex && !l.baseline && (Number(l.reps) > 0 || Number(l.durationSec) > 0)) names.add(l.ex).add(canonicalLoggedName(l.ex));
-  }
+  const done = new Set<string>();
+  for (const l of logs) if (l?.ex && !l.baseline && (Number(l.reps) > 0 || Number(l.durationSec) > 0)) done.add(l.ex);
+  // Also by the name it has today: an old row may hold the Romanian one. Once per name: a log is thousands of rows.
+  const names = new Set([...done].flatMap((n) => [n, canonicalLoggedName(n)]));
   return [...names].filter((n) => n in OWN_BODY || (getExerciseMetadata(n)?.skill_level ?? 'beginner') !== 'beginner');
 }
 
@@ -520,6 +519,8 @@ export function buildUserStateForPipeline(): {
   weights: Record<string, unknown>;
   prNames: string[];
   profileTier: string | null;
+  /** The level he says he is. */
+  saidTier: string | null;
   flags: Record<string, unknown>;
   meta: Record<string, unknown>;
   weekContext: { volumeDone: Record<string, number>; weekStartMs: number; todayIdx: number };
@@ -850,6 +851,7 @@ export function buildUserStateForPipeline(): {
         && equipmentAllowsLift(n, equipment))])],
     // Gate 2 tier (specialization resolveTier reads top-level profileTier).
     profileTier,
+    saidTier: tierForExperience(onboardingData.experience),
     flags: {},
     meta: {
       // painButtonActive + painAffectedGroups = specialization injury gate input
