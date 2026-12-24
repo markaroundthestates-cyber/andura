@@ -38,7 +38,7 @@ import { followRecentReps, yieldedCap, lastSessionTop, cutFloorW } from './dp/fo
 import { classifyAndIntervene } from './dp/plateauIntervention.js';
 import { temperamentBias, temperamentBiasFromLogs, saveTemperaments, GLOBAL_KEY as TEMPERAMENT_GLOBAL_KEY } from './dp/temperament.js';
 import { behaviorRirOffset, oneCorrection } from './dp/behaviorDistill.js';
-import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js';
+import { shouldProbe, probeSet, probeFits } from './dp/activeProbing.js'; import { leastReps, loadFollowsReps } from './dp/strengthBand.js';
 import { chooseCandidate } from './dp/mpc.js';
 import { deriveLoadTransition } from './dp/loadTransition.js'; import { isAssisted, assistedRec, assistedNextSet } from './dp/assistedLift.js'; import { plateDueRow, firstPlateRec, onRealPlates } from './dp/addedPlate.js';
 import { isPinnedPainful } from './dp/painMemory.js';
@@ -1242,7 +1242,7 @@ export const DP = {
     if (!Number.isFinite(kg) || kg <= 0) return kg;
     if (!this._e1rmEligible(ex)) return kg;                         // no clean %1RM
     const rt = repTarget ?? 8;
-    const mu = this._bestE1RM(ex, rt);                              // Kalman mu / best e1RM
+    const mu = this._bestE1RM(ex, Number(corridor.fromReps) || rt); // Kalman mu / best e1RM (fromReps: dp_session_back_load_v1)
     if (!(mu > 0)) return kg;                                       // no estimate → inert
     const rEff = Math.min(this.E1RM_R_CAP, rt + this.RATING_TO_RIR.potrivit);
     const impliedPct = (kg * (1 + rEff / 30)) / mu;
@@ -2794,7 +2794,7 @@ export const DP = {
         }
       }
     }
-    if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex), next: (k) => getNextWeightGym(k, ex) });
+    if (opts?.loadFollowsReps === true && result.kg > 0 && this._e1rmEligible(ex)) loadFollowsReps(/** @type {any} */ (result), this.getLogs(ex, 60), { rMin: rMinSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (isEnabled('dp_failed_load_hold_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdFailedPin(result, this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex), next: (k) => getNextWeightGym(k, ex) });
     if (isEnabled('dp_hard_load_follow_v1') && !result.returnDeload && result.kg > 0 && this._e1rmEligible(ex)) holdWorkedLoad(result, this.getLogs(ex, 24), { rMin: rMinSafe, rMax: rMaxSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (result.kg > 0) holdAfterZero(result, zeroTries(ex), () => this.getLogs(ex, 60), { now: nowMs ?? clockNow(), rMin: rMinSafe, rMax: rMaxSafe, rirOf: (r) => this._rirFromRpe(r, ex), prev: (k) => getPrevWeightGym(k, ex) }); // dp_zero_reps_v1
     if (isEnabled('dp_reps_follow_recent_v1') && !result.returnDeload && Number.isFinite(result.repsTarget) && result.kg > 0) result.repsTarget = followRecentReps(this.getLogs(ex, 12), result.kg, result.repsTarget); const pastTop = repsPastTop(result, ex, this.getLogs(ex, 24), rMaxSafe); // dp_stack_top_v1
     if (result.preFatigueReps > 0 && Number.isFinite(result.repsTarget)) result.repsTarget = fatiguedReps(result, result.repsTarget); if (!result.returnDeload && this._e1rmEligible(ex)) adjustPress(result, ex, priorExercises, withoutFinishers(/** @type {any} */ (allLoggedRows() ?? DB.get('logs'))) ?? [], nowMs ?? clockNow()); // dp_prefatigue_relative_v1 after the goal band; dp/pressAfterPress.js
@@ -2851,10 +2851,10 @@ export const DP = {
     // (F2 §3b, never fight the ramp). Goal scope: dp_intensity_corridor_v1 opens it for
     // every goal; dp_strength_goal_v1 ONLY for forta (else masa's corridor caps a legit load).
     const corridor = opts && opts.intensityCorridor ? opts.intensityCorridor : null;
-    const corridorAllowed = isEnabled('dp_intensity_corridor_v1') || (isEnabled('dp_strength_goal_v1') && goalIsForta);
+    const corridorAllowed = isEnabled('dp_intensity_corridor_v1') || (isEnabled('dp_strength_goal_v1') && (goalIsForta || opts?.loadFollowsReps === true));
     if (corridor && corridorAllowed && !result.returnDeload && Number.isFinite(result.kg) && result.kg > 0) {
       const bounded = this._applyIntensityCorridor(result.kg, ex, rTarget, corridor);
-      if (!(goalIsForta && strengthClimb(result, ex, this.getLogs(ex, 24), bounded, { ...corridor, rMin: rMinSafe, rMax: rMaxSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex), estimate: (k, r, e) => this.e1RMForSet(k, r, e, ex) })) && Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg) {
+      if (!(goalIsForta && strengthClimb(result, ex, this.getLogs(ex, 24), bounded, { ...corridor, rMin: rMinSafe, rMax: rMaxSafe, next: (k) => getNextWeightGym(k, ex), prev: (k) => getPrevWeightGym(k, ex), estimate: (k, r, e) => this.e1RMForSet(k, r, e, ex) })) && Number.isFinite(bounded) && bounded > 0 && bounded !== result.kg && (goalIsForta || bounded < result.kg || opts?.loadFollowsReps !== true)) {
         result.kg = bounded;
         result.intensityCorridorApplied = { floor: corridor.floor, ceiling: corridor.ceiling, kg: bounded };
       }
@@ -2875,7 +2875,7 @@ export const DP = {
         && Number.isFinite(result.kg) && result.kg > 0) {
       const sigma = this._posteriorSigma(ex);
       const lastRpe = Number(this.getState(ex).lastRPE);
-      if (shouldProbe({ sigma, readinessScore, lastRpe: Number.isFinite(lastRpe) ? lastRpe : null })) {
+      if (shouldProbe({ ex, sigma, readinessScore, lastRpe: Number.isFinite(lastRpe) ? lastRpe : null })) {
         const ceilKg = this._ceilingKg(ex, rTarget);
         const nextStep = getNextWeight(result.kg, ex);
         const probeKg = this.roundToStep(probeSet(result.kg, ceilKg, nextStep), ex);
@@ -2905,7 +2905,7 @@ export const DP = {
         result.nof1Bias = bias;
       }
     }
-    if (held.kg) capFirstBack(result, held.kg, this.getLogs(ex, 60), this._climbNote(ex, held.kg)); if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
+    if (opts?.loadFollowsReps === true && result.kg > 0 && this._e1rmEligible(ex)) leastReps(/** @type {any} */ (result), { rMin: rMinSafe, prev: (k) => getPrevWeightGym(k, ex) }); if (held.kg) capFirstBack(result, held.kg, this.getLogs(ex, 60), this._climbNote(ex, held.kg)); if (isEnabled('dp_note_matches_kg_v1') && noteKgStale(result.progressionNote, result.kg)) { const s = this.getState(ex), why = /In definire|^Recuperare incompleta|^Ultima sesiune a fost grea/.exec(result.progressionNote)?.[0]; result.progressionNote = `${why ? `${why} · ` : ''}Ultima data: ${s.lastW} kg × ${s.lastReps} reps · azi ${result.kg} kg × ${result.repsTarget}.`; } // replay1221: the note names the final kg; the reason stays (whyReason.ts matches it)
     if (isEnabled('dp_note_matches_reps_v1') && noteRepsStale(result.progressionNote, result.repsTarget)) result.progressionNote = result.progressionNote.replace(/tintim \d+/, `tintim ${result.repsTarget}`);
     return onRealPlates(onlyProtect(result, this.getLogs(ex, 60, true), () => DP.getSmartRecommendation(ex, readinessScore, _muscleState, nowMs, sessionRating, priorExercises, opts)), ex, plate); // dp_short_rest_v1
   }

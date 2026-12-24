@@ -1480,6 +1480,7 @@ function planFromPipeline(userState, options, results, pre) {
     // 4d-lower Thursday stacked Squat + RDL + Hyperextension). sessionBuilder
     // drops the back-extension, minSession-guarded.
     lumbarPairDedup: isEnabled('dp_lumbar_dedup_v1'),
+    moreHinges: isEnabled('dp_session_back_load_v1'),
     // dp_accessory_rotation_v1 — anchor/accessory rotation. poolForGroup
     // alternates the top two equal-ish LOGGED isolations on the ISO-week parity
     // (derived from `seed` above), so a mature account's accessories rotate

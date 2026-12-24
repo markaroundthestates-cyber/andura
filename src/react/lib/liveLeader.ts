@@ -54,7 +54,7 @@ function mineFor(to: string, idx: number, cur: PlannedExercise, list: readonly P
     return own;
   }
   if (cur.liveStandIn) return null; // already on an alternative of mine
-  const alt = resolveSwapPickList(name, idx, [...taken, name], [], plannedSets(cur)).rows.find((r) => mayOfferExercise(r.engineName));
+  const alt = resolveSwapPickList(name, idx, [...taken, name], [], plannedSets(cur), taken).rows.find((r) => mayOfferExercise(r.engineName));
   return alt ? { ...alt.exercise, swapReason: t('live.altReason'), liveStandIn: true } : null;
 }
 

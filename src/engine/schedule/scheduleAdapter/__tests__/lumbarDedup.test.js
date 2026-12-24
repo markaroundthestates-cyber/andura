@@ -10,6 +10,7 @@ import {
   lumbarDedupPenalties,
   mergePenalties,
   LUMBAR_HINGES,
+  MORE_HINGES,
   BACK_EXTENSION_FAMILY,
 } from '../lumbarDedup.js';
 import { clusterForDay } from '../frequencySplit.js';
@@ -47,7 +48,7 @@ describe('R6d — lumbarDedupPenalties', () => {
       if (isHinge && priorHinge >= 1) {
         expect(res, `day ${d} (${cluster}) should demote the hinge family`).not.toBeNull();
         expect(res['Romanian Deadlift']).toBe(1);
-        expect(Object.keys(res).sort()).toEqual([...LUMBAR_HINGES].sort());
+        expect(Object.keys(res).sort()).toEqual([...LUMBAR_HINGES, ...MORE_HINGES].sort());
       } else if (isBack && priorBack >= 1) {
         // 2026-06-11: a SUBSEQUENT back-capable day demotes ONLY the back-extension
         // family (the deadlift family is never offered from the spate pool).

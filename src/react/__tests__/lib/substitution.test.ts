@@ -3,7 +3,7 @@
 // cascade/ranking ever stops producing a named alternative (anti-recurrence of
 // the audit's "verde pe gol" — green tests on an empty feature).
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   resolveBusySwap,
   resolveRefusalSwap,
@@ -20,6 +20,7 @@ import { useOnboardingStore } from '../../stores/onboardingStore';
 import { isExcludedMovement, buildExclusionTokens } from '../../../engine/movementExclusion.js';
 import type { PlannedExercise } from '../../lib/engineWrappers';
 import { setLocale } from '../../../i18n/index.js';
+import { isHeavyHinge } from '../../../engine/dp/backLoad.js';
 
 beforeEach(() => {
   localStorage.clear();
@@ -409,5 +410,62 @@ describe('resolveSwapPickList — refused patterns are never offered', () => {
   it('no refusals → the squats stay in the list', () => {
     const { rows } = resolveSwapPickList('Leg Press', 0);
     expect(rows.some((r) => isExcludedMovement(r.engineName, tok(r.engineName), excl))).toBe(true);
+  });
+});
+
+// dp_session_back_load_v1 — a replacement that would make the day unsafe is his own pick only.
+describe('resolveSwapPickList — next to the other lifts of the day', () => {
+  const SQUAT = 'Barbell Back Squat (High Bar)';
+  const rows = (day: string[], at: number) => resolveSwapPickList(day[at]!, at, day, [], 3, day).rows;
+  // He does the bar lifts regularly, so without the check they lead the list.
+  beforeEach(() => {
+    useOnboardingStore.getState().setField('experience', 'avansat');
+    const at = (days: number): number => Date.now() - days * 86400000;
+    localStorage.setItem('logs', JSON.stringify([9, 12, 16].flatMap((d) => ['Barbell Row', 'Flat Barbell Bench'].map((ex) => (
+      { ex, w: 60, reps: 8, ts: at(d), session: at(d), date: new Date(at(d)).toISOString().slice(0, 10) })))));
+  });
+
+  it.each([
+    ['the third heavy lift', ['Flat Barbell Bench', 'Chest-Supported Row', SQUAT, 'Romanian Deadlift'], 1, 'Barbell Row'],
+    ['the bar bench after the shoulders', ['OHP', 'Converging Chest Press', 'Lat Pulldown'], 1, 'Flat Barbell Bench'],
+  ])('%s goes last and is never pre-picked', (_n, day, at, unsafe) => {
+    const alone = resolveSwapPickList(day[at]!, at, day, [], 3).rows;
+    expect((alone.find((r) => r.prePick) ?? alone[0])?.engineName).toBe(unsafe);
+    const list = rows(day, at);
+    expect(list.find((r) => r.prePick)?.unsafe).toBeUndefined();
+    const from = list.findIndex((r) => r.unsafe);
+    if (from >= 0) expect(list.slice(from).every((r) => r.unsafe && !r.prePick)).toBe(true);
+    expect(list[0]!.engineName).not.toBe(unsafe);
+  });
+
+  it('a hinge does not replace the curl of a week that has had its hinge', () => {
+    useOnboardingStore.getState().setField('equipmentProfile', ['barbell']);
+    const day = [SQUAT, 'Slider Hamstring Curl'];
+    const hinge = () => rows(day, 1).find((r) => r.engineName === 'Romanian Deadlift');
+    expect(hinge()).toBeTruthy();
+    expect(hinge()?.unsafe).toBeUndefined();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 9, 10) });
+    const monday = new Date(2026, 8, 7, 10).getTime();
+    localStorage.setItem('logs', JSON.stringify([{ ex: 'Romanian Deadlift', w: 80, reps: 8, ts: monday, session: monday }]));
+    expect(rows(day, 1)[0]!.unsafe).toBeUndefined();
+    expect(hinge()?.unsafe).toBe(true);
+    vi.useRealTimers();
+    useOnboardingStore.getState().setField('equipmentProfile', []);
+  });
+
+  it.each([
+    [[SQUAT, 'Barbell Row', 'Glute-Ham Raise']],
+    [[SQUAT, 'Pendlay Row', 'Leg Curl']],
+  ])('the machines are busy: %o does not get a deadlift too', (day) => {
+    const list = day.map((name, i) => ({ id: `d-${i}`, name, engineName: name, sets: 3, targetReps: 8, targetKg: 60, restSec: 90 }));
+    expect(recomposeWithBusyTypes(list, ['machine']).some((e) => isHeavyHinge(e.engineName!))).toBe(false);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_session_back_load_v1: false }));
+    expect(recomposeWithBusyTypes(list, ['machine']).some((e) => isHeavyHinge(e.engineName!))).toBe(true);
+  });
+
+  it('the flag off: the list as before', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_session_back_load_v1: false }));
+    const day = ['Flat Barbell Bench', 'Chest-Supported Row', SQUAT, 'Romanian Deadlift'];
+    expect(rows(day, 1)).toEqual(resolveSwapPickList(day[1]!, 1, day, [], 3).rows);
   });
 });

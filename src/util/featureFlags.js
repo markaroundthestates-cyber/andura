@@ -2473,6 +2473,12 @@ export const FLAGS = Object.freeze({
   // Off since the re-check of the same day: it gave shoulders back (weeks at 0 sets 8 to 5) but took the
   // biceps to 0 in more weeks (95 to 101 of 253).
   dp_floor_spare_focus_lift_v1: { rollout: 0, default: false },
+  // dp_session_back_load_v1 (safety review 2026-12-24) - how the heavy lifts of one session go together.
+  // At most two of bar squat, heavy hinge and unsupported row in a session, in that order; one heavy
+  // hinge day a week (Trap Bar and dumbbell hinges too); the bar bench before the lifts that tire it;
+  // no all-out test set under a bar; sets under 5 reps only on bar and machine lifts he does regularly;
+  // without equipment, more pulling against the push-ups. OFF -> as before. Pinned OFF in fp and calibration.
+  dp_session_back_load_v1: { rollout: 1, default: true },
   // dp_core_closes_day_v1 (plan check 2026-12-23) - the ab work closes the day, after the calves: a
   // crunch sat between the leg press and the leg curl, or opened the day. Order only. OFF -> pick
   // order. Pinned OFF in fp and calibration.

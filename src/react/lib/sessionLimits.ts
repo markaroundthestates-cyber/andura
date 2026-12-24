@@ -37,7 +37,7 @@ export function sessionListUnderLimits(
     let repl: PlannedExercise | null = null;
     if (logged === 0) {
       const taken = (next ?? list).map((e) => e.engineName ?? e.name);
-      repl = resolveSwapPickList(name, i, taken, [], plannedSets(ex)).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
+      repl = resolveSwapPickList(name, i, taken, [], plannedSets(ex), taken).rows.find((r) => canDoExercise(r.engineName))?.exercise ?? null;
     }
     if (repl === null && !isContraindicated(name) && !isEnabled('dp_exclusion_firm_v1')) return;
     next ??= list.slice();

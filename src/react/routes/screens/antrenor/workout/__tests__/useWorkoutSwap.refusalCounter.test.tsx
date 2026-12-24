@@ -155,3 +155,31 @@ describe('useWorkoutSwap — 3-refusal permanent-exclude prompt (b1)', () => {
     expect(getRefusalCounter()[ENGINE_NAME]).toBeUndefined();
   });
 });
+
+// dp_session_back_load_v1 — "missing" replaces by itself, so it never builds an unsafe day.
+describe('useWorkoutSwap — missing equipment keeps the day safe', () => {
+  it.each([
+    ['the third heavy lift of the day', ['Flat Barbell Bench', 'Chest-Supported Row', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift'], 'Barbell Row'],
+    ['the bar bench after the shoulders', ['OHP', 'Converging Chest Press', 'Lat Pulldown'], 'Flat Barbell Bench'],
+  ])('%s is not what he gets', (_n, day, unsafe) => {
+    // He does both bar lifts regularly, so without the check they come first.
+    const logs = JSON.stringify([9, 12, 16].flatMap((d) => ['Barbell Row', 'Flat Barbell Bench'].map((ex) => {
+      const ts = Date.now() - d * 86400000;
+      return { ex, w: 60, reps: 8, ts, session: ts, date: new Date(ts).toISOString().slice(0, 10) };
+    })));
+    const replacement = (): string | undefined => {
+      localStorage.setItem('logs', logs);
+      const exercises = day.map((name, i) => ({ ...makeExercise(), id: `ex-${i}`, name, engineName: name }));
+      const swapExercise = vi.fn();
+      const { result } = renderHook(() => useWorkoutSwap(makeArgs({ exercises, safeExIdx: 1, currentExercise: exercises[1]!, swapExercise })));
+      act(() => { result.current.handleConfirmMissing(); });
+      return (swapExercise.mock.calls[0]?.[1] as { engineName?: string } | undefined)?.engineName;
+    };
+    const safe = replacement();
+    expect(safe).toBeTruthy();
+    expect(safe).not.toBe(unsafe);
+    localStorage.clear();
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_session_back_load_v1: false }));
+    expect(replacement()).toBe(unsafe);
+  });
+});

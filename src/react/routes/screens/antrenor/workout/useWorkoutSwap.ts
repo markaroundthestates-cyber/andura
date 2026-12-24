@@ -242,6 +242,9 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     return withAliases([...planned, ...done.filter((n) => n !== currentExercise.engineName)]);
   }, [exercises, safeExIdx, currentExercise.engineName]);
 
+  // The day's lifts in order: a replacement that would make it unsafe goes last.
+  const dayNames = useCallback((): string[] => (exercises ?? []).map((ex) => ex.engineName ?? ex.name), [exercises]);
+
   // Open the manual pick-list for the CURRENT exercise. `triedNames` (the per-
   // slot refusal-tried set) drives the engine's diversify-modality ranking. Empty
   // rows → still open the sheet (it shows the honest "no other exercise" copy +
@@ -260,7 +263,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
       const { rows: all, muscleGroup, originalName } = freeFirst((without) => {
         const left = [...excludeNames, ...without];
         // Keep THIS slot's prescribed set count — a swap must not re-decide volume.
-        const found = resolveSwapPickList(engineName, safeExIdx, left, triedNames, slotSets);
+        const found = resolveSwapPickList(engineName, safeExIdx, left, triedNames, slotSets, dayNames());
         // The lifts only he can choose stay under the coach's own.
         return { ...found, rows: [
           ...(easier ? easierFirst(found.rows, engineName, safeExIdx, [...left, ...triedNames], slotSets) : found.rows),
@@ -274,7 +277,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
         fallbackPath === 'equipment-swap' ? 'busy' : 'refusal';
       setPickSheet({ open: true, rows: all, muscleGroup, originalName, reason });
     },
-    [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, refusalTriedByEx, safeExIdx, navigate],
+    [bumpActivity, currentExercise.engineName, slotSets, otherSessionNames, dayNames, refusalTriedByEx, safeExIdx, navigate],
   );
 
   // Founder Busy/Missing redesign 2026-06-12 — "Ocupat" = DEFER in-session.
@@ -642,8 +645,10 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     const missingType = getExerciseMetadata(engineName)?.equipment_type;
     const excludeNames = otherSessionNames();
     const triedNames = [...(refusalTriedByEx[safeExIdx] ?? [])];
-    const { rows, originalName } = freeFirst((without) =>
-      resolveSwapPickList(engineName, safeExIdx, [...excludeNames, ...without], triedNames, slotSets));
+    const { rows: all, originalName } = freeFirst((without) =>
+      resolveSwapPickList(engineName, safeExIdx, [...excludeNames, ...without], triedNames, slotSets, dayNames()));
+    // One that makes the day unsafe is his own pick only.
+    const rows = all.filter((r) => !r.unsafe);
     const differentEquip = rows.filter(
       (r) => getExerciseMetadata(r.engineName)?.equipment_type !== missingType,
     );
@@ -697,6 +702,7 @@ export function useWorkoutSwap(args: UseWorkoutSwapArgs): UseWorkoutSwap {
     safeExIdx,
     swapExercise,
     otherSessionNames,
+    dayNames,
     refusalTriedByEx,
     setExercises,
   ]);

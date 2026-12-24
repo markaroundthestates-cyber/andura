@@ -23,6 +23,7 @@ import { t } from '../../i18n/index.js';
 import { DP } from '../../engine/dp.js';
 import { resolveCanonical } from '../../engine/exerciseAliases.js';
 import { useOnboardingStore } from './onboardingStore';
+import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { experienceToEngine } from '../lib/scheduleAdapterAggregate.session';
 import {
   activeWeekFromOverride,
@@ -162,6 +163,14 @@ export function cameTooSoon(
   });
 }
 
+/**
+ * dp_session_back_load_v1 — the lowest energy, on a strength goal: the plan asked for more reps with less
+ * (dp/strengthBand.js). Like a light week, that is no new working level: the next day goes on from the last normal one.
+ */
+const isTiredStrengthDay = (start: number): boolean => isEnabled('dp_session_back_load_v1')
+  && useOnboardingStore.getState().data.goal === 'forta'
+  && (DB.get<Record<string, number>>('readiness') ?? {})[todTs(start)] === 1;
+
 export function buildLogEntriesFromSummary(
   summary: LastSessionSummary,
   sessionStart: number
@@ -171,6 +180,7 @@ export function buildLogEntriesFromSummary(
   // dp_gym_scoped_rungs_v1 (Codex audit 12-15, weight #5) — which gym the sets were done at,
   // so one gym's loads never become another gym's rungs.
   const gymId = isEnabled('dp_gym_scoped_rungs_v1') ? activeGym()?.id ?? null : null;
+  const tired = isTiredStrengthDay(sessionStart);
   for (const ex of exercises) {
     let setIdx = 0;
     // Daniel P0 (2026-06-05): the engine (DP.getLogs / getState / PR records)
@@ -210,7 +220,7 @@ export function buildLogEntriesFromSummary(
         ...(s.calibration ? { calibration: true } : {}),
         // dp_refused_rungs_v1 — the rec shown for this set (dp/loggedRungs refusedRungs).
         ...(typeof s.recKg === 'number' && s.recKg > 0 ? { rk: s.recKg } : {}),
-        ...(summary.deload ? { dl: true as const } : {}),
+        ...(summary.deload || (tired && getExerciseMetadata(engineKey)?.tier === 1) ? { dl: true as const } : {}),
         ...(s.shortRest ? { sr: true as const } : {}),
         // C17-METRIC-DURATION-LOST — persist the PERFORMED seconds for a
         // time/carry set so the durable log row records the real held work (was

@@ -30,5 +30,5 @@ export function freeFirst(list: (without: readonly string[]) => SwapPickList): S
   const last = list(taken);
   const rows: SwapPickRow[] = [...free.rows, ...last.rows.filter((r) => near.includes(r.engineName))];
   if (rows.length === 0) return list([]);
-  return { ...last, rows: rows.map((r, i) => ({ ...r, prePick: free.rows.length > 0 ? r.prePick && i < free.rows.length : i === 0 })) };
+  return { ...last, rows: rows.map((r, i) => ({ ...r, prePick: free.rows.length > 0 ? r.prePick && i < free.rows.length : i === 0 && !r.unsafe })) };
 }

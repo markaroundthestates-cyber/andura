@@ -32,6 +32,8 @@ import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLib
 import { movementKey, needsNoStation } from '../../engine/sessionBuilder.js';
 import { isRung, otherRungs } from '../../engine/dp/bodyweightLadder.js';
 import { usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
+import { breaksDay, daysThisWeek, hingesHad } from '../../engine/schedule/sessionSafety.js';
+import { isHeavyHinge } from '../../engine/dp/backLoad.js';
 import { useWorkoutStore } from '../stores/workoutStore';
 import {
   availableCoarseTypes,
@@ -47,7 +49,7 @@ import {
   LUMBAR_REFUSED_SENTINEL,
 } from '../../engine/movementExclusion.js';
 import { isHeldForPain, painHeldNames } from '../../engine/dp/painMemory.js';
-import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
+import { allLoggedRows, canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
@@ -87,6 +89,21 @@ function aboveHisLevel(from = ''): Set<string> {
   const over = (n: string, level = 'beginner'): boolean => n in OWN_BODY || (level !== 'beginner' && !(level === 'advanced' && isRung(n)));
   return new Set(Object.entries(EXERCISE_METADATA)
     .filter(([n, m]) => (over(n, m.skill_level) && !his.has(n)) || (noHinge && bentOver(n))).map(([n]) => n));
+}
+
+/**
+ * The lifts that would make the day unsafe in the place of slot `at` (dp_session_back_load_v1): the third
+ * heavy lift for the back, a heavy one out of order, the bar bench after the shoulders or the triceps, a
+ * hinge too many this week. They stay on the list, last: only he may choose them.
+ */
+function unsafeAt(session: readonly string[] | undefined, at: number): (name: string) => boolean {
+  if (!session || !isEnabled('dp_session_back_load_v1')) return () => false;
+  const hingesRest = (): boolean => {
+    const has = usedVariantEquipmentGate({ equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [] });
+    return hingesHad(daysThisWeek(allLoggedRows() ?? [], new Date(), isHeavyHinge),
+      { allowed: (n) => has(n) && mayOfferExercise(n), regular: new Map() });
+  };
+  return (name) => breaksDay(session, at, name, isHeavyHinge(name) && hingesRest());
 }
 
 export interface SwapResolution {
@@ -311,6 +328,8 @@ export interface SwapPickRow {
   prePick: boolean;
   /** True when this is the single universal-fallback bodyweight row. */
   isBodyweight: boolean;
+  /** True when it would make the day unsafe here (unsafeAt): last on the list, never pre-picked. */
+  unsafe?: true;
 }
 
 export interface SwapPickList {
@@ -339,6 +358,8 @@ export { swapExclusions };
  *   slot) — never offered (no duplicate-in-session, ever)
  * @param triedNames English canonical names already tried/busy at THIS slot —
  *   drives diversify-modality + excluded from the list (never re-offered)
+ * @param session the day's lifts in order (English names), this slot included: what would make that day
+ *   unsafe goes last. Omitted → not checked
  */
 export function resolveSwapPickList(
   engineName: string,
@@ -346,13 +367,15 @@ export function resolveSwapPickList(
   excludeNames: readonly string[] = [],
   triedNames: readonly string[] = [],
   prescribedSets?: number,
+  session?: readonly string[],
 ): SwapPickList {
   const hard = aboveHisLevel(engineName);
-  if (hard.size === 0) return swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
-  const list = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets, hard);
+  const unsafe = unsafeAt(session, exIdx);
+  if (hard.size === 0) return swapPickList(engineName, exIdx, excludeNames, triedNames, unsafe, prescribedSets);
+  const list = swapPickList(engineName, exIdx, excludeNames, triedNames, unsafe, prescribedSets, hard);
   if (list.rows.length > 0) return list;
   // Nothing else for the muscle: a harder lift, in its easier version when it has one.
-  const last = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
+  const last = swapPickList(engineName, exIdx, excludeNames, triedNames, unsafe, prescribedSets);
   return { ...last, rows: last.rows.map((r) => {
     const easier = hard.has(r.engineName)
       ? otherRungs(r.engineName).find((n) => !hard.has(n) && mayOfferExercise(n) && ![engineName, ...excludeNames, ...triedNames].includes(n))
@@ -372,6 +395,7 @@ function swapPickList(
   exIdx: number,
   excludeNames: readonly string[],
   triedNames: readonly string[],
+  unsafe: (name: string) => boolean,
   prescribedSets?: number,
   hard: ReadonlySet<string> = new Set(),
 ): SwapPickList {
@@ -410,8 +434,9 @@ function swapPickList(
   const here = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
     ? usable.filter((it) => needsNoStation(it.name))
     : usable;
-  // dp_bar_ready_v1 — a bar he cannot lift yet is his own pick only: last, never pre-picked.
-  const ready = here.filter((it) => mayPickBar(it.name));
+  // dp_bar_ready_v1 — a bar he cannot lift yet is his own pick only: last, never pre-picked. So is what
+  // would make the day unsafe.
+  const ready = here.filter((it) => mayPickBar(it.name) && !unsafe(it.name));
   const first = ready.find((it) => it.prePick) ?? ready.find((it) => !it.isBodyweight) ?? ready[0];
   const fits = !first || ready.length === here.length ? here
     : [first, ...ready.filter((it) => it !== first), ...here.filter((it) => !ready.includes(it))].map((it, i) => ({ ...it, prePick: i === 0 }));
@@ -431,6 +456,7 @@ function swapPickList(
     displayName: toExerciseDisplay(it.name).name,
     prePick: it.prePick,
     isBodyweight: it.isBodyweight,
+    ...(unsafe(it.name) ? { prePick: false, unsafe: true as const } : {}),
   }));
 
   return { rows, originalName, muscleGroup: muscleGroupLabel(muscleGroup) };
@@ -600,7 +626,7 @@ export function dedupQueueAfterSwap(
     if (typeof name !== 'string' || name.length === 0) continue;
     if (movementKeyOf(name) !== targetKey) continue;
     // Colliding pending slot — find a movement-distinct same-muscle substitute.
-    const { rows } = resolveSwapPickList(name, i, [...exclude], []);
+    const { rows } = resolveSwapPickList(name, i, [...exclude], [], undefined, (next ?? exercises).map((e) => e.engineName ?? e.name));
     const pick = rows.find((r) => movementKeyOf(r.engineName) !== targetKey);
     if (!pick) continue; // last-option guard — leave the slot rather than empty it
     if (next === null) next = exercises.slice();
@@ -667,6 +693,7 @@ export function recomposeWithBusyTypes(
   // bodyweight is never unavailable.
   if (!available.includes('bodyweight')) available.push('bodyweight');
   const hard = aboveHisLevel();
+  const day = exercises.map((e) => e.engineName ?? e.name);
   return exercises.map((ex, idx) => {
     const engineName = ex.engineName;
     if (typeof engineName !== 'string' || engineName.length === 0) return ex;
@@ -682,11 +709,12 @@ export function recomposeWithBusyTypes(
     // The cascade knows machines, not the user: a refused / painful / missing lift is
     // never the answer to a busy machine (the same filter as the swap sheet).
     // A beginner gets no harder lift either, while an easier one is free.
-    if (typeof altName === 'string' && (hard.has(altName) || !(mayOfferExercise(altName) && mayPickBar(altName)))) {
+    // Nor one that makes the day unsafe where it stands (unsafeAt).
+    if (typeof altName === 'string' && (hard.has(altName) || !(mayOfferExercise(altName) && mayPickBar(altName)) || unsafeAt(day, idx)(altName))) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
       const free = (n: string): boolean => mayOfferExercise(n)
         && (available as string[]).includes(String(getExerciseMetadata(n)?.equipment_type));
-      const usable = resolveSwapPickList(engineName, idx, taken, [], ex.sets).rows.map((r) => r.engineName)
+      const usable = resolveSwapPickList(engineName, idx, taken, [], ex.sets, day).rows.map((r) => r.engineName)
         .filter((n) => free(n) && !hard.has(n));
       // A press head down goes to the wall before it goes to a bar he cannot lift (dp/barReady.js).
       const wall = [altName, ...usable].map(wallVersion).find((n) => n && !taken.includes(n) && mayOfferExercise(n));
@@ -701,6 +729,7 @@ export function recomposeWithBusyTypes(
       altName = usable.find(mayPickBar) ?? wall ?? usable[0];
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
+    day[idx] = altName;
     const originalName = toExerciseDisplay(engineName).name;
     return buildSwappedExercise(altName, idx, `${originalName} ocupat`, ex.sets);
   });

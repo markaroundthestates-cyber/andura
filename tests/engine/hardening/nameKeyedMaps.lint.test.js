@@ -28,6 +28,7 @@ import { DP } from '../../../src/engine/dp.js';
 import { EXERCISE_MUSCLES } from '../../../src/engine/muscleMap.js';
 import {
   LUMBAR_HINGES,
+  MORE_HINGES,
   BACK_EXTENSION_FAMILY,
 } from '../../../src/engine/schedule/scheduleAdapter/lumbarDedup.js';
 import {
@@ -49,6 +50,7 @@ const SURFACES = [
   ['DP.REP_RANGES', () => Object.keys(DP.REP_RANGES)],
   ['EXERCISE_MUSCLES', () => Object.keys(EXERCISE_MUSCLES)],
   ['LUMBAR_HINGES', () => LUMBAR_HINGES],
+  ['MORE_HINGES', () => MORE_HINGES],
   ['BACK_EXTENSION_FAMILY', () => BACK_EXTENSION_FAMILY],
   ['EXERCISE_TIER_RANK', () => Object.keys(EXERCISE_TIER_RANK)],
   ['TIER_SELECTABLE_SA', () => [...TIER_SELECTABLE_SA]],

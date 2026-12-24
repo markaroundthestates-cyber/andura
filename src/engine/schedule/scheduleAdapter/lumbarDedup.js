@@ -21,6 +21,7 @@
 // taie mai mult decat adauga", that trade is acceptable; the demote never strands.
 
 import { clusterForDay } from './frequencySplit.js';
+import { isEnabled } from '../../../util/featureFlags.js';
 
 // Clusters that carry a heavy lumbar hip-hinge (the hamstrings/posterior anchor
 // lives here): legs / lower / full. push/pull/upper do not anchor a heavy hinge.
@@ -45,6 +46,12 @@ export const LUMBAR_HINGES = Object.freeze([
   // of a lower-focus week, untouched by the demote that caught its 45° sibling.
   'Hyperextension Bodyweight', 'Reverse Hyperextension',
 ]);
+
+/** dp_session_back_load_v1 — heavy hinges the list above did not know: with only a bar or dumbbells the
+ *  demoted Romanian deadlift came back as one of these, a hinge on every leg day. */
+export const MORE_HINGES = Object.freeze(['Trap Bar Deadlift', 'DB Romanian Deadlift', 'DB Single-Leg RDL']);
+/** The hinges that wait on a repeat leg day. @returns {ReadonlyArray<string>} */
+export const lumbarHinges = () => (isEnabled('dp_session_back_load_v1') ? [...LUMBAR_HINGES, ...MORE_HINGES] : LUMBAR_HINGES);
 
 // The back-extension SUBSET of LUMBAR_HINGES — the only members that can surface
 // on a pull/upper/back day (the deadlift family anchors leg/posterior days; it is
@@ -120,7 +127,7 @@ export function lumbarDedupPenalties({
   // A REPEAT hinge-cluster day → demote the heavy lumbar hinges so a non-hinge
   // sibling leads (the demote channel keeps the last option, never strands).
   const penalties = {};
-  for (const name of LUMBAR_HINGES) penalties[name] = 1.0;
+  for (const name of lumbarHinges()) penalties[name] = 1.0;
   return penalties;
 }
 

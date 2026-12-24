@@ -384,3 +384,6 @@ export function isExcludedMovement(name, movementToken, excl) {
   if (movementToken === 'press' && allowed) return false;
   return true;
 }
+
+/** A row bent over the bar with nothing under the chest or the hand. @param {string} name @returns {boolean} */
+export const isUnsupportedRow = (name) => BENT_OVER_ROW_RE.test(name) && !/chest.?supported/i.test(name);

@@ -660,7 +660,8 @@ describe('composePlannedWorkoutToday — user pre-session TIME budget', () => {
 
   it('no time budget (null) → the whole plan, every lift and set (founder 2026-12-22)', async () => {
     const out = await composeWith(null);
-    expect(out.exercises.map((e) => [e.engineName, e.sets])).toEqual(EIGHT_COMPOUNDS.map((n) => [n, 5]));
+    // In any order: the bench goes before the shoulder press (dp_session_back_load_v1).
+    expect(out.exercises.map((e) => [e.engineName, e.sets]).sort()).toEqual(EIGHT_COMPOUNDS.map((n) => [n, 5]).sort());
     expect(out.estimatedDuration!).toBeGreaterThan(120); // shown as it is, no ceiling
   });
 

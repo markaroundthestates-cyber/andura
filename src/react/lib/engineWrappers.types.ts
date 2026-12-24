@@ -85,6 +85,8 @@ export interface PlannedExercise {
   // (equipment busy / missing / refused), this is the short reason shown in the
   // `sub` slot (WorkoutPreview "Inlocuit · {motiv}"). Absent on un-swapped rows.
   swapReason?: string;
+  // dp_session_back_load_v1 - in the place of a main lift: the time trims leave it the sets of one.
+  keepsSets?: boolean;
   // Live session (2026-12-21): the host's engineName this slot runs for (livePlan) — a
   // friend's busy / "Fa-l acum" mark finds the slot by it, whatever name it ended up with.
   liveOf?: string;

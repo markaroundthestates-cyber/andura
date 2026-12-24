@@ -175,6 +175,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_home_calf_raise_v1',
   'dp_floor_spare_focus_lift_v1',
   'dp_core_closes_day_v1',
+  'dp_session_back_load_v1',
   'dp_chest_iso_after_all_presses_v1',
   'dp_static_holds_time_v1',
   'dp_calf_raise_isolation_v1',

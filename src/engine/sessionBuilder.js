@@ -20,7 +20,7 @@ import { isoWeek } from '../util/isoWeek.js';
 // R6d-b (2026-06-11) — the curated lumbar-hinge name lists, shared with the
 // cross-day dedup so the in-session pairing rule never drifts from it. Import is
 // cycle-safe: lumbarDedup → frequencySplit → (constants, focus) only.
-import { LUMBAR_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
+import { LUMBAR_HINGES, MORE_HINGES, BACK_EXTENSION_FAMILY } from './schedule/scheduleAdapter/lumbarDedup.js';
 import { fillLoneDayMev } from './schedule/scheduleAdapter/loneDayRecoveryFloor.js';
 import { fullbodyRotationPlan, applyRotationSwaps, fillToFloor } from './schedule/fullbodyRotation.js';
 import { fullbodySlotPlan, fullbodyDayNeeds, needsWithin, noneAboveNeed, oneLiftEach, seatNeeds, shortDayNeeds } from './schedule/weeklyMevFloor.js';
@@ -1800,6 +1800,7 @@ function _movementKey(name, group, deepFamily) {
  *   daysPerWeek?: number,
  *   structuralPenalties?: Record<string, number>|null,
  *   lumbarPairDedup?: boolean,
+ *   moreHinges?: boolean,
  *   accessoryRotation?: boolean,
  *   rotationIntraWeek?: boolean,
  *   intraWeekDayOrdinal?: number|null,
@@ -2437,7 +2438,7 @@ export function buildSession(cluster, ctx) {
   if (ctx?.lumbarPairDedup === true && chosen.length > minSession) {
     const backExt = new Set(BACK_EXTENSION_FAMILY);
     const hasHeavyHinge = chosen.some(
-      (e) => LUMBAR_HINGES.includes(e.name) && !backExt.has(e.name),
+      (e) => (LUMBAR_HINGES.includes(e.name) || (ctx?.moreHinges === true && MORE_HINGES.includes(e.name))) && !backExt.has(e.name),
     );
     const extIdx = chosen.findIndex((e) => backExt.has(e.name));
     if (hasHeavyHinge && extIdx >= 0) {
