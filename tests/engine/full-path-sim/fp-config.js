@@ -183,6 +183,7 @@ export const FLIPPED_FLAGS = Object.freeze([
   'dp_bottom_rung_swap_v1',
   'dp_glute_squat_credit_v1',
   'dp_elbow_triceps_v1',
+  'dp_pain_safer_lift_v1',
   // THE FLIP 2026-06-14 (orphaned-hamstrings fix) — the masa/forta HAMSTRING floor defaults
   // ON (a hypertrophy/strength program never zeroes hamstrings on a leg-training cluster: a
   // hinge/leg-curl is injected via a length-stable swap when hams would be 0). The fp cohort

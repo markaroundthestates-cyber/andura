@@ -8,6 +8,7 @@ import { DP } from '../../engine/dp.js';
 import { DB } from '../../db.js';
 import { t } from '../../i18n/index.js';
 import { loggedRowMatcher } from '../../engine/dp/logIdentity.js';
+import { sorePressReps } from '../../engine/movementExclusion.js';
 import { bodyweightNextSet } from '../../engine/dp/bodyweightNextSet.js';
 import { platesAtHand } from '../../engine/dp/addedPlate.js';
 import { loggedToday } from '../../engine/schedule/scheduleAdapter/secondSession.js';
@@ -46,8 +47,10 @@ export function restOfLift(
   return DB.readScope(() => {
     const morning = compose(done.length + owed, today.firstTs);
     const { setTargets: _shape, openKg: _openKg, openReps: _openReps, firstBack: _firstBack, activeProbe: _probe, recTrace: _trace, ...card } = morning;
+    // The shoulder hurts since the morning: its press does not go on at the morning's load.
+    const most = sorePressReps(name, now.getTime()) ? morning.targetKg : Infinity;
     const rest = (kg: number, reps: number, eased: boolean): PlannedExercise => ({
-      ...card, sets: owed, targetKg: kg, targetReps: reps, recReason: { status: eased ? 'EASE BACK' : 'CONSOLIDATE' },
+      ...card, sets: owed, targetKg: Math.min(kg, most), targetReps: reps, recReason: { status: eased ? 'EASE BACK' : 'CONSOLIDATE' },
     });
     // A deload day's load is scaled by the screen; a hold has no reps to follow.
     if (last.dl === true || morning.targetSec !== undefined) return rest(morning.targetKg, morning.targetReps, false);

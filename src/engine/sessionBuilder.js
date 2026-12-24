@@ -12,6 +12,7 @@ import { EXERCISE_METADATA, getExerciseMetadata, isActiveMeta } from './exercise
 import { BIG11_RO_TO_EN_MAP, CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES } from './periodization/constants.js';
 import { calvesCloseLegs, chestIsoAfterPress, chestPressFirst, isolationBeforeArms, rearDeltBeforeCurls, shrugAfterCurls } from './schedule/bigMuscleIsoOrder.js';
 import { isExcludedMovement, LUMBAR_HINGE_SENTINEL, KNEE_QUAD_SENTINEL, NEVER_RESTORE_SENTINEL } from './movementExclusion.js';
+import { sorePartOrder, soreStandIn } from './dp/painLifts.js';
 import { EXERCISE_TIER_RANK, ONLY_HIS_PICK, tierSelectScore, TIER_SELECTABLE_SA, HAS_LOG_BONUS } from './exerciseTierRank.js';
 import { clearlyBetter, consensusScore } from './exerciseConsensus.js';
 import { orderLifts } from './liftOrder.js';
@@ -915,6 +916,40 @@ function equipmentOk(meta, available, name = '', logged = false) {
 }
 
 /**
+ * Own-pick list, status MANUAL, level and equipment for one lift: the part of the pool's gate that does not
+ * depend on the day. A lift he has done (or said yes to) stays his.
+ * @param {string} name @param {any} meta
+ * @param {{ available: Set<string>, maxSkill: number, prNames: Set<string>, regular?: Map<string, number>|null }} who
+ */
+function withinReach(name, meta, { available, maxSkill, prNames, regular }) {
+  if (ONLY_HIS_PICK.has(name)) return false;
+  // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
+  if (meta.status === 'MANUAL' && !(regular && prNames.has(name))) return false;
+  if (skillRankOf(meta) > maxSkill && !prNames.has(name) && !regular?.has(name)) return false;
+  return equipmentOk(meta, available, name, prNames.has(name));
+}
+
+/**
+ * May the coach bring this lift in now? The pool's own gate for a lift chosen outside a pool: a stored pain
+ * substitute, a proposal, a swap row (dp_pain_safer_lift_v1). Status, band, level, own-pick list, equipment,
+ * pain and refusals; `barred` = what the caller knows more (missing at his gym, held for pain, head down at 60+).
+ * @param {string} name
+ * @param {{ profileTier?: string|null, logged?: Iterable<string>, equipment?: any,
+ *   excluded?: {tokens: Set<string>, pressAllow: ReadonlyArray<string>}|null, barred?: (name: string) => boolean }} who
+ *   equipment absent = not asked (the swap sheet: he picks what he sees free)
+ */
+export function mayGetLift(name, { profileTier = null, logged = [], equipment = null, excluded = null, barred }) {
+  const meta = EXERCISE_METADATA[name];
+  if (!meta) return false;
+  const prNames = new Set(logged);
+  const available = equipment ? availableSet(equipment) : new Set([meta.equipment_type]);
+  if (!withinReach(name, meta, { available, maxSkill: skillCeiling(profileTier), prNames })) return false;
+  if (!prNames.has(name) && (EXERCISE_TIER_RANK[name] === 'D'
+    || !(isActiveMeta(meta) || TIER_SELECTABLE_SA.has(name) || soreStandIn(name, excluded?.tokens)))) return false;
+  return !(excluded && isExcludedMovement(name, movementKey(name, meta).split('::')[1] ?? '', excluded)) && !barred?.(name);
+}
+
+/**
  * The composer's equipment gate for one lift, read from the same `ctx.equipment` shape
  * buildSession takes (dp_used_variant_equipment_v1: a later rename must pass it too).
  * @param {string} name @param {{ available?: string[], noStation?: boolean, noBar?: boolean }} equipment
@@ -1039,11 +1074,7 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
   const core = []; // ACTIVE (CORE_AUTO) + PR-history — the only auto pool now.
   for (const [name] of libraryEntriesOf(group)) {
     const meta = getExerciseMetadata(name);
-    if (meta.tier > maxTier || ONLY_HIS_PICK.has(name)) continue;
-    // MANUAL = never the coach's idea; one he has logged himself comes back (dp_known_lifts_v1).
-    if (meta.status === 'MANUAL' && !(liftPick?.regular && prNames.has(name))) continue;
-    if (skillRankOf(meta) > maxSkill && !prNames.has(name) && !liftPick?.regular?.has(name)) continue; // capability gate; a lift he has done (or said yes to) stays his
-    if (!equipmentOk(meta, available, name, prNames.has(name))) continue;
+    if (meta.tier > maxTier || !withinReach(name, meta, { available, maxSkill, prNames, regular: liftPick?.regular })) continue;
     // PR continuity wins: an exercise the user has actually logged stays offered
     // regardless of status (don't yank a lift out from under an existing user).
     // dp_daniel_tier_select_v1 — when ON, ALSO admit Daniel's S/A picks that are
@@ -1055,7 +1086,8 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
       (danielTierSelect && TIER_SELECTABLE_SA.has(name)) ||
       // A wall sit is for one day away: every week, it would take the place of squats.
       (available.has(NO_STATION) && NO_STATION_EXTRAS.has(name) && !(name === 'Wall Sit Static' && available.has(NO_BAR))) ||
-      (name === HOME_CALF_RAISE && available.has(HOME_CALF))
+      (name === HOME_CALF_RAISE && available.has(HOME_CALF)) ||
+      soreStandIn(name, excludedMovements?.tokens)
     ) {
       core.push({ name, meta });
     }
@@ -1107,6 +1139,13 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     for (const e of core) {
       const token = movementKey(e.name, e.meta).split('::')[1] ?? '';
       (isExcludedMovement(e.name, token, excludedMovements) ? dropped : kept).push(e);
+    }
+    // A stand-in replaces what the pain took out; it does not bring in a muscle he did not train.
+    if (dropped.length === 0) {
+      for (const e of kept.filter((x) => soreStandIn(x.name, excludedMovements.tokens) && !prNames.has(x.name))) {
+        kept.splice(kept.indexOf(e), 1);
+        dropped.push(e);
+      }
     }
     // Only apply the removal when at least one SAFE option survives for the muscle —
     // otherwise keep the (contraindicated) pool rather than emit an empty group. The
@@ -1313,11 +1352,11 @@ export function poolForGroup(group, available, maxTier, maxSkill, prNames, seed,
     });
   }
   if (accessoryRotation && (weekParity === 0 || weekParity === 1)) {
-    return rotateAccessoryHead(ordered, {
+    ordered = rotateAccessoryHead(ordered, {
       weekParity, seed, prNames, penalties, structuralPenalties, danielTierSelect,
     });
   }
-  return ordered;
+  return sorePartOrder(ordered, excludedMovements?.tokens, liftPick?.regular);
 }
 
 // dp_accessory_rotation_v1 — "equal-ish" rank threshold. Under danielTierSelect (the
@@ -1663,7 +1702,7 @@ const MOVEMENT_TOKEN_DEFS = [
   ['pullup', 'pull-up'], ['chin-up', 'chin-up'], ['chinup', 'chin-up'],
   ['deadlift', 'deadlift'], ['romanian', 'deadlift'], ['rdl', 'deadlift'],
   ['kickback', 'kickback'], ['skull', 'skull'], ['crunch', 'crunch'],
-  ['shrug', 'shrug'], ['row', 'row'], ['lateral', 'lateral-raise'], ['squat', 'squat'],
+  ['shrug', 'shrug'], ['row', 'row'], ['lateral lunge', 'lunge'], ['lateral', 'lateral-raise'], ['squat', 'squat'],
   ['lunge', 'lunge'], ['calf', 'calf'], ['ohp', 'press'], ['press', 'press'], ['dip', 'dip'],
   ['fly', 'fly'], ['pec', 'fly'], ['hammer curl', 'hammer-curl'], ['curl', 'curl'],
   ['extension', 'extension'], ['raise', 'raise'], ['pull', 'pull'],
@@ -1934,7 +1973,8 @@ export function buildSession(cluster, ctx) {
     }
     if (painHeld.size > 0) {
       const free = out.filter((e) => !painHeld.has(e.name));
-      if (free.length > 0) out = free;
+      // dp_pain_safer_lift_v1 — only painful lifts left: the muscle rests, it is not handed one back.
+      if (free.length > 0 || ctx?.painRests === true) out = free;
     }
     return out;
   };
@@ -1961,6 +2001,19 @@ export function buildSession(cluster, ctx) {
       for (const p of legPools) p.pool = withBodyweightLifts(p.group);
     }
   }
+  // dp_pain_safer_lift_v1 — legs and core left without a lift by the pain (or by lower-back lifts refused) take
+  // the ones without load; what is still empty for the pain rests today and the plan names it.
+  const painLeftOut = [];
+  if (ctx?.painRests === true) {
+    const hasLift = (g, excluded) => poolForGroup(g, available, maxTier, maxSkill, prNames, seed, penalties, null, excluded, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
+      .some((e) => !equipmentMissingSet?.has(e.name));
+    for (const p of pools.filter((x) => x.pool.length === 0)) {
+      if (maxTier < 3 && (p.group === 'core' || LEG_FILL_GROUPS.has(p.group)) && hasLift(p.group, null)) p.pool = withBodyweightLifts(p.group);
+      const min = ISRAETEL_BASELINES[BIG11_RO_TO_EN_MAP[p.group] ?? p.group]?.MEV ?? 0;
+      if (p.pool.length === 0 && min > 0 && hasLift(p.group, ctx.refusedMovements ?? null)) painLeftOut.push(p.group);
+    }
+  }
+  const restsForPain = painLeftOut.length > 0 ? { painLeftOut } : {};
   // dp_beginner_level_v1 — the front squat is over a beginner, so with only a bar the back squat is his one
   // quad lift. It hurts or he cannot do it: the squat without load, through the same exclusions, and the
   // painful one is not handed back even when nothing is left.
@@ -5375,10 +5428,10 @@ export function buildSession(cluster, ctx) {
       pickFor: pickNew,
       isFocus: ctx.focusMinimum === true ? (name) => emphSet.has(groupOf(name)) : null,
     });
-    return { type: cluster, exercises: armsLast(seated.exercises), ...rotation, mevNeeds, mevAdded: seated.added, mevCutNeeds: slotPlan ? shortDayNeeds(mevNeeds, slotPlan, ctx.fullbodyRotation.k, emphSet.has('fese')) : mevNeeds };
+    return { type: cluster, exercises: armsLast(seated.exercises), ...restsForPain, ...rotation, mevNeeds, mevAdded: seated.added, mevCutNeeds: slotPlan ? shortDayNeeds(mevNeeds, slotPlan, ctx.fullbodyRotation.k, emphSet.has('fese')) : mevNeeds };
   }
 
-  return rotationPlan ? { type: cluster, exercises, ...rotation } : { type: cluster, exercises };
+  return rotationPlan ? { type: cluster, exercises, ...restsForPain, ...rotation } : { type: cluster, exercises, ...restsForPain };
 }
 
 /**

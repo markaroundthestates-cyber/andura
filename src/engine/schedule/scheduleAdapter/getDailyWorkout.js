@@ -15,11 +15,13 @@ import {
   warmupAdapter,
   deloadAdapter,
 } from '../../../coach/orchestrator/adapters/index.js';
-import { buildSession, movementKey } from '../../sessionBuilder.js';
+import { buildSession, mayGetLift, movementKey } from '../../sessionBuilder.js';
 import { buildExclusionTokens, contraindicatedGroupsFromPainCdl } from '../../movementExclusion.js';
+import { isPressDay, NO_SHOULDER_PRESS_SENTINEL, pressedOnOtherDay, pressTooHeavy } from '../../dp/painLifts.js';
 import { isEnabled } from '../../../util/featureFlags.js';
 import { exercisePenaltyMap } from '../../dp/exercisePain.js';
 import { DP } from '../../dp.js';
+import { roundToEquipmentWeight } from '../../../config/weights.js';
 import { progressingNames } from '../../dp/progressionSignal.js';
 import { lumbarDedupPenalties, mergePenalties, weekClustersFor } from './lumbarDedup.js';
 import { getRefusalPenalties } from './refusalFlowStorage.js';
@@ -73,7 +75,7 @@ import { FOCUS_PRESETS, deEmphasizedGroups, emphasizedGroups, applyFocusBias, ef
 import { applyFocusVolumeContracts, focusContractDemotions, applyLedgerLowerBackCap } from './focusVolumeContracts.js';
 import { computeWeekLedger } from './weekLedger.js';
 import { detectOwedClusters, detectDoneEarlySwap, detectWeekTail } from './carryoverBalance.js';
-import { ISRAETEL_BASELINES, PHASE_CLUSTERS_BIG6, BIG11_RO_TO_EN_MAP } from '../../periodization/constants.js';
+import { CLUSTER_BIG6_TO_BIG11_WEIGHT, ISRAETEL_BASELINES, PHASE_CLUSTERS_BIG6, BIG11_RO_TO_EN_MAP } from '../../periodization/constants.js';
 import {
   laggingGroupsFromLogs,
   applyWeaknessAmplification,
@@ -222,7 +224,8 @@ export async function getDailyWorkout(userState, now = new Date(), options = {})
  * @param {any} userState
  * @param {any} options
  * @param {any} results
- * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, noBar?: boolean, availableCoarse: any}} pre
+ * @param {{date: Date, dayIdx: number, wantDifferentMuscle: boolean, trainAnyway: boolean, override: any, missingUserIds: any, noStation: boolean, noBar?: boolean, availableCoarse: any, resting?: string[]}} pre
+ *   resting: muscles found with no lift left while something hurts, for the second session of a day
  */
 function planFromPipeline(userState, options, results, pre) {
   const { date, dayIdx, wantDifferentMuscle, trainAnyway, override, missingUserIds, noStation, noBar, availableCoarse } = pre;
@@ -437,7 +440,8 @@ function planFromPipeline(userState, options, results, pre) {
     nextDay: isEnabled('dp_rest_day_next_day_relay_v1'),
   }) : null);
   const trainedOn = (/** @type {number} */ d) => weekDone.some((s) => s.day === d);
-  const restRelay = relayFrom(realIdx < dayIdx && trainedOn(realIdx) ? realIdx + 1 : Math.min(realIdx, dayIdx));
+  const nextIdx = realIdx < dayIdx && trainedOn(realIdx) ? realIdx + 1 : Math.min(realIdx, dayIdx);
+  const restRelay = relayFrom(nextIdx);
   const restRelayNext = trainedOn(dayIdx) ? relayFrom(dayIdx + 1) : restRelay;
   // dp_week_done_early_swap_v1 — a past day of THIS week already trained today's
   // cluster (off-app / rogue) while its own cluster went untrained → today takes the
@@ -514,6 +518,7 @@ function planFromPipeline(userState, options, results, pre) {
             : plannedCluster((dayIdx + 1) % 7),
       bonusCluster: movedLater && sameWork(bonusCluster, dayCluster) ? null : bonusCluster,
       tired: fullSecond ? Object.keys(recoveryNow).filter((g) => recoveryNow[g] === 'fatigued') : [],
+      resting: pre.resting,
       picked: userPick,
       owedFor: fullSecond
         ? (blocked) => owedTonight({
@@ -1167,6 +1172,13 @@ function planFromPipeline(userState, options, results, pre) {
         beginner: resolveExperienceId(userState?.user) === 'incepator',
       })
       : null;
+  // dp_pain_safer_lift_v1 — a sore shoulder keeps one angled press, on one day of the week (dp/painLifts.js).
+  const painSafer = isEnabled('dp_pain_safer_lift_v1');
+  if (painSafer && injuryGroups.includes('umeri') && (pressTooHeavy(DP, (ex) => roundToEquipmentWeight(1, ex)) || !isPressDay(
+    dayIdx, activeIdxsForOrdinal,
+    (d) => 'umeri' in (CLUSTER_BIG6_TO_BIG11_WEIGHT[d === dayIdx ? cluster : plannedCluster(d)] ?? {}),
+    pressedOnOtherDay(recoveryLogs, date.getTime()), nextIdx,
+  ))) excludedMovements?.tokens.add(NO_SHOULDER_PRESS_SENTINEL);
 
   // FOCUS-LEADS-ON-SPLITS (dp_focus_lead_splits_v1, 2026-06-14). On an UPPER/LOWER
   // (and similar multi-region) split the engine de-emphasizes nothing on the non-focus
@@ -1535,6 +1547,9 @@ function planFromPipeline(userState, options, results, pre) {
     // that has anything else, even when its substitute cannot be used.
     exclusionFirm: isEnabled('dp_exclusion_firm_v1'),
     painHeldNames: painHeldNames(),
+    // dp_pain_safer_lift_v1 — a muscle with only painful lifts left rests and is named; refusals alone say nothing.
+    painRests: painSafer && (injuryGroups.length > 0 || refusedPatterns.includes('lumbar') || painHeldNames().length > 0),
+    refusedMovements: refusedPatterns.length > 0 ? buildExclusionTokens([], refusedPatterns) : null,
     // F6a #20 per-set fatigue curve (dp_fatigue_curve_v1, default OFF → null →
     // distributeGroupSets applies adjust 0 → byte-identical). When ON, the learned
     // per-exercise drop-off index (persisted dp-fatigue-curve, name-keyed on the EN
@@ -1990,6 +2005,12 @@ function planFromPipeline(userState, options, results, pre) {
       isEnabled('dp_beginner_machines_first_v1') && resolveExperienceId(userState?.user) === 'incepator',
   };
 
+  // dp_pain_safer_lift_v1 — a stored substitute passes the same gate as every lift of the pool.
+  if (painSafer && sessionCtx.painSwaps) {
+    const who = { profileTier: sessionCtx.profileTier, logged: sessionCtx.prNames, equipment: sessionCtx.equipment, excluded: excludedMovements };
+    sessionCtx.painSwaps = Object.fromEntries(Object.entries(sessionCtx.painSwaps).filter(([, to]) => mayGetLift(to, who)));
+  }
+
   // dp_weekly_mev_floor_v1 — what each group needs today for the week to reach its minimum.
   // Not on a bonus day, when he picked another group, or on a one-day week. A deload keeps the
   // week's layout (which groups train today) and asks for no sets.
@@ -2030,6 +2051,11 @@ function planFromPipeline(userState, options, results, pre) {
   const build = (/** @type {any} */ ctx) => buildSession(cluster, { ...ctx, ...(mevFloor ? { mevFloor } : {}), ...(second ? { skipGroups: second.skipGroups } : {}) });
   const session = build(sessionCtx);
   const composed = session && Array.isArray(session.exercises) ? session.exercises : [];
+  // dp_pain_safer_lift_v1 — the muscles left for a second session rest for the pain (or have no lift here): it takes others.
+  if ((second?.mode === 'light' || second?.mode === 'bonus') && composed.length === 0 && sessionCtx.painRests) {
+    const offered = Object.keys(CLUSTER_BIG6_TO_BIG11_WEIGHT[second.cluster] ?? {}).filter((g) => !second.skipGroups.includes(g));
+    if (offered.length > 0) return planFromPipeline(userState, options, results, { ...pre, resting: [...(pre.resting ?? []), ...offered] });
+  }
   // An empty day that has lifts again without his exclusions: WorkoutPreview says why.
   const excluded = composed.length === 0 && isEnabled('dp_equipment_memory_v1') ? new Set(excludedLibraryNames()) : null;
   const emptiedByExclusions = !!excluded?.size
@@ -2057,6 +2083,7 @@ function planFromPipeline(userState, options, results, pre) {
   return {
     type: 'training',
     ...(emptiedByExclusions ? { emptiedByExclusions } : {}),
+    ...(session?.painLeftOut ? { painLeftOut: session.painLeftOut } : {}),
     sessionType,
     warmup: blueprints.warmup || null,
     exercises: second

@@ -3724,6 +3724,11 @@ export const FLAGS = Object.freeze({
   //   him while anything else is free, and a pull-up or a dip he never did gives its slot, with its sets, to a
   //   lift he can do (dp/barReady.js, substitution.ts). Pinned OFF in fp + sims.
   dp_beginner_level_v1: { rollout: 1, default: true },
+  // dp_pain_safer_lift_v1 (2026-12-24) - a sore shoulder lost the chest machines and got the bar bench; a sore wrist,
+  //   hip, ankle or chest lost nothing. ON: each sore part has its own short list of lifts that go (dp/painLifts.js),
+  //   what replaces them passes the planner's own gate, and a muscle with nothing left rests and is named. Pinned OFF
+  //   in fp + sims.
+  dp_pain_safer_lift_v1: { rollout: 1, default: true },
   // dp_first_set_go_on_v1 (2026-12-23) — the screen says to go on while it is easy, then more than 3 times
   //   the asked reps was read as a typo and the load stayed. ON: where that line is shown up to 30 reps
   //   count, over 60 is a typo (dp/firstSet.js). Pinned OFF in fp + sims.

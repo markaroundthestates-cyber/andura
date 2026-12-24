@@ -55,6 +55,14 @@ describe('what the picked minutes left for next time', () => {
     expect(leftForNextText(null)).toBeNull();
   });
 
+  it('muscles that rest for the pain are named as such, beside the ones left by the minutes', () => {
+    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: tricepsul.');
+    expect(leftForNextText({ ...plan(['gambe']), painLeftOut: ['umeri', 'biceps'] } as never)).toBe(
+      'Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: umerii, bicepsul. Azi, in 30 de minute, raman pe data viitoare: gambele.');
+    setLocale('en');
+    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('You said something hurts, so these wait for next time: triceps.');
+  });
+
   it('on the preview and at the start of the workout, gone after the first set', async () => {
     await open(['umeri']);
     expect(screen.getByTestId('preview-left-for-next')).toHaveTextContent('umerii');
@@ -63,6 +71,16 @@ describe('what the picked minutes left for next time', () => {
     act(() => useWorkoutStore.setState({ history: { 0: [{ kg: 20, reps: 10, rating: 'potrivit', timestamp: Date.now() }] } as never }));
     expect(screen.queryByTestId('workout-left-for-next')).toBeNull();
   });
+
+  it.each([['Cable Triceps Pushdown Rope', 'umerii'], ['Machine Shoulder Press', 'tricepsul']])(
+    'the workout goes on with its own list: %s is in it, so its muscle is not named as resting', async (lift, rests) => {
+      const start = Date.now() - 60000;
+      const list = [{ id: 'k-0', name: lift, engineName: lift, sets: 3, targetReps: 10, targetKg: 20, restSec: 90 }];
+      useWorkoutStore.setState({ sessionStart: start, phase: 'logging', sessionExercises: { sessionStart: start, list } } as never);
+      vi.mocked(getTodayWorkout).mockResolvedValue({ ...plan(), painLeftOut: ['umeri', 'triceps'] } as never);
+      render(<MemoryRouter><Workout /></MemoryRouter>);
+      expect(await screen.findByTestId('workout-left-for-next')).toHaveTextContent(`Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: ${rests}.`);
+    });
 
   it('nothing left out: no line', async () => {
     await open();

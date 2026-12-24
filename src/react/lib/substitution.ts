@@ -48,11 +48,12 @@ import {
 } from '../../engine/movementExclusion.js';
 import { isHeldForPain, painHeldNames } from '../../engine/dp/painMemory.js';
 import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
+import { hasSorePart, kinderThan } from '../../engine/dp/painLifts.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
 import { bentOver, OWN_BODY, wallVersion } from '../../engine/dp/barReady.js';
-import { buildSwappedExercise, hardLiftsDone, mayPickBar, profileTierNow, tierForExperience } from './scheduleAdapterAggregate';
+import { bringInGate, buildSwappedExercise, hardLiftsDone, mayPickBar, profileTierNow, tierForExperience } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
@@ -410,10 +411,15 @@ function swapPickList(
   const here = useWorkoutStore.getState().sessionBodyweightOnly && isEnabled('dp_vacation_no_station_v1')
     ? usable.filter((it) => needsNoStation(it.name))
     : usable;
-  // dp_bar_ready_v1 — a bar he cannot lift yet is his own pick only: last, never pre-picked.
-  const ready = here.filter((it) => mayPickBar(it.name));
-  const first = ready.find((it) => it.prePick) ?? ready.find((it) => !it.isBodyweight) ?? ready[0];
-  const fits = !first || ready.length === here.length ? here
+  // dp_bar_ready_v1 — a bar he cannot lift yet, or a lift the plan would not give him, is his own pick
+  // only: last, never pre-picked.
+  const mayBringIn = bringInGate();
+  const ready = here.filter((it) => mayBringIn(it.name));
+  const best = ready.find((it) => it.prePick) ?? ready.find((it) => !it.isBodyweight) ?? ready[0];
+  // dp_pain_safer_lift_v1 — for a sore part the plan's own first pick: pushdowns, not another extension.
+  const kinder = best && kinderThan(best.name, ready.map((it) => it.name), excl?.tokens);
+  const first = kinder ? ready.find((it) => it.name === kinder) : best;
+  const fits = !first || (ready.length === here.length && !kinder) ? here
     : [first, ...ready.filter((it) => it !== first), ...here.filter((it) => !ready.includes(it))].map((it, i) => ({ ...it, prePick: i === 0 }));
   // dp_bodyweight_ladder_v1 — nothing to load: the easier and harder versions of the lift come first.
   const versions = isEnabled('dp_bodyweight_ladder_v1') && nothingToLoad()
@@ -636,8 +642,9 @@ export function mayOfferExercise(name: string): boolean {
  *  his back: left out before the short list is cut, so the next good ones take their rows. */
 function barredSiblings(engineName: string): string[] {
   const gate = homeGate();
+  const tokens = swapExclusions()?.tokens;
   if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0 && !gate
-    && !swapExclusions()?.tokens.has(LUMBAR_REFUSED_SENTINEL)) return [];
+    && !tokens?.has(LUMBAR_REFUSED_SENTINEL) && !hasSorePart(tokens)) return [];
   const group = getExerciseMetadata(engineName)?.muscle_target_primary;
   return Object.entries(EXERCISE_METADATA)
     .filter(([n, m]) => m.muscle_target_primary === group && (!canDoWith(gate, n) || isHeldForPain(n)))
@@ -667,6 +674,7 @@ export function recomposeWithBusyTypes(
   // bodyweight is never unavailable.
   if (!available.includes('bodyweight')) available.push('bodyweight');
   const hard = aboveHisLevel();
+  const mayBringIn = bringInGate();
   return exercises.map((ex, idx) => {
     const engineName = ex.engineName;
     if (typeof engineName !== 'string' || engineName.length === 0) return ex;
@@ -682,7 +690,7 @@ export function recomposeWithBusyTypes(
     // The cascade knows machines, not the user: a refused / painful / missing lift is
     // never the answer to a busy machine (the same filter as the swap sheet).
     // A beginner gets no harder lift either, while an easier one is free.
-    if (typeof altName === 'string' && (hard.has(altName) || !(mayOfferExercise(altName) && mayPickBar(altName)))) {
+    if (typeof altName === 'string' && (hard.has(altName) || !(mayOfferExercise(altName) && mayBringIn(altName)))) {
       const taken = exercises.map((e) => e.engineName ?? e.name);
       const free = (n: string): boolean => mayOfferExercise(n)
         && (available as string[]).includes(String(getExerciseMetadata(n)?.equipment_type));
@@ -690,7 +698,7 @@ export function recomposeWithBusyTypes(
         .filter((n) => free(n) && !hard.has(n));
       // A press head down goes to the wall before it goes to a bar he cannot lift (dp/barReady.js).
       const wall = [altName, ...usable].map(wallVersion).find((n) => n && !taken.includes(n) && mayOfferExercise(n));
-      if (hard.size > 0 && !wall && !usable.some(mayPickBar)) {
+      if (hard.size > 0 && !wall && !usable.some((n) => mayBringIn(n))) {
         // The short list has nothing here: the whole muscle, then an easier version of a harder lift, then that lift.
         const { candidates } = findRefusalPool(engineName, taken) as { candidates: Array<{ name: string }> };
         const all = candidates.map((c) => c.name).filter(free);
@@ -698,7 +706,8 @@ export function recomposeWithBusyTypes(
         usable.push(...all.filter((n) => !hard.has(n)),
           ...harder.flatMap((n) => otherRungs(n)).filter((n) => free(n) && !hard.has(n) && !taken.includes(n)), ...harder);
       }
-      altName = usable.find(mayPickBar) ?? wall ?? usable[0];
+      // The easier version of a push-up is not on the coach's list; it still comes before the harder one.
+      altName = usable.find((n) => !hard.has(n) && mayBringIn(n)) ?? usable.find(mayPickBar) ?? wall ?? usable[0];
     }
     if (typeof altName !== 'string' || altName.length === 0) return ex;
     const originalName = toExerciseDisplay(engineName).name;

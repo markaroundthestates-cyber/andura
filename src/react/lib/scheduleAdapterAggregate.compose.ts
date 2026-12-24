@@ -18,7 +18,7 @@ import type { RecLike } from '../../engine/recTrace';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { useWorkoutStore } from '../stores/workoutStore';
 import { setsByWeekday, weeklyMinimums } from '../../engine/schedule/weeklyMevFloor.js';
-import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
+import { canonicalLoggedName, loggedExerciseNames } from '../../engine/dp/logIdentity.js';
 import { daysWithout, fitPickedTime, groupsByTurn, hasUsualMinutes, leftForNextTime, needsBesideWeek, pickedMinutes, setsDone } from './pickedTime';
 import { COMPOUND_EX } from '../../constants.js';
 import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
@@ -31,7 +31,8 @@ import { suggestStartWeight } from '../../engine/coldStartGuidelines.js';
 import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
-import { firstLoadByRisk } from '../../engine/dp/failRisk.js';
+import { firstLoadByRisk, pinUnder } from '../../engine/dp/failRisk.js';
+import { sorePressTarget } from '../../engine/dp/painLifts.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { isSharedSession, regularLifts } from '../../engine/regularLifts.js';
 import { onLadders, ownRepsOf } from '../../engine/dp/bodyweightLadder.js';
@@ -79,12 +80,14 @@ import {
   deEmphasizedGroups as resolveDeEmphasizedGroups,
   effectiveFocusPreset,
 } from '../../engine/schedule/scheduleAdapter/focus.js';
-import { contraindicatedGroupsFromPainCdl } from '../../engine/movementExclusion.js';
-import { movementKey } from '../../engine/sessionBuilder.js';
+import { contraindicatedGroupsFromPainCdl, sorePressReps } from '../../engine/movementExclusion.js';
+import { mayGetLift, movementKey } from '../../engine/sessionBuilder.js';
 import { deriveExerciseTags } from '../../engine/focusPolicy.js';
 import { experienceToEngine } from './scheduleAdapterAggregate.session';
 import {
   buildUserStateForPipeline,
+  hardLiftsDone,
+  profileTierNow,
   readinessScoreForUser,
   readStrongPerformanceSignal,
 } from './scheduleAdapterAggregate.builder';
@@ -505,7 +508,12 @@ function toPlannedExercise(
   const rungBelow = coldOverCap ? getPrevWeightGym(snappedKg, engineEx.name) : snappedKg;
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
-  const targetKg = fromAssisted || engineEx.ownReps ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  const plannedKg = fromAssisted || engineEx.ownReps ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
+  // dp_pain_safer_lift_v1 — the one press of a sore shoulder: 10 to 15 easy reps, the same on every set.
+  const soreReps = sorePressReps(engineEx.name, clockNow());
+  const sore = soreReps ? sorePressTarget(DP, engineEx.name, { kg: plannedKg, reps: targetReps },
+    (kg) => pinUnder(kg, (w) => roundToEquipmentWeight(w, engineEx.name), (w) => getPrevWeightGym(w, engineEx.name))) : null;
+  const targetKg = sore?.kg ?? plannedKg;
   // "Mai usor" is picked after the plan is made: no first or heavier plate then either.
   const lighter = isBw && targetKg > 0 && goalModifiers.lighterWeek !== true && takesPlate(engineEx.name) ? recommendWith(DP, true) : null;
   const lighterKg = typeof lighter?.kg === 'number' ? addedKg(lighter.kg) : targetKg;
@@ -525,10 +533,10 @@ function toPlannedExercise(
   const bwNext = engineEx.ownReps ?? fromAssisted ?? (isBw && !hasHistory && !honorMetric && isEnabled('dp_bodyweight_reps_progress_v1')
     ? bodyweightNextSession(zeroKgRows(engineEx.name), DP.getRepsRange(engineEx.name)[1] ?? 12)
     : null);
-  const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? targetReps;
+  const finalTargetReps = honorMetric ? 0 : bwNext?.reps ?? sore?.reps ?? targetReps;
   // dp_set_shape_v1 — his whole usual set shape (opener → top → back-offs); else
   // dp_opener_set_v1 — set 1 offers his usual opener.
-  const shapeEligible = hasHistory && !isBw && !assisted && !honorMetric && engineEx.sets >= 2;
+  const shapeEligible = hasHistory && !isBw && !assisted && !honorMetric && !sore && engineEx.sets >= 2;
   const snapTo = (kg: number): number => roundToEquipmentWeight(kg, engineEx.name);
   const shapeLogs = shapeEligible ? DP.getLogs(engineEx.name, 40) : [];
   const setShape = shapeEligible && isEnabled('dp_set_shape_v1')
@@ -588,7 +596,8 @@ function toPlannedExercise(
     // R6c — the rep BAND for preview display ("10–15"). DP attaches repsRange on
     // every recommendation; targetReps stays the numeric per-set prefill target.
     // Suppressed for time/carry metrics (no rep band on a plank).
-    ...(!honorMetric && !bwNext && rec && typeof (rec as { repsRange?: unknown }).repsRange === 'string'
+    ...(soreReps && sore ? { repsBand: `${Math.max(soreReps[0], sore.reps - 1)}–${Math.min(soreReps[1], sore.reps + 1)}` }
+      : !honorMetric && !bwNext && rec && typeof (rec as { repsRange?: unknown }).repsRange === 'string'
       ? { repsBand: (rec as unknown as { repsRange: string }).repsRange }
       : {}),
     targetKg,
@@ -609,7 +618,7 @@ function toPlannedExercise(
     // Already computed in `rec` above; historically dropped here. Additive +
     // byte-identical: no current consumer reads recReason (grep: 0 matches), so
     // every existing PlannedExercise consumer ignores it. CARRIED ONLY.
-    ...(rec && rec.status
+    ...(sore && targetKg < plannedKg ? { recReason: { status: hasHistory ? 'CONSOLIDATE' : 'INIT' } } : rec && rec.status
       ? {
           recReason: {
             status: !bwNext ? String(rec.status) : bwNext.last === 0 ? 'INIT' : bwNext.reps > bwNext.last ? 'CATCH UP' : 'ON TARGET',
@@ -633,7 +642,7 @@ function toPlannedExercise(
     // rec.activeProbe WITHOUT changing kg/reps/sets, so the prescription above is
     // byte-identical whether or not a probe is offered. The Workout UI renders it as
     // an OPT-IN affordance. Absent when the flag is off / posterior narrow / fatigued.
-    ...(rec && rec.activeProbe
+    ...(rec && rec.activeProbe && !sore
       ? { activeProbe: rec.activeProbe }
       : {}),
   };
@@ -1647,6 +1656,19 @@ function mayPlan(name: string, refused: ReturnType<typeof swapExclusions>): bool
     && !(refused !== null && isExcludedMovement(name, movementKey(name, getExerciseMetadata(name)).split('::')[1] ?? '', refused));
 }
 
+/** The check for every lift the coach brings in outside the pool: a proposal, the first row of a swap, a busy
+ *  station (dp_pain_safer_lift_v1). The planner's own gate, with what only the app knows. Ask for it once per
+ *  list: who he is comes from his whole log. */
+export function bringInGate(profileTier?: string | null): (name: string) => boolean {
+  if (!isEnabled('dp_pain_safer_lift_v1')) return mayPickBar;
+  const who = {
+    profileTier: profileTier === undefined ? profileTierNow() : profileTier,
+    logged: [...(loggedExerciseNames() ?? []), ...hardLiftsDone()], excluded: swapExclusions(),
+    barred: (n: string) => isEquipmentMissingExercise(n) || isHeldForPain(n) || !mayPickBar(n),
+  };
+  return (name) => mayGetLift(name, who);
+}
+
 /** Today's lift proposal: his regular lifts, and only what he may do at his gym. */
 function proposalFor(
   names: string[],
@@ -1665,6 +1687,7 @@ function proposalFor(
   const cut = resolveActivePhase() === 'CUT';
   // A machine that is often taken is no lift to switch to (dp_crowded_station_v1): not asked now.
   const crowded = isEnabled('dp_crowded_station_v1') ? crowdedLifts(nowMs) : null;
+  const mayBringIn = bringInGate((userState as { profileTier?: string | null }).profileTier ?? null);
   const asked = {
     nowMs,
     firstMs: sessions.reduce((a, s) => Math.min(a, Number(s.ts) || a), nowMs),
@@ -1672,7 +1695,7 @@ function proposalFor(
     regular: withAcceptedSwaps(regularLifts(sessions, nowMs, groupOf), sessions, state.swaps, nowMs),
     lastDone: lastDoneByLift(sessions, nowMs),
     advanced: (userState as { profileTier?: string }).profileTier === 'T2',
-    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && mayPickBar(n),
+    allowed: (n: string) => equipmentOk(n) && !(refusals[n] || pains[n]) && !crowded?.(n) && mayPlan(n, refused) && mayBringIn(n),
     stalledWeeks: (n: string) => (cut ? 0 : detectStagnation(n, logs).stagnationWeeks),
     maxedOut: (n: string) => !cut && stackMaxedOut(n, DP.getLogs(n, 24)),
   };
@@ -1933,7 +1956,7 @@ export async function composePlannedWorkoutToday(
         restRange,
         coldStartProfile,
         prior,
-        { repRange: repRangeMod, rirTarget: rirTargetMod, intensityCorridor, firstLoadReps: plan.firstLoadReps ?? null, lighterWeek: hasActiveDeload, ...(before !== undefined ? { before } : {}) },
+        { ...(sorePressReps(ex.name, now.getTime()) ? { repRange: null, intensityCorridor: null } : { repRange: repRangeMod, intensityCorridor }), rirTarget: rirTargetMod, firstLoadReps: plan.firstLoadReps ?? null, lighterWeek: hasActiveDeload, ...(before !== undefined ? { before } : {}) },
       );
       return (finishing ? restOfLift(ex.name, ex.sets, now, build) : null) ?? build(ex.sets);
       });
@@ -2484,9 +2507,14 @@ export async function composePlannedWorkoutToday(
     const liftProposal = isEnabled('dp_lift_proposal_v1') && isEnabled('dp_known_lifts_v1') && isEnabled('dp_lift_scores_v1') && !hasActiveDeload
       ? proposalFor(outExercises.map((e) => e.engineName ?? e.name), userState, now.getTime(), refusedNow, equipmentOk)
       : null;
+    // dp_pain_safer_lift_v1 — muscles with no lift left that does not hurt: said for the pain, not for the minutes.
+    const painLeftOut = ((plan as { painLeftOut?: string[] }).painLeftOut ?? [])
+      .filter((g) => !outExercises.some((e) => getExerciseMetadata(e.engineName ?? e.name)?.muscle_target_primary === g));
+    leftForNext = leftForNext.filter((g) => !painLeftOut.includes(g));
     return {
       ...(liftProposal ? { liftProposal } : {}),
       ...(leftForNext.length > 0 ? { leftForNext, pickedMin: timeCapMin } : {}),
+      ...(painLeftOut.length > 0 ? { painLeftOut } : {}),
       ...((plan as { emptiedByExclusions?: boolean }).emptiedByExclusions ? { emptiedByExclusions: true } : {}),
       workoutTitle: plan.workoutTitle ?? ENGINE_WORKOUT_TITLE_FALLBACK,
       // Thread the engine's day-of-week session type so the render boundaries

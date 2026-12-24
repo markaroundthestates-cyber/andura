@@ -800,6 +800,7 @@
       "budgetHonest": "You have {budget} min; today's session needs ~{n}. Andura doesn't pad it with extra volume.",
       "leftForNext": "With {min} minutes today, these wait for next time: {groups}.",
       "leftForNextMore": "With {min} minutes today, these wait for next time: {groups} and {n} more.",
+      "leftForPain": "You said something hurts, so these wait for next time: {groups}.",
       "intensityBanner": {
         "ariaLabel": "Session intensity",
         "plus": "You're going harder today: the weights below are already raised.",

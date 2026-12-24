@@ -14,7 +14,7 @@ import { now as clockNow } from './clock.js';
 import { suggestStartWeight } from './coldStartGuidelines.js';
 import { isEnabled } from '../util/featureFlags.js';
 import { updatePosterior, savePosterior, loadPosterior, trendDirection } from './dp/strengthKalman.js';
-import { phaseAwareRepRange, failedUnder } from './dp/repRange.js';
+import { phaseAwareRepRange, failedUnder, sorePressReps } from './dp/repRange.js';
 import { resolveMaxKg, resolveStep, clampCalibratedToDemonstrated } from './dp/loadModel.js';
 import {
   loadPreference as loadNof1Preference,
@@ -210,7 +210,7 @@ export const DP = {
   getPhaseAwareRepRange(ex, isInCut) {
     // Both arms (dp_rep_class_v1 metadata-derived + legacy curated/CUT-cap) live
     // in dp/repRange.js per the moratorium — this stays a thin shim.
-    const curated = /** @type {Record<string, number[]>} */ (this.REP_RANGES)[ex];
+    const curated = sorePressReps(ex, clockNow()) ?? /** @type {Record<string, number[]>} */ (this.REP_RANGES)[ex];
     return phaseAwareRepRange({ curated, meta: getExerciseMetadata(ex), isInCut,
       flagOn: isEnabled('dp_rep_class_v1'), isLegacyCompound: COMPOUND_EX.includes(ex) });
   },

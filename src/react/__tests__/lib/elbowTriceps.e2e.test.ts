@@ -15,7 +15,7 @@ async function week(freq: string, focusPreset: string, region: string | null, on
   for (let d = 21; d <= 27; d++) {
     const now = new Date(`2026-12-${d}T10:00:00`);
     localStorage.clear();
-    localStorage.setItem('_devFlags', JSON.stringify({ dp_elbow_triceps_v1: on }));
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_elbow_triceps_v1: on, dp_pain_safer_lift_v1: false }));
     if (region) localStorage.setItem('pain-cdl', JSON.stringify([{ type: 'pain', region, intensity: 2, ts: now.getTime() - 86400000 }]));
     useWorkoutStore.setState({ history: {}, sessionsHistory: [], lastSession: null });
     useOnboardingStore.setState({
@@ -39,6 +39,7 @@ describe('dp_elbow_triceps_v1', () => {
   beforeEach(() => localStorage.clear());
 
   it('takes the two families out by name and nothing else', () => {
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_pain_safer_lift_v1: false }));
     const excl = buildExclusionTokens(['biceps', 'triceps'], []);
     const out = Object.keys(EXERCISE_METADATA as Record<string, unknown>).filter((n) => isExcludedMovement(n, 'name:x', excl));
     expect(out).toEqual(expect.arrayContaining(['Close-Grip Bench Press', 'Smith Close-Grip Bench', 'DB Floor Press Close-Grip',

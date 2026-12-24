@@ -222,7 +222,8 @@ function WorkoutScreen(): React.JSX.Element {
     let cancelled = false;
     getTodayWorkout(currentSessionPlanOptions()).then((planned) => {
       if (!cancelled) {
-        setExercises(keptSessionList() ?? planned?.exercises ?? []);
+        const list = keptSessionList() ?? planned?.exercises ?? [];
+        setExercises(list);
         setWarmupSets(planned?.warmup?.warmupSets ?? []);
         const rawTitle = planned?.workoutTitle;
         setWorkoutTitle(
@@ -233,7 +234,7 @@ function WorkoutScreen(): React.JSX.Element {
         setEngineIntensityMod(planned?.intensityMod ?? 'normal');
         setEnergyAdjustment(planned?.energyAdjustment ?? null);
         setDeloadPctDecrement(planned?.deloadPctDecrement ?? null);
-        setLeftLine(leftForNextText(planned));
+        setLeftLine(leftForNextText(planned, list));
       }
     });
     return () => {

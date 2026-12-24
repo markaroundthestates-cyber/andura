@@ -25,6 +25,7 @@
 // Pure functions — no I/O, no clock. Caller passes the metadata record.
 
 import { isEnabled } from '../../util/featureFlags.js';
+export { sorePressReps } from '../movementExclusion.js'; // dp.js takes its ranges from here
 
 /** @typedef {{ tier?: number, force_demand?: string, muscle_target_primary?: string }} ExMeta */
 
