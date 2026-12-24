@@ -34,7 +34,7 @@ const WAS_MACHINE = new Set(['Smith Inverted Row', 'Glute-Ham Raise']);
 const NO_BODY = 0.8;
 
 /** @param {string} ex @returns {boolean} */
-function mayHoldMachineRows(ex) {
+export function mayHoldMachineRows(ex) {
   return WAS_MACHINE.has(ex) && isBodyweightExercise(ex) && isEnabled('dp_body_station_old_rows_v1');
 }
 

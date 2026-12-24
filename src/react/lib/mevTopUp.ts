@@ -29,6 +29,8 @@ export interface MevTopUpOptions<T extends Row> {
   setFloor: (e: T, idx: number) => number;
   /** Rows that take no extra set (a lift on its comeback ramp). */
   isLocked: (e: T) => boolean;
+  /** Rows in the place of a main lift (the row under the bar for a pull-up): as many sets as a main lift. */
+  asMain?: (e: T) => boolean;
   /** Groups that give no set (the focus). */
   keepGroups: ReadonlySet<string>;
   /** dp_focus_keeps_minimum_v1 - when nobody else can, the focus gives what it has over its need; its first group keeps one set more. */
@@ -178,7 +180,7 @@ export function mevTopUp<T extends Row>(planned: ReadonlyArray<T>, trimmed: Read
     // Outside the focus, one set over an isolation lift's usual four when no other lift of the group has room.
     for (const extra of o.focusGives && !o.keepGroups.has(g) ? [0, 1] : [0]) {
       out.forEach((e, i) => {
-        const max = (metaOf(e)?.tier ?? 2) === 1 ? COMPOUND_MAX : ISOLATION_MAX + extra;
+        const max = (metaOf(e)?.tier ?? 2) === 1 || o.asMain?.(e) ? COMPOUND_MAX : ISOLATION_MAX + extra;
         if (groupOf(e) === g && e.sets < max && !o.isLocked(e) && (at < 0 || e.sets < out[at]!.sets)) at = i;
       });
       if (at >= 0) break;

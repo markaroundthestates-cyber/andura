@@ -15,7 +15,7 @@ const excluded = (n, excl) => isExcludedMovement(n, tok(n), excl);
 const LUMBAR = ['Romanian Deadlift', 'DB Romanian Deadlift', 'Trap Bar Deadlift', 'Conventional Deadlift',
   'Barbell Good Morning', 'BB Good Morning', 'Barbell Back Squat (High Bar)', 'Front Squat', 'Goblet Squat',
   'Smith Reverse Lunge', 'Walking Lunge', 'Reverse Lunge', 'Bulgarian Split Squat', 'Glute Walking Lunge',
-  'Barbell Row', 'Pendlay Row', 'Yates Row', 'Smith Bent-Over Row', 'T-Bar Row', 'Landmine T-Bar Row',
+  'Barbell Row', 'Pendlay Row', 'Yates Row', 'Smith Bent-Over Row', 'T-Bar Row', 'Landmine T-Bar Row', 'Meadows Row',
   '45° Hyperextension', 'Kettlebell Swing'];
 const SAFE = ['Leg Press', 'Leg Curl', 'Seated Leg Curl', 'Leg Extension', 'Plate-Loaded Hip Thrust Machine',
   'Hip Abduction Machine', 'Chest-Supported Row', 'Cable Row', 'T-Bar Row Machine', 'Lat Pulldown',

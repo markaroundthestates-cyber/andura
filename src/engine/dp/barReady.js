@@ -12,7 +12,6 @@ import { easierThan, lightest } from './tooHeavyFloor.js';
 import { allLoggedRows, loggedRowMatcher } from './logIdentity.js';
 import { movementKey } from '../sessionBuilder.js';
 import { isEnabled } from '../../util/featureFlags.js';
-import { DB } from '../../db.js';
 
 const WALL_PIKE = 'Wall Pike Push-up';
 
@@ -25,7 +24,8 @@ const NO_LOAD = {
 };
 
 /**
- * @typedef {{ bodyweightKg: number|null, sex: string|null, experience: string, age: number|null }} BarProfile
+ * `tier` is the level his lifts say today (profileTierNow), null when they say nothing.
+ * @typedef {{ bodyweightKg: number|null, sex: string|null, experience: string, age: number|null, tier?: string|null }} BarProfile
  */
 
 /**
@@ -65,35 +65,43 @@ export function headDown(DP, ex, profile) {
     && !DP.getLogs(ex, 12).some((/** @type {any} */ l) => parseInt(String(l.reps), 10) >= DOES_IT);
 }
 
+const ROW_UNDER = 'Inverted Row Bar';
+const ROW_UNDER_PALMS_UP = 'Inverted Row Bar Underhand';
+
 /**
  * Lifts of his own whole body, with the easier one when nothing loaded is free. The composer counts on
  * them for the balance of a week with only a bar, so skill_level leaves them in: the slot changes here.
  * @type {Readonly<Record<string, string>>}
  */
 export const OWN_BODY = Object.freeze({
-  'Pull-up': 'Inverted Row Bar', 'Chin-up': 'Inverted Row Bar', Dip: 'Push-up', 'Diamond Push-up': 'Knee Diamond Push-up',
+  'Pull-up': ROW_UNDER, 'Chin-up': ROW_UNDER, Dip: 'Push-up', 'Diamond Push-up': 'Knee Diamond Push-up',
 });
 
-/** Not the coach's pick for a beginner until he has done a set of it (at 0 kg too) or his lifts say he is past that level. @param {string} ex @param {{ experience: string }} profile @returns {boolean} */
+/** Not the coach's pick for a beginner until he has done a set of it (at 0 kg too) or his lifts say he is past that level. @param {string} ex @param {{ experience: string, tier?: string|null }} profile @returns {boolean} */
 export function overOwnBody(ex, profile) {
   if (profile.experience !== 'beginner' || !(ex in OWN_BODY) || !isEnabled('dp_beginner_level_v1')) return false;
-  if (['T1', 'T2'].includes(String(DB.get('profileTier_lastChange_tier')))) return false; // convergenceGuard.js resolveBehavioralTier
+  if (profile.tier === 'T1' || profile.tier === 'T2') return false;
   const mine = loggedRowMatcher(ex);
   return !(allLoggedRows() ?? []).some((/** @type {any} */ l) => l && l.baseline !== true && parseInt(String(l.reps), 10) > 0 && mine(l));
 }
 
+/** A row bent over the weight with nothing under the chest, one hand on a bench too. @param {string} n @returns {boolean} */
+export const bentOver = (n) => /\brow\b/i.test(n) && !/chest.?supported/i.test(n)
+  && (/t.?bar/i.test(n) || ['barbell', 'dumbbell'].includes(EXERCISE_METADATA[n]?.equipment_type));
+
 /**
  * The lift a beginner gets in the place of a pull-up or a dip: as big, for the same muscle, the same
- * movement first; else the easier one, else the bar at its lightest. @param {string} ex @param {(name: string) => boolean} fits @param {(name: string) => boolean} free
+ * movement first; else the easier one, else the bar at its lightest. With a sore back or a refused hinge
+ * never a row bent over: the easier one, or nothing. @param {string} ex @param {(name: string) => boolean} fits @param {(name: string) => boolean} free @param {boolean} [noHinge]
  */
-function insteadOfOwnBody(ex, fits, free) {
+function insteadOfOwnBody(ex, fits, free, noHinge = false) {
   const of = getExerciseMetadata(ex);
   // A pull-up or a chin-up is a pulldown with his own weight.
   const moveOf = (/** @type {string} */ n) => movementKey(n, EXERCISE_METADATA[n], true).replace(/::(pull|chin)-up$/, '::pulldown');
   const loaded = Object.keys(EXERCISE_METADATA).filter((n) => {
     const m = EXERCISE_METADATA[n];
     return m.status === 'CORE_AUTO' && m.skill_level === 'beginner' && m.muscle_target_primary === of?.muscle_target_primary
-      && m.tier === of?.tier && !['bodyweight', 'band'].includes(m.equipment_type) && free(n);
+      && m.tier === of?.tier && !['bodyweight', 'band'].includes(m.equipment_type) && !(noHinge && bentOver(n)) && free(n);
   });
   const same = (/** @type {string} */ n) => Number(moveOf(n) === moveOf(ex));
   loaded.sort((a, b) => same(b) - same(a) || consensusScore(b) - consensusScore(a) || a.localeCompare(b));
@@ -126,13 +134,14 @@ function headUp(exercises, barred, allowed) {
  * Each barbell lift whose bar is too heavy gives its slot, with its sets, to a lift that fits.
  * None fits: under a bar that would beat him, another loaded lift of the muscle, or with only a bar
  * in the gym a push-up or a squat without load; else the bar stays, at its lightest. A pull-up or a dip
- * a beginner never did gives its slot the same way. Same array when every bar fits and no lift is over him.
+ * a beginner never did gives its slot the same way, marked `mainSlot` when that was a main lift's: it takes as
+ * many sets. Same array when every bar fits and no lift is over him.
  * @template {{name: string}} T
  * @param {any} DP @param {ReadonlyArray<T>} exercises
- * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string> }} o
+ * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string>, noHinge?: boolean }} o
  * @returns {ReadonlyArray<T>}
  */
-export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen }) {
+export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, noHinge }) {
   const taken = new Set(exercises.map((e) => e.name));
   /** @type {ReadonlyArray<T>} */
   let out = exercises;
@@ -151,10 +160,13 @@ export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen })
   out.forEach((e, i) => {
     if (chosen?.has(e.name) || !overOwnBody(e.name, profile)) return;
     const free = (/** @type {string} */ n) => !taken.has(n) && allowed(n);
-    const to = insteadOfOwnBody(e.name, (n) => barFits(DP, n, repsOf(n), profile), free);
+    const to = insteadOfOwnBody(e.name, (n) => barFits(DP, n, repsOf(n), profile), free, noHinge)
+      // That row is in the day already: once more, palms up.
+      ?? (OWN_BODY[e.name] === ROW_UNDER && taken.has(ROW_UNDER) ? [ROW_UNDER_PALMS_UP].find(free) : undefined);
     if (!to) return;
     taken.add(to);
-    out = out.map((x, j) => (j === i ? { ...x, name: to } : x));
+    const main = getExerciseMetadata(e.name)?.tier === 1 ? { mainSlot: true } : {};
+    out = out.map((x, j) => (j === i ? { ...x, ...main, name: to } : x));
   });
   return headUp(out, (n) => !chosen?.has(n) && headDown(DP, n, profile), allowed);
 }

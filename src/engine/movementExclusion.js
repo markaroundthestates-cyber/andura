@@ -110,7 +110,7 @@ const OHP_REFUSED_EXTRA_RE = /pike\s*push|handstand/i;
 // sentinel for the one hinge the tokens miss: the unsupported bent-over row (keys `row`,
 // shared with the safe cable / chest-supported rows, so the token cannot go).
 export const LUMBAR_REFUSED_SENTINEL = '__lumbar_refused__';
-const BENT_OVER_ROW_RE = /bent.?over|pendlay|yates|^(paused |snatch.?grip )?barbell row|^(landmine )?t.?bar row$|trap bar row/i;
+const BENT_OVER_ROW_RE = /bent.?over|pendlay|yates|^(paused |snatch.?grip )?barbell row|^(landmine )?t.?bar row$|trap bar row|meadows row/i;
 // Behind-the-back / behind-neck lateral + behind-neck press by NAME (the impingement
 // aggravators that the `lateral-raise` token / overhead-press name miss). "Behind-the-Back
 // Cable Lateral" and any "behind-the-neck" / "behind neck" variant. Caught only when the
@@ -234,7 +234,7 @@ const SHOULDER_PRESS_ALLOW = Object.freeze(['landmine', 'neutral']);
  *
  * @param {Iterable<string>} injuryGroups - Big-11 RO groups from the Pain CDL signal
  * @param {Iterable<string>} refusedPatterns - explicit refusal keys (REFUSAL_PATTERN_TOKENS)
- * @param {{ kneeSafeQuads?: boolean, shoulderSafe?: boolean }} [opts] -
+ * @param {{ kneeSafeQuads?: boolean, shoulderSafe?: boolean, beginner?: boolean }} [opts] -
  *   dp_knee_safe_quads_v1: when true AND a knee injury group is present, ALSO exclude the
  *   loaded Leg Press family + the open-chain step-up / wall-sit (the KNEE_QUAD sentinel) so
  *   the knee leg day is hip-dominant (RDL / leg curl / hip thrust). Default false →
@@ -243,6 +243,8 @@ const SHOULDER_PRESS_ALLOW = Object.freeze(['landmine', 'neutral']);
  *   present, ALSO exclude the `dip` token (deep dips) + the NAME-based behind-the-back /
  *   behind-neck lateral + behind-neck press (the SHOULDER_IMPINGE sentinel). Default false
  *   → the umeri exclusion stays OHP/press/upright-row only, Dip + BTB-lateral kept as today.
+ *   dp_beginner_level_v1: `beginner` (he said so) with a sore back leaves out the rows bent over
+ *   too, as the lower-back refusal does, until the pain is over: not until his loads rise.
  * @returns {{ tokens: Set<string>, pressAllow: ReadonlyArray<string> }}
  *   tokens = movement tokens to hard-exclude; pressAllow = name substrings that
  *   re-permit an otherwise-excluded `press` (landmine/neutral).
@@ -297,6 +299,7 @@ export function buildExclusionTokens(injuryGroups, refusedPatterns, opts) {
     tokens.add('dip');
     tokens.add(SHOULDER_IMPINGE_SENTINEL);
   }
+  if (opts?.beginner && [...(injuryGroups || [])].includes('spate') && isEnabled('dp_beginner_level_v1')) tokens.add(LUMBAR_REFUSED_SENTINEL);
   if ((hadInjury || tokens.has(LUMBAR_HINGE_SENTINEL)) && isEnabled('dp_contra_never_restore_v1')) {
     tokens.add(NEVER_RESTORE_SENTINEL);
   }

@@ -1951,15 +1951,23 @@ export function buildSession(cluster, ctx) {
   // lifts are never handed back) and a lumbar-pain full day with 0 leg lifts. When the leg
   // pools hold <=1 lift, the tier-3 bodyweight leg lifts join past the tier cap — through the
   // same exclusions — so the day is never empty.
+  const withBodyweightLifts = (group) => dropEquipmentMissing(
+    poolForGroup(group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
+      .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
+  );
   if (ctx?.legDayBodyweightFill === true && maxTier < 3) {
     const legPools = pools.filter((p) => LEG_FILL_GROUPS.has(p.group));
     if (legPools.length > 0 && legPools.reduce((n, p) => n + p.pool.length, 0) <= 1) {
-      for (const p of legPools) {
-        p.pool = dropEquipmentMissing(
-          poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
-            .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
-        );
-      }
+      for (const p of legPools) p.pool = withBodyweightLifts(p.group);
+    }
+  }
+  // dp_beginner_level_v1 — the front squat is over a beginner, so with only a bar the back squat is his one
+  // quad lift. It hurts or he cannot do it: the squat without load, through the same exclusions, and the
+  // painful one is not handed back even when nothing is left.
+  if (ctx?.beginnerLevel === true && maxSkill === SKILL_RANK.beginner && maxTier < 3) {
+    const quads = pools.find((p) => p.group === 'picioare-quads');
+    if (quads?.pool.every((e) => painHeld.has(e.name))) {
+      quads.pool = withBodyweightLifts(quads.group).filter((e) => !painHeld.has(e.name));
     }
   }
   // dp_beginner_machines_first_v1 (§D189 #3) — a beginner's leg pools keep only the guided

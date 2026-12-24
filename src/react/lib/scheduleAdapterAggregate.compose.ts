@@ -1871,10 +1871,12 @@ export async function composePlannedWorkoutToday(
     // dp_bar_ready_v1 — an empty bar over his load → a lift of the same movement that starts lower.
     const readyExercises: ReadonlyArray<Slot> = isEnabled('dp_bar_ready_v1')
       ? onReadyBars(DP, easierExercises, {
-        profile: barProfile(),
+        profile: { ...barProfile(), tier: userState.profileTier },
         repsOf: (n) => barReps(n, plan.firstLoadReps),
         allowed: mayTake,
         chosen: new Set(readProposals().swaps.map((s) => s.to)),
+        // A sore lower back, or the deadlift refused (movementExclusion.js).
+        noHinge: refusedNow?.tokens.has('deadlift') === true,
       })
       : easierExercises;
     // dp_bodyweight_ladder_v1 — nothing to load at home: the variant he can do, with its reps.
@@ -2183,6 +2185,7 @@ export async function composePlannedWorkoutToday(
     const loggedRows = (): Array<{ ex: string; ts: number }> => sharedLog() as Array<{ ex: string; ts: number }>;
     // Not on what is left of a day: the needs are the whole day's, the morning's sets included.
     const mayTopUp = mevNeeds !== undefined && !finishing && !(readinessVolMult > 0 && readinessVolMult < 1);
+    const mainSlotIds = new Set(mapped.filter((_, i) => (planExercises[i] as { mainSlot?: boolean }).mainSlot).map((e) => e.id));
     const builtSets = new Map(mapped.map((e, i) => [e.id, { built: planExercises[i]!.sets, got: e.sets }]));
     const topUpLimits = {
       duration: inHisMinutes,
@@ -2193,6 +2196,7 @@ export async function composePlannedWorkoutToday(
         const s = builtSets.get(e.id);
         return returningIds.has(e.id) || (s !== undefined && s.got < s.built);
       },
+      asMain: (e: TrimmableExercise): boolean => mainSlotIds.has(e.id),
       keepGroups: resolveEmphasizedGroups(useOnboardingStore.getState().data.focusPreset),
       focusGives: (plan as { __focusGives?: boolean }).__focusGives === true,
     };

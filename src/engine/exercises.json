@@ -5674,7 +5674,7 @@
     "muscle_target_secondary": [
       "biceps"
     ],
-    "skill_level": "beginner",
+    "skill_level": "intermediate",
     "fallback_cascade": [
       {
         "type": "easier_machine",
