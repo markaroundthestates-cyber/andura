@@ -18,7 +18,9 @@ import { getTodayReadiness } from '../../engine/readiness.js';
 import { readinessWithFuel } from './fuel';
 import { sessionsWithoutFinishers, withoutFinishers } from '../../engine/dp/finishers.js';
 import { doneVolumeByGroupThisWeek } from '../../engine/schedule/intraWeekVolume.js';
-import { getWeekStartIso, primaryEmphasizedGroup } from '../../engine/schedule/scheduleAdapter.js';
+import { getMissingEquipment, getWeekStartIso, primaryEmphasizedGroup } from '../../engine/schedule/scheduleAdapter.js';
+import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
+import { equipmentAllowsLift } from '../../engine/sessionBuilder.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { DB } from '../../db.js';
 import { resolvePersonaId, resolveGoalId } from '../../engine/periodization/volumeLandmarks.js';
@@ -40,6 +42,9 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { DP } from '../../engine/dp.js';
 import { isRung } from '../../engine/dp/bodyweightLadder.js';
 import { OWN_BODY } from '../../engine/dp/barReady.js';
+import { isBodyweightExercise } from '../../engine/bodyweightLoad.js';
+import { mayHoldMachineRows } from '../../engine/dp/bodyAdded.js';
+import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { resolveBehavioralTier } from '../../coach/orchestrator/utilities/convergenceGuard.js';
 import {
   getCurrentWeightKg,
@@ -299,19 +304,31 @@ export function profileTierNow(prNames: readonly string[] = distinctLoggedExerci
   const seedTier = tierForExperience(experience);
   if (!isEnabled('dp_behavioral_tier_v1')) return seedTier;
   const lastChangeTs = DB.get<number>(PROFILE_TIER_TS_KEY) ?? null;
-  const res = resolveBehavioralTier({
+  const byLevel = isEnabled('dp_beginner_level_v1');
+  const pastBeginner = seedTier === 'T1' || seedTier === 'T2';
+  // The body's share of a push-up or a row under the bar is no barbell load: ten push-ups made a beginner
+  // woman intermediate. Somebody past beginner leaves out only the machine rows read again with the body.
+  const saysLevel = (n: string): boolean => {
+    const lift = canonicalLoggedName(n);
+    return !(pastBeginner ? mayHoldMachineRows(lift) : isBodyweightExercise(lift));
+  };
+  const exerciseNames = byLevel ? prNames.filter(saysLevel) : prNames;
+  const read = (since: number | null) => resolveBehavioralTier({
     seedTier,
     bodyweightKg: getCurrentWeightKg(),
     sex,
     sessionCount: (useWorkoutStore.getState().sessionsHistory ?? []).length,
-    lastChangeTs,
+    lastChangeTs: since,
     lastChangeTier: DB.get<string>(PROFILE_TIER_CHANGE_TIER_KEY) ?? null,
     now,
-    exerciseNames: prNames,
+    exerciseNames,
     getLogsFor: (ex: string) => DP.getLogs(ex, 12),
     e1RMForSet: (w: number, reps: number | string, rpe: number | undefined, ex: string) =>
       DP.e1RMForSet(w, Number(reps), rpe, ex),
   });
+  const res = read(lastChangeTs);
+  // A level held since an older version read those sets, with no lift behind it, is not held.
+  if (byLevel && seedTier === 'T0' && !res.changed && res.tier !== 'T0' && read(null).tier === 'T0') return 'T0';
   // `changed` is measured against the SEED, so it stays true on every run once the
   // behavioral tier differs from the self-report — re-stamping "now" each plan.
   // Only the stamp's presence gates the hysteresis, so write it once: the churn
@@ -334,7 +351,8 @@ export function hardLiftsDone(): string[] {
     ex?: string; reps?: number | string; durationSec?: number; baseline?: boolean }> | null) ?? [];
   const names = new Set<string>();
   for (const l of logs) {
-    if (l?.ex && !l.baseline && (Number(l.reps) > 0 || Number(l.durationSec) > 0)) names.add(l.ex);
+    // Also by the name it has today: an old row may hold the Romanian one.
+    if (l?.ex && !l.baseline && (Number(l.reps) > 0 || Number(l.durationSec) > 0)) names.add(l.ex).add(canonicalLoggedName(l.ex));
   }
   return [...names].filter((n) => n in OWN_BODY || (getExerciseMetadata(n)?.skill_level ?? 'beginner') !== 'beginner');
 }
@@ -642,6 +660,7 @@ export function buildUserStateForPipeline(): {
   // candidates so existing users keep visible PR continuity. EN canonical names
   // (logs key on the EN name, same as DP.getLogs / cold-start guidelines).
   const prNames = distinctLoggedExerciseNames();
+  const equipment = availableEquipmentFor({ equipmentProfile: onboardingData.equipmentProfile }, getMissingEquipment());
   // Behavioral tier auto-detect (dp_behavioral_tier_v1, default OFF → byte-
   // identical: profileTier stays the self-report). When ON, the REAL training
   // level is inferred from logged behavior (strength relative to bodyweight is
@@ -825,8 +844,10 @@ export function buildUserStateForPipeline(): {
     // WP-4 PR-anchor set (sessionBuilder prefers logged names).
     // A beginner keeps the harder lifts he does with his own body. Pull-ups and dips are never out of
     // his pool (dp/barReady.js); the advanced versions of dp/bodyweightLadder.js are the ladder's to give.
+    // A set at 0 kg may come from a gym he left: it does not say there is a bar at home.
     prNames: profileTier === 'T1' || profileTier === 'T2' ? prNames : [...new Set([...prNames,
-      ...hardLiftsDone().filter((n) => !(n in OWN_BODY) && !(getExerciseMetadata(n)?.skill_level === 'advanced' && isRung(n)))])],
+      ...hardLiftsDone().filter((n) => !(n in OWN_BODY) && !(getExerciseMetadata(n)?.skill_level === 'advanced' && isRung(n))
+        && equipmentAllowsLift(n, equipment))])],
     // Gate 2 tier (specialization resolveTier reads top-level profileTier).
     profileTier,
     flags: {},

@@ -132,6 +132,24 @@ describe('a rest day trained without switching it on', () => {
     expect(await type(week, 3, who)).toBe('UPPER');
   });
 
+  it('curls with pushdowns or side raises are not the upper day: chest and back keep their Thursday', async () => {
+    const [upper, lower] = [[UPPER, [4, 4, 3, 3, 2]], [LOWER, [4, 4, 4, 4]]].map(([lifts, n]) => lifts.map(([name], i) => [name, n[i]]));
+    const sixteen = [session(upper, -7), session(lower, -6), session(upper, -4), session(lower, -3), session(upper, 0), session(lower, 1)];
+    for (const [done, n] of [[sixteen, 4], [before, 6]]) {
+      for (const other of ['Cable Triceps Pushdown Rope', 'DB Lateral Raise']) {
+        const week = [...done, session([['Cable Curl', n], [other, n]], 2)];
+        expect([await type(week, 3, who), await type([...week, session(UPPER, 3)], 4, who)]).toEqual(['UPPER', 'LOWER']);
+      }
+      // All three small ones together, 12 sets: chest and back have still rested since Monday.
+      const small = [['Cable Curl', 4], ['Cable Triceps Pushdown Rope', 4], ['DB Lateral Raise', 4]];
+      expect(await type([...done, session(small, 2)], 3, who)).toBe('UPPER');
+      // Chest and triceps are: the chest would be trained two days in a row.
+      expect(await type([...done, session([['Incline DB Press', 4], ['Flat Chest Press Machine', 4], ['Cable Triceps Pushdown Rope', 4]], 2)], 3, who)).toBe('LOWER');
+      // Rows and curls are: the back, the biggest part of the upper day, was trained the evening before.
+      expect(await type([...done, session([['Lat Pulldown', 3], ['Chest-Supported Row', 3], ['Cable Curl', 6]], 2)], 3, who)).toBe('LOWER');
+    }
+  });
+
   it('a few sets, legs on Wednesday or a full-body week: the plan stands', async () => {
     const few = [...before, session(UPPER.slice(0, 2).map(([n]) => [n, 3]), 2)];
     expect([await type(few, 3, who), await type(few, 4, who)]).toEqual(['UPPER', 'LOWER']);

@@ -12,6 +12,16 @@ export interface WeightEntry {
   date: string; // YYYY-MM-DD format (date-only, NU full timestamp)
   ts: number; // Date.now() la save (for ordering + edit detection)
   editedAt?: number; // when an import wrote it (ts is the day, for ordering); sync newest-wins reads it first
+  // What the day held before it was written over, and since when: the sets done until then were
+  // logged with it (engine/bodyweight.js).
+  was?: Array<{ kg: number; ts: number }>;
+}
+
+/** `was` of the entry that takes the place of `prev`. */
+export function writtenOver(prev: WeightEntry | undefined): Pick<WeightEntry, 'was'> {
+  if (!prev) return {};
+  const was = prev.was ?? [];
+  return { was: was[was.length - 1]?.kg === prev.kg ? was : [...was, { kg: prev.kg, ts: prev.editedAt ?? prev.ts }] };
 }
 
 export interface BodyDataEntry {
@@ -172,7 +182,7 @@ export const useProgresStore = create<ProgresState & ProgresActions>()(
         set((s) => {
           const idx = s.weightLog.findIndex((e) => e.date === entry.date);
           const prev = s.weightLog[idx];
-          const next = { ...entry, ts: stampAfter(prev?.editedAt ?? prev?.ts) };
+          const next = { ...entry, ts: stampAfter(prev?.editedAt ?? prev?.ts), ...writtenOver(prev) };
           if (idx === -1) {
             return { weightLog: [...s.weightLog, next] };
           }

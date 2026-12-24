@@ -1951,15 +1951,23 @@ export function buildSession(cluster, ctx) {
   // lifts are never handed back) and a lumbar-pain full day with 0 leg lifts. When the leg
   // pools hold <=1 lift, the tier-3 bodyweight leg lifts join past the tier cap — through the
   // same exclusions — so the day is never empty.
+  const withBodyweightLifts = (group) => dropEquipmentMissing(
+    poolForGroup(group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
+      .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
+  );
   if (ctx?.legDayBodyweightFill === true && maxTier < 3) {
     const legPools = pools.filter((p) => LEG_FILL_GROUPS.has(p.group));
     if (legPools.length > 0 && legPools.reduce((n, p) => n + p.pool.length, 0) <= 1) {
-      for (const p of legPools) {
-        p.pool = dropEquipmentMissing(
-          poolForGroup(p.group, available, 3, maxSkill, prNames, seed, penalties, painSwaps, excludedMovements, danielTierSelect, structuralPenalties, accessoryRotation, weekParity, progressingNames, intraWeekRotation, intraWeekDayOrdinal, liftPick)
-            .filter((e) => e.meta.tier <= maxTier || e.meta.equipment_type === ALWAYS_AVAILABLE_EQUIPMENT),
-        );
-      }
+      for (const p of legPools) p.pool = withBodyweightLifts(p.group);
+    }
+  }
+  // dp_beginner_level_v1 — the front squat is over a beginner, so with only a bar the back squat is his one
+  // quad lift. It hurts or he cannot do it: the squat without load, through the same exclusions, and the
+  // painful one is not handed back even when nothing is left.
+  if (ctx?.beginnerLevel === true && maxSkill === SKILL_RANK.beginner && maxTier < 3) {
+    const quads = pools.find((p) => p.group === 'picioare-quads');
+    if (quads?.pool.every((e) => painHeld.has(e.name))) {
+      quads.pool = withBodyweightLifts(quads.group).filter((e) => !painHeld.has(e.name));
     }
   }
   // dp_beginner_machines_first_v1 (§D189 #3) — a beginner's leg pools keep only the guided
@@ -5315,6 +5323,24 @@ export function buildSession(cluster, ctx) {
     const moveOfName = (/** @type {string} */ n) => movementKey(n, getExerciseMetadata(n), true);
     const doneMoves = new Set((ctx?.liftsThisWeek ?? []).map(moveOfName));
     exercises = oneLiftEach({ exercises, groupOf, isFocus: (g) => emphSet.has(g), keepFocusPair: upperDay === 0, keepSecond: upperDay > 0, isDone: (n) => doneMoves.has(moveOfName(n)), isCompound: (n) => metaOf(n).tier === COMPOUND_TIER, pickFor: pickNew });
+  }
+  // dp_focus_keeps_minimum_v1 - a beginner's shoulder focus gave its second lift to the minimums and only the press was
+  // left, all week. After a day of pressing (nothing logged yet: on the second shoulder day of the plan) the side raise
+  // takes the press's place, with its sets. Not one he refused or that hurt.
+  if (ctx?.focusMinimum === true && ctx.lateralDeltGuarantee === true && emphSet.has('umeri') && beginnerCap !== null && (slotPlan || upperDay !== null)) {
+    const isRaise = (/** @type {string} */ n) => deriveExerciseTags(n, metaOf(n), movementKey).has('side_delt');
+    const done = (ctx.liftsThisWeek ?? []).filter((n) => groupOf(n) === 'umeri');
+    const due = done.length > 0 ? !done.some(isRaise) : slotPlan?.days.umeri?.indexOf(ctx.fullbodyRotation.k) === 1;
+    const own = exercises.filter((e) => groupOf(e.name) === 'umeri');
+    const taken = new Set(exercises.map((e) => e.name));
+    const raise = due && own.length === 1 && !isRaise(own[0].name)
+      ? (pools.find((p) => p.group === 'umeri')?.pool ?? [])
+        .find((e) => isRaise(e.name) && !taken.has(e.name) && !((penalties?.[e.name] ?? 0) >= 0.5)) : null;
+    if (raise) {
+      const rest = exercises.filter((e) => e !== own[0]);
+      rest.splice(rest.findLastIndex((e) => metaOf(e.name).tier === COMPOUND_TIER) + 1, 0, { name: raise.name, sets: Math.min(own[0].sets, ISOLATION_MAX_SETS_EMPHASIZED) });
+      exercises = rest;
+    }
   }
   exercises = armsLast(exercises);
 

@@ -13,5 +13,6 @@ export function swapExclusions(): ReturnType<typeof buildExclusionTokens> | null
   return buildExclusionTokens(injuryGroups, refusedPatterns, {
     kneeSafeQuads: isEnabled('dp_knee_safe_quads_v1'),
     shoulderSafe: isEnabled('dp_shoulder_safe_v1'),
+    beginner: useOnboardingStore.getState().data?.experience === 'incepator',
   });
 }

@@ -243,9 +243,8 @@ export function matchedLogs(ex) {
   let hit = _memoByEx.get(key);
   if (!hit) {
     const matches = loggedRowMatcher(ex);
-    hit = _rowsMatching(matches).filter((l) => Number.isFinite(l.w) && Number(l.w) > 0)
+    hit = withBodyRows(ex, _rowsMatching(matches)).filter((l) => Number.isFinite(l.w) && Number(l.w) > 0)
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    hit = withBodyRows(ex, hit);
     _memoByEx.set(key, hit);
   }
   return hit;

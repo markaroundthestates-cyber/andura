@@ -12,7 +12,7 @@ import { isEnabled } from '../../util/featureFlags.js';
 import type { PlannedExercise } from './engineWrappers';
 import { recordOf, todayLifts, type TodayLift } from './lateSet';
 import { askNext, differsFromRec, type NextSet, type SetDone } from './nextAfterSet';
-import { plannedSet, scaledTargetKg } from './sessionLoad';
+import { plannedSet, scaledTargetKg, scaledTargetReps } from './sessionLoad';
 import { learningAtStart, readSetLearning, SET_LEARNING_KEYS } from './setLearning';
 import { getCurrentWeightKg } from './userProfile';
 import { debugLog } from './debugLog';
@@ -35,7 +35,7 @@ function slotsOf(ex: PlannedExercise, s: WorkoutState): Pick<SetDone, 'slotAt' |
   const mod = s.sessionContext?.painContext != null ? 'minus' : s.sessionContext?.userIntensity ?? load?.intensityMod ?? 'normal';
   if (mod === 'minus' || mod === 'plus') {
     const kg = scaledTargetKg(ex, mod, { energyAdjustment: load?.energyAdjustment ?? null, deloadPctDecrement: load?.deloadPctDecrement ?? null });
-    return { slotAt: () => ({ kg, reps: ex.targetReps }), shaped: false, plainDay: false };
+    return { slotAt: () => ({ kg, reps: scaledTargetReps(ex, mod) }), shaped: false, plainDay: false };
   }
   const shaped = !ex.isBodyweight && ((ex.setTargets?.length ?? 0) >= 2 || (Number(ex.openKg) > 0 && Number(ex.openKg) < ex.targetKg));
   return { slotAt: (k) => plannedSet(ex, k), shaped, plainDay: true };

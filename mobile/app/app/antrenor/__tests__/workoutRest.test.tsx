@@ -117,6 +117,17 @@ describe('Workout — resumed on a deload day', () => {
     render(<Workout />);
     expect(kg()).toBe(eased);
   });
+
+  it('a body lift waits with its first plate, at the reps he does without it', async () => {
+    const pullUp = { ...EXERCISES[0], name: 'Tractiuni', engineName: 'Pull-up', sets: 3, targetKg: 2.5, targetReps: 6, isBodyweight: true, lighterDay: { kg: 0, reps: 10 } };
+    const start = seedLiveSession({});
+    useWorkoutStore.setState({ sessionExercises: { sessionStart: start, list: [pullUp] as never } });
+    planSpy.mockResolvedValue({ ...PLAN, exercises: [pullUp], intensityMod: 'minus', deloadPctDecrement: 12.5 } as never);
+    render(<Workout />);
+    await act(async () => {});
+    expect(JSON.stringify(screen.getByTestId('setlog-tinta-reps').props.children)).toContain('10');
+    expect(screen.queryByText(/2\.5/)).toBeNull();
+  });
 });
 
 describe('Workout — a pain report mid-session', () => {

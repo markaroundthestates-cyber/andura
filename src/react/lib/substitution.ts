@@ -44,13 +44,14 @@ import {
 } from '../../engine/schedule/scheduleAdapter.js';
 import {
   isExcludedMovement,
+  LUMBAR_REFUSED_SENTINEL,
 } from '../../engine/movementExclusion.js';
 import { isHeldForPain, painHeldNames } from '../../engine/dp/painMemory.js';
 import { canonicalLoggedName } from '../../engine/dp/logIdentity.js';
 import { isEnabled } from '../../util/featureFlags.js';
 import { getCurrentLocale, t } from '../../i18n/index.js';
 import { toExerciseDisplay } from './exerciseDisplay';
-import { OWN_BODY, wallVersion } from '../../engine/dp/barReady.js';
+import { bentOver, OWN_BODY, wallVersion } from '../../engine/dp/barReady.js';
 import { buildSwappedExercise, hardLiftsDone, mayPickBar, profileTierNow, tierForExperience } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
 import { useOnboardingStore } from '../stores/onboardingStore';
@@ -76,14 +77,16 @@ export function nothingToLoad(): boolean {
  * done, and the one-leg bridge and calf raise of the home ladder (tagged advanced; a failed rep is a
  * foot back on the floor). Empty for everybody else, also for somebody who said he is past the first months
  * and whose lifts are still light: their lists hold every level.
+ * With a sore back or a refused hinge, the rows bent over too, in the place of any other lift (`from`).
  */
-function aboveHisLevel(): Set<string> {
+function aboveHisLevel(from = ''): Set<string> {
   if (!isEnabled('dp_beginner_level_v1') || tierForExperience(useOnboardingStore.getState().data.experience) !== 'T0'
     || profileTierNow() !== 'T0') return new Set();
   const his = new Set(hardLiftsDone());
+  const noHinge = !bentOver(from) && swapExclusions()?.tokens.has('deadlift') === true;
   const over = (n: string, level = 'beginner'): boolean => n in OWN_BODY || (level !== 'beginner' && !(level === 'advanced' && isRung(n)));
   return new Set(Object.entries(EXERCISE_METADATA)
-    .filter(([n, m]) => over(n, m.skill_level) && !his.has(n)).map(([n]) => n));
+    .filter(([n, m]) => (over(n, m.skill_level) && !his.has(n)) || (noHinge && bentOver(n))).map(([n]) => n));
 }
 
 export interface SwapResolution {
@@ -344,7 +347,7 @@ export function resolveSwapPickList(
   triedNames: readonly string[] = [],
   prescribedSets?: number,
 ): SwapPickList {
-  const hard = aboveHisLevel();
+  const hard = aboveHisLevel(engineName);
   if (hard.size === 0) return swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets);
   const list = swapPickList(engineName, exIdx, excludeNames, triedNames, prescribedSets, hard);
   if (list.rows.length > 0) return list;
@@ -629,11 +632,12 @@ export function mayOfferExercise(name: string): boolean {
   return canDoExercise(name) && !isHeldForPain(name);
 }
 
-/** The lifts of this muscle he may not get, once he excluded or pinned any: left out before
- *  the short list is cut, so the next good ones take their rows. */
+/** The lifts of this muscle he may not get, once he excluded or pinned any, or the rows bent over are out for
+ *  his back: left out before the short list is cut, so the next good ones take their rows. */
 function barredSiblings(engineName: string): string[] {
   const gate = homeGate();
-  if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0 && !gate) return [];
+  if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0 && !gate
+    && !swapExclusions()?.tokens.has(LUMBAR_REFUSED_SENTINEL)) return [];
   const group = getExerciseMetadata(engineName)?.muscle_target_primary;
   return Object.entries(EXERCISE_METADATA)
     .filter(([n, m]) => m.muscle_target_primary === group && (!canDoWith(gate, n) || isHeldForPain(n)))

@@ -1164,6 +1164,7 @@ function planFromPipeline(userState, options, results, pre) {
         // judge cap). Routes to the in-pool scapular-plane lateral / face pull / neutral
         // press. No shoulder injury → inert (umeri not in injuryGroups).
         shoulderSafe: isEnabled('dp_shoulder_safe_v1'),
+        beginner: resolveExperienceId(userState?.user) === 'incepator',
       })
       : null;
 
@@ -1982,6 +1983,8 @@ function planFromPipeline(userState, options, results, pre) {
     // dp_leg_day_bodyweight_fill_v1 — a legs/lower day left with <=1 lift by the
     // exclusions takes the tier-3 bodyweight leg lifts (sessionBuilder).
     legDayBodyweightFill: isEnabled('dp_leg_day_bodyweight_fill_v1'),
+    // dp_beginner_level_v1 — a beginner's only quad lift is out: the squat without load (sessionBuilder).
+    beginnerLevel: isEnabled('dp_beginner_level_v1'),
     // dp_beginner_machines_first_v1 — a beginner's leg pools put unlogged barbell lifts last.
     beginnerMachinesFirst:
       isEnabled('dp_beginner_machines_first_v1') && resolveExperienceId(userState?.user) === 'incepator',

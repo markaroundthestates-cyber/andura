@@ -16,18 +16,20 @@ export type LoadMod = PlannedWorkoutOutput['intensityMod'];
 type LoadContext = Pick<PlannedWorkoutOutput, 'energyAdjustment' | 'deloadPctDecrement'>;
 
 /**
- * Working kg for `ex` under `mod`. Bodyweight rows keep their ADDED weight. The
+ * Working kg for `ex` under `mod`. Bodyweight rows keep their ADDED weight, only not a
+ * heavier plate than the last time on a 'minus' day (`lighterDay`). The
  * 'minus' scale is floored at ONE real ladder rung below the last LOGGED working
  * weight (deload_minus_history_floor_v1, founder 07-15: an ease never reads as the
  * coach forgetting what he lifts); no history → no floor.
  */
 export function scaledTargetKg(
-  ex: Pick<PlannedExercise, 'name' | 'targetKg'> & { engineName?: string; isBodyweight?: boolean },
+  ex: Pick<PlannedExercise, 'name' | 'targetKg' | 'lighterDay'> & { engineName?: string; isBodyweight?: boolean },
   mod: LoadMod,
   ctx: LoadContext,
 ): number {
   const raw = ex.targetKg;
-  if (ex.isBodyweight || mod === 'normal') return raw;
+  if (ex.isBodyweight) return mod === 'minus' ? Math.min(raw, ex.lighterDay?.kg ?? raw) : raw;
+  if (mod === 'normal') return raw;
   const key = ex.engineName ?? ex.name;
   // The kg is help there: a lighter day is one pin more of it, a harder one a pin less.
   if (isAssisted(key)) return (mod === 'plus' ? getPrevWeightGym(raw, key) : getNextWeightGym(raw, key)) || raw;
@@ -46,6 +48,11 @@ export function scaledTargetKg(
   }
 }
 
+/** The reps that go with scaledTargetKg: they change only where a body lift gives back its new plate. */
+export function scaledTargetReps(ex: Pick<PlannedExercise, 'targetKg' | 'targetReps' | 'lighterDay'>, mod: LoadMod): number {
+  return mod === 'minus' && ex.lighterDay && ex.lighterDay.kg < ex.targetKg ? ex.lighterDay.reps : ex.targetReps;
+}
+
 /**
  * The exercise list as the session will actually run it. An adapted day runs straight
  * sets (no lighter opener / back-offs), so the per-set shape is dropped with the scale.
@@ -57,7 +64,12 @@ export function exercisesUnderLoad(
 ): PlannedExercise[] {
   if (mod === 'normal') return [...exercises];
   return exercises.map((ex) => {
-    if (ex.isBodyweight) return ex;
+    if (ex.isBodyweight) {
+      const targetKg = scaledTargetKg(ex, mod, ctx);
+      if (targetKg === ex.targetKg) return ex;
+      const { repsBand: _band, ...row } = ex;
+      return { ...row, targetKg, targetReps: scaledTargetReps(ex, mod) };
+    }
     const { setTargets: _shape, openKg: _openKg, openReps: _openReps, firstBack: _firstBack, ...rest } = ex;
     return { ...rest, targetKg: scaledTargetKg(ex, mod, ctx) };
   });

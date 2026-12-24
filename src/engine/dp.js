@@ -2577,7 +2577,7 @@ export const DP = {
     // dp_tendon_cap_v1 (default OFF) → no-op.
     const ageYears = opts && Number.isFinite(Number(opts.ageYears)) ? Number(opts.ageYears) : undefined;
     if (isAssisted(ex)) return /** @type {any} */ (assistedRec(this, ex, { nowMs, phase: energyPhase, sex: opts?.sex, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea' })); if (opts && (opts.sex === 'm' || opts.sex === 'f')) this._sex = opts.sex; // H1: real sex -> ceiling factor (absent -> ceilingE1RM male default = byte-identical)
-    const plate = firstPlateRec(this, ex, { nowMs, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea' }); if (plate?.rec) return /** @type {any} */ (plate.rec); const base = this.recommend(ex, nowMs, energyPhase, ageYears);
+    const plate = firstPlateRec(this, ex, { nowMs, holdBack: (readinessScore != null && readinessScore < 60) || sessionRating === 'grea', lighterWeek: opts?.lighterWeek === true }); if (plate?.rec) return /** @type {any} */ (plate.rec); const base = this.recommend(ex, nowMs, energyPhase, ageYears);
     /** @type {Record<string, any>} */
     let result = { ...base };
     // F2 #2 — RIR label override: when Goal Adaptation supplies a rir_target_modifier

@@ -116,7 +116,7 @@ import {
 } from '../../../../src/config/weights.js';
 import { DB } from '../../../../src/db.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../../src/react/lib/scheduleAdapterAggregate';
-import { scaledTargetKg, shapeSlot, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
+import { scaledTargetKg, scaledTargetReps, shapeSlot, warmupUnderLoad } from '../../../../src/react/lib/sessionLoad';
 import { isEnabled } from '../../../../src/util/featureFlags.js';
 import { confidenceTier, confidenceTierKey } from '../../../../src/react/lib/coachConfidence';
 import { whyForExercise, whyLoadFor } from '../../../../src/react/lib/whyReason';
@@ -317,7 +317,7 @@ function WorkoutScreen(): React.JSX.Element {
         : null;
 
   const slotAt = (k: number): { kg: number; reps: number; hold?: true } => {
-    const fallback = { kg: targetKg, reps: currentExercise.targetReps };
+    const fallback = { kg: targetKg, reps: scaledTargetReps(currentExercise, intensityMod) };
     if (!setShape) return fallback;
     return shapeSlot(setShape, currentExercise.sets, k) ?? fallback;
   };
@@ -2087,7 +2087,7 @@ function WorkoutScreen(): React.JSX.Element {
           {...(restForUnstarted ? {} : { currentExerciseName: currentExercise.name })}
           nextExerciseName={pendingAdvanceRef.current ? nextExercise?.name : restForUnstarted ? currentExercise.name : undefined}
           nextSetKg={pendingAdvanceRef.current ? nextExerciseOpenKg : recKg}
-          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? nextExercise?.targetReps : recReps}
+          nextSetReps={pendingAdvanceRef.current ? nextOpener?.reps ?? (nextExercise && scaledTargetReps(nextExercise, intensityMod)) : recReps}
           nextSetIsBodyweight={
             pendingAdvanceRef.current ? nextExercise?.isBodyweight : currentExercise.isBodyweight
           }

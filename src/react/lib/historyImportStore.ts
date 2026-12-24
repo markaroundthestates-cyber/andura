@@ -14,7 +14,7 @@
 // re-import sa fie stabil deterministic per zi (NU Date.now per rand → ordering
 // gresit pentru istoric vechi).
 
-import { useProgresStore } from '../stores/progresStore';
+import { useProgresStore, writtenOver } from '../stores/progresStore';
 import type { WeightEntry } from '../stores/progresStore';
 import { useNutritionStore } from '../stores/nutritionStore';
 import { dailyFieldTs } from './storeMerge';
@@ -48,7 +48,7 @@ export function mergeWeightEntries(
   // newest write — a same-day manual entry no longer undoes it (Codex fix-review 12-16 sync #3).
   const editedAt = Date.now();
   for (const p of parsed) {
-    byDate.set(p.date, { kg: p.kg, date: p.date, ts: dateToTs(p.date), editedAt });
+    byDate.set(p.date, { kg: p.kg, date: p.date, ts: dateToTs(p.date), editedAt, ...writtenOver(byDate.get(p.date)) });
   }
   return [...byDate.values()].sort((a, b) => a.ts - b.ts);
 }

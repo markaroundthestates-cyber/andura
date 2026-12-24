@@ -57,6 +57,11 @@ describe('cutToNeeds', () => {
     for (const e of out) expect(e.sets).toBeLessThanOrEqual(sets(whole)[e.name]!);
     expect(opts.duration(out)).toBeLessThanOrEqual(27);
   });
+  it('the focus group that leads the day keeps its last lift, also with its week done', () => {
+    const done = { ...o, needs: { piept: 0, spate: 5, gambe: 4 }, keepGroups: new Set(['piept']), focusGives: true };
+    expect(sets(cutToNeeds(whole, cut, done))).toEqual({ [ROW]: 5, [CALF]: 4 });
+    expect(sets(cutToNeeds(whole, cut, { ...done, lead: 'piept' }))).toEqual({ [CHEST]: 2, [ROW]: 4, [CALF]: 3 });
+  });
   it('a cut that meets the needs stays as it is', () => {
     expect(cutToNeeds(whole, cut, { ...o, needs: { piept: 3, spate: 3, gambe: 3 } })).toEqual(cut);
   });

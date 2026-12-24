@@ -241,8 +241,8 @@ export function fullbodyDayNeeds({ days, perDay, weekly, k, logged }) {
 
 /**
  * dp_focus_keeps_minimum_v1 - what a planned full-body day still owes when it is cut to his minutes: the groups
- * that wait (a beginner's arms and calves) owe nothing, and the glutes wait too while the week still has a glute
- * day and squats to come: the squats are half of their minimum.
+ * that wait (a beginner's arms and calves) owe nothing, a 0: the next short day leaves them out as well. The glutes
+ * wait too while the week still has a glute day and squats to come: the squats are half of their minimum.
  * @param {Record<string, number>} needs - today's, from fullbodyDayNeeds
  * @param {{days: Record<string, number[]>, waits: string[]}} plan
  * @param {number} k - today's position
@@ -250,7 +250,7 @@ export function fullbodyDayNeeds({ days, perDay, weekly, k, logged }) {
  * @returns {Record<string, number>}
  */
 export function shortDayNeeds(needs, { days, waits }, k, gluteFocus) {
-  const out = Object.fromEntries(Object.entries(needs).filter(([g]) => !waits.includes(g)));
+  const out = Object.fromEntries(Object.entries(needs).map(([g, need]) => [g, waits.includes(g) ? 0 : need]));
   const later = (/** @type {string} */ g) => days[g]?.some((d) => d > k);
   if (!gluteFocus && later('fese') && later('picioare-quads')) delete out.fese;
   return out;

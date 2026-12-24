@@ -9,6 +9,7 @@ import { DB } from '../../db.js';
 import { t } from '../../i18n/index.js';
 import { loggedRowMatcher } from '../../engine/dp/logIdentity.js';
 import { bodyweightNextSet } from '../../engine/dp/bodyweightNextSet.js';
+import { platesAtHand } from '../../engine/dp/addedPlate.js';
 import { loggedToday } from '../../engine/schedule/scheduleAdapter/secondSession.js';
 import { INSESSION_RATING_TO_RPE, RATING_TO_RPE } from '../stores/workoutStore.logic';
 import { resolveActivePhase } from './engineWrappers.nutrition';
@@ -55,7 +56,7 @@ export function restOfLift(
     const reps = parseInt(String(last.reps), 10);
     const rpe = Number(last.rpe) >= RATING_TO_RPE.greu ? INSESSION_RATING_TO_RPE.greu : Number(last.rpe) || RATING_TO_RPE.potrivit;
     if (morning.isBodyweight) {
-      const step = bodyweightNextSet({ reps, recReps: shown.reps, rpe, addedKg: shown.kg, maxReps: DP.getRepsRange(name)[1] ?? 12 }, t);
+      const step = bodyweightNextSet({ reps, recReps: shown.reps, rpe, addedKg: shown.kg, maxReps: DP.getRepsRange(name)[1] ?? 12, plates: platesAtHand() }, t);
       return step.dir === 'down' ? rest(step.newKg ?? next.kg, step.newReps ?? next.reps, true) : rest(next.kg, next.reps, false);
     }
     const kg = Number(last.w) || shown.kg;
