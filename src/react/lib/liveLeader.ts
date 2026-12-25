@@ -38,10 +38,11 @@ export function keepLiveSlots(prev: readonly PlannedExercise[], next: readonly P
   });
 }
 
-/** The host's replaced slots, for his beat (one put back to its original included). */
+/** The host's replaced slots, for his beat (one put back to its original included). Not a lift without load that his
+ *  own pain or refusal put in: a healthy friend lost his Romanian Deadlift at 110 kg to a slider curl. */
 export function hostSwaps(list: readonly PlannedExercise[] | null): SlotSwap[] {
   if (!list || !isEnabled('live_leader_v1')) return [];
-  return list.filter((e) => e.liveOf !== undefined).map((e) => ({ of: slotOf(e), to: nameOf(e) }));
+  return list.filter((e) => e.liveOf !== undefined && !e.liveOwn).map((e) => ({ of: slotOf(e), to: nameOf(e) }));
 }
 
 /** The host's `to`, prescribed for me: itself, else my best alternative, else null. */

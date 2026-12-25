@@ -16,6 +16,7 @@ import { getTodayWorkout, getWorkoutForDay } from '../../src/react/lib/engineWra
 import { invalidatePlanCache } from '../../src/react/lib/planCache';
 import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 import { sessionListUnderLimits } from '../../src/react/lib/sessionLimits';
+import { hostSwaps, keepLiveSlots } from '../../src/react/lib/liveLeader';
 import { leftForNextText } from '../../src/react/lib/leftForNext';
 import { useScheduleStore, weekStartIso } from '../../src/react/stores/scheduleStore';
 import { setLocale } from '../../src/i18n/index.js';
@@ -570,6 +571,27 @@ describe('at home, when none of his weights will do any more', () => {
   it('in a gym the list is the one with the machines', async () => {
     await at(undefined, 'cot-stang');
     expect(resolveSwapPickList('Lying Triceps Extension EZ-bar', 0, ['Lying Triceps Extension EZ-bar']).rows.map((r) => r.engineName)).not.toContain('Close-Grip Incline Push-up');
+  }, 30000);
+
+  // He has a bar at home, not where he trains today: the row under it was the first pick on the list.
+  it('on a day without equipment never the row under a bar', async () => {
+    await at('bar', 'lombar', { data: { experience: 'avansat', age: 35 } });
+    useWorkoutStore.setState({ sessionBodyweightOnly: true });
+    const day = [buildSwappedExercise('Superman', 0, '', 3)];
+    expect(resolveSwapPickList('Superman', 0, ['Superman']).rows.map((r) => r.engineName).filter((n) => /Inverted Row/.test(n))).toEqual([]);
+    expect(sessionListUnderLimits(day, {}).map((e) => e.engineName)).toEqual(['Superman']);
+    useWorkoutStore.setState({ sessionBodyweightOnly: false });
+  }, 30000);
+
+  // The host's sore back is his: the guest keeps the loaded lift. A loaded one in its place goes on to the guest.
+  it('in a shared session a friend does not follow a lift without load that the pain put in', async () => {
+    await at('dumbbells', 'lombar', { data: { experience: 'incepator', age: 22 } });
+    const day = [{ ...buildSwappedExercise('DB Romanian Deadlift', 0, '', 3), targetKg: 14 }];
+    const mine = keepLiveSlots(day, sessionListUnderLimits(day, {}));
+    expect(mine[0].engineName).toBe('Slider Hamstring Curl');
+    expect(hostSwaps(mine)).toEqual([]);
+    const picked = keepLiveSlots(mine, [{ ...buildSwappedExercise('DB Hip Thrust', 0, '', 3), targetKg: 20 }]);
+    expect(hostSwaps(picked)).toEqual([{ of: 'DB Romanian Deadlift', to: 'DB Hip Thrust' }]);
   }, 30000);
 
   // Her Pull-up is the row under the bar; the pain took the pull-up out and a 20 kg row bent over came in.

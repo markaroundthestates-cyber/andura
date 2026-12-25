@@ -94,6 +94,8 @@ export interface PlannedExercise {
   // and whether mine was put in for it (his is not for me) rather than chosen by me.
   liveHostEx?: string;
   liveStandIn?: boolean;
+  // Live session: the host's own limit (pain, refusal) put a lift without load here; his guests keep theirs.
+  liveOwn?: boolean;
   sets: number;
   // dp_time_left_v1 — the sets this slot had before "Plec in X minute" cut it (timeCut.ts).
   timeCutFrom?: number;

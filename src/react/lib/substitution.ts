@@ -466,9 +466,10 @@ function swapPickList(
   // dp_bodyweight_ladder_v1 — nothing to load, or nothing else left for the muscle at his home: the easier
   // and harder versions of the lift come first. With weights at home that are all too much for him today, the
   // ones that need none too: told of a sore back in the middle of a workout, his shoulders ended at 0 sets.
+  // On a no-gym day not the ones that need a bar to hang under.
   const noneFits = ownGear() !== null && !fits.some((it) => mayPutIn(it.name));
   const versions = isEnabled('dp_bodyweight_ladder_v1') && (nothingToLoad() || noneFits)
-    ? [...new Set([...otherRungs(engineName), ...(noneFits ? floorLiftsFor(engineName) : [])])].filter((n) => n !== engineName && !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
+    ? [...new Set([...otherRungs(engineName), ...(noneFits ? floorLiftsFor(engineName).filter((n) => !nothingToLoad() || needsNoStation(n)) : [])])].filter((n) => n !== engineName && !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
     : [];
   const version = (name: string) => ({ name, prePick: false, isBodyweight: true });
   const listed = versions.length === 0 ? fits : [

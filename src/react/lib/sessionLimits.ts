@@ -41,7 +41,9 @@ export function sessionListUnderLimits(
     }
     if (repl === null && !isContraindicated(name) && !isEnabled('dp_exclusion_firm_v1')) return;
     next ??= list.slice();
-    next[i] = repl ?? { ...ex, sets: logged };
+    // A friend in the same session follows his swaps, not the push-up his sore back brought in for a loaded lift.
+    const own = repl !== null && ex.targetKg > 0 && !(repl.targetKg > 0);
+    next[i] = repl ? { ...repl, ...(own ? { liveOwn: true } : {}) } : { ...ex, sets: logged };
   });
   return next ?? list;
 }
