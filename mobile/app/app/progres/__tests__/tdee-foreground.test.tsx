@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (cb: () => void) => {
     mockFocus.cb = cb;
     const { useEffect } = require('react');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, like a focus
     useEffect(() => cb(), []);
   },
 }));

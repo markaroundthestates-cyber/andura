@@ -16,7 +16,7 @@ interface WhyExerciseModalProps {
 }
 
 export function WhyExerciseModal({ whyText, exerciseName, onClose }: WhyExerciseModalProps): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const shapes = useSignatureShapes();
   return (
     <OverlayModal onRequestClose={onClose}>

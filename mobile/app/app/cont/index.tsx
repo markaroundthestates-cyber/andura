@@ -122,7 +122,6 @@ const SECTIONS: readonly ContSection[] = [
   },
 ];
 
-const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
 export default function Cont() {
   const { colors } = useTheme();

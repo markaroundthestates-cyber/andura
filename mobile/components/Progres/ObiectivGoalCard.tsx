@@ -10,7 +10,7 @@
 // itself is W3c — this card is wired ready for it. Same testIDs + i18n keys.
 
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import { router } from 'expo-router';
 import { Sparkles, Dumbbell, Flame, TrendingDown, ShieldCheck } from 'lucide-react-native';
 import { useOnboardingStore } from '../../../src/react/stores/onboardingStore';

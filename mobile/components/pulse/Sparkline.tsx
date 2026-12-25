@@ -21,7 +21,6 @@ import Animated, {
   useAnimatedProps,
   useSharedValue,
   withTiming,
-  withDelay,
   Easing,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';

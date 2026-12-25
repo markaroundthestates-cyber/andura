@@ -22,12 +22,10 @@ jest.mock('../../lib/skins/packs', () => {
 
 const mockPlayer = { listeners: {} as Record<string, (e: unknown) => void>, playing: false, play: jest.fn() } as Record<string, unknown> & { listeners: Record<string, (e: unknown) => void> };
 jest.mock('expo-video', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
   return {
     VideoView: View,
     useVideoPlayer: (_src: unknown, setup: (p: unknown) => void) => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('react').useState(() => setup(mockPlayer));
       mockPlayer.addListener = (name: string, fn: (e: unknown) => void) => {
         mockPlayer.listeners[name] = fn;

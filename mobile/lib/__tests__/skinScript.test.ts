@@ -1,4 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { problems } = require('../../scripts/skins.cjs') as {
   problems: (theme: unknown, motion: unknown, exists: (f: string) => boolean) => string[];
 };
@@ -38,7 +37,6 @@ describe('theme pack check', () => {
   });
 });
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { signatureProblems, ringProblems, pictureSize, packSource } = require('../../scripts/skins.cjs') as {
   signatureProblems: (sig: unknown) => string[];
   ringProblems: (ring: unknown, size: number) => string[];

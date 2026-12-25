@@ -5,7 +5,7 @@
 // FadeInUp (reduced motion handled globally by the layout animation). testIDs
 // kept (transition-screen / transition-next-name).
 
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import { useTheme } from '../../lib/theme';
 import { GymScene } from '../skins/GymScene';

@@ -6,7 +6,7 @@
 // entrance is dropped here (FIDELITY FLAG — reanimated entrance is a motion-
 // wave concern; the banner still lands on mount, just without the spring pop).
 
-import { View, Text } from 'react-native';
+import { Text } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../lib/theme';
 import { t } from '../../../src/i18n/index.js';

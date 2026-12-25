@@ -101,7 +101,7 @@ function SessionTimerImpl({
   exerciseCount,
   exerciseTotal,
 }: SessionTimerProps): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const sig = useSignature();
   const signed = sig.shape !== 'plain';
   const iconHit = signed ? SIGNATURE_METRICS.minTouch : 44;

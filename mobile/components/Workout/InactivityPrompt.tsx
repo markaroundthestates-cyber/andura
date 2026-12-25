@@ -17,7 +17,7 @@ interface InactivityPromptProps {
 }
 
 export function InactivityPrompt({ open, onContinue, onSaveExit }: InactivityPromptProps): React.JSX.Element | null {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const shapes = useSignatureShapes();
   const reduced = useReducedMotion();
   if (!open) return null;

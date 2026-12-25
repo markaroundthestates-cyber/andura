@@ -371,7 +371,7 @@ function PartnerSheet({
   onDismiss: () => void;
   children: ReactNode;
 }): React.JSX.Element {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   return (
     <OverlayModal onRequestClose={onDismiss}>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>

@@ -99,7 +99,7 @@ import { DP } from '../../../../engine/dp.js';
 import { platesPerSide } from '../../../../engine/plateMath.js';
 import { getExerciseMetadata } from '../../../../engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../lib/userTdee';
-import { roundToEquipmentWeight, getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
+import { getPrevWeightGym, getNextWeightGym } from '../../../../config/weights.js';
 import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../lib/scheduleAdapterAggregate';
 import { scaledTargetKg, scaledTargetReps, shapeSlot, warmupUnderLoad } from '../../../lib/sessionLoad';
 import { t } from '../../../../i18n/index.js';

@@ -26,7 +26,7 @@ export function ExitConfirmSheet({
   totalExercises,
   onChoose,
 }: ExitConfirmSheetProps): React.JSX.Element | null {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const shapes = useSignatureShapes();
   if (!open) return null;
   return (

@@ -29,7 +29,6 @@ import { ENGINE_WORKOUT_TITLE_FALLBACK } from '../../../src/react/lib/scheduleAd
 import { useWorkoutStore } from '../../../src/react/stores/workoutStore';
 import { haptic } from '../../lib/motion';
 import { PressScale } from '../Press';
-import { Ripple } from '../Ripple';
 import { PulseButton } from '../pulse/PulseButton';
 import { SignatureButton } from '../signature';
 import { CoachKicker, CoachSurface, useSignatureOn } from './CoachSurface';
@@ -98,6 +97,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     } catch {
     }
     return coachPick('preview', undefined, 0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read by the engine from the store
   }, [sessionsHistory, todayDate, planAllocation]);
   const recoveryCutGroupsRo = useMemo<Set<string>>(
     () =>
@@ -122,6 +122,7 @@ export function CoachTodayCard({ onStart, workout, titleInHero = false }: Props)
     } catch {
       return null;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- read by the engine from the store
   }, [sessionsHistory]);
   const calibrationImmature = calibrationSig !== null;
 

@@ -261,6 +261,7 @@ export default function Antrenor(): React.JSX.Element {
     useCallback(() => {
       setReadinessTick((n) => n + 1);
       return refreshCoach();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the three are why it runs again
     }, [refreshCoach, scheduleDays, sessionsHistoryLen, loggedClasses]),
   );
 

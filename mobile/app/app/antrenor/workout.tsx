@@ -110,7 +110,6 @@ import { platesPerSide } from '../../../../src/engine/plateMath.js';
 import { getExerciseMetadata } from '../../../../src/engine/exerciseLibrary.js';
 import { getCurrentWeightKg } from '../../../../src/react/lib/userTdee';
 import {
-  roundToEquipmentWeight,
   getPrevWeightGym,
   getNextWeightGym,
 } from '../../../../src/config/weights.js';

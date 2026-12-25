@@ -8,7 +8,7 @@
 // drop-shadow); approximated with a wider faint under-line in the same aqua.
 
 import { useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import Svg, { Path, Polyline, Circle, Line, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { List, ChevronRight } from 'lucide-react-native';

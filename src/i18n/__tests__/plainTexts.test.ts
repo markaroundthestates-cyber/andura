@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import ro from '../ro.json';
 import en from '../en.json';
 
-const get = (o: unknown, path: string): string => String(path.split('.').reduce((a: any, k) => a?.[k], o));
+const get = (o: unknown, path: string): string => String(path.split('.').reduce<unknown>((a, k) => (a as Record<string, unknown> | undefined)?.[k], o));
 const PLAIN = [
   'onboarding.steps.2.desc', 'onboarding.steps.6.desc', 'onboarding.steps.7.desc', 'onboarding.steps.8.desc',
   'energyCheck.levels.normalHint', 'workout.preview.intensityBanner.normal', 'workout.preview.intensityBanner.deload',

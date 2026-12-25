@@ -35,7 +35,6 @@ interface EnergyOption {
   readiness: 1 | 2 | 3 | 4 | 5;
 }
 
-const TIME_BUDGET_CHOICES = [30, 45, 60, 90] as const;
 
 const ENERGY_OPTIONS: readonly EnergyOption[] = [
   { level: 'excelent', color: 'var(--volt)', labelKey: 'energyCheck.levels.excellent', hintKey: 'energyCheck.levels.excellentHint', intensity: 'plus', readiness: 5 },

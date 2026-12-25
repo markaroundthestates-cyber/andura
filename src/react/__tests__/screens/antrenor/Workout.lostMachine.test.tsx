@@ -1,7 +1,7 @@
 // The machine is lost after some sets are done: the replacement takes only the sets left, the
 // done ones stay on their own lift, and going back finds them. Real Workout + store + swap list.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 const BENCH = {

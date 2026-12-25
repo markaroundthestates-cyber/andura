@@ -15,7 +15,6 @@ import { PulseCard, type PulseGlowVariant } from '../pulse/PulseCard';
 import { createContext, useContext, type ReactNode } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { withAlpha } from '../../lib/tokens';
 import { useTheme } from '../../lib/theme';
 import { SignatureCard, useSignature } from '../signature';
 

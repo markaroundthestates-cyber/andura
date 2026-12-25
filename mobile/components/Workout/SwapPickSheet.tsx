@@ -36,7 +36,7 @@ export function SwapPickSheet({
   onDrop,
   onClose,
 }: SwapPickSheetProps): React.JSX.Element | null {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const shapes = useSignatureShapes();
   const lastKg = useMemo(() => new Map(rows.map((r) => [r.engineName, knownKgText(r.engineName)])), [rows]);
   if (!open) return null;

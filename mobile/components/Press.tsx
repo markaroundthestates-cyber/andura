@@ -14,10 +14,7 @@ import { forwardRef } from 'react';
 import {
   Pressable,
   type PressableProps,
-  type PressableStateCallbackType,
-  type StyleProp,
   type View,
-  type ViewStyle,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,

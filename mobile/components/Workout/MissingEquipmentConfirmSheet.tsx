@@ -48,7 +48,7 @@ export function MissingEquipmentConfirmSheet({
   onCancel,
   variant = 'missing',
 }: MissingEquipmentConfirmSheetProps): React.JSX.Element | null {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const shapes = useSignatureShapes();
   if (!open) return null;
   const k = VARIANT_KEYS[variant];

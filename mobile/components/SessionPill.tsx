@@ -24,7 +24,7 @@
 //   - DECISIONS.md §D103 RN + Expo port
 
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { usePathname, router } from 'expo-router';
 import { Play, ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../lib/theme';

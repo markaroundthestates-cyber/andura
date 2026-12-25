@@ -14,19 +14,6 @@
 // - `react-native-reanimated/plugin` MUST be last (Reanimated requirement);
 //   NativeWind v4 depends on Reanimated for its animation interop.
 function transformImportMetaEnv({ template }) {
-  const buildEnv = template.expression(`({
-    PROD: !(typeof __DEV__ !== 'undefined' && __DEV__),
-    DEV: Boolean(typeof __DEV__ !== 'undefined' && __DEV__),
-    MODE: (typeof __DEV__ !== 'undefined' && __DEV__) ? 'development' : 'production',
-    VITE_FIREBASE_API_KEY: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
-    VITE_FIREBASE_RTDB_URL: process.env.EXPO_PUBLIC_FIREBASE_RTDB_URL,
-    VITE_FIREBASE_PROJECT_ID: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
-    VITE_FIREBASE_MESSAGING_SENDER_ID: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    VITE_FIREBASE_APP_ID: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
-    VITE_FIREBASE_VAPID_KEY: process.env.EXPO_PUBLIC_FIREBASE_VAPID_KEY,
-    VITE_GOOGLE_OAUTH_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_OAUTH_CLIENT_ID,
-    VITE_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN,
-  })`, { placeholderPattern: false });
   const buildMeta = template.expression(`({
     env: {
       PROD: !(typeof __DEV__ !== 'undefined' && __DEV__),
