@@ -32,7 +32,7 @@ import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { firstLoadByRisk, pinUnder } from '../../engine/dp/failRisk.js';
-import { sorePressTarget } from '../../engine/dp/painLifts.js';
+import { sorePressTarget, soreThrustTarget } from '../../engine/dp/painLifts.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { doneLately, isSharedSession, keptLifts, regularLifts } from '../../engine/regularLifts.js';
 import { onLadders, ownRepsOf, slidesOwnReps } from '../../engine/dp/bodyweightLadder.js';
@@ -88,7 +88,7 @@ import {
   deEmphasizedGroups as resolveDeEmphasizedGroups,
   effectiveFocusPreset,
 } from '../../engine/schedule/scheduleAdapter/focus.js';
-import { contraindicatedGroupsFromPainCdl, sorePressReps } from '../../engine/movementExclusion.js';
+import { contraindicatedGroupsFromPainCdl, soreHipSince, sorePressReps } from '../../engine/movementExclusion.js';
 import { mayGetLift, movementKey } from '../../engine/sessionBuilder.js';
 import { deriveExerciseTags } from '../../engine/focusPolicy.js';
 import { experienceToEngine } from './scheduleAdapterAggregate.session';
@@ -526,10 +526,14 @@ function toPlannedExercise(
   const startKg = rungBelow > 0 && rungBelow < snappedKg ? rungBelow : snappedKg;
   // dp_zero_reps_v1 — a first load he could not lift once is not offered again (no set of the lift yet).
   const plannedKg = fromAssisted || engineEx.ownReps ? 0 : isBw || hasHistory ? startKg : isAssisted(engineEx.name) ? helpAboveZero(engineEx.name, startKg, targetReps, [], clockNow()) : startBelowZero(engineEx.name, startKg, targetReps, (kg) => getPrevWeightGym(kg, engineEx.name));
-  // dp_pain_safer_lift_v1 — the one press of a sore shoulder: 10 to 15 easy reps, the same on every set.
+  // dp_pain_safer_lift_v1 — the one press of a sore shoulder: 10 to 15 easy reps, the same on every set. A hip
+  // thrust that is new to a sore hip: light, and no heavier until it is over.
   const soreReps = sorePressReps(engineEx.name, clockNow());
-  const sore = soreReps ? sorePressTarget(DP, engineEx.name, { kg: plannedKg, reps: targetReps },
-    (kg) => pinUnder(kg, (w) => roundToEquipmentWeight(w, engineEx.name), (w) => getPrevWeightGym(w, engineEx.name))) : null;
+  const hipSince = soreHipSince(engineEx.name, clockNow());
+  const planned = { kg: plannedKg, reps: targetReps };
+  const under = (kg: number): number => pinUnder(kg, (w) => roundToEquipmentWeight(w, engineEx.name), (w) => getPrevWeightGym(w, engineEx.name));
+  const sore = soreReps ? sorePressTarget(DP, engineEx.name, planned, under)
+    : hipSince !== null ? soreThrustTarget(DP, engineEx.name, planned, under, hipSince) : null;
   const targetKg = sore?.kg ?? plannedKg;
   // "Mai usor" is picked after the plan is made: no first or heavier plate then either.
   const lighter = isBw && targetKg > 0 && goalModifiers.lighterWeek !== true && takesPlate(engineEx.name) ? recommendWith(DP, true) : null;
@@ -685,12 +689,14 @@ function toPlannedExercise(
  * @param prescribedSets the set count the REPLACED slot carried — the swap keeps
  *   the session's own volume decision instead of stamping a constant. Omitted /
  *   invalid → SWAP_FALLBACK_SETS (the legacy 3).
+ * @param rungReps the reps of a body-weight version picked for him (dp/bodyweightLadder.js)
  */
 export function buildSwappedExercise(
   engineName: string,
   idx: number,
   swapReason: string,
   prescribedSets?: number,
+  rungReps?: { reps: number; last: number },
 ): PlannedExercise {
   const experienceEn = experienceToEngine(
     useOnboardingStore.getState().data.experience,
@@ -716,7 +722,7 @@ export function buildSwappedExercise(
       ? Math.round(prescribedSets as number)
       : SWAP_FALLBACK_SETS;
   const dose = doseOf(engineName, zeroKgRows(engineName), clockNow());
-  const ownReps = dose?.ownReps ?? (slidesOwnReps(engineName) || availableEquipmentFor({
+  const ownReps = dose?.ownReps ?? rungReps ?? (slidesOwnReps(engineName) || availableEquipmentFor({
     equipmentProfile: useOnboardingStore.getState().data.equipmentProfile ?? [],
     bodyweightOnly: useWorkoutStore.getState().sessionBodyweightOnly,
   }, getMissingEquipment()).noStation

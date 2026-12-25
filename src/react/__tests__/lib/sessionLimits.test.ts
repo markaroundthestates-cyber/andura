@@ -8,7 +8,8 @@ import { recomposeWithBusyTypes } from '../../lib/substitution';
 import { buildSwappedExercise } from '../../lib/scheduleAdapterAggregate';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { addMissingEquipmentExercise } from '../../../engine/schedule/scheduleAdapter.js';
-import { EXERCISE_METADATA } from '../../../engine/exerciseLibrary.js';
+import { useWorkoutStore } from '../../stores/workoutStore';
+import { EXERCISE_METADATA, getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
 
 const plan = (...names: string[]) => names.map((n, i) => buildSwappedExercise(n, i, '', 3));
 const names = (l: readonly { engineName?: string; name: string }[]) => l.map((e) => e.engineName ?? e.name);
@@ -16,7 +17,7 @@ const pain = (region: string) => DB.set('pain-cdl', [{ type: 'pain', region, int
 
 beforeEach(() => {
   localStorage.clear();
-  useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [] } }));
+  useOnboardingStore.setState((s) => ({ data: { ...s.data, refusedPatterns: [], equipmentProfile: [] } }));
 });
 
 describe('sessionListUnderLimits', () => {
@@ -53,6 +54,33 @@ describe('sessionListUnderLimits', () => {
     const out = sessionListUnderLimits(list, {});
     expect(names(out).slice(0, 3)).toEqual(names(list).slice(0, 3));
     expect(names(out)[3]).not.toBe('Seated Calf Raise Machine');
+  });
+
+  it('at home with only a bar, a sore lower back is never answered with a machine, a cable or a dumbbell', () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: ['barbell', 'bodyweight'] } }));
+    pain('lombar');
+    const day = ['Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'Hip Thrust', 'Hyperextension Bodyweight', 'Reverse Crunch'];
+    const got = () => sessionListUnderLimits(plan(...day), {}).filter((e) => e.sets > 0).map((e) => e.engineName!);
+    expect(got()).toEqual(['Bodyweight Squat', 'Single-Leg Glute Bridge', 'Plank']);
+    localStorage.setItem('_devFlags', JSON.stringify({ dp_no_bar_no_bar_lifts_v1: false }));
+    expect(got().map((n) => getExerciseMetadata(n)?.equipment_type)).toContain('machine');
+  });
+
+  it('a guest with only a bar at home, in the gym of the host: a sore lower back gets the machines there', () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: ['barbell', 'bodyweight'] } }));
+    pain('lombar');
+    const day = ['Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'Smith Hip Thrust'];
+    const got = () => sessionListUnderLimits(plan(...day), {}).filter((e) => e.sets > 0).map((e) => getExerciseMetadata(e.engineName!)?.equipment_type);
+    const host = (...lifts: string[]) => useWorkoutStore.setState({ sessionPlanOptions: { livePlan: { host: 'h', hostName: 'Ana', title: 'W', startedAt: 1, exercises: lifts.map((engineName) => ({ engineName, sets: 3 })) } } });
+    host(...day);
+    expect(got()).toHaveLength(3);
+    expect(got()).toContain('machine');
+    // At a home with a bar and dumbbells: the dumbbells too, no machine.
+    host('Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'DB Hip Thrust');
+    expect(got()).toContain('dumbbell');
+    expect(got()).not.toContain('machine');
+    useWorkoutStore.setState({ sessionPlanOptions: null });
+    expect(got()).not.toContain('dumbbell');
   });
 });
 

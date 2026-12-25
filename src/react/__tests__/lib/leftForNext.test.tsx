@@ -56,11 +56,11 @@ describe('what the picked minutes left for next time', () => {
   });
 
   it('muscles that rest for the pain are named as such, beside the ones left by the minutes', () => {
-    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: tricepsul.');
+    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('Azi las in pace, ca te doare: tricepsul. Spune-mi cand nu te mai doare.');
     expect(leftForNextText({ ...plan(['gambe']), painLeftOut: ['umeri', 'biceps'] } as never)).toBe(
-      'Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: umerii, bicepsul. Azi, in 30 de minute, raman pe data viitoare: gambele.');
+      'Azi las in pace, ca te doare: umerii, bicepsul. Spune-mi cand nu te mai doare. Azi, in 30 de minute, raman pe data viitoare: gambele.');
     setLocale('en');
-    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('You said something hurts, so these wait for next time: triceps.');
+    expect(leftForNextText({ painLeftOut: ['triceps'] })).toBe('Leaving these alone today, because it hurts: triceps. Tell me when it stops hurting.');
   });
 
   it('on the preview and at the start of the workout, gone after the first set', async () => {
@@ -79,7 +79,7 @@ describe('what the picked minutes left for next time', () => {
       useWorkoutStore.setState({ sessionStart: start, phase: 'logging', sessionExercises: { sessionStart: start, list } } as never);
       vi.mocked(getTodayWorkout).mockResolvedValue({ ...plan(), painLeftOut: ['umeri', 'triceps'] } as never);
       render(<MemoryRouter><Workout /></MemoryRouter>);
-      expect(await screen.findByTestId('workout-left-for-next')).toHaveTextContent(`Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: ${rests}.`);
+      expect(await screen.findByTestId('workout-left-for-next')).toHaveTextContent(`Azi las in pace, ca te doare: ${rests}. Spune-mi cand nu te mai doare.`);
     });
 
   it('nothing left out: no line', async () => {

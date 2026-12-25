@@ -2,9 +2,12 @@
 // does it. The lists here are names, not the engine's own rules, so a rule that lets one through fails.
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { composeOn, finish, groupOf, seed, weekSets } from './plan-check/person.js';
-import { recordPainReport } from '../../src/engine/injuredDayCap.js';
+import { recordPainCleared, recordPainReport } from '../../src/engine/injuredDayCap.js';
 import { painSwapMap, pinPain } from '../../src/engine/dp/painMemory.js';
-import { mayGetLift } from '../../src/engine/sessionBuilder.js';
+import { buildExclusionTokens, isExcludedMovement } from '../../src/engine/movementExclusion.js';
+import { PAIN_REGION_GROUP_MAP } from '../../src/engine/muscleRecoveryConstants.js';
+import { getExerciseMetadata } from '../../src/engine/exerciseLibrary.js';
+import { mayGetLift, movementKey } from '../../src/engine/sessionBuilder.js';
 import { findProposal } from '../../src/engine/liftProposal.js';
 import { weeklyMinimums } from '../../src/engine/schedule/weeklyMevFloor.js';
 import { bringInGate, buildSwappedExercise, hardLiftsDone } from '../../src/react/lib/scheduleAdapterAggregate';
@@ -27,7 +30,7 @@ afterAll(() => { vi.useRealTimers(); localStorage.clear(); });
 beforeEach(() => setLocale('ro'));
 
 const DAYS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5] };
-const HOME = { dumbbells: ['dumbbell', 'bodyweight'], bar: ['barbell', 'bodyweight'], nothing: ['bodyweight'] };
+const HOME = { dumbbells: ['dumbbell', 'bodyweight'], bar: ['barbell', 'bodyweight'], both: ['barbell', 'dumbbell', 'bodyweight'], nothing: ['bodyweight'] };
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const names = (week) => week.flatMap((d) => d.exercises.map((e) => e.engineName));
 const setsOf = (week) => ({ ...weekSets(week) });
@@ -53,6 +56,19 @@ async function weekOf({ home, regular, pain, flags, data, ...p }) {
   return train(regular ? 1 : 0);
 }
 
+/** These days of a home, 0 = the first Monday, each done as planned; the pains are told on the first morning. */
+async function daysAt(home, p, pains, days) {
+  await seed({ ...p, data: { ...p.data, equipmentProfile: HOME[home] } });
+  for (const part of pains) recordPainReport(part, 2, Date.now());
+  const out = [];
+  for (const d of days) {
+    out.push(await composeOn(d));
+    finish(out.at(-1));
+    await settle();
+  }
+  return out;
+}
+
 /** One session of these lifts, by hand. @param {Array<[string, number, number, number] | [string, number[][]]>} lifts name, kg, reps, sets; or name and [kg, reps] of each set */
 const did = async (day, lifts, hour = 17) => {
   const start = new Date(2026, 8, 7 + day, hour).getTime();
@@ -74,6 +90,8 @@ const HER = { sex: 'f', days: 3, data: { experience: 'incepator', age: 27, goal:
 const HIM = { sex: 'm', days: 4, data: { experience: 'intermediar', age: 41, goal: 'forta' } };
 const MUSCLE = { ...HIM, data: { ...HIM.data, goal: 'masa' } };
 const OLDER = { sex: 'f', days: 3, data: { experience: 'avansat', age: 66, goal: 'masa', focusPreset: 'lower' } };
+const BAR = { sex: 'm', days: 3, home: 'bar', data: { experience: 'intermediar', age: 40, goal: 'masa' } };
+const BAR_AT_63 = { sex: 'm', days: 4, home: 'bar', data: { experience: 'avansat', age: 63, goal: 'forta', focusPreset: 'upper' } };
 const PEOPLE = [
   ['a beginner, gym', { ...HER }],
   ['a regular lifter, gym', { ...HIM, regular: true }],
@@ -91,11 +109,14 @@ const OVERHEAD_TRICEPS = ['Cable Overhead Triceps Extension Rope', 'Cable Overhe
 const DEEP_SQUATS = ['Barbell Back Squat (High Bar)', 'Barbell Back Squat (Low Bar)', 'Front Squat', 'Hack Squat Machine', 'Pendulum Squat',
   'Smith Machine Squat', 'Belt Squat', 'Goblet Squat', 'DB Sumo Squat', 'Bulgarian Split Squat', 'Smith Split Squat', 'Cossack Squat'];
 const LUNGES = ['Walking Lunge', 'Glute Walking Lunge', 'DB Lunge', 'Reverse Lunge', 'Smith Reverse Lunge'];
-const SHOULDER = [...BENCHES, ...DIPS, ...OVERHEAD_TRICEPS, 'DB Fly', 'Cable Crossover High-to-Low', 'Cable Crossover Standing',
+const CARRIES = ["Farmer's Walk Trap Bar", "Farmer's Walk DB"];
+const SHRUGS = ['BB Shrug', 'DB Shrug'];
+const GRIP = [...CARRIES, 'Dead Hang', 'Plate Pinch Hold'];
+const SHOULDER = [...CARRIES, ...SHRUGS, 'Machine Pullover', ...BENCHES, ...DIPS, ...OVERHEAD_TRICEPS, 'DB Fly', 'Cable Crossover High-to-Low', 'Cable Crossover Standing',
   'Incline DB Press', 'Incline Chest Press Machine', 'Decline Push-up', 'Pull-up', 'Weighted Pull-up', 'Band-Assisted Pull-up',
   'Neutral-Grip Pull-up', 'Chin-up', 'Dead Hang', 'Hanging Knee Raise', 'Hanging Leg Raise', 'Barbell Back Squat (Low Bar)',
   'OHP', 'Smith OHP', 'DB Shoulder Press', 'Seated DB Press', 'Machine Shoulder Press', 'Pike Push-up'];
-const BACK = ['Barbell Row', 'Pendlay Row', 'Landmine T-Bar Row', 'Meadows Row', 'Kroc Row', 'Yates Row', 'T-Bar Row', 'Smith Machine Row',
+const BACK = [...CARRIES, ...SHRUGS, 'Barbell Row', 'Pendlay Row', 'Landmine T-Bar Row', 'Meadows Row', 'Kroc Row', 'Yates Row', 'T-Bar Row', 'Smith Machine Row',
   'Walking Lunge', 'Glute Walking Lunge', 'Glute-Focus Step-up', 'OHP', 'Landmine Shoulder Press', 'Romanian Deadlift', 'DB Romanian Deadlift',
   'Barbell Back Squat (High Bar)', 'Barbell Back Squat (Low Bar)', 'Front Squat', 'Goblet Squat', 'Cable Crunch Kneeling', 'Decline Sit-up',
   'Ab Wheel Rollout', 'Hanging Leg Raise', 'Hanging Knee Raise', 'Captains Chair Leg Raise', 'Cable Woodchop High-to-Low', 'Bicycle Crunch',
@@ -104,12 +125,12 @@ const BACK = ['Barbell Row', 'Pendlay Row', 'Landmine T-Bar Row', 'Meadows Row',
 const HARDER = {
   'umar-drept': SHOULDER,
   gat: SHOULDER,
-  'cot-stang': [...DIPS, ...OVERHEAD_TRICEPS, 'Close-Grip Bench Press', 'Smith Close-Grip Bench', 'Lying Triceps Extension EZ-bar',
+  'cot-stang': [...GRIP, ...DIPS, ...OVERHEAD_TRICEPS, 'Close-Grip Bench Press', 'Smith Close-Grip Bench', 'Lying Triceps Extension EZ-bar',
     'Lying Triceps Extension Barbell', 'DB Lying Triceps Extension', 'Diamond Push-up', 'Knee Diamond Push-up', 'EZ-bar Preacher Curl',
     'DB Preacher Curl', 'Machine Preacher Curl', 'Chin-up', 'Reverse Curl EZ-bar'],
   lombar: BACK,
   spate: BACK,
-  'incheietura-dreapta': ['Cable Wrist Curl', 'Reverse Wrist Curl Cable', 'Wrist Curl DB Seated Palms-Up', 'Wrist Roller', 'Front Squat',
+  'incheietura-dreapta': [...GRIP, 'Cable Wrist Curl', 'Reverse Wrist Curl Cable', 'Wrist Curl DB Seated Palms-Up', 'Wrist Roller', 'Front Squat',
     'Barbell Curl Standing', 'EZ-bar Curl Standing', 'EZ-bar Preacher Curl', 'Reverse Curl EZ-bar', 'Push-up', 'Knee Push-up',
     'Decline Push-up', 'Diamond Push-up', 'Knee Diamond Push-up', 'Pike Push-up', 'Bench Dip Knees-Bent'],
   sold: [...DEEP_SQUATS, ...LUNGES, 'Copenhagen Plank', 'Adduction Machine', 'Glute-Focus Step-up'],
@@ -138,6 +159,15 @@ describe('after a pain report no lift is harder on the painful part than before 
   }, 90000);
 });
 
+describe('the rule itself, whatever a week happens to offer', () => {
+  it.each(['umar-drept', 'gat', 'lombar'])('%s: loaded walks and shrugs are out, a lift that is kind to it stays', (region) => {
+    const rule = buildExclusionTokens(PAIN_REGION_GROUP_MAP[region], []);
+    const out = (n) => isExcludedMovement(n, movementKey(n, getExerciseMetadata(n)).split('::')[1], rule);
+    expect([...CARRIES, ...SHRUGS].filter((n) => !out(n))).toEqual([]);
+    expect(['Chest-Supported Row', 'Cable Triceps Pushdown Rope', 'Leg Curl'].filter(out)).toEqual([]);
+  });
+});
+
 describe('a sore shoulder or neck', () => {
   it.each(['umar-drept', 'gat'])('%s: the chest stays on machines, triceps on pushdowns, at the weekly minimum', async (pain) => {
     const week = await weekOf({ ...MUSCLE, pain });
@@ -146,6 +176,24 @@ describe('a sore shoulder or neck', () => {
     for (const n of chest) expect(['Flat Chest Press Machine', 'Converging Chest Press', 'Pec Deck / Cable Fly', 'Cable Fly', 'Push-up', 'Incline Push-up']).toContain(n);
     for (const e of week.flatMap((d) => d.exercises).filter((x) => groupOf(x) === 'triceps')) expect(e.engineName).toMatch(/Pushdown|Kickback/);
     for (const g of ['piept', 'spate', 'triceps']) expect(setsOf(week)[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
+  }, 30000);
+
+  it.each(['umar-drept', 'gat'])('%s: no shrug or pullover, and the slot they leave does not cost the hamstrings', async (pain) => {
+    // V-taper in a gym: a hyperextension took the slot the day before legs, and the leg curl went from 5 sets to none.
+    const taper = { sex: 'm', days: 4, data: { experience: 'intermediar', age: 35, goal: 'masa', focusPreset: 'v-taper' } };
+    const before = await weekOf(taper);
+    const week = await weekOf({ ...taper, pain });
+    expect(setsOf(before)['picioare-hamstrings']).toBe(5);
+    expect(names(week).filter((n) => /shrug|pullover|hyperextension/i.test(n))).toEqual([]);
+    expect(setsOf(week)['picioare-hamstrings']).toBeGreaterThanOrEqual(5);
+    expect(setsOf(week).spate).toBeGreaterThanOrEqual(weeklyMinimums().spate);
+  }, 30000);
+
+  it('at 63 with only a bar the row under the bar takes the sets of the shrug: ten for the back', async () => {
+    const week = await weekOf({ ...BAR_AT_63, pain: 'umar-drept' });
+    expect(names(week).filter((n) => SHRUGS.includes(n))).toEqual([]);
+    expect(names(week)).toContain('Inverted Row Bar');
+    expect(setsOf(week).spate).toBeGreaterThanOrEqual(10);
   }, 30000);
 
   it('triceps done lying are not what replaces the overhead ones: pushdowns lead', async () => {
@@ -276,6 +324,21 @@ describe('a sore shoulder or neck', () => {
 });
 
 describe('a second session on the same day', () => {
+  it.each(['umar-drept', 'lombar', 'genunchi-stang'])('%s, told after the first lift of the morning: the evening half knows', async (pain) => {
+    await seed({ ...BAR, data: { ...BAR.data, equipmentProfile: HOME.bar } });
+    const morning = await composeOn(0);
+    expect(names([morning]).slice(1).filter((n) => HARDER[pain].includes(n))).not.toEqual([]);
+    vi.setSystemTime(new Date(2026, 8, 7, 8));
+    finish({ ...morning, exercises: morning.exercises.slice(0, 1) });
+    recordPainReport(pain, 2, Date.now());
+    await settle();
+    vi.setSystemTime(new Date(2026, 8, 7, 21));
+    invalidatePlanCache();
+    const evening = await getTodayWorkout({});
+    expect(evening.exercises.length).toBeGreaterThan(2);
+    expect(names([evening]).filter((n) => HARDER[pain].includes(n))).toEqual([]);
+  }, 30000);
+
   it.each([['dumbbells', 'cot-stang', 'intermediar'], ['bar', 'incheietura-dreapta', 'intermediar'], ['nothing', 'cot-stang', 'intermediar', 3]])(
     '%s at home, %s: the muscles that rest are not all there is in it', async (home, pain, experience, days = 4) => {
       await seed({ sex: 'm', days, data: { experience, goal: 'masa', age: 40, equipmentProfile: HOME[home] } });
@@ -299,14 +362,43 @@ describe('a sore elbow', () => {
     expect(names(week).some((n) => ['Cable Curl', 'Hammer Curl'].includes(n))).toBe(true);
   }, 30000);
 
-  it('at home with dumbbells the triceps rest and the plan says why', async () => {
-    const week = await weekOf({ ...HIM, home: 'dumbbells', pain: 'cot-stang' });
+  it.each(['cot-stang', 'incheietura-dreapta'])('%s, only a bar at home: no forearm lift, in the plan, in a swap list or in the evening', async (pain) => {
+    const forearm = (list) => list.filter((n) => groupOf({ engineName: n }) === 'antebrate');
+    const week = await weekOf({ ...BAR, pain });
+    expect(forearm(names(week))).toEqual([]);
+    const day = week[0].exercises.map((e) => e.engineName);
+    expect(forearm(GRIP.flatMap((n) => resolveSwapPickList(n, 0, [n, ...day]).rows.map((r) => r.engineName)))).toEqual([]);
+    vi.setSystemTime(Date.now() + 4 * 3600000);
+    invalidatePlanCache();
+    expect(forearm(names([await getTodayWorkout({})]))).toEqual([]);
+  }, 30000);
+
+  it.each([['bar', 9], ['dumbbells', 6]])('at home (%s) the triceps do push-ups with the hands raised, %i sets, and no other muscle pays', async (home, sets) => {
+    const week = await weekOf({ ...BAR, home, pain: 'cot-stang' });
+    expect(names(week).filter((n) => groupOf({ engineName: n }) === 'triceps').every((n) => n === 'Close-Grip Incline Push-up')).toBe(true);
+    expect(setsOf(week).triceps).toBe(sets);
+    for (const g of ['piept', 'spate', 'umeri', 'biceps', 'picioare-quads', 'picioare-hamstrings']) expect(setsOf(week)[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
+    // Named on the days without a lift for them, and only then.
+    expect(week.map((d) => !!leftForNextText(d))).toEqual(week.map((d) => !setsOf([d]).triceps));
+  }, 30000);
+
+  it('the push-up takes the place of the fifth chest lift, the day does not get longer', async () => {
+    const taper = { sex: 'm', days: 5, data: { experience: 'avansat', age: 24, goal: 'forta', focusPreset: 'v-taper', weight: 95 } };
+    const [healthy] = await daysAt('bar', taper, [], [0]);
+    const [sore] = await daysAt('bar', taper, ['cot-stang'], [0]);
+    expect(names([sore])).toContain('Close-Grip Incline Push-up');
+    expect(sore.exercises.length).toBe(healthy.exercises.length);
+    expect(setsOf([sore]).piept).toBeGreaterThanOrEqual(weeklyMinimums().piept);
+  }, 30000);
+
+  it('where that push-up would cost another muscle its minimum the triceps rest, and the plan says why', async () => {
+    const week = await weekOf({ ...BAR_AT_63, pain: 'cot-stang' });
     expect(setsOf(week).triceps ?? 0).toBe(0);
-    expect(setsOf(week).biceps).toBeGreaterThanOrEqual(weeklyMinimums().biceps);
+    for (const g of ['biceps', 'umeri']) expect(setsOf(week)[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
     const said = week.map((d) => leftForNextText(d)).filter(Boolean);
-    expect(said).toContain('Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: tricepsul.');
+    expect(said).toContain('Azi las in pace, ca te doare: tricepsul. Spune-mi cand nu te mai doare.');
     setLocale('en');
-    expect(week.map((d) => leftForNextText(d)).filter(Boolean)).toContain('You said something hurts, so these wait for next time: triceps.');
+    expect(week.map((d) => leftForNextText(d)).filter(Boolean)).toContain('Leaving these alone today, because it hurts: triceps. Tell me when it stops hurting.');
   }, 30000);
 });
 
@@ -319,6 +411,40 @@ describe('a sore lower back, or lower-back lifts refused', () => {
     expect(names(week)).not.toContain('T-Bar Row Machine');
     for (const e of week.flatMap((d) => d.exercises).filter((x) => groupOf(x) === 'core')) expect(e.engineName).toMatch(/Pallof|Plank|Dead Bug/);
     expect(setsOf(week).spate).toBeGreaterThanOrEqual(weeklyMinimums().spate);
+  }, 30000);
+
+  it('with only a bar and the neck sore as well: no loaded walk, no shrug, and the back still gets its ten sets', async () => {
+    await seed({ ...BAR, data: { ...BAR.data, equipmentProfile: HOME.bar } });
+    for (const part of ['lombar', 'gat']) recordPainReport(part, 2, Date.now());
+    const week = [];
+    for (const d of DAYS[3]) {
+      week.push(await composeOn(d));
+      finish(week.at(-1));
+      await settle();
+    }
+    expect(names(week).filter((n) => [...CARRIES, ...SHRUGS].includes(n))).toEqual([]);
+    expect(setsOf(week).spate).toBeGreaterThanOrEqual(10);
+  }, 30000);
+
+  it('at home the hamstrings slide the heels on the floor, and no other muscle pays', async () => {
+    const week = await weekOf({ ...BAR, pain: 'lombar' });
+    expect(names(week)).toContain('Slider Hamstring Curl');
+    for (const g of ['picioare-hamstrings', 'triceps', 'fese']) expect(setsOf(week)[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
+  }, 30000);
+
+  it('on the last day of the week they do not take the sets the thighs are still short of', async () => {
+    // The thighs had that day off, so they needed nothing "today": they ended the week with 7 sets.
+    const p = { sex: 'm', days: 3, data: { experience: 'avansat', age: 30, goal: 'forta', focusPreset: 'shoulders', weight: 80 } };
+    const second = (await daysAt('bar', p, ['lombar'], [0, 2, 4, 7, 9, 11])).slice(3);
+    for (const g of ['picioare-quads', 'gambe']) expect(setsOf(second)[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
+  }, 30000);
+
+  it('when the slide finds no place in the day the hamstrings rest and the plan says so', async () => {
+    const p = { sex: 'f', days: 2, data: { experience: 'intermediar', age: 33, goal: 'slabire', focusPreset: 'arms', weight: 64 } };
+    for (const day of await daysAt('dumbbells', p, ['lombar'], [0, 3, 7, 10])) {
+      expect(setsOf([day])['picioare-hamstrings'] ?? 0).toBe(0);
+      expect(leftForNextText(day)).toBe('Azi las in pace, ca te doare: hamstringii. Spune-mi cand nu te mai doare.');
+    }
   }, 30000);
 
   it.each(BOTH)('%s: with only a bar the shoulders do pike push-ups, nothing standing overhead', async (_, more) => {
@@ -348,6 +474,69 @@ describe('a sore wrist, hip, ankle or chest', () => {
 
   it('with dumbbells and a sore ankle the calves are done sitting', async () => {
     expect(names(await weekOf({ ...HIM, home: 'dumbbells', pain: 'glezna-dreapta' }))).toContain('Seated DB Calf Raise');
+  }, 30000);
+
+  it('a sore ankle at home: the seated raise with the bar opens light, and only where a loaded one was', async () => {
+    const calves = (week) => week.flatMap((d) => d.exercises).filter((e) => groupOf(e) === 'gambe');
+    const raise = calves(await weekOf({ ...BAR, home: 'both', data: { ...BAR.data, age: 30 }, pain: 'glezna-dreapta' }));
+    expect(raise.map((e) => e.engineName)).toContain('Seated BB Calf Raise');
+    // It opened with 100 kg on the knees.
+    for (const e of raise) expect(e.targetKg).toBeLessThanOrEqual(45);
+    expect(calves(await weekOf(BAR_AT_63)).map((e) => e.engineName)).toEqual(['Tibialis Raise']);
+    expect(calves(await weekOf({ ...BAR_AT_63, pain: 'glezna-dreapta' })).map((e) => e.engineName)).toEqual(['Tibialis Raise']);
+  }, 30000);
+
+  const THRUST = 'Hip Thrust';
+  const thrustOn = async (day) => {
+    const plan = await composeOn(day);
+    finish(plan);
+    await settle();
+    return plan.exercises.find((e) => e.engineName === THRUST).targetKg;
+  };
+  const withABar = { ...BAR, data: { ...BAR.data, equipmentProfile: HOME.bar } };
+
+  it('a hip thrust he never did: half the load while the hip is sore, no climbing, and up again once it is fine', async () => {
+    await seed(withABar);
+    const healthy = [];
+    for (const d of DAYS[3]) healthy.push(await thrustOn(d));
+    expect(healthy).toEqual([100, 110, 120]);
+    await seed(withABar);
+    recordPainReport('sold', 2, Date.now());
+    const sore = [];
+    for (const d of DAYS[3]) sore.push(await thrustOn(d));
+    expect(sore).toEqual([50, 50, 50]);
+    vi.setSystemTime(new Date(2026, 8, 12, 9));
+    recordPainCleared('sold', Date.now());
+    expect(await thrustOn(7)).toBeGreaterThan(50);
+  }, 30000);
+
+  it('the hip told again after three weeks: the load still waits when the first report has run out', async () => {
+    const inWeekSeven = async (again) => {
+      await seed(withABar);
+      recordPainReport('sold', 2, Date.now());
+      await thrustOn(0);
+      await did(21, [['Barbell Row', 60, 8, 3]]);
+      if (again) recordPainReport('sold', 2, Date.now());
+      for (const d of [35, 37, 39]) await did(d, [[THRUST, 50, 12, 3]]);
+      return thrustOn(44);
+    };
+    expect(await inWeekSeven(false)).toBeGreaterThan(50);
+    expect(await inWeekSeven(true)).toBe(50);
+  }, 30000);
+
+  it('a hip thrust he did before the hip began to hurt keeps its load', async () => {
+    const next = async (sore) => {
+      await seed(withABar);
+      // One he never said was over, two months ago, does not make the lift new.
+      if (sore) recordPainReport('sold', 2, Date.now() - 60 * 86400000);
+      for (const d of DAYS[3]) await did(d, [[THRUST, [80, 90, 100][DAYS[3].indexOf(d)], 8, 3], ['Barbell Row', 60, 8, 3]]);
+      await onMonday(7);
+      if (sore) recordPainReport('sold', 2, Date.now());
+      return thrustOn(7);
+    };
+    const load = await next(false);
+    expect(load).toBeGreaterThanOrEqual(100);
+    expect(await next(true)).toBe(load);
   }, 30000);
 
   it('a stand-in replaces what the pain took out, it does not bring in a muscle he did not train', async () => {
@@ -388,7 +577,7 @@ describe('one check for every lift the coach brings in from outside the plan', (
     await seed({ ...MUSCLE, data: { ...MUSCLE.data, equipmentProfile: HOME.bar } });
     const rows = resolveSwapPickList('Pull-up', 0, ['Pull-up']).rows.map((r) => r.engineName);
     expect(rows).toContain('Weighted Pull-up'); // his own pick, lower in the list
-    expect(rows[0]).toBe('Band-Assisted Pull-up');
+    expect(rows[0]).toBe('Barbell Row'); // he has no band
     expect(bringInGate()('Weighted Pull-up')).toBe(false);
   });
 

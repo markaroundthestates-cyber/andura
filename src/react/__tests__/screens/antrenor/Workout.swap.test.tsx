@@ -280,11 +280,11 @@ async function walkOrder(count: number): Promise<string[]> {
 }
 
 describe('Workout swap — "Aparat ocupat" defer is MUSCLE-AWARE', () => {
-  it('a chest press SKIPS PAST triceps work and lands after a leg exercise', async () => {
+  it('a chest press lands after a leg exercise, and the triceps work waits behind it', async () => {
     // [chest press (busy, barbell) , triceps pushdown (cable) , leg press (machine)].
     // Equipment-only would land it after the pushdown (different machine) — but the
     // pushdown pre-fatigues the press's triceps synergists, so it must skip to the
-    // leg press (different machine AND muscle-safe).
+    // leg press (different machine AND muscle-safe), and take the pushdown along.
     vi.mocked(getTodayWorkout).mockResolvedValueOnce({
       ...SWAP_FIXTURE,
       exerciseCount: 3,
@@ -301,12 +301,12 @@ describe('Workout swap — "Aparat ocupat" defer is MUSCLE-AWARE', () => {
 
     // No sheet, no navigate — it deferred in-session.
     expect(screen.queryByTestId('swap-pick-sheet')).not.toBeInTheDocument();
-    // Resulting order: triceps + leg press leapfrog, chest press lands LAST (after
-    // the leg press), NOT in slot 1 right behind the triceps pushdown.
+    // Resulting order: the leg press leapfrogs, the chest press lands after it, and
+    // the triceps pushdown never stands before the bar press.
     const order = await walkOrder(3);
-    expect(order[0]).toContain('extensii triceps'); // pushdown is current now
-    expect(order[1]).toContain('presa picioare'); // leg press next
-    expect(order[2]).toContain('inclinat cu bara'); // chest press landed after legs
+    expect(order[0]).toContain('presa picioare'); // leg press is current now
+    expect(order[1]).toContain('inclinat cu bara'); // chest press landed after legs
+    expect(order[2]).toContain('extensii triceps'); // pushdown last
   });
 
   it('a back lift (pulldown) SKIPS PAST a biceps curl and lands after legs', async () => {

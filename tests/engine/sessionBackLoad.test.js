@@ -9,6 +9,7 @@ import { useWorkoutStore } from '../../src/react/stores/workoutStore';
 import { getExerciseMetadata } from '../../src/engine/exerciseLibrary.js';
 import { isUnsupportedRow } from '../../src/engine/movementExclusion.js';
 import { isBarBench, isBarSquat, isHeavyHinge } from '../../src/engine/dp/backLoad.js';
+import { weeklyMinimums } from '../../src/engine/schedule/weeklyMevFloor.js';
 import { saveReadiness } from '../../src/engine/readiness.js';
 import { incrementRefusal } from '../../src/engine/schedule/scheduleAdapter/refusalFlowStorage.js';
 
@@ -128,17 +129,20 @@ it('the evening does not bring the third heavy lift of the day', async () => {
 
 it('the evening half of a day started in the morning gets the same swap and no extra sets', async () => {
   const p = person(3, { equipmentProfile: ['barbell'] });
+  const sets = (xs) => xs.reduce((s, e) => s + e.sets, 0);
   const evening = async (flags) => {
     await seed(p, flags);
     train(barHistory());
-    finish(await composeOn(0));
-    await new Promise((r) => setTimeout(r, 20));
-    const whole = await composeOn(2);
+    for (const d of [0, 2]) { finish(await composeOn(d)); await new Promise((r) => setTimeout(r, 20)); }
+    const whole = await composeOn(4);
     finish({ ...whole, exercises: whole.exercises.slice(0, 2) });
     await new Promise((r) => setTimeout(r, 20));
-    vi.setSystemTime(MONDAY + 2 * DAY + 14 * 3600000);
+    vi.setSystemTime(MONDAY + 4 * DAY + 14 * 3600000);
     invalidatePlanCache();
-    return getTodayWorkout({});
+    const rest = await getTodayWorkout({});
+    // What the morning left, whichever two lifts it opened with.
+    expect(sets(rest.exercises)).toBe(sets(whole.exercises.slice(2)));
+    return rest;
   };
   const off = await evening(OFF);
   expect(off.coachAdaptations).toContainEqual({ kind: 'second-session', cause: 'finish' });
@@ -146,8 +150,36 @@ it('the evening half of a day started in the morning gets the same swap and no e
   const rest = await evening();
   expect(names(rest).some(isHeavyHinge)).toBe(false);
   expect(kinds(rest)).toBeLessThanOrEqual(2);
-  const sets = (xs) => xs.reduce((s, e) => s + e.sets, 0);
-  expect(sets(rest.exercises)).toBe(sets(off.exercises));
+}, 60000);
+
+it.each([['masa', 'piept'], ['masa', 'umeri'], ['forta', 'umeri']])('three full-body days with a bar, %s: %s gets the slot of a group on its day off', async (goal, short) => {
+  // Triceps and hamstrings had 9 sets of their 6, and this group 6 or 3 of its 8.
+  const sets = weekSets(await week(person(3, { goal, equipmentProfile: ['barbell'] })));
+  for (const g of [short, 'triceps', 'picioare-hamstrings']) expect(sets[g], g).toBeGreaterThanOrEqual(weeklyMinimums()[g]);
+}, 60000);
+
+/** Weeks of three full-body days from the first Monday on, each day done as planned: the sets of week `n`. */
+const setsOfWeek = async (n, data) => {
+  await seed(person(3, data));
+  const days = [];
+  for (const d of Array.from({ length: n }, (_, w) => WEEKDAYS[3].map((x) => w * 7 + x)).flat()) {
+    days.push(await composeOn(d));
+    finish(days.at(-1));
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return weekSets(days.slice(-3));
+};
+
+it('at 68, with a cap on the sets of a day, nobody gives a slot for it: triceps and hamstrings keep six sets', async () => {
+  const him = { age: 68, weight: 80 };
+  expect((await setsOfWeek(4, him))['picioare-hamstrings']).toBe(6);
+  expect((await setsOfWeek(5, him)).triceps).toBe(6);
+}, 60000);
+
+it.each([['dumbbells', 'picioare-quads', ['dumbbell']], ['a bar and dumbbells', 'biceps', ['barbell', 'dumbbell']]])('the lighter fourth week with %s: %s are not left without a slot', async (_n, g, equipmentProfile) => {
+  // One of the three days had none: 6 sets of 8. Nobody is seated later in a deload, and a loaded walk kept its slot.
+  const sets = await setsOfWeek(4, { experience: 'avansat', age: 44, goal: 'slabire', weight: 82, equipmentProfile: [...equipmentProfile, 'bodyweight'] });
+  for (const m of [g, 'triceps', 'picioare-hamstrings']) expect(sets[m], m).toBeGreaterThanOrEqual(weeklyMinimums()[m]);
 }, 60000);
 
 describe('S2 - the squat, then the hinge, then the unsupported row', () => {

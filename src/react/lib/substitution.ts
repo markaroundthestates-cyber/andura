@@ -57,6 +57,7 @@ import { toExerciseDisplay } from './exerciseDisplay';
 import { bentOver, OWN_BODY, wallVersion } from '../../engine/dp/barReady.js';
 import { bringInGate, buildSwappedExercise, hardLiftsDone, mayPickBar, profileTierNow, tierForExperience } from './scheduleAdapterAggregate';
 import { swapExclusions } from './exclusions';
+import { plannedSets } from './timeCut';
 import { useOnboardingStore } from '../stores/onboardingStore';
 import { availableEquipmentFor } from '../../engine/schedule/scheduleAdapter/availableEquipment.js';
 import type { PlannedExercise } from './engineWrappers';
@@ -65,6 +66,19 @@ import type { PlannedExercise } from './engineWrappers';
 function homeGate(): ((name: string) => boolean) | null {
   const equipmentProfile = useOnboardingStore.getState().data.equipmentProfile ?? [];
   return availableEquipmentFor({ equipmentProfile }, []).noBar ? usedVariantEquipmentGate({ equipmentProfile }) : null;
+}
+
+/**
+ * What a list may offer: only lifts his own profile has the equipment for, at a home with a bar too; null = no
+ * profile. Only where a list is built: canDoExercise also judges the lifts he has and those of a host in another gym.
+ * With a bar at home, a guest also has what the host's day shows, and in a gym everything.
+ */
+export function ownGear(): ((name: string) => boolean) | null {
+  const equipmentProfile = useOnboardingStore.getState().data.equipmentProfile ?? [];
+  const noBar = homeGate();
+  if (noBar || equipmentProfile.length === 0 || !isEnabled('dp_no_bar_no_bar_lifts_v1')) return noBar;
+  const room = (useWorkoutStore.getState().sessionPlanOptions?.livePlan?.exercises ?? []).map((e) => getExerciseMetadata(e.engineName)?.equipment_type ?? '');
+  return room.includes('machine') || room.includes('cable') ? null : usedVariantEquipmentGate({ equipmentProfile: [...equipmentProfile, ...room] });
 }
 
 /** Nothing to load: today's "Fara aparate", or a profile of only his own body. */
@@ -417,7 +431,7 @@ function swapPickList(
 
   // The empty sheet still names the group ("Nu am alt exercitiu pentru biceps").
   const none = { rows: [], originalName, muscleGroup: firm && muscleGroup !== 'unknown' ? muscleGroupLabel(muscleGroup) : '' };
-  if (muscleGroup === 'unknown' || (items.length === 0 && !nothingToLoad())) return none;
+  if (muscleGroup === 'unknown') return none;
 
   // §C6 audit fix — subtract the per-exercise equipment-missing set (the SPECIFIC
   // names the user marked "Aparat lipsa", canonical-aware via
@@ -449,8 +463,9 @@ function swapPickList(
   const first = kinder ? ready.find((it) => it.name === kinder) : best;
   const fits = !first || (ready.length === here.length && !kinder) ? here
     : [first, ...ready.filter((it) => it !== first), ...here.filter((it) => !ready.includes(it))].map((it, i) => ({ ...it, prePick: i === 0 }));
-  // dp_bodyweight_ladder_v1 — nothing to load: the easier and harder versions of the lift come first.
-  const versions = isEnabled('dp_bodyweight_ladder_v1') && nothingToLoad()
+  // dp_bodyweight_ladder_v1 — nothing to load, or nothing else left for the muscle at his home: the easier
+  // and harder versions of the lift come first.
+  const versions = isEnabled('dp_bodyweight_ladder_v1') && (nothingToLoad() || (fits.length === 0 && ownGear() !== null))
     ? otherRungs(engineName).filter((n) => !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
     : [];
   const version = (name: string) => ({ name, prePick: false, isBodyweight: true });
@@ -512,9 +527,10 @@ export function manualSwapRows(
 ): SwapPickRow[] {
   if (useWorkoutStore.getState().sessionBodyweightOnly) return [];
   const key = movementKeyOf(engineName);
+  const gear = ownGear();
   return Object.entries(EXERCISE_METADATA)
     .filter(([name, m]) => m.status === 'MANUAL' && name !== engineName && !excludeNames.includes(name)
-      && movementKeyOf(name) === key && mayOfferExercise(name))
+      && movementKeyOf(name) === key && mayOfferExercise(name) && gear?.(name) !== false)
     .map(([name]) => ({
       exercise: buildSwappedExercise(name, exIdx, 'Schimbat la cerere', prescribedSets),
       engineName: name,
@@ -630,7 +646,7 @@ function resolveCascade(
  * @param exercises the session list AFTER the swap was applied at swapIdx
  * @param swapIdx index of the just-swapped slot
  * @param targetEngineName English canonical name swapped IN at swapIdx
- * @param gone lifts that may not come in either (on the station he just said is missing)
+ * @param gone lifts that may not come in either (on the station he just said is missing, or the one he just gave up)
  * @returns the same array reference when nothing collides, else a new list with
  *   the colliding downstream slot(s) substituted
  */
@@ -655,7 +671,8 @@ export function dedupQueueAfterSwap(
     if (typeof name !== 'string' || name.length === 0) continue;
     if (movementKeyOf(name) !== targetKey) continue;
     // Colliding pending slot — find a movement-distinct same-muscle substitute.
-    const { rows } = resolveSwapPickList(name, i, [...exclude, ...gone], [], undefined, (next ?? exercises).map((e) => e.engineName ?? e.name));
+    // It keeps the sets the plan gave this slot.
+    const { rows } = resolveSwapPickList(name, i, [...exclude, ...gone], [], isEnabled('swap_remaining_sets_v1') ? plannedSets(ex) : undefined, (next ?? exercises).map((e) => e.engineName ?? e.name));
     const pick = rows.find((r) => movementKeyOf(r.engineName) !== targetKey && mayPutIn(r.engineName));
     if (!pick) continue; // last-option guard — leave the slot rather than empty it
     if (next === null) next = exercises.slice();
@@ -688,9 +705,9 @@ export function mayOfferExercise(name: string): boolean {
 }
 
 /** The lifts of this muscle he may not get, once he excluded or pinned any, or the rows bent over are out for
- *  his back: left out before the short list is cut, so the next good ones take their rows. */
+ *  his back, or his home has not the equipment: left out before the short list is cut, so the next good ones take their rows. */
 function barredSiblings(engineName: string): string[] {
-  const gate = homeGate();
+  const gate = ownGear();
   const tokens = swapExclusions()?.tokens;
   if (getMissingEquipmentExercises().length === 0 && painHeldNames().length === 0 && !gate
     && !tokens?.has(LUMBAR_REFUSED_SENTINEL) && !hasSorePart(tokens)) return [];

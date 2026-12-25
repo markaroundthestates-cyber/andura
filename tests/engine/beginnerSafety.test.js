@@ -152,7 +152,8 @@ describe('a sore back or a refused hinge', () => {
     const { rows } = resolveSwapPickList('DB Row', 0, ['DB Row']);
     const all = [...rows, ...manualSwapRows('DB Row', 0)].map((r) => r.engineName);
     expect(all.filter((n) => BENT_OVER.includes(n) && EXERCISE_METADATA[n].equipment_type === 'barbell')).toEqual([]);
-    expect(rows.length).toBeGreaterThanOrEqual(4);
+    // A bar, dumbbells and the floor: no cable or machine he does not have, no shrug for a sore back.
+    expect(rows.map((r) => r.engineName).sort()).toEqual(['Chest-Supported DB Row', 'Inverted Row Bar']);
     expect(rows.map((r) => r.prePick)).toEqual(rows.map((_, i) => i === 0));
   }, 30000);
 
@@ -174,7 +175,9 @@ describe('a sore back or a refused hinge', () => {
     await week(person(3, BAR, more), undefined, before);
     for (const n of ['Pull-up', 'Chin-up', 'Inverted Row Bar']) {
       const rows = resolveSwapPickList(n, 0, [n]).rows.map((r) => r.engineName);
-      expect(rows.length, n).toBeGreaterThanOrEqual(3);
+      // A bar and the floor leave a beginner one or two.
+      expect(rows.length, n).toBeGreaterThan(0);
+      expect(rows.filter((r) => !BAR.includes(EXERCISE_METADATA[r].equipment_type)), n).toEqual([]);
       expect(rows.filter((r) => BENT_OVER.includes(r)), n).toEqual([]);
     }
   }, 30000);

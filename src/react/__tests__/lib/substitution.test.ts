@@ -3,7 +3,7 @@
 // cascade/ranking ever stops producing a named alternative (anti-recurrence of
 // the audit's "verde pe gol" — green tests on an empty feature).
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import {
   resolveBusySwap,
   resolveRefusalSwap,
@@ -12,9 +12,11 @@ import {
   recomposeWithBusyTypes,
   availableTypesExcludingBusy,
   dedupQueueAfterSwap,
+  manualSwapRows,
 } from '../../lib/substitution';
 import { movementKey } from '../../../engine/sessionBuilder.js';
 import { getExerciseMetadata } from '../../../engine/exerciseLibrary.js';
+import { DB } from '../../../db.js';
 import { setMissingEquipmentExercises } from '../../../engine/schedule/scheduleAdapter.js';
 import { useOnboardingStore } from '../../stores/onboardingStore';
 import { isExcludedMovement, buildExclusionTokens } from '../../../engine/movementExclusion.js';
@@ -128,6 +130,11 @@ describe('dedupQueueAfterSwap — remaining queue re-deduped against the swap ta
     ];
     const out = dedupQueueAfterSwap(list, 1, 'DB Lateral Raise');
     expect(out[0]).toBe(list[0]); // earlier lateral untouched
+  });
+
+  it('the later slot keeps the 2 sets it had, not 3', () => {
+    const list = [plan('Neutral-Grip Lat Pulldown', 'a0'), { ...plan('Lat Pulldown', 'a1'), sets: 2 }];
+    expect(dedupQueueAfterSwap(list, 0, 'Neutral-Grip Lat Pulldown')[1]).toMatchObject({ engineName: 'Cable Row', sets: 2 });
   });
 });
 
@@ -410,6 +417,33 @@ describe('resolveSwapPickList — refused patterns are never offered', () => {
   it('no refusals → the squats stay in the list', () => {
     const { rows } = resolveSwapPickList('Leg Press', 0);
     expect(rows.some((r) => isExcludedMovement(r.engineName, tok(r.engineName), excl))).toBe(true);
+  });
+});
+
+describe('resolveSwapPickList — only what his home has', () => {
+  afterEach(() => useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: [] } })));
+  const DAY = ['Flat Barbell Bench', 'OHP', 'Hip Thrust', 'Inverted Row Bar', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'EZ-bar Preacher Curl', 'Lying Triceps Extension EZ-bar'];
+  const types = (rows: readonly { engineName: string }[]) => new Set(rows.map((r) => getExerciseMetadata(r.engineName)?.equipment_type));
+
+  it('a home with only a bar: bar and bodyweight rows', () => {
+    const lists = (name: string, i: number) => resolveSwapPickList(name, i, DAY, [], 3, DAY).rows;
+    expect(types(DAY.flatMap(lists)).has('machine')).toBe(true);
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: ['barbell', 'bodyweight'] } }));
+    expect([...types(DAY.flatMap(lists))].sort()).toEqual(['barbell', 'bodyweight']);
+    expect(resolveSwapPickList('Flat Barbell Bench', 0, DAY, [], 3, DAY).rows[0]!.prePick).toBe(true);
+  });
+
+  it('a sore back leaves no other shoulder lift: the version against the wall, not an empty list', () => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: ['barbell', 'bodyweight'] } }));
+    DB.set('pain-cdl', [{ type: 'pain', region: 'lombar', intensity: 2, ts: Date.now() }]);
+    expect(resolveSwapPickList('Pike Push-up', 0, ['Pike Push-up'], [], 3, ['Pike Push-up']).rows.map((r) => r.engineName)).toEqual(['Wall Pike Push-up']);
+  });
+
+  it('a lift he may only pick himself, on a cable, is not listed at a home with a bar and dumbbells', () => {
+    const own = () => manualSwapRows('DB Lateral Raise', 0, ['DB Lateral Raise'], 3).map((r) => r.engineName);
+    expect(own()).toContain('Egyptian Lateral Raise');
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, equipmentProfile: ['barbell', 'dumbbell', 'bodyweight'] } }));
+    expect(own()).not.toContain('Egyptian Lateral Raise');
   });
 });
 

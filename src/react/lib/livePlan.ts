@@ -29,7 +29,7 @@ export function composeLivePlan(live: LivePlan): PlannedWorkoutOutput {
     }
     const taken = [...hostNames, ...exercises.map((x) => x.engineName ?? x.name)];
     // No doable alternative = the slot drops.
-    const alt = myAlternative(e.engineName, i, taken, e.sets, fits, hostNames);
+    const alt = myAlternative(e.engineName, i, taken, e.sets, fits, hostNames, hostNames);
     if (alt) exercises.push({ ...alt, swapReason: t('live.altReason'), ...(isEnabled('live_order_sync_v1') ? { liveOf: e.engineName } : {}) });
   });
   return {

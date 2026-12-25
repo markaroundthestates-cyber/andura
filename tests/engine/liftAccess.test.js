@@ -15,6 +15,7 @@ import { resolveSubstitute } from '../../src/engine/dp/painMemory.js';
 import { doneLately, keptLifts } from '../../src/engine/regularLifts.js';
 import { addMissingEquipmentExercise } from '../../src/engine/schedule/scheduleAdapter.js';
 import { isBodyweightExercise } from '../../src/engine/bodyweightLoad.js';
+import { isUnsupportedRow } from '../../src/engine/movementExclusion.js';
 import { composeLivePlan } from '../../src/react/lib/livePlan';
 import { buildSwappedExercise, profileTierNow } from '../../src/react/lib/scheduleAdapterAggregate';
 import { sessionListUnderLimits } from '../../src/react/lib/sessionLimits';
@@ -396,7 +397,11 @@ describe('A6 from 60 on a lift of his own whole body waits for his first set', (
   }, 30000);
 
   it('a swap that doubles a later row leaves that row, rather than a pull-up', async () => {
-    const swapped = () => dedupQueueAfterSwap(day(['Barbell Row', 'Inverted Row Bar']), 0, 'Barbell Row');
+    // Without the shrug, the pull-up is the only other back lift a bar gives.
+    const swapped = () => {
+      addMissingEquipmentExercise('BB Shrug', 'workout');
+      return dedupQueueAfterSwap(day(['Barbell Row', 'Inverted Row Bar']), 0, 'Barbell Row');
+    };
     await seed(old(3, BAR), OFF);
     expect(engineNames(swapped())[1]).toBe('Pull-up');
     await seed(old(3, BAR));
@@ -453,6 +458,55 @@ describe('A7 a guest in a live session', () => {
     // Never done: above what he lifts.
     expect(names([composeLivePlan(live(['Front Squat']))])).not.toContain('Front Squat');
   }, 30000);
+
+  describe('at the home of a host with a bar', () => {
+    const BAR_DAY = ['Flat Barbell Bench', 'Barbell Row', 'Pull-up', 'OHP', 'Pike Push-up', 'EZ-bar Preacher Curl', 'Lying Triceps Extension EZ-bar'];
+    const mine = async (data, sore, lifts = BAR_DAY) => {
+      await seed(person(3, undefined, data));
+      if (sore) DB.set('pain-cdl', [{ type: 'pain', region: sore, intensity: 2, ts: Date.now() }]);
+      return names([composeLivePlan(live(lifts))]);
+    };
+    const move = (n) => movementKey(n, EXERCISE_METADATA[n]);
+
+    it('with a sore shoulder: a push-up, not a machine', async () => {
+      const got = await mine({}, 'umar-drept');
+      expect(got).toHaveLength(BAR_DAY.length);
+      expect(got[0]).toBe('Push-up');
+      expect(got.map((n) => EXERCISE_METADATA[n].equipment_type)).not.toContain('machine');
+      // A cable in the host's day: he trains in a gym.
+      expect((await mine({}, 'umar-drept', [...BAR_DAY, 'Cable Crunch Kneeling']))[0]).toBe('Flat Chest Press Machine');
+    }, 30000);
+
+    it('a push-up he cannot do for a whole set comes in the version he can', async () => {
+      const got = async (data, sore, lift, sex) => {
+        await seed(person(3, undefined, data, sex));
+        if (sore) DB.set('pain-cdl', [{ type: 'pain', region: sore, intensity: 2, ts: Date.now() }]);
+        const e = composeLivePlan(live([lift, 'Barbell Row', 'EZ-bar Preacher Curl'])).exercises[0];
+        return `${e.engineName} x${e.targetReps}${e.repsBand ? ` (${e.repsBand})` : ''}`;
+      };
+      expect(await got({ experience: 'incepator', age: 63 }, null, 'Incline Barbell Bench', 'f')).toBe('Wall Push-up x12');
+      expect(await got({ age: 35 }, 'lombar', 'OHP', 'f')).toBe('Wall Pike Push-up x12');
+      // He can do a set of these: the lift stays.
+      expect(await got({}, 'umar-drept', 'Flat Barbell Bench', 'm')).toMatch(/^Push-up x12/);
+    }, 30000);
+
+    it('at 61 no row bent over before the squat', async () => {
+      expect(await mine({ age: 61 }, null, ['Pull-up', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift']))
+        .toEqual(['Inverted Row Bar', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift']);
+    }, 30000);
+
+    it('a host with dumbbells and bands only: nothing that needs a bench for the hips or a pull-up bar', async () => {
+      const day = ['Goblet Squat', 'Band Leg Curl', 'Glute Walking Lunge', 'Standing DB Calf Raise'];
+      expect(await mine({ age: 28 }, null, day)).toEqual(['Goblet Squat', 'DB Romanian Deadlift', 'Glute Walking Lunge', 'Standing DB Calf Raise']);
+    }, 30000);
+
+    it('a beginner of 66 gets one shoulder press and one row with nothing under the chest, not two', async () => {
+      const got = await mine({ experience: 'incepator', age: 66 });
+      expect(got).toHaveLength(BAR_DAY.length);
+      expect(got.filter((n) => move(n) === move('OHP'))).toEqual(['DB Shoulder Press']);
+      expect(got.filter(isUnsupportedRow)).toEqual(['Barbell Row']);
+    }, 30000);
+  });
 });
 
 describe('A8 dumbbells before the bar bench at home', () => {

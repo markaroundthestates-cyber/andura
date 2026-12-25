@@ -20,7 +20,7 @@
 // safety-net reload is asserted via a setTimeout spy (no real wait).
 
 import type { JSX } from 'react';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, waitFor, cleanup } from '@testing-library/react';
 
 // Import swUpdate + its dependency singletons from ONE fresh module graph.
@@ -41,11 +41,26 @@ function makeHost(useHook: () => void): () => JSX.Element {
   };
 }
 
+// Every forced reload a test schedules is cancelled with it: the Account button test left one behind, and on a
+// slow run it fired after jsdom was gone ("window is not defined") and failed a green suite (2026-12-25).
+const realSetTimeout = window.setTimeout;
+let reloads: number[] = [];
+beforeEach(() => {
+  window.setTimeout = ((fn: () => void, ms?: number) => {
+    const id = realSetTimeout(fn, ms);
+    if (ms === 1200) reloads.push(id);
+    return id;
+  }) as typeof window.setTimeout;
+});
+
 afterEach(() => {
   cleanup();
   vi.doUnmock('virtual:pwa-register');
   vi.resetModules();
   vi.restoreAllMocks();
+  window.setTimeout = realSetTimeout;
+  reloads.forEach((id) => clearTimeout(id));
+  reloads = [];
 });
 
 describe('swUpdate — graceful in jsdom (no real virtual module)', () => {

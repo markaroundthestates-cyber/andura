@@ -75,9 +75,11 @@ export function fullbodyRotationPlan(groups, slots, n) {
  * @param {(g: string) => boolean} a.isProtected - group never gives a slot (focus)
  * @param {(g: string) => ({name: string}|null)} a.pickFor - best free exercise of a group
  * @param {(i: number, ex: {name: string}) => void} a.replace
+ * @param {boolean} [a.spares] - an unplanned group (core, forearms) gives up its only slot too, compound or not
+ * @param {((ex: {name: string}) => void)|null} [a.add] - seats a group that found no slot to take
  * @returns {number} swaps made
  */
-export function applyRotationSwaps({ chosen, order, skipDay, k, groupOf, isIsolation, isProtected, pickFor, replace }) {
+export function applyRotationSwaps({ chosen, order, skipDay, k, groupOf, isIsolation, isProtected, pickFor, replace, spares = false, add = null }) {
   const planned = new Set(order);
   const count = () => {
     const c = {};
@@ -103,11 +105,15 @@ export function applyRotationSwaps({ chosen, order, skipDay, k, groupOf, isIsola
       return -1;
     };
     let idx = victimOf((vg) => skipDay[vg] === k, true);
-    if (idx < 0) idx = victimOf((vg) => !planned.has(vg), false);
+    if (idx < 0) idx = victimOf((vg) => !planned.has(vg), spares);
     if (idx < 0) idx = victimOf((vg, cc) => (cc[vg] || 0) > 1, false);
-    if (idx < 0) continue;
+    if (idx < 0 && !add) continue;
     const ex = pickFor(g);
     if (!ex) continue;
+    if (idx < 0) {
+      add?.(ex);
+      continue;
+    }
     replace(idx, ex);
     swaps += 1;
   }

@@ -698,6 +698,7 @@
       "dropped": "Am scos {name} din sesiunea de azi.",
       "deferred": "Ocupat — am mutat {name} mai tarziu in sesiune.",
       "deferredStation": "Ocupat — am mutat mai tarziu {name} si {others}: acelasi scripete.",
+      "deferredOrder": "Ocupat — am mutat mai tarziu {name}, apoi {others}, ca sa nu te oboseasca inainte.",
       "skippedTitle": "Exercitii sarite",
       "skippedRestore": "Adauga la loc",
       "restored": "Ai adaugat {name} inapoi.",
@@ -807,7 +808,7 @@
       "budgetHonest": "Ai {budget} min; azi iti ajung ~{n}. Andura nu umple timpul cu volum in plus.",
       "leftForNext": "Azi, in {min} de minute, raman pe data viitoare: {groups}.",
       "leftForNextMore": "Azi, in {min} de minute, raman pe data viitoare: {groups} si inca {n}.",
-      "leftForPain": "Ai spus ca te doare ceva, asa ca azi raman pe data viitoare: {groups}.",
+      "leftForPain": "Azi las in pace, ca te doare: {groups}. Spune-mi cand nu te mai doare.",
       "intensityBanner": {
         "ariaLabel": "Intensitate sesiune",
         "plus": "Azi lucrezi mai greu: greutatile din lista sunt deja urcate.",
