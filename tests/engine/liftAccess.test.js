@@ -490,6 +490,12 @@ describe('A7 a guest in a live session', () => {
       expect(await got({}, 'umar-drept', 'Flat Barbell Bench', 'm')).toMatch(/^Push-up x12/);
     }, 30000);
 
+    it('a beginner gets what the floor and that bar can do, not a cable or a dumbbell', async () => {
+      const got = await mine({ experience: 'incepator', age: 70 }, null, ['Pull-up', 'Incline Barbell Bench', 'Meadows Row', 'Dip', 'OHP', 'Lying Triceps Extension EZ-bar']);
+      expect(got.filter((n) => !['barbell', 'bodyweight'].includes(EXERCISE_METADATA[n].equipment_type))).toEqual([]);
+      expect(got).toEqual(expect.arrayContaining(['Inverted Row Bar', 'Wall Pike Push-up']));
+    }, 30000);
+
     it('at 61 no row bent over before the squat', async () => {
       expect(await mine({ age: 61 }, null, ['Pull-up', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift']))
         .toEqual(['Inverted Row Bar', 'Barbell Back Squat (High Bar)', 'Romanian Deadlift']);

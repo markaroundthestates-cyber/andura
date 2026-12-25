@@ -15,6 +15,7 @@ import { manualSwapRows, recomposeWithBusyTypes, resolveSwapPickList } from '../
 import { getTodayWorkout, getWorkoutForDay } from '../../src/react/lib/engineWrappers';
 import { invalidatePlanCache } from '../../src/react/lib/planCache';
 import { useWorkoutStore } from '../../src/react/stores/workoutStore';
+import { sessionListUnderLimits } from '../../src/react/lib/sessionLimits';
 import { leftForNextText } from '../../src/react/lib/leftForNext';
 import { useScheduleStore, weekStartIso } from '../../src/react/stores/scheduleStore';
 import { setLocale } from '../../src/i18n/index.js';
@@ -543,6 +544,43 @@ describe('a sore wrist, hip, ankle or chest', () => {
     const p = { ...HER, days: 4, home: 'bar' };
     const calves = (week) => setsOf(week).gambe ?? 0;
     expect(calves(await weekOf({ ...p, pain: 'glezna-dreapta' }))).toBeLessThanOrEqual(calves(await weekOf(p)));
+  }, 30000);
+});
+
+describe('at home, when none of his weights will do any more', () => {
+  const at = async (home, pain, more = {}) => {
+    await seed({ ...BAR, ...more, data: { ...BAR.data, ...more.data, ...(home ? { equipmentProfile: HOME[home] } : {}) } });
+    recordPainReport(pain, 2, Date.now());
+  };
+
+  it.each([
+    ['bar', 'lombar', 'OHP', 'Wall Pike Push-up'],
+    ['bar', 'cot-stang', 'Lying Triceps Extension EZ-bar', 'Close-Grip Incline Push-up'],
+    ['dumbbells', 'cot-stang', 'DB Lying Triceps Extension', 'Close-Grip Incline Push-up'],
+    ['dumbbells', 'lombar', 'DB Romanian Deadlift', 'Slider Hamstring Curl'],
+  ])('%s, told in the middle of a workout (%s): %s becomes %s, not 0 sets', async (home, pain, lift, floor) => {
+    await at(home, pain, { data: { experience: 'incepator', age: 22 } });
+    const [first] = resolveSwapPickList(lift, 0, [lift]).rows;
+    expect([first?.engineName, first?.prePick]).toEqual([floor, true]);
+    const day = [lift, 'Plank'].map((engineName, i) => buildSwappedExercise(engineName, i, '', 3));
+    const now = sessionListUnderLimits(day, {});
+    expect(now.map((e) => [e.engineName, e.sets > 0])).toEqual([[floor, true], ['Plank', true]]);
+  }, 30000);
+
+  it('in a gym the list is the one with the machines', async () => {
+    await at(undefined, 'cot-stang');
+    expect(resolveSwapPickList('Lying Triceps Extension EZ-bar', 0, ['Lying Triceps Extension EZ-bar']).rows.map((r) => r.engineName)).not.toContain('Close-Grip Incline Push-up');
+  }, 30000);
+
+  // Her Pull-up is the row under the bar; the pain took the pull-up out and a 20 kg row bent over came in.
+  it.each([['umar-drept', 70], ['gat', 55]])('%s, a beginner of %i with only a bar keeps the row under the bar', async (pain, age) => {
+    const her = { sex: 'f', days: 4, home: 'bar', data: { experience: 'incepator', age, goal: 'slabire', weight: 68, height: 165 } };
+    const back = (week) => week.flatMap((d) => d.exercises).filter((e) => groupOf(e) === 'spate' && !/shrug/i.test(e.engineName));
+    const well = back(await weekOf(her));
+    const sore = back(await weekOf({ ...her, pain }));
+    expect(well.map((e) => e.engineName)).toContain('Inverted Row Bar');
+    expect(sore.map((e) => e.engineName)).toContain('Inverted Row Bar');
+    expect(sore.filter((e) => !well.some((w) => w.engineName === e.engineName) && e.targetKg > 0).map((e) => e.engineName)).toEqual([]);
   }, 30000);
 });
 

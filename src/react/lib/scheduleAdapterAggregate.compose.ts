@@ -32,7 +32,7 @@ import { resolveMaxKg } from '../../engine/dp/loadModel.js';
 import { onGymStations } from '../../engine/dp/gymProfile.js';
 import { onUsedVariants, usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { firstLoadByRisk, pinUnder } from '../../engine/dp/failRisk.js';
-import { sorePressTarget, soreThrustTarget } from '../../engine/dp/painLifts.js';
+import { painMarker, sorePressTarget, soreThrustTarget } from '../../engine/dp/painLifts.js';
 import { isHeldForPain } from '../../engine/dp/painMemory.js';
 import { doneLately, isSharedSession, keptLifts, regularLifts } from '../../engine/regularLifts.js';
 import { onLadders, ownRepsOf, slidesOwnReps } from '../../engine/dp/bodyweightLadder.js';
@@ -1968,6 +1968,7 @@ export async function composePlannedWorkoutToday(
         chosen: new Set(readProposals().swaps.map((s) => s.to)),
         // A sore lower back, or the deadlift refused (movementExclusion.js).
         noHinge: refusedNow?.tokens.has('deadlift') === true,
+        soreShoulder: refusedNow?.tokens.has(painMarker('umeri') ?? '') === true,
         dumbbellsToo: atHomeWith(userState.user, 'barbell') && atHomeWith(userState.user, 'dumbbell'),
       })
       : easierExercises;

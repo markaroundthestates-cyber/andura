@@ -164,6 +164,17 @@ export function ownRepsOf(name, { who, rowsOf }) {
  */
 export const slidesOwnReps = (name) => name === 'Slider Hamstring Curl' && isEnabled('dp_lift_access_v1');
 
+/**
+ * What is left for a muscle at home when none of his weights will do (a sore part, a bar over him): the floor, a wall,
+ * a towel, the bar he already has. @type {Readonly<Record<string, ReadonlyArray<string>>>}
+ */
+const FLOOR_LIFTS = Object.freeze({
+  umeri: ['Wall Pike Push-up'], triceps: [CLOSE_INCLINE, 'Knee Diamond Push-up'],
+  'picioare-hamstrings': ['Slider Hamstring Curl'], spate: ['Inverted Row Bar', 'Inverted Row Bar Underhand'],
+});
+/** @param {string} name a lift @returns {ReadonlyArray<string>} the ones for its muscle */
+export const floorLiftsFor = (name) => FLOOR_LIFTS[getExerciseMetadata(name)?.muscle_target_primary ?? ''] ?? [];
+
 /** The other variants of a lift's family, the nearest first. @param {string} name @returns {string[]} */
 export function otherRungs(name) {
   const ladder = ladderOf(name) ?? ladders()[ON_A_BAR[name] ?? -1];

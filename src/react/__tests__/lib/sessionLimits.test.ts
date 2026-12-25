@@ -61,7 +61,7 @@ describe('sessionListUnderLimits', () => {
     pain('lombar');
     const day = ['Barbell Back Squat (High Bar)', 'Romanian Deadlift', 'Hip Thrust', 'Hyperextension Bodyweight', 'Reverse Crunch'];
     const got = () => sessionListUnderLimits(plan(...day), {}).filter((e) => e.sets > 0).map((e) => e.engineName!);
-    expect(got()).toEqual(['Bodyweight Squat', 'Single-Leg Glute Bridge', 'Plank']);
+    expect(got()).toEqual(['Bodyweight Squat', 'Slider Hamstring Curl', 'Single-Leg Glute Bridge', 'Plank']);
     localStorage.setItem('_devFlags', JSON.stringify({ dp_no_bar_no_bar_lifts_v1: false }));
     expect(got().map((n) => getExerciseMetadata(n)?.equipment_type)).toContain('machine');
   });

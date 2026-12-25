@@ -7,7 +7,7 @@ import { getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { EXERCISE_TIER_RANK, onlyHisPick } from '../../engine/exerciseTierRank.js';
 import { findRefusalPool } from '../../engine/alternativeFinder.js';
 import { needsNoStation, overLevel, skillCeiling } from '../../engine/sessionBuilder.js';
-import { isRung, onLadders, ownRepsOf, slidesOwnReps } from '../../engine/dp/bodyweightLadder.js';
+import { floorLiftsFor, isRung, onLadders, ownRepsOf, slidesOwnReps } from '../../engine/dp/bodyweightLadder.js';
 import { insteadOf, overOwnBody } from '../../engine/dp/barReady.js';
 import { besideHinge } from '../../engine/dp/nordicDose.js';
 import { isUnsupportedRow } from '../../engine/movementExclusion.js';
@@ -46,11 +46,11 @@ const typeOf = (name: string): string | undefined => getExerciseMetadata(name)?.
  * What the host's day shows of his room: with no machine and no cable in it, only his own equipment and the floor.
  * A pull-up bar or a bench for his own body is there when he trains with a bar or on another one of these.
  */
-function inRoomOf(hostLifts: readonly string[]): (name: string) => boolean {
+function roomOf(hostLifts: readonly string[]): { gym: boolean; has: (name: string) => boolean } {
   const seen = new Set(hostLifts.map(typeOf));
   const gym = seen.has('machine') || seen.has('cable');
   const station = seen.has('barbell') || hostLifts.some((n) => typeOf(n) === 'bodyweight' && !needsNoStation(n));
-  return (name) => gym || (typeOf(name) === 'bodyweight' ? station || needsNoStation(name) : seen.has(typeOf(name)));
+  return { gym, has: (name) => gym || (typeOf(name) === 'bodyweight' ? station || needsNoStation(name) : seen.has(typeOf(name))) };
 }
 
 /**
@@ -65,12 +65,13 @@ export function myAlternative(name: string, idx: number, taken: readonly string[
   const beside = taken.filter((n) => n !== name && n !== day[idx] && fits(n));
   const moves = new Set(beside.map(movementKeyOf));
   const rowed = beside.some(isUnsupportedRow);
-  const inRoom = inRoomOf(hostLifts);
+  const room = roomOf(hostLifts);
   const unsafe = unsafeAt(day, idx);
   const penalty = (n: string): number => (unsafe(n) ? 8 : 0) + (rowed && isUnsupportedRow(n) ? 4 : 0)
-    + (inRoom(n) ? 0 : 2) + (moves.has(movementKeyOf(n)) ? 1 : 0);
-  // The list is short: the rest of the muscle comes after it.
-  const all = [...insteadOf(name), ...rows.map((r) => r.engineName), ...findRefusalPool(name, [...taken]).candidates.map((c) => c.name)];
+    + (room.has(n) ? 0 : 2) + (moves.has(movementKeyOf(n)) ? 1 : 0);
+  // The list is short: the rest of the muscle comes after it, and in a home what needs nothing more than is there.
+  const all = [...insteadOf(name), ...rows.map((r) => r.engineName), ...findRefusalPool(name, [...taken]).candidates.map((c) => c.name),
+    ...(room.gym ? [] : floorLiftsFor(name))];
   const best = [...new Set(all)].filter((n) => !taken.includes(n)).map((n) => ({ n, cost: penalty(n) }))
     .sort((a, b) => a.cost - b.cost).find((c) => fits(c.n));
   if (!best) return null;

@@ -30,7 +30,7 @@ import {
 } from '../../engine/alternativeFinder.js';
 import { EXERCISE_METADATA, getExerciseMetadata } from '../../engine/exerciseLibrary.js';
 import { movementKey, needsNoStation } from '../../engine/sessionBuilder.js';
-import { isRung, otherRungs } from '../../engine/dp/bodyweightLadder.js';
+import { floorLiftsFor, isRung, otherRungs } from '../../engine/dp/bodyweightLadder.js';
 import { usedVariantEquipmentGate } from '../../engine/dp/usedVariant.js';
 import { breaksDay, daysThisWeek, hingesHad } from '../../engine/schedule/sessionSafety.js';
 import { isHeavyHinge } from '../../engine/dp/backLoad.js';
@@ -464,9 +464,11 @@ function swapPickList(
   const fits = !first || (ready.length === here.length && !kinder) ? here
     : [first, ...ready.filter((it) => it !== first), ...here.filter((it) => !ready.includes(it))].map((it, i) => ({ ...it, prePick: i === 0 }));
   // dp_bodyweight_ladder_v1 — nothing to load, or nothing else left for the muscle at his home: the easier
-  // and harder versions of the lift come first.
-  const versions = isEnabled('dp_bodyweight_ladder_v1') && (nothingToLoad() || (fits.length === 0 && ownGear() !== null))
-    ? otherRungs(engineName).filter((n) => !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
+  // and harder versions of the lift come first. With weights at home that are all too much for him today, the
+  // ones that need none too: told of a sore back in the middle of a workout, his shoulders ended at 0 sets.
+  const noneFits = ownGear() !== null && !fits.some((it) => mayPutIn(it.name));
+  const versions = isEnabled('dp_bodyweight_ladder_v1') && (nothingToLoad() || noneFits)
+    ? [...new Set([...otherRungs(engineName), ...(noneFits ? floorLiftsFor(engineName) : [])])].filter((n) => n !== engineName && !excludeNames.includes(n) && !triedNames.includes(n) && mayOfferExercise(n)).slice(0, 2)
     : [];
   const version = (name: string) => ({ name, prePick: false, isBodyweight: true });
   const listed = versions.length === 0 ? fits : [

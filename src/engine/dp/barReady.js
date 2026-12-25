@@ -194,13 +194,14 @@ function headUp(exercises, barred, allowed) {
  * in the gym a push-up or a squat without load; else the bar stays, at its lightest. A pull-up or a dip
  * a beginner never did gives its slot the same way, marked `mainSlot` when that was a main lift's: it takes as
  * many sets. With dumbbells at home beside the bar (`dumbbellsToo`) a bar bench waits for its dumbbell press.
+ * A sore shoulder (`soreShoulder`) took the pull-up out: the row under the bar comes, not a bent-over bar over him.
  * Same array when every bar fits and no lift is over him.
  * @template {{name: string}} T
  * @param {any} DP @param {ReadonlyArray<T>} exercises
- * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string>, noHinge?: boolean, dumbbellsToo?: boolean }} o
+ * @param {{ profile: BarProfile, repsOf: (name: string) => number, allowed: (name: string) => boolean, chosen?: ReadonlySet<string>, noHinge?: boolean, dumbbellsToo?: boolean, soreShoulder?: boolean }} o
  * @returns {ReadonlyArray<T>}
  */
-export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, noHinge, dumbbellsToo = false }) {
+export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, noHinge, dumbbellsToo = false, soreShoulder = false }) {
   const taken = new Set(exercises.map((e) => e.name));
   /** @type {ReadonlyArray<T>} */
   let out = exercises;
@@ -218,11 +219,15 @@ export function onReadyBars(DP, exercises, { profile, repsOf, allowed, chosen, n
     const kg = workedOut(DP, e.name, reps, profile);
     const free = (/** @type {string} */ n) => !taken.has(n) && allowed(n) && !headDown(DP, n, profile);
     const fits = (/** @type {string} */ n) => free(n) && barFits(DP, n, repsOf(n), profile);
-    const to = easierThan(e.name, kg * (1 + reps / 30), { minReps: repsOf, allowed: fits })[0]
+    const lighter = easierThan(e.name, kg * (1 + reps / 30), { minReps: repsOf, allowed: fits })[0]
       ?? (failRisk(e.name) === 'trapped' && kg < lightest(e.name) ? sameMuscle(e.name, (n) => fits(n) && workedOut(DP, n, repsOf(n), profile) >= lightest(n), free) : undefined);
+    const meta = getExerciseMetadata(e.name);
+    const under = !lighter && soreShoulder && meta?.muscle_target_primary === 'spate' ? [ROW_UNDER, ROW_UNDER_PALMS_UP].find(free) : undefined;
+    const to = lighter ?? under;
     if (!to) return;
     taken.add(to);
-    out = out.map((x, j) => (j === i ? { ...x, name: to } : x));
+    const main = under && meta?.tier === 1 ? { mainSlot: true } : {};
+    out = out.map((x, j) => (j === i ? { ...x, ...main, name: to } : x));
   });
   // A press in the place of a bar bench keeps the minutes of the bar bench, also once he has done it.
   if (dumbbellsToo) out = out.map((x) => (BENCH_OF[x.name] && benchWaits(DP, BENCH_OF[x.name] ?? '', profile) ? { ...x, restAs: BENCH_OF[x.name] } : x));
