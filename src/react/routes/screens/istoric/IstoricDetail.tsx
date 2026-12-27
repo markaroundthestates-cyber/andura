@@ -21,6 +21,7 @@ import { pluralRo } from '../../../lib/pluralRo';
 import { sessionDisplayTitle } from '../../../lib/sessionTitle';
 import { savedLiftName } from '../../../lib/exerciseDisplay';
 import { readSetEdit } from '../../../lib/setEdit';
+import { sanitizeNum } from '../../../components/ui/NumberField';
 import { Kicker } from '../../../components/pulse/Kicker';
 import { DeleteSetControl } from '../../../components/DeleteSetControl';
 import { SendToFriendsButtons } from '../../../components/SendToFriendsButtons';
@@ -328,9 +329,9 @@ export function IstoricDetail(): JSX.Element {
                           <td className="py-1">{idx + 1}</td>
                           <td className="py-1">
                             <input
-                              type="number" inputMode="decimal" min={0} step="0.5"
+                              type="text" inputMode="decimal"
                               value={editKg}
-                              onChange={(e) => { setEditKg(e.target.value); setEditError(null); }}
+                              onChange={(e) => { setEditKg(sanitizeNum(e.target.value, true)); setEditError(null); }}
                               aria-label={t('istoric.detail.edit.kgAria')}
                               data-testid="detail-set-edit-kg"
                               className="w-16 px-1.5 py-0.5 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
@@ -338,9 +339,9 @@ export function IstoricDetail(): JSX.Element {
                           </td>
                           <td className="py-1">
                             <input
-                              type="number" inputMode="numeric" min={1} step="1"
+                              type="text" inputMode="numeric"
                               value={editReps}
-                              onChange={(e) => { setEditReps(e.target.value); setEditError(null); }}
+                              onChange={(e) => { setEditReps(sanitizeNum(e.target.value, false)); setEditError(null); }}
                               aria-label={t('istoric.detail.edit.repsAria')}
                               data-testid="detail-set-edit-reps"
                               className="w-14 px-1.5 py-0.5 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"

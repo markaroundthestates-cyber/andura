@@ -434,9 +434,11 @@ describe('TDEEStrip — select-all-on-tap kcal/protein override inputs', () => {
     // select-all → keystrokes replace the prefilled 2640 (jsdom delivers "1800").
     fireEvent.change(input, { target: { value: '1800' } });
     expect(input.value).toBe('1800');
-    // Letters + a stray dot (kcal is whole numbers) are stripped.
-    fireEvent.change(input, { target: { value: '18a0.0' } });
+    // Letters are stripped; the point of the thousands too.
+    fireEvent.change(input, { target: { value: '18a00' } });
     expect(input.value).toBe('1800');
+    fireEvent.change(input, { target: { value: '2.400' } });
+    expect(input.value).toBe('2400');
   });
 
   it('an emptied kcal field saves nothing (not a day at 0 kcal = a huge fake deficit)', async () => {

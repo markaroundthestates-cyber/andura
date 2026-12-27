@@ -9,6 +9,7 @@ import type { OnboardingData } from '../../../../stores/onboardingStore';
 import { t } from '../../../../../i18n/index.js';
 import { Kicker } from '../../../../components/pulse/Kicker';
 import { Pill } from '../../../../components/pulse/Pill';
+import { NumberField, sanitizeNum } from '../../../../components/ui/NumberField';
 import { LabelRow, SelectRow } from './rows';
 
 interface BodyCompSectionProps {
@@ -73,14 +74,11 @@ export function BodyCompSection({
       <div className="pulse-card pulse-card-tight overflow-hidden mb-1 mt-2">
         <LabelRow label={t('settings.profile.waist')}>
           <input
-            type="number"
-            min={50}
-            max={200}
-            step={0.5}
+            type="text"
             inputMode="decimal"
             autoComplete="off"
             value={waist}
-            onChange={(e) => setWaist(e.target.value)}
+            onChange={(e) => setWaist(sanitizeNum(e.target.value, true))}
             aria-invalid={waistInvalid || undefined}
             data-testid="profile-waist-input"
             className={`pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm ${waistInvalid ? '!border-brick' : ''}`}
@@ -88,14 +86,11 @@ export function BodyCompSection({
         </LabelRow>
         <LabelRow label={t('settings.profile.neck')}>
           <input
-            type="number"
-            min={25}
-            max={60}
-            step={0.5}
+            type="text"
             inputMode="decimal"
             autoComplete="off"
             value={neck}
-            onChange={(e) => setNeck(e.target.value)}
+            onChange={(e) => setNeck(sanitizeNum(e.target.value, true))}
             aria-invalid={neckInvalid || undefined}
             data-testid="profile-neck-input"
             className={`pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm ${neckInvalid ? '!border-brick' : ''}`}
@@ -106,14 +101,11 @@ export function BodyCompSection({
         {draft.sex === 'f' && (
           <LabelRow label={t('settings.profile.hip')}>
             <input
-              type="number"
-              min={50}
-              max={200}
-              step={0.5}
+              type="text"
               inputMode="decimal"
               autoComplete="off"
               value={hip}
-              onChange={(e) => setHip(e.target.value)}
+              onChange={(e) => setHip(sanitizeNum(e.target.value, true))}
               aria-invalid={hipInvalid || undefined}
               data-testid="profile-hip-input"
               className={`pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm ${hipInvalid ? '!border-brick' : ''}`}
@@ -121,16 +113,14 @@ export function BodyCompSection({
           </LabelRow>
         )}
         <LabelRow label={t('settings.profile.height')}>
-          <input
-            type="number"
-            min={120}
-            max={230}
-            step={0.5}
+          <NumberField
+            allowDecimal
             inputMode="decimal"
             autoComplete="off"
-            value={draft.height ?? ''}
-            onChange={(e) => update('height', e.target.value ? Number(e.target.value) : null)}
-            data-testid="profile-height-input"
+            zeroOk
+            value={draft.height ?? NaN}
+            onChange={(n) => update('height', Number.isFinite(n) ? n : null)}
+            testId="profile-height-input"
             className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
           />
         </LabelRow>
@@ -159,16 +149,13 @@ export function BodyCompSection({
               className="w-[18px] h-[18px] accent-brick"
             />
             <input
-              type="number"
-              min={3}
-              max={60}
-              step={0.1}
+              type="text"
               inputMode="decimal"
               autoComplete="off"
               disabled={!bfManual}
               placeholder="—"
               value={bfOverride}
-              onChange={(e) => setBfOverride(e.target.value)}
+              onChange={(e) => setBfOverride(sanitizeNum(e.target.value, true))}
               aria-invalid={bfOutOfRange || undefined}
               data-testid="profile-bf-override"
               className={`pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm ${

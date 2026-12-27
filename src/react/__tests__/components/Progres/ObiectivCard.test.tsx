@@ -4,9 +4,10 @@
 // (ephemeral local state) to Progres tab > ObiectivCard (persisted).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ObiectivCard } from '../../../components/Progres/ObiectivCard';
+import { ObiectivGoalCard } from '../../../components/Progres/ObiectivGoalCard';
 import { useProgresStore } from '../../../stores/progresStore';
 import { useOnboardingStore } from '../../../stores/onboardingStore';
 import { setLocale, _resetI18nCache } from '../../../../i18n/index.js';
@@ -18,6 +19,13 @@ function renderCard() {
       <ObiectivCard />
     </MemoryRouter>
   );
+}
+
+/** Types a goal weight and leaves the field: only then it counts. */
+function typeGoal(value: string) {
+  const input = screen.getByTestId('obiectiv-target-weight-input');
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
 }
 
 beforeEach(() => {
@@ -65,7 +73,7 @@ describe('ObiectivCard — render + interactions', () => {
 
   it('greutate tinta change persists to progresStore', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '75' } });
+    typeGoal('75');
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBe(75);
   });
 
@@ -80,7 +88,7 @@ describe('ObiectivCard — render + interactions', () => {
   it('cleared greutate tinta (empty) sets store back to null', () => {
     useProgresStore.getState().setTargetObiectiv({ weightKg: 75 });
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '' } });
+    typeGoal('');
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBeNull();
   });
 });
@@ -115,6 +123,7 @@ describe('ObiectivCard — select-all-on-tap target weight (type="number" fix)',
     // select-all means the keystrokes replace the value → jsdom delivers "80".
     fireEvent.change(input, { target: { value: '80' } });
     expect(input.value).toBe('80');
+    fireEvent.blur(input);
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBe(80);
   });
 
@@ -126,6 +135,7 @@ describe('ObiectivCard — select-all-on-tap target weight (type="number" fix)',
     expect(input.value).toBe('75.');
     fireEvent.change(input, { target: { value: '75.5' } });
     expect(input.value).toBe('75.5');
+    fireEvent.blur(input);
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBe(75.5);
   });
 
@@ -137,23 +147,112 @@ describe('ObiectivCard — select-all-on-tap target weight (type="number" fix)',
   });
 });
 
+// 2026-12-27 — the safety minimum ran at every key: the first "8" of 88 became 53.98, the goal
+// jumped to Auto and the day's target fell by 750 kcal. Man, 82.5 kg, 178 cm, building muscle.
+describe('ObiectivCard — the goal weight counts when he leaves the field', () => {
+  const input = () => screen.getByTestId('obiectiv-target-weight-input') as HTMLInputElement;
+  const type = (value: string) => fireEvent.change(input(), { target: { value } });
+  const saved = () => useProgresStore.getState().targetObiectiv.weightKg;
+  const goal = () => useOnboardingStore.getState().data.goal;
+  beforeEach(() => {
+    useOnboardingStore.setState((s) => ({ data: { ...s.data, weight: 82.5, height: 178, goal: 'masa' } }));
+  });
+  const renderBoth = () => render(<MemoryRouter><ObiectivCard /><ObiectivGoalCard /></MemoryRouter>);
+
+  it('88 typed digit by digit: nothing is written, no goal switch, then 88', () => {
+    renderBoth();
+    for (const text of ['8', '88']) {
+      type(text);
+      expect(input().value).toBe(text);
+      expect(saved()).toBeNull();
+      expect(goal()).toBe('masa');
+    }
+    fireEvent.blur(input());
+    expect(saved()).toBe(88);
+    expect(goal()).toBe('masa');
+  });
+
+  it('72,5 with a comma, closed with Enter', () => {
+    renderBoth();
+    input().focus();
+    type('72,');
+    type('72.5');
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(saved()).toBe(72.5);
+    expect(goal()).toBe('auto');
+  });
+
+  it('a number under the minimum is raised once, and he is told', () => {
+    renderBoth();
+    type('45');
+    expect(screen.queryByTestId('obiectiv-clamped-warning')).toBeNull();
+    fireEvent.blur(input());
+    expect(saved()).toBe(53.9);
+    expect(input().value).toBe('53.9');
+    expect(screen.getByTestId('obiectiv-clamped-warning').textContent).toMatch(/45 kg.*53\.9 kg/);
+    // Again, with the minimum already saved.
+    type('45');
+    fireEvent.blur(input());
+    expect(input().value).toBe('53.9');
+    expect(screen.getByTestId('obiectiv-clamped-warning')).toBeInTheDocument();
+  });
+
+  it('leaving the screen from the field keeps a whole number and drops a half-typed one', () => {
+    const first = renderBoth();
+    type('88');
+    first.unmount();
+    expect(saved()).toBe(88);
+    const second = renderBoth();
+    type('9');
+    second.unmount();
+    expect(saved()).toBe(88);
+  });
+
+  it('a half-typed number, then a tap on the tab bar or a locked phone: not raised, the goal stays', () => {
+    const nav = document.createElement('nav');
+    const tab = nav.appendChild(document.createElement('button'));
+    renderBoth();
+    type('8');
+    fireEvent.blur(input(), { relatedTarget: tab });
+    expect(saved()).toBeNull();
+    // Locked: the page loses the focus, the field stays the focused one and still holds the "8".
+    act(() => input().focus());
+    fireEvent.blur(input());
+    expect(saved()).toBeNull();
+    expect(input().value).toBe('8');
+    expect(goal()).toBe('masa');
+    type('88');
+    fireEvent.blur(input());
+    expect(saved()).toBe(88);
+  });
+
+  it('a look without a change writes nothing', () => {
+    useProgresStore.getState().setTargetObiectiv({ weightKg: 88 });
+    const before = useProgresStore.getState().targetObiectivUpdatedAt;
+    renderBoth();
+    fireEvent.focus(input());
+    fireEvent.blur(input());
+    expect(useProgresStore.getState().targetObiectivUpdatedAt).toBe(before);
+  });
+});
+
 describe('ObiectivCard — ETA wiring (BUG #8 safe-rate)', () => {
   it('ETA realista la ritm sanatos — 81 -> 75 kg = -6kg / 0.5 = 12 sapt ≈ ~3 luni', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '75' } });
+    typeGoal('75');
     // The projected date (etaByDate) now sits between the horizon and the suffix.
     expect(screen.getByTestId('obiectiv-eta').textContent).toMatch(/~3 luni.*la un ritm sanatos/);
   });
 
   it('ETA in saptamani pentru tinta apropiata (<8 sapt)', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '78' } });
+    typeGoal('78');
     expect(screen.getByTestId('obiectiv-eta').textContent).toMatch(/~6 saptamani.*la un ritm sanatos/);
   });
 
   it('BUG #8 — tinta agresiva da orizont lung, NU "~1 luna"', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '60' } });
+    typeGoal('60');
     const txt = screen.getByTestId('obiectiv-eta').textContent ?? '';
     expect(txt).toMatch(/~10 luni.*la un ritm sanatos/);
     expect(txt).not.toMatch(/~1 luna\b/);
@@ -163,7 +262,7 @@ describe('ObiectivCard — ETA wiring (BUG #8 safe-rate)', () => {
     // 54kg/175cm → BMI 17.6 (sub 18.5 sanatos DAR peste floor-ul HARD 17 = 52.1kg)
     // → trece clamp-ul, persista, dar afiseaza warning subhealthy + suprima ETA.
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '54' } });
+    typeGoal('54');
     const warn = screen.getByTestId('obiectiv-warning');
     expect(warn.textContent).toMatch(/Tinta e sub greutatea sanatoasa/);
     expect(warn.textContent).toMatch(/~56\.7 kg minim/);
@@ -175,7 +274,7 @@ describe('ObiectivCard — ETA wiring (BUG #8 safe-rate)', () => {
     // 31kg/175cm → BMI 10.1, letal. Floor BMI 17 la 175cm = 17×1.75² = 52.1kg.
     // Clamp: store primeste 52.1 (NU 31), warning vizibil, valoarea letala respinsa.
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '31' } });
+    typeGoal('31');
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBe(52.1);
     const warn = screen.getByTestId('obiectiv-clamped-warning');
     expect(warn.textContent).toMatch(/31 kg e periculoasa/);
@@ -184,14 +283,14 @@ describe('ObiectivCard — ETA wiring (BUG #8 safe-rate)', () => {
 
   it('§obiectiv-floor 2026-06-01 — tinta normala (peste floor) → persista intacta, fara clamp warning', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '75' } });
+    typeGoal('75');
     expect(useProgresStore.getState().targetObiectiv.weightKg).toBe(75);
     expect(screen.queryByTestId('obiectiv-clamped-warning')).toBeNull();
   });
 
   it('tinta ~= greutatea curenta → "Esti deja la tinta"', () => {
     renderCard();
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '81' } });
+    typeGoal('81');
     expect(screen.getByTestId('obiectiv-at-target')).toBeInTheDocument();
   });
 
@@ -200,7 +299,7 @@ describe('ObiectivCard — ETA wiring (BUG #8 safe-rate)', () => {
     useProgresStore.getState().addWeightEntry({ kg: 70, date: '2026-05-27' });
     renderCard();
     // From 70 to 75 = +5 kg / 0.25 (gain) = 20 sapt ≈ ~5 luni.
-    fireEvent.change(screen.getByTestId('obiectiv-target-weight-input'), { target: { value: '75' } });
+    typeGoal('75');
     expect(screen.getByTestId('obiectiv-eta').textContent).toMatch(/~5 luni/);
   });
 });

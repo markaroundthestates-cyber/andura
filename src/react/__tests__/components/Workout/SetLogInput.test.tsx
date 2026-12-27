@@ -650,13 +650,27 @@ describe('SetLogInput — select-all-on-tap + decimal buffer (type="number" .sel
     expect(kgInput.value).toBe('12.34');
   });
 
-  it('reps rejects a decimal point entirely (whole numbers only)', () => {
+  it('reps are whole: 12,5 counts as 12, never as 125', () => {
     render(<ControlledSetLog initialReps={10} />);
     const repsInput = screen.getByTestId('reps-input') as HTMLInputElement;
     fireEvent.focus(repsInput);
+    fireEvent.change(repsInput, { target: { value: '12,' } });
     fireEvent.change(repsInput, { target: { value: '12.5' } });
-    expect(repsInput.value).toBe('125');
-    expect(screen.getByTestId('probe-reps')).toHaveTextContent('125');
+    expect(screen.getByTestId('probe-reps')).toHaveTextContent(/^12$/);
+    fireEvent.blur(repsInput);
+    expect(repsInput.value).toBe('12');
+  });
+
+  it('kg typed with a comma: 12,5 is 12.5, not 125', () => {
+    render(<ControlledSetLog initialKg={10} />);
+    const kgInput = screen.getByTestId('kg-input') as HTMLInputElement;
+    fireEvent.focus(kgInput);
+    // Key by key, on top of what the field shows.
+    for (const key of ['1', '2', ',', '5']) {
+      fireEvent.change(kgInput, { target: { value: (key === '1' ? '' : kgInput.value) + key } });
+    }
+    expect(kgInput.value).toBe('12.5');
+    expect(screen.getByTestId('probe-kg')).toHaveTextContent('12.5');
   });
 
   it('the ± stepper resyncs the buffer (external change overwrites the field)', () => {

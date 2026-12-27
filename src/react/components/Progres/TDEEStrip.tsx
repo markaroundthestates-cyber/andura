@@ -252,12 +252,12 @@ export function TDEEStrip(): JSX.Element {
   }
   function saveKcal(): void {
     // An emptied field is not a day eaten at 0 kcal (Number('') is 0): it would read as a huge deficit.
-    const n = kcalDraft.trim() === '' ? NaN : Number(kcalDraft);
+    const n = kcalDraft.trim() === '' ? NaN : Math.trunc(Number(kcalDraft));
     if (Number.isFinite(n) && n > 0 && n <= 9999) { setDailyKcal(dateISO, n); scheduleDesktopFeedPublish(); }
     setKcalEdit(false);
   }
   function saveProtein(): void {
-    const n = proteinDraft.trim() === '' ? NaN : Number(proteinDraft);
+    const n = proteinDraft.trim() === '' ? NaN : Math.trunc(Number(proteinDraft));
     if (Number.isFinite(n) && n >= 0 && n <= 500) { setDailyProtein(dateISO, n); scheduleDesktopFeedPublish(); }
     setProteinEdit(false);
   }
@@ -312,7 +312,7 @@ export function TDEEStrip(): JSX.Element {
             // type="number" .select() is a no-op so tapping never selected-all
             // → first keystroke inserted into the prefilled value. type="text" +
             // inputMode="numeric" keeps the numeric keypad AND lets onFocus
-            // .select() work; sanitizeNum keeps digits only. The string
+            // .select() work; sanitizeNum drops the letters. The string
             // `kcalDraft` IS the buffer; the 0-9999 range stays in saveKcal.
             <input
               type="text"

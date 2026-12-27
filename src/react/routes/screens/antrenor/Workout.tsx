@@ -45,6 +45,7 @@ import { currentSessionPlanOptions } from '../../../lib/sessionPlan';
 import { useZeroTry } from '../../../hooks/useZeroTry';
 import { keptSessionList } from '../../../lib/sessionLimits';
 import { readSetEdit, targetAfterDelete } from '../../../lib/setEdit';
+import { sanitizeNum } from '../../../components/ui/NumberField';
 import { gotoPath } from '../../../lib/navigation';
 import { SessionTimer } from '../../../components/Workout/SessionTimer';
 import { RestOverlay } from '../../../components/Workout/RestOverlay';
@@ -2033,18 +2034,18 @@ export function Workout(): JSX.Element {
         {t('workout.editSet.title', { n: editingSet + 1 })}
       </span>
       <input
-        type="number" inputMode="decimal" min={0} step="0.5"
+        type="text" inputMode="decimal"
         value={editSetKg}
-        onChange={(e) => { setEditSetKg(e.target.value); setEditSetError(null); }}
+        onChange={(e) => { setEditSetKg(sanitizeNum(e.target.value, true)); setEditSetError(null); }}
         aria-label={t('workout.editSet.kgAria')}
         data-testid="edit-logged-set-kg"
         className="w-16 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"
       />
       <span className="text-xs text-ink3">{t('common.kg')}</span>
       <input
-        type="number" inputMode="numeric" min={1} step="1"
+        type="text" inputMode="numeric"
         value={editSetReps}
-        onChange={(e) => { setEditSetReps(e.target.value); setEditSetError(null); }}
+        onChange={(e) => { setEditSetReps(sanitizeNum(e.target.value, false)); setEditSetError(null); }}
         aria-label={t('workout.editSet.repsAria')}
         data-testid="edit-logged-set-reps"
         className="w-14 px-1.5 py-1 rounded-md border border-line bg-paper text-ink text-sm tabular-nums"

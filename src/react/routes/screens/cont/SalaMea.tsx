@@ -28,10 +28,12 @@ const STATIONS = [
   'leg_extension', 'leg_curl', 'leg_machine',
 ] as const;
 
-/** Parse a comma/space-separated rung list into sorted-clean positive numbers. */
+/** The weights in the text. "22,5" is 22.5; a comma with a space after it parts two weights, and
+ *  so do commas alone between whole numbers: "5,10,15". */
 function parseSteps(text: string): number[] {
   return String(text)
-    .split(/[\s,;]+/)
+    .split(/[\s;]+|,(?=\s|$)/)
+    .flatMap((s) => (/^\d+,\d$/.test(s) ? [s] : s.split(',')))
     .map((s) => Number(s.replace(',', '.')))
     .filter((n) => Number.isFinite(n) && n > 0);
 }

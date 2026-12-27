@@ -19,7 +19,7 @@
 // Persistence: progresStore.setTargetObiectiv (zustand persist localStorage).
 
 import type { ChangeEvent, FocusEvent, JSX } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sanitizeNum } from '../ui/NumberField';
 import { useProgresStore } from '../../stores/progresStore';
 import { useOnboardingStore } from '../../stores/onboardingStore';
@@ -72,21 +72,21 @@ export function ObiectivCard(): JSX.Element {
   // never selected-all → first keystroke inserted into the old value ("90"→"9590").
   // type="text" + inputMode="decimal" keeps the numeric keypad AND makes
   // .select() work. A LOCAL text buffer lets a mid-typed "75." survive the
-  // store-driven re-render; it resyncs only when the STORED value diverges
-  // externally (e.g. the BMI-floor clamp raised it, or persisted hydration).
+  // store-driven re-render; it resyncs only when the STORED value changes
+  // (the BMI-floor clamp raised it, or persisted hydration).
   const targetWeightKg = target.weightKg;
   const [weightBuffer, setWeightBuffer] = useState(() =>
     targetWeightKg != null ? String(targetWeightKg) : '',
   );
   useEffect(() => {
-    const parsed = weightBuffer === '' ? null : Number(weightBuffer);
-    if ((targetWeightKg ?? null) !== parsed) {
-      setWeightBuffer(targetWeightKg != null ? String(targetWeightKg) : '');
-    }
-    // Resync the displayed buffer only when the stored value moved out from
-    // under us (clamp/hydration), not on the user's own keystroke echo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setWeightBuffer(targetWeightKg != null ? String(targetWeightKg) : '');
   }, [targetWeightKg]);
+  // Back leaves the field without a blur.
+  const saveWeightRef = useRef<(gone?: boolean) => void>(() => {});
+  useEffect(() => {
+    saveWeightRef.current = saveWeight;
+  });
+  useEffect(() => () => saveWeightRef.current(true), []);
 
   const eta = computeTargetEta(target.weightKg, currentWeightKg, height ?? null);
   // §obiectiv-tinta integration (Smoke #16) — surface verdict cand ritm-ul
@@ -159,19 +159,23 @@ export function ObiectivCard(): JSX.Element {
   const deadlineInputValue =
     target.month && /^\d{4}-\d{2}$/.test(target.month) ? `${target.month}-01` : target.month ?? '';
 
+  // Only the text: a half-typed "8" of 88 would be raised to the floor, turn the goal
+  // to Auto and cut the calories. The number counts when he leaves the field (saveWeight).
   function handleWeightChange(raw: string): void {
-    // Sanitize to digits + a single decimal point (185.5 ok, "1a8.5.5" → "185.5"),
-    // then keep that text in the buffer so a trailing "." survives re-render.
-    const value = sanitizeNum(raw, true);
-    setWeightBuffer(value);
-    if (value === '' || value === '.') {
-      setClampedFromKg(null);
-      setTarget({ weightKg: null });
+    setClampedFromKg(null);
+    setWeightBuffer(sanitizeNum(raw, true));
+  }
+
+  /** @param gone he left the screen, by Back, by the tab bar or by locking the phone (the field is still the
+   *  focused one then): a number under the floor is not written, nobody would tell him */
+  function saveWeight(gone = false): void {
+    const typed = Number(weightBuffer);
+    const n = Number.isFinite(typed) && typed > 0 ? typed : null;
+    if (n === (targetWeightKg ?? null)) {
+      setWeightBuffer(n === null ? '' : String(n));
       return;
     }
-    const n = Number(value);
-    if (!Number.isFinite(n) || n <= 0) {
-      setClampedFromKg(null);
+    if (n === null) {
       setTarget({ weightKg: null });
       return;
     }
@@ -182,11 +186,12 @@ export function ObiectivCard(): JSX.Element {
     // accept valoarea (defense-in-depth ramane in alta parte).
     const floorKg = dangerousFloorWeightKg(height ?? NaN);
     if (floorKg !== null && n < floorKg) {
+      if (gone) return;
       setClampedFromKg(n);
+      setWeightBuffer(String(floorKg));
       setTarget({ weightKg: floorKg });
       return;
     }
-    setClampedFromKg(null);
     setTarget({ weightKg: n });
   }
 
@@ -213,6 +218,8 @@ export function ObiectivCard(): JSX.Element {
             value={weightBuffer}
             onChange={(e: ChangeEvent<HTMLInputElement>) => handleWeightChange(e.target.value)}
             onFocus={(e: FocusEvent<HTMLInputElement>) => e.currentTarget.select()}
+            onBlur={(e) => saveWeight(e.currentTarget === document.activeElement || !!e.relatedTarget?.closest('nav'))}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
             data-testid="obiectiv-target-weight-input"
             placeholder="—"
             className="w-20 px-2.5 py-1.5 text-right border border-lineStrong rounded-xl bg-paper text-ink font-mono text-sm"

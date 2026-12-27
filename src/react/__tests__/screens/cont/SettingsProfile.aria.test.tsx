@@ -63,16 +63,16 @@ describe('SettingsProfile — LabelRow/SelectRow label binding (§6-M3 + §HIGH-
     const input = screen.getByLabelText('Varsta') as HTMLInputElement;
     expect(input).toBeInTheDocument();
     expect(input.tagName).toBe('INPUT');
-    expect(input.type).toBe('number');
-    expect(input).toHaveValue(31);
+    expect(input.type).toBe('text');
+    expect(input).toHaveValue('31');
   });
 
   it('Greutate (kg) label binds to number input', () => {
     renderScreen();
     const input = screen.getByLabelText('Greutate (kg)') as HTMLInputElement;
     expect(input.tagName).toBe('INPUT');
-    expect(input.type).toBe('number');
-    expect(input).toHaveValue(81);
+    expect(input.type).toBe('text');
+    expect(input).toHaveValue('81');
   });
 
   it('Gen label binds to select element', () => {

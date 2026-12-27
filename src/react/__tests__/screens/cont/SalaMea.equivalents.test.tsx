@@ -45,6 +45,23 @@ beforeEach(() => {
   ]);
 });
 
+describe('SalaMea — the weights of a machine', () => {
+  it.each([
+    ['22,5, 25', [22.5, 25]],
+    ['22,5 25', [22.5, 25]],
+    ['22,5', [22.5]],
+    ['22.5, 25', [22.5, 25]],
+    ['5,10,15', [5, 10, 15]],
+    ['5, 10, 15,', [5, 10, 15]],
+  ])('%s', (text, kg) => {
+    renderSala();
+    const box = screen.getByTestId('sala-mea-stack-leg_curl-input');
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.blur(box);
+    expect(getGymsState().gyms.gym_mygym!.stacks!.leg_curl).toEqual(kg);
+  });
+});
+
 describe('SalaMea — machine names (founder 2026-12-22: Chest Fly = his M-Torture pec deck)', () => {
   const NAME = 'Pec Deck / Cable Fly';
   const field = () => screen.getByTestId('sala-mea-name-' + NAME) as HTMLInputElement;

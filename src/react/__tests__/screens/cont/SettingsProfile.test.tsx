@@ -93,12 +93,12 @@ describe('SettingsProfile — render', () => {
 
   it('renders age input cu initial value din store', () => {
     renderScreen();
-    expect(screen.getByTestId('profile-age-input')).toHaveValue(31);
+    expect(screen.getByTestId('profile-age-input')).toHaveValue('31');
   });
 
   it('renders weight input cu initial value din store', () => {
     renderScreen();
-    expect(screen.getByTestId('profile-weight-input')).toHaveValue(81);
+    expect(screen.getByTestId('profile-weight-input')).toHaveValue('81');
   });
 
   it('renders sex select cu initial value din store', () => {
@@ -592,7 +592,7 @@ describe('SettingsProfile — Compozitie corporala (§F-pass2-settings-profile-0
   it('inaltime input porneste din onboardingStore.data.height (NU gol)', () => {
     renderScreen();
     // beforeEach store height: 175
-    expect(screen.getByTestId('profile-height-input')).toHaveValue(175);
+    expect(screen.getByTestId('profile-height-input')).toHaveValue('175');
   });
 
   it('editarea inaltimii persista in onboardingStore pe save (single source BMR)', () => {
@@ -933,7 +933,7 @@ describe('SettingsProfile — C17-CROSSSTORE-01 stale onboarding weight must not
   it('the Profil weight field seeds to the canonical 95 (NOT the stale onboarding 110)', () => {
     expect(getCurrentWeightKg()).toBe(95);
     renderScreen();
-    expect(screen.getByTestId('profile-weight-input')).toHaveValue(95);
+    expect(screen.getByTestId('profile-weight-input')).toHaveValue('95');
   });
 
   it('saving an UNRELATED field does NOT add a weigh-in and canonical stays 95 (no revert)', () => {

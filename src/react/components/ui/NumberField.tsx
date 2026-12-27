@@ -21,16 +21,20 @@
 import type { JSX, FocusEvent, ChangeEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+const digits = (text: string): string => text.replace(/\D/g, '');
+
+/** What a typed or pasted text says, with "." for the decimal: "12,5" and "12,5 kg" are 12.5,
+ *  "1.234,5" is 1234.5. A whole-number field keeps the "." too ("12,5" must not become 125) and
+ *  its caller cuts the number; there "2.400" and "2 400" are 2400. */
 export function sanitizeNum(raw: string, allowDecimal: boolean): string {
-  // Keep digits; for kg keep a single decimal point (first one wins).
-  let cleaned = raw.replace(allowDecimal ? /[^0-9.]/g : /[^0-9]/g, '');
-  if (allowDecimal) {
-    const firstDot = cleaned.indexOf('.');
-    if (firstDot !== -1) {
-      cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
-    }
-  }
-  return cleaned;
+  const text = allowDecimal ? raw : raw.replace(/(\d)\s(?=\d{3}(?!\d))/g, '$1');
+  // Of a pasted text only the first number: "12,5 kg x 8" and "12,5kgx8" are 12.5, "8-10" is 8.
+  const typed = (text.split(/[\sx×*/–-]+/i).find((part) => /\d/.test(part)) ?? text).replace(/[^\d.,]/g, '');
+  if (!allowDecimal && /^\d{1,3}(?:[.,]\d{3})+$/.test(typed)) return digits(typed);
+  // One decimal point, the first; after groups of thousands it is the last.
+  const grouped = /^\d{1,3}(?:(?:\.\d{3})+,|(?:,\d{3})+\.)\d*$/.test(typed);
+  const at = grouped ? Math.max(typed.lastIndexOf('.'), typed.lastIndexOf(',')) : typed.search(/[.,]/);
+  return at === -1 ? typed : `${digits(typed.slice(0, at))}.${digits(typed.slice(at + 1))}`;
 }
 
 // Number → the buffer string shown when the value arrives from the parent.
@@ -44,9 +48,15 @@ interface NumberFieldProps {
   onChange: (n: number) => void;
   allowDecimal: boolean; // kg → true (decimal plates 186.5), reps → false
   inputMode: 'decimal' | 'numeric';
-  id: string;
+  id?: string;
   testId: string;
   className: string;
+  placeholder?: string;
+  autoComplete?: string;
+  enterKeyHint?: 'next' | 'done';
+  /** In place of selecting all on tap. */
+  onFocus?: (e: FocusEvent<HTMLInputElement>) => void;
+  'aria-label'?: string;
   /** 0 is a value of its own: shown as 0, and an emptied field reads NaN, not 0. */
   zeroOk?: boolean;
   required?: boolean | undefined;
@@ -64,7 +74,7 @@ export function NumberField({
   testId,
   className,
   zeroOk = false,
-  ...aria
+  ...rest
 }: NumberFieldProps): JSX.Element {
   const empty = zeroOk ? NaN : 0;
   const show = (n: number): string => (zeroOk && n === 0 ? '0' : numToBuffer(n));
@@ -89,7 +99,8 @@ export function NumberField({
   function handleChange(e: ChangeEvent<HTMLInputElement>): void {
     const next = sanitizeNum(e.target.value, allowDecimal);
     setBuffer(next);
-    const n = next === '' || next === '.' ? empty : Number(next);
+    const typed = next === '' || next === '.' ? empty : Number(next);
+    const n = allowDecimal ? typed : Math.trunc(typed);
     lastEmitted.current = n;
     onChange(Number.isFinite(n) ? n : empty);
   }
@@ -100,6 +111,11 @@ export function NumberField({
     e.currentTarget.select();
   }
 
+  // "12,5" in a whole-number field counts as 12: on leaving, the field shows it.
+  function handleBlur(): void {
+    if (!allowDecimal && buffer.includes('.')) setBuffer(show(value));
+  }
+
   return (
     <input
       id={id}
@@ -108,9 +124,10 @@ export function NumberField({
       value={buffer}
       onChange={handleChange}
       onFocus={handleFocus}
+      onBlur={handleBlur}
       data-testid={testId}
       className={className}
-      {...aria}
+      {...rest}
     />
   );
 }

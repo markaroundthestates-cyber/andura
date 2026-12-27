@@ -61,7 +61,6 @@ export function Step6({ value, onChange, classesOnly }: NumericStepProps & { cla
         placeholder={t('onboarding.steps.7.placeholder')}
         min={30}
         max={250}
-        step="0.1"
         inputMode="decimal"
         enterKeyHint="done"
       />
@@ -97,7 +96,6 @@ export function Step7Height({ value, onChange }: NumericStepProps): JSX.Element 
         placeholder={t('onboarding.steps.8.placeholder')}
         min={120}
         max={230}
-        step="1"
         inputMode="numeric"
         enterKeyHint="next"
       />

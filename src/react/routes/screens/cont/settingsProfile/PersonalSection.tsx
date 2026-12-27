@@ -7,6 +7,7 @@ import type { JSX } from 'react';
 import type { Sex, OnboardingData } from '../../../../stores/onboardingStore';
 import { t } from '../../../../../i18n/index.js';
 import { Kicker } from '../../../../components/pulse/Kicker';
+import { NumberField } from '../../../../components/ui/NumberField';
 import { LabelRow, SelectRow } from './rows';
 
 interface PersonalSectionProps {
@@ -20,29 +21,26 @@ export function PersonalSection({ draft, update }: PersonalSectionProps): JSX.El
       <Kicker>{t('settings.profile.sectionPersonal')}</Kicker>
       <div className="pulse-card pulse-card-tight overflow-hidden mb-4 mt-2">
         <LabelRow label={t('settings.profile.age')}>
-          <input
-            type="number"
-            min={18}
-            max={99}
+          <NumberField
+            allowDecimal={false}
             inputMode="numeric"
             autoComplete="off"
-            value={draft.age ?? ''}
-            onChange={(e) => update('age', e.target.value ? Number(e.target.value) : null)}
-            data-testid="profile-age-input"
+            zeroOk
+            value={draft.age ?? NaN}
+            onChange={(n) => update('age', Number.isFinite(n) ? n : null)}
+            testId="profile-age-input"
             className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
           />
         </LabelRow>
         <LabelRow label={t('settings.profile.weight')}>
-          <input
-            type="number"
-            min={30}
-            max={250}
-            step={0.1}
+          <NumberField
+            allowDecimal
             inputMode="decimal"
             autoComplete="off"
-            value={draft.weight ?? ''}
-            onChange={(e) => update('weight', e.target.value ? Number(e.target.value) : null)}
-            data-testid="profile-weight-input"
+            zeroOk
+            value={draft.weight ?? NaN}
+            onChange={(n) => update('weight', Number.isFinite(n) ? n : null)}
+            testId="profile-weight-input"
             className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
           />
         </LabelRow>

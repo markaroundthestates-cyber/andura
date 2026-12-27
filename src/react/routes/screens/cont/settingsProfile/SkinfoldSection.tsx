@@ -6,6 +6,7 @@
 import type { JSX } from 'react';
 import type { OnboardingData } from '../../../../stores/onboardingStore';
 import { t } from '../../../../../i18n/index.js';
+import { sanitizeNum } from '../../../../components/ui/NumberField';
 import { LabelRow, SelectRow } from './rows';
 
 interface SkinfoldSectionProps {
@@ -68,28 +69,22 @@ export function SkinfoldSection({
             <>
               <LabelRow label={t('settings.profile.skinfoldTriceps')}>
                 <input
-                  type="number"
-                  min={2}
-                  max={60}
-                  step={0.5}
+                  type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={sfTriceps}
-                  onChange={(e) => setSfTriceps(e.target.value)}
+                  onChange={(e) => setSfTriceps(sanitizeNum(e.target.value, true))}
                   data-testid="profile-skinfold-triceps"
                   className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
                 />
               </LabelRow>
               <LabelRow label={t('settings.profile.skinfoldSuprailiac')}>
                 <input
-                  type="number"
-                  min={2}
-                  max={60}
-                  step={0.5}
+                  type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={sfSuprailiac}
-                  onChange={(e) => setSfSuprailiac(e.target.value)}
+                  onChange={(e) => setSfSuprailiac(sanitizeNum(e.target.value, true))}
                   data-testid="profile-skinfold-suprailiac"
                   className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
                 />
@@ -99,28 +94,22 @@ export function SkinfoldSection({
             <>
               <LabelRow label={t('settings.profile.skinfoldChest')}>
                 <input
-                  type="number"
-                  min={2}
-                  max={60}
-                  step={0.5}
+                  type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={sfChest}
-                  onChange={(e) => setSfChest(e.target.value)}
+                  onChange={(e) => setSfChest(sanitizeNum(e.target.value, true))}
                   data-testid="profile-skinfold-chest"
                   className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
                 />
               </LabelRow>
               <LabelRow label={t('settings.profile.skinfoldAbdomen')}>
                 <input
-                  type="number"
-                  min={2}
-                  max={60}
-                  step={0.5}
+                  type="text"
                   inputMode="decimal"
                   autoComplete="off"
                   value={sfAbdomen}
-                  onChange={(e) => setSfAbdomen(e.target.value)}
+                  onChange={(e) => setSfAbdomen(sanitizeNum(e.target.value, true))}
                   data-testid="profile-skinfold-abdomen"
                   className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
                 />
@@ -129,14 +118,11 @@ export function SkinfoldSection({
           )}
           <LabelRow label={t('settings.profile.skinfoldThigh')} isLast>
             <input
-              type="number"
-              min={2}
-              max={60}
-              step={0.5}
+              type="text"
               inputMode="decimal"
               autoComplete="off"
               value={sfThigh}
-              onChange={(e) => setSfThigh(e.target.value)}
+              onChange={(e) => setSfThigh(sanitizeNum(e.target.value, true))}
               data-testid="profile-skinfold-thigh"
               className="pulse-field w-20 px-2.5 py-1.5 text-right rounded-xl text-sm"
             />

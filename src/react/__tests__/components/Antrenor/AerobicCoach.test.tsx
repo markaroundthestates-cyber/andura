@@ -142,6 +142,14 @@ describe('AerobicCoach — class logging', () => {
     expect(sessions[0]).toMatchObject({ type: 'spinning', minutes: 50, kcal: 350 });
   });
 
+  it('minutes typed with a comma: "45,5" is 45', () => {
+    renderAerobicCoach();
+    fireEvent.click(screen.getByTestId('aerobic-log-cta'));
+    fireEvent.change(screen.getByTestId('aerobic-minutes-input'), { target: { value: '45,5' } });
+    fireEvent.click(screen.getByTestId('aerobic-logger-save'));
+    expect(useAerobicStore.getState().sessions[0]).toMatchObject({ minutes: 45 });
+  });
+
   it('duration memory: last-used duration pre-fills next time', () => {
     renderAerobicCoach();
     fireEvent.click(screen.getByTestId('aerobic-log-cta'));
@@ -150,7 +158,7 @@ describe('AerobicCoach — class logging', () => {
     expect(useAerobicStore.getState().lastDuration).toBe(35);
     // Re-open the logger — the input pre-fills from the remembered 35.
     fireEvent.click(screen.getByTestId('aerobic-log-cta'));
-    expect(screen.getByTestId('aerobic-minutes-input')).toHaveValue(35);
+    expect(screen.getByTestId('aerobic-minutes-input')).toHaveValue('35');
   });
 });
 

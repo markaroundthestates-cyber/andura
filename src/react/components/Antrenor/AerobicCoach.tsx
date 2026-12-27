@@ -22,6 +22,7 @@ import { Kicker } from '../pulse/Kicker';
 import { Pill } from '../pulse/Pill';
 import { PulseMark } from '../pulse/PulseMark';
 import { TDEEStrip } from '../Progres/TDEEStrip';
+import { sanitizeNum } from '../ui/NumberField';
 import {
   useAerobicStore,
   countClassesThisWeek,
@@ -387,7 +388,7 @@ export function ClassLogger({
   // Duration memory — seed from the last-used duration (the store remembers it).
   const [minutesDraft, setMinutesDraft] = useState<string>(String(session?.minutes ?? lastDuration));
 
-  const minutes = Number(minutesDraft);
+  const minutes = Math.trunc(Number(minutesDraft));
   const minutesValid =
     Number.isFinite(minutes) && minutes >= AEROBIC_MINUTES_MIN && minutes <= AEROBIC_MINUTES_MAX;
   const weightKg = getCurrentWeightKg();
@@ -466,12 +467,10 @@ export function ClassLogger({
       </label>
       <input
         id={minutesId}
-        type="number"
-        min={AEROBIC_MINUTES_MIN}
-        max={AEROBIC_MINUTES_MAX}
+        type="text"
         inputMode="numeric"
         value={minutesDraft}
-        onChange={(e) => setMinutesDraft(e.target.value)}
+        onChange={(e) => setMinutesDraft(sanitizeNum(e.target.value, false))}
         data-testid="aerobic-minutes-input"
         aria-label={t('antrenor.aerobic.durationAriaLabel')}
         className="w-28 px-3 py-2 border border-lineStrong rounded-xl bg-paper text-ink font-mono text-base"

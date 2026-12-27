@@ -47,7 +47,7 @@ describe('the History list', () => {
     fireEvent.click(screen.getByTestId('istoric-session-0'));
     fireEvent.click(screen.getByTestId(`aerobic-edit-${ts}`));
     const form = within(screen.getByTestId('aerobic-logger'));
-    expect(form.getByTestId('aerobic-minutes-input')).toHaveValue(60);
+    expect(form.getByTestId('aerobic-minutes-input')).toHaveValue('60');
     expect(form.getByTestId('aerobic-type-zumba')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(form.getByTestId('aerobic-type-spinning'));
     fireEvent.change(form.getByTestId('aerobic-minutes-input'), { target: { value: '30' } });
