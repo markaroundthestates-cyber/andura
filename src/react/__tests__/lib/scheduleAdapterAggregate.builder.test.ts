@@ -47,7 +47,8 @@ function sessionAt(
   rating: 'usor' | 'potrivit' | 'greu',
   energy: EnergyLight,
 ): LastSessionSummary {
-  const ts = NOW - daysAgo * MS_PER_DAY;
+  // Calendar days: 140 x 24 h back over the summer-time change, run after 23:00, is 139 days.
+  const ts = new Date(NOW).setDate(new Date(NOW).getDate() - daysAgo);
   return {
     title: 'Push',
     meta: 'x',
